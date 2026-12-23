@@ -272,7 +272,9 @@ int MixerEngine::freeFade() const
 void MixerEngine::publishTransitionStats()
 {
     int deferrals = 0, waiting = 0; int64_t longest = 0;
-    auto add = [&] (const XLine& d) { deferrals += d.deferrals; waiting += d.waiting() ? 1 : 0; longest = std::max (longest, d.maxDeferral); };
+    int pauses = extPauses, skips = extSkips; int64_t paused = extPaused, skipped = extSkipped;
+    auto add = [&] (const XLine& d) { deferrals += d.deferrals; waiting += d.waiting() ? 1 : 0; longest = std::max (longest, d.maxDeferral);
+                                      pauses += d.pauses; skips += d.skips; paused = std::max (paused, d.pausedSamples); skipped = std::max (skipped, d.skippedSamples); };
     for (bool w : slotWaiting) waiting += w ? 1 : 0;   // (and the slots: effects changes, PERFORMANCE)
     waiting += perfSkipChanged ? 1 : 0;
     for (const auto& d : trackAlign) add (d);
@@ -288,6 +290,8 @@ void MixerEngine::publishTransitionStats()
     uiLongestWait.store (std::max (longest, longestSlotWait), std::memory_order_relaxed);   // (lines and slots: the longest any change waited)
     uiSlotDeferrals.store (slotFadeDeferrals, std::memory_order_relaxed);
     uiCarries.store (orderCarries, std::memory_order_relaxed);
+    uiPauses.store (pauses, std::memory_order_relaxed); uiSkips.store (skips, std::memory_order_relaxed);
+    uiPaused.store (paused, std::memory_order_relaxed); uiSkipped.store (skipped, std::memory_order_relaxed);
 }
 
 // (Production Workflow item 9) TRACK ORDER - see Mixer.h
@@ -1514,9 +1518,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         }
     }
 
-    // (PR-AUD-013) the dry mix (and what comes in from outside the mixer) waits for the slowest return
-    if (exL != nullptr) for (int i = 0; i < n; ++i) { outL[i] += exL[i]; outR[i] += exR[i]; }
+    // (PR-AUD-013) the dry mix waits for the slowest return, so a track's sends and its dry sound come out together
     dryAlign.process (outL, outR, n, finalAt - routeM);   // (no routing: retMax, as always)
+    // (PW.4 C02, PB-018) what comes in from outside the mixer - the keys played DIRECT (and DIRECT AUDITION's previews) - joins after that
+    // wait: it sends nothing to the returns, so waiting for them only made a key late (by the slowest return's delay: measured 3000 samples
+    // with a return insert late by 3000, where D16 says a DIRECT key waits only for its instrument). Nothing else changes: a render has none
+    if (exL != nullptr) for (int i = 0; i < n; ++i) { outL[i] += exL[i]; outR[i] += exR[i]; }
     if (! graph) for (int r = 0; r < kReturns; ++r) runReturn (r, finalAt - routeS - retLat[r]);
     else for (int i = 0; i < n; ++i) { outL[i] += retMasterL[(size_t) i]; outR[i] += retMasterR[(size_t) i]; }
 

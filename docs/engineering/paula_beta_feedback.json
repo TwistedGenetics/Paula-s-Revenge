@@ -5951,7 +5951,7 @@
     {
       "id": "PB-016",
       "date_reported": "2026-12-23",
-      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'audio dropouts' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C01 (P1): 'intermittent audio dropouts and double hits in older, larger projects' - the dropouts",
       "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
       "category": "Bug",
       "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
@@ -5960,28 +5960,33 @@
       "reproduction": "unknown (awaiting the C-list)",
       "expected": "unknown",
       "actual": "unknown",
-      "severity": "unknown",
-      "release_priority": "P0",
-      "related_finding": "none",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "NEW-064",
       "target_release": "Beta 4 (PW.5)",
       "status": "Reproduction pending",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "corrective_commit": "688c888 (diagnostic only)",
+      "regression_test": "EngineTest PRV_ONLY=keylatency (the pause / skip counter)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Prioritised by the owner. Needs the owner's conditions (buffer size, sample rate, what was playing / being edited) or the app's Diagnostics report (deadline misses and lock holds with file and line).",
+      "notes": "C01. Not reproduced. Diagnostic added (688c888): DELAY CHANGES WHILE PLAYING (pauses / skips of the compensation lines) on the DIAGNOSTIC page; hypotheses and what is asked of the owner: PW5_CORRECTION_PACKAGE_REPORT.md s3. NEW-064 related, not assumed.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
-          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+          "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Reproduction pending",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
     {
       "id": "PB-017",
       "date_reported": "2026-12-23",
-      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'double hits' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C01 (P1): 'intermittent audio dropouts and double hits in older, larger projects' - the double hits",
       "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
       "category": "Bug",
       "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
@@ -5990,8 +5995,8 @@
       "reproduction": "unknown (awaiting the C-list)",
       "expected": "unknown",
       "actual": "unknown",
-      "severity": "unknown",
-      "release_priority": "P0",
+      "severity": "Major",
+      "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
       "status": "Reproduction pending",
@@ -5999,19 +6004,19 @@
       "regression_test": "unknown",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Prioritised by the owner. Which notes (keys, MIDI, the pattern, a song jump) is needed to reproduce.",
+      "notes": "C01. Not reproduced; no duplicate trigger path found by reading (keys de-duplicated by heldKeys, recorded notes by skipOnce). Needs the owner's project or the DIAGNOSTIC page after it happens.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
-          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+          "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C01 (P1)"
         }
       ]
     },
     {
       "id": "PB-018",
       "date_reported": "2026-12-23",
-      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'keyboard latency' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C02 (P1): 'a noticeable delay between pressing a computer keyboard key and hearing the instrument, with the audio buffer set to 256 samples ... more noticeable in larger, older projects'",
       "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
       "category": "Bug",
       "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
@@ -6020,28 +6025,33 @@
       "reproduction": "unknown (awaiting the C-list)",
       "expected": "unknown",
       "actual": "unknown",
-      "severity": "unknown",
-      "release_priority": "P0",
+      "severity": "Major",
+      "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Reproduction pending",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "688c888",
+      "regression_test": "EngineTest PRV_ONLY=keylatency",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Prioritised by the owner. The keys reach the player on the message thread under the processor's spin lock, from the next block.",
+      "notes": "C02. Measured: through the track the whole compensation (by design); DIRECT keys also waited for the slowest return - corrected (688c888). The default (keys through the track) is the owner's decision; DIRECT AUDITION / PERFORMANCE are the low-latency choices. Owner confirmation pending.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
-          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+          "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C02 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
     {
       "id": "PB-019",
       "date_reported": "2026-12-23",
-      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'volume zipper noise' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C03 (P1): 'audible zipper noise when adjusting volume controls' - audit instrument VOL and OUT, the instrument list's volume, track and subgroup faders, sends and returns, the master fader, the monitor volume",
       "technical_description": "Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths)",
       "category": "Bug",
       "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
@@ -6050,51 +6060,346 @@
       "reproduction": "unknown (awaiting the C-list)",
       "expected": "unknown",
       "actual": "unknown",
-      "severity": "unknown",
-      "release_priority": "P0",
+      "severity": "Major",
+      "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
       "status": "Correction implemented",
-      "corrective_commit": "unknown",
-      "regression_test": "EngineTest PRV_ONLY=gainglide",
+      "corrective_commit": "a54eba2, 01e9a68",
+      "regression_test": "EngineTest PRV_ONLY=gainglide; prv_processor_test monitor",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Found: every level set by hand took its new value at once - the mixer's at the next block's edge (only modulation was ramped), the MASTER dial at once, an instrument's VOL in steps of 1/64. Now each glides over 15 ms (GainGlide.h); at rest exactly the old values (a song nobody moves plays sample for sample as before); automation keeps its own values and timing. OUT and SOLO already ramped across a block (item 29 / 41, unchanged).",
+      "notes": "C03. a54eba2: faders, sends, returns, master, group / return MUTE, the old MASTER dial and VOL glide over 15 ms (exact at rest). Still to do: OUT independent of the buffer size (it ramped over one block), MONITOR (C04), the instrument list's volume (C05 -> OUT), buffer-size independence and -INF silence checks.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
-          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+          "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C03 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     },
     {
       "id": "PF-058",
       "date_reported": "2026-12-23",
-      "owner_description": "PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'independent MONITOR volume' (named among the correction requirements C01-C11; the full requirement text is pending)",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C04 (P1): rename the top-right MASTER volume MONITOR: listening level only (silence .. unity, smooth), after the master output and before the device; not in exports, renders, stems or bounces; the mixer's MASTER channel stays the master mix; meters before MONITOR; overloads still visible",
       "technical_description": "See docs/engineering/PW4_BUILD_REPORT.md, owner testing.",
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
       "os": "macOS (owner)",
-      "component": "SAMPLE page MONITOR (Recorder)",
+      "component": "Top-right MASTER dial (options.master) -> MONITOR at the processor's output",
       "reproduction": "unknown (awaiting the C-list)",
       "expected": "unknown",
       "actual": "unknown",
-      "severity": "unknown",
+      "severity": "Major",
       "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.5)",
-      "status": "Reported",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "01e9a68",
+      "regression_test": "prv_processor_test monitor (app.monitor); ui2_test MONITOR checks",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Reading pending the C-list: the SAMPLE page's input MONITOR with its own level, independent of the master.",
+      "notes": "C04. (The 17:01 reading - the SAMPLE page's input MONITOR - was wrong: corrected here.) Audit gain storage and project compatibility first; prefer an app / audio-device preference; exports identical at any MONITOR setting, silence included.",
       "history": [
         {
           "date": "2026-12-23",
           "status": "Reported",
-          "note": "PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01)"
+          "note": "PW.4 studio owner testing (36 / 38 passed; tests 14 and 36 failed); C04 (P1)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirement C04 (approved in the specification, docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-059",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C05 (P2): the instrument list's quick volume controls post-FX OUT, not pre-FX VOL; list and EDIT / PARAMS OUT in step; VOL untouched; tooltip; smooth; undo, persistence, automation",
+      "technical_description": "See the specification (docs/tasks), its section C05.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "InstrumentPanel (list volume), UtilityStrip OUT",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "01e9a68",
+      "regression_test": "ui2_test instrumentWorkflow C05",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C05.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C05 (P2)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-020",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C06 (P2, failed test 14): loading a sample, built-in synth, VST3 or AU into an occupied slot offers KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; empty slots load as before; transactional, one undo step; REPLACE - KEEP SETTINGS kept",
+      "technical_description": "See the specification (docs/tasks), its section C06.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Instrument loading (samples, synths, plug-ins), SongOps planReplaceKeep",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "PF-057",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "820b2c9",
+      "regression_test": "ui2_test c06LoadAsk",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C06; PW.4 test 14 failed: 'The normal loading workflow must offer the choice of retaining or clearing existing instrument settings.'",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C06 (P2, failed test 14)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-060",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C07 (P2): non-contiguous block cloning: click, Shift-click a range, Cmd-click adds / removes; CLONE IN PLACE on all selected positions, each its own copy; atomic, one undo step, capacity handled",
+      "technical_description": "See the specification (docs/tasks), its section C07.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "SEQUENCE list / arranger selection, CLONE IN PLACE",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "PF-050",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C07 (contiguous cloning passed, item 42).",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C07 (P2)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-061",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C08 (P2): FX command entry advances the cursor (C, then 4, then 0), then the normal edit step; FX1 and FX2",
+      "technical_description": "See the specification (docs/tasks), its section C08.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "PatternEditor FX columns",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C08.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C08 (P2)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-062",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C09 (P2): Shift+Up / Shift+Down select entries in FX1 and FX2, beyond the visible rows; copy / paste / clear / fill touch only that column",
+      "technical_description": "See the specification (docs/tasks), its section C09.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "PatternEditor selection",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "PF-041",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C09.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C09 (P2)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-063",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C10 (P2): SELECT ALL MATCHING FX COMMANDS (context menu): every occurrence of the command under the cursor in the current block, track and FX column, whatever its value; non-contiguous highlight; edits touch only those",
+      "technical_description": "See the specification (docs/tasks), its section C10.",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "PatternEditor selection / context menu",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "f4299db",
+      "regression_test": "ui2_test c07to10",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C10.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C10 (P2)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-021",
+      "date_reported": "2026-12-23",
+      "owner_description": "PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation",
+      "technical_description": "See the specification (docs/tasks), its section C11.",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc)",
+      "os": "macOS (owner)",
+      "component": "Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page",
+      "reproduction": "as the specification says",
+      "expected": "as the specification says",
+      "actual": "as the specification says",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.5)",
+      "status": "Correction implemented",
+      "corrective_commit": "b3a777c, 820b2c9",
+      "regression_test": "ui2_test c11Focus; app.pb002",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "C11; PW.4 test 36 failed.",
+      "history": [
+        {
+          "date": "2026-12-23",
+          "status": "Reported",
+          "note": "PW.4 studio owner testing; C11 (P2, failed test 36)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "the owner's correction requirements (approved in the specification)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Correction implemented",
+          "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     }

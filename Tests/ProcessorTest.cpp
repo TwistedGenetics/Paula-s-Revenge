@@ -1046,6 +1046,117 @@ static int new029Limiter()
     return failed == 0 ? 0 : 1;
 }
 
+// `prv_processor_test monitor` (PW.4 C04): the top-right dial is MONITOR - the listening level after everything. It scales only what goes to
+// the device (outputs 1-2), glides, stops at unity, leaves the meters (the master before MONITOR) and every export as they are, is an app
+// preference, and takes the old MASTER level once from an older state. Planted: the same check on the meters with the gain applied
+// before them (as MASTER was) fails
+static int monitorTest()
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    std::setvbuf (stdout, nullptr, _IONBF, 0);
+    std::printf ("PW.4 C04 MONITOR: the listening level only - not the mix, the meters or an export\n");
+    int bad = 0;
+    auto report = [&] (const juce::String& what, bool ok) { std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); bad += ok ? 0 : 1; };
+    const double keepPref = prv::prefs().getDoubleValue ("monitorLevel", 1.0);
+    const bool hadPref = prv::prefs().containsKey ("monitorLevel");
+    const int B = 256;
+    auto make = [&]
+    {
+        auto proc = std::make_unique<PaulaProcessor>();
+        proc->prepareToPlay (48000, B);
+        proc->withLock ([&]
+        {
+            auto& s = proc->song;
+            for (auto& blk : s.blocks) for (auto& row : blk.rows) for (auto& c : row) c = prv::Cell {};
+            auto& in = s.instruments[0]; in.clear(); in.name = "TONE"; in.volume = 64; in.data.assign (4800, 0);
+            for (size_t i = 0; i < in.data.size(); ++i) in.data[i] = (int16_t) (12000.0 * std::sin ((double) i * 2.0 * 3.14159265358979 / 48.0));
+            in.loopStart = 0; in.loopLength = (int) in.data.size();   // (a held tone)
+            s.blocks[0].at (0, 0) = prv::Cell { 25, 1, 0, 0 };
+            proc->player.options.model = prv::PaulaOptions::Model::Clean;
+        });
+        return proc;
+    };
+    auto run = [&] (PaulaProcessor& p, int blocks, std::vector<float>* out, float* meter)
+    {
+        juce::AudioBuffer<float> buf (2, B); juce::MidiBuffer midi;
+        for (int i = 0; i < blocks; ++i)
+        {
+            buf.clear(); p.processBlock (buf, midi);
+            if (out) out->insert (out->end(), buf.getReadPointer (0), buf.getReadPointer (0) + B);
+            if (meter) *meter = std::max (*meter, p.player.uiOutL.load());
+        }
+    };
+    // 1. unity against 25 %: the device's output scaled exactly, the meters the same
+    auto a = make(); auto b = make();
+    a->setMonitor (1.0f); b->setMonitor (0.25f);
+    a->player.playSong (0, 0); b->player.playSong (0, 0);
+    std::vector<float> oa, ob; float ma = 0, mb = 0;
+    run (*a, 40, &oa, &ma); run (*b, 40, &ob, &mb);
+    float err = 0, pk = 0;
+    for (size_t i = 0; i < oa.size(); ++i) { err = std::max (err, std::abs (ob[i] - oa[i] * 0.25f)); pk = std::max (pk, std::abs (oa[i])); }
+    report ("MONITOR 25 %: the output exactly a quarter (error " + juce::String (err, 9) + ", peak " + juce::String (pk, 3) + ")", pk > 0.05f && err <= 0.0f);
+    report ("the meters show the master before MONITOR: " + juce::String (ma, 4) + " at 100 %, " + juce::String (mb, 4) + " at 25 %", ma > 0.05f && std::abs (ma - mb) <= 0.0f);
+    // planted: a gain before the meters (as MASTER was) shows on them
+    {
+        auto c = make(); c->setMonitor (1.0f); c->player.options.studyGain = 0.25f; c->player.playSong (0, 0);
+        float mc = 0; run (*c, 40, nullptr, &mc);
+        report ("planted: the same quarter before the meters moves them (" + juce::String (mc, 4) + ")", std::abs (mc - ma * 0.25f) < 1e-3f);
+    }
+    // 2. moving it: a glide (no step), exactly silent at 0 once settled, and never above unity
+    {
+        std::vector<float> o; run (*a, 1, &o, nullptr); o.clear();
+        a->setMonitor (0.0f);
+        run (*a, 8, &o, nullptr);
+        const int gl = prv::gainGlideLength (48000.0);
+        float worstJump = 0; for (size_t i = 1; i < (size_t) gl; ++i) worstJump = std::max (worstJump, std::abs (o[i] - o[i - 1]));
+        float after = 0; for (size_t i = (size_t) gl; i < o.size(); ++i) after = std::max (after, std::abs (o[i]));
+        float meter = 0; run (*a, 4, nullptr, &meter);
+        report ("MONITOR 100 -> 0 %: glides over " + juce::String (gl) + " samples (largest step " + juce::String (worstJump, 4) + "), then silent (" + juce::String (after, 9) + "); the meters still show "
+                + juce::String (meter, 3), after <= 0.0f && worstJump < 0.05f && meter > 0.05f);
+        a->setMonitor (3.0f);
+        report ("MONITOR stops at unity (asked 300 %: " + juce::String (a->monitor(), 3) + ")", std::abs (a->monitor() - 1.0f) <= 0.0f);
+    }
+    // 3. exports: the same file at any MONITOR, silence included
+    {
+        auto e = make();
+        auto render = [&] (float level, const juce::String& name)
+        {
+            e->setMonitor (level);
+            auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name);
+            juce::String errText; prv::PaulaOptions opts; e->withLock ([&] { opts = e->player.options; });
+            auto copy = std::make_unique<prv::Song> (e->song);
+            const bool ok = prv::renderSongToWav (*copy, opts, 48000.0, f, errText, e->pluginFactory(), e->synthFactory(), false, nullptr, nullptr);
+            juce::MemoryBlock mbk; if (ok) f.loadFileAsData (mbk);
+            f.deleteFile();
+            return mbk;
+        };
+        const auto full = render (1.0f, "prv_monitor_full.wav"), quiet = render (0.3f, "prv_monitor_quiet.wav"), off = render (0.0f, "prv_monitor_off.wav");
+        report ("RENDER WAV identical at MONITOR 100 %, 30 % and 0 % (" + juce::String ((int) full.getSize()) + " bytes)", full.getSize() > 1000 && full == quiet && full == off);
+    }
+    // 4. an app preference; an older state's MASTER taken once (capped at unity)
+    {
+        a->setMonitor (0.4f);
+        auto fresh = std::make_unique<PaulaProcessor>();
+        report ("a new processor starts at the saved MONITOR (" + juce::String (fresh->monitor(), 3) + ")", std::abs (fresh->monitor() - 0.4f) < 1e-6f);
+        juce::MemoryBlock st; fresh->getStateInformation (st);
+        auto tree = juce::ValueTree::readFromData (st.getData(), st.getSize());
+        const bool noMaster = tree.isValid() && ! tree.hasProperty ("master");
+        tree.setProperty ("master", 1.6f, nullptr);
+        juce::MemoryOutputStream mos; tree.writeToStream (mos);
+        prv::prefs().removeValue ("monitorLevel");
+        fresh->setStateInformation (mos.getData(), (int) mos.getDataSize());
+        const float migrated = fresh->monitor();
+        tree.setProperty ("master", 0.5f, nullptr);
+        juce::MemoryOutputStream mos2; tree.writeToStream (mos2);
+        fresh->setStateInformation (mos2.getData(), (int) mos2.getDataSize());   // (a preference exists now: the state's MASTER no longer counts)
+        report ("the state no longer carries MASTER (" + juce::String (noMaster ? "none" : "still there") + "); an older state's 160 % became MONITOR " + juce::String (migrated, 3)
+                + " (capped), and only once (then " + juce::String (fresh->monitor(), 3) + ")", noMaster && std::abs (migrated - 1.0f) <= 0.0f && std::abs (fresh->monitor() - 1.0f) <= 0.0f);
+    }
+    if (hadPref) prv::prefs().setValue ("monitorLevel", keepPref); else prv::prefs().removeValue ("monitorLevel");
+    std::printf ("monitor: %s\n", bad == 0 ? "all pass" : "FAILURES");
+    return bad == 0 ? 0 : 1;
+}
+
 // `prv_processor_test defect-pb-004` (PB-004: UNDO unexpectedly stops playback): with the song playing, each kind of undo
 // step is made, undone and redone; playback must carry on and the song must be as it was. Exit 1 while the defect is there.
 static int defectPb004()
@@ -1123,9 +1234,22 @@ static int defectPb002()
     report ("the pattern has the keyboard: Delete clears the note under its cursor", ! noteThere());
     proc->history.undo(); note(); home();
 
-    // the instrument list (a picker): the instrument is never cleared
+    // the instrument list: (PW.4 C11) Delete is the list's - it asks before clearing; nothing reaches the pattern; CANCEL keeps it
+    asked.clear(); answer = nullptr;
+    ed->setFocusSection (F::Instruments);
     ed->getInstruments().keyPressed (K (K::deleteKey));
-    report ("Delete after choosing an instrument: the instrument keeps its sample", proc->song.instruments[0].hasData());
+    report ("INSTRUMENTS, Delete: it asks before clearing (CLEAR / CANCEL); the instrument keeps its sample; the pattern's note is NOT deleted",
+            asked.size() == 2 && asked[0].startsWith ("CLEAR INSTRUMENT 01") && proc->song.instruments[0].hasData() && noteThere());
+    if (answer) answer (1);
+    report ("... CANCEL: nothing cleared", proc->song.instruments[0].hasData());
+    asked.clear(); answer = nullptr;
+    ed->keyPressed (K (K::backspaceKey));   // (the Mac's Delete key, landing on the window with the list's keyboard)
+    if (answer) answer (0);
+    const bool cleared = ! proc->song.instruments[0].hasData();
+    proc->history.undo();
+    report ("... the Mac's Delete key from the window asks too; CLEAR empties it (one undo step brings it back)", asked.size() == 2 && cleared && proc->song.instruments[0].hasData() && noteThere());
+    asked.clear(); answer = nullptr;
+    ed->setFocusSection (F::Page);
     note(); home();
 
     // the BLOCK section was clicked (the owner's report)
@@ -1954,6 +2078,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "new030-holds") return new030Holds (argc > 2 ? std::max (3, std::atoi (argv[2])) : 30);
     if (argc > 1 && std::string (argv[1]) == "stack-512") return stack512();
     if (argc > 1 && std::string (argv[1]) == "tb6-browse") return tb6BrowseStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 120);
+    if (argc > 1 && std::string (argv[1]) == "monitor") return monitorTest();   // (PW.4 C04: MONITOR)
     if (argc > 1 && std::string (argv[1]) == "mf007-taps") return mf007TapTail();   // (Mac feedback MF-007)
     if (argc > 1 && std::string (argv[1]) == "mf-telemetry") return macTelemetryStress (argc > 2 ? std::max (10, std::atoi (argv[2])) : 160);   // (Mac feedback MF-003 / MF-004)
     if (argc > 1 && std::string (argv[1]) == "table-publish") return tablePublishStress (argc > 2 ? std::max (50, std::atoi (argv[2])) : 1500);

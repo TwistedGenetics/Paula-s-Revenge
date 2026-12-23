@@ -1,0 +1,79 @@
+Test project /home/claude/build
+      Start  1: lab.smoke
+ 1/34 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.calibrate
+ 2/34 Test  #2: lab.calibrate ....................   Passed    1.47 sec
+      Start  3: lab.gate
+ 3/34 Test  #3: lab.gate .........................   Passed   10.13 sec
+      Start  4: files.robustness
+ 4/34 Test  #4: files.robustness .................   Passed   41.29 sec
+      Start  5: app.processor
+ 5/34 Test  #5: app.processor ....................   Passed   42.26 sec
+      Start  6: app.pb002
+ 6/34 Test  #6: app.pb002 ........................   Passed    0.10 sec
+      Start  7: app.pb004
+ 7/34 Test  #7: app.pb004 ........................   Passed    0.11 sec
+      Start  8: app.new022
+ 8/34 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 9/34 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+10/34 Test #10: app.new030lifetime ...............   Passed    0.43 sec
+      Start 11: app.tablepreview
+11/34 Test #11: app.tablepreview .................   Passed    0.07 sec
+      Start 12: app.stack512
+12/34 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+13/34 Test #13: app.tablepublish .................   Passed    0.58 sec
+      Start 14: app.tb6browse
+14/34 Test #14: app.tb6browse ....................   Passed    0.55 sec
+      Start 15: app.monitor
+15/34 Test #15: app.monitor ......................   Passed    0.41 sec
+      Start 16: app.mf007taps
+16/34 Test #16: app.mf007taps ....................   Passed    0.14 sec
+      Start 17: app.mftelemetry
+17/34 Test #17: app.mftelemetry ..................   Passed    0.39 sec
+      Start 18: profile.new030holds
+18/34 Test #18: profile.new030holds ..............   Passed    0.75 sec
+      Start 19: study.pb008sr
+19/34 Test #19: study.pb008sr ....................   Passed    0.92 sec
+      Start 20: study.new029
+20/34 Test #20: study.new029 .....................   Passed    0.49 sec
+      Start 21: profile.lockholds
+21/34 Test #21: profile.lockholds ................   Passed    2.01 sec
+      Start 22: profile.aud018
+22/34 Test #22: profile.aud018 ...................   Passed   22.96 sec
+      Start 23: profile.activetail
+23/34 Test #23: profile.activetail ...............   Passed   14.24 sec
+      Start 24: profile.endguard
+24/34 Test #24: profile.endguard .................   Passed   11.44 sec
+      Start 25: profile.audition
+25/34 Test #25: profile.audition .................   Passed   22.78 sec
+      Start 26: profile.fxcost
+26/34 Test #26: profile.fxcost ...................   Passed   48.55 sec
+      Start 27: profile.new027
+27/34 Test #27: profile.new027 ...................   Passed    3.76 sec
+      Start 28: profile.matrix
+28/34 Test #28: profile.matrix ...................   Passed   40.97 sec
+      Start 29: profile.modcap16
+29/34 Test #29: profile.modcap16 .................   Passed    0.81 sec
+      Start 30: profile.modcap32
+30/34 Test #30: profile.modcap32 .................   Passed    1.16 sec
+      Start 31: profile.modcap64
+31/34 Test #31: profile.modcap64 .................   Passed    1.61 sec
+      Start 32: instruments.integration
+32/34 Test #32: instruments.integration ..........   Passed    6.81 sec
+      Start 33: beta.journeys
+33/34 Test #33: beta.journeys ....................   Passed   75.87 sec
+      Start 34: drums.rehit
+34/34 Test #34: drums.rehit ......................   Passed   24.18 sec
+
+100% tests passed, 0 tests failed out of 34
+
+Label Time Summary:
+engine     = 194.18 sec*proc (18 tests)
+lab        =  11.60 sec*proc (3 tests)
+profile    = 171.52 sec*proc (13 tests)
+quick      = 127.53 sec*proc (17 tests)
+
+Total Test time (real) = 377.33 sec

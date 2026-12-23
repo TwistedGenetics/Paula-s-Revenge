@@ -387,7 +387,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     if (polarR2)
     {
         // MASTER: its name and value either side of the dial; AUTOSAVE OFF left of the song (the status is on its right)
-        md::paint::text (g, "MASTER", mr.masterText, t.label (22), t.fieldLabel, juce::Justification::centredRight);
+        md::paint::text (g, "MONITOR", mr.masterText, t.label (22), t.fieldLabel, juce::Justification::centredRight);   // (PW.4 C04)
         md::paint::text (g, juce::String (masterPercent()) + "%", mr.masterVal.withTrimmedLeft (S (6)), t.mono (20), t.text, juce::Justification::centredLeft);
         if (! autosaveOn()) md::paint::text (g, "AUTOSAVE OFF", mr.autosaveNote, t.label (20), t.amber, juce::Justification::centredRight);
     }

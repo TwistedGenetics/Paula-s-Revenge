@@ -65,8 +65,9 @@ namespace
 
 Player::Player()
 {
-    std::fill (std::begin (outGainNow), std::end (outGainNow), 1.0f);   // (item 29: OUT at unity until a song says otherwise)
-    std::fill (std::begin (outGainWas), std::end (outGainWas), 1.0f);
+    std::fill (std::begin (outSoloNow), std::end (outSoloNow), 1.0f);   // (item 41: nothing soloed out until it is; item 29: OUT at unity until a song says otherwise)
+    std::fill (std::begin (outSoloWas), std::end (outSoloWas), 1.0f);
+    for (auto& g : outGl) g.set (1.0f, 1);
     for (float* a : { modVolNow, modVolWas, modOutNow, modOutWas }) std::fill (a, a + kMaxInstruments, 1.0f);   // (MOD-V4: unmoved)
     for (int i = 0; i < kVoices; ++i) { uiTblSource[i].store (-1, std::memory_order_relaxed); uiTblRow[i].store (-1, std::memory_order_relaxed); }   // (NEW-032)
     megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices);
@@ -2595,7 +2596,7 @@ void Player::outputStage (float& L, float& R, bool led)
         L = ledL.process (L);
         R = ledR.process (R);
     }
-    const float g = dialGl.next();   // (PW.4 owner testing: the MASTER dial glides - exactly options.master at rest)
+    const float g = options.studyGain;   // (PW.4 C04: the tools' level only - MONITOR is the processor's; 1 in the app)
     L *= g; R *= g;
     // a safety limiter (eight loud tracks at full level): instant down, back up over ~150 ms
     const float pk = std::max (std::abs (L), std::abs (R));
@@ -3033,9 +3034,11 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     {
         const auto& cin = song->instruments[(size_t) ins];
         // (item 29: OUT is after its effects - left out with them; item 41: an instrument soloed out goes silent here, after its effects)
-        const float outTarget = (skipInstrumentFx ? 1.0f : cin.outGain()) * (outOf (soloNow, ins) ? 0.0f : 1.0f);
-        outGainWas[ins] = outSnap ? outTarget : outGainNow[ins];
-        outGainNow[ins] = outTarget;
+        const float soloTarget = outOf (soloNow, ins) ? 0.0f : 1.0f;
+        outSoloWas[ins] = outSnap ? soloTarget : outSoloNow[ins];
+        outSoloNow[ins] = soloTarget;
+        if (outSnap) outGl[ins].snap();
+        outGl[ins].set (skipInstrumentFx ? 1.0f : cin.outGain(), glideLen);   // (PW.4 C03: OUT glides; at rest exactly as before)
         if (outSnap) volGl[ins].snap();
         volGl[ins].set ((float) std::clamp (cin.volume, 0, 64), glideLen);   // (PW.4: VOL glides; at rest exactly as before)
         {
@@ -3055,8 +3058,6 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         std::fill (instL[ins], instL[ins] + numSamples, 0.0f);
         std::fill (instR[ins], instR[ins] + numSamples, 0.0f);
     }
-    if (outSnap) dialGl.snap();
-    dialGl.set (options.master, glideLen);   // (PW.4: the MASTER dial)
     outSnap = false;
     auto chainOf = [&] (int ch) { const int vi = voices[ch].instr; return anyChain && vi >= 0 && vi < kMaxInstruments && instChain[vi] ? vi : -1; };
     alignInstruments (song ? std::clamp (song->numTracks, 1, kMaxTracks) : 0);
@@ -3388,12 +3389,11 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (! instrumentIsOn (ins)) continue;   // (still run, so it's ready when switched back on)
             const bool direct = synthDirect[ins];   // (live audition: out of the tracks)
             if (! direct && (t >= nt || mute[t].load (std::memory_order_relaxed))) continue;
-            float o = instChain[ins] ? 1.0f : outGainNow[ins];   // (item 29: OUT; item 41: SOLO)
-            if (const float w = outGainWas[ins]; ! instChain[ins] && w != o)
+            float o = instChain[ins] ? 1.0f : outGl[ins].value() * outSoloNow[ins];   // (item 29: OUT; item 41: SOLO)
+            if (! instChain[ins] && outSoloMoves (ins))
             {
-                // a change of OUT or SOLO: ramped across the block, here on the synth's own output (no bus of its own)
-                const float step = (o - w) / (float) numSamples;
-                for (int i = 0; i < numSamples; ++i) { const float gi = w + step * (float) (i + 1); synthL[i] *= gi; synthR[i] *= gi; }
+                // a change of OUT (gliding, PW.4 C03) or SOLO (across the block): here on the synth's own output (no bus of its own)
+                for (int i = 0; i < numSamples; ++i) { const float gi = outSoloAt (ins, i); synthL[i] *= gi; synthR[i] *= gi; }
                 o = 1.0f;
             }
             float volF = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64);
@@ -3446,11 +3446,10 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
             if (in.hasEq()) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
             if (! skipInstrumentFx) mixerEngine.processInstrument (song->mixer, ins, instL[ins], instR[ins], numSamples, bpm);
-            if (const float o0 = outGainWas[ins], o1 = outGainNow[ins]; o0 != 1.0f || o1 != 1.0f)
+            if (outSoloMoves (ins) || outGl[ins].value() * outSoloNow[ins] != 1.0f)
             {
-                // (item 29) OUT: the level leaving the instrument, after its EQ and effects - a change ramps across the block
-                const float step = (o1 - o0) / (float) numSamples;
-                for (int i = 0; i < numSamples; ++i) { const float gi = o0 + step * (float) (i + 1); instL[ins][i] *= gi; instR[ins][i] *= gi; }
+                // (item 29) OUT: the level leaving the instrument, after its EQ and effects - a change glides (PW.4 C03; SOLO across the block)
+                for (int i = 0; i < numSamples; ++i) { const float gi = outSoloAt (ins, i); instL[ins][i] *= gi; instR[ins][i] *= gi; }
             }
             if (modStrip[ins])
             {
@@ -3504,6 +3503,14 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
         for (int b = 0; b < kMixInstruments; ++b) mixerEngine.bankOf[b] = b < kMaxInstruments ? song->instruments[(size_t) b].bank.get() : nullptr;   // (MOD-V4)
         mixerEngine.bankOf[kMixInstruments] = song->mixer.bank.get();
+        {
+            // (PW.4 C01) the player's own compensation lines' latency changes, for the DIAGNOSTIC page with the mixer's
+            int pz = 0, sk = 0; int64_t pzs = 0, sks = 0;
+            auto add = [&] (const XLine& d) { pz += d.pauses; sk += d.skips; pzs = std::max (pzs, d.pausedSamples); sks = std::max (sks, d.skippedSamples); };
+            for (const auto& d : sampleAlign) add (d);
+            for (const auto& d : instAlign) add (d);
+            mixerEngine.extPauses = pz; mixerEngine.extSkips = sk; mixerEngine.extPaused = pzs; mixerEngine.extSkipped = sks;
+        }
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
         for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)
@@ -3561,7 +3568,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     tapTail = std::max (pkL, pkR) > 1.6e-5f ? (int) (0.25 * sampleRate) : std::max (0, tapTail - numSamples);
     uiLed = ledOn;
     uiSpeed = speed; uiTempo = tempo;
-    for (auto& g : volGl) g.advance (numSamples);   // (PW.4: the VOL glides move on by this chunk)
+    for (auto& g : volGl) g.advance (numSamples);   // (PW.4: the VOL and OUT glides move on by this chunk)
+    for (auto& g : outGl) g.advance (numSamples);
 }
 
 } // namespace prv

@@ -3209,7 +3209,6 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
             if (ms.inserts[k].type != FxType::None) acts.add ("the master's " + (ms.inserts[k].type == FxType::Plugin ? juce::String (ms.inserts[k].pluginName) : juce::String (fxName (ms.inserts[k].type))));
         if (ms.volumeDb != 0.0f) acts.add ("the master's fader (" + juce::String (ms.volumeDb, 1) + " dB)");
         if (options.model != PaulaOptions::Model::Clean || options.isAkai()) acts.add ("the output model (" + juce::String (options.isAkai() ? "AKAI" : "AMIGA") + " filters)");
-        if (options.master != 1.0f) acts.add ("the output level");
         if (masterPeak > 0.9f) acts.add ("the safety limiter (the master reached " + juce::String (20.0 * std::log10 (masterPeak), 1) + " dBFS)");
         range->exact = mixDiff <= 1.0e-4f;
         range->mixDiff = mixDiff;

@@ -1,6 +1,7 @@
 // Paula's Revenge - a plug-in instrument's page
 #include "SynthPage.h"
 #include "ChoiceBox.h"
+#include "LoadAsk.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -261,28 +262,40 @@ void SynthPage::choose (int row)
     if (row < 0 || row >= (int) choices.size()) return;
     const auto d = choices[(size_t) row];
     const int i = proc.editorState.instrument;
-    proc.capturePluginStates();
-    proc.history.instrument (i, "PLUG-IN INSTRUMENT " + d.name.toUpperCase());
-    proc.withLock ([&]
+    auto made = std::make_shared<Instrument>();
+    made->plugin = true;
+    made->pluginKey = prv::PluginHost::keyFor (d);
+    made->pluginName = d.name.toUpperCase().toStdString();
+    made->name = made->pluginName.substr (0, 22);
+    made->switchedOff = false;
+    juce::Component::SafePointer<SynthPage> safe (this);
+    auto loaded = [safe, i] (const juce::String& said)
     {
-        auto& in = inst();
-        const auto keepName = in.name;
-        in = Instrument {};
-        in.plugin = true;
-        in.pluginKey = prv::PluginHost::keyFor (d);
-        in.pluginName = d.name.toUpperCase().toStdString();
-        in.name = in.pluginName.substr (0, 22);
-        in.switchedOff = false;
-        juce::ignoreUnused (keepName);
-    });
-    proc.updateMixerEffects();
-    browsing = false;
-    refresh();
-    if (onChanged) onChanged();
-    if (onStatus)
-        onStatus (proc.pluginLoadedInstrument (i) ? juce::String (inst().pluginName) + (editorPage() ? " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)"
-                                                                                                    : " LOADED - PLAY IT WITH THE KEYS, OR OPEN ITS WINDOW")
-                                                  : juce::String (inst().pluginName) + ": " + proc.pluginHost.lastError (inst().pluginKey));
+        if (safe == nullptr) return;
+        auto& self = *safe;
+        self.browsing = false;
+        self.refresh();
+        if (self.onChanged) self.onChanged();
+        if (self.onStatus)
+            self.onStatus (self.proc.pluginLoadedInstrument (i) ? (said.isNotEmpty() ? said : juce::String (self.inst().pluginName) + (self.editorPage() ? " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)"
+                                                                                                                                                     : " LOADED - PLAY IT WITH THE KEYS, OR OPEN ITS WINDOW"))
+                                                                : juce::String (self.inst().pluginName) + ": " + self.proc.pluginHost.lastError (self.inst().pluginKey));
+    };
+    // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+    askLoadInto (inst(), i, "THE " + d.name,
+        [safe, made, i, loaded] { if (safe == nullptr) return; juce::String said; safe->proc.replaceKeepingSettings (i, *made, said); loaded (said); },
+        [safe, made, i, loaded, d] { if (safe == nullptr) return; safe->proc.loadClearingSettings (i, *made, "PLUG-IN INSTRUMENT " + d.name.toUpperCase() + " (SETTINGS CLEARED)"); loaded ({}); },
+        [safe, i] { if (safe != nullptr && safe->onStatus) safe->onStatus ("NOTHING LOADED - INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " AS IT WAS"); },
+        [safe, made, i, loaded, d]
+        {
+            if (safe == nullptr) return;
+            auto& self = *safe;
+            self.proc.capturePluginStates();
+            self.proc.history.instrument (i, "PLUG-IN INSTRUMENT " + d.name.toUpperCase());
+            self.proc.withLock ([&] { std::swap (self.inst(), *made); });   // (an empty instrument: the plug-in in its place, as always)
+            self.proc.updateMixerEffects();
+            loaded ({});
+        });
 }
 
 std::vector<float> SynthPage::readParams()

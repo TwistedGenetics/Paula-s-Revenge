@@ -63,6 +63,18 @@ CP21's walkthrough (PW_OWNER_WALKTHROUGH_CP21.md) covers items 28 MONO / POLY, 2
 | J6 | Rapid clicks | While playing, click several positions quickly, last one held | Only the last clicked position plays next; no glitch or wrong jump |
 | N1 | OUT display (NEW-066; only with option B) | Open an instrument's VOLUME module | OUT reads 0.0 DB, not -0.0 DB |
 
+## Owner studio testing (23 Dec 2026)
+
+PW.4 (`1.01.0-beta.3.1-pw.4`): **36 PASS, 2 FAIL**, 0 skipped, 0 untested; modulation excluded. Full owner feedback and the correction
+requirements C01-C11: `docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md`.
+- **Test 14 FAILED - replace a sample:** the normal loading workflow must offer keeping or clearing the instrument's settings (C06, PB-020).
+- **Test 36 FAILED - keyboard focus:** Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page (C11, PB-021).
+- Also reported: C01 dropouts and double hits in older, larger projects (PB-016 / PB-017), C02 keyboard audition latency at 256 samples
+  (PB-018), C03 volume zipper noise (PB-019), C04 MONITOR (PF-058), C05 the instrument list's volume as OUT (PF-059), C07 non-contiguous
+  cloning (PF-060), C08 FX entry cursor advance (PF-061), C09 FX column Shift selection (PF-062), C10 SELECT ALL MATCHING FX COMMANDS (PF-063).
+- NEW-066 (`a352de9`) goes into the next consolidated build (not duplicated); NEW-065 stays with its heritage decision; NEW-064 joins C01.
+- PW.3 and PW.4 are both kept as fallbacks. No packaging run without the owner's authorisation.
+
 ## Known, not in this build
 
 - NEW-065: 8CH GRIT's shared Paula-channel crunch lets about -36 dB of a muted (or routed and muted) track reach the output through its partner track. Heritage behaviour; decision options a / b / c.

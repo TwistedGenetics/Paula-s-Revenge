@@ -29,6 +29,7 @@ void SeqEditor::clamp()
 void SeqEditor::select (int anchor, int cursor)
 {
     auto& st = proc.editorState;
+    st.seqPicked.clear();   // (PW.4 C07: a range again)
     st.seqAnchor = anchor;
     st.seqPos = cursor;
     st.seqSelCursor = cursor;

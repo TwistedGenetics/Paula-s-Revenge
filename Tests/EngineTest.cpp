@@ -905,7 +905,7 @@ static void testEightTracks()
         auto sHeap = std::make_unique<Song>(); Song& s = *sHeap; s.numTracks = 8; s.instruments[0] = drum();
         for (int t = 0; t < 8; ++t) s.blocks[0].at (0, t) = Cell { 37, 1, 0, 0 };
         s.sequence = { 0 };
-        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.master = 2.0f;
+        auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s); p.options.studyGain = 2.0f;
         p.playBlock (0);
         std::vector<float> L (24000), R (24000);
         p.render (L.data(), R.data(), 24000);
@@ -15506,7 +15506,7 @@ static void testInstrumentWorkflow()
         const float g12 = std::pow (10.0f, -12.0f / 20.0f);
         // (the output model's linear path - CLEAN, no 8CH GRIT, whose shared rounding isn't a plain scaling of anything - so a level
         // change after the effects is exactly a scaling; the heritage path is checked for silence below)
-        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.master = 0.2f; };   // (and under the limiter)
+        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.studyGain = 0.2f; };   // (and under the limiter)
         std::vector<float> a0, a1, aVol, n0, n1;
         auto sA = instGainSong(); renderInstHash (*sA, 120, linear, &a0);
         auto sB = instGainSong(); sB->instruments[0].outDb = -12.0f; sB->instruments[1].outDb = -12.0f; renderInstHash (*sB, 120, linear, &a1);
@@ -15533,7 +15533,8 @@ static void testInstrumentWorkflow()
         std::vector<float> gritH, gritE;
         renderInstHash (*sF, 60, nullptr, &gritH); renderInstHash (*sF0, 60, nullptr, &gritE);
         float gritResidue = 0; for (size_t k = 0; k < gritH.size() && k < gritE.size(); ++k) gritResidue = std::max (gritResidue, std::abs (gritH[k] - gritE[k]));
-        // a change while playing ramps across one block (no step): a constant synth on its own bus (a UTILITY makes the bus), OUT to -INF
+        // a change while playing glides (no step): a constant synth on its own bus (a UTILITY makes the bus), OUT to -INF. (PW.4 C03 supersedes
+        // CP21's "across one block": the glide is kGainGlideMs whatever the block's length - 720 samples at 48 kHz, so two blocks of 480 here)
         auto sG = instWorkflowSong();
         sG->instruments[0] = Instrument {}; sG->instruments[0].plugin = true; sG->instruments[0].pluginKey = "fake"; sG->instruments[0].pluginName = "FAKE";
         sG->instruments[0].utilWidth = 0.5f;
@@ -15547,10 +15548,17 @@ static void testInstrumentWorkflow()
         for (int i = 0; i < 40; ++i) p->render (L.data(), R.data(), 480);
         const float before = L[479];
         sG->instruments[0].outDb = Instrument::kOutMinDb;
-        p->render (L.data(), R.data(), 480);
+        std::vector<float> two;
+        for (int b = 0; b < 2; ++b) { p->render (L.data(), R.data(), 480); two.insert (two.end(), L.begin(), L.end()); }
+        const int gl = gainGlideLength (48000.0);
         bool ramp = before > 1e-3f;
         float worstStep = 0;
-        for (int i = 0; i < 480; ++i) { const float want = before * (1.0f - (float) (i + 1) / 480.0f); ramp = ramp && std::abs (L[(size_t) i] - want) < 1e-4f; if (i > 0) worstStep = std::max (worstStep, std::abs (L[(size_t) i] - L[(size_t) i - 1])); }
+        for (int i = 0; i < 960; ++i)
+        {
+            const float want = i < gl ? before * (1.0f - (float) (i + 1) / (float) gl) : 0.0f;
+            ramp = ramp && std::abs (two[(size_t) i] - want) < 1e-4f;
+            if (i > 0) worstStep = std::max (worstStep, std::abs (two[(size_t) i] - two[(size_t) i - 1]));
+        }
         p->synths().factory = nullptr;
         // bounces: OUT is part of the instrument's processing - copied with it (mode B, CLONE AND REMAP), kept by mode C
         auto sH = instGainSong(); sH->instruments[0].outDb = -7.5f; sH->instruments[0].mono = true;
@@ -15558,7 +15566,7 @@ static void testInstrumentWorkflow()
         const bool copied = sH->instruments[5].outDb == -7.5f;
         CHECK (eOut < 1e-5 && eVol > 1e-3 && eVoice < 1e-5 && silPeak == 0.0f && heritageSilent && ramp && copied);
         std::printf ("  item 29: OUT after EQ + DRIVE = the render scaled exactly (error %.1e); planted - the same drop with VOL, before the drive: %.3f (told apart); "
-                     "no bus (voices): %.1e; -INF silent (peak %.1e), through the heritage output (8CH GRIT aside) the notes taken out within %.1e %s; a change ramps across one block %s "
+                     "no bus (voices): %.1e; -INF silent (peak %.1e), through the heritage output (8CH GRIT aside) the notes taken out within %.1e %s; a change glides over 15 ms (C03) %s "
                      "(largest step %.4f of %.3f); copied with the processing %s\n"
                      "  item 29 (measured, not asserted): under 8CH GRIT the rounding residue a -INF instrument leaves on its Paula channel's other track: %.1e (%.0f dBFS)\n",
                      eOut, eVol, eVoice, (double) silPeak, (double) hDiff, heritageSilent ? "yes" : "NO", ramp ? "yes" : "NO", (double) worstStep, (double) before, copied ? "yes" : "NO",
@@ -15567,7 +15575,7 @@ static void testInstrumentWorkflow()
     // ---- item 41: SOLO by instrument identity. Soloed instruments heard wherever they play, every other one silent after its own EQ and
     // effects (OUT's place); the same render as the song with the other instruments unheard
     {
-        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.master = 0.2f; };
+        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.studyGain = 0.2f; };
         auto soloed = [&] (uint64_t mask, std::function<void (Player&)> more) { return [mask, more] (Player& p) { if (more) more (p); p.instSolo = mask; }; };
         auto takeOut = [] (Song& s, int instr) { for (auto& row : s.blocks[0].rows) for (auto& c : row) if (c.instr == instr + 1) c = Cell {}; };
         auto maxDiff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = a.size() == b.size() ? 0.0f : 1.0f; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
@@ -16008,21 +16016,21 @@ static std::unique_ptr<Song> glideSong()
 }
 static void testGainGlides()
 {
-    std::printf ("== PW.4: levels set by hand glide (no zipper) - a track's fader, the master's fader, the MASTER dial, an instrument's VOL\n");
+    std::printf ("== PW.4 C03: levels set by hand glide (no zipper) - faders, sends, returns, the master, an instrument's VOL and OUT\n");
     constexpr int kB = 480, kAt = 20, kBlocks = 40;
     const int glide = gainGlideLength (48000.0);
-    auto render = [&] (std::function<void (Song&, Player&)> before, std::function<void (Song&, Player&)> move)
+    auto render = [&] (std::function<void (Song&, Player&)> before, std::function<void (Song&, Player&)> move, int bs = 480)
     {
         auto s = glideSong();
         auto p = std::make_unique<Player>(); p->setSampleRate (48000);
         p->options.model = PaulaOptions::Model::Clean;   // (no output filters after the levels: the gain is read straight off the output)
         if (before) before (*s, *p);
         p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
-        std::vector<float> L (kB), R (kB), out;
-        for (int i = 0; i < kBlocks; ++i)
+        std::vector<float> L ((size_t) bs), R ((size_t) bs), out;
+        for (int i = 0; i < kBlocks * kB / bs; ++i)
         {
-            if (i == kAt && move) move (*s, *p);
-            p->render (L.data(), R.data(), kB);
+            if (i == kAt * kB / bs && move) move (*s, *p);   // (the same sample at any block size)
+            p->render (L.data(), R.data(), bs);
             out.insert (out.end(), L.begin(), L.end());
         }
         return out;
@@ -16051,7 +16059,8 @@ static void testGainGlides()
     struct Case { const char* name; std::function<void (Song&, Player&)> a, b; float gA, gB; float tol; };
     auto fader = [] (float db) { return [db] (Song& s, Player&) { s.mixer.ch[0].volumeDb = db; }; };
     auto master = [] (float db) { return [db] (Song& s, Player&) { s.mixer.master.volumeDb = db; s.mixer.ch[1].volumeDb = -1.0f; }; };
-    auto dial = [] (float g) { return [g] (Song&, Player& p) { p.options.master = g; }; };
+    auto out = [] (float db) { return [db] (Song& s, Player&) { s.instruments[0].outDb = db; }; };
+    auto outBus = [] (float db) { return [db] (Song& s, Player&) { s.instruments[0].outDb = db; s.instruments[0].utilWidth = 0.5f; }; };   // (a UTILITY gives it a bus)
     auto vol = [] (int v) { return [v] (Song& s, Player&) { s.instruments[0].volume = v; }; };
     auto group = [] (float db) { return [db] (Song& s, Player&) { s.mixer.trackDest[0] = 1; s.mixer.group[0].volumeDb = db; }; };
     // the wet only (the track's own fader shut, its send A before the fader), return A with nothing in it
@@ -16062,7 +16071,7 @@ static void testGainGlides()
     const Case cases[] = {
         { "track fader -6 -> -20 dB", fader (-6.0f), fader (-20.0f), dA, dB, 0.0f },
         { "master fader -6 -> -20 dB", master (-6.0f), master (-20.0f), dA, dB, 0.0f },
-        { "MASTER dial 1.0 -> 0.25", dial (1.0f), dial (0.25f), 1.0f, 0.25f, 0.0f },
+        { "instrument OUT 0 -> -12 dB (no bus: in its voices)", out (0.0f), out (-12.0f), 1.0f, std::pow (10.0f, -12.0f / 20.0f), 1e-6f },
         { "instrument VOL 64 -> 16", vol (64), vol (16), 1.0f, 0.25f, 1e-6f },
         { "group fader -6 -> -20 dB", group (-6.0f), group (-20.0f), dA, dB, 0.0f },
         { "send A 0.8 -> 0.2 (before the fader)", send (0.8f), send (0.2f), 0.8f, 0.2f, 0.0f },
@@ -16083,6 +16092,49 @@ static void testGainGlides()
         std::printf ("  %s: before the move %.1e, after the glide (%d samples) %.1e of the peak; off a line by %.4f of the change - "
                      "planted, the old step: %.3f %s\n", c.name, before, glide, after / std::max (pk, 1e-9f), off, offOld, ok ? "" : "FAILED");
     }
+    // (C03) the same glide at any buffer size: 64-sample blocks against 480 (the move at the same sample); and -INF is silence once settled
+    {
+        const Case bufCases[] = {
+            { "track fader", fader (-6.0f), fader (-20.0f), dA, dB, 0.0f },
+            { "instrument VOL", vol (64), vol (16), 1.0f, 0.25f, 0.0f },
+            { "instrument OUT (voices)", out (0.0f), out (-12.0f), 1.0f, 0.25f, 0.0f },
+            { "instrument OUT (its bus)", outBus (0.0f), outBus (-12.0f), 1.0f, 0.25f, 0.0f },
+        };
+        for (const auto& c : bufCases)
+        {
+            const auto big = render (c.a, [&] (Song& s, Player& p) { c.b (s, p); }, 480);
+            const auto small = render (c.a, [&] (Song& s, Player& p) { c.b (s, p); }, 64);
+            const float pk = diffFrom (big, std::vector<float> (big.size(), 0.0f), 0, (int) big.size());
+            const float d = diffFrom (big, small, 0, (int) big.size()) / std::max (pk, 1e-9f);
+            CHECK (pk > 1e-2f && d < 1e-5f);
+            std::printf ("  %s: 64- against 480-sample blocks differ by %.1e of the peak (float rounding only)%s\n", c.name, d, pk > 1e-2f && d < 1e-5f ? "" : " FAILED");
+        }
+        const Case infCases[] = {
+            { "track fader to -INF", fader (-6.0f), fader (-80.0f), dA, 0.0f, 0.0f },
+            { "master fader to -INF", master (-6.0f), master (-80.0f), dA, 0.0f, 0.0f },
+            { "instrument OUT to -INF", out (0.0f), out (Instrument::kOutMinDb), 1.0f, 0.0f, 0.0f },
+        };
+        for (const auto& c : infCases)
+        {
+            const auto got = render (c.a, [&] (Song& s, Player& p) { c.b (s, p); });
+            const float left = diffFrom (got, std::vector<float> (got.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            const float before = diffFrom (got, std::vector<float> (got.size(), 0.0f), 0, kAt * kB);
+            CHECK (before > 1e-2f && left == 0.0f);
+            std::printf ("  %s: silent once settled (largest sample %.1e)%s\n", c.name, left, before > 1e-2f && left == 0.0f ? "" : " FAILED");
+        }
+        // VOL 0 (the tracker's level, inside the voices' band-limited steps): the glide's many small steps leave the steps' running level
+        // a float rounding away from zero (measured -153 dBFS, a constant while the note lasts); the old instant step (the glide snapped)
+        // leaves exactly 0. Bounded here at -140 dBFS; reported (PW.5 report, C03) - faders, sends, returns, the master and OUT are exact
+        {
+            const auto glided = render (vol (64), [&] (Song& s, Player& p) { vol (0) (s, p); });
+            const auto stepped = render (vol (64), [&] (Song& s, Player& p) { vol (0) (s, p); p.songReplaced(); });
+            const float lg = diffFrom (glided, std::vector<float> (glided.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            const float ls = diffFrom (stepped, std::vector<float> (stepped.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            CHECK (lg < 1e-7f);
+            std::printf ("  instrument VOL to 0: once settled %.1e (%.0f dBFS) - the band-limited steps' running level after the glide; the old instant step left %.1e%s\n",
+                         lg, 20.0 * std::log10 (std::max (lg, 1e-12f)), ls, lg < 1e-7f ? "" : " FAILED");
+        }
+    }
     // a song nobody moves: the glides rest on its values from the first sample (a new song snaps, nothing glides in)
     {
         auto s1 = glideSong(); s1->mixer.ch[0].volumeDb = -9.0f; s1->instruments[0].volume = 30;
@@ -16102,6 +16154,85 @@ static void testGainGlides()
         std::printf ("  a new song's levels from its first sample, nothing glided in from the last song: %.1e\n", d);
     }
 }
+
+// (PW.4 C02, PB-018) keyboard audition latency, measured: where a key played on the computer keyboard (jamNoteOn at a block's start)
+// first sounds, in samples after that block's first sample, for a sample instrument - in an empty song, with a late track insert, a late
+// return insert and a late plug-in instrument elsewhere in the song, through the selected track (STUDIO) and DIRECT. Through a track a key
+// waits for the whole compensation (in time with the track); DIRECT, a sample key waits for nothing - before C02's correction it waited
+// for the slowest return (3000 samples here: the planted case) (PRV_ONLY=keylatency; sample counts, deterministic - not a timing test)
+static void testKeyLatency()
+{
+    std::printf ("== PW.4 C02: keyboard audition latency - where a key's sound starts (samples), STUDIO and DIRECT\n");
+    struct Cfg { const char* name; int trackLate, returnLate, synthLate; };
+    const Cfg cfgs[] = { { "empty song", 0, 0, 0 }, { "a track insert late by 2000", 2000, 0, 0 }, { "a return insert late by 3000", 0, 3000, 0 },
+                         { "a plug-in instrument late by 1500 (another instrument)", 0, 0, 1500 } };
+    for (const auto& cf : cfgs)
+        for (int direct = 0; direct < 2; ++direct)
+        {
+            auto s = glideSong();
+            for (auto& blk : s->blocks) for (auto& row : blk.rows) for (auto& c : row) c = Cell {};   // (no sequenced notes: the key alone)
+            for (auto& rt : s->mixer.ret) for (auto& x : rt.inserts) x = FxSlot {};
+            if (cf.trackLate > 0) { auto& sl = s->mixer.ch[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE"; }
+            if (cf.returnLate > 0) { auto& sl = s->mixer.ret[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "late"; sl.pluginName = "LATE"; s->mixer.ch[0].send[0] = 0.5f; }
+            if (cf.synthLate > 0) { auto& in = s->instruments[5]; in = Instrument {}; in.plugin = true; in.pluginKey = "lates"; in.pluginName = "LATE SYNTH"; }
+            std::vector<Ev> log; long long clock = 0;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+            p->options.model = PaulaOptions::Model::Clean;
+            const int fxLate = std::max (cf.trackLate, cf.returnLate);
+            p->mixer().pluginFactory = [fxLate] (int, const FxSlot&, double) { return std::make_unique<LateFx> (fxLate); };
+            p->setSong (s.get());
+            p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<LateSynth> (&log, &clock, cf.synthLate); };
+            p->synths().syncNow (*s, 48000);
+            p->mixer().syncEffectsNow (s->mixer);
+            p->directAudition.store (direct == 1);
+            p->jamTrack.store (0);
+            std::vector<float> L (480), R (480), out;
+            for (int i = 0; i < 12; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }   // (settled: the compensation measured)
+            p->jamNoteOn (25, 0, 127);
+            for (int i = 0; i < 20; ++i) { p->render (L.data(), R.data(), 480); clock += 480; out.insert (out.end(), L.begin(), L.end()); }
+            const int onset = firstAbove (out);
+            const int comp = p->latencySamples(), instLate = p->instrumentsLate();
+            // what a key should wait for (before the device): through the track, the whole compensation (it plays in time with the track's
+            // notes); DIRECT, a sample instrument's key nothing - not the returns (C02's correction), not another instrument's delay
+            const int want = direct ? 0 : comp;
+            const bool ok = onset >= 0 && std::abs (onset - want) <= 2;
+            std::printf ("  %-56s %-7s key sounds at %5d samples (%.1f ms); compensation %d, slowest instrument %d; expected %d %s\n", cf.name, direct ? "DIRECT" : "STUDIO",
+                         onset, onset / 48.0, comp, instLate, want, ok ? "" : "<- FAILED");
+            CHECK (ok);
+        }
+    // (PW.4 C01) a plug-in's delay changing while the song plays: the compensation pauses (longer) or skips (shorter) - counted for the
+    // DIAGNOSTIC page. Track 1's insert says 1000, then 1600 (a pause of 600), then 400 (a skip of 1200); track 2 lines up with it
+    {
+        struct ChangingLate : Effect
+        {
+            int* lat; XLine d;
+            explicit ChangingLate (int* l) : lat (l) { d.setMax (8192); }
+            void prepare (double) override {} void reset() override { d.clear(); }
+            void process (float* L, float* R, int n, const float*, double) override { d.process (L, R, n, *lat); }
+            int latency() const override { return *lat; }
+        };
+        int lat = 1000;
+        auto s = glideSong();
+        s->blocks[0].at (0, 1) = Cell { 25, 1, 0, 0 };
+        auto& sl = s->mixer.ch[0].inserts[0]; sl.type = FxType::Plugin; sl.pluginKey = "changing"; sl.pluginName = "CHANGING";
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->mixer().pluginFactory = [&lat] (int, const FxSlot&, double) { return std::make_unique<ChangingLate> (&lat); };
+        p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        auto run = [&] (int blocks) { for (int i = 0; i < blocks; ++i) p->render (L.data(), R.data(), 480); };
+        run (10);
+        const auto t0 = p->mixer().transitionStats();
+        lat = 1600; run (10);
+        const auto t1 = p->mixer().transitionStats();
+        lat = 400; run (10);
+        const auto t2 = p->mixer().transitionStats();
+        const bool ok = t1.pauses - t0.pauses >= 1 && t1.pausedSamples == 600 && t2.skips - t1.skips >= 1 && t2.skippedSamples == 1200 && t0.pauses == 0 && t0.skips == 0;
+        CHECK (ok);
+        std::printf ("  a plug-in's delay 1000 -> 1600 -> 400 while playing: %d lines paused (the longest %lld samples), %d skipped (the longest %lld) - on the DIAGNOSTIC page %s\n",
+                     t2.pauses, (long long) t2.pausedSamples, t2.skips, (long long) t2.skippedSamples, ok ? "" : "FAILED");
+    }
+}
+
 
 
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it
@@ -16642,6 +16773,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "gainglide") { testGainGlides(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "keylatency") { testKeyLatency(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "graph") { testRoutingGraph(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncemodes") { testBounceModes(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }

@@ -187,6 +187,8 @@ public:
     void moveSelected (int delta);
     void cloneInPlace();          // (the highlighted positions when there's a highlight - item 42)
     void cloneRangeInPlace();
+    void pickPosition (int r);        // (PW.4 C07: Cmd-click - this position into the picked set or out of it; tests)
+    void clonePickedInPlace();        // (PW.4 C07: CLONE IN PLACE on the picked positions)
     void combineSelection();                 // COMBINE: the highlighted positions' blocks into one new block
     void setLoopSelection (bool on);         // LOOP SELECTION: song play loops the highlighted positions
     PixList& listView() { return list; }     // (tests)
@@ -317,7 +319,8 @@ public:
     std::function<void()> openEq, openFx;   // (Test Build 4, PG-022, POLAR) EQ and FX: the two pages that replace EQ/FX there
     void showPageKeys (bool load, bool edit, bool params, bool eq, bool fx);   // (Feature Update 5; PW item 3) the key of the page that is up lit
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
-    void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
+    void clearInstrument();
+    void askClearInstrument();   // (PW.4 C11) Delete in the INSTRUMENTS list: asks first - CLEAR or CANCEL            // (the right-click's CLEAR, the Delete key; tests)
     void soloInstrument (int instrument, bool additive);   // (item 41) SOLO by instrument: the key, MORE's line, tests
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)
@@ -346,7 +349,9 @@ private:
     PixButton loopBtn { "LOOP", true };
     PixButton soloBtn { "SOLO", true };   // (Production Workflow item 41, POLAR: beside LOOP; every skin: MORE's SOLO line)
     PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) NAME, CLEAR - the list keeps its height
-    NumberBox vol { "VOL", 0, 64, 64 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
+    // (PW.4 C05) the list's level is the instrument's OUT (after its EQ and effects), in tenths of a dB: -600 = -INF .. +120 = +12 dB. VOL
+    // (before the effects: the drive into them) stays on EDIT / PARAMS
+    NumberBox vol { "OUT", -600, 120, 0 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
     NumberBox loopStart { "LSTRT", 0, 1, 0 }, loopLen { "LLEN", 0, 1, 0 };
     WaveView wave;
     std::unique_ptr<juce::FileChooser> chooser;

@@ -9,6 +9,7 @@
 #include "engine/CraftySynth.h"
 #include "Diagnostics.h"
 #include "ui/ChoiceBox.h"
+#include "ui/LoadAsk.h"
 #include "ui/MeterColours.h"
 #include "engine/Capture.h"
 #include "engine/Groove.h"
@@ -27,7 +28,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
       pattern (p), lane (p), pads (p),
       sequence (p, [this] { refreshAll(); }),
       blockPanel (p, [this] { refreshAll(); }),
-      instruments (p, [this] { refreshAll(); }, [this] (const juce::String& s) { setStatus (s); }),
+      instruments (p, [this] { refreshAll(); if (params.isVisible()) params.refresh(); if (synthPage.isVisible()) synthPage.refresh(); },   // (PW.4 C05: the list's OUT and the page's in step)
+                   [this] (const juce::String& s) { setStatus (s); }),
       spectrum (p), sampleEditor (p), browser (p), params (p), synthPage (p), midiPage (p), arrange (p), mixer (p), chords (p), samplePage (p), cvPage (p), cvSources (p), outMeter (p)
 {
     auto& st = proc.editorState;
@@ -400,13 +402,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     ledBtn.onClick = [this] { proc.history.settings ("LED FILTER"); proc.withLock ([&] { proc.song.ledFilterAtStart = ledBtn.getToggleState(); proc.player.setLed (ledBtn.getToggleState()); }); };
     sepSlider.defaultValue = 0.2f;
     sepSlider.labelChars = volSlider.labelChars = 4;
-    volSlider.defaultValue = 0.5f;
-    volSlider.format = [] (float v) { return juce::String (juce::roundToInt (v * 200)) + "%"; };
+    volSlider.defaultValue = 1.0f;   // (PW.4 C04: MONITOR, 0 .. 100 % - unity at the top, no gain above it)
+    volSlider.format = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
     sepSlider.onChange = [this] (float) { applyOptions(); };
     volSlider.onChange = [this] (float) { applyOptions(); };
     // the master VOL: a compact box by the L / R meter (0-200 %, 100 = as it is)
     volBox.compact = true; volBox.labelChars = 3; volBox.valueChars = 3;
-    volBox.onChange = [this] (int v) { volSlider.setValue (v / 200.0f); applyOptions(); setStatus ("MASTER VOLUME " + juce::String (v) + "% (AFTER EVERYTHING, BEFORE THE OUTPUT)"); };
+    volBox.onChange = [this] (int v) { volSlider.setValue (v / 100.0f); applyOptions(); setStatus (monitorStatus (v)); };
     // SEP (stereo separation) lives in a menu now: right-click a machine button, or the View menu
     for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn }) b->onRightClick = [this] { showSeparationMenu(); };
 
@@ -841,7 +843,7 @@ void PaulaEditor::setFocusSection (PaulaProcessor::FocusSection f)
         repaint();
         if (f == PaulaProcessor::FocusSection::Sequence) setStatus ("SEQUENCE LIST: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
         if (f == PaulaProcessor::FocusSection::Arranger) setStatus ("ARRANGER: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
-        if (f == PaulaProcessor::FocusSection::Instruments) setStatus ("INSTRUMENTS: UP / DOWN, PAGE UP / DOWN, HOME / END PICK THE INSTRUMENT - THE PATTERN STAYS WHERE IT IS; NOTES STILL GO TO THE PAGE; RETURN OR A CLICK ON THE PAGE GIVES IT THE KEYBOARD BACK");
+        if (f == PaulaProcessor::FocusSection::Instruments) setStatus ("INSTRUMENTS: UP / DOWN, PAGE UP / DOWN, HOME / END PICK THE INSTRUMENT; DELETE ASKS BEFORE CLEARING IT - THE PATTERN STAYS AS IT IS; NOTES STILL GO TO THE PAGE; RETURN OR A CLICK ON THE PAGE GIVES IT THE KEYBOARD BACK");
         if (f == PaulaProcessor::FocusSection::Block)    setStatus ("BLOCK: DELETE ASKS BEFORE DELETING THE BLOCK ITSELF - COPY, CUT, PASTE AND THE ARROWS WORK ON BLOCKS HERE; RETURN GOES BACK TO THE PATTERN");
     }
 }
@@ -974,8 +976,13 @@ void PaulaEditor::applyOptions()
             if (o.isAmiga()) o.crunch8ch = crunchBtn.getToggleState();
         }
         o.stereoSep = sepSlider.value;
-        o.master = volSlider.value * 2.0f;
     });
+    proc.setMonitor (volSlider.value);   // (PW.4 C04: MONITOR - the listening level, the processor's, never in the mix)
+}
+
+juce::String PaulaEditor::monitorStatus (int percent)
+{
+    return "MONITOR " + juce::String (percent) + "% - LISTENING LEVEL ONLY (SPEAKERS / HEADPHONES): THE MIX, THE MASTER FADER AND EVERY EXPORT STAY AS THEY ARE";
 }
 
 void PaulaEditor::syncPlayKeys()
@@ -1047,8 +1054,8 @@ void PaulaEditor::refreshAll()
     ledBtn.setEnabled (! akai);
     ledBtn.setToggleState (song.ledFilterAtStart, juce::dontSendNotification);
     sepSlider.setValue (o.stereoSep);
-    volSlider.setValue (o.master * 0.5f);
-    volBox.setValue (juce::roundToInt (o.master * 100.0f));
+    volSlider.setValue (proc.monitor());
+    volBox.setValue (juce::roundToInt (proc.monitor() * 100.0f));
 
     editBtn.setToggleState (st.editMode, juce::dontSendNotification);
     loopBtn.setToggleState (st.loopOn, juce::dontSendNotification);
@@ -2146,7 +2153,28 @@ void PaulaEditor::openLoad (int kind)
     refreshAll();
 }
 
+// (PW.4 C06) a built-in synth into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one
+// as always (makeBuiltinSynthNow: the new synth, its inserts emptied)
 void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
+{
+    const int i = proc.editorState.instrument;
+    auto made = std::make_shared<prv::Instrument>();
+    if (key == prv::kRaveKey) prv::makeRave (*made, raveType); else prv::makeBuiltin (*made, key);
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::askLoadInto (proc.song.instruments[(size_t) i], i, juce::String (made->pluginName) + (key == prv::kRaveKey ? " " + juce::String (prv::raveTypeName (raveType)) : juce::String()),
+        [safe, made, i]
+        {
+            if (safe == nullptr) return;
+            juce::String said;
+            safe->proc.replaceKeepingSettings (i, *made, said);
+            safe->refreshAll(); safe->setView (View::Engine); safe->setStatus (said);
+        },
+        [safe, key, raveType] { if (safe != nullptr) safe->makeBuiltinSynthNow (key, raveType); },
+        [safe, i] { if (safe != nullptr) safe->setStatus ("NOTHING LOADED - INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " AS IT WAS"); },
+        [safe, key, raveType] { if (safe != nullptr) safe->makeBuiltinSynthNow (key, raveType); });
+}
+
+void PaulaEditor::makeBuiltinSynthNow (const std::string& key, int raveType)
 {
     const int i = proc.editorState.instrument;
     proc.history.instrument (i, key == prv::kSubKey ? "SUB SYNTH" : key == prv::kReeseKey ? "REESE SYNTH" : key == prv::kRaveKey ? "RAVE SYNTH" : key == prv::kRomKey ? "ROM SYNTH" : key == prv::kMorphKey ? "MORPH SYNTH" : key == prv::kAcidKey ? "ACID SYNTH" : key == prv::kTg101Key ? "TG 101" : key == prv::kHelixKey ? "HELIX" : key == prv::kCraftyKey ? "CRAFTY" : key == prv::kPadKey ? "PAD SYNTH" : key == prv::kDrum808Key ? "808 DRUMS" : key == prv::kDrum909Key ? "909 DRUMS" : "GRANULAR SYNTH");
@@ -2164,6 +2192,26 @@ void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
 }
 
 void PaulaEditor::makeChoppage()
+{
+    // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+    const int i = proc.editorState.instrument;
+    auto made = std::make_shared<prv::Instrument>();
+    made->plugin = true; made->pluginKey = prv::kChoppageKey; made->pluginName = "CHOPPAGE"; made->name = "CHOPPAGE";
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::askLoadInto (proc.song.instruments[(size_t) i], i, "CHOPPAGE",
+        [safe, made, i]
+        {
+            if (safe == nullptr) return;
+            juce::String said;
+            safe->proc.replaceKeepingSettings (i, *made, said);
+            safe->refreshAll(); safe->setView (View::Synth); safe->synthPage.openWindow(); safe->setStatus (said);
+        },
+        [safe] { if (safe != nullptr) safe->makeChoppageNow(); },
+        [safe, i] { if (safe != nullptr) safe->setStatus ("NOTHING LOADED - INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " AS IT WAS"); },
+        [safe] { if (safe != nullptr) safe->makeChoppageNow(); });
+}
+
+void PaulaEditor::makeChoppageNow()
 {
     // CHOPPAGE is hosted like a plug-in (its own S950 window), but comes with the app
     const int i = proc.editorState.instrument;

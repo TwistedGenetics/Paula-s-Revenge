@@ -81,6 +81,7 @@ public:
     bool cycleInstrumentPages (int dir);              // (v0.79) Tab: EDIT > EQ/FX > PARAMS > the pattern
     void showLoadMenu();                              // (v0.79) LOAD: SAMPLE, BUILT-IN SYNTH, VST3 / AU, SAVED, MIDI OUT, CV OUT, RECORD
     void makeBuiltinSynth (const std::string& key, int raveType = 0);   // the current instrument becomes SUB / REESE / GRANULAR / RAVE (that sound) - its page opens
+    void makeBuiltinSynthNow (const std::string& key, int raveType = 0);   // (PW.4 C06: without asking - an empty instrument, or CLEAR SETTINGS & LOAD)
     prv::ui::MidiOutPage& getMidiPage() { return midiPage; }
     prv::ui::ChoiceBox& getChoice() { return choice; }
     prv::ui::HelpPage& getHelp() { return help; }
@@ -89,6 +90,7 @@ public:
     prv::ui::CvOutPage& getCvPage() { return cvPage; }
     prv::ui::CvSourcesPage& getCvSources() { return cvSources; }
     void makeChoppage();                              // (v1.01) the current instrument becomes CHOPPAGE (its own window)
+    void makeChoppageNow();                           // (PW.4 C06: without asking)
     void makeCvOut();                                 // the current instrument plays a modular (CV OUT)
     // LOAD's tabs (and the instrument list's right-click): 0 SAMPLES (the browser), 1 VST / AU (the instrument
     // plug-ins), 2 MIDI OUT (the outputs), 3 CV OUT (asks first: it turns the instrument into one), 4 SYNTHS
@@ -271,7 +273,7 @@ private:
     PixButton steppedBtn { "STEPPED", true }, eightBitBtn { "8-BIT", true }, crunchBtn { "8CH GRIT", true }, ledBtn { "LED", true };
     PixLabel  ledLabel { {}, false };
     PixSlider sepSlider { "SEP" }, volSlider { "VOL" };   // (not shown: they hold SEP and VOL)
-    NumberBox volBox { "VOL", 0, 200, 100 };
+    NumberBox volBox { "MON", 0, 100, 100 };   // (PW.4 C04: MONITOR, 0 .. 100 %)
     std::unique_ptr<prv::Autosave> autosave;
 
     // song strip
@@ -309,8 +311,10 @@ private:
     void updateAudioKeyText();                            // AUDIO shows the model in use
     void rememberRecent (const juce::File&);
 public:
-    void setMasterPercent (int percent, bool say = true);     // 0..200, as the VOL slider and box set it
-    int  masterPercent() const { return juce::roundToInt (volSlider.value * 200.0f); }
+    // (PW.4 C04) the top-right dial is MONITOR: the listening level, 0 .. 100 % (the processor's, never in the mix or an export)
+    void setMasterPercent (int percent, bool say = true);     // 0..100, as the VOL slider and box set it
+    int  masterPercent() const { return juce::roundToInt (volSlider.value * 100.0f); }
+    static juce::String monitorStatus (int percent);
     void showAppMenu (juce::Component* drawInside = nullptr); // the grouped menu (PROJECT, IMPORT & EXPORT ...); drawInside: tools, with no screen
     juce::PopupMenu buildAppMenu();                           // (tests) the same menu, not shown
     juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown: PLAYBACK MODEL, PLAYBACK OPTIONS

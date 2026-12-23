@@ -1195,7 +1195,7 @@ int main (int argc, char** argv)
                 auto f3 = outDir.getChildFile ("p14_audio_dropdown_s950.png"); f3.deleteFile(); juce::FileOutputStream os3 (f3); juce::PNGImageFormat().writeImageToStream (akai, os3);
                 ed->audioMenuChosen (1); pump (60); ed->refreshAll(); pump (20);
             }
-            ed->setMasterPercent (140); pump (50); shot (*ed, "p10_master_140.png");
+            ed->setMasterPercent (40); pump (50); shot (*ed, "p10_monitor_40.png");   // (PW.4 C04: MONITOR, 0 .. 100 %)
             ed->setMasterPercent (100);
             const bool was = ed->autosaveOn(); ed->setAutosaveOn (false); pump (50); shot (*ed, "p11_autosave_off.png"); ed->setAutosaveOn (was);
             // (PG-019) track names in the header: short, long (16 letters, the most a name takes), none (TRACK n), one muted;

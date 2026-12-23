@@ -141,6 +141,7 @@ stage it has really reached; the later columns are cumulative subsets of "Implem
 | - of which native validation passed (automated) | 33 | the 33 before CP21 - **the pw.3 Mac build, run 51194705217** (ui2_test 1876 / 1876, engine 19 / 19, profile 13 / 13; 23 Dec 2026); CP21's 28, 29, 32, 41, 57: NOT RUN (a pw.4 build is proposed, not started). Earlier: 25 at the CP13 build (run 50937740186); pw.2 (run 51175282633) failed one check (a test wait, CHECKPOINT_20A) |
 | - of which owner accepted | 0 | none yet (POC approvals - 1, 11, 22 + 54, 43, 26 - are design approvals, not acceptance) |
 
+(23 Dec 2026, later: the PW.4 owner feedback C01-C11 is its own correction package - PW5_CORRECTION_PACKAGE_REPORT.md; the owner's new requirements C07-C10 (PF-060..063) extend items 42 and 48's area and are tracked in the feedback register, not counted below; nothing here changes.)
 Progress: **43 of 52 implemented (82.7 %)**, 0 partial, 9 not started or at audit / concept (roadmap reconciliation, 23 Dec 2026, owner
 direction s5). PW-WP1 completed 38 (the focus sweep), 23 + 49, 42 and 48 (its random values and preview stay outstanding, pending owner
 direction); PW-WP2 completed 16 + 50. Still to do and kept: 21 keys K1-K10 (approved), 24 note mute (option A approved), 27 selected-note

@@ -66,6 +66,17 @@ int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made)
     const int n = (int) song.sequence.size();
     if (from > to) std::swap (from, to);
     if (from < 0 || to >= n) return -1;
+    std::vector<int> ps;
+    for (int p = from; p <= to; ++p) ps.push_back (p);
+    return cloneSetInPlace (song, std::move (ps), made);
+}
+
+int cloneSetInPlace (Song& song, std::vector<int> positions, std::vector<int>* made)
+{
+    const int n = (int) song.sequence.size();
+    std::sort (positions.begin(), positions.end());
+    positions.erase (std::unique (positions.begin(), positions.end()), positions.end());
+    if (positions.empty() || positions.front() < 0 || positions.back() >= n) return -1;
     // the room first, so a refusal changes nothing: unused empty blocks plus the numbers not made yet (re-pointing a position
     // can only free more)
     int room = kMaxBlocks - (int) song.blocks.size();
@@ -82,15 +93,15 @@ int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made)
             }
         if (empty) ++room;
     }
-    if (room < to - from + 1) return -1;
+    if (room < (int) positions.size()) return -1;
     if (made != nullptr) made->clear();
-    for (int p = from; p <= to; ++p)
+    for (int p : positions)
     {
         const int nb = cloneInPlace (song, p);
         if (nb < 0) return -1;   // (not reached: the room was counted)
         if (made != nullptr) made->push_back (nb);
     }
-    return to - from + 1;
+    return (int) positions.size();
 }
 
 int combinePositions (Song& song, int from, int to)
@@ -747,7 +758,9 @@ bool planReplaceKeep (const Song& song, int i, const Instrument& made, ReplaceKe
     m.stretchSrc = made.stretchSrc;   // (none: STRETCH fits the new sample again)
     m.plugin = made.plugin; m.pluginKey = made.pluginKey; m.pluginName = made.pluginName; m.pluginState = made.pluginState;
     m.midiOut = made.midiOut; m.midiDevice = made.midiDevice; m.midiChannel = made.midiChannel; m.midiDelayMs = made.midiDelayMs;
-    for (int k = 0; k < kInstrumentKnobs; ++k) m.midiCC[k] = made.midiCC[k];
+    // (PW.4 C06) the knobs' MIDI CCs (what a MIDI OUT sends for them) stay with the instrument, as item 17 keeps them when a sample is loaded
+    // over a sample: only a MIDI OUT source brings its own (MIDI OUT isn't offered here, so in practice they are always kept)
+    if (made.isMidiOut()) for (int k = 0; k < kInstrumentKnobs; ++k) m.midiCC[k] = made.midiCC[k];
     m.midiGear = made.midiGear; m.midiClock = made.midiClock;
     m.cvOut = made.cvOut; m.cvPitchOut = made.cvPitchOut; m.cvGateOut = made.cvGateOut; m.cvVelOut = made.cvVelOut; m.cvModOut = made.cvModOut;
     m.cvFullScale = made.cvFullScale; m.cvGateVolts = made.cvGateVolts; m.cvOctave = made.cvOctave;

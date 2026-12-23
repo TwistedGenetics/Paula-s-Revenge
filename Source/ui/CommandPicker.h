@@ -22,6 +22,7 @@ public:
     const std::vector<CommandInfo>& cmds() const { return entries != nullptr ? *entries : commandList(); }
     // (Test Build 6, WP1) set: a CLEAR (DEL) key beside INSERT - the cell's command taken out (Delete / Backspace too)
     std::function<void()> onClear;
+    std::function<void()> onSelectMatching;   // (PW.4 C10) SELECT ALL MATCHING - shown only where set (a pattern cell that holds a command)
     std::function<void()> onCancel;
     // (PF-012) REAL-TIME EDITING: opened on a cell that already holds a command, every change made here goes out at once
     // (the owner writes it into the pattern: it is heard on the command's next trigger, the window still open)
@@ -60,7 +61,7 @@ public:
 
 private:
     PixList list;
-    PixButton insertBtn { "INSERT (ENTER)" }, cancelBtn { "CANCEL (ESC)" }, clearBtn { "CLEAR (DEL)" };
+    PixButton insertBtn { "INSERT (ENTER)" }, cancelBtn { "CANCEL (ESC)" }, clearBtn { "CLEAR (DEL)" }, matchBtn { "SELECT ALL MATCHING" };
     std::vector<CommandPart> parts;
     std::vector<uint8_t> examples;
     std::vector<juce::Rectangle<float>> digitBoxes, exampleRows;   // (where they were drawn: clicks)

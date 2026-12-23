@@ -8,6 +8,7 @@
 #include <deque>
 #include "engine/Song.h"
 #include "engine/Player.h"
+#include "engine/GainGlide.h"
 #include "engine/ClockSync.h"
 #include "engine/Recorder.h"
 #include "engine/LowEnd.h"
@@ -197,6 +198,11 @@ public:
     prv::ChordTable globalChords = prv::loadGlobalChords();
     // output fade (0..1): the standalone app fades out, switches the output device, fades back in
     std::atomic<float> outputGainTarget { 1.0f };
+    // (PW.4 C04) MONITOR: the listening level (0 = silence .. 1 = unity, never above), the top-right dial. Applied last, to what goes to
+    // the device's outputs 1-2 only: after the master (its processing, fader, the safety limiter), the meters and RESAMPLE; never in a
+    // render, export, stem or bounce (those run the player on their own, without it). An app preference ("monitorLevel"), not the song's
+    void  setMonitor (float level);
+    float monitor() const { return monitorLevel.load (std::memory_order_relaxed); }
 
     // SAMPLE: recording the input (or the app's own output) into an instrument
     prv::TakeRecorder recorder;
@@ -233,6 +239,8 @@ public:
     std::atomic<uint32_t> nonFiniteOut { 0 };   // (PR-AUD-015) blocks where NaN / Inf was caught on the way out
     std::atomic<bool>  audioRunning { false };  // processBlock has run recently (a device is open)
     double audioRate() const { return currentRate; }   // the rate the audio runs at (prepareToPlay)
+    std::atomic<float> monitorLevel { 1.0f };
+    prv::GainGlide monitorGl;                                   // (audio thread: MONITOR glides, as the levels do - PW.4 C03)
     float outputGain = 1.0f;                                    // (audio thread)   // CHORDS: every new song starts with a copy
     juce::String chordReport (const prv::Song&) const;          // after loading: how its chords compare with the global set
     bool isRunningStandalone() const { return true; }   // v0.8: the app is standalone only
@@ -292,6 +300,9 @@ public:
         int  selLoopFrom = 0, selLoopTo = 0;
         // highlighted song positions: seqAnchor .. seqPos (equal = just the one); shared clipboard
         int  seqAnchor = -1, seqSelCursor = -1;   // the range holds while seqPos == seqSelCursor
+        // (PW.4 C07) positions picked one by one (Cmd-click in the SEQUENCE list): a selection that needn't be a run - sorted; empty = the
+        // range above alone. CLONE IN PLACE gives each its own copy; a plain click or Shift-click goes back to a range
+        std::vector<int> seqPicked;
         std::vector<int> seqClip;
         std::vector<prv::SongSection> seqClipSections;
         // (PF-014) the copied block, for PASTE TO BLOCK: COPY BLOCK (the Block Menu, Cmd+Shift+C in the pattern), or the block
@@ -351,6 +362,9 @@ public:
     // every setting that isn't the source's own kept. One undo step - the instrument's, or the whole song's when automation on the old
     // source's own controls is bypassed or cleared. `said`: what happened, for the status line. Message thread
     bool replaceKeepingSettings (int instrument, const prv::Instrument& made, juce::String& said);
+    // (PW.4 C06) CLEAR SETTINGS & LOAD: instrument i becomes `made` - a new instrument, its own inserts emptied - in one undo step
+    // (`made` leaves with the old instrument, freed after the lock)
+    void loadClearingSettings (int instrument, prv::Instrument& made, const juce::String& label);
     void noteSampleSource (int instrument, const juce::File& f)
     {
         if (instrument < 0 || instrument >= prv::kMaxInstruments) return;

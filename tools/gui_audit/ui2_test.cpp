@@ -184,10 +184,12 @@ struct Ui2Test
         check (st.track == 5 && ed.pattern.firstTrack() <= 5 && ed.pattern.firstTrack() + ed.pattern.visibleTracks() > 5, "TRK 6: the cursor on track 6, its page shown");
         // SEP / VOL (D2)
         ed.sepSlider.setValue (0.5f, true); ed.volSlider.setValue (0.25f, true); pump (10);
-        check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (pl.options.master - 0.5f) < 1e-4f, "SEP and VOL sliders set the separation and master volume");
-        if (ed.isPolarR2()) check (! ed.sepSlider.isVisible() && ! ed.volSlider.isVisible() && ! ed.volBox.isVisible() && ed.masterDial.isVisible() && ed.masterPercent() == 50,
-                                   "POLAR revision 2: VOL is the MASTER dial (showing the 50% just set); the SEP and VOL sliders are not shown (SEP is in the menu)");
+        check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (r.proc->monitor() - 0.25f) < 1e-4f && std::abs (pl.options.studyGain - 1.0f) < 1e-9f,
+               "SEP and VOL sliders set the separation and MONITOR (PW.4 C04: the processor's listening level, not the player's)");
+        if (ed.isPolarR2()) check (! ed.sepSlider.isVisible() && ! ed.volSlider.isVisible() && ! ed.volBox.isVisible() && ed.masterDial.isVisible() && ed.masterPercent() == 25,
+                                   "POLAR revision 2: VOL is the MONITOR dial (showing the 25% just set); the SEP and VOL sliders are not shown (SEP is in the menu)");
         else check (ed.sepSlider.isVisible() && ed.volSlider.isVisible() && ! ed.volBox.isVisible(), "SEP and VOL shown (the VOL box is the retro layout's)");
+        ed.setMasterPercent (100, false);
         // panels: the moved keys
         check (! ed.instruments.nameBtn.isVisible() && ! ed.instruments.clearBtn.isVisible() && ed.instruments.moreBtn.isVisible() && ed.instruments.nameBtn.onClick && ed.instruments.clearBtn.onClick,
                "NAME and CLEAR in the instrument panel's MORE menu (their commands kept)");
@@ -1646,26 +1648,27 @@ struct Ui2Test
                 ed.trkBox.setValue (12, true);
                 check (st.track == 11, "TRK still moves the cursor to a track (12)");
             }
-            // ---- MASTER: the dial is the same volume, same range
+            // ---- MONITOR (PW.4 C04: the old MASTER dial): the listening level, 0 to 100 %, the processor's - the player (the mix) untouched
             {
                 check (ed.masterDial.isVisible() && ! ed.volSlider.isVisible() && ! ed.sepSlider.isVisible() && ed.outMeter.isVisible() && ed.outMeter.stacked
                        && ed.outMeter.getBounds().getCentreY() < ed.playSongBtn.getY() && ed.masterDial.getRight() <= ed.outMeter.getX(),
-                       "MASTER dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown");
-                ed.setMasterPercent (140);
-                check (std::abs (r.proc->player.options.master - 1.4f) < 0.001f && ed.masterPercent() == 140, "MASTER 140% sets the player's master gain to 1.40");
-                ed.setMasterPercent (500); const float top = r.proc->player.options.master; ed.setMasterPercent (-5);
-                check (std::abs (top - 2.0f) < 0.001f && r.proc->player.options.master < 0.001f, "MASTER keeps its range (0 to 200%)");
-                ed.setMasterPercent (100);
+                       "MONITOR dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown");
+                ed.setMasterPercent (40);
+                check (std::abs (r.proc->monitor() - 0.4f) < 0.001f && ed.masterPercent() == 40 && std::abs (r.proc->player.options.studyGain - 1.0f) < 1e-9f,
+                       "MONITOR 40% sets the processor's listening level to 0.40; the player's output level stays 1");
+                ed.setMasterPercent (500); const float top = r.proc->monitor(); ed.setMasterPercent (-5);
+                check (std::abs (top - 1.0f) < 0.001f && r.proc->monitor() < 0.001f, "MONITOR keeps its range (0 to 100%: no gain above unity)");
+                ed.setMasterPercent (50);
                 auto& d = ed.masterDial;
                 const juce::Point<float> at (10.0f, 10.0f);
                 auto src = juce::Desktop::getInstance().getMainMouseSource();
                 d.mouseDown (mouseAt (d, at));
                 d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
                 const int coarse = ed.masterPercent();
-                ed.setMasterPercent (100);
+                ed.setMasterPercent (50);
                 d.mouseDown (mouseAt (d, at));
                 d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
-                check (coarse == 120 && ed.masterPercent() == 105, "the dial: 40 pixels up = +20%; with Shift +5% (fine) (" + juce::String (coarse) + ", " + juce::String (ed.masterPercent()) + ")");
+                check (coarse == 70 && ed.masterPercent() == 55, "the dial: 40 pixels up = +20%; with Shift +5% (fine) (" + juce::String (coarse) + ", " + juce::String (ed.masterPercent()) + ")");
                 ed.setMasterPercent (100);
             }
             // ---- AUDIO: the six models, each through its own key
@@ -2233,6 +2236,14 @@ struct Ui2Test
     // A key goes the way the window's peer sends it (JUCE ComponentPeer::handleKeyPress): to the component that has the
     // keyboard, then up through its parents until one uses it. Headless nothing has the keyboard, so the route starts at the
     // component the click gives it to. (The native route is checked on the owner's Mac in Test Build 4.)
+    // (PW.4 C06) a load into an instrument that has a sound asks KEEP SETTINGS & LOAD (0) / CLEAR SETTINGS & LOAD (1) / CANCEL (2): the answer
+    static bool answerLoad (PaulaEditor& ed, int a)
+    {
+        auto& c = ed.getChoice();
+        if (! c.isVisible() || ! c.getTitle().contains ("INTO IT?")) return false;
+        c.choose (a); pump (2);
+        return true;
+    }
     static bool route (juce::Component& from, const juce::KeyPress& k)
     {
         for (auto* c = &from; c != nullptr; c = c->getParentComponent())
@@ -3918,7 +3929,9 @@ struct Ui2Test
             st.instrument = 3; ed.refreshAll(); sp.tick(); pump (2);
             const auto stale0 = host.staleAsyncLoads;
             pick (sp, "PRV SYNTH ASYNC");
+            answerLoad (ed, 1);   // (PW.4 C06: if it had a sound - CLEAR SETTINGS & LOAD, as a plug-in load always was)
             pick (sp, "PRV SYNTH A");
+            answerLoad (ed, 1);
             pump (40);
             ed.setView (V::Synth); pump (4);   // (an empty instrument's page had closed: as the user's LOAD, the instrument's page)
             if (std::getenv ("UI2_DEBUG")) std::printf ("DBG replace %s stale %u/%u ed %p vis %d show %d bounds %s place %d ep %d\n", synthAt (3) ? synthAt (3)->getName().toRawUTF8() : "-", host.staleAsyncLoads, stale0, (void*) sp.pluginEditorArea().editor(), (int) sp.pluginEditorArea().isVisible(), (int) sp.pluginEditorArea().isShowing(), sp.pluginEditorArea().getBounds().toString().toRawUTF8(), sp.pluginEditorArea().currentPlace(), (int) sp.editorPage());
@@ -5620,6 +5633,294 @@ struct Ui2Test
         line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
     }
 
+    // ---- PW.4 C07-C10: non-contiguous CLONE IN PLACE (Cmd-click), FX entry moving along the command, Shift+Up / Down in FX1 / FX2, and
+    // SELECT ALL MATCHING FX COMMANDS - each touching only what it should, each one undo step
+    static void c07to10 (const juce::File& out)
+    {
+        line ("PW.4 C07-C10: CMD-CLICK CLONING, FX ENTRY, FX SHIFT SELECTION, SELECT ALL MATCHING FX COMMANDS (POLAR 1440 x 940)");
+        using K = juce::KeyPress;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& sq = ed.sequence; auto& pe = ed.pattern;
+        // C07: positions 000, 002 and 004 picked one by one (Cmd-click), 001 and 003 not; CLONE IN PLACE: each picked its own copy
+        {
+            pr.withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; });
+            st.seqPos = 0; ed.refreshAll(); pump (3);
+            const auto seq0 = song.sequence; const int u0 = pr.history.undoCount();
+            sq.seqOps().select (0, 0);
+            sq.pickPosition (2); sq.pickPosition (4); sq.pickPosition (3); sq.pickPosition (3);   // (003 in, then out again)
+            ed.refreshAll(); pump (2);
+            const bool picked = st.seqPicked == std::vector<int> { 0, 2, 4 } && ed.statusText.contains ("PICKED");
+            const auto lines = prv::ui::SeqEditor::sharedMenuLines() (2);
+            const bool menuSays = ! lines.empty() && lines.front().name == "CLONE IN PLACE (EACH PICKED POSITION ITS OWN COPY)";
+            snapTo (ed, out, "pw5_c07_picked_1440.png");
+            sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+            const auto& s = song.sequence;
+            const bool own = s.size() == 5 && s[1] == 1 && s[3] == 2 && s[0] != 0 && s[2] != 0 && s[4] != 0 && s[0] != s[2] && s[2] != s[4] && s[0] != s[4]
+                             && pr.history.undoCount() == u0 + 1 && ed.statusText.startsWith ("POSITIONS 000, 002, 004 NOW PLAY THEIR OWN COPIES");
+            pr.history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = song.sequence == seq0;
+            sq.seqOps().select (1, 1);   // (a plain pick: a range again)
+            const bool back = st.seqPicked.empty();
+            check (picked && menuSays && own && undone && back, "C07: Cmd-click picks 000, 002, 004 (003 in and out again) " + juce::String (picked ? "yes" : "NO") + "; the menu line says PICKED "
+                   + (menuSays ? "yes" : "NO") + "; CLONE IN PLACE: each its own copy, 001 / 003 untouched, one undo step " + (own ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO")
+                   + "; a plain click is a range again " + (back ? "yes" : "NO"));
+        }
+        // C08: C, 4, 0 typed in FX1 (and FX2): the cursor along the command, then back to its first column and the edit step
+        {
+            ed.setView (PaulaProcessor::EditorState::View::Pattern); st.showFx2 = true; ed.refreshAll(); ed.resized(); pump (2);
+            st.editMode = true; st.block = song.sequence[0]; st.line = 4; st.track = 2; st.step = 1; st.follow = false;
+            const int blk = song.safeBlock (st.block);
+            pr.withLock ([&] { auto& c = song.blocks[(size_t) blk].at (4, 2); c = prv::Cell {}; c.note = 25; c.instr = 1; song.blocks[(size_t) blk].at (5, 2) = prv::Cell {}; });
+            juce::String trail;
+            auto type = [&] (int col, const char* keys)
+            {
+                st.column = col; st.line = 4; trail.clear();
+                for (const char* k = keys; *k; ++k) { pe.keyPressed (K (*k, 0, (juce::juce_wchar) *k)); trail << st.column << "/" << st.line << " "; }
+            };
+            type (3, "c40");
+            const auto& c = song.blocks[(size_t) blk].at (4, 2);
+            const bool fx1 = c.cmd == 0x0C && c.param == 0x40 && c.note == 25 && c.instr == 1 && trail.trim() == "4/4 5/4 3/5";
+            const juce::String t1 = trail;
+            type (6, "a12");
+            const bool fx2 = c.cmd2 == 0x0A && c.param2 == 0x12 && c.cmd == 0x0C && trail.trim() == "7/4 8/4 6/5";
+            check (fx1 && fx2, "C08: C40 typed in FX1 - the cursor C -> 4 -> 0, then FX1's first column on the next line (" + t1.trim() + ") " + juce::String (fx1 ? "yes" : "NO")
+                   + "; A12 in FX2 the same (" + trail.trim() + ") " + (fx2 ? "yes" : "NO") + "; the note and instrument untouched");
+        }
+        // C09: Shift+Down in FX1 marks FX1 alone, past the rows shown; Delete clears FX1's entries only
+        {
+            const int blk = song.safeBlock (st.block);
+            const int lines = song.blocks[(size_t) blk].lines;
+            pr.withLock ([&] { for (int l = 0; l < lines; ++l) { auto& c = song.blocks[(size_t) blk].at (l, 2); c = prv::Cell {}; c.note = 25; c.instr = 1; c.cmd = 0x0C; c.param = (uint8_t) l; c.cmd2 = 0x08; c.param2 = 0x80; } });
+            pe.clearSelection(); st.column = 4; st.line = 0;
+            const int rows = std::max (1, (int) ((float) pe.getHeight() / std::max (1.0f, pe.rowHeightForTest())));   // (about the rows shown)
+            for (int i = 0; i < rows + 5 && i < lines - 1; ++i) pe.keyPressed (K (K::downKey, juce::ModifierKeys::shiftModifier, 0));
+            int a = 0, b = 0, t0 = 0, t1 = 0, bk = 0;
+            const bool area = pe.selectionArea (bk, a, b, t0, t1) && a == 0 && b == std::min (rows + 5, lines - 1) && t0 == 2 && t1 == 2 && ! pe.instrumentSelection();
+            const int u = pr.history.undoCount();
+            pe.keyPressed (K (K::deleteKey, 0, 0));
+            bool onlyFx1 = true;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                const bool inside = l <= b;
+                onlyFx1 = onlyFx1 && c.note == 25 && c.instr == 1 && c.cmd2 == 0x08 && c.param2 == 0x80 && (inside ? (c.cmd == 0 && c.param == 0) : (c.cmd == 0x0C && c.param == (uint8_t) l));
+            }
+            const bool oneStep = pr.history.undoCount() == u + 1;
+            pr.history.undo();
+            check (area && onlyFx1 && oneStep, "C09: Shift+Down x " + juce::String (rows + 5) + " in FX1 (" + juce::String (rows) + " rows shown) marks FX1 of track 3 alone, lines 0-" + juce::String (b) + " "
+                   + juce::String (area ? "yes" : "NO") + "; Delete clears those FX1 entries only - notes, instruments, FX2 and the lines below kept " + (onlyFx1 ? "yes" : "NO") + "; one undo step " + (oneStep ? "yes" : "NO"));
+        }
+        // C10: SELECT ALL MATCHING FX COMMANDS - every Cxx in FX1 of the track (any value), the 9xx between not; Delete and FILL FADE touch only those
+        {
+            const int blk = song.safeBlock (st.block);
+            const int lines = song.blocks[(size_t) blk].lines;
+            pr.withLock ([&]
+            {
+                for (int l = 0; l < lines; ++l) song.blocks[(size_t) blk].at (l, 2) = prv::Cell {};
+                for (int l = 0; l < lines; l += 4) { auto& c = song.blocks[(size_t) blk].at (l, 2); c.note = 25; c.instr = 1; c.cmd = 0x0C; c.param = (uint8_t) (0x10 + l); }
+                for (int l = 2; l < lines; l += 4) { auto& c = song.blocks[(size_t) blk].at (l, 2); c.cmd = 0x09; c.param = 0x33; }
+            });
+            pe.clearSelection(); st.column = 3; st.line = 8;
+            const int n = pe.selectMatchingCommands();
+            bool marks = n == (lines + 3) / 4 && pe.partialSelection();
+            for (int l = 0; l < lines; ++l) marks = marks && pe.lineSelected (l) == (l % 4 == 0);
+            snapTo (ed, out, "pw5_c10_matching_1440.png");
+            // FILL FADE (every line) on the highlight: the Cxx alone take C10 .. Cxx in proportion; the 9xx between kept
+            const int u = pr.history.undoCount();
+            const int wrote = pe.fillCommand (0, false, false);
+            bool fadeOk = wrote > 0 && pr.history.undoCount() == u + 1;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                if (l % 4 == 2) fadeOk = fadeOk && c.cmd == 0x09 && c.param == 0x33;
+                else if (l % 4 != 0) fadeOk = fadeOk && c.cmd == 0 && c.param == 0;
+            }
+            pr.history.undo();
+            n == 0 ? (void) 0 : (void) pe.selectMatchingCommands();
+            pe.keyPressed (K (K::deleteKey, 0, 0));
+            bool delOk = true;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                if (l % 4 == 0) delOk = delOk && c.cmd == 0 && c.note == 25;
+                else if (l % 4 == 2) delOk = delOk && c.cmd == 0x09 && c.param == 0x33;
+            }
+            pr.history.undo();
+            // the command window offers it on a cell with a command, not on an empty one
+            pe.openCommandMenu (8, 2, 1); pump (2);
+            auto* pk = pe.commandMenu();
+            const bool offered = pk != nullptr && pk->onSelectMatching != nullptr;
+            pe.closeCommandMenu();
+            pe.openCommandMenu (1, 2, 1); pump (2);
+            const bool notOnEmpty = pk != nullptr && pk->onSelectMatching == nullptr;
+            pe.closeCommandMenu();
+            check (marks && fadeOk && delOk && offered && notOnEmpty, "C10: SELECT ALL MATCHING on C18 marks the " + juce::String (n) + " Cxx in FX1 of track 3 alone, the 9xx between not "
+                   + juce::String (marks ? "yes" : "NO") + "; FILL FADE writes only those (" + juce::String (wrote) + "), one undo step " + (fadeOk ? "yes" : "NO") + "; Delete clears only those "
+                   + (delOk ? "yes" : "NO") + "; the command window offers it on a command " + (offered ? "yes" : "NO") + ", not on an empty cell " + (notOnEmpty ? "yes" : "NO"));
+        }
+    }
+    // ---- PW.4 C06 (the owner's failed test 14): a sample, a built-in synth or a VST3 / AU loaded into an instrument that has a sound asks
+    // KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one loads at once; a file that can't be read touches nothing
+    static void c06LoadAsk()
+    {
+        line ("PW.4 C06: LOADING INTO AN INSTRUMENT THAT HAS A SOUND - KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL (POLAR 1440 x 940)");
+        Rig r (22);
+        auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& pr = *r.proc;
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_c06");
+        dir.deleteRecursively(); dir.createDirectory();
+        const auto wav = dir.getChildFile ("C06_NEW.wav");
+        {
+            juce::WavAudioFormat fmt;
+            std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (wav), 44100.0, 1, 16, {}, 0));
+            juce::AudioBuffer<float> b (1, 12345);
+            for (int i = 0; i < 12345; ++i) b.setSample (0, i, 0.4f * (float) std::sin (0.05 * i));
+            if (w != nullptr) w->writeFromAudioSampleBuffer (b, 0, 12345);
+        }
+        dir.getChildFile ("C06_BROKEN.wav").replaceWithText ("not a sound");
+        auto& br = ed.browser;
+        auto row = [&] (const juce::String& n) { br.setDirectory (dir); pump (2); for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == n) return i; return -1; };
+        auto setUp = [&] (int i)
+        {
+            pr.withLock ([&]
+            {
+                auto& a = song.instruments[(size_t) i];
+                a.volume = 20; a.outDb = -6.0f; a.eq.band[0] = { true, true, prv::EqType::Bell, 300.0f, -4.0f, 1.0f };
+                prv::initFxSlot (song.mixer.inst[i][0], prv::FxType::Drive);
+            });
+            pr.updateMixerEffects();
+        };
+        const bool occupied = song.instruments[0].hasData() && ! song.instruments[0].isPlugin();
+        setUp (0);
+        const auto before = song.instruments[0];
+        auto same = [&] (const prv::Instrument& a) { return a.data == before.data && a.name == before.name && a.volume == before.volume && a.outDb == before.outDb && a.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive; };
+        st.instrument = 0; ed.refreshAll();
+        // asked, nothing changed while asking; CANCEL: as it was, no undo step
+        int u = pr.history.undoCount();
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2);
+        auto& c = ed.getChoice();
+        const bool asked = c.isVisible() && c.getTitle().contains ("INTO IT?") && c.numAnswers() == 3 && c.answerText (0).startsWith ("KEEP SETTINGS & LOAD")
+                           && c.answerText (1).startsWith ("CLEAR SETTINGS & LOAD") && c.answerText (2).startsWith ("CANCEL") && same (song.instruments[0]);
+        answerLoad (ed, 2);
+        const bool cancelled = same (song.instruments[0]) && pr.history.undoCount() == u && ed.statusText.contains ("NOTHING LOADED");
+        // KEEP: the new sample, VOL / OUT / EQ / the insert kept, one undo step; undone: as it was
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2); answerLoad (ed, 0);
+        const auto& k = song.instruments[0];
+        const bool keptOk = k.data.size() == 12345 && k.name == "C06_NEW" && k.volume == 20 && k.outDb == -6.0f && k.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive
+                            && pr.history.undoCount() == u + 1 && ed.statusText.contains ("SETTINGS KEPT");
+        pr.history.undo(); ed.refreshAll(); pump (2);
+        const bool keptUndone = same (song.instruments[0]);
+        // CLEAR: the new sample as a new instrument - VOL, OUT, EQ and its inserts as new; one undo step brings them all back
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2); answerLoad (ed, 1);
+        const auto& n = song.instruments[0];
+        const bool clearedOk = n.data.size() == 12345 && n.volume == 64 && n.outDb == 0.0f && ! n.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::None
+                               && pr.history.undoCount() == u + 1 && ed.statusText.contains ("A NEW INSTRUMENT");
+        pr.history.undo(); pr.updateMixerEffects(); ed.refreshAll(); pump (2);
+        const bool clearedUndone = same (song.instruments[0]);
+        // a file that can't be read: an error, no question, the instrument untouched
+        br.selected = row ("C06_BROKEN.wav"); const bool brokenLoaded = br.loadSelected(); pump (2);
+        const bool brokenOk = ! brokenLoaded && ! c.isVisible() && same (song.instruments[0]) && pr.history.undoCount() == u;
+        // an empty instrument: no question
+        int empty = -1; for (int i = 8; i < prv::kMaxInstruments && empty < 0; ++i) if (! song.instruments[(size_t) i].hasData() && ! song.instruments[(size_t) i].isPlugin()) empty = i;
+        st.instrument = std::max (0, empty); ed.refreshAll();
+        br.selected = row ("C06_NEW.wav"); br.loadSelected(); pump (2);
+        const bool emptyOk = empty >= 0 && ! c.isVisible() && song.instruments[(size_t) empty].data.size() == 12345;
+        // a built-in synth over the sample: KEEP - the TG 101 with VOL / OUT / EQ / the insert kept, and no sample left playing beside it
+        st.instrument = 0; ed.refreshAll();
+        ed.makeBuiltinSynth (prv::kTg101Key); pump (2);
+        const bool synthAsked = c.isVisible() && c.getTitle().contains ("TG 101");
+        answerLoad (ed, 0);
+        const auto& sy = song.instruments[0];
+        const bool synthKept = synthAsked && sy.isPlugin() && sy.pluginKey == prv::kTg101Key && ! sy.hasData() && sy.volume == 20 && sy.outDb == -6.0f && sy.eq.band[0].used
+                               && song.mixer.inst[0][0].type == prv::FxType::Drive;
+        pr.history.undo(); pr.updateMixerEffects(); ed.refreshAll(); pump (2);
+        const bool synthUndone = same (song.instruments[0]);
+        dir.deleteRecursively();
+        check (occupied && asked && cancelled, "C06: a sample over instrument 01 (a sample with VOL 20, OUT -6, EQ, an insert) asks - KEEP / CLEAR / CANCEL, nothing changed while asking "
+               + juce::String (asked ? "yes" : "NO") + "; CANCEL: as it was, no undo step " + (cancelled ? "yes" : "NO"));
+        check (keptOk && keptUndone, "C06: KEEP SETTINGS & LOAD - the new sample, VOL / OUT / EQ / the insert kept, one undo step " + juce::String (keptOk ? "yes" : "NO") + "; undone " + (keptUndone ? "yes" : "NO"));
+        check (clearedOk && clearedUndone, "C06: CLEAR SETTINGS & LOAD - a new instrument (VOL 64, OUT 0, no EQ, no inserts), one undo step " + juce::String (clearedOk ? "yes" : "NO") + "; undone, the insert too " + (clearedUndone ? "yes" : "NO"));
+        check (brokenOk && emptyOk, "C06: a file that can't be read - an error, no question, untouched " + juce::String (brokenOk ? "yes" : "NO") + "; an empty instrument loads without asking " + (emptyOk ? "yes" : "NO"));
+        check (synthKept && synthUndone, "C06: a built-in synth (TG 101) over the sample asks; KEEP - its VOL / OUT / EQ / insert kept, no sample left beside it " + juce::String (synthKept ? "yes" : "NO")
+               + "; undone " + (synthUndone ? "yes" : "NO"));
+    }
+    // ---- PW.4 C11 (the owner's failed test 36): each side section's own keys work, and nothing reaches the hidden pattern. Keys go the
+    // way the window's peer sends them - from the component that has the keyboard after a real click on a control inside the section
+    // (or the section, headless), up through its parents. BLOCK: Up / Down step the block, stopped and while the song plays (FOLLOW on
+    // and off). INSTRUMENTS: Delete asks before clearing (CANCEL keeps it), Up / Down pick; neither touches the pattern
+    static void c11Focus()
+    {
+        line ("PW.4 C11: KEYBOARD FOCUS - THE BLOCK SECTION'S ARROWS AND THE INSTRUMENTS LIST'S DELETE (POLAR 1440 x 940)");
+        using K = juce::KeyPress;
+        using V = PaulaProcessor::EditorState::View;
+        using F = PaulaProcessor::FocusSection;
+        auto cellsOf = [] (const prv::Song& song) { uint64_t h = 1469598103934665603ull; for (const auto& bl : song.blocks) for (int l = 0; l < bl.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& x = bl.at (l, t); for (int y : { (int) x.note, (int) x.instr, (int) x.cmd, (int) x.param, (int) x.cmd2, (int) x.param2 }) h = (h ^ (uint64_t) (y + 1)) * 1099511628211ull; } return h; };
+        auto keyFrom = [] (juce::Component& section, const K& k)
+        {
+            juce::Component* from = &section;
+            if (auto* fc = juce::Component::getCurrentlyFocusedComponent(); fc != nullptr && (fc == &section || section.isParentOf (fc))) from = fc;
+            return route (*from, k);
+        };
+        for (int playing = 0; playing < 3; ++playing)   // (stopped; playing with FOLLOW; playing without)
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.seqPos = 0; st.block = song.sequence[0]; st.line = 10; st.track = 1; st.column = 0;
+            st.follow = playing == 1;
+            ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
+            if (playing > 0) { ed.playSongBtn.triggerClick(); pump (20); }
+            // a real click on a control inside the BLOCK section (its LINES box), as the window delivers it: FocusClicks first
+            auto& bp = ed.blockPanel;
+            juce::Component* inside = &bp;
+            for (auto* c : bp.getChildren()) if (c->isVisible() && dynamic_cast<prv::ui::NumberBox*> (c) != nullptr) { inside = c; break; }
+            ed.focusClicks.mouseDown (mouseAt (*inside, inside->getLocalBounds().getCentre().toFloat()));
+            pump (2);
+            const int nBlocks = (int) song.blocks.size();
+            const int b0 = st.block, l0 = st.line, t0 = st.track; const uint64_t c0 = cellsOf (song);
+            keyFrom (bp, K (K::downKey)); ed.refreshAll(); pump (2);
+            const int afterDown = st.block;
+            keyFrom (bp, K (K::upKey)); ed.refreshAll(); pump (2);
+            const int afterUp = st.block;
+            const bool blockOk = st.focus == F::Block && nBlocks > 1 && afterDown == std::min (b0 + 1, nBlocks - 1) && afterUp == b0 && cellsOf (song) == c0 && st.track == t0
+                                 && (playing != 1 || (! st.follow && ed.statusText.contains ("FOLLOW OFF")));   // (FOLLOW let go while the song plays on)
+            const juce::String state = "focus " + juce::String ((int) st.focus) + ", blocks " + juce::String (nBlocks) + ", block " + juce::String (b0) + " -> Down " + juce::String (afterDown) + " -> Up " + juce::String (afterUp)
+                                       + ", line " + juce::String (l0) + " -> " + juce::String (st.line) + ", notes " + (cellsOf (song) == c0 ? "unchanged" : "CHANGED") + ", clicked " + juce::String (typeid (*inside).name());
+            check (blockOk, juce::String (playing == 0 ? "stopped" : playing == 1 ? "playing, FOLLOW on" : "playing, FOLLOW off") + ": BLOCK section - Down / Up step the block (" + (blockOk ? "yes" : "NO") + "; " + state + ")");
+            if (playing > 0) { ed.stopBtn.triggerClick(); pump (5); }
+        }
+        // INSTRUMENTS: a click in the list, then Delete (and the Mac's Delete key, Backspace): asked, CANCEL keeps it, CLEAR clears it
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.line = 0; st.track = 0; st.instrument = 0;
+            ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
+            juce::StringArray asked; std::function<void (int)> answer;
+            auto saved = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+            auto& list = ed.instruments.listComponent();
+            ed.focusClicks.mouseDown (mouseAt (list, { 20.0f, 10.0f }));
+            pump (2);
+            const bool had = song.instruments[0].hasData() || song.instruments[0].isPlugin();
+            const uint64_t c0 = cellsOf (song); const int l0 = st.line;
+            keyFrom (list, K (K::deleteKey)); pump (2);
+            const bool askedFirst = asked.size() == 2 && asked[0].startsWith ("CLEAR INSTRUMENT 01") && (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had;
+            if (answer) answer (1);
+            const bool kept = (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had && cellsOf (song) == c0 && st.line == l0;
+            asked.clear(); answer = nullptr;
+            const int u = r.proc->history.undoCount();
+            keyFrom (list, K (K::backspaceKey)); pump (2);
+            if (answer) answer (0);
+            const bool cleared = asked.size() == 2 && ! song.instruments[0].hasData() && ! song.instruments[0].isPlugin() && r.proc->history.undoCount() == u + 1 && cellsOf (song) == c0;
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool back = (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had;
+            keyFrom (list, K (K::downKey)); pump (2);
+            const bool picks = st.instrument == 1 && cellsOf (song) == c0 && st.line == l0;
+            prv::ui::menuHook() = saved;
+            check (had && askedFirst && kept && cleared && back && picks && st.focus == F::Instruments,
+                   juce::String ("INSTRUMENTS list - Delete asks first ") + (askedFirst ? "yes" : "NO") + "; CANCEL keeps it, the pattern untouched " + (kept ? "yes" : "NO")
+                   + "; the Mac's Delete key + CLEAR empties it in one undo step " + (cleared ? "yes" : "NO") + "; undone " + (back ? "yes" : "NO") + "; Down picks the next " + (picks ? "yes" : "NO")
+                   + " (focus " + juce::String ((int) st.focus) + ")");
+        }
+    }
     // ---- PW-WP1 items 23 + 49 (PF-041): the instrument lane highlighted on its own (Shift+Up / Down in its numbers, a drag or shift+click
     // in them), CHANGE INSTRUMENT... first on its right-click, Up / Down step its numbers; CHANGE INSTRUMENT... / TRANSPOSE... on the
     // highlighted notes, Cmd+Up / Down transpose a highlight (the track without one, as before). Each one undo step; notes, OFFs and the
@@ -6188,6 +6489,28 @@ struct Ui2Test
                 check (outPlaced && outStarts && outSet && outInf && outUndone, sz + "item 29: OUT " + (skin == 22 ? "in the VOLUME module beside VOL" : "in the UTILITY row after VOL")
                        + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO (outDb " + juce::String (r.proc->song.instruments[0].outDb, 6) + ", shown \"" + ut.out.format (ut.out.value) + "\", slider " + juce::String (ut.out.value, 7) + ")")
                        + "; -6.0 DB: one undo step, said, VOL untouched " + (outSet ? "yes" : "NO") + "; the bottom -INF " + (outInf ? "yes" : "NO") + "; undone " + (outUndone ? "yes" : "NO"));
+                // ---- (PW.4 C05) the instrument list's level is OUT: the list and PARAMS' OUT in step, VOL untouched, one undo step a change
+                {
+                    auto& lv = ed.instruments.vol;
+                    const int u3 = r.proc->history.undoCount();
+                    const int vol0 = r.proc->song.instruments[0].volume;
+                    lv.setValue (-35, true); pump (2);
+                    ed.refreshAll(); pump (2);
+                    const juce::String setState = "outDb " + juce::String (r.proc->song.instruments[0].outDb, 3) + ", VOL " + juce::String (r.proc->song.instruments[0].volume) + " (was " + juce::String (vol0)
+                                                + "), undo +" + juce::String (r.proc->history.undoCount() - u3) + " \"" + r.proc->history.nextUndoLabel() + "\", PARAMS \"" + ut.out.format (ut.out.value) + "\", list \"" + lv.format (lv.getValue()) + "\"";
+                    const bool listSets = r.proc->song.instruments[0].outDb == -3.5f && r.proc->song.instruments[0].volume == vol0 && r.proc->history.undoCount() == u3 + 1
+                                          && r.proc->history.nextUndoLabel() == "INSTRUMENT OUT" && ut.out.format (ut.out.value) == "-3.5 DB" && lv.format (lv.getValue()) == "-3.5";
+                    ut.setOut (2.0f); ed.refreshAll(); pump (2);
+                    const bool listFollows = lv.getValue() == 20 && lv.format (lv.getValue()) == "+2.0";
+                    lv.setValue (-600, true); pump (2);
+                    const bool listInf = r.proc->song.instruments[0].outDb == prv::Instrument::kOutMinDb && lv.format (lv.getValue()) == "-INF" && lv.parse ("-INF") == -600 && lv.parse ("-6.3") == -63;
+                    const juce::String infState = "outDb " + juce::String (r.proc->song.instruments[0].outDb, 3) + ", list \"" + lv.format (lv.getValue()) + "\", parse -INF " + juce::String (lv.parse ("-INF")) + ", -6.3 " + juce::String (lv.parse ("-6.3"));
+                    while (r.proc->history.undoCount() > u3) r.proc->history.undo();
+                    ed.refreshAll(); pump (2);
+                    const bool listUndone = r.proc->song.instruments[0].outDb == 0.0f && r.proc->song.instruments[0].volume == vol0 && lv.getValue() == 0;
+                    check (listSets && listFollows && listInf && listUndone, sz + "PW.4 C05: the instrument list's level is OUT - sets OUT (-3.5 DB), VOL untouched, one undo step " + juce::String (listSets ? "yes" : "NO (" + setState + ")")
+                           + "; follows PARAMS' OUT " + (listFollows ? "yes" : "NO") + "; -INF and typed dB " + (listInf ? "yes" : "NO (" + infState + ")") + "; undone " + (listUndone ? "yes" : "NO"));
+                }
                 // ---- item 41: SOLO by instrument - POLAR: its key beside LOOP; every skin: MORE's SOLO line. Not an edit (no undo step)
                 auto& ip = ed.instruments;
                 auto& pr = *r.proc;
@@ -6473,6 +6796,7 @@ struct Ui2Test
             br.selected = std::max (0, at);
             const bool loaded = at >= 0 && br.loadSelected();
             pump (2);
+            answerLoad (ed, 0);   // (PW.4 C06: KEEP SETTINGS & LOAD - item 17's rule)
             const auto& a = r.proc->song.instruments[0];
             const bool kept = a.volEnv.on && std::abs (a.volEnv.attack - 0.02f) < 1e-6f && ! a.amigaPan && a.pan == 90 && a.filter == prv::FilterType::LowPass
                               && a.cutoff == 1800.0f && a.volume == 20 && a.transpose == 3 && a.finetune == -2 && a.cents == 11 && a.table.on
@@ -6528,7 +6852,9 @@ struct Ui2Test
                 for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file == f) at = i;
                 if (at < 0) return false;
                 br.selected = at;
-                return br.loadSelected();
+                const bool ok = br.loadSelected();
+                answerLoad (ed, 0);   // (PW.4 C06: KEEP SETTINGS & LOAD - item 17's rule)
+                return ok;
             };
             st.instrument = 0; ed.refreshAll();
             r.proc->withLock ([&]
@@ -7127,6 +7453,7 @@ struct Ui2Test
             br.setDirectory (a);
             int kickRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "b_kick.wav") kickRow = i;
             br.selectRow (kickRow, false); const bool loaded = br.loadSelected();
+            answerLoad (ed, 0);   // (PW.4 C06: an instrument with a sound asks - KEEP SETTINGS & LOAD)
             const bool kept = juce::String (proc.song.instruments[2].sourcePath) == a.getChildFile ("b_kick.wav").getFullPathName().replaceCharacter ('\\', '/');
             br.setDirectory (b);                                          // (the last folder is another now)
             br.opened();
@@ -7134,6 +7461,7 @@ struct Ui2Test
             // undo: another sample loaded on top, then UNDO - the kick's origin is back
             br.setDirectory (b); int snareRow = -1; for (int i = 0; i < (int) br.entries.size(); ++i) if (br.entries[(size_t) i].file.getFileName() == "snare.wav") snareRow = i;
             br.selectRow (snareRow, false); br.loadSelected();
+            answerLoad (ed, 0);
             const bool snareNow = juce::String (proc.song.instruments[2].sourcePath).endsWith ("snare.wav");
             proc.history.undo(); ed.refreshAll(); pump (2);
             const bool undone = juce::String (proc.song.instruments[2].sourcePath).endsWith ("b_kick.wav");
@@ -9902,6 +10230,9 @@ int main (int argc, char** argv)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
+        if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
+        if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
+        if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -9951,6 +10282,9 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
     prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
+    prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
+    prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
+    prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

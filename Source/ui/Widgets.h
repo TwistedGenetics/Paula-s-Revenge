@@ -204,6 +204,11 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     bool allowTyping = true;   // double-click the number to type one in
+    // (PW.4 C05) a box whose number isn't its value as typed (OUT in tenths of a dB): how typed text becomes the value, the hint the typing
+    // window shows, and how many steps a wheel notch moves
+    std::function<int (const juce::String&)> parse;
+    juce::String typeHint;
+    int wheelStep = 1;
     float modernLabelW = -1;   // (UI-2) the modern layout's label width (-1: measured)
     bool steppersShown() const { return minus.isVisible() && plus.isVisible(); }   // (tests)
     bool noSteppers = false;   // (POLAR Design A R2) no - / + keys: the number is dragged, wheeled or typed (double-click)

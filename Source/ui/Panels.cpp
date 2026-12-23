@@ -7,6 +7,8 @@
 #include "../engine/Slicer.h"
 #include "../engine/BreakTools.h"
 #include "ChoiceBox.h"
+#include "Tooltips.h"
+#include "LoadAsk.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -498,7 +500,8 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             if (safe == nullptr) return {};
             auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
             std::vector<MenuItem> lines {
-                { safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
+                { ! safe->proc.editorState.seqPicked.empty() ? "CLONE IN PLACE (EACH PICKED POSITION ITS OWN COPY)"
+                  : safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
                   act ([] (SequencePanel& s) { s.cloneInPlace(); }) },   // (item 42: the highlight, when there is one)
                 { "SHOW ALL OCCURRENCES OF THIS BLOCK", act ([] (SequencePanel& s) { s.showOccurrences(); }) },        // (item 43)
                 { "GO TO ITS NEXT OCCURRENCE", act ([] (SequencePanel& s) { s.nextOccurrence(); }) },
@@ -533,6 +536,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             return;
         }
         if (e.mods.isShiftDown()) { ops.select (ops.anchor(), r); this->changed(); return; }
+        if (e.mods.isCommandDown()) { pickPosition (r); return; }   // (PW.4 C07: positions one by one, not only a run)
         // (Beta 3.1) inside the highlight: it stays while the mouse is down, so a drag moves all of it; let go without
         // dragging and this position alone is picked (list.onRelease)
         const bool onNumber = e.position.x - list.rowOrigin (r).x < list.grabX;
@@ -552,7 +556,12 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             selectPosition (r);
         }
     };
-    list.isRowInRange = [this] (int r) { return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd(); };
+    list.isRowInRange = [this] (int r)
+    {
+        const auto& pk = proc.editorState.seqPicked;
+        if (! pk.empty()) return std::binary_search (pk.begin(), pk.end(), r);   // (PW.4 C07: the picked positions)
+        return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd();
+    };
     list.dragMoves = [this] (int r) { return r >= ops.selStart() && r <= ops.selEnd(); };
     list.onDragSelect = [this] (int r)
     {
@@ -817,9 +826,31 @@ void SequencePanel::renameMarkerAtRow (int row)
     });
 }
 
+// (PW.4 C07) Cmd-click: this position into the picked set, or out of it (the range highlighted so far starts the set)
+void SequencePanel::pickPosition (int r)
+{
+    auto& st = proc.editorState;
+    const int n = (int) proc.song.sequence.size();
+    if (r < 0 || r >= n) return;
+    auto& pk = st.seqPicked;
+    pk.erase (std::remove_if (pk.begin(), pk.end(), [n] (int p) { return p < 0 || p >= n; }), pk.end());
+    if (pk.empty()) for (int p = ops.selStart(); p <= ops.selEnd(); ++p) if (p >= 0 && p < n) pk.push_back (p);
+    if (auto it = std::lower_bound (pk.begin(), pk.end(), r); it != pk.end() && *it == r) pk.erase (it); else pk.insert (it, r);
+    st.seqAnchor = -1; st.seqPos = r; st.seqSelCursor = r;
+    this->changed();
+    if (onStatus)
+    {
+        juce::StringArray ps;
+        for (size_t i = 0; i < pk.size() && i < 10; ++i) ps.add (juce::String (pk[i]).paddedLeft ('0', 3));
+        onStatus (pk.empty() ? juce::String ("NO POSITION PICKED") : juce::String ((int) pk.size()) + (pk.size() == 1 ? " POSITION" : " POSITIONS") + " PICKED (" + ps.joinIntoString (", ")
+                  + (pk.size() > 10 ? ", ..." : "") + ") - CMD-CLICK ADDS / TAKES AWAY; CLONE IN PLACE GIVES EACH ITS OWN COPY");
+    }
+}
+
 void SequencePanel::cloneInPlace()
 {
     auto& st = proc.editorState;
+    if (! st.seqPicked.empty()) { clonePickedInPlace(); return; }   // (PW.4 C07)
     if (ops.hasRange()) { cloneRangeInPlace(); return; }   // (Production Workflow item 42)
     if (nextFreeBlock (proc.song) < 0) { if (onStatus) onStatus ("CAN'T CLONE: NO FREE BLOCK (THE SONG HAS 256 BLOCKS)"); return; }
     if (pushStructUndo) pushStructUndo ("CLONE IN PLACE");
@@ -843,6 +874,42 @@ void SequencePanel::cloneInPlace()
     if (onStatus)
         onStatus ("POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + " NOW PLAYS ITS OWN COPY OF BLOCK "
                   + juce::String (oldBlock).paddedLeft ('0', 3) + ": BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " (NEXT FREE BLOCK)");
+}
+
+// (PW.4 C07) CLONE IN PLACE on the picked positions (any of them, not only a run): each its own copy, in song order, one undo step,
+// all or nothing; the positions not picked and the song's order as they were
+void SequencePanel::clonePickedInPlace()
+{
+    auto& st = proc.editorState;
+    std::vector<int> ps;
+    for (int p : st.seqPicked) if (p >= 0 && p < (int) proc.song.sequence.size()) ps.push_back (p);
+    const int n = (int) ps.size();
+    if (n == 0) { st.seqPicked.clear(); return; }
+    std::vector<int> made;
+    std::vector<Block> blocks = proc.song.blocks;
+    std::vector<int> seq = proc.song.sequence;
+    int done = -1;
+    {
+        auto tmpHeld = std::make_unique<Song>(); auto& tmp = *tmpHeld;   // (off the stack)
+        tmp.blocks = std::move (blocks);
+        tmp.sequence = std::move (seq);
+        done = prv::cloneSetInPlace (tmp, ps, &made);
+        blocks = std::move (tmp.blocks);
+        seq = std::move (tmp.sequence);
+    }
+    if (done != n)
+    {
+        if (onStatus) onStatus ("CAN'T CLONE " + juce::String (n) + " POSITIONS: NOT ENOUGH FREE BLOCKS (A SONG HOLDS 256) - NOTHING CHANGED");
+        return;
+    }
+    if (pushStructUndo) pushStructUndo ("CLONE IN PLACE (" + juce::String (n) + " PICKED POSITIONS)");
+    proc.withLock ([&] { std::swap (proc.song.blocks, blocks); std::swap (proc.song.sequence, seq); });
+    st.block = proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, st.seqPos)];
+    changed();
+    juce::StringArray pos, blk;
+    for (int i = 0; i < n && i < 8; ++i) { pos.add (juce::String (ps[(size_t) i]).paddedLeft ('0', 3)); blk.add (juce::String (made[(size_t) i]).paddedLeft ('0', 3)); }
+    if (onStatus) onStatus ("POSITIONS " + pos.joinIntoString (", ") + (n > 8 ? ", ..." : "") + " NOW PLAY THEIR OWN COPIES: BLOCKS " + blk.joinIntoString (", ") + (n > 8 ? ", ..." : "")
+                            + " - ONE UNDO PUTS THEM BACK");
 }
 
 // (Production Workflow item 42) CLONE IN PLACE on the highlighted positions: each its own copy, one undo step, all or nothing
@@ -1407,7 +1474,18 @@ bool BlockPanel::keyPressed (const juce::KeyPress& k)
     {
         const int d = (code == juce::KeyPress::upKey || code == juce::KeyPress::leftKey) ? -1 : 1;
         const int nb = juce::jlimit (0, (int) proc.song.blocks.size() - 1, st.block + d);
-        if (nb != st.block) { st.block = nb; st.line = std::min (st.line, proc.song.blocks[(size_t) nb].lines - 1); changed(); }
+        if (nb != st.block)
+        {
+            // (PW.4 C11, the owner's failed test 36: "Up/down arrows do not work on the BLOCK page") while the song plays with FOLLOW on, the
+            // view went straight back to the block playing - the arrows seemed to do nothing. Stepping the block here now lets go of FOLLOW
+            // (the block chosen stays shown, the song plays on; Cmd+F or FOLLOW follows again). Block play keeps its own rule: the block
+            // picked plays next and stays shown till then
+            const bool letGo = st.follow && proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song;
+            if (letGo) st.follow = false;
+            st.block = nb; st.line = std::min (st.line, proc.song.blocks[(size_t) nb].lines - 1);
+            changed();
+            if (letGo && onStatus) onStatus ("BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " SHOWN - FOLLOW OFF WHILE THE SONG PLAYS ON (CMD+F OR FOLLOW TO FOLLOW AGAIN)");
+        }
         return true;
     }
     if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }
@@ -1911,6 +1989,22 @@ juce::String InstrumentPanel::activityTooltip (int r) const
     return out;
 }
 
+void InstrumentPanel::askClearInstrument()
+{
+    const int idx = proc.editorState.instrument;
+    const auto& in = proc.song.instruments[(size_t) idx];
+    const juce::String what = "INSTRUMENT " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2) + (in.name.empty() ? juce::String() : " " + juce::String (in.name).toUpperCase());
+    if (! instrumentHoldsSomething (in) && ! proc.song.mixer.instrumentChain (idx)) { status (what + " IS EMPTY - NOTHING TO CLEAR"); return; }
+    int notes = 0;
+    for (const auto& b : proc.song.blocks) for (const auto& row : b.rows) for (const auto& c : row) notes += c.instr == idx + 1;
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "CLEAR " + what + ": ITS SOUND, SETTINGS AND EFFECTS (UNDO BRINGS IT BACK)", [safe] { if (safe != nullptr) safe->clearInstrument(); } });
+    items.push_back ({ "CANCEL (NOTHING CLEARED)", [safe, what] { if (safe != nullptr) safe->status (what + ": NOT CLEARED"); } });
+    showMenu ("CLEAR " + what + "? " + (notes == 0 ? juce::String ("NO NOTE IN THE SONG PLAYS IT.") : juce::String (notes) + (notes == 1 ? " NOTE" : " NOTES") + " IN THE SONG PLAY IT - THEY STAY, SILENT."),
+              std::move (items));
+}
+
 void InstrumentPanel::clearInstrument()
 {
     {
@@ -1942,10 +2036,10 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
     auto& st = proc.editorState;
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        // (PB-002) Delete here used to clear the whole instrument - after a click in this list, a note deleted in the pattern
-        // took the instrument's sample and settings instead. The key now goes to the page being edited; CLEAR is the right-click's.
-        if (returnFocus) returnFocus();
-        if (keyToPage) keyToPage (k);
+        // (PW.4 C11, the owner's failed test 36: "Delete does not work on the INSTRUMENT page") Delete in this list is the list's:
+        // it asks before clearing the instrument (CLEAR or CANCEL - the safeguard), and never reaches the pattern behind it.
+        // (PB-002's earlier rule sent it to the page; before that it cleared the instrument at once - both superseded)
+        askClearInstrument();
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey || code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey
@@ -1973,7 +2067,21 @@ void InstrumentPanel::setupRest()
 {
     nameBtn.onClick = [this] { renameInstrument (proc.editorState.instrument); };   // (NAME..., Cmd+R, the right-click: in place too)
 
-    vol.onChange   = [this] (int v) { editInstrument ("INSTRUMENT VOLUME", [v] (Instrument& in) { in.volume = v; }); };
+    // (PW.4 C05) OUT, as EDIT / PARAMS' OUT sets it: the same value, the same undo step ("INSTRUMENT OUT"), 0.1 dB steps; VOL untouched
+    vol.format = [] (int v) { return v <= -600 ? juce::String ("-INF") : (v > 0 ? "+" : "") + juce::String (v / 10.0, 1); };
+    vol.parse = [] (const juce::String& t) { return t.containsIgnoreCase ("INF") ? -600 : juce::jlimit (-600, 120, juce::roundToInt (t.getDoubleValue() * 10.0)); };
+    vol.typeHint = "OUT in dB, after the instrument's EQ and effects (-60 = -INF to +12)";
+    vol.wheelStep = 5;   // (0.5 dB a notch)
+    vol.valueChars = 5;
+    vol.onChange   = [this] (int v)
+    {
+        const float db = v <= -600 ? Instrument::kOutMinDb : (std::abs (v) < 1 ? 0.0f : (float) v / 10.0f);
+        editInstrument ("INSTRUMENT OUT", [db] (Instrument& in) { in.outDb = db; });
+        status ("OUT " + vol.format (v) + (v <= -600 ? "" : " DB") + ": THE LEVEL LEAVING THE INSTRUMENT, AFTER ITS EQ AND EFFECTS (VOL, THE DRIVE INTO THEM, IS ON PARAMS)");
+    };
+    setTip (&vol, "OUT\nThe instrument's output level, after its EQ and effects - the same OUT as on its EDIT / PARAMS page (dB, 0.0 = as it is). "
+                  "For balancing instruments while you produce. VOL, the level going into its effects (gain staging, drive), is on PARAMS and doesn't change here. "
+                  "Drag or wheel it (Shift: fine), double-click to type");
     fine.onChange  = [this] (int v) { editInstrument ("FINETUNE", [v] (Instrument& in) { in.finetune = v; }); };
     trans.onChange = [this] (int v) { editInstrument ("TRANSPOSE", [v] (Instrument& in) { in.transpose = v; }); };
     loopBtn.onClick = [this]
@@ -2047,18 +2155,30 @@ void InstrumentPanel::loadSample()
         if (! file.existsAsFile()) return;
         auto& self = *safe;
         self.proc.editorState.lastFolder = file.getParentDirectory().getFullPathName();
-        Instrument in;
+        auto made = std::make_shared<Instrument>();
         juce::String err;
-        if (! importSample (file, in, err)) { self.status ("ERROR: " + err); return; }
+        if (! importSample (file, *made, err)) { self.status ("ERROR: " + err); return; }   // (a failed load: the instrument untouched)
         const int idx = self.proc.editorState.instrument;
-        self.proc.history.instrument (idx, "LOAD SAMPLE");
-        // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
-        const std::string gone = prv::sampleLoadClears (self.proc.song.instruments[(size_t) idx]);
-        self.proc.withLock ([&] { self.proc.player.jamAllOff(); prv::loadSampleInto (self.proc.song.instruments[(size_t) idx], in); });
-        self.proc.noteSampleSource (idx, file);   // (item 30)
-        self.status ("LOADED " + file.getFileName().toUpperCase() + " INTO " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2)
-                     + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
-        self.changed();
+        const auto hex = juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2);
+        const auto name = file.getFileName().toUpperCase();
+        // (PW.4 C06) into an instrument that has a sound: KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one as always
+        prv::ui::askLoadInto (self.proc.song.instruments[(size_t) idx], idx, "THE SAMPLE " + name,
+            [safe, made, idx, file] { if (safe == nullptr) return; juce::String said; safe->proc.replaceKeepingSettings (idx, *made, said); safe->proc.noteSampleSource (idx, file); safe->status (said); safe->changed(); },
+            [safe, made, idx, file, hex, name] { if (safe == nullptr) return; safe->proc.loadClearingSettings (idx, *made, "LOAD SAMPLE (SETTINGS CLEARED)"); safe->proc.noteSampleSource (idx, file);
+                                                 safe->status ("LOADED " + name + " INTO " + hex + " - A NEW INSTRUMENT, ITS SETTINGS AND EFFECTS CLEARED (UNDO BRINGS THEM BACK)"); safe->changed(); },
+            [safe, hex] { if (safe != nullptr) safe->status ("NOTHING LOADED - INSTRUMENT " + hex + " AS IT WAS"); },
+            [safe, made, idx, file, hex, name]
+            {
+                if (safe == nullptr) return;
+                auto& self2 = *safe;
+                self2.proc.history.instrument (idx, "LOAD SAMPLE");
+                // (Production Workflow item 17, PB-011: a sample replaced keeps the instrument's settings; the message is made outside the lock)
+                const std::string gone = prv::sampleLoadClears (self2.proc.song.instruments[(size_t) idx]);
+                self2.proc.withLock ([&] { self2.proc.player.jamAllOff(); prv::loadSampleInto (self2.proc.song.instruments[(size_t) idx], *made); });
+                self2.proc.noteSampleSource (idx, file);   // (item 30)
+                self2.status ("LOADED " + name + " INTO " + hex + (gone.empty() ? juce::String() : " - SETTINGS KEPT; THE OLD SAMPLE'S " + juce::String (gone) + " CLEARED (UNDO BRINGS THEM BACK)"));
+                self2.changed();
+            });
     });
 }
 
@@ -2071,7 +2191,7 @@ void InstrumentPanel::refresh()
     shownInstrument = st.instrument;
     list.selected = st.instrument;
     const auto& in = proc.song.instruments[(size_t) st.instrument];
-    vol.setValue (in.volume);
+    vol.setValue (in.outDb <= Instrument::kOutMinDb ? -600 : juce::roundToInt (in.outDb * 10.0f));   // (PW.4 C05: OUT)
     fine.setValue (in.finetune);
     trans.setValue (in.transpose);
     loopBtn.setToggleState (in.isLooped(), juce::dontSendNotification);

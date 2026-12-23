@@ -55,13 +55,16 @@ public:
     void clearDeferred() { deferredChanges = false; }
     // (CP12 review A) transitions that had to wait for capacity, and how long; links ignored in a circle; deliveries carried a block -
     // the DIAGNOSTIC page (published by the audio thread each block)
-    struct TransitionStats { int lineDeferrals = 0, slotDeferrals = 0, carries = 0, linksIgnored = 0, waitingNow = 0; int64_t longestWait = 0; };
+    struct TransitionStats { int lineDeferrals = 0, slotDeferrals = 0, carries = 0, linksIgnored = 0, waitingNow = 0; int64_t longestWait = 0;
+                             int pauses = 0, skips = 0; int64_t pausedSamples = 0, skippedSamples = 0; };   // (PW.4 C01: the compensation lines' latency changes while playing - how many, the longest)
     TransitionStats transitionStats() const
     {
         TransitionStats t;
         t.lineDeferrals = uiLineDeferrals.load (std::memory_order_relaxed); t.slotDeferrals = uiSlotDeferrals.load (std::memory_order_relaxed);
         t.carries = uiCarries.load (std::memory_order_relaxed); t.linksIgnored = mods.uiLinksIgnored.load (std::memory_order_relaxed);
         t.waitingNow = uiWaitingNow.load (std::memory_order_relaxed); t.longestWait = uiLongestWait.load (std::memory_order_relaxed);
+        t.pauses = uiPauses.load (std::memory_order_relaxed); t.skips = uiSkips.load (std::memory_order_relaxed);
+        t.pausedSamples = uiPaused.load (std::memory_order_relaxed); t.skippedSamples = uiSkipped.load (std::memory_order_relaxed);
         return t;
     }
     void invalidate (int slot) { if (slot >= 0 && slot < kTotalSlots) fxKey[slot] = "\x01"; }   // force a reload
@@ -326,6 +329,12 @@ private:
     bool deferredChanges = false, perfSkipChanged = false;
     int  slotFadeDeferrals = 0;
     std::atomic<int> uiLineDeferrals { 0 }, uiSlotDeferrals { 0 }, uiCarries { 0 }, uiWaitingNow { 0 };
+    std::atomic<int> uiPauses { 0 }, uiSkips { 0 };
+    std::atomic<int64_t> uiPaused { 0 }, uiSkipped { 0 };
+public:
+    // (PW.4 C01) the player's own compensation lines (samples waiting for a plug-in instrument, instruments lined up) add theirs here
+    int extPauses = 0, extSkips = 0; int64_t extPaused = 0, extSkipped = 0;
+private:
     std::atomic<int64_t> uiLongestWait { 0 };
     int  freeFade() const;
     bool slotCounts (const FxSlot& s, int slot) const;
