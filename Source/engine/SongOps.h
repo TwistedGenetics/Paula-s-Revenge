@@ -180,6 +180,31 @@ std::vector<int> emptyBankReferences (const Song& song);
 // old sample's data leaves in `in`, to be freed after the lock
 void loadSampleInto (Instrument& target, Instrument& in);
 
+// (Production Workflow item 57, PF-057) REPLACE - KEEP SETTINGS: an instrument's sound source (a sample, a built-in synth or a VST / AU
+// synth) replaced by another - of the same kind or not - keeping every setting that isn't the source's own: VOL, OUT, MONO, tuning, pan
+// and AMIGA L/R, the AMP and FILTER envelopes and filter, EQ and UTILITY, its inserts with their automation and modulation, MACROs,
+// TABLE, phrases, LAYER, BEAT SYNC / STRETCH and slice settings, ON / OFF. The pattern's notes keep naming it (it stays in its slot).
+// What belongs to the old source goes with it: a sample's data, loop, START / END, slices and rendered stretch; a synth's or plug-in's
+// own settings. When the new source numbers its parameters differently (another kind, another plug-in), what was learned on the old
+// one's parameters can't carry over: its own knobs (L / Q / H / W) and the track knobs (V / J) on them are cleared, and automation
+// lanes on them are BYPASSED - kept with their points, not played; ON / OFF targets stay. A MIDI OUT or CV OUT has no sound for these
+// settings to shape: it isn't offered as the new source (an empty instrument has nothing to keep). With a sample replacing a sample it
+// is exactly loadSampleInto (item 17).
+struct ReplaceKeep
+{
+    Instrument merged;                              // what the instrument becomes (made outside the lock); after apply: the old one
+    bool sameParams = false;                        // old and new number their own parameters the same way: everything carries over
+    std::vector<std::pair<int, int>> lanes;         // (block, lane) on the old source's own parameters: bypassed
+    std::vector<std::pair<int, int>> trackKnobs;    // (track, knob) on them: cleared
+    std::vector<AutoTarget> spare;                  // (empty targets to swap in: nothing is freed under the lock)
+    int knobsCleared = 0;                           // its own knobs learned on the old source's parameters
+    std::string from, to, cleared;                  // "A SAMPLE", "THE TG 101"; what didn't carry over (for the message)
+};
+std::string sourceParamSpace (const Instrument&);   // what its own parameter numbers mean: "SAMPLE", the plug-in's key, "" (empty)
+// (message thread) false + why when it can't be done; it allocates
+bool planReplaceKeep (const Song&, int instrument, const Instrument& made, ReplaceKeep& out, std::string* why = nullptr);
+void applyReplaceKeep (Song&, int instrument, ReplaceKeep&);   // (under the audio lock: swaps and flags only)
+
 // (Production Workflow items 22 + 54) which tracks play each instrument: bit t = track t + 1, for each instrument (index 0 = 01).
 // song: every block (as PURGE UNUSED INSTRUMENTS counts them); block: the one given (-1: none). A note's instrument column and a
 // TABLE command naming it count on that track; a LAYER instrument counts on its layer track where its source track has notes.

@@ -434,6 +434,24 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
     history.clear();
 }
 
+bool PaulaProcessor::replaceKeepingSettings (int i, const prv::Instrument& made, juce::String& said)
+{
+    prv::ReplaceKeep plan;
+    std::string why;
+    if (! prv::planReplaceKeep (song, i, made, plan, &why)) { said = juce::String (why); return false; }
+    const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
+    const juce::String label = "REPLACE " + hex + " - KEEP SETTINGS";
+    capturePluginStates();
+    if (! plan.lanes.empty() || ! plan.trackKnobs.empty()) history.wholeSong (label);   // (automation in blocks and the mixer changes too)
+    else history.instrument (i, label);
+    withLock ([&] { player.jamAllOff(); prv::applyReplaceKeep (song, i, plan); });
+    said = hex + ": " + juce::String (plan.from) + " REPLACED BY " + juce::String (plan.to) + " - SETTINGS KEPT"
+         + (plan.cleared.empty() ? juce::String() : "; NOT CARRIED OVER: " + juce::String (plan.cleared)) + " (UNDO BRINGS IT ALL BACK)";
+    plan = prv::ReplaceKeep {};   // (the old instrument freed here, after the lock)
+    updateMixerEffects();         // (a synth or plug-in came or went)
+    return true;
+}
+
 void PaulaProcessor::exchangeSong (prv::Song& other)
 {
     InstancesChangedNotice notice { pluginHost, true, true };

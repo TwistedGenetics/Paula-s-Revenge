@@ -347,6 +347,10 @@ public:
     // Instrument::sourcePath / sourceRel, saved with the song (only such a song is v43), undone with the instrument, copied with it.
     // The browser opens there to replace it. Only a hint: the sample is always kept in the song. Message thread only
     static std::string portablePath (const juce::File& f) { return f.getFullPathName().replaceCharacter ('\\', '/').toStdString(); }
+    // (Production Workflow item 57) REPLACE - KEEP SETTINGS (SongOps planReplaceKeep): instrument i's sound source becomes `made`'s,
+    // every setting that isn't the source's own kept. One undo step - the instrument's, or the whole song's when automation on the old
+    // source's own controls is bypassed or cleared. `said`: what happened, for the status line. Message thread
+    bool replaceKeepingSettings (int instrument, const prv::Instrument& made, juce::String& said);
     void noteSampleSource (int instrument, const juce::File& f)
     {
         if (instrument < 0 || instrument >= prv::kMaxInstruments) return;

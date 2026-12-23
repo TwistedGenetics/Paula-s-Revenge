@@ -9,6 +9,7 @@
 #include "../Source/SongFile.h"
 #include "../Source/AutosaveFile.h"
 #include "../Source/engine/BuiltinSynths.h"
+#include "../Source/engine/Tg101Synth.h"   // (INST-057: kTg101Key)
 #include "../Source/engine/Player.h"
 #include "../Source/engine/ModuleIO.h"
 #include "../Source/engine/FxIdentity.h"
@@ -2865,6 +2866,114 @@ static int fileTests()
                      "an older reader refuses %s; damaged refused %d / %d\n",
                      plainKept ? "yes" : "NO", back ? "yes" : "NO", (double) diff (a0, a1), (double) dDrop, olderRefused == 1 ? "yes" : "NO", refused, tried);
         CHECK (plainKept && back && diff (a0, a1) == 0.0f && dDrop > 1e-3f && olderRefused == 1 && refused == tried && tried == 5);
+    }
+
+    // ---- INST-057 (CP21, Production Workflow item 57): REPLACE - KEEP SETTINGS. A sample for a sample is exactly item 17's load; a sample
+    // for a synth, a synth for a sample, a synth for another or the same synth keep every setting that isn't the source's own; learned
+    // knobs, track knobs and lanes on the old source's own parameters: cleared / bypassed only when the parameters mean something else;
+    // the pattern, inserts, macros and modulators untouched; saved and reopened byte for byte, played the same; refusals
+    std::printf ("== INST-057 (CP21, item 57): REPLACE - KEEP SETTINGS - kept, cleared, bypassed; pattern untouched; saved and reopened; refusals\n");
+    {
+        juce::String err;
+        auto base = [&]
+        {
+            auto s = std::make_unique<Song> (goldenSong());
+            auto& a = s->instruments[0];
+            a.volume = 41; a.outDb = -4.5f; a.mono = true; a.volEnv.on = true; a.volEnv.release = 0.4f; a.filter = FilterType::LowPass; a.cutoff = 3200.0f;
+            a.eq.band[1].used = true; a.eq.band[1].on = true; a.eq.band[1].gain = 5.0f; a.utilWidth = 0.6f; a.amigaPan = false; a.pan = 90;
+            a.table.on = true; a.slices = { 100, 900, 2000 };
+            initFxSlot (s->mixer.inst[0][0], FxType::Drive); initFxSlot (s->mixer.inst[0][1], FxType::Filter);
+            fxid::ensure (*s);
+            { ModRoute r; r.target = instrumentSlot (0, 1); r.param = 0; r.amount = 0.3f; r.name = "01 FILTER: CUTOFF"; r.fxId = s->mixer.inst[0][1].fxId; s->mixer.instMacro[0][0].route[0] = r; }
+            auto& md = s->mixer.mods.mod[0]; md.source = ModSource::Lfo;
+            { ModRoute r; r.target = instrumentSlot (0, 0); r.param = 0; r.amount = 0.2f; r.name = "01 DRIVE: DRIVE"; r.fxId = s->mixer.inst[0][0].fxId; md.route[0] = r; }
+            // learned on the instrument's own parameters: knob L on parameter 3, knob Q on ON / OFF; lanes on parameter 2, on ON / OFF, on an insert;
+            // track 2's V knob on parameter 5
+            a.knobs[0] = AutoTarget { kAutoInstrumentBase + 0, 3, "01: P3" }; a.knobs[1] = AutoTarget { kAutoInstrumentBase + 0, kAutoOnOff, "01: ON" };
+            auto lane = [] (int target, int param) { AutoLane l; l.target = target; l.param = param; l.name = "L"; l.points = { AutoPoint { 0.0f, 0.2f, 0.0f }, AutoPoint { 8.0f, 0.8f, 0.0f } }; return l; };
+            s->blocks[1].lanes.push_back (lane (kAutoInstrumentBase + 0, 2));
+            s->blocks[1].lanes.push_back (lane (kAutoInstrumentBase + 0, kAutoOnOff));
+            s->blocks[2].lanes.push_back (lane (instrumentSlot (0, 0), 1));
+            s->mixer.trackAuto[1][0] = AutoTarget { kAutoInstrumentBase + 0, 5, "01: P5" };
+            return s;
+        };
+        auto bytes = [] (const Song& s) { return writeSong (s); };
+        auto replace = [&] (Song& s, int i, const Instrument& made, ReplaceKeep& plan, std::string& why) { const bool ok = planReplaceKeep (s, i, made, plan, &why); if (ok) applyReplaceKeep (s, i, plan); return ok; };
+        auto blocksSame = [] (const Song& a, const Song& b)
+        {
+            if (a.blocks.size() != b.blocks.size()) return false;
+            for (size_t k = 0; k < a.blocks.size(); ++k) { if (a.blocks[k].lines != b.blocks[k].lines) return false; for (int l = 0; l < a.blocks[k].lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (! (a.blocks[k].at (l, t) == b.blocks[k].at (l, t))) return false; }
+            return true;
+        };
+        // 1. a sample for a sample: exactly LOAD SAMPLE (item 17)
+        Instrument smp; smp.name = "NEW HIT"; smp.data.assign (1234, 500); smp.loopStart = 100; smp.loopLength = 600; smp.rate = 22050.0;
+        auto s1 = base(); auto s1b = base();
+        ReplaceKeep p1; std::string why;
+        const bool ok1 = replace (*s1, 0, smp, p1, why);
+        { Instrument in = smp; loadSampleInto (s1b->instruments[0], in); }
+        const bool sampleSame = ok1 && p1.sameParams && bytes (*s1).matches (bytes (*s1b).getData(), bytes (*s1b).getSize());
+        // 2. a sample for the TG 101: settings kept, the sample's own things gone, what was learned on its parameters cleared / bypassed
+        auto s2 = base(); const auto before2 = std::make_unique<Song> (*s2);
+        Instrument tg; makeBuiltin (tg, kTg101Key);
+        ReplaceKeep p2;
+        const bool ok2 = replace (*s2, 0, tg, p2, why);
+        const auto& r2 = s2->instruments[0];
+        const auto& o2 = before2->instruments[0];
+        const bool kept2 = ok2 && r2.volume == 41 && r2.outDb == -4.5f && r2.mono && r2.volEnv.on && r2.volEnv.release == 0.4f && r2.filter == FilterType::LowPass && r2.cutoff == 3200.0f
+                           && r2.eq == o2.eq && r2.utilWidth == 0.6f && ! r2.amigaPan && r2.pan == 90 && r2.table == o2.table && r2.finetune == o2.finetune && r2.transpose == o2.transpose
+                           && r2.phrases.size() == o2.phrases.size()
+                           && s2->mixer.inst[0][0].type == FxType::Drive && s2->mixer.inst[0][0].fxId == before2->mixer.inst[0][0].fxId && s2->mixer.inst[0][1].fxId == before2->mixer.inst[0][1].fxId
+                           && s2->mixer.instMacro[0][0] == before2->mixer.instMacro[0][0] && s2->mixer.mods.mod[0] == before2->mixer.mods.mod[0] && blocksSame (*s2, *before2);
+        const bool source2 = r2.isPlugin() && r2.pluginKey == kTg101Key && r2.data.empty() && r2.dataR.empty() && r2.slices.empty() && ! r2.isLooped() && r2.name == tg.name
+                             && r2.pluginState == tg.pluginState && r2.bendRange == tg.bendRange;
+        const bool learned2 = ! p2.sameParams && p2.knobsCleared == 1 && ! r2.knobs[0].valid() && r2.knobs[1].param == kAutoOnOff
+                              && s2->blocks[1].lanes[1].bypass && ! s2->blocks[1].lanes[2].bypass && ! s2->blocks[2].lanes[1].bypass && s2->blocks[1].lanes[1].points == before2->blocks[1].lanes[1].points
+                              && ! s2->mixer.trackAuto[1][0].valid() && p2.lanes.size() == 1 && p2.trackKnobs.size() == 1
+                              && p2.cleared.find ("1 KNOB") != std::string::npos && p2.cleared.find ("1 AUTOMATION LANE") != std::string::npos && p2.cleared.find ("BYPASSED") != std::string::npos;
+        // planted: a plain LOAD of the synth (a new instrument whole) loses the settings - the check tells it apart
+        auto s2p = base(); makeBuiltin (s2p->instruments[0], kTg101Key);
+        const bool plantedLost = s2p->instruments[0].volume != 41 || s2p->instruments[0].outDb != -4.5f;
+        // 3. the TG 101 for a fresh TG 101: the same parameters - everything learned carries over
+        auto s3 = std::make_unique<Song> (*s2); s3->blocks[1].lanes[1].bypass = false;
+        s3->instruments[0].knobs[0] = AutoTarget { kAutoInstrumentBase + 0, 3, "01: P3" };
+        ReplaceKeep p3; const bool ok3 = replace (*s3, 0, tg, p3, why);
+        const bool same3 = ok3 && p3.sameParams && s3->instruments[0].knobs[0].valid() && ! s3->blocks[1].lanes[1].bypass && p3.lanes.empty();
+        // 4. the TG 101 for a sample again: a sample, the synth's own settings gone, the instrument's kept
+        auto s4 = std::make_unique<Song> (*s2);
+        ReplaceKeep p4; const bool ok4 = replace (*s4, 0, smp, p4, why);
+        const auto& r4 = s4->instruments[0];
+        const bool back4 = ok4 && ! r4.isPlugin() && r4.pluginKey.empty() && r4.pluginState.empty() && r4.data.size() == 1234 && r4.volume == 41 && r4.outDb == -4.5f && r4.mono
+                           && p4.cleared.find ("TG 101'S OWN SETTINGS") != std::string::npos;
+        // 5. saved and reopened: byte for byte, played the same (the synth made from the song both times)
+        const auto f2 = bytes (*s2);
+        auto rd = std::make_unique<Song>();
+        const bool reopened = readSong (f2.getData(), f2.getSize(), *rd, err) && bytes (*rd).matches (f2.getData(), f2.getSize()) && rd->instruments[0].pluginKey == kTg101Key
+                              && rd->instruments[0].outDb == -4.5f && rd->blocks[1].lanes[1].bypass;
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->synths().syncNow (sg, 48000); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 160; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        const auto pa = render (*s2), pb = render (*rd);
+        float dPlay = pa.size() == pb.size() ? 0.0f : 1.0f; float peak = 0;
+        for (size_t k = 0; k < pa.size() && k < pb.size(); ++k) { dPlay = std::max (dPlay, std::abs (pa[k] - pb[k])); peak = std::max (peak, std::abs (pa[k])); }
+        // 6. refusals: an empty instrument (nothing to keep), a MIDI OUT as the new source, nothing as the new source
+        auto s6 = base(); ReplaceKeep p6; std::string w1, w2, w3;
+        Instrument midi; midi.plugin = true; midi.midiOut = true; midi.pluginKey = "MIDI:X";
+        const auto f6 = bytes (*s6);
+        const bool refused = ! planReplaceKeep (*s6, 20, smp, p6, &w1) && w1.find ("EMPTY") != std::string::npos
+                             && ! planReplaceKeep (*s6, 0, midi, p6, &w2) && w2.find ("MIDI OUT") != std::string::npos
+                             && ! planReplaceKeep (*s6, 0, Instrument {}, p6, &w3) && bytes (*s6).matches (f6.getData(), f6.getSize());
+        std::printf ("  a sample for a sample = LOAD SAMPLE (item 17) %s; a sample for the TG 101: settings, inserts, macros, modulators and the pattern kept %s, the source its own %s, "
+                     "learned on its parameters - knob L cleared (ON / OFF kept), the lane bypassed with its points (the others not), track 2's V cleared %s (planted: a plain load "
+                     "loses them %s)\n  the same synth again: everything learned kept %s; back to a sample %s; saved and reopened byte for byte %s, played the same %.1e (peak %.3f); "
+                     "refused: empty, MIDI OUT, nothing - the song untouched %s\n  said: %s\n",
+                     sampleSame ? "yes" : "NO", kept2 ? "yes" : "NO", source2 ? "yes" : "NO", learned2 ? "yes" : "NO", plantedLost ? "yes" : "NO", same3 ? "yes" : "NO", back4 ? "yes" : "NO",
+                     reopened ? "yes" : "NO", (double) dPlay, (double) peak, refused ? "yes" : "NO", p2.cleared.c_str());
+        CHECK (sampleSame && kept2 && source2 && learned2 && plantedLost && same3 && back4 && reopened && dPlay == 0.0f && peak > 1e-3f && refused);
     }
 
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with

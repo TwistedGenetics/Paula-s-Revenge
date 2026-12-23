@@ -300,6 +300,7 @@ public:
     std::function<void (int phrase)> openPhrase;   // (the PHRASES page, on the new one)
     std::function<void()> openBrowser, openSampleEditor, openParams, openSample;   // openSample: SAMPLE (record audio)
     std::function<void (int kind)> openSource;   // the right-click's VST / AU (1), MIDI OUT (2), CV OUT (3)
+    std::function<void (int instrument)> openReplaceKeep;   // (item 57) REPLACE - KEEP SETTINGS...
     std::function<void()> openBreak;   // the BREAK page
     std::function<void()> openTable;   // (v0.99) its TABLE page
     std::function<void()> openLoadMenu;   // (v0.79) LOAD: what kind of instrument - a sample, a built-in synth, a plug-in...

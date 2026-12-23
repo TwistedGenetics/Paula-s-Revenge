@@ -2247,6 +2247,7 @@ std::vector<std::pair<juce::String, std::function<void()>>> InstrumentPanel::mor
         { "PURGE UNUSED INSTRUMENTS...", [safe] { if (safe != nullptr) safe->purgeUnusedInstruments(); } },
         { proc.instrumentSoloed (cur()) ? juce::String ("SOLO OFF") : juce::String ("SOLO (THIS INSTRUMENT ALONE)"),
           [safe, cur] { if (safe != nullptr) safe->soloInstrument (cur(), false); } },
+        { "REPLACE - KEEP SETTINGS...", [safe, cur] { if (safe != nullptr && safe->openReplaceKeep) safe->openReplaceKeep (cur()); } },
         { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe] { if (safe != nullptr && safe->openLoadMenu) safe->openLoadMenu(); } },
     };
 }
@@ -2437,6 +2438,7 @@ void InstrumentPanel::showInstrumentMenu (int r)
         { proc.song.instruments[(size_t) r].layered()
               ? "LAYER: FOLLOWS TRACK " + juce::String (proc.song.instruments[(size_t) r].layerFrom + 1) + " ON TRACK " + juce::String (proc.song.instruments[(size_t) r].layerTrack + 1) + " (CHANGE / OFF)..."
               : juce::String ("LAYER: PLAY ANOTHER TRACK'S NOTES (A SUB UNDER A BASSLINE)..."), [safe, r] { if (safe != nullptr) safe->showLayerMenu (r); } },
+        { "REPLACE - KEEP SETTINGS... (A SAMPLE, A BUILT-IN SYNTH OR A VST / AU IN ITS PLACE)", [safe, r] { if (safe != nullptr && safe->openReplaceKeep) safe->openReplaceKeep (r); } },
         { "PLAY C-3", [safe, r] { if (safe != nullptr) safe->proc.withLock ([&] { safe->proc.player.jamNoteOn (37, r); }); } },
         { proc.instrumentSoloed (r) ? juce::String ("SOLO OFF") : juce::String ("SOLO (THIS INSTRUMENT ALONE, WHEREVER IT PLAYS)"),
           [safe, r] { if (safe != nullptr) safe->soloInstrument (r, false); } },

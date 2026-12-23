@@ -674,6 +674,86 @@ void loadSampleInto (Instrument& target, Instrument& in)
     target.sourcePath.clear(); target.sourceRel.clear();                   // (item 30: the old sample's origin goes; a loader notes the new one)
 }
 
+std::string sourceParamSpace (const Instrument& in)
+{
+    if (in.isPlugin()) return in.pluginKey.empty() ? std::string ("PLUGIN") : in.pluginKey;
+    return in.hasData() ? std::string ("SAMPLE") : std::string();
+}
+
+bool planReplaceKeep (const Song& song, int i, const Instrument& made, ReplaceKeep& out, std::string* why)
+{
+    auto no = [why] (const char* w) { if (why) *why = w; return false; };
+    if (i < 0 || i >= kMaxInstruments) return no ("NO SUCH INSTRUMENT");
+    const auto& old = song.instruments[(size_t) i];
+    if (! old.hasData() && ! old.isPlugin()) return no ("AN EMPTY INSTRUMENT HAS NO SETTINGS TO KEEP - LOAD INTO IT AS USUAL");
+    if (made.isMidiOut() || made.isCvOut()) return no ("A MIDI OUT OR CV OUT HAS NO SOUND FOR ITS EQ, EFFECTS AND ENVELOPES TO SHAPE - NOT OFFERED HERE");
+    if (! made.hasData() && ! made.isPlugin()) return no ("NOTHING TO PUT IN ITS PLACE");
+    out = ReplaceKeep {};
+    auto what = [] (const Instrument& in) { return in.isPlugin() ? (in.isMidiOut() ? std::string ("A MIDI OUT") : in.isCvOut() ? std::string ("A CV OUT") : "THE " + in.pluginName) : std::string ("A SAMPLE"); };
+    out.from = what (old); out.to = what (made);
+    Instrument m = old;   // (every setting)
+    // the sound source: the new one's
+    m.name = made.name;
+    m.sourcePath = made.sourcePath; m.sourceRel = made.sourceRel;
+    m.data = made.data; m.dataR = made.dataR;
+    m.rate = made.rate; m.natRate = made.natRate;
+    m.playStart = made.playStart; m.playEnd = made.playEnd;
+    m.loopStart = made.loopStart; m.loopLength = made.loopLength;
+    m.slices = made.slices;
+    m.stretchSrc = made.stretchSrc;   // (none: STRETCH fits the new sample again)
+    m.plugin = made.plugin; m.pluginKey = made.pluginKey; m.pluginName = made.pluginName; m.pluginState = made.pluginState;
+    m.midiOut = made.midiOut; m.midiDevice = made.midiDevice; m.midiChannel = made.midiChannel; m.midiDelayMs = made.midiDelayMs;
+    for (int k = 0; k < kInstrumentKnobs; ++k) m.midiCC[k] = made.midiCC[k];
+    m.midiGear = made.midiGear; m.midiClock = made.midiClock;
+    m.cvOut = made.cvOut; m.cvPitchOut = made.cvPitchOut; m.cvGateOut = made.cvGateOut; m.cvVelOut = made.cvVelOut; m.cvModOut = made.cvModOut;
+    m.cvFullScale = made.cvFullScale; m.cvGateVolts = made.cvGateVolts; m.cvOctave = made.cvOctave;
+    m.cvMapNotes = made.cvMapNotes; m.cvMapVolts = made.cvMapVolts; m.cvMapName = made.cvMapName;
+    if (made.isPlugin()) m.bendRange = made.bendRange;   // (a synth's own bend range; a sample keeps the instrument's)
+    // what was learned on the old source's own parameters
+    out.sameParams = sourceParamSpace (old) == sourceParamSpace (made);
+    std::string cleared;
+    auto say = [&cleared] (const std::string& w) { cleared += (cleared.empty() ? "" : ", ") + w; };
+    if (! old.isPlugin() && made.isPlugin() == false)
+    {
+        // (a sample for a sample: item 17's message)
+        const std::string g = sampleLoadClears (old);
+        if (! g.empty()) say ("THE OLD SAMPLE'S " + g);
+    }
+    else if (! old.isPlugin()) say ("THE SAMPLE'S DATA, LOOP, START / END AND SLICES");
+    else say (old.pluginName + "'S OWN SETTINGS");
+    if (! out.sameParams)
+    {
+        const int me = kAutoInstrumentBase + i;
+        for (int k = 0; k < kInstrumentKnobs; ++k)
+            if (m.knobs[k].valid() && m.knobs[k].target == me && m.knobs[k].param != kAutoOnOff) { m.knobs[k] = AutoTarget {}; ++out.knobsCleared; }
+        for (int b = 0; b < (int) song.blocks.size(); ++b)
+            for (int l = 0; l < (int) song.blocks[(size_t) b].lanes.size(); ++l)
+            {
+                const auto& ln = song.blocks[(size_t) b].lanes[(size_t) l];
+                if (ln.target == me && ln.param != kAutoOnOff && ! ln.bypass) out.lanes.push_back ({ b, l });
+            }
+        for (int t = 0; t < kMixTracks; ++t)
+            for (int k = 0; k < kTrackKnobs; ++k)
+                if (const auto& a = song.mixer.trackAuto[t][k]; a.target == me && a.param != kAutoOnOff) out.trackKnobs.push_back ({ t, k });
+        out.spare.resize (out.trackKnobs.size());
+        if (out.knobsCleared > 0) say (std::to_string (out.knobsCleared) + (out.knobsCleared == 1 ? " KNOB" : " KNOBS") + " LEARNED ON IT (L / Q / H / W)");
+        if (! out.trackKnobs.empty()) say (std::to_string (out.trackKnobs.size()) + " TRACK " + (out.trackKnobs.size() == 1 ? "KNOB" : "KNOBS") + " (V / J) ON ITS CONTROLS");
+        if (! out.lanes.empty()) say (std::to_string (out.lanes.size()) + " AUTOMATION " + (out.lanes.size() == 1 ? "LANE" : "LANES") + " ON ITS CONTROLS (BYPASSED - KEPT, NOT PLAYED)");
+    }
+    out.cleared = cleared;
+    out.merged = std::move (m);
+    return true;
+}
+
+void applyReplaceKeep (Song& song, int i, ReplaceKeep& r)
+{
+    if (i < 0 || i >= kMaxInstruments) return;
+    std::swap (song.instruments[(size_t) i], r.merged);   // (the old instrument leaves in r.merged: freed after the lock)
+    for (const auto& [b, l] : r.lanes)
+        if (b >= 0 && b < (int) song.blocks.size() && l >= 0 && l < (int) song.blocks[(size_t) b].lanes.size()) song.blocks[(size_t) b].lanes[(size_t) l].bypass = true;
+    for (size_t n = 0; n < r.trackKnobs.size() && n < r.spare.size(); ++n)
+        std::swap (song.mixer.trackAuto[r.trackKnobs[n].first][r.trackKnobs[n].second], r.spare[n]);
+}
 
 InstrumentUsage instrumentUsage (const Song& song, int block)
 {

@@ -94,6 +94,10 @@ public:
     // plug-ins), 2 MIDI OUT (the outputs), 3 CV OUT (asks first: it turns the instrument into one), 4 SYNTHS
     // (the built-in synths: SUB, GRANULAR)
     void openLoad (int kind);
+    // (Production Workflow item 57) REPLACE - KEEP SETTINGS: what replaces instrument i's sound source - a sample file, a built-in synth,
+    // a VST / AU synth (the processor's replaceKeepingSettings does it); from the instrument's right-click and MORE
+    void replaceKeepSettings (int instrument);
+    std::unique_ptr<juce::FileChooser> replaceChooser;
     bool loadTabsShown() const;
     int  loadTabShown() const;                        // the tab lit (-1 = none shown)
     void openChords (int slot = -1);                  // CHORDS (Cmd+3; EDIT CHORDS... in the chord list)

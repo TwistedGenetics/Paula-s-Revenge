@@ -573,6 +573,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     pattern.onMoveSequence = [this] (int d) { sequence.moveSelected (d); };
     instruments.openBrowser = [this] { setView (View::Browser); notePageKey (1); };
     instruments.openSource = [this] (int kind) { openLoad (kind); notePageKey (1); };
+    instruments.openReplaceKeep = [this] (int i) { replaceKeepSettings (i); };
     for (int k = 0; k < 5; ++k)
     {
         static const int kindOfTab[5] = { 0, 4, 1, 2, 3 };   // SAMPLES, SYNTHS, VST / AU, MIDI OUT, CV OUT
@@ -1870,6 +1871,88 @@ void PaulaEditor::notePageKey (int key)
                    || v == View::Synth || v == View::MidiOut || v == View::CvOut;
     pageKey = page ? key : 0;
     pageKeyView = v;
+}
+
+void PaulaEditor::replaceKeepSettings (int i)
+{
+    if (i < 0 || i >= prv::kMaxInstruments) return;
+    const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
+    const auto& cur = proc.song.instruments[(size_t) i];
+    if (! cur.hasData() && ! cur.isPlugin()) { setStatus ("INSTRUMENT " + hex + " IS EMPTY - NO SETTINGS TO KEEP: LOAD INTO IT AS USUAL"); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    auto done = [safe, i] (const prv::Instrument& made)
+    {
+        if (safe == nullptr) return;
+        juce::String said;
+        safe->proc.replaceKeepingSettings (i, made, said);
+        safe->proc.editorState.instrument = i;
+        safe->refreshAll();
+        safe->setStatus (said);
+    };
+    // the built-in synths, as LOAD offers them (RAVE: its first sound; CHOPPAGE, MIDI OUT and CV OUT: loaded as usual)
+    struct B { const char* key; const char* label; };
+    static const B builtins[] = { { prv::kSubKey, "SUB" }, { prv::kReeseKey, "REESE" }, { prv::kGrainKey, "GRANULAR" }, { prv::kRaveKey, "RAVE" },
+                                  { prv::kRomKey, "ROM" }, { prv::kMorphKey, "MORPH" }, { prv::kAcidKey, "ACID" }, { prv::kPadKey, "PAD" },
+                                  { prv::kDrum808Key, "808" }, { prv::kDrum909Key, "909" }, { prv::kTg101Key, "TG 101" }, { prv::kHelixKey, "HELIX" },
+                                  { prv::kCraftyKey, "CRAFTY" } };
+    choice.show (*this, "INSTRUMENT " + hex + ": REPLACE ITS SOUND, KEEP ITS SETTINGS (VOL, OUT, ENVELOPES, FILTER, EQ, EFFECTS, MODULATION) - WITH...",
+                 { "A SAMPLE FILE...", "A BUILT-IN SYNTH...", "A VST / AU SYNTH..." }, [safe, i, hex, done] (int a)
+    {
+        if (safe == nullptr) return;
+        auto& self = *safe;
+        if (a == 0)
+        {
+            // (owner: a sample swapped opens where the old one came from)
+            auto start = self.proc.sampleSourceOf (i);
+            juce::File folder = start.existsAsFile() ? start.getParentDirectory()
+                              : self.proc.editorState.lastFolder.isNotEmpty() ? juce::File (self.proc.editorState.lastFolder)
+                              : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+            self.replaceChooser = std::make_unique<juce::FileChooser> ("Replace instrument " + hex + "'s sound with a sample (its settings kept)", folder,
+                                                                       "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.8svx;*.iff;*.svx");
+            self.replaceChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, i, done] (const juce::FileChooser& fc)
+            {
+                if (safe == nullptr) return;
+                const auto file = fc.getResult();
+                if (! file.existsAsFile()) return;
+                safe->proc.editorState.lastFolder = file.getParentDirectory().getFullPathName();
+                prv::Instrument made;
+                juce::String err;
+                if (! prv::importSample (file, made, err)) { safe->setStatus ("ERROR: " + err); return; }
+                done (made);
+                if (safe != nullptr && safe->proc.song.instruments[(size_t) i].hasData() && ! safe->proc.song.instruments[(size_t) i].isPlugin()) safe->proc.noteSampleSource (i, file);   // (item 30)
+            });
+            return;
+        }
+        if (a == 1)
+        {
+            juce::StringArray names; for (const auto& b : builtins) names.add (b.label);
+            self.choice.show (self, "INSTRUMENT " + hex + ": WHICH BUILT-IN SYNTH? (ITS SETTINGS KEPT)", names, [done] (int k)
+            {
+                if (k < 0 || k >= (int) (sizeof (builtins) / sizeof (builtins[0]))) return;
+                prv::Instrument made;
+                if (builtins[k].key == std::string (prv::kRaveKey)) prv::makeRave (made, 0); else prv::makeBuiltin (made, builtins[k].key);
+                done (made);
+            });
+            return;
+        }
+        if (a == 2)
+        {
+            const auto all = self.proc.pluginHost.instruments();
+            if (all.empty()) { self.setStatus ("NO VST / AU SYNTHS FOUND - SCAN FOR THEM ON A PLUG-IN PAGE FIRST"); return; }
+            juce::StringArray names; for (const auto& d : all) names.add (d.name.toUpperCase() + " (" + d.manufacturerName.toUpperCase() + ")");
+            self.choice.show (self, "INSTRUMENT " + hex + ": WHICH VST / AU SYNTH? (ITS SETTINGS KEPT)", names, [done, all] (int k)
+            {
+                if (k < 0 || k >= (int) all.size()) return;
+                const auto& d = all[(size_t) k];
+                prv::Instrument made;
+                made.plugin = true;
+                made.pluginKey = prv::PluginHost::keyFor (d);
+                made.pluginName = d.name.toUpperCase().toStdString();
+                made.name = made.pluginName.substr (0, 22);
+                done (made);
+            });
+        }
+    });
 }
 
 void PaulaEditor::openLoad (int kind)

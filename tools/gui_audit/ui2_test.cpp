@@ -16,6 +16,7 @@
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "engine/BuiltinSynths.h"
+#include "engine/Tg101Synth.h"   // (CP21 item 57)
 #include "engine/HelixSynth.h"
 #include "engine/SongOps.h"
 #include "ui/SynthPresets.h"
@@ -5621,6 +5622,59 @@ struct Ui2Test
                        + "; the mixer's track SOLO waits, a track MUTE still wins " + (mixerBefore && mixerDuring ? "yes" : "NO") + "; CMD adds " + (added ? "yes" : "NO")
                        + "; off again, the mixer's SOLO back " + (soloOff && mixerAfter ? "yes" : "NO") + "; another song loaded - none carried over " + (cleared ? "yes" : "NO"));
             }
+        // ---- item 57: REPLACE - KEEP SETTINGS - the right-click / MORE line, the editor's choices (a built-in synth), one undo step that
+        // redo repeats; with automation on the old source's own controls, the whole song's step (the lanes come back unbypassed)
+        for (int skin : { 22, 21 })
+        {
+            Rig r (skin, 1440, 940);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState;
+            const juce::String sz = juce::String (skin == 22 ? "POLAR" : "MUTATOR") + " 1440 x 940: ";
+            auto& a = pr.song.instruments[0];
+            const bool startsSample = a.hasData() && ! a.isPlugin();
+            pr.withLock ([&] { a.volume = 33; a.outDb = -3.0f; a.mono = true; a.volEnv.on = true; });
+            const auto name0 = a.name;
+            st.instrument = 0; ed.refreshAll(); pump (2);
+            juce::StringArray more; for (auto& [n, f] : ed.instruments.moreItems()) more.add (n);
+            const bool inMore = more.contains ("REPLACE - KEEP SETTINGS...") && ed.instruments.openReplaceKeep != nullptr;
+            const int u = pr.history.undoCount();
+            ed.replaceKeepSettings (0); pump (2);
+            const bool asked = ed.choice.isVisible();
+            if (skin == 22) snapTo (ed, out, "cp21_item57_replace_with_1440.png");
+            ed.choice.choose (1); pump (2);
+            const bool askedWhich = ed.choice.isVisible();
+            ed.choice.choose (10); pump (3);   // (TG 101)
+            auto& b = pr.song.instruments[0];
+            const bool replaced = b.isPlugin() && b.pluginKey == prv::kTg101Key && b.volume == 33 && b.outDb == -3.0f && b.mono && b.volEnv.on && pr.history.undoCount() == u + 1
+                                  && ed.statusText.contains ("REPLACED BY THE TG 101 - SETTINGS KEPT") && pr.pluginLoadedInstrument (0);
+            const juce::String why57 = "plug-in " + juce::String ((int) b.isPlugin()) + " key " + juce::String (b.pluginKey) + " vol " + juce::String (b.volume) + " out " + juce::String (b.outDb)
+                                     + " mono " + juce::String ((int) b.mono) + " env " + juce::String ((int) b.volEnv.on) + " steps +" + juce::String (pr.history.undoCount() - u)
+                                     + " synth " + juce::String ((int) pr.pluginLoadedInstrument (0)) + " said: " + ed.statusText;
+            if (skin == 22) snapTo (ed, out, "cp21_item57_replaced_tg101_1440.png");
+            pr.history.undo(); ed.refreshAll(); pump (3);
+            const bool undone = ! pr.song.instruments[0].isPlugin() && pr.song.instruments[0].name == name0 && pr.song.instruments[0].volume == 33 && ! pr.pluginLoadedInstrument (0);
+            pr.history.redo(); ed.refreshAll(); pump (3);
+            const bool redone = pr.song.instruments[0].pluginKey == prv::kTg101Key && pr.song.instruments[0].outDb == -3.0f;
+            // a lane on the TG 101's own parameter 4, and a sample in its place: the lane bypassed; undo (the whole song's step) brings it back
+            pr.withLock ([&] { prv::AutoLane l; l.target = prv::kAutoInstrumentBase + 0; l.param = 4; l.name = "TG 101: P4"; l.points = { prv::AutoPoint { 0.0f, 0.3f, 0.0f } }; pr.song.blocks[0].lanes.push_back (l); });
+            const size_t ln = pr.song.blocks[0].lanes.size() - 1;
+            prv::Instrument smp; smp.name = "BACK TO A SAMPLE"; smp.data.assign (2000, 300);
+            juce::String said;
+            const int u2 = pr.history.undoCount();
+            const bool ok2 = pr.replaceKeepingSettings (0, smp, said);
+            const bool bypassed = ok2 && pr.song.blocks[0].lanes[ln].bypass && ! pr.song.instruments[0].isPlugin() && pr.song.instruments[0].volume == 33 && pr.history.undoCount() == u2 + 1
+                                  && said.contains ("1 AUTOMATION LANE ON ITS CONTROLS (BYPASSED");
+            pr.history.undo(); ed.refreshAll(); pump (3);
+            const bool lanesBack = ln < pr.song.blocks[0].lanes.size() && ! pr.song.blocks[0].lanes[ln].bypass && pr.song.instruments[0].pluginKey == prv::kTg101Key;
+            // refused: an empty instrument - said, nothing changed, no undo step
+            const int u3 = pr.history.undoCount();
+            ed.replaceKeepSettings (40); pump (2);
+            const bool emptyRefused = ! ed.choice.isVisible() && ed.statusText.contains ("IS EMPTY - NO SETTINGS TO KEEP") && pr.history.undoCount() == u3;
+            check (startsSample && inMore && asked && askedWhich && replaced && undone && redone && bypassed && lanesBack && emptyRefused,
+                   sz + "item 57: REPLACE - KEEP SETTINGS in MORE (and the right-click) " + (inMore ? "yes" : "NO") + "; asked what with, then which synth " + (asked && askedWhich ? "yes" : "NO")
+                   + "; the sample replaced by the TG 101, VOL / OUT / MONO / AMP ENV kept, one undo step, said, the synth made " + (replaced ? juce::String ("yes") : "NO (" + why57 + ")")
+                   + "; undo " + (undone ? "yes" : "NO") + ", redo " + (redone ? "yes" : "NO") + "; a lane on the synth's own control bypassed when a sample replaces it, said " + (bypassed ? "yes" : "NO")
+                   + ", undone with the whole song's step " + (lanesBack ? "yes" : "NO") + "; an empty instrument refused, said, no step " + (emptyRefused ? "yes" : "NO"));
+        }
     }
 
     static void productionWorkflow (const juce::File& out)
