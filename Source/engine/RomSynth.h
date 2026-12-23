@@ -60,6 +60,7 @@ private:
     std::array<float, rom::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
+    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? builtinParamBase (romParams(), i, base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
   private:
     BuiltinStateCache stateCache;   // (NEW-001)
     std::shared_ptr<const RomBank> bank;

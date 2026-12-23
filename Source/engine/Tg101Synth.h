@@ -66,7 +66,7 @@ public:
     void updateSong (const Song& s) override { songBpm = (double) s.tempo * 6.0 / std::max (1, s.speed); }
     void setValues (const std::vector<float>& v);   // (tests)
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
-    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? base[(size_t) i] : -1.0f; }   // (MOD-V4)
+    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? builtinParamBase (tg101Params(), i, base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
     // (tests)
     bool  sounding() const { return env > 1.0e-5f || gateOn || vcaGate > 1.0e-5f; }
     float pitchNow() const { return pitch; }         // semitones (MIDI), with the glide, before RANGE

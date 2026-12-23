@@ -35,6 +35,9 @@ struct SynthParam
 };
 
 const std::vector<SynthParam>& builtinParams (const std::string& key);   // (empty: not a built-in)
+// (Modulation V4) a built-in's own setting as modulation swings it - its control's 0 .. 1 position (as setParameter takes), not the value;
+// -1: nothing for modulation to move (no such control, or a choice: routing switches and modes are never moved)
+inline float builtinParamBase (const std::vector<SynthParam>& ps, int i, float value) { return i >= 0 && i < (int) ps.size() && ps[(size_t) i].kind != 3 ? ps[(size_t) i].to01 (value) : -1.0f; }
 std::vector<float> builtinDefaults (const std::string& key);
 // the values in an instrument's state (its defaults where missing) / written back into it
 std::vector<float> readBuiltinState (const Instrument&);
@@ -114,7 +117,7 @@ private:
     std::array<float, sub::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
-    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? base[(size_t) i] : -1.0f; }   // (MOD-V4)
+    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? builtinParamBase (builtinParams (kSubKey), i, base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
   private:
     BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;
@@ -208,7 +211,7 @@ private:
     std::array<float, grain::Count> base {};   // (v0.86) the settings as loaded - restoreParameter puts one back
   public:
     void restoreParameter (int i) override { if (i >= 0 && i < (int) p.size()) p[(size_t) i] = base[(size_t) i]; }
-    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? base[(size_t) i] : -1.0f; }   // (MOD-V4)
+    float parameterBase (int i) const override { return i >= 0 && i < (int) base.size() ? builtinParamBase (builtinParams (kGrainKey), i, base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
   private:
     BuiltinStateCache stateCache;   // (NEW-001)
     double sr = 48000.0;

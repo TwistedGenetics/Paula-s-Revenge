@@ -388,7 +388,7 @@ void HelixSynth::setParameter (int i, float v01)
     d->apply();
 }
 
-float HelixSynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? d->base[(size_t) i] : -1.0f; }   // (MOD-V4)
+float HelixSynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? builtinParamBase (helixParams(), i, d->base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
 
 void HelixSynth::restoreParameter (int i)
 {

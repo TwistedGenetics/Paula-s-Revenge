@@ -14634,6 +14634,84 @@ static void testModBanks()
                      lastP3 / 1000.0, lastP6 / 1000.0, afterP3 / 1000.0, restores, ok ? "" : "FAILED");
         CHECK (ok);
     }
+    // 13. a bank route names a built-in synth's control by its number, so the numbers are frozen: every built-in's controls, in order, against
+    //     Tests/data/builtin_param_names.txt (a change there is a compatibility decision, not a test update). And what modulation swings from
+    //     is the control's 0 .. 1 position (as setParameter takes), never its value; a choice (a mode, a switch) is never moved (-1)
+    {
+        const char* keys[] = { kSubKey, kGrainKey, kReeseKey, kRaveKey, kRomKey, kMorphKey, kAcidKey, kTg101Key, kHelixKey, kCraftyKey, kPadKey, "SYN:808", "SYN:909" };
+        std::vector<std::string> lines;
+        for (const char* k : keys)
+        {
+            std::string ln = k;
+            for (const auto& prm : builtinParams (k)) ln += std::string ("|") + prm.name;
+            lines.push_back (ln);
+        }
+        if (std::getenv ("PRV_WRITE_PARAM_NAMES")) { std::ofstream o (engineTestData ("builtin_param_names.txt")); for (const auto& l : lines) o << l << "\n"; }
+        std::vector<std::string> frozen;
+        { std::ifstream f (engineTestData ("builtin_param_names.txt")); std::string l; while (std::getline (f, l)) if (! l.empty()) frozen.push_back (l); }
+        int differ = 0;
+        for (size_t k = 0; k < std::max (lines.size(), frozen.size()); ++k)
+            if (k >= lines.size() || k >= frozen.size() || lines[k] != frozen[k]) { ++differ; std::printf ("     differs: %s\n", k < lines.size() ? lines[k].substr (0, 60).c_str() : "(missing)"); }
+        int checked = 0, wrong = 0, choices = 0, synths = 0;
+        for (const char* k : keys)
+        {
+            Instrument in; makeBuiltin (in, k);
+            auto syn = createBuiltinSynth (in, 48000.0);
+            if (! syn) { ++wrong; continue; }
+            ++synths;
+            syn->update (in);
+            const auto& ps = builtinParams (k);
+            const auto vals = readBuiltinState (in);
+            for (int i = 0; i < (int) ps.size() && i < (int) vals.size(); ++i)
+            {
+                const float got = syn->parameterBase (i);
+                if (ps[(size_t) i].kind == 3) { ++choices; if (got != -1.0f) ++wrong; continue; }
+                if (got < 0.0f) continue;   // (HELIX / CRAFTY's PRESET: not a control modulation moves)
+                ++checked;
+                if (got > 1.0f || std::abs (got - ps[(size_t) i].to01 (vals[(size_t) i])) > 1e-5f) { ++wrong; if (wrong < 5) std::printf ("     %s control %d (%s): base %.4f, its position %.4f\n", k, i, ps[(size_t) i].name, (double) got, (double) ps[(size_t) i].to01 (vals[(size_t) i])); }
+            }
+        }
+        // a real one: SUB on instrument 01 (a sine at SHAPE 0), its SHAPE moved +0.5 by a bank's MACRO - brighter (more high-frequency energy); BYPASSed: as without
+        int shape = -1;
+        { const auto& ps = builtinParams (kSubKey); for (int i = 0; i < (int) ps.size() && shape < 0; ++i) if (std::string (ps[(size_t) i].name) == "SHAPE") shape = i; }   // (the oscillator's - the LFO's SHAPE is a choice)
+        auto subSong = [&] (bool route, bool bypass, float byHand = -1.0f)
+        {
+            auto sg = std::make_unique<Song> (makeSong());
+            for (auto& row : sg->blocks[0].rows) for (auto& c : row) if (c.instr == 2) c = Cell {};
+            makeBuiltin (sg->instruments[0], kSubKey);
+            if (byHand >= 0.0f) { auto v = readBuiltinState (sg->instruments[0]); v[(size_t) shape] = byHand; writeBuiltinState (sg->instruments[0], v); }
+            if (route)
+            {
+                sg->instruments[0].bank.p = std::make_unique<ModBank> (makeModBank());
+                auto& md = sg->instruments[0].bank.p->src[2]; initModulator (md, ModSource::Macro); md.p[0] = 1.0f; md.x.bypass = bypass;
+                to (md, 0, kAutoInstrumentBase + 0, shape, 0.5f);
+            }
+            return sg;
+        };
+        auto hf = [&] (Song& sg, std::vector<float>& out)
+        {
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&sg);
+            p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+            p->synths().syncNow (sg, 48000); p->mixer().syncEffectsNow (sg.mixer); p->playBlock (0);
+            std::vector<float> l (480), r (480); out.clear();
+            for (int i = 0; i < 40; ++i) { p->render (l.data(), r.data(), 480); if (i >= 10) out.insert (out.end(), l.begin(), l.end()); }
+            double e = 0; for (size_t i = 1; i < out.size(); ++i) e += (double) (out[i] - out[i - 1]) * (out[i] - out[i - 1]);   // (first difference: the highs)
+            return e;
+        };
+        std::vector<float> o0, o1, o2, o3;
+        auto s0 = subSong (false, false), s1 = subSong (true, false), s2 = subSong (true, true), s3 = subSong (false, false, 50.0f);
+        const double h0 = hf (*s0, o0), h1 = hf (*s1, o1);
+        hf (*s2, o2); hf (*s3, o3);
+        float pk = 0, dv = 0; for (size_t i = 0; i < o1.size(); ++i) { pk = std::max (pk, std::abs (o3[i])); dv = std::max (dv, std::abs (o1[i] - o3[i])); }
+        const bool real = h0 > 0 && std::abs (h1 / h0 - 1.0) > 0.1 && dv < 1e-3f * pk && o2 == o0;
+        std::printf ("     SUB's SHAPE (0%%) moved +0.5: the sound changes (high-frequency energy x%.3f) and equals SHAPE 50%% set by hand to %.1e of its level; BYPASSed = no route %s %s\n",
+                     h1 / std::max (1e-30, h0), (double) (dv / std::max (1e-9f, pk)), o2 == o0 ? "yes" : "NO", real ? "" : "FAILED");
+        CHECK (real);
+        const bool ok = differ == 0 && ! frozen.empty() && wrong == 0 && synths == 13 && checked > 200;
+        std::printf ("  13. built-in controls frozen: %zu synths' lists %s; bases are 0 .. 1 positions for %d controls, %d choices never moved, %d wrong %s\n",
+                     lines.size(), differ == 0 ? "as frozen" : "CHANGED", checked, choices, wrong, ok ? "" : "FAILED");
+        CHECK (ok);
+    }
 }
 
 static void testModLinks()

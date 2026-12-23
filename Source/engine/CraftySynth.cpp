@@ -237,7 +237,7 @@ void CraftySynth::setParameter (int i, float v01)
     d->apply();
 }
 
-float CraftySynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? d->base[(size_t) i] : -1.0f; }   // (MOD-V4)
+float CraftySynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? builtinParamBase (craftyParams(), i, d->base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
 
 void CraftySynth::restoreParameter (int i)
 {
