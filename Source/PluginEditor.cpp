@@ -462,7 +462,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "THE HIGHLIGHTED NOTES", { "BOUNCE: NO FX", "BOUNCE: INSTRUMENT FX ONLY", "BOUNCE: MIXER FX ONLY", "BOUNCE: ALL FX", "EFFECT COMMANDS...",
                                                         "REVERSE THE LINES", "STUTTER (THE FIRST QUARTER, OVER AND OVER)", "RATCHET (ROLLS THAT SPEED UP)", "RE-SEQUENCE THE SLICES (SHUFFLE)",
-                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL WITH THE FIRST NOTE, EVERY...", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)" },
+                                                        "CONDITION (WHICH PASSES PLAY)...", "FILL WITH THE FIRST NOTE, EVERY...", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)",
+                                                        "CHANGE INSTRUMENT... (EVERY HIGHLIGHTED NOTE)", "TRANSPOSE... (THE HIGHLIGHTED NOTES; CMD+UP / DOWN TOO)" },
                      [safe, line, track, group] (int a)
         {
             if (safe == nullptr) return;
@@ -472,6 +473,26 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a == 9) safe->showConditionMenu();
             else if (a == 10) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->pattern.showFillMenu(); });
             else if (a == 11) safe->askBounce();
+            else if (a == 12) safe->askChangeInstrument();
+            else if (a == 13) safe->askTranspose();
+        });
+    };
+    // (Production Workflow items 23 + 49) the instrument lane highlighted on its own: what to do with its numbers
+    pattern.onInstrumentSelectionMenu = [this] (int, int)
+    {
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        choice.show (*this, "THE HIGHLIGHTED INSTRUMENT NUMBERS", { "CHANGE INSTRUMENT...", "THE NEXT INSTRUMENT (+1, OR DOWN)", "THE ONE BEFORE (-1, OR UP)",
+                                                                    "CLEAR THE NUMBERS (THE NOTES KEPT)" }, [safe] (int a)
+        {
+            if (safe == nullptr) return;
+            if (a == 0) safe->askChangeInstrument();
+            else if (a == 1 || a == 2)
+            {
+                const int n = safe->pattern.stepSelectedInstrument (a == 1 ? 1 : -1);
+                if (const int now = safe->pattern.selectedInstrument(); now >= 0) { safe->proc.editorState.instrument = now; safe->refreshAll(); }
+                safe->setStatus (juce::String (n) + (n == 1 ? " INSTRUMENT NUMBER " : " INSTRUMENT NUMBERS ") + (a == 1 ? "+1" : "-1") + " (UNDO PUTS THEM BACK)");
+            }
+            else if (a == 3) { safe->pattern.deleteSelection(); safe->setStatus ("THE HIGHLIGHTED INSTRUMENT NUMBERS CLEARED - THE NOTES PLAY THE TRACK'S LAST INSTRUMENT (UNDO PUTS THEM BACK)"); }
         });
     };
     pattern.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -1871,6 +1892,49 @@ void PaulaEditor::notePageKey (int key)
                    || v == View::Synth || v == View::MidiOut || v == View::CvOut;
     pageKey = page ? key : 0;
     pageKeyView = v;
+}
+
+// (Production Workflow items 23 + 49) CHANGE INSTRUMENT...: the instruments that have something in them, the current one first
+void PaulaEditor::askChangeInstrument()
+{
+    if (! pattern.hasSelection()) { setStatus ("HIGHLIGHT SOME NOTES (OR THE INSTRUMENT LANE) FIRST"); return; }
+    std::vector<int> pick;
+    juce::StringArray names;
+    for (int i = 0; i < prv::kMaxInstruments; ++i)
+    {
+        const auto& in = proc.song.instruments[(size_t) i];
+        if (! in.hasData() && ! in.isPlugin()) continue;
+        pick.push_back (i);
+        names.add (juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + "  " + juce::String (in.name).toUpperCase() + (i == proc.editorState.instrument ? "  (SELECTED)" : ""));
+    }
+    if (pick.empty()) { setStatus ("NO INSTRUMENT HAS ANYTHING IN IT YET"); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    choice.show (*this, "CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT TO...", names, [safe, pick] (int a)
+    {
+        if (safe == nullptr || a < 0 || a >= (int) pick.size()) return;
+        const int n = safe->pattern.setSelectedInstrument (pick[(size_t) a]);
+        safe->proc.editorState.instrument = pick[(size_t) a];
+        safe->refreshAll();
+        const auto hex = juce::String::toHexString (pick[(size_t) a] + 1).toUpperCase().paddedLeft ('0', 2);
+        safe->setStatus (n > 0 ? juce::String (n) + (n == 1 ? " NOTE NOW PLAYS " : " NOTES NOW PLAY ") + hex + " (UNDO PUTS THEM BACK)" : "THEY ALREADY PLAY " + hex);
+    });
+}
+
+void PaulaEditor::askTranspose()
+{
+    if (! pattern.hasSelection()) { setStatus ("HIGHLIGHT SOME NOTES FIRST"); return; }
+    static const int steps[] = { 12, 7, 5, 1, -1, -5, -7, -12 };
+    juce::StringArray names;
+    for (int s : steps) names.add ((s > 0 ? "+" : "") + juce::String (s) + (std::abs (s) == 12 ? " (AN OCTAVE)" : std::abs (s) == 1 ? " (A SEMITONE)" : std::abs (s) == 7 ? " (A FIFTH)" : " (A FOURTH)"));
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    choice.show (*this, "TRANSPOSE THE HIGHLIGHTED NOTES BY... (THEIR INSTRUMENTS KEPT)", names, [safe] (int a)
+    {
+        if (safe == nullptr || a < 0 || a >= (int) (sizeof (steps) / sizeof (steps[0]))) return;
+        const int n = safe->pattern.transposeSelection (steps[a]);
+        safe->refreshAll();
+        safe->setStatus (n > 0 ? "TRANSPOSED " + juce::String (n) + (n == 1 ? " NOTE " : " NOTES ") + (steps[a] > 0 ? "+" : "") + juce::String (steps[a]) + " (UNDO PUTS THEM BACK)"
+                               : juce::String ("NOTHING TO TRANSPOSE (OR AT THE TOP / BOTTOM NOTE)"));
+    });
 }
 
 void PaulaEditor::replaceKeepSettings (int i)

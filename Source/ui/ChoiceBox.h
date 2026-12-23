@@ -110,6 +110,8 @@ public:
         return true;   // (nothing else while it's up)
     }
     int highlighted() const { return cursor; }   // (tests)
+    const juce::String& question() const { return title; }   // (tests)
+    juce::StringArray answers() const { juce::StringArray a; for (size_t i = 0; i + 1 < buttons.size(); ++i) a.add (buttons[i]->getButtonText()); return a; }   // (tests; CANCEL left out)
     // (Production Workflow item 18, PG-032) the panel itself (title and answers), in the parent's coordinates: what the window must
     // never paint over (its focus line is painted over the children)
     juce::Rectangle<int> panelInParent() const { return isVisible() ? box.toNearestInt().expanded (2) + getPosition() : juce::Rectangle<int>(); }

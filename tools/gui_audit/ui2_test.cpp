@@ -5617,6 +5617,220 @@ struct Ui2Test
         line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
     }
 
+    // ---- PW-WP1 items 23 + 49 (PF-041): the instrument lane highlighted on its own (Shift+Up / Down in its numbers, a drag or shift+click
+    // in them), CHANGE INSTRUMENT... first on its right-click, Up / Down step its numbers; CHANGE INSTRUMENT... / TRANSPOSE... on the
+    // highlighted notes, Cmd+Up / Down transpose a highlight (the track without one, as before). Each one undo step; notes, OFFs and the
+    // FX columns untouched by the lane, instruments untouched by a transpose
+    static void patternLanes (const juce::File& out)
+    {
+        line ("PW-WP1 items 23 + 49 (PF-041): THE INSTRUMENT LANE, CHANGE INSTRUMENT, TRANSPOSE A HIGHLIGHT (POLAR 1440 x 940)");
+        using K = juce::KeyPress;
+        using M = juce::ModifierKeys;
+        Rig r (22, 1440, 940);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song;
+        auto& pat = ed.pattern;
+        st.editMode = true; st.seqPos = 0; st.block = song.sequence[0]; st.line = 0; st.track = 1; st.column = 0;
+        ed.refreshAll(); ed.resized(); pump (3);
+        const int blk = song.safeBlock (st.block);
+        pr.withLock ([&] {
+            auto& b = song.blocks[(size_t) blk];
+            for (int l = 0; l < b.lines; ++l) for (int t : { 1, 2 }) b.at (l, t) = prv::Cell {};
+            for (int l = 0; l < 8; ++l) { auto& c = b.at (l, 1); c.note = (uint8_t) (37 + l); c.instr = (uint8_t) (l % 2 == 0 ? 1 : 2); c.cmd = 0xC; c.param = (uint8_t) (0x20 + l); }
+            b.at (8, 1).note = prv::kNoteOff;
+            b.at (9, 1).note = 49;                                 // (a note without a number: plays the track's last instrument)
+            b.at (10, 1).cmd = 0xC; b.at (10, 1).param = 0x40;     // (a command alone)
+            for (int l = 0; l < 4; ++l) { auto& c = b.at (l, 2); c.note = (uint8_t) (61 + l); c.instr = 3; }
+        });
+        auto& b = song.blocks[(size_t) blk];
+        auto hash = [&] (bool withInstr, bool withNotes) { uint64_t h = 1469598103934665603ull; for (int l = 0; l < b.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& c = b.at (l, t);
+                         for (int x : { withNotes ? (int) c.note : 0, withInstr ? (int) c.instr : 0, (int) c.cmd, (int) c.param, (int) c.cmd2, (int) c.param2 }) h = (h ^ (uint64_t) (x + 1)) * 1099511628211ull; } return h; };
+        const uint64_t all0 = hash (true, true), rest0 = hash (false, true), instrCmd0 = hash (true, false);
+        auto instrs = [&] (int t, int l0, int l1) { juce::String s; for (int l = l0; l <= l1; ++l) s << juce::String::toHexString ((int) b.at (l, t).instr).paddedLeft ('0', 2) << (l < l1 ? " " : ""); return s; };
+        auto notes = [&] (int t, int l0, int l1) { juce::String s; for (int l = l0; l <= l1; ++l) s << (int) b.at (l, t).note << (l < l1 ? " " : ""); return s; };
+        auto undoAll = [&] (int to) { while (pr.history.undoCount() > to) pr.history.undo(); pump (2); };
+        const int u0 = pr.history.undoCount();
+
+        // (1) Shift+Down in the instrument numbers marks that lane, line by line; in the note column it doesn't (the planted control)
+        st.column = 1; st.line = 0; st.track = 1;
+        for (int i = 0; i < 9; ++i) pat.keyPressed (K (K::downKey, M::shiftModifier, 0));
+        int sb = -1, sl0 = -1, sl1 = -1, st0 = -1, st1 = -1;
+        const bool area = pat.selectionArea (sb, sl0, sl1, st0, st1);
+        check (pat.instrumentSelection() && area && sl0 == 0 && sl1 == 9 && st0 == 1 && st1 == 1 && st.line == 9,
+               "Shift+Down x9 in the instrument numbers (track 2, line 00): the instrument lane alone, lines 00-09 (lane " + juce::String ((int) pat.instrumentSelection())
+               + ", lines " + juce::String (sl0) + "-" + juce::String (sl1) + ", tracks " + juce::String (st0) + "-" + juce::String (st1) + ", cursor " + juce::String (st.line) + ")");
+        pat.clearSelection(); st.column = 0; st.line = 0;
+        for (int i = 0; i < 3; ++i) pat.keyPressed (K (K::downKey, M::shiftModifier, 0));
+        check (! pat.instrumentSelection(), "planted control: the same keys in the note column don't make an instrument-lane highlight (as before)");
+        pat.clearSelection(); st.line = 0; st.column = 1;
+        for (int i = 0; i < 9; ++i) pat.keyPressed (K (K::downKey, M::shiftModifier, 0));
+        snapTo (ed, out, "pw_wp1_item23_instrument_lane_selected_1440.png");
+
+        // (2) Down / Up step the highlighted numbers (as the INSTRUMENTS list: Down the next one); the OFF and the note without a number keep none
+        pat.keyPressed (K (K::downKey));
+        const juce::String stepped = instrs (1, 0, 10);
+        const bool down1 = stepped == "02 03 02 03 02 03 02 03 00 00 00" && hash (false, true) == rest0 && pr.history.undoCount() == u0 + 1
+                           && ed.statusText.contains ("INSTRUMENT +1 ON 8 NOTES");
+        check (down1, "Down: each highlighted number +1, one undo step, notes / OFF / commands untouched (" + stepped + "; said: " + ed.statusText + ")");
+        pat.keyPressed (K (K::upKey));
+        pat.keyPressed (K (K::upKey));
+        const juce::String floor1 = instrs (1, 0, 7);
+        const bool followed = st.instrument == 0;
+        pat.keyPressed (K (K::upKey));
+        const bool stops = ed.statusText.contains ("CAN'T GO FURTHER") && instrs (1, 0, 7) == floor1;
+        check (floor1 == "01 01 01 01 01 01 01 01" && followed && stops,
+               "Up stops at 01 (no wrap), the INSTRUMENTS list follows when the highlight is one instrument (" + floor1 + ", selected " + juce::String (st.instrument + 1) + "; said: " + ed.statusText + ")");
+        pat.keyPressed (K (K::downKey));
+        check (st.instrument == 1 && instrs (1, 0, 7) == "02 02 02 02 02 02 02 02", "... Down again: all 02, and the list follows to 02");
+        undoAll (u0);
+        check (hash (true, true) == all0, "UNDO puts every number back");
+
+        // (3) the right-click inside the lane: CHANGE INSTRUMENT... first; its list sets every highlighted note (and the note with no number)
+        pat.clearSelection(); st.line = 0; st.column = 1;
+        pat.selectInstrumentRange (0, 10, 1, 1);
+        ed.resized(); pump (2);
+        pat.mouseDown (mouseAt (pat, pat.cellCentre (3, 1, 1), M (M::rightButtonModifier | M::popupMenuClickModifier)));
+        pump (2);
+        const auto laneMenu = ed.choice.answers();
+        const bool laneAsked = ed.choice.isVisible() && ed.choice.question() == "THE HIGHLIGHTED INSTRUMENT NUMBERS" && laneMenu.size() >= 4 && laneMenu[0] == "CHANGE INSTRUMENT...";
+        if (laneAsked) snapTo (ed, out, "pw_wp1_item23_instrument_lane_menu_1440.png");
+        check (laneAsked, "right-click in the highlighted lane: THE HIGHLIGHTED INSTRUMENT NUMBERS, CHANGE INSTRUMENT... first (" + laneMenu.joinIntoString (" | ") + ")");
+        std::vector<int> pick;
+        for (int i = 0; i < prv::kMaxInstruments; ++i) { const auto& in = song.instruments[(size_t) i]; if (in.hasData() || in.isPlugin()) pick.push_back (i); }
+        const int target = pick.size() >= 3 ? pick[2] : (pick.empty() ? -1 : pick.back());
+        if (laneAsked) ed.choice.choose (0);
+        pump (2);
+        const auto list = ed.choice.answers();
+        const bool listAsked = ed.choice.isVisible() && ed.choice.question() == "CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT TO..." && list.size() == (int) pick.size();
+        if (listAsked) snapTo (ed, out, "pw_wp1_item49_change_instrument_list_1440.png");
+        int wantN = 0;   // (how many notes the change should report: those with a number or a note that don't play the target already)
+        for (int l = 0; l <= 10; ++l) { const auto& c = b.at (l, 1); if ((c.instr != 0 || (c.note > 0 && c.note <= prv::kNoteMax)) && c.instr != target + 1) ++wantN; }
+        if (listAsked && target >= 0) ed.choice.choose (std::min (2, (int) pick.size() - 1));
+        pump (2);
+        const auto hex = juce::String::toHexString (target + 1).toUpperCase().paddedLeft ('0', 2).toLowerCase();
+        const juce::String set = instrs (1, 0, 10);
+        const juce::String want = juce::String::repeatedString (hex + " ", 8) + "00 " + hex + " 00";
+        const bool changedAll = listAsked && target >= 0 && set == want && hash (false, true) == rest0 && pr.history.undoCount() == u0 + 1 && st.instrument == target
+                                && ed.statusText.contains (juce::String (wantN) + " NOTES NOW PLAY");
+        check (changedAll, "CHANGE INSTRUMENT... (the list of instruments with something in them): lines 00-07 and the note with no number take " + hex.toUpperCase()
+                               + ", the OFF and the command line none, one undo step, the list follows (" + set + "; said: " + ed.statusText + ")");
+        undoAll (u0);
+        check (hash (true, true) == all0, "UNDO puts them back");
+
+        // (4) Delete in the lane: the numbers alone (the notes kept); the same key on a note highlight clears the notes too (control)
+        pat.selectInstrumentRange (0, 9, 1, 1);
+        pat.keyPressed (K (K::deleteKey));
+        const bool laneCleared = instrs (1, 0, 9) == "00 00 00 00 00 00 00 00 00 00" && hash (false, true) == rest0;
+        undoAll (u0);
+        pat.selectRange (0, 9, 1, 0, 1, 0);
+        pat.keyPressed (K (K::deleteKey));
+        const bool notesCleared = notes (1, 0, 7) == "0 0 0 0 0 0 0 0";
+        undoAll (u0);
+        check (laneCleared && notesCleared && hash (true, true) == all0, "Delete in the lane clears its numbers alone (notes and commands kept); on a note highlight the notes go too (control)");
+
+        // (5) copy / paste the lane: the numbers alone land on another track's notes, and the pasted area is the lane again
+        pat.selectInstrumentRange (0, 3, 1, 1);
+        pat.copySelection (false);
+        st.track = 2; st.line = 0;
+        pat.pasteSelection();
+        const bool pasted = instrs (2, 0, 3) == "01 02 01 02" && notes (2, 0, 3) == "61 62 63 64" && pat.instrumentSelection() && hash (false, true) == rest0;
+        check (pasted, "copy the lane (track 2), paste on track 3: its numbers alone (" + instrs (2, 0, 3) + "), track 3's notes kept (" + notes (2, 0, 3) + "), the lane highlighted");
+        undoAll (u0); st.track = 1;
+
+        // (6) a drag in the instrument numbers highlights the lane; alt+drag moves the numbers alone
+        pat.clearSelection();
+        auto ev = [&] (juce::Point<float> at, juce::Point<float> down, juce::ModifierKeys mods, bool dragged)
+        { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, 0, 0, 0, 0, 0, &pat, &pat, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), 1, dragged); };
+        const auto left = M (M::leftButtonModifier);
+        const auto d0 = pat.cellCentre (0, 1, 1), d1 = pat.cellCentre (3, 1, 2);
+        pat.mouseDown (ev (d0, d0, left, false));
+        pat.mouseDrag (ev (d1, d0, left, true));
+        pat.mouseUp (ev (d1, d0, M(), true)); pump (2);
+        const bool dragLane = pat.instrumentSelection() && pat.selectionArea (sb, sl0, sl1, st0, st1) && sl0 == 0 && sl1 == 3 && st0 == 1 && st1 == 1;
+        const auto m0 = pat.cellCentre (1, 1, 1), m1 = pat.cellCentre (12, 1, 1);
+        const auto alt = M (M::leftButtonModifier | M::altModifier);
+        pat.mouseDown (ev (m0, m0, alt, false));
+        pat.mouseDrag (ev (m1, m0, alt, true));
+        pat.mouseUp (ev (m1, m0, M(), true)); pump (2);
+        const bool moved = instrs (1, 0, 3) == "00 00 00 00" && instrs (1, 11, 14) == "01 02 01 02" && notes (1, 0, 3) == "37 38 39 40" && notes (1, 11, 14) == "0 0 0 0"
+                           && hash (false, true) == rest0 && pr.history.undoCount() == u0 + 1;
+        check (dragLane && moved, "a drag in the numbers highlights the lane (" + juce::String ((int) dragLane) + "); ALT+DRAG moves the numbers alone, lines 00-03 to 11-14 (" + instrs (1, 0, 3)
+                                    + " / " + instrs (1, 11, 14) + "), the notes stay, one undo step");
+        undoAll (u0);
+
+        // (7) TRANSPOSE: Cmd+Up / Cmd+Shift+Down on a note highlight move its notes alone (instruments, OFF, commands kept); without a
+        // highlight Cmd+Up transposes the whole track (as before); the lane on its own transposes nothing
+        pat.selectRange (0, 3, 1, 0, 1, 0);
+        pat.keyPressed (K (K::upKey, M::commandModifier, 0));
+        const bool part = notes (1, 0, 9) == "38 39 40 41 41 42 43 44 127 49" && hash (true, false) == instrCmd0 && pr.history.undoCount() == u0 + 1;
+        const bool keptInstr = instrs (1, 0, 10) == "01 02 01 02 01 02 01 02 00 00 00";
+        pat.keyPressed (K (K::downKey, M (M::commandModifier | M::shiftModifier), 0));
+        const bool octave = notes (1, 0, 3) == "26 27 28 29" && notes (1, 4, 7) == "41 42 43 44";
+        check (part && keptInstr && octave && ed.statusText.contains ("TRANSPOSED 4 NOTES -12"),
+               "Cmd+Up on lines 00-03: those notes +1 alone (" + notes (1, 0, 9) + "), their instruments kept; Cmd+Shift+Down -12 (said: " + ed.statusText + ")");
+        undoAll (u0);
+        pat.clearSelection();
+        pat.keyPressed (K (K::upKey, M::commandModifier, 0));
+        const bool trackWide = notes (1, 0, 9) == "38 39 40 41 42 43 44 45 127 50";
+        undoAll (u0);
+        pat.selectInstrumentRange (0, 9, 1, 1);
+        const int laneMoved = pat.transposeSelection (5);
+        pat.keyPressed (K (K::upKey, M::commandModifier, 0));
+        check (trackWide && laneMoved == 0 && hash (true, true) == all0 && ed.statusText.contains ("HIGHLIGHT NOTES TO TRANSPOSE"),
+               "control: with no highlight Cmd+Up transposes the whole track as before; the lane alone transposes nothing (Cmd+Up says why)");
+        // TRANSPOSE... from the highlighted notes' right-click (appended at its end: the earlier answers keep their places)
+        pat.selectRange (0, 9, 1, 0, 1, 0);
+        ed.resized(); pump (2);
+        pat.mouseDown (mouseAt (pat, pat.cellCentre (2, 1, 0), M (M::rightButtonModifier | M::popupMenuClickModifier)));
+        pump (2);
+        const auto noteMenu = ed.choice.answers();
+        const bool appended = ed.choice.isVisible() && ed.choice.question() == "THE HIGHLIGHTED NOTES" && noteMenu.size() == 14 && noteMenu[0] == "BOUNCE: NO FX"
+                              && noteMenu[4] == "EFFECT COMMANDS..." && noteMenu[12].startsWith ("CHANGE INSTRUMENT...") && noteMenu[13].startsWith ("TRANSPOSE...");
+        check (appended, "the highlighted notes' menu: CHANGE INSTRUMENT... and TRANSPOSE... appended, the earlier answers where they were (" + juce::String (noteMenu.size()) + " answers)");
+        if (appended) { ed.choice.choose (13); pump (2); }
+        const bool tAsked = ed.choice.isVisible() && ed.choice.question().startsWith ("TRANSPOSE THE HIGHLIGHTED NOTES BY");
+        if (tAsked) { snapTo (ed, out, "pw_wp1_item49_transpose_1440.png"); ed.choice.choose (1); pump (2); }   // (+7)
+        check (tAsked && notes (1, 0, 9) == "44 45 46 47 48 49 50 51 127 56" && instrs (1, 0, 10) == "01 02 01 02 01 02 01 02 00 00 00" && pr.history.undoCount() == u0 + 1,
+               "TRANSPOSE... +7: every highlighted note +7, the OFF kept, instruments kept, one undo step (" + notes (1, 0, 9) + ")");
+        undoAll (u0);
+        // CHANGE INSTRUMENT... from the notes' menu too
+        pat.selectRange (0, 3, 1, 0, 1, 0);
+        pat.mouseDown (mouseAt (pat, pat.cellCentre (1, 1, 0), M (M::rightButtonModifier | M::popupMenuClickModifier)));
+        pump (2);
+        if (ed.choice.isVisible() && ed.choice.answers().size() == 14) { ed.choice.choose (12); pump (2); }
+        if (ed.choice.isVisible() && ed.choice.question() == "CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT TO...") { ed.choice.choose (0); pump (2); }
+        const auto h0 = juce::String::toHexString (pick.empty() ? 0 : pick[0] + 1).paddedLeft ('0', 2);
+        check (! pick.empty() && instrs (1, 0, 4) == h0 + " " + h0 + " " + h0 + " " + h0 + " 01" && hash (false, true) == rest0,
+               "CHANGE INSTRUMENT... from the notes' menu: lines 00-03 take " + h0.toUpperCase() + ", line 04 keeps 01 (" + instrs (1, 0, 4) + ")");
+        undoAll (u0);
+
+        // (8) the lane's highlight is drawn on its two digits alone (every changed pixel between them), and it isn't the note highlight;
+        // the same cursor for all three pictures
+        st.line = 12; st.track = 0; st.column = 0;
+        auto picture = [&] { pat.repaint(); return pat.createComponentSnapshot (pat.getLocalBounds(), true, 1.0f); };
+        pat.clearSelection();                    const auto nonePic = picture();
+        pat.selectInstrumentRange (0, 9, 1, 1);  const auto lanePic = picture();
+        snapTo (ed, out, "pw_wp1_item23_AFTER_drag_in_the_numbers_1440.png");
+        // (before items 23 + 49 the same drag highlighted notes and numbers together - the group-0 highlight, whose drawing is unchanged)
+        pat.selectRange (0, 9, 1, 0, 1, 0);      const auto notePic = picture();
+        snapTo (ed, out, "pw_wp1_item23_BEFORE_drag_in_the_numbers_1440.png");
+        // (inside track 2's own column: any highlight drops the cursor track's column glow on track 1, as it always has)
+        const float c1 = pat.cellCentre (0, 1, 1).x, c2 = pat.cellCentre (0, 1, 2).x, cw = c2 - c1;
+        const int slotX0 = (int) (pat.cellCentre (0, 1, 0).x - cw), slotX1 = (int) (pat.cellCentre (0, 2, 0).x - cw);
+        juce::Rectangle<int> box;
+        int vsNone = 0, vsNotes = 0;
+        for (int y = 0; y < lanePic.getHeight(); ++y)
+            for (int x = slotX0; x < slotX1; ++x)
+            {
+                if (lanePic.getPixelAt (x, y) != nonePic.getPixelAt (x, y)) { ++vsNone; box = box.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : box.getUnion ({ x, y, 1, 1 }); }
+                if (lanePic.getPixelAt (x, y) != notePic.getPixelAt (x, y)) ++vsNotes;
+            }
+        const bool onDigits = vsNone > 50 && box.getX() >= c1 - cw && box.getRight() <= c2 + cw && vsNotes > 50;
+        check (onDigits, "in track 2's column (x " + juce::String (slotX0) + "-" + juce::String (slotX1) + ") the lane highlight is drawn on its two instrument digits alone (changed x " + juce::String (box.getX()) + "-" + juce::String (box.getRight())
+                         + ", digits " + juce::String (c1 - cw * 0.5f, 0) + "-" + juce::String (c2 + cw * 0.5f, 0) + "; " + juce::String (vsNone) + " pixels) and isn't the note highlight ("
+                         + juce::String (vsNotes) + " pixels differ)");
+        check (hash (true, true) == all0 && pr.history.undoCount() == u0, "after every UNDO: the block exactly as it was");
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9379,6 +9593,7 @@ int main (int argc, char** argv)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
+        if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
@@ -9422,6 +9637,8 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
     prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
     prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
+    prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
+    prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();

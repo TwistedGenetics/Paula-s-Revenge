@@ -178,6 +178,17 @@ public:
     std::function<void()> onBounce;
     std::function<void()> onResample;   // Shift+Cmd+B: RESAMPLE (chopped, in time)
     std::function<void (int line, int track, int group)> onSelectionMenu;
+    // (Production Workflow items 23 + 49, PF-041) the INSTRUMENT LANE highlighted on its own (dragged, shift-clicked or Shift+Up / Down
+    // in the instrument numbers): Up / Down step its instrument numbers, Delete clears them, copy / paste carry them alone, a right-click
+    // asks what to do with them (CHANGE INSTRUMENT... first). With any highlight: CHANGE INSTRUMENT... / TRANSPOSE... and Cmd+Up / Down
+    // transpose it (no highlight: the track, as before)
+    std::function<void (int line, int track)> onInstrumentSelectionMenu;
+    bool instrumentSelection() const { return hasSelection() && sel.instr; }
+    void selectInstrumentRange (int line0, int line1, int track0, int track1);   // (tests too)
+    int  setSelectedInstrument (int instrument);    // its notes (and numbers) take this instrument (index); how many changed
+    int  stepSelectedInstrument (int delta);        // each number +/- delta (1 .. 63); how many changed
+    int  transposeSelection (int semis);            // the highlighted notes; how many moved
+    int  selectedInstrument() const;                // the one instrument the highlight has (index), -1 none or several
 
 private:
     PaulaProcessor& proc;
@@ -198,10 +209,12 @@ public:
     bool moveTrackTo (int from, int to);   // (the drag's and the menu's: says what happened; false if nothing moved)
     int  trackDragTarget() const { return trackDragging ? trackDragTo : -1; }   // (tests)
 private:
-    struct Selection { int block = -1, l0 = 0, l1 = 0, c0 = 0, c1 = 0; } sel;
+    struct Selection { int block = -1, l0 = 0, l1 = 0, c0 = 0, c1 = 0; bool instr = false; } sel;   // (instr: the instrument lane alone)
+    int  selGroup (int c) const { const int g = c % groupsPerTrack(); return sel.instr ? (g == 0 ? 3 : -1) : g; }   // (3: the number alone; -1: not in it)
+    int  instrAnchor = -1;   // (Shift+Up / Down in the instrument numbers: where the marking started)
     uint32_t reseqCount = 0;   // c = track * groups + group
     struct ClipCell { int line, track, group; Cell cell; };
-    struct SelClip { std::vector<ClipCell> cells; int lines = 0; } selClip;
+    struct SelClip { std::vector<ClipCell> cells; int lines = 0; bool instr = false; } selClip;
     enum class LastCopy { None, Track, Block, Selection } lastCopy = LastCopy::None;
     bool downInGrid = false, selDragging = false;
     // (v0.79) ALT+DRAG moves the highlighted notes (or the one clicked) to other lines / tracks; ALT+SHIFT+DRAG copies them

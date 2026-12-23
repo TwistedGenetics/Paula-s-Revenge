@@ -1371,11 +1371,35 @@ void PatternEditor::paint (juce::Graphics& g)
             {
                 const int slot = c / gpt - first, grp = c % gpt;
                 if (slot < 0 || slot >= nVis) continue;
+                if (sel.instr)
+                {
+                    // (items 23 + 49) the instrument lane alone: its two digits on each highlighted track
+                    if (grp != 0) continue;
+                    const float xa = colX (slot, 1) - px * 0.75f;
+                    g.fillRect (juce::Rectangle<float> (xa, y, 2 * cw + px * 1.5f, rh));
+                    continue;
+                }
                 // join neighbouring groups so the selection reads as one block
                 const float xa = colX (slot, groupCol[grp]) - px * 0.75f;
                 const float xb = (c < sel.c1 && (c + 1) / gpt == c / gpt) ? colX (slot, groupCol[grp + 1]) - px * 0.75f
                                                                            : xa + groupChars[grp] * cw + px;
                 g.fillRect (juce::Rectangle<float> (xa, y, xb - xa, rh));
+            }
+        }
+        if (sel.instr)
+        {
+            // (items 23 + 49) two digits wide is narrow: the lane's highlight is also outlined, once per track, so it reads at a glance
+            const int lTop = std::max (sel.l0, firstRow), lBot = std::min (sel.l1, firstRow + visRows - 1);
+            if (lTop <= lBot)
+            {
+                g.setColour ((mod ? tk.hot : sk.hot).withAlpha (0.9f));
+                for (int t = sel.c0 / gpt; t <= sel.c1 / gpt; ++t)
+                {
+                    const int slot = t - first;
+                    if (slot < 0 || slot >= nVis) continue;
+                    const float xa = colX (slot, 1) - px * 0.75f;
+                    g.drawRect (juce::Rectangle<float> (xa, rowY (lTop), 2 * cw + px * 1.5f, rowY (lBot) + rh - rowY (lTop)), std::max (1.0f, px * 0.5f));
+                }
             }
         }
     }
@@ -2072,6 +2096,11 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
     {
         // right-click inside the highlighted area: what to do with it (bounce...)
         const int gpt = groupsPerTrack(), c = track * gpt + std::min (groupOfColumn (column), gpt - 1);
+        if (hasSelection() && sel.instr && line >= sel.l0 && line <= sel.l1 && c >= sel.c0 && c <= sel.c1 && onInstrumentSelectionMenu)
+        {
+            onInstrumentSelectionMenu (line, track);   // (items 23 + 49: CHANGE INSTRUMENT... first)
+            return;
+        }
         if (hasSelection() && line >= sel.l0 && line <= sel.l1 && c >= sel.c0 && c <= sel.c1 && onSelectionMenu)
         {
             onSelectionMenu (line, track, groupOfColumn (column) == 2 ? 2 : 1);
@@ -2149,8 +2178,9 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
     }
     if (e.mods.isShiftDown())
     {
-        // shift+click: select from the cursor to here
+        // shift+click: select from the cursor to here (items 23 + 49: from the instrument numbers to the instrument numbers - that lane alone)
         selectRange (st.line, line, st.track, groupOfColumn (st.column), track, groupOfColumn (column));
+        if ((st.column == 1 || st.column == 2) && (column == 1 || column == 2)) { sel.instr = true; repaint(); }
         return;
     }
     // a click moves the cursor; a drag selects (decided on mouse up / first drag)
@@ -2264,7 +2294,11 @@ void PatternEditor::applyDrag (juce::Point<float> pos)
         p.x = juce::jlimit (lineNumW(), lineNumW() + trackW() * visibleTracks() - 1.0f, p.x);
         int line = 0, track = 0, column = 0;
         if (cellAt (p, line, track, column))
+        {
             selectRange (downLine, line, downTrack, groupOfColumn (downColumn), track, groupOfColumn (column));
+            // (items 23 + 49) a drag that starts and stays in the instrument numbers highlights that lane alone
+            if ((downColumn == 1 || downColumn == 2) && (column == 1 || column == 2)) { sel.instr = true; repaint(); }
+        }
     }
 }
 
@@ -2289,6 +2323,7 @@ void PatternEditor::selectRange (int line0, int line1, int track0, int group0, i
     const int a = track0 * gpt + std::min (group0, gpt - 1), b = track1 * gpt + std::min (group1, gpt - 1);
     sel.c0 = std::max (0, std::min (a, b));
     sel.c1 = std::min (proc.song.numTracks * gpt - 1, std::max (a, b));
+    sel.instr = false;
     repaint();
 }
 
@@ -2304,23 +2339,127 @@ template <typename Fn> void PatternEditor::forEachSelected (Fn&& fn) const
     const int gpt = groupsPerTrack();
     for (int l = sel.l0; l <= sel.l1; ++l)
         for (int c = sel.c0; c <= sel.c1; ++c)
-            fn (l, c / gpt, c % gpt);
+            if (const int g = selGroup (c); g >= 0) fn (l, c / gpt, g);   // (items 23 + 49: the instrument lane - its numbers alone, group 3)
 }
 
 namespace
 {
+    // groups: 0 note + instrument, 1 FX1, 2 FX2, 3 the instrument number alone (items 23 + 49)
     void clearGroup (Cell& c, int g)
     {
         if (g == 0) { c.note = 0; c.instr = 0; }
         else if (g == 1) { c.cmd = 0; c.param = 0; }
+        else if (g == 3) c.instr = 0;
         else { c.cmd2 = 0; c.param2 = 0; }
     }
     void copyGroup (Cell& to, const Cell& from, int g)
     {
         if (g == 0) { to.note = from.note; to.instr = from.instr; }
         else if (g == 1) { to.cmd = from.cmd; to.param = from.param; }
+        else if (g == 3) to.instr = from.instr;
         else { to.cmd2 = from.cmd2; to.param2 = from.param2; }
     }
+}
+
+// (Production Workflow items 23 + 49, PF-041) the instrument lane, and changing / transposing what's highlighted
+void PatternEditor::selectInstrumentRange (int line0, int line1, int track0, int track1)
+{
+    selectRange (line0, line1, track0, 0, track1, 0);
+    sel.instr = true;
+    repaint();
+}
+
+int PatternEditor::selectedInstrument() const
+{
+    if (! hasSelection()) return -1;
+    const auto& b = proc.song.blocks[(size_t) sel.block];
+    int found = -1;
+    bool several = false;
+    forEachSelected ([&] (int l, int t, int g)
+    {
+        if (g != 0 && g != 3) return;
+        const int i = b.at (l, t).instr;
+        if (i == 0) return;
+        if (found < 0) found = i - 1; else if (found != i - 1) several = true;
+    });
+    return several ? -1 : found;
+}
+
+int PatternEditor::setSelectedInstrument (int instrument)
+{
+    if (! hasSelection() || instrument < 0 || instrument >= kMaxInstruments) return 0;
+    const int blk = sel.block;
+    int n = 0;
+    {
+        const auto& b = proc.song.blocks[(size_t) blk];
+        forEachSelected ([&] (int l, int t, int g)
+        {
+            const auto& c = b.at (l, t);
+            if ((g == 0 || g == 3) && (c.instr != 0 || (c.note > 0 && c.note <= kNoteMax)) && c.instr != instrument + 1) ++n;
+        });
+    }
+    if (n == 0) return 0;
+    pushUndo (blk, "CHANGE INSTRUMENT TO " + juce::String::toHexString (instrument + 1).toUpperCase().paddedLeft ('0', 2));
+    proc.withLock ([&]
+    {
+        auto& b = proc.song.blocks[(size_t) blk];
+        forEachSelected ([&] (int l, int t, int g)
+        {
+            auto& c = b.at (l, t);
+            // a number, or a note without one (it would play the track's last instrument): both take the new one; an OFF line keeps none
+            if ((g == 0 || g == 3) && (c.instr != 0 || (c.note > 0 && c.note <= kNoteMax))) c.instr = (uint8_t) (instrument + 1);
+        });
+    });
+    changed();
+    return n;
+}
+
+int PatternEditor::stepSelectedInstrument (int delta)
+{
+    if (! hasSelection() || delta == 0) return 0;
+    const int blk = sel.block;
+    int n = 0;
+    const auto& b0 = proc.song.blocks[(size_t) blk];
+    forEachSelected ([&] (int l, int t, int g)
+    {
+        const auto& c = b0.at (l, t);
+        if ((g == 0 || g == 3) && c.instr != 0 && juce::jlimit (1, kMaxInstruments, c.instr + delta) != c.instr) ++n;
+    });
+    if (n == 0) return 0;
+    pushUndo (blk, "INSTRUMENT " + juce::String (delta > 0 ? "+" : "") + juce::String (delta));
+    proc.withLock ([&]
+    {
+        auto& b = proc.song.blocks[(size_t) blk];
+        forEachSelected ([&] (int l, int t, int g)
+        {
+            auto& c = b.at (l, t);
+            if ((g == 0 || g == 3) && c.instr != 0) c.instr = (uint8_t) juce::jlimit (1, kMaxInstruments, c.instr + delta);   // (stops at 01 / 3F)
+        });
+    });
+    changed();
+    return n;
+}
+
+int PatternEditor::transposeSelection (int semis)
+{
+    if (! hasSelection() || semis == 0 || sel.instr) return 0;
+    const int blk = sel.block;
+    int n = 0;
+    const auto& b0 = proc.song.blocks[(size_t) blk];
+    forEachSelected ([&] (int l, int t, int g) { const auto& c = b0.at (l, t); if (g == 0 && c.note > 0 && c.note <= kNoteMax && juce::jlimit (1, (int) kNoteMax, c.note + semis) != c.note) ++n; });
+    if (n == 0) return 0;
+    pushUndo (blk, "TRANSPOSE " + juce::String (semis > 0 ? "+" : "") + juce::String (semis));
+    proc.withLock ([&]
+    {
+        auto& b = proc.song.blocks[(size_t) blk];
+        forEachSelected ([&] (int l, int t, int g)
+        {
+            auto& c = b.at (l, t);
+            if (g == 0 && c.note > 0 && c.note <= kNoteMax) c.note = (uint8_t) juce::jlimit (1, (int) kNoteMax, c.note + semis);   // (an OFF stays; instruments untouched)
+        });
+    });
+    changed();
+    return n;
 }
 
 // (v0.79) ALT+DRAG let go: the notes go (or are copied) where they were dropped - one undo
@@ -2342,7 +2481,11 @@ void PatternEditor::finishMove()
         auto& b = proc.song.blocks[(size_t) blk];
         std::vector<ClipCell> cells;
         for (int l = from.l0; l <= from.l1; ++l)
-            for (int c = from.c0; c <= from.c1; ++c) cells.push_back ({ l, c / gpt, c % gpt, b.at (l, c / gpt) });
+            for (int c = from.c0; c <= from.c1; ++c)
+            {
+                if (from.instr && c % gpt != 0) continue;   // (items 23 + 49: the instrument lane moves its numbers alone)
+                cells.push_back ({ l, c / gpt, from.instr ? 3 : c % gpt, b.at (l, c / gpt) });
+            }
         if (! copy) for (const auto& cc : cells) clearGroup (b.at (cc.line, cc.track), cc.group);
         for (const auto& cc : cells)
         {
@@ -2367,6 +2510,7 @@ void PatternEditor::copySelection (bool cut)
     selClip.lines = sel.l1 - sel.l0 + 1;
     const int t0 = sel.c0 / gpt;
     forEachSelected ([&] (int l, int t, int g) { selClip.cells.push_back ({ l - sel.l0, t - t0, g, b.at (l, t) }); });
+    selClip.instr = sel.instr;   // (items 23 + 49: the instrument numbers alone - pasted alone)
     lastCopy = LastCopy::Selection;
     if (onStatus) onStatus ((cut ? "CUT " : "COPIED ") + juce::String (selClip.lines) + " LINES - CMD+V PASTES AT THE CURSOR");
     if (cut) deleteSelection();
@@ -2401,7 +2545,8 @@ void PatternEditor::pasteSelection()
     int maxT = 0, minG = 2, maxG = 0;
     for (const auto& c : selClip.cells) maxT = std::max (maxT, c.track);
     for (const auto& c : selClip.cells) { if (c.track == 0) minG = std::min (minG, c.group); if (c.track == maxT) maxG = std::max (maxG, c.group); }
-    selectRange (st.line, st.line + selClip.lines - 1, st.track, minG, st.track + maxT, maxG);
+    if (selClip.instr) selectInstrumentRange (st.line, st.line + selClip.lines - 1, st.track, st.track + maxT);
+    else selectRange (st.line, st.line + selClip.lines - 1, st.track, minG, st.track + maxT, maxG);
     changed();
 }
 
@@ -3032,6 +3177,31 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     }
 
     // --- navigation
+    // (Production Workflow items 23 + 49) the instrument lane: Shift+Up / Down in its numbers marks it line by line; with it highlighted,
+    // Up / Down step its instrument numbers (the instrument list follows when they're all one instrument)
+    if ((code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) && ! cmd && ! mods.isAltDown())
+    {
+        const int d = code == juce::KeyPress::upKey ? -1 : 1;
+        if (shift && (st.column == 1 || st.column == 2))
+        {
+            const int anchor = instrumentSelection() && instrAnchor >= 0 ? instrAnchor : st.line;
+            instrAnchor = anchor;
+            st.line = juce::jlimit (0, blockLines() - 1, st.line + d);
+            selectInstrumentRange (anchor, st.line, st.track, st.track);
+            changed();
+            return true;
+        }
+        if (! shift && instrumentSelection())
+        {
+            const int n = stepSelectedInstrument (d);   // (as in the INSTRUMENTS list: Down the next instrument, Up the one before)
+            const int now = selectedInstrument();
+            if (now >= 0 && onFollowInstrument) onFollowInstrument (now);
+            if (onStatus) onStatus (n > 0 ? "INSTRUMENT " + juce::String (d > 0 ? "+1" : "-1") + " ON " + juce::String (n) + (n == 1 ? " NOTE" : " NOTES")
+                                            + (now >= 0 ? " - NOW " + juce::String::toHexString (now + 1).toUpperCase().paddedLeft ('0', 2) : juce::String()) + " (UNDO PUTS IT BACK)"
+                                          : juce::String ("THE HIGHLIGHTED INSTRUMENT NUMBERS CAN'T GO FURTHER (01 - 3F)"));
+            return true;
+        }
+    }
     if (code == juce::KeyPress::upKey && ! cmd)   { if (! (proc.player.isPlaying() && st.follow)) moveLine (shift ? -4 : -1); return true; }
     if (code == juce::KeyPress::downKey && ! cmd) { if (! (proc.player.isPlaying() && st.follow)) moveLine (shift ? 4 : 1); return true; }
     if (code == juce::KeyPress::leftKey)  { if (shift) moveTrack (-1); else moveColumn (-1); return true; }
@@ -3076,6 +3246,21 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
         {
             if (hasSelection() && onBounce) onBounce();
             else if (onStatus) onStatus ("HIGHLIGHT SOME NOTES FIRST (DRAG OVER THEM), THEN CMD+B BOUNCES THEM TO A NEW INSTRUMENT");
+            return true;
+        }
+        // (items 23 + 49) with notes highlighted, Cmd+Up / Down transpose them; otherwise the track, as before
+        if ((code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) && hasSelection() && ! sel.instr)
+        {
+            const int s = (code == juce::KeyPress::upKey ? 1 : -1) * (shift ? 12 : 1);
+            const int n = transposeSelection (s);
+            if (onStatus) onStatus (n > 0 ? "TRANSPOSED " + juce::String (n) + (n == 1 ? " NOTE " : " NOTES ") + (s > 0 ? "+" : "") + juce::String (s) + " (UNDO PUTS THEM BACK)"
+                                          : juce::String ("NOTHING TO TRANSPOSE (OR AT THE TOP / BOTTOM NOTE)"));
+            return true;
+        }
+        if ((code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) && instrumentSelection())
+        {
+            // the instrument lane alone: no notes to transpose (and not the whole track behind it)
+            if (onStatus) onStatus ("THE INSTRUMENT NUMBERS ARE HIGHLIGHTED: UP / DOWN CHANGE THEM - HIGHLIGHT NOTES TO TRANSPOSE THEM");
             return true;
         }
         if (code == juce::KeyPress::upKey)   { transposeTrack (shift ? 12 : 1); return true; }

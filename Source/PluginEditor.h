@@ -97,6 +97,8 @@ public:
     // (Production Workflow item 57) REPLACE - KEEP SETTINGS: what replaces instrument i's sound source - a sample file, a built-in synth,
     // a VST / AU synth (the processor's replaceKeepingSettings does it); from the instrument's right-click and MORE
     void replaceKeepSettings (int instrument);
+    void askChangeInstrument();   // (items 23 + 49) CHANGE INSTRUMENT... on the highlighted notes / instrument lane
+    void askTranspose();          // (items 23 + 49) TRANSPOSE... the highlighted notes
     std::unique_ptr<juce::FileChooser> replaceChooser;
     bool loadTabsShown() const;
     int  loadTabShown() const;                        // the tab lit (-1 = none shown)
