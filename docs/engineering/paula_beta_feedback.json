@@ -3965,6 +3965,11 @@
           "date": "2026-12-22",
           "status": "Automated validation complete",
           "note": "PW checkpoint 20 (CP19 review s2 / s3; 7f13121): render workers never killed - cooperative CANCEL, jobs destroyed only on the message thread after their thread ended (kept while a plug-in is stuck), 'cancelled' only once stopped, a stuck plug-in named, one render at a time, RENDER THE RANGE reopened keeps its export, quitting waits; fault-injection tests 1-10 and an ASan / TSan harness pass on Linux. Native result: CHECKPOINT_20 s5; owner acceptance pending"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 20A: the pw.3 Mac validation build (run 51194705217, d83f759 + label) passed every native gate - ui2_test 1876 / 1876 (real VST3 / AU checks included), engine 19 / 19; native automated validation complete. Independent verification and owner acceptance pending"
         }
       ]
     },
@@ -4260,6 +4265,11 @@
           "date": "2026-12-22",
           "status": "Automated validation complete",
           "note": "PW checkpoint 19 (CP18 review s2-s3; 41a2cf3, fb85853): subgroup ducking - G1-G8 duck destinations, after the group's inserts, lined up at its output time, exactly once (rule 1), conflicts refused on every edit path with the parts named, suspended on load / undo / anything else; LINE UP and DKGR. Item 13 implemented - automated tests pass on Linux; native validation and owner acceptance pending"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "PW checkpoint 20A: the pw.3 Mac validation build (run 51194705217, d83f759 + label) passed every native gate - ui2_test 1876 / 1876 (real VST3 / AU checks included), engine 19 / 19; native automated validation complete. Independent verification and owner acceptance pending"
         }
       ]
     },

@@ -19,7 +19,9 @@ DSP-Lab-verified.
   (s4); nothing weakened, unrelated tests not rewritten.
 * **Regression (Linux, idle):** the affected group 10 times in a row - 174 / 174 each; then ui2_test **1865 / 1865**, ctest **41 / 41**,
   heritage 152 / 152.
-* **The pw.3 Mac build:** s6.
+* **The pw.3 Mac build - run 51194705217 PASSED every mandatory native gate:** built and packaged (DMG), engine 19 / 19, profile 13 / 13,
+  **ui2_test 1876 / 1876 PASSED** (exit 0, summary present) - the safety-net check, the render lifecycle, bounce, resample and export checks
+  and the real VST3 / AU checks among them; heritage passed; the app starts. DMG: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17608605900.
 
 ## 1. The original failure, explained
 
@@ -107,7 +109,37 @@ late cancellation, one render at a time, rule 1, LINE UP and legacy compatibilit
 
 ## 6. The pw.3 Mac validation build
 
-(filled in when the run ends)
+| | |
+|---|---|
+| Run | **51194705217** - https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217 |
+| Result | **success** - macOS job passed; Windows and Release skipped (`[mac only]`, as authorised) |
+| Branch / commits | `integration/pw-cp20a-mac` at **`51fbd4b`** = **`d83f759`** (the CP20A correction on `pw/programme`, on CP20's `7f13121`) + the label commit |
+| Version | 1.01.0-beta.3.1-pw.3 |
+| Started / ended | 23:11:32Z, 22 Dec - 00:06:53Z, 23 Dec 2026: **55 min 21 s** (Configure 1 min, Build 23 min 30 s, Engine tests 8 min 44 s, Lock profile 3 min 57 s, sign / start / package / DMG 29 s, Native GUI checks 16 min 40 s) |
+| Cost / billing | **£0**: public repository, standard `macos-15` runner; GitHub's timing API: **0 ms billable** (macOS, Ubuntu, Windows) |
+| **Mac DMG** | `TwistedTracker-macOS-DMG` (59.5 MB, kept until 22 Mar 2027): **https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17608605900** |
+| Other artifacts | app zip `TwistedTracker-macOS`: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17607238023 · `native-gui-macos`: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17609530861 · `engine-tests-macos`: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17608421406 |
+| Opened or verified by engineering? | **No** - artifact downloads are refused by this session's proxy; the gates below are the workflow's own native checks |
+| Kept | pw.2 (run 51175282633), pw.1 / CP13 (run 50937740186), Mac R3 (run 49445325025) - all still downloadable; nothing merged, no release overwritten |
+| Retries / other builds | none |
+
+**Mandatory native gates (review s6):**
+
+| Gate | Native result |
+|---|---|
+| Application compiles and packages | **passed** - Build, Package, Disk image (signed ad hoc: no Developer ID secrets in this repository, as every earlier build) |
+| Required native engine suites | **19 / 19 passed** (`ctest -L engine`, engine.all 323.6 s) and profile / study **13 / 13** |
+| Complete native GUI suite | **1876 / 1876 PASSED, exit status 0** - summary present (1875 at pw.2 + the new safety-net check) |
+| Real VST3 and Apple AU checks | **passed** - part of the 1876 (no FAIL line; the per-check list is in `native-gui-macos`) |
+| Subgroup ducking safety-net check | **passed** - both the original check and the new 16-phase check with its negative control are in the 1876. Their measured figures (the Mac's slowest phase, the old wait's duration) are printed only into the artifact, not the step's log, so they can't be quoted from here |
+| Render lifecycle, cancellation, bounce and export checks | **passed** (CP19 review s2 / s3; CP17 s6 / s7; CP18 s6 / s7 / s8 / s7-s9; in the 1876) |
+| No heritage regressions | heritage.baseline **passed** natively (bit-exact judging only on the reference machine; the test itself decides elsewhere - detail in `engine-tests-macos`) |
+| Native test summaries present and retained | yes - evidence/pw_2026-12-22/cp20a/mac_run51194705217_gui_summary.txt, _engine.txt, _profile.txt |
+
+Profile (environment-sensitive, not a gate): 128 rows; 518 blocks missed in 25 rows (pw.2: 805 in 18; CP13: 1326 in 36), all at
+32-sample blocks, 96 / 192 kHz or the flood / long-tail stress rows; median mean cost 1.10 x CP13's - hosted runners vary.
+
+This is the build for Jamie's studio testing: PW_OWNER_WALKTHROUGH_PW2.md (it covers pw.3) and PW_NATIVE_VALIDATION_CHECKLIST.md 24 - 67.
 
 ## 7. Outstanding limitations (unchanged from CHECKPOINT_20 s8, no architectural work added)
 
@@ -121,5 +153,5 @@ late cancellation, one render at a time, rule 1, LINE UP and legacy compatibilit
 
 ## Next
 
-Stop after the build and the handover (s9 / s7 of the review). Waiting on: ChatGPT's review of CP20A and of the pw.3 run; Jamie's owner
-testing (PW_OWNER_WALKTHROUGH_PW2.md - it covers pw.3 too); DSP-Lab (NOT RUN).
+Stopped after the build and the handover (review s7). Waiting on: ChatGPT's review of CP20A and of the pw.3 run; Jamie's owner testing of
+pw.3 (PW_OWNER_WALKTHROUGH_PW2.md, checklist 24 - 67); DSP-Lab (NOT RUN). Owner decisions asked: none.

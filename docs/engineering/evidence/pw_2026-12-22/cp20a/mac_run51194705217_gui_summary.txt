@@ -1,0 +1,3 @@
+# run 51194705217 - Native GUI checks: the step's own summary lines (FAIL lines - none -, N / N, verdict); the per-check results are in the native-gui-macos artifact (not downloadable from this session)
+1876 / 1876 PASSED
+ui2_test (macOS): PASSED, exit status 0

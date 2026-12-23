@@ -6,8 +6,8 @@ numbers (#) are the rows of PW_NATIVE_VALIDATION_CHECKLIST.md, where the full wo
 `docs/design/production-workflow/` (shortened below to `pw/`). They are Linux renders of POLAR at 1440 x 940 - the Mac shows
 the same layout with macOS fonts.
 
-**Build to test: pw.3** - the same app as pw.2 (no production code changed; only the tests were corrected, CHECKPOINT_20A): run and DMG link in
-PRODUCTION_WORKFLOW_CHECKPOINT_20A.md s6, once its native gates have passed. **Earlier:** run 51175282633 made the pw.2 DMG (https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119),
+**Build to test: pw.3** (run 51194705217, every native gate passed) - DMG: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17608605900. The same app as pw.2: no production code
+changed, only the tests were corrected (PRODUCTION_WORKFLOW_CHECKPOINT_20A.md). **Earlier:** run 51175282633 made the pw.2 DMG (https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51175282633/artifacts/17599906119),
 but the run **failed one native check** (the ducking safety net's planted step - section 6 below; see PRODUCTION_WORKFLOW_CHECKPOINT_20.md
 s5 / s6). It is **not a validated candidate**: use it only if the independent review and you decide to test before a corrected build.
 **Fallbacks, unchanged:** the CP13 build (run 50937740186) and Mac R3 (run 49445325025).
@@ -15,8 +15,8 @@ s5 / s6). It is **not a validated candidate**: use it only if the independent re
 **What you need:** one of your own songs with a kick and bass tracks; one AU and one VST3 effect, and an AU or VST3 instrument; a
 few minutes per section. Record PASS / FAIL with the # and what you saw or heard.
 
-**Status of everything here:** implemented and tested automatically on Linux; native Mac results are in the CP20 report once the build
-has run; DSP-Lab has not verified it; nothing is owner-accepted until you say so.
+**Status of everything here:** implemented; automated tests pass on Linux and natively on macOS (pw.3: 1876 / 1876 GUI checks, engine 19 / 19);
+DSP-Lab has not verified it; nothing is owner-accepted until you say so.
 
 ---
 

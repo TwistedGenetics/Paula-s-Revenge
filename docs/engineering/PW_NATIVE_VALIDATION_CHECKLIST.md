@@ -175,7 +175,7 @@ docs/design/production-workflow/PW05_mixer/render_cp20/ (before / after).
 | 66 | Quit while rendering (replaces 49) | start a long bounce (or range export) with a plug-in; press Cmd+Q | the status line says QUITTING: STOPPING THE RENDER FIRST; the app quits within a moment, no crash report; reopened: nothing half-made, no LANES folder from the cancelled export |
 | 67 | A plug-in that stops responding (only if you have one that hangs or takes seconds per block - otherwise NOT RUN, engineering covers it with a stalled probe) | bounce with it, CANCEL | after 2 s the dialog says NOT STOPPED: <its name> ISN'T RESPONDING in amber, with what to do; CLOSE puts it away and you can save; if it comes back: CANCELLED - NOTHING MADE; Cmd+Q: the status line names it, a second Cmd+Q quits at once (song saved; the next start may offer the autosave) |
 
-**Build for these tests: 1.01.0-beta.3.1-pw.3** (CHECKPOINT_20A s6) - the pw.2 app with corrected tests only; the walkthrough
+**Build for these tests: 1.01.0-beta.3.1-pw.3** (run 51194705217, every native gate passed; DMG https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51194705217/artifacts/17608605900) - the pw.2 app with corrected tests only; the walkthrough
 PW_OWNER_WALKTHROUGH_PW2.md applies unchanged. pw.2 (run 51175282633) failed one native check and stays downloadable for reference.
 
 Fallback: if anything here fails, keep using the CP13 build (run 50937740186) or Mac R3 (run 49445325025), both unchanged; report the step and
