@@ -1,0 +1,20 @@
+  CP21 review AUTO gate: the same key moved from A to B, let go: A released (A at block 85: 0.500)                                                                              NO
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:15508  c.ok
+  CP21 review AUTO gate:   ... and B released                                                                                                                                   yes
+  CP21 review AUTO gate: the same key on A twice, let go: retriggered, then released                                                                                            yes
+  CP21 review AUTO gate: two keys of A overlapping: held after the first lets go, released after the second                                                                     yes
+  CP21 review AUTO gate: A's key then B's: A released with its key, B held, then released                                                                                       yes
+  CP21 review AUTO gate: STOP: A's track note released; B's held key held, released with it                                                                                     yes
+  CP21 review AUTO gate: all notes off: A and B released                                                                                                                        yes
+  CP21 review AUTO gate: tracks reordered while A is held: released when its (moved) track lets go (A at block 58: 0.500)                                                       NO
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:15508  c.ok
+  CP21 review AUTO gate:   ... and B on the other track afterwards leaves A alone (A at block 90: 0.500)                                                                        NO
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:15508  c.ok
+  CP21 review AUTO gate: A on a track and on a key: held until both have let go                                                                                                 yes
+  CP21 review AUTO gate: player, A MONO: the second key takes over the sound, the gate held by it, released after it (A at block 95: 0.000)                                     yes
+  CP21 review AUTO gate: player: key 1 on A, then on B (instrument switched), let go: A released (A at block 75: 0.500)                                                         NO
+FAIL /home/claude/paula-s-revenge/Tests/EngineTest.cpp:15508  c.ok
+  CP21 review AUTO gate:   ... and B released (B at block 75: 0.000)                                                                                                            yes
+  CP21 review AUTO gate: player: song swapped (stop + keys off) with A's key held, AUTO renumbered: released, nothing held over, retriggered by B (mod at block 58: 0.000)      yes
+  CP21 review AUTO gate: 10 / 14 cases right; ANY TRACK + TRACK 1 through them, hash 82a6ac418edf5854
+4 checks failed

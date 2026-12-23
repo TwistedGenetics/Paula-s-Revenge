@@ -163,3 +163,49 @@ Engineering defaults that need no decision unless the owner wants otherwise:
 - While an instrument SOLO is on, the track headers' S keys of a waiting mixer SOLO stay lit (IA-074).
 - At 1024 x 700 the status line shortens the longer CP21 messages.
 - REPLACE's VST / AU list is a plain list; a searchable picker can come later.
+
+## Addendum - CP21 independent review (23 Dec 2026, docs/tasks/PW_CP21_REVIEW_MOD_V4_2026-12-23.md)
+
+**AUTO gate: two defects, reproduced first, then corrected** (`bdd341e`).
+- **Before:** 4 of 14 cases failed (`evidence/pw_2026-12-23/cp21_review_auto_gate_BEFORE_correction.txt`).
+- **After:** 14 / 14 (`..._AFTER_correction.txt`).
+
+1. *The review's suspicion, confirmed.* The same key pressed again with another instrument dropped the first instrument's count
+   without recounting its gate. After the key was let go, the first instrument's envelope held at its sustain (0.500) for good. This
+   happens both in the engine and through the player's keys path, which the computer keyboard, the on-screen keys and MIDI share;
+   MIDI notes below 24 clamp to one key. Corrected: each key keeps the set of instruments it plays, as the player releases a key's
+   every voice together. Each instrument is counted once and recounted on release.
+2. *Found while reviewing.* A track reorder swapped each track's instrument but not the instruments' track bits. A held note's
+   instrument then never released when its moved track let go. Corrected: the bits are rebuilt after a reorder; the counts and gates
+   are unchanged.
+
+Cases checked:
+- the key moved between instruments
+- repeated and overlapping keys
+- switching instruments
+- STOP: track notes released, held keys kept, as ANY TRACK's always were
+- all notes off
+- reorder
+- a track note and a key held together
+- MONO takeover
+- the keys' path
+- the song swap that PURGE and UNDO use (stop, then keys off), with AUTO renumbered
+
+**ANY TRACK and TRACK 1** gave the same output through all cases before and after the correction (hash 82a6ac418edf5854, written by
+the code before it).
+
+**Regression after the correction (Linux, idle)**
+
+| Suite | Result |
+|---|---|
+| ctest | 41 / 41 |
+| heritage | 152 / 152 unchanged |
+| ui2_test | 1877 / 1877 |
+| modlinks / modbuffers | 0 failed |
+| clang | 0 warnings |
+
+**PW.4 readiness:** ready at `bdd341e` (CP21 + this correction), Mac only, label `1.01.0-beta.3.1-pw.4`, on a new
+`integration/pw-cp21-mac`. Estimate: one macOS run of about 55 min; pw.3 reported 0 billable minutes, and the same is expected.
+Waiting on the owner's authorisation; pw.3 is kept as the fallback.
+
+The Modulation V4 plan is now revision 2: the specification reconciled and four work packages with hours.

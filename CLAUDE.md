@@ -53,6 +53,28 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   distribution (or distributing a package that fails a mandatory gate).
 - Every other rule here still applies. The independent reviewer still reviews delegated corrections, and Claude never accepts its own work.
 
+## Accelerated development policy (owner, 23 Dec 2026; GOVERNANCE.md; supersedes per-feature checkpoints)
+- Work in **functional work packages** (several features, fixes and their tests), one stream. Don't stop after each feature or subtask;
+  make routine engineering, code-organisation, test, documentation and minor-interface decisions yourself and carry on.
+- Stop for approval only for: significant changes to approved functionality or design; material architecture changes outside the
+  approved plan; anything threatening compatibility; unresolved DSP, reliability or performance risks; unresolved mandatory-test
+  failures; native packaging or expenditure; genuine owner preferences that can't be inferred.
+- One consolidated report per package: what was implemented, commits, test results, outstanding defects, decisions, build readiness.
+  No duplicated documents; register updates short and evidence-based.
+- ChatGPT reviews architecture, DSP correctness, audio-thread safety, reliability, performance, compatibility, significant defects,
+  adherence to approved designs, completed packages and build readiness - not routine decisions or minor GUI corrections. Review is
+  never a reason to pause approved, non-conflicting work. Owner approval stays mandatory for release acceptance.
+- Testing: focused tests while implementing, the full suites at a package's end; don't rerun an expensive suite the changes can't
+  affect. Never weaken thresholds, disable tests or hide failures. Reuse DSP-Lab methods and the existing test infrastructure.
+- Builds: Linux for routine work; one Mac owner-testing candidate per meaningful package; native acceptance gates kept; the last
+  working build kept as the fallback; give the build-time and cost estimate before asking; never repeat a failed packaging run
+  without investigating it.
+- Estimates per package: implementation hours, testing time, native build time, dependencies / blockers - not checkpoint counts.
+  Reassess reuse before proposing a rewrite.
+- Priorities: production-blocking defects; approved workflow items; Modulation V4 (packages MOD-V4 A-D); main-stage roadmap features;
+  reliability / compatibility / performance validation; deferred appearance work last. Never drop, silently remove or falsely mark a
+  roadmap requirement complete.
+
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
   ISSUE_REGISTER.md (1,400 lines), PAULA_BETA_FEEDBACK_REGISTER.md, WORKLOG.md, STATUS_REGISTER.md, ENGINEERING_ISSUE_REGISTER.md.
@@ -147,7 +169,7 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   saved values (TREMOLO MODE, LFO SHAPE; TB6 CP3 wrap).
 - Extending existing engine or DSP code: prove unchanged legacy output against output written by the code before the change
   (a golden trace or render), not only with tests written afterwards (TB6 D1, CP3).
-- Continuous development: commit and document each finished work package and continue; escalate only genuine compatibility,
+- Continuous development (see the accelerated policy above): commit each finished part and continue; escalate only genuine compatibility,
   architecture, DSP, reliability, licensing or budget decisions; a blocked package never stops independent work.
 - Run timing-sensitive suites (ctest, ui2_test) with nothing else compiling; a failure seen under load is recorded with its
   numbers, then rerun idle (NEW-026, TB6 CP3).
