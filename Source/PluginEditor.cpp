@@ -27,7 +27,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
       pattern (p), lane (p), pads (p),
       sequence (p, [this] { refreshAll(); }),
       blockPanel (p, [this] { refreshAll(); }),
-      instruments (p, [this] { refreshAll(); }, [this] (const juce::String& s) { setStatus (s); }),
+      instruments (p, [this] { refreshAll(); if (params.isVisible()) params.refresh(); if (synthPage.isVisible()) synthPage.refresh(); },   // (PW.4 C05: the list's OUT and the page's in step)
+                   [this] (const juce::String& s) { setStatus (s); }),
       spectrum (p), sampleEditor (p), browser (p), params (p), synthPage (p), midiPage (p), arrange (p), mixer (p), chords (p), samplePage (p), cvPage (p), cvSources (p), outMeter (p)
 {
     auto& st = proc.editorState;
@@ -400,13 +401,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     ledBtn.onClick = [this] { proc.history.settings ("LED FILTER"); proc.withLock ([&] { proc.song.ledFilterAtStart = ledBtn.getToggleState(); proc.player.setLed (ledBtn.getToggleState()); }); };
     sepSlider.defaultValue = 0.2f;
     sepSlider.labelChars = volSlider.labelChars = 4;
-    volSlider.defaultValue = 0.5f;
-    volSlider.format = [] (float v) { return juce::String (juce::roundToInt (v * 200)) + "%"; };
+    volSlider.defaultValue = 1.0f;   // (PW.4 C04: MONITOR, 0 .. 100 % - unity at the top, no gain above it)
+    volSlider.format = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
     sepSlider.onChange = [this] (float) { applyOptions(); };
     volSlider.onChange = [this] (float) { applyOptions(); };
     // the master VOL: a compact box by the L / R meter (0-200 %, 100 = as it is)
     volBox.compact = true; volBox.labelChars = 3; volBox.valueChars = 3;
-    volBox.onChange = [this] (int v) { volSlider.setValue (v / 200.0f); applyOptions(); setStatus ("MASTER VOLUME " + juce::String (v) + "% (AFTER EVERYTHING, BEFORE THE OUTPUT)"); };
+    volBox.onChange = [this] (int v) { volSlider.setValue (v / 100.0f); applyOptions(); setStatus (monitorStatus (v)); };
     // SEP (stereo separation) lives in a menu now: right-click a machine button, or the View menu
     for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn }) b->onRightClick = [this] { showSeparationMenu(); };
 
@@ -974,8 +975,13 @@ void PaulaEditor::applyOptions()
             if (o.isAmiga()) o.crunch8ch = crunchBtn.getToggleState();
         }
         o.stereoSep = sepSlider.value;
-        o.master = volSlider.value * 2.0f;
     });
+    proc.setMonitor (volSlider.value);   // (PW.4 C04: MONITOR - the listening level, the processor's, never in the mix)
+}
+
+juce::String PaulaEditor::monitorStatus (int percent)
+{
+    return "MONITOR " + juce::String (percent) + "% - LISTENING LEVEL ONLY (SPEAKERS / HEADPHONES): THE MIX, THE MASTER FADER AND EVERY EXPORT STAY AS THEY ARE";
 }
 
 void PaulaEditor::syncPlayKeys()
@@ -1047,8 +1053,8 @@ void PaulaEditor::refreshAll()
     ledBtn.setEnabled (! akai);
     ledBtn.setToggleState (song.ledFilterAtStart, juce::dontSendNotification);
     sepSlider.setValue (o.stereoSep);
-    volSlider.setValue (o.master * 0.5f);
-    volBox.setValue (juce::roundToInt (o.master * 100.0f));
+    volSlider.setValue (proc.monitor());
+    volBox.setValue (juce::roundToInt (proc.monitor() * 100.0f));
 
     editBtn.setToggleState (st.editMode, juce::dontSendNotification);
     loopBtn.setToggleState (st.loopOn, juce::dontSendNotification);

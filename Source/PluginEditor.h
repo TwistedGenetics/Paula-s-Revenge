@@ -271,7 +271,7 @@ private:
     PixButton steppedBtn { "STEPPED", true }, eightBitBtn { "8-BIT", true }, crunchBtn { "8CH GRIT", true }, ledBtn { "LED", true };
     PixLabel  ledLabel { {}, false };
     PixSlider sepSlider { "SEP" }, volSlider { "VOL" };   // (not shown: they hold SEP and VOL)
-    NumberBox volBox { "VOL", 0, 200, 100 };
+    NumberBox volBox { "MON", 0, 100, 100 };   // (PW.4 C04: MONITOR, 0 .. 100 %)
     std::unique_ptr<prv::Autosave> autosave;
 
     // song strip
@@ -309,8 +309,10 @@ private:
     void updateAudioKeyText();                            // AUDIO shows the model in use
     void rememberRecent (const juce::File&);
 public:
-    void setMasterPercent (int percent, bool say = true);     // 0..200, as the VOL slider and box set it
-    int  masterPercent() const { return juce::roundToInt (volSlider.value * 200.0f); }
+    // (PW.4 C04) the top-right dial is MONITOR: the listening level, 0 .. 100 % (the processor's, never in the mix or an export)
+    void setMasterPercent (int percent, bool say = true);     // 0..100, as the VOL slider and box set it
+    int  masterPercent() const { return juce::roundToInt (volSlider.value * 100.0f); }
+    static juce::String monitorStatus (int percent);
     void showAppMenu (juce::Component* drawInside = nullptr); // the grouped menu (PROJECT, IMPORT & EXPORT ...); drawInside: tools, with no screen
     juce::PopupMenu buildAppMenu();                           // (tests) the same menu, not shown
     juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown: PLAYBACK MODEL, PLAYBACK OPTIONS

@@ -184,10 +184,12 @@ struct Ui2Test
         check (st.track == 5 && ed.pattern.firstTrack() <= 5 && ed.pattern.firstTrack() + ed.pattern.visibleTracks() > 5, "TRK 6: the cursor on track 6, its page shown");
         // SEP / VOL (D2)
         ed.sepSlider.setValue (0.5f, true); ed.volSlider.setValue (0.25f, true); pump (10);
-        check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (pl.options.master - 0.5f) < 1e-4f, "SEP and VOL sliders set the separation and master volume");
-        if (ed.isPolarR2()) check (! ed.sepSlider.isVisible() && ! ed.volSlider.isVisible() && ! ed.volBox.isVisible() && ed.masterDial.isVisible() && ed.masterPercent() == 50,
-                                   "POLAR revision 2: VOL is the MASTER dial (showing the 50% just set); the SEP and VOL sliders are not shown (SEP is in the menu)");
+        check (std::abs (pl.options.stereoSep - 0.5f) < 1e-4f && std::abs (r.proc->monitor() - 0.25f) < 1e-4f && std::abs (pl.options.studyGain - 1.0f) < 1e-9f,
+               "SEP and VOL sliders set the separation and MONITOR (PW.4 C04: the processor's listening level, not the player's)");
+        if (ed.isPolarR2()) check (! ed.sepSlider.isVisible() && ! ed.volSlider.isVisible() && ! ed.volBox.isVisible() && ed.masterDial.isVisible() && ed.masterPercent() == 25,
+                                   "POLAR revision 2: VOL is the MONITOR dial (showing the 25% just set); the SEP and VOL sliders are not shown (SEP is in the menu)");
         else check (ed.sepSlider.isVisible() && ed.volSlider.isVisible() && ! ed.volBox.isVisible(), "SEP and VOL shown (the VOL box is the retro layout's)");
+        ed.setMasterPercent (100, false);
         // panels: the moved keys
         check (! ed.instruments.nameBtn.isVisible() && ! ed.instruments.clearBtn.isVisible() && ed.instruments.moreBtn.isVisible() && ed.instruments.nameBtn.onClick && ed.instruments.clearBtn.onClick,
                "NAME and CLEAR in the instrument panel's MORE menu (their commands kept)");
@@ -1646,26 +1648,27 @@ struct Ui2Test
                 ed.trkBox.setValue (12, true);
                 check (st.track == 11, "TRK still moves the cursor to a track (12)");
             }
-            // ---- MASTER: the dial is the same volume, same range
+            // ---- MONITOR (PW.4 C04: the old MASTER dial): the listening level, 0 to 100 %, the processor's - the player (the mix) untouched
             {
                 check (ed.masterDial.isVisible() && ! ed.volSlider.isVisible() && ! ed.sepSlider.isVisible() && ed.outMeter.isVisible() && ed.outMeter.stacked
                        && ed.outMeter.getBounds().getCentreY() < ed.playSongBtn.getY() && ed.masterDial.getRight() <= ed.outMeter.getX(),
-                       "MASTER dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown");
-                ed.setMasterPercent (140);
-                check (std::abs (r.proc->player.options.master - 1.4f) < 0.001f && ed.masterPercent() == 140, "MASTER 140% sets the player's master gain to 1.40");
-                ed.setMasterPercent (500); const float top = r.proc->player.options.master; ed.setMasterPercent (-5);
-                check (std::abs (top - 2.0f) < 0.001f && r.proc->player.options.master < 0.001f, "MASTER keeps its range (0 to 200%)");
-                ed.setMasterPercent (100);
+                       "MONITOR dial and the L / R meters are in the command row; the VOL and SEP sliders are not shown");
+                ed.setMasterPercent (40);
+                check (std::abs (r.proc->monitor() - 0.4f) < 0.001f && ed.masterPercent() == 40 && std::abs (r.proc->player.options.studyGain - 1.0f) < 1e-9f,
+                       "MONITOR 40% sets the processor's listening level to 0.40; the player's output level stays 1");
+                ed.setMasterPercent (500); const float top = r.proc->monitor(); ed.setMasterPercent (-5);
+                check (std::abs (top - 1.0f) < 0.001f && r.proc->monitor() < 0.001f, "MONITOR keeps its range (0 to 100%: no gain above unity)");
+                ed.setMasterPercent (50);
                 auto& d = ed.masterDial;
                 const juce::Point<float> at (10.0f, 10.0f);
                 auto src = juce::Desktop::getInstance().getMainMouseSource();
                 d.mouseDown (mouseAt (d, at));
                 d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
                 const int coarse = ed.masterPercent();
-                ed.setMasterPercent (100);
+                ed.setMasterPercent (50);
                 d.mouseDown (mouseAt (d, at));
                 d.mouseDrag (juce::MouseEvent (src, at.translated (0, -40.0f), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), 1.0f, 0, 0, 0, 0, &d, &d, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, true));
-                check (coarse == 120 && ed.masterPercent() == 105, "the dial: 40 pixels up = +20%; with Shift +5% (fine) (" + juce::String (coarse) + ", " + juce::String (ed.masterPercent()) + ")");
+                check (coarse == 70 && ed.masterPercent() == 55, "the dial: 40 pixels up = +20%; with Shift +5% (fine) (" + juce::String (coarse) + ", " + juce::String (ed.masterPercent()) + ")");
                 ed.setMasterPercent (100);
             }
             // ---- AUDIO: the six models, each through its own key
@@ -6188,6 +6191,28 @@ struct Ui2Test
                 check (outPlaced && outStarts && outSet && outInf && outUndone, sz + "item 29: OUT " + (skin == 22 ? "in the VOLUME module beside VOL" : "in the UTILITY row after VOL")
                        + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO (outDb " + juce::String (r.proc->song.instruments[0].outDb, 6) + ", shown \"" + ut.out.format (ut.out.value) + "\", slider " + juce::String (ut.out.value, 7) + ")")
                        + "; -6.0 DB: one undo step, said, VOL untouched " + (outSet ? "yes" : "NO") + "; the bottom -INF " + (outInf ? "yes" : "NO") + "; undone " + (outUndone ? "yes" : "NO"));
+                // ---- (PW.4 C05) the instrument list's level is OUT: the list and PARAMS' OUT in step, VOL untouched, one undo step a change
+                {
+                    auto& lv = ed.instruments.vol;
+                    const int u3 = r.proc->history.undoCount();
+                    const int vol0 = r.proc->song.instruments[0].volume;
+                    lv.setValue (-35, true); pump (2);
+                    ed.refreshAll(); pump (2);
+                    const juce::String setState = "outDb " + juce::String (r.proc->song.instruments[0].outDb, 3) + ", VOL " + juce::String (r.proc->song.instruments[0].volume) + " (was " + juce::String (vol0)
+                                                + "), undo +" + juce::String (r.proc->history.undoCount() - u3) + " \"" + r.proc->history.nextUndoLabel() + "\", PARAMS \"" + ut.out.format (ut.out.value) + "\", list \"" + lv.format (lv.getValue()) + "\"";
+                    const bool listSets = r.proc->song.instruments[0].outDb == -3.5f && r.proc->song.instruments[0].volume == vol0 && r.proc->history.undoCount() == u3 + 1
+                                          && r.proc->history.nextUndoLabel() == "INSTRUMENT OUT" && ut.out.format (ut.out.value) == "-3.5 DB" && lv.format (lv.getValue()) == "-3.5";
+                    ut.setOut (2.0f); ed.refreshAll(); pump (2);
+                    const bool listFollows = lv.getValue() == 20 && lv.format (lv.getValue()) == "+2.0";
+                    lv.setValue (-600, true); pump (2);
+                    const bool listInf = r.proc->song.instruments[0].outDb == prv::Instrument::kOutMinDb && lv.format (lv.getValue()) == "-INF" && lv.parse ("-INF") == -600 && lv.parse ("-6.3") == -63;
+                    const juce::String infState = "outDb " + juce::String (r.proc->song.instruments[0].outDb, 3) + ", list \"" + lv.format (lv.getValue()) + "\", parse -INF " + juce::String (lv.parse ("-INF")) + ", -6.3 " + juce::String (lv.parse ("-6.3"));
+                    while (r.proc->history.undoCount() > u3) r.proc->history.undo();
+                    ed.refreshAll(); pump (2);
+                    const bool listUndone = r.proc->song.instruments[0].outDb == 0.0f && r.proc->song.instruments[0].volume == vol0 && lv.getValue() == 0;
+                    check (listSets && listFollows && listInf && listUndone, sz + "PW.4 C05: the instrument list's level is OUT - sets OUT (-3.5 DB), VOL untouched, one undo step " + juce::String (listSets ? "yes" : "NO (" + setState + ")")
+                           + "; follows PARAMS' OUT " + (listFollows ? "yes" : "NO") + "; -INF and typed dB " + (listInf ? "yes" : "NO (" + infState + ")") + "; undone " + (listUndone ? "yes" : "NO"));
+                }
                 // ---- item 41: SOLO by instrument - POLAR: its key beside LOOP; every skin: MORE's SOLO line. Not an edit (no undo step)
                 auto& ip = ed.instruments;
                 auto& pr = *r.proc;

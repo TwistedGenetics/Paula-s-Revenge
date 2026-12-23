@@ -51,6 +51,7 @@ PaulaProcessor::PaulaProcessor()
     song.chords = globalChords;
     fullVelocity = prv::prefs().getBoolValue ("fullVelocity", false);
     followClock = prv::prefs().getBoolValue ("followMidiClock", false);
+    monitorLevel.store (juce::jlimit (0.0f, 1.0f, (float) prv::prefs().getDoubleValue ("monitorLevel", 1.0)), std::memory_order_relaxed);   // (PW.4 C04)
     player.setSong (&song);
     player.mixer().pluginFactory = [this] (int slot, const prv::FxSlot& s, double sr) { return pluginHost.create (slot, s, sr); };
     pluginHost.onAsyncReady = [this] (int slot) { reloadMixerSlot (slot); };
@@ -1056,6 +1057,15 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
     // (PR-AUD-015) the last line of defence: nothing non-finite reaches the device (the preview, the monitor, the radio
     // and the mixer all summed by now); the voltages too
     if (prv::containNonFinite (scratchL.get(), scratchR.get(), n) > 0) nonFiniteOut.fetch_add (1, std::memory_order_relaxed);
+    // (PW.4 C04) MONITOR, the listening level: last, on outputs 1-2 only (not the voltages), after everything measured, recorded and
+    // exported - gliding to a new value (15 ms), exactly the level at rest; unity changes nothing
+    {
+        monitorGl.set (juce::jlimit (0.0f, 1.0f, monitorLevel.load (std::memory_order_relaxed)), prv::gainGlideLength (currentRate));
+        float* l = scratchL.get();
+        float* r = scratchR.get();
+        if (monitorGl.moving()) for (int i = 0; i < n; ++i) { const float g = monitorGl.next(); l[i] *= g; r[i] *= g; }
+        else if (const float g = monitorGl.value(); g != 1.0f) for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; }
+    }
     if (cvUsed) for (int k = 2; k < prv::kCvOutputs; ++k) prv::containNonFinite (cvBuf[k].get(), n);
 
     if (buffer.getNumChannels() >= 2)
@@ -1077,6 +1087,13 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
         musicDelayLine.process (buffer.getWritePointer (0), buffer.getWritePointer (1), n, cvDelay);
     if (cvUsed) for (int k = 2; k < std::min (devOuts, prv::kCvOutputs); ++k) buffer.copyFrom (k, 0, cvBuf[k].get(), n);
     for (int k = 0; k < prv::kCvOutputs; ++k) player.cv.out[k] = nullptr;
+}
+
+void PaulaProcessor::setMonitor (float level)
+{
+    level = juce::jlimit (0.0f, 1.0f, level);
+    monitorLevel.store (level, std::memory_order_relaxed);
+    prv::prefs().setValue ("monitorLevel", (double) level);
 }
 
 juce::AudioProcessorEditor* PaulaProcessor::createEditor()
@@ -1112,7 +1129,6 @@ void PaulaProcessor::getStateInformation (juce::MemoryBlock& destData)
     st.setProperty ("eightBit", o.eightBit, nullptr);
     st.setProperty ("crunch", o.crunch8ch, nullptr);
     st.setProperty ("sep3", o.stereoSep, nullptr);   // new key: the old 75% default isn't carried over
-    st.setProperty ("master", o.master, nullptr);
     const auto& e = editorState;
     st.setProperty ("instrument", e.instrument, nullptr);
     st.setProperty ("octave", e.octave, nullptr);
@@ -1165,8 +1181,10 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
         o.eightBit = st.getProperty ("eightBit", true);
         o.crunch8ch = st.getProperty ("crunch", true);
         o.stereoSep = st.getProperty ("sep3", 0.2f);
-        o.master = st.getProperty ("master", 1.0f);
     }
+    // (PW.4 C04) the old MASTER level, saved with the app's state by builds before: carried over once as MONITOR (capped at unity - MONITOR
+    // adds no gain) when no MONITOR preference exists yet
+    if (st.hasProperty ("master") && ! prv::prefs().containsKey ("monitorLevel")) setMonitor ((float) st.getProperty ("master", 1.0f));
     auto& e = editorState;
     e.instrument = st.getProperty ("instrument", 0);
     e.octave = st.getProperty ("octave", 3);

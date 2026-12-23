@@ -7,6 +7,7 @@
 #include "../engine/Slicer.h"
 #include "../engine/BreakTools.h"
 #include "ChoiceBox.h"
+#include "Tooltips.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -1973,7 +1974,21 @@ void InstrumentPanel::setupRest()
 {
     nameBtn.onClick = [this] { renameInstrument (proc.editorState.instrument); };   // (NAME..., Cmd+R, the right-click: in place too)
 
-    vol.onChange   = [this] (int v) { editInstrument ("INSTRUMENT VOLUME", [v] (Instrument& in) { in.volume = v; }); };
+    // (PW.4 C05) OUT, as EDIT / PARAMS' OUT sets it: the same value, the same undo step ("INSTRUMENT OUT"), 0.1 dB steps; VOL untouched
+    vol.format = [] (int v) { return v <= -600 ? juce::String ("-INF") : (v > 0 ? "+" : "") + juce::String (v / 10.0, 1); };
+    vol.parse = [] (const juce::String& t) { return t.containsIgnoreCase ("INF") ? -600 : juce::jlimit (-600, 120, juce::roundToInt (t.getDoubleValue() * 10.0)); };
+    vol.typeHint = "OUT in dB, after the instrument's EQ and effects (-60 = -INF to +12)";
+    vol.wheelStep = 5;   // (0.5 dB a notch)
+    vol.valueChars = 5;
+    vol.onChange   = [this] (int v)
+    {
+        const float db = v <= -600 ? Instrument::kOutMinDb : (std::abs (v) < 1 ? 0.0f : (float) v / 10.0f);
+        editInstrument ("INSTRUMENT OUT", [db] (Instrument& in) { in.outDb = db; });
+        status ("OUT " + vol.format (v) + (v <= -600 ? "" : " DB") + ": THE LEVEL LEAVING THE INSTRUMENT, AFTER ITS EQ AND EFFECTS (VOL, THE DRIVE INTO THEM, IS ON PARAMS)");
+    };
+    setTip (&vol, "OUT\nThe instrument's output level, after its EQ and effects - the same OUT as on its EDIT / PARAMS page (dB, 0.0 = as it is). "
+                  "For balancing instruments while you produce. VOL, the level going into its effects (gain staging, drive), is on PARAMS and doesn't change here. "
+                  "Drag or wheel it (Shift: fine), double-click to type");
     fine.onChange  = [this] (int v) { editInstrument ("FINETUNE", [v] (Instrument& in) { in.finetune = v; }); };
     trans.onChange = [this] (int v) { editInstrument ("TRANSPOSE", [v] (Instrument& in) { in.transpose = v; }); };
     loopBtn.onClick = [this]
@@ -2071,7 +2086,7 @@ void InstrumentPanel::refresh()
     shownInstrument = st.instrument;
     list.selected = st.instrument;
     const auto& in = proc.song.instruments[(size_t) st.instrument];
-    vol.setValue (in.volume);
+    vol.setValue (in.outDb <= Instrument::kOutMinDb ? -600 : juce::roundToInt (in.outDb * 10.0f));   // (PW.4 C05: OUT)
     fine.setValue (in.finetune);
     trans.setValue (in.transpose);
     loopBtn.setToggleState (in.isLooped(), juce::dontSendNotification);

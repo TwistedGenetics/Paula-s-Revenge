@@ -1257,8 +1257,8 @@ void NumberBox::mouseDrag (const juce::MouseEvent& e)
 void NumberBox::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (! allowTyping || ! valueArea.contains (e.position)) return;
-    auto* w = new juce::AlertWindow (label.trim(), "Type a value (" + juce::String (lo) + " to " + juce::String (hi) + ")", juce::MessageBoxIconType::NoIcon);
-    w->addTextEditor ("v", juce::String (value));
+    auto* w = new juce::AlertWindow (label.trim(), typeHint.isNotEmpty() ? typeHint : "Type a value (" + juce::String (lo) + " to " + juce::String (hi) + ")", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("v", parse ? format (value) : juce::String (value));
     w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<NumberBox> safe (this);
@@ -1266,7 +1266,8 @@ void NumberBox::mouseDoubleClick (const juce::MouseEvent& e)
     {
         if (r != 1 || safe == nullptr) return;
         const auto t = w->getTextEditorContents ("v").trim();
-        if (t.containsAnyOf ("0123456789")) safe->setValue (t.getIntValue(), true);
+        if (safe->parse) { if (t.containsAnyOf ("0123456789") || t.containsIgnoreCase ("INF")) safe->setValue (safe->parse (t), true); }
+        else if (t.containsAnyOf ("0123456789")) safe->setValue (t.getIntValue(), true);
     }), true);
 }
 
@@ -1275,7 +1276,7 @@ void NumberBox::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelD
     WheelSteps steps { wheelAccum, 6.0f };
     const int n = steps (w);
     wheelAccum = steps.accum;
-    if (n != 0) setValue (value - n, true);   // wheel up = higher
+    if (n != 0) setValue (value - n * wheelStep, true);   // wheel up = higher
 }
 
 // ---------------------------------------------------------------------------

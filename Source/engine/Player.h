@@ -40,7 +40,10 @@ struct PaulaOptions
     bool  eightBit      = true;         // quantise sample data to 8 bits
     bool  crunch8ch     = true;         // 8CH GRIT: tracks 1+5, 2+6... mixed the OctaMED 8-channel way (at full level)
     float stereoSep     = 0.2f;         // 0 = everything centred, 1 = hard Amiga L-R-R-L panning
-    float master        = 1.0f;          // 0..2
+    // (PW.4 C04) the old top-right MASTER (0 .. 2, applied here in the output stage - so in every render and export too) is MONITOR now:
+    // the listening level, applied by the processor after everything and never in a render (PaulaProcessor::monitor). What is left
+    // here is a level for the test and study tools only (before the safety limiter, where MASTER was); the app never sets it
+    float studyGain     = 1.0f;
 };
 
 // Simple filters used by the output stage
@@ -569,8 +572,10 @@ private:
     float voiceOut (int instr) const
     {
         if (instr < 0 || instr >= kMaxInstruments || instChain[instr]) return 1.0f;
-        const float w = outGainWas[instr], n = outGainNow[instr];
-        return w == n ? n : w + (n - w) * (float) (chunkPos + 1) * outRampInv;
+        // (PW.4 C03) OUT glides over kGainGlideMs whatever the block's length; SOLO ramps across the block, as item 41 has it
+        const float o = outGl[instr].at (chunkPos);
+        const float w = outSoloWas[instr], n = outSoloNow[instr];
+        return w == n ? o * n : o * (w + (n - w) * (float) (chunkPos + 1) * outRampInv);
     }
     void stopInstrumentNotes (int instrument);   // (its sounding notes end: samples fade over 5 ms, synths and external gear get note-offs)
     void synthRetrigger (Voice& v, int velocityChange);
@@ -617,13 +622,17 @@ private:
     bool  instChain[kMaxInstruments] {};
     // (Production Workflow item 29) each instrument's OUT this block, and last block's (a change ramps across the block on its own bus;
     // without one it is part of its voices' gain, as VOL is). 1 while its effects are left out of a render (a raw bounce)
-    float outGainNow[kMaxInstruments], outGainWas[kMaxInstruments];
+    // (PW.4 C03) OUT now glides over kGainGlideMs (GainGlide.h) - smooth and the same at any buffer size (it ramped across one block);
+    // SOLO (0 / 1) still ramps across the block (item 41). At rest a voice's gain is exactly OUT x SOLO, as before
+    BlockGlide outGl[kMaxInstruments];
+    float outSoloNow[kMaxInstruments], outSoloWas[kMaxInstruments];
+    float outSoloAt (int ins, int i) const { const float w = outSoloWas[ins], n = outSoloNow[ins]; return outGl[ins].at (i) * (w == n ? n : w + (n - w) * (float) (i + 1) * outRampInv); }
+    bool  outSoloMoves (int ins) const { return outGl[ins].moving() || outSoloWas[ins] != outSoloNow[ins]; }
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
-    // (PW.4 owner testing: volume zipper noise) each instrument's VOL (0 .. 64 as a float) and the MASTER dial glide to a new value over
-    // kGainGlideMs (GainGlide.h) instead of stepping; at rest exactly the old values. Snapped with outSnap (a new song)
+    // (PW.4 owner testing: volume zipper noise) each instrument's VOL (0 .. 64 as a float) glides to a new value over kGainGlideMs
+    // (GainGlide.h) instead of stepping; at rest exactly the old value. Snapped with outSnap (a new song)
     BlockGlide volGl[kMaxInstruments];
-    GainGlide  dialGl;
     int glideLen = 720;
     // a voice's instrument VOL (0 .. 64) at the sample being made: the glide when in is the song's instrument, else in's own as before
     float voiceVol (int instr, const Instrument& in) const

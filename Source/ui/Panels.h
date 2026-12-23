@@ -346,7 +346,9 @@ private:
     PixButton loopBtn { "LOOP", true };
     PixButton soloBtn { "SOLO", true };   // (Production Workflow item 41, POLAR: beside LOOP; every skin: MORE's SOLO line)
     PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) NAME, CLEAR - the list keeps its height
-    NumberBox vol { "VOL", 0, 64, 64 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
+    // (PW.4 C05) the list's level is the instrument's OUT (after its EQ and effects), in tenths of a dB: -600 = -INF .. +120 = +12 dB. VOL
+    // (before the effects: the drive into them) stays on EDIT / PARAMS
+    NumberBox vol { "OUT", -600, 120, 0 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
     NumberBox loopStart { "LSTRT", 0, 1, 0 }, loopLen { "LLEN", 0, 1, 0 };
     WaveView wave;
     std::unique_ptr<juce::FileChooser> chooser;

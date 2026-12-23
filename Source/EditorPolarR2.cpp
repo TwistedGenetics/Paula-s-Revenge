@@ -24,11 +24,11 @@ namespace md = prv::ui::modern;
 // ------------------------------------------------------------------------------------------------ master volume
 void PaulaEditor::setMasterPercent (int percent, bool say)
 {
-    percent = juce::jlimit (0, 200, percent);
-    volSlider.setValue ((float) percent / 200.0f);
+    percent = juce::jlimit (0, 100, percent);   // (PW.4 C04: MONITOR - silence to unity)
+    volSlider.setValue ((float) percent / 100.0f);
     volBox.setValue (percent);
     applyOptions();
-    if (say) setStatus ("MASTER VOLUME " + juce::String (percent) + "% (AFTER EVERYTHING, BEFORE THE OUTPUT)");
+    if (say) setStatus (monitorStatus (percent));
     masterDial.repaint();
     repaint (mr.masterVal.toNearestInt().expanded (2));
 }
@@ -61,7 +61,7 @@ void PaulaEditor::MasterDial::mouseWheelMove (const juce::MouseEvent& e, const j
 }
 void PaulaEditor::MasterDial::mouseDoubleClick (const juce::MouseEvent&)
 {
-    auto* w = new juce::AlertWindow ("MASTER VOLUME", "Type a value (0 to 200 %)", juce::MessageBoxIconType::NoIcon);
+    auto* w = new juce::AlertWindow ("MONITOR", "Listening level only - not the mix or exports. Type a value (0 to 100 %)", juce::MessageBoxIconType::NoIcon);
     w->addTextEditor ("v", juce::String (ed.masterPercent()));
     w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
