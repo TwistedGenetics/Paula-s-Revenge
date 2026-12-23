@@ -140,9 +140,10 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   song is saved as before and still opens in the earlier builds.
 - Help and documentation describe only what is implemented, with command text taken from the command registry; never
   document a command that does not exist yet.
-- A hosted plug-in's editor is never stretched, cropped or transform-scaled. Showing an editor (embed, DETACH, ATTACH,
-  EXPAND) never recreates, resets or changes its processor. An editor that doesn't fit uses the page's expanded view by itself, else its own
-  visible window, and the page says why; ATTACH never closes the window of an editor that can't come in (Test Build 5 review).
+- A hosted plug-in's editor opens in its own floating window, never stretched, cropped or transform-scaled; opening, closing or moving
+  it never recreates, resets or changes its processor (owner, 23 Dec 2026: the revised policy, with Modulation V4 C - ATTACH / DETACH /
+  EXPAND go). *Historical (PW.4 and earlier builds, kept for traceability):* embed / DETACH / ATTACH / EXPAND, the expanded view or the
+  editor's own window when it didn't fit, ATTACH never closing a window that couldn't come in (Test Build 5 review).
 - Keep ui2_test's real VST3 test plug-ins and Apple AU checks (TB7); never disable them to save Actions time (Checkpoint 13
   review, decision 4).
 - Keep Songs, Players, PaulaProcessors and TABLE BANK copies off the stack, in the app and in the tests (NEW-036, NEW-031):
