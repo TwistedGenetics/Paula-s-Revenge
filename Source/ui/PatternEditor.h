@@ -193,6 +193,12 @@ public:
     int  stepSelectedInstrument (int delta);        // each number +/- delta (1 .. 63); how many changed
     int  transposeSelection (int semis);            // the highlighted notes; how many moved
     int  selectedInstrument() const;                // the one instrument the highlight has (index), -1 none or several
+    // (PW.4 C10) every entry in the cursor's FX column, track and block with the same command as the one under the cursor, whatever its value
+    // - highlighted, the lines between left out; how many (0: nothing under the cursor)
+    int  selectMatchingCommands();
+    void selectAllMatchingSaid();   // (the same, said on the status line - the command window's SELECT ALL MATCHING)
+    bool partialSelection() const { return hasSelection() && ! sel.lineOn.empty(); }   // (tests)
+    bool lineSelected (int l) const { return hasSelection() && l >= sel.l0 && l <= sel.l1 && selLine (l); }   // (tests)
 
 private:
     PaulaProcessor& proc;
@@ -213,7 +219,11 @@ public:
     bool moveTrackTo (int from, int to);   // (the drag's and the menu's: says what happened; false if nothing moved)
     int  trackDragTarget() const { return trackDragging ? trackDragTo : -1; }   // (tests)
 private:
-    struct Selection { int block = -1, l0 = 0, l1 = 0, c0 = 0, c1 = 0; bool instr = false; } sel;   // (instr: the instrument lane alone)
+    // (instr: the instrument lane alone. PW.4 C10, lineOn: a highlight that isn't every line - SELECT ALL MATCHING FX COMMANDS - one flag
+    // per line from l0, empty for every line; what isn't marked is neither highlighted nor touched)
+    struct Selection { int block = -1, l0 = 0, l1 = 0, c0 = 0, c1 = 0; bool instr = false; std::vector<uint8_t> lineOn; } sel;
+    bool selLine (int l) const { return sel.lineOn.empty() || (l >= sel.l0 && l <= sel.l1 && sel.lineOn[(size_t) (l - sel.l0)] != 0); }
+    int fxAnchor = -1;   // (PW.4 C09: where Shift+Up / Down started in FX1 / FX2)
     int  selGroup (int c) const { const int g = c % groupsPerTrack(); return sel.instr ? (g == 0 ? 3 : -1) : g; }   // (3: the number alone; -1: not in it)
     int  instrAnchor = -1;   // (Shift+Up / Down in the instrument numbers: where the marking started)
     uint32_t reseqCount = 0;   // c = track * groups + group

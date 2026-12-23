@@ -27,6 +27,9 @@ int cloneInPlace (Song& song, int seqPos);
 // can't cover every position nothing changes and -1 comes back; otherwise how many were cloned. `made`, when given, gets
 // the new block numbers in position order.
 int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made = nullptr);
+// (PW.4 C07) the same for any set of positions, not only a run of them (Cmd-click in the SEQUENCE list): each its own copy, in song
+// order; the room counted first, so a refusal (-1) changes nothing. How many were cloned
+int cloneSetInPlace (Song& song, std::vector<int> positions, std::vector<int>* made = nullptr);
 
 // COMBINE: the blocks at song positions from..to (inclusive) one after another in a new block, which
 // takes their place in the song (one position). Sections inside the range go; the first one stays.

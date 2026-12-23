@@ -314,6 +314,7 @@ void PatternEditor::fillEvery (int n)
         for (const auto& [t, c] : src)
             for (int l = l0; l <= l1; ++l)
             {
+                if (hasSelection() && sel.block == blk && ! selLine (l)) continue;   // (PW.4 C10: the lines between matching entries untouched)
                 bb.at (l, t) = (l - l0) % n == 0 ? c : Cell {};
                 if ((l - l0) % n == 0) ++filled;
             }
@@ -334,6 +335,9 @@ int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
         l0 = sel.l0; l1 = sel.l1; t0 = sel.c0 / gpt; t1 = sel.c1 / gpt;
     }
     t1 = std::min (t1, proc.song.numTracks - 1);
+    // (PW.4 C10) a highlight of matching entries alone: only those are read and written
+    const bool masked = hasSelection() && sel.block == blk && ! sel.lineOn.empty();
+    auto onLine = [&] (int l) { return ! masked || selLine (l); };
     const juce::String colName = fx == 0 ? "FX1" : "FX2";
     auto cmdOf = [fx] (const Cell& c) { return std::make_pair (fx == 0 ? c.cmd : c.cmd2, fx == 0 ? c.param : c.param2); };
     auto present = [&] (const Cell& c) { const auto [cm, pa] = cmdOf (c); return cm != 0 || pa != 0; };
@@ -346,19 +350,20 @@ int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
     for (int t = t0; t <= t1; ++t)
     {
         int la = -1;
-        for (int l = l0; l <= l1 && la < 0; ++l) if (present (b.at (l, t))) la = l;
+        for (int l = l0; l <= l1 && la < 0; ++l) if (onLine (l) && present (b.at (l, t))) la = l;
         if (la < 0) continue;
         const auto va = cmdOf (b.at (la, t));
         if (! alternate)
         {
             // FADE: to the last line with the same command; the lines between (or their notes) take the value in proportion
             int lb = -1;
-            for (int l = l1; l > la && lb < 0; --l) if (present (b.at (l, t)) && cmdOf (b.at (l, t)).first == va.first) lb = l;
+            for (int l = l1; l > la && lb < 0; --l) if (onLine (l) && present (b.at (l, t)) && cmdOf (b.at (l, t)).first == va.first) lb = l;
             if (lb < 0) continue;
             const auto vb = cmdOf (b.at (lb, t));
             for (int l = la + 1; l < lb; ++l)
             {
                 if (notesOnly && ! isNote (b.at (l, t))) continue;
+                if (! onLine (l)) continue;
                 const double f = (double) (l - la) / (double) (lb - la);
                 writes.push_back ({ l, t, va.first, (uint8_t) juce::jlimit (0, 255, (int) std::lround (va.second + (vb.second - va.second) * f)) });
             }
@@ -368,13 +373,14 @@ int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
         {
             // ALTERNATE: its first two values, one after the other, from the first down to the end (every line, or every note)
             int l2 = -1;
-            for (int l = la + 1; l <= l1 && l2 < 0; ++l) if (present (b.at (l, t))) l2 = l;
+            for (int l = la + 1; l <= l1 && l2 < 0; ++l) if (onLine (l) && present (b.at (l, t))) l2 = l;
             if (l2 < 0) continue;
             const std::pair<uint8_t, uint8_t> v[2] = { va, cmdOf (b.at (l2, t)) };
             int k = 0;
             for (int l = la; l <= l1; ++l)
             {
                 if (notesOnly && ! isNote (b.at (l, t))) continue;
+                if (! onLine (l)) continue;
                 writes.push_back ({ l, t, v[k % 2].first, v[k % 2].second });
                 ++k;
             }
@@ -1455,7 +1461,7 @@ void PatternEditor::paint (juce::Graphics& g)
         for (int r = 0; r < visRows; ++r)
         {
             const int l = firstRow + r;
-            if (l < sel.l0 || l > sel.l1) continue;
+            if (l < sel.l0 || l > sel.l1 || ! selLine (l)) continue;   // (PW.4 C10: the lines between matching entries not highlighted)
             const float y = rowY (l);
             for (int c = sel.c0; c <= sel.c1; ++c)
             {
@@ -1746,6 +1752,11 @@ void PatternEditor::openCommandMenu (int line, int track, int group)
     picker->nameFor = [this, L, T] (const CommandInfo& ci) { return contextName (L, T, ci.cmd); };
     picker->overviewFor = [this, L, T] (const CommandInfo& ci) { return contextOverview (L, T, ci.cmd); };
     picker->describe = [this, L, T] (uint8_t cm, uint8_t pa) { return contextDescribe (L, T, cm, pa); };
+    // (PW.4 C10) SELECT ALL MATCHING FX COMMANDS: when the cell holds a command - every entry of that command in this column, track and block
+    {
+        const uint8_t cm = group == 2 ? c.cmd2 : c.cmd, pa = group == 2 ? c.param2 : c.param;
+        picker->onSelectMatching = (cm != 0 || pa != 0) ? std::function<void()> ([this] { cancelLiveCommand(); closeCommandMenu(); selectAllMatchingSaid(); }) : nullptr;
+    }
     picker->partsFor = [this, L, T, group] (const CommandInfo& ci)
     {
         // CHOPPAGE: its own U / S / 9 (a 9 goes with the U in the other effect column)
@@ -2191,7 +2202,7 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             onInstrumentSelectionMenu (line, track);   // (items 23 + 49: CHANGE INSTRUMENT... first)
             return;
         }
-        if (hasSelection() && line >= sel.l0 && line <= sel.l1 && c >= sel.c0 && c <= sel.c1 && onSelectionMenu)
+        if (hasSelection() && line >= sel.l0 && line <= sel.l1 && selLine (line) && c >= sel.c0 && c <= sel.c1 && onSelectionMenu)
         {
             onSelectionMenu (line, track, groupOfColumn (column) == 2 ? 2 : 1);
             return;
@@ -2249,7 +2260,7 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isAltDown() && ! e.mods.isCommandDown())
     {
         const int gpt = groupsPerTrack(), c = track * gpt + std::min (groupOfColumn (column), gpt - 1);
-        if (! (hasSelection() && line >= sel.l0 && line <= sel.l1 && c >= sel.c0 && c <= sel.c1))
+        if (! (hasSelection() && line >= sel.l0 && line <= sel.l1 && selLine (line) && c >= sel.c0 && c <= sel.c1))
         {
             const auto& cell = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (line, track);
             if (cell.note == 0 && cell.instr == 0 && cell.cmd == 0 && cell.param == 0 && cell.cmd2 == 0 && cell.param2 == 0)
@@ -2414,10 +2425,55 @@ void PatternEditor::selectRange (int line0, int line1, int track0, int group0, i
     sel.c0 = std::max (0, std::min (a, b));
     sel.c1 = std::min (proc.song.numTracks * gpt - 1, std::max (a, b));
     sel.instr = false;
+    sel.lineOn.clear();
     repaint();
 }
 
-void PatternEditor::clearSelection() { if (sel.block >= 0) { sel.block = -1; repaint(); } }
+void PatternEditor::clearSelection() { if (sel.block >= 0) { sel.block = -1; sel.lineOn.clear(); repaint(); } }
+
+void PatternEditor::selectAllMatchingSaid()
+{
+    const int col = st.column;
+    const auto& c = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (st.line, st.track);
+    const uint8_t cm = col <= 5 ? c.cmd : c.cmd2;
+    const int n = selectMatchingCommands();
+    if (onStatus)
+        onStatus (n > 0 ? "SELECTED ALL " + juce::String (n) + " " + juce::String::charToString ((juce::juce_wchar) commandChar (cm)) + "XX IN " + (col <= 5 ? "FX1" : "FX2")
+                          + " OF TRACK " + juce::String (st.track + 1) + " IN THIS BLOCK - COPY, CUT, DELETE AND FILL TOUCH THOSE ALONE"
+                        : juce::String ("NOTHING TO MATCH - PUT THE CURSOR ON AN EFFECT COMMAND"));
+}
+
+// (PW.4 C10) SELECT ALL MATCHING FX COMMANDS
+int PatternEditor::selectMatchingCommands()
+{
+    if (st.column < 3) return 0;
+    const int fx = st.column <= 5 ? 0 : 1;
+    const int blk = proc.song.safeBlock (st.block);
+    const auto& b = proc.song.blocks[(size_t) blk];
+    const auto& here = b.at (st.line, st.track);
+    const uint8_t want = fx == 0 ? here.cmd : here.cmd2;
+    const uint8_t wantP = fx == 0 ? here.param : here.param2;
+    if (want == 0 && wantP == 0) return 0;   // (an empty entry: nothing to match)
+    int first = -1, last = -1, n = 0;
+    for (int l = 0; l < b.lines; ++l)
+    {
+        const auto& c = b.at (l, st.track);
+        const uint8_t cm = fx == 0 ? c.cmd : c.cmd2, pa = fx == 0 ? c.param : c.param2;
+        if (cm == want && (cm != 0 || pa != 0)) { if (first < 0) first = l; last = l; ++n; }
+    }
+    if (n == 0) return 0;
+    selectRange (first, last, st.track, 1 + fx, st.track, 1 + fx);
+    sel.lineOn.assign ((size_t) (last - first + 1), 0);
+    for (int l = first; l <= last; ++l)
+    {
+        const auto& c = b.at (l, st.track);
+        const uint8_t cm = fx == 0 ? c.cmd : c.cmd2, pa = fx == 0 ? c.param : c.param2;
+        if (cm == want && (cm != 0 || pa != 0)) sel.lineOn[(size_t) (l - first)] = 1;
+    }
+    if (n == last - first + 1) sel.lineOn.clear();   // (every line between: an ordinary highlight)
+    repaint();
+    return n;
+}
 
 void PatternEditor::selectAll()
 {
@@ -2428,6 +2484,7 @@ template <typename Fn> void PatternEditor::forEachSelected (Fn&& fn) const
 {
     const int gpt = groupsPerTrack();
     for (int l = sel.l0; l <= sel.l1; ++l)
+        if (selLine (l))   // (PW.4 C10: a highlight of the matching entries alone - the lines between untouched)
         for (int c = sel.c0; c <= sel.c1; ++c)
             if (const int g = selGroup (c); g >= 0) fn (l, c / gpt, g);   // (items 23 + 49: the instrument lane - its numbers alone, group 3)
 }
@@ -3049,6 +3106,10 @@ void PatternEditor::enterHex (int v)
             default: break;
         }
     });
+    // (PW.4 C08) in FX1 and FX2 the cursor moves along the command as it is typed - C, then 4, then 0 - and after its last digit goes back to
+    // the command's first column and takes the edit step, as a finished entry always did. The instrument number's digits as before
+    if (st.column == 3 || st.column == 4 || st.column == 6 || st.column == 7) { ++st.column; changed(); return; }
+    if (st.column == 5 || st.column == 8) st.column -= 2;
     advance();
     changed();
 }
@@ -3272,6 +3333,20 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     if ((code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) && ! cmd && ! mods.isAltDown())
     {
         const int d = code == juce::KeyPress::upKey ? -1 : 1;
+        // (PW.4 C09) the same in FX1 and FX2: Shift+Up / Down marks that column alone, line by line (past the rows shown - the view follows);
+        // copy, paste, clear and fill then touch that column's entries only (not the notes, the instrument numbers or the other column)
+        if (shift && st.column >= 3 && st.column <= 8 && (st.column <= 5 || st.showFx2))
+        {
+            const int grp = st.column <= 5 ? 1 : 2;
+            const int gpt = groupsPerTrack();
+            const bool going = hasSelection() && ! sel.instr && sel.lineOn.empty() && sel.c0 == sel.c1 && sel.c0 == st.track * gpt + std::min (grp, gpt - 1) && fxAnchor >= 0;
+            const int anchor = going ? fxAnchor : st.line;
+            fxAnchor = anchor;
+            st.line = juce::jlimit (0, blockLines() - 1, st.line + d);
+            selectRange (anchor, st.line, st.track, grp, st.track, grp);
+            changed();
+            return true;
+        }
         if (shift && (st.column == 1 || st.column == 2))
         {
             const int anchor = instrumentSelection() && instrAnchor >= 0 ? instrAnchor : st.line;
@@ -3492,6 +3567,7 @@ juce::String PatternEditor::breakTool (int tool)
     const int gpt = groupsPerTrack();
     const int blk = proc.song.safeBlock (sel.block >= 0 ? sel.block : st.block);
     const int l0 = sel.l0, l1 = sel.l1, t0 = sel.c0 / gpt, t1 = sel.c1 / gpt;
+    if (! sel.lineOn.empty()) return "THE BREAK TOOLS MOVE WHOLE LINES - HIGHLIGHT THE LINES (NOT ONLY THE MATCHING COMMANDS)";   // (PW.4 C10)
     static const char* names[] = { "REVERSE LINES", "STUTTER", "RATCHET", "RE-SEQUENCE SLICES" };
     if (tool < 0 || tool > 3) return {};
     pushUndo (blk, names[tool]);
@@ -3532,6 +3608,7 @@ juce::String PatternEditor::setCondition (uint8_t param)
     {
         auto& b = proc.song.blocks[(size_t) blk];
         for (int l = l0; l <= l1 && l < b.lines; ++l)
+            if (selLine (l))   // (PW.4 C10: the matching entries' lines alone)
             for (int t = t0; t <= t1 && t < kMaxTracks; ++t)
             {
                 auto& c = b.at (l, t);

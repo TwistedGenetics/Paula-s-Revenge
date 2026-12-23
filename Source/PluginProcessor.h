@@ -300,6 +300,9 @@ public:
         int  selLoopFrom = 0, selLoopTo = 0;
         // highlighted song positions: seqAnchor .. seqPos (equal = just the one); shared clipboard
         int  seqAnchor = -1, seqSelCursor = -1;   // the range holds while seqPos == seqSelCursor
+        // (PW.4 C07) positions picked one by one (Cmd-click in the SEQUENCE list): a selection that needn't be a run - sorted; empty = the
+        // range above alone. CLONE IN PLACE gives each its own copy; a plain click or Shift-click goes back to a range
+        std::vector<int> seqPicked;
         std::vector<int> seqClip;
         std::vector<prv::SongSection> seqClipSections;
         // (PF-014) the copied block, for PASTE TO BLOCK: COPY BLOCK (the Block Menu, Cmd+Shift+C in the pattern), or the block

@@ -5633,6 +5633,132 @@ struct Ui2Test
         line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
     }
 
+    // ---- PW.4 C07-C10: non-contiguous CLONE IN PLACE (Cmd-click), FX entry moving along the command, Shift+Up / Down in FX1 / FX2, and
+    // SELECT ALL MATCHING FX COMMANDS - each touching only what it should, each one undo step
+    static void c07to10 (const juce::File& out)
+    {
+        line ("PW.4 C07-C10: CMD-CLICK CLONING, FX ENTRY, FX SHIFT SELECTION, SELECT ALL MATCHING FX COMMANDS (POLAR 1440 x 940)");
+        using K = juce::KeyPress;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& sq = ed.sequence; auto& pe = ed.pattern;
+        // C07: positions 000, 002 and 004 picked one by one (Cmd-click), 001 and 003 not; CLONE IN PLACE: each picked its own copy
+        {
+            pr.withLock ([&] { song.sequence = { 0, 1, 0, 2, 0 }; });
+            st.seqPos = 0; ed.refreshAll(); pump (3);
+            const auto seq0 = song.sequence; const int u0 = pr.history.undoCount();
+            sq.seqOps().select (0, 0);
+            sq.pickPosition (2); sq.pickPosition (4); sq.pickPosition (3); sq.pickPosition (3);   // (003 in, then out again)
+            ed.refreshAll(); pump (2);
+            const bool picked = st.seqPicked == std::vector<int> { 0, 2, 4 } && ed.statusText.contains ("PICKED");
+            const auto lines = prv::ui::SeqEditor::sharedMenuLines() (2);
+            const bool menuSays = ! lines.empty() && lines.front().name == "CLONE IN PLACE (EACH PICKED POSITION ITS OWN COPY)";
+            snapTo (ed, out, "pw5_c07_picked_1440.png");
+            sq.cloneInPlaceBtn.triggerClick(); settle(); ed.refreshAll(); pump (2);
+            const auto& s = song.sequence;
+            const bool own = s.size() == 5 && s[1] == 1 && s[3] == 2 && s[0] != 0 && s[2] != 0 && s[4] != 0 && s[0] != s[2] && s[2] != s[4] && s[0] != s[4]
+                             && pr.history.undoCount() == u0 + 1 && ed.statusText.startsWith ("POSITIONS 000, 002, 004 NOW PLAY THEIR OWN COPIES");
+            pr.history.undo(); ed.refreshAll(); pump (2);
+            const bool undone = song.sequence == seq0;
+            sq.seqOps().select (1, 1);   // (a plain pick: a range again)
+            const bool back = st.seqPicked.empty();
+            check (picked && menuSays && own && undone && back, "C07: Cmd-click picks 000, 002, 004 (003 in and out again) " + juce::String (picked ? "yes" : "NO") + "; the menu line says PICKED "
+                   + (menuSays ? "yes" : "NO") + "; CLONE IN PLACE: each its own copy, 001 / 003 untouched, one undo step " + (own ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO")
+                   + "; a plain click is a range again " + (back ? "yes" : "NO"));
+        }
+        // C08: C, 4, 0 typed in FX1 (and FX2): the cursor along the command, then back to its first column and the edit step
+        {
+            ed.setView (PaulaProcessor::EditorState::View::Pattern); st.showFx2 = true; ed.refreshAll(); ed.resized(); pump (2);
+            st.editMode = true; st.block = song.sequence[0]; st.line = 4; st.track = 2; st.step = 1; st.follow = false;
+            const int blk = song.safeBlock (st.block);
+            pr.withLock ([&] { auto& c = song.blocks[(size_t) blk].at (4, 2); c = prv::Cell {}; c.note = 25; c.instr = 1; song.blocks[(size_t) blk].at (5, 2) = prv::Cell {}; });
+            juce::String trail;
+            auto type = [&] (int col, const char* keys)
+            {
+                st.column = col; st.line = 4; trail.clear();
+                for (const char* k = keys; *k; ++k) { pe.keyPressed (K (*k, 0, (juce::juce_wchar) *k)); trail << st.column << "/" << st.line << " "; }
+            };
+            type (3, "c40");
+            const auto& c = song.blocks[(size_t) blk].at (4, 2);
+            const bool fx1 = c.cmd == 0x0C && c.param == 0x40 && c.note == 25 && c.instr == 1 && trail.trim() == "4/4 5/4 3/5";
+            const juce::String t1 = trail;
+            type (6, "a12");
+            const bool fx2 = c.cmd2 == 0x0A && c.param2 == 0x12 && c.cmd == 0x0C && trail.trim() == "7/4 8/4 6/5";
+            check (fx1 && fx2, "C08: C40 typed in FX1 - the cursor C -> 4 -> 0, then FX1's first column on the next line (" + t1.trim() + ") " + juce::String (fx1 ? "yes" : "NO")
+                   + "; A12 in FX2 the same (" + trail.trim() + ") " + (fx2 ? "yes" : "NO") + "; the note and instrument untouched");
+        }
+        // C09: Shift+Down in FX1 marks FX1 alone, past the rows shown; Delete clears FX1's entries only
+        {
+            const int blk = song.safeBlock (st.block);
+            const int lines = song.blocks[(size_t) blk].lines;
+            pr.withLock ([&] { for (int l = 0; l < lines; ++l) { auto& c = song.blocks[(size_t) blk].at (l, 2); c = prv::Cell {}; c.note = 25; c.instr = 1; c.cmd = 0x0C; c.param = (uint8_t) l; c.cmd2 = 0x08; c.param2 = 0x80; } });
+            pe.clearSelection(); st.column = 4; st.line = 0;
+            const int rows = std::max (1, (int) ((float) pe.getHeight() / std::max (1.0f, pe.rowHeightForTest())));   // (about the rows shown)
+            for (int i = 0; i < rows + 5 && i < lines - 1; ++i) pe.keyPressed (K (K::downKey, juce::ModifierKeys::shiftModifier, 0));
+            int a = 0, b = 0, t0 = 0, t1 = 0, bk = 0;
+            const bool area = pe.selectionArea (bk, a, b, t0, t1) && a == 0 && b == std::min (rows + 5, lines - 1) && t0 == 2 && t1 == 2 && ! pe.instrumentSelection();
+            const int u = pr.history.undoCount();
+            pe.keyPressed (K (K::deleteKey, 0, 0));
+            bool onlyFx1 = true;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                const bool inside = l <= b;
+                onlyFx1 = onlyFx1 && c.note == 25 && c.instr == 1 && c.cmd2 == 0x08 && c.param2 == 0x80 && (inside ? (c.cmd == 0 && c.param == 0) : (c.cmd == 0x0C && c.param == (uint8_t) l));
+            }
+            const bool oneStep = pr.history.undoCount() == u + 1;
+            pr.history.undo();
+            check (area && onlyFx1 && oneStep, "C09: Shift+Down x " + juce::String (rows + 5) + " in FX1 (" + juce::String (rows) + " rows shown) marks FX1 of track 3 alone, lines 0-" + juce::String (b) + " "
+                   + juce::String (area ? "yes" : "NO") + "; Delete clears those FX1 entries only - notes, instruments, FX2 and the lines below kept " + (onlyFx1 ? "yes" : "NO") + "; one undo step " + (oneStep ? "yes" : "NO"));
+        }
+        // C10: SELECT ALL MATCHING FX COMMANDS - every Cxx in FX1 of the track (any value), the 9xx between not; Delete and FILL FADE touch only those
+        {
+            const int blk = song.safeBlock (st.block);
+            const int lines = song.blocks[(size_t) blk].lines;
+            pr.withLock ([&]
+            {
+                for (int l = 0; l < lines; ++l) song.blocks[(size_t) blk].at (l, 2) = prv::Cell {};
+                for (int l = 0; l < lines; l += 4) { auto& c = song.blocks[(size_t) blk].at (l, 2); c.note = 25; c.instr = 1; c.cmd = 0x0C; c.param = (uint8_t) (0x10 + l); }
+                for (int l = 2; l < lines; l += 4) { auto& c = song.blocks[(size_t) blk].at (l, 2); c.cmd = 0x09; c.param = 0x33; }
+            });
+            pe.clearSelection(); st.column = 3; st.line = 8;
+            const int n = pe.selectMatchingCommands();
+            bool marks = n == (lines + 3) / 4 && pe.partialSelection();
+            for (int l = 0; l < lines; ++l) marks = marks && pe.lineSelected (l) == (l % 4 == 0);
+            snapTo (ed, out, "pw5_c10_matching_1440.png");
+            // FILL FADE (every line) on the highlight: the Cxx alone take C10 .. Cxx in proportion; the 9xx between kept
+            const int u = pr.history.undoCount();
+            const int wrote = pe.fillCommand (0, false, false);
+            bool fadeOk = wrote > 0 && pr.history.undoCount() == u + 1;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                if (l % 4 == 2) fadeOk = fadeOk && c.cmd == 0x09 && c.param == 0x33;
+                else if (l % 4 != 0) fadeOk = fadeOk && c.cmd == 0 && c.param == 0;
+            }
+            pr.history.undo();
+            n == 0 ? (void) 0 : (void) pe.selectMatchingCommands();
+            pe.keyPressed (K (K::deleteKey, 0, 0));
+            bool delOk = true;
+            for (int l = 0; l < lines; ++l)
+            {
+                const auto& c = song.blocks[(size_t) blk].at (l, 2);
+                if (l % 4 == 0) delOk = delOk && c.cmd == 0 && c.note == 25;
+                else if (l % 4 == 2) delOk = delOk && c.cmd == 0x09 && c.param == 0x33;
+            }
+            pr.history.undo();
+            // the command window offers it on a cell with a command, not on an empty one
+            pe.openCommandMenu (8, 2, 1); pump (2);
+            auto* pk = pe.commandMenu();
+            const bool offered = pk != nullptr && pk->onSelectMatching != nullptr;
+            pe.closeCommandMenu();
+            pe.openCommandMenu (1, 2, 1); pump (2);
+            const bool notOnEmpty = pk != nullptr && pk->onSelectMatching == nullptr;
+            pe.closeCommandMenu();
+            check (marks && fadeOk && delOk && offered && notOnEmpty, "C10: SELECT ALL MATCHING on C18 marks the " + juce::String (n) + " Cxx in FX1 of track 3 alone, the 9xx between not "
+                   + juce::String (marks ? "yes" : "NO") + "; FILL FADE writes only those (" + juce::String (wrote) + "), one undo step " + (fadeOk ? "yes" : "NO") + "; Delete clears only those "
+                   + (delOk ? "yes" : "NO") + "; the command window offers it on a command " + (offered ? "yes" : "NO") + ", not on an empty cell " + (notOnEmpty ? "yes" : "NO"));
+        }
+    }
     // ---- PW.4 C06 (the owner's failed test 14): a sample, a built-in synth or a VST3 / AU loaded into an instrument that has a sound asks
     // KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; an empty one loads at once; a file that can't be read touches nothing
     static void c06LoadAsk()
@@ -10106,6 +10232,7 @@ int main (int argc, char** argv)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
         if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
         if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
+        if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10157,6 +10284,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
     prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
     prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
+    prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

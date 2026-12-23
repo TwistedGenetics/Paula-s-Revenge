@@ -187,6 +187,8 @@ public:
     void moveSelected (int delta);
     void cloneInPlace();          // (the highlighted positions when there's a highlight - item 42)
     void cloneRangeInPlace();
+    void pickPosition (int r);        // (PW.4 C07: Cmd-click - this position into the picked set or out of it; tests)
+    void clonePickedInPlace();        // (PW.4 C07: CLONE IN PLACE on the picked positions)
     void combineSelection();                 // COMBINE: the highlighted positions' blocks into one new block
     void setLoopSelection (bool on);         // LOOP SELECTION: song play loops the highlighted positions
     PixList& listView() { return list; }     // (tests)

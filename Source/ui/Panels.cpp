@@ -500,7 +500,8 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             if (safe == nullptr) return {};
             auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
             std::vector<MenuItem> lines {
-                { safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
+                { ! safe->proc.editorState.seqPicked.empty() ? "CLONE IN PLACE (EACH PICKED POSITION ITS OWN COPY)"
+                  : safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
                   act ([] (SequencePanel& s) { s.cloneInPlace(); }) },   // (item 42: the highlight, when there is one)
                 { "SHOW ALL OCCURRENCES OF THIS BLOCK", act ([] (SequencePanel& s) { s.showOccurrences(); }) },        // (item 43)
                 { "GO TO ITS NEXT OCCURRENCE", act ([] (SequencePanel& s) { s.nextOccurrence(); }) },
@@ -535,6 +536,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             return;
         }
         if (e.mods.isShiftDown()) { ops.select (ops.anchor(), r); this->changed(); return; }
+        if (e.mods.isCommandDown()) { pickPosition (r); return; }   // (PW.4 C07: positions one by one, not only a run)
         // (Beta 3.1) inside the highlight: it stays while the mouse is down, so a drag moves all of it; let go without
         // dragging and this position alone is picked (list.onRelease)
         const bool onNumber = e.position.x - list.rowOrigin (r).x < list.grabX;
@@ -554,7 +556,12 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             selectPosition (r);
         }
     };
-    list.isRowInRange = [this] (int r) { return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd(); };
+    list.isRowInRange = [this] (int r)
+    {
+        const auto& pk = proc.editorState.seqPicked;
+        if (! pk.empty()) return std::binary_search (pk.begin(), pk.end(), r);   // (PW.4 C07: the picked positions)
+        return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd();
+    };
     list.dragMoves = [this] (int r) { return r >= ops.selStart() && r <= ops.selEnd(); };
     list.onDragSelect = [this] (int r)
     {
@@ -819,9 +826,31 @@ void SequencePanel::renameMarkerAtRow (int row)
     });
 }
 
+// (PW.4 C07) Cmd-click: this position into the picked set, or out of it (the range highlighted so far starts the set)
+void SequencePanel::pickPosition (int r)
+{
+    auto& st = proc.editorState;
+    const int n = (int) proc.song.sequence.size();
+    if (r < 0 || r >= n) return;
+    auto& pk = st.seqPicked;
+    pk.erase (std::remove_if (pk.begin(), pk.end(), [n] (int p) { return p < 0 || p >= n; }), pk.end());
+    if (pk.empty()) for (int p = ops.selStart(); p <= ops.selEnd(); ++p) if (p >= 0 && p < n) pk.push_back (p);
+    if (auto it = std::lower_bound (pk.begin(), pk.end(), r); it != pk.end() && *it == r) pk.erase (it); else pk.insert (it, r);
+    st.seqAnchor = -1; st.seqPos = r; st.seqSelCursor = r;
+    this->changed();
+    if (onStatus)
+    {
+        juce::StringArray ps;
+        for (size_t i = 0; i < pk.size() && i < 10; ++i) ps.add (juce::String (pk[i]).paddedLeft ('0', 3));
+        onStatus (pk.empty() ? juce::String ("NO POSITION PICKED") : juce::String ((int) pk.size()) + (pk.size() == 1 ? " POSITION" : " POSITIONS") + " PICKED (" + ps.joinIntoString (", ")
+                  + (pk.size() > 10 ? ", ..." : "") + ") - CMD-CLICK ADDS / TAKES AWAY; CLONE IN PLACE GIVES EACH ITS OWN COPY");
+    }
+}
+
 void SequencePanel::cloneInPlace()
 {
     auto& st = proc.editorState;
+    if (! st.seqPicked.empty()) { clonePickedInPlace(); return; }   // (PW.4 C07)
     if (ops.hasRange()) { cloneRangeInPlace(); return; }   // (Production Workflow item 42)
     if (nextFreeBlock (proc.song) < 0) { if (onStatus) onStatus ("CAN'T CLONE: NO FREE BLOCK (THE SONG HAS 256 BLOCKS)"); return; }
     if (pushStructUndo) pushStructUndo ("CLONE IN PLACE");
@@ -845,6 +874,42 @@ void SequencePanel::cloneInPlace()
     if (onStatus)
         onStatus ("POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + " NOW PLAYS ITS OWN COPY OF BLOCK "
                   + juce::String (oldBlock).paddedLeft ('0', 3) + ": BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " (NEXT FREE BLOCK)");
+}
+
+// (PW.4 C07) CLONE IN PLACE on the picked positions (any of them, not only a run): each its own copy, in song order, one undo step,
+// all or nothing; the positions not picked and the song's order as they were
+void SequencePanel::clonePickedInPlace()
+{
+    auto& st = proc.editorState;
+    std::vector<int> ps;
+    for (int p : st.seqPicked) if (p >= 0 && p < (int) proc.song.sequence.size()) ps.push_back (p);
+    const int n = (int) ps.size();
+    if (n == 0) { st.seqPicked.clear(); return; }
+    std::vector<int> made;
+    std::vector<Block> blocks = proc.song.blocks;
+    std::vector<int> seq = proc.song.sequence;
+    int done = -1;
+    {
+        auto tmpHeld = std::make_unique<Song>(); auto& tmp = *tmpHeld;   // (off the stack)
+        tmp.blocks = std::move (blocks);
+        tmp.sequence = std::move (seq);
+        done = prv::cloneSetInPlace (tmp, ps, &made);
+        blocks = std::move (tmp.blocks);
+        seq = std::move (tmp.sequence);
+    }
+    if (done != n)
+    {
+        if (onStatus) onStatus ("CAN'T CLONE " + juce::String (n) + " POSITIONS: NOT ENOUGH FREE BLOCKS (A SONG HOLDS 256) - NOTHING CHANGED");
+        return;
+    }
+    if (pushStructUndo) pushStructUndo ("CLONE IN PLACE (" + juce::String (n) + " PICKED POSITIONS)");
+    proc.withLock ([&] { std::swap (proc.song.blocks, blocks); std::swap (proc.song.sequence, seq); });
+    st.block = proc.song.sequence[(size_t) juce::jlimit (0, (int) proc.song.sequence.size() - 1, st.seqPos)];
+    changed();
+    juce::StringArray pos, blk;
+    for (int i = 0; i < n && i < 8; ++i) { pos.add (juce::String (ps[(size_t) i]).paddedLeft ('0', 3)); blk.add (juce::String (made[(size_t) i]).paddedLeft ('0', 3)); }
+    if (onStatus) onStatus ("POSITIONS " + pos.joinIntoString (", ") + (n > 8 ? ", ..." : "") + " NOW PLAY THEIR OWN COPIES: BLOCKS " + blk.joinIntoString (", ") + (n > 8 ? ", ..." : "")
+                            + " - ONE UNDO PUTS THEM BACK");
 }
 
 // (Production Workflow item 42) CLONE IN PLACE on the highlighted positions: each its own copy, one undo step, all or nothing

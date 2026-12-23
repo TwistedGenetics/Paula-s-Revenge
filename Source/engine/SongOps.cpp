@@ -66,6 +66,17 @@ int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made)
     const int n = (int) song.sequence.size();
     if (from > to) std::swap (from, to);
     if (from < 0 || to >= n) return -1;
+    std::vector<int> ps;
+    for (int p = from; p <= to; ++p) ps.push_back (p);
+    return cloneSetInPlace (song, std::move (ps), made);
+}
+
+int cloneSetInPlace (Song& song, std::vector<int> positions, std::vector<int>* made)
+{
+    const int n = (int) song.sequence.size();
+    std::sort (positions.begin(), positions.end());
+    positions.erase (std::unique (positions.begin(), positions.end()), positions.end());
+    if (positions.empty() || positions.front() < 0 || positions.back() >= n) return -1;
     // the room first, so a refusal changes nothing: unused empty blocks plus the numbers not made yet (re-pointing a position
     // can only free more)
     int room = kMaxBlocks - (int) song.blocks.size();
@@ -82,15 +93,15 @@ int cloneRangeInPlace (Song& song, int from, int to, std::vector<int>* made)
             }
         if (empty) ++room;
     }
-    if (room < to - from + 1) return -1;
+    if (room < (int) positions.size()) return -1;
     if (made != nullptr) made->clear();
-    for (int p = from; p <= to; ++p)
+    for (int p : positions)
     {
         const int nb = cloneInPlace (song, p);
         if (nb < 0) return -1;   // (not reached: the room was counted)
         if (made != nullptr) made->push_back (nb);
     }
-    return to - from + 1;
+    return (int) positions.size();
 }
 
 int combinePositions (Song& song, int from, int to)

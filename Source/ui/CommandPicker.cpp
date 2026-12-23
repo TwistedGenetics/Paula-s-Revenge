@@ -35,6 +35,8 @@ CommandPicker::CommandPicker()
     addAndMakeVisible (cancelBtn);
     clearBtn.onClick = [this] { if (onClear) onClear(); };
     addChildComponent (clearBtn);   // (shown only where onClear is set: the TABLE page)
+    matchBtn.onClick = [this] { if (onSelectMatching) onSelectMatching(); };
+    addChildComponent (matchBtn);   // (PW.4 C10: shown only where onSelectMatching is set)
 }
 
 juce::String CommandPicker::rowTextFor (int row) const
@@ -51,7 +53,7 @@ void CommandPicker::open (int currentCmd, uint8_t currentParam)
 {
     const auto& cmds = this->cmds();
     list.repaint();   // (Test Build 6: the list may be another one than last time; its rows are read when drawn)
-    if (clearBtn.isVisible() != (onClear != nullptr)) resized();
+    if (clearBtn.isVisible() != (onClear != nullptr) || matchBtn.isVisible() != (onSelectMatching != nullptr)) resized();
     int row = 0;
     bool same = false;
     for (int i = 0; i < (int) cmds.size(); ++i)
@@ -328,6 +330,11 @@ void CommandPicker::resized()
     bottom.removeFromRight ((int) (px * 2));
     clearBtn.setVisible (onClear != nullptr);
     clearBtn.setBounds (onClear != nullptr ? bottom.removeFromRight ((int) (px * PixelFont::kCellW * 11 + px * 6)) : juce::Rectangle<int>());
+    // (PW.4 C10) SELECT ALL MATCHING: at the bottom's left, where there's room for it
+    const int mw = (int) (px * PixelFont::kCellW * 19 + px * 6);
+    const bool matchFits = onSelectMatching != nullptr && bottom.getWidth() >= mw + (int) (px * 4);
+    matchBtn.setVisible (matchFits);
+    matchBtn.setBounds (matchFits ? bottom.removeFromLeft (mw) : juce::Rectangle<int>());
     r.removeFromBottom ((int) (px * 2));
     cardArea = r.toFloat();
     repaint();
