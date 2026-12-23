@@ -6119,6 +6119,12 @@ struct Ui2Test
         const bool selectsOnly = pr.player.cuedSongPos() < 0;
         check (nowByClick && landed && selectsOnly, "setting JUMPS NOW: a click goes at the next line (" + juce::String ((int) landed) + "); ONLY SELECTS: no jump (" + juce::String ((int) selectsOnly) + ")");
         PaulaEditor::setJumpClickMode (0);
+        // LOOP SECTION on: a click picks the part to loop, as it always has - no jump waits
+        st.sectionLoop = true;
+        listClick (3);
+        const bool loopKeepsClick = pr.player.cuedSongPos() < 0;
+        st.sectionLoop = false;
+        check (loopKeepsClick, "LOOP SECTION on: a click while playing picks the part to loop as before - no song jump waits");
         // the setting's line is on the position menu
         bool settingLine = false;
         for (const auto& m : prv::ui::SeqEditor::sharedMenuLines() (1)) if (m.name.startsWith ("A CLICK WHILE THE SONG PLAYS: PLAYS IT WHEN THIS BLOCK ENDS")) settingLine = true;

@@ -1907,6 +1907,8 @@ void PaulaEditor::setJumpClickMode (int m)  { prv::prefs().setValue ("songJumpCl
 bool PaulaEditor::songJumpClick (int pos)
 {
     if (! (proc.player.isPlaying() && proc.player.getMode() == prv::Player::Mode::Song) || jumpClickMode() == 2) return false;
+    // LOOP SECTION / LOOP SELECTION on: a click picks the part to loop, as it always has (playback goes there when the block ends)
+    if (proc.editorState.sectionLoop || proc.editorState.selectionLoop) return false;
     // the position a jump already waits for, clicked again: called off
     if (pos == proc.player.cuedSongPos()) songJump (-1, -1); else songJump (pos, jumpClickMode() == 1 ? 1 : 0);
     return true;
@@ -1927,8 +1929,10 @@ void PaulaEditor::songJump (int pos, int how)
     proc.withLock ([&] { ok = how < 0 ? (proc.player.cueSongPos (-1, false), true) : proc.player.cueSongPos (pos, how == 1); });
     if (how < 0) { setStatus (was >= 0 ? "THE JUMP TO " + label (was) + " IS CALLED OFF - THE SONG GOES ON AS IT WAS" : juce::String ("NO JUMP WAITING")); refreshAll(); return; }
     if (! ok) { setStatus ("A SONG JUMP NEEDS THE SONG PLAYING (SONG)"); return; }
-    setStatus (how == 1 ? "JUMPING TO " + label (pos) + " NOW - THE SONG GOES ON FROM THERE"
-                        : label (pos) + " PLAYS WHEN THIS BLOCK ENDS - THE SONG GOES ON FROM THERE (CLICK IT AGAIN TO CALL IT OFF)");
+    const bool looping = proc.editorState.sectionLoop || proc.editorState.selectionLoop;
+    setStatus ((how == 1 ? "JUMPING TO " + label (pos) + " NOW" : label (pos) + " PLAYS WHEN THIS BLOCK ENDS")
+               + (looping ? juce::String (" - THE LOOP STAYS ON: SONG PLAY GOES BACK TO IT AFTER THAT BLOCK")
+                          : how == 1 ? juce::String (" - THE SONG GOES ON FROM THERE") : juce::String (" - THE SONG GOES ON FROM THERE (CLICK IT AGAIN TO CALL IT OFF)")));
     refreshAll();
 }
 
