@@ -5623,6 +5623,83 @@ struct Ui2Test
         line ("  sections: " + juce::String (sideTried) + " key presses on 4 sections, " + juce::String (sideLeaks) + " reached the pattern");
     }
 
+    // ---- PW.4 C11 (the owner's failed test 36): each side section's own keys work, and nothing reaches the hidden pattern. Keys go the
+    // way the window's peer sends them - from the component that has the keyboard after a real click on a control inside the section
+    // (or the section, headless), up through its parents. BLOCK: Up / Down step the block, stopped and while the song plays (FOLLOW on
+    // and off). INSTRUMENTS: Delete asks before clearing (CANCEL keeps it), Up / Down pick; neither touches the pattern
+    static void c11Focus()
+    {
+        line ("PW.4 C11: KEYBOARD FOCUS - THE BLOCK SECTION'S ARROWS AND THE INSTRUMENTS LIST'S DELETE (POLAR 1440 x 940)");
+        using K = juce::KeyPress;
+        using V = PaulaProcessor::EditorState::View;
+        using F = PaulaProcessor::FocusSection;
+        auto cellsOf = [] (const prv::Song& song) { uint64_t h = 1469598103934665603ull; for (const auto& bl : song.blocks) for (int l = 0; l < bl.lines; ++l) for (int t = 0; t < prv::kMaxTracks; ++t) { const auto& x = bl.at (l, t); for (int y : { (int) x.note, (int) x.instr, (int) x.cmd, (int) x.param, (int) x.cmd2, (int) x.param2 }) h = (h ^ (uint64_t) (y + 1)) * 1099511628211ull; } return h; };
+        auto keyFrom = [] (juce::Component& section, const K& k)
+        {
+            juce::Component* from = &section;
+            if (auto* fc = juce::Component::getCurrentlyFocusedComponent(); fc != nullptr && (fc == &section || section.isParentOf (fc))) from = fc;
+            return route (*from, k);
+        };
+        for (int playing = 0; playing < 3; ++playing)   // (stopped; playing with FOLLOW; playing without)
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.seqPos = 0; st.block = song.sequence[0]; st.line = 10; st.track = 1; st.column = 0;
+            st.follow = playing == 1;
+            ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
+            if (playing > 0) { ed.playSongBtn.triggerClick(); pump (20); }
+            // a real click on a control inside the BLOCK section (its LINES box), as the window delivers it: FocusClicks first
+            auto& bp = ed.blockPanel;
+            juce::Component* inside = &bp;
+            for (auto* c : bp.getChildren()) if (c->isVisible() && dynamic_cast<prv::ui::NumberBox*> (c) != nullptr) { inside = c; break; }
+            ed.focusClicks.mouseDown (mouseAt (*inside, inside->getLocalBounds().getCentre().toFloat()));
+            pump (2);
+            const int nBlocks = (int) song.blocks.size();
+            const int b0 = st.block, l0 = st.line, t0 = st.track; const uint64_t c0 = cellsOf (song);
+            keyFrom (bp, K (K::downKey)); ed.refreshAll(); pump (2);
+            const int afterDown = st.block;
+            keyFrom (bp, K (K::upKey)); ed.refreshAll(); pump (2);
+            const int afterUp = st.block;
+            const bool blockOk = st.focus == F::Block && nBlocks > 1 && afterDown == std::min (b0 + 1, nBlocks - 1) && afterUp == b0 && cellsOf (song) == c0 && st.track == t0;
+            const juce::String state = "focus " + juce::String ((int) st.focus) + ", blocks " + juce::String (nBlocks) + ", block " + juce::String (b0) + " -> Down " + juce::String (afterDown) + " -> Up " + juce::String (afterUp)
+                                       + ", line " + juce::String (l0) + " -> " + juce::String (st.line) + ", notes " + (cellsOf (song) == c0 ? "unchanged" : "CHANGED") + ", clicked " + juce::String (typeid (*inside).name());
+            check (blockOk, juce::String (playing == 0 ? "stopped" : playing == 1 ? "playing, FOLLOW on" : "playing, FOLLOW off") + ": BLOCK section - Down / Up step the block (" + (blockOk ? "yes" : "NO") + "; " + state + ")");
+            if (playing > 0) { ed.stopBtn.triggerClick(); pump (5); }
+        }
+        // INSTRUMENTS: a click in the list, then Delete (and the Mac's Delete key, Backspace): asked, CANCEL keeps it, CLEAR clears it
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
+            st.editMode = true; st.line = 0; st.track = 0; st.instrument = 0;
+            ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
+            juce::StringArray asked; std::function<void (int)> answer;
+            auto saved = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+            auto& list = ed.instruments.listComponent();
+            ed.focusClicks.mouseDown (mouseAt (list, { 20.0f, 10.0f }));
+            pump (2);
+            const bool had = song.instruments[0].hasData() || song.instruments[0].isPlugin();
+            const uint64_t c0 = cellsOf (song); const int l0 = st.line;
+            keyFrom (list, K (K::deleteKey)); pump (2);
+            const bool askedFirst = asked.size() == 2 && asked[0].startsWith ("CLEAR INSTRUMENT 01") && (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had;
+            if (answer) answer (1);
+            const bool kept = (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had && cellsOf (song) == c0 && st.line == l0;
+            asked.clear(); answer = nullptr;
+            const int u = r.proc->history.undoCount();
+            keyFrom (list, K (K::backspaceKey)); pump (2);
+            if (answer) answer (0);
+            const bool cleared = asked.size() == 2 && ! song.instruments[0].hasData() && ! song.instruments[0].isPlugin() && r.proc->history.undoCount() == u + 1 && cellsOf (song) == c0;
+            r.proc->history.undo(); ed.refreshAll(); pump (2);
+            const bool back = (song.instruments[0].hasData() || song.instruments[0].isPlugin()) == had;
+            keyFrom (list, K (K::downKey)); pump (2);
+            const bool picks = st.instrument == 1 && cellsOf (song) == c0 && st.line == l0;
+            prv::ui::menuHook() = saved;
+            check (had && askedFirst && kept && cleared && back && picks && st.focus == F::Instruments,
+                   juce::String ("INSTRUMENTS list - Delete asks first ") + (askedFirst ? "yes" : "NO") + "; CANCEL keeps it, the pattern untouched " + (kept ? "yes" : "NO")
+                   + "; the Mac's Delete key + CLEAR empties it in one undo step " + (cleared ? "yes" : "NO") + "; undone " + (back ? "yes" : "NO") + "; Down picks the next " + (picks ? "yes" : "NO")
+                   + " (focus " + juce::String ((int) st.focus) + ")");
+        }
+    }
     // ---- PW-WP1 items 23 + 49 (PF-041): the instrument lane highlighted on its own (Shift+Up / Down in its numbers, a drag or shift+click
     // in them), CHANGE INSTRUMENT... first on its right-click, Up / Down step its numbers; CHANGE INSTRUMENT... / TRANSPOSE... on the
     // highlighted notes, Cmd+Up / Down transpose a highlight (the track without one, as before). Each one undo step; notes, OFFs and the
@@ -9927,6 +10004,7 @@ int main (int argc, char** argv)
         if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
         if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
         if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
+        if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -9976,6 +10054,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
     prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
     prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
+    prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

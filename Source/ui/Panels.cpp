@@ -1912,6 +1912,22 @@ juce::String InstrumentPanel::activityTooltip (int r) const
     return out;
 }
 
+void InstrumentPanel::askClearInstrument()
+{
+    const int idx = proc.editorState.instrument;
+    const auto& in = proc.song.instruments[(size_t) idx];
+    const juce::String what = "INSTRUMENT " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2) + (in.name.empty() ? juce::String() : " " + juce::String (in.name).toUpperCase());
+    if (! instrumentHoldsSomething (in) && ! proc.song.mixer.instrumentChain (idx)) { status (what + " IS EMPTY - NOTHING TO CLEAR"); return; }
+    int notes = 0;
+    for (const auto& b : proc.song.blocks) for (const auto& row : b.rows) for (const auto& c : row) notes += c.instr == idx + 1;
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    std::vector<MenuItem> items;
+    items.push_back ({ "CLEAR " + what + ": ITS SOUND, SETTINGS AND EFFECTS (UNDO BRINGS IT BACK)", [safe] { if (safe != nullptr) safe->clearInstrument(); } });
+    items.push_back ({ "CANCEL (NOTHING CLEARED)", [safe, what] { if (safe != nullptr) safe->status (what + ": NOT CLEARED"); } });
+    showMenu ("CLEAR " + what + "? " + (notes == 0 ? juce::String ("NO NOTE IN THE SONG PLAYS IT.") : juce::String (notes) + (notes == 1 ? " NOTE" : " NOTES") + " IN THE SONG PLAY IT - THEY STAY, SILENT."),
+              std::move (items));
+}
+
 void InstrumentPanel::clearInstrument()
 {
     {
@@ -1943,10 +1959,10 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
     auto& st = proc.editorState;
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        // (PB-002) Delete here used to clear the whole instrument - after a click in this list, a note deleted in the pattern
-        // took the instrument's sample and settings instead. The key now goes to the page being edited; CLEAR is the right-click's.
-        if (returnFocus) returnFocus();
-        if (keyToPage) keyToPage (k);
+        // (PW.4 C11, the owner's failed test 36: "Delete does not work on the INSTRUMENT page") Delete in this list is the list's:
+        // it asks before clearing the instrument (CLEAR or CANCEL - the safeguard), and never reaches the pattern behind it.
+        // (PB-002's earlier rule sent it to the page; before that it cleared the instrument at once - both superseded)
+        askClearInstrument();
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey || code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey

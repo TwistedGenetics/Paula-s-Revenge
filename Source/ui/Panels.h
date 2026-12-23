@@ -317,7 +317,8 @@ public:
     std::function<void()> openEq, openFx;   // (Test Build 4, PG-022, POLAR) EQ and FX: the two pages that replace EQ/FX there
     void showPageKeys (bool load, bool edit, bool params, bool eq, bool fx);   // (Feature Update 5; PW item 3) the key of the page that is up lit
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
-    void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
+    void clearInstrument();
+    void askClearInstrument();   // (PW.4 C11) Delete in the INSTRUMENTS list: asks first - CLEAR or CANCEL            // (the right-click's CLEAR, the Delete key; tests)
     void soloInstrument (int instrument, bool additive);   // (item 41) SOLO by instrument: the key, MORE's line, tests
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)
