@@ -20,6 +20,8 @@ AUTOMATION strip and NOTES change the section; `setView` always gives the page t
 | Instrument list (`Panels.cpp`) | Cmd+R, Up / Down; Delete / Backspace go to the page on purpose | the rest (the window's keys) | No: by design (the list is a picker; PB-002's accepted decision) | — |
 | Sample browser, MIXER (plug-in picker), modulation, EQ, TABLE, PARAMS, HELP | their own keys | the rest returns to the same page through the view switch | No | — |
 | Command palette, command picker, chord picker, menus (ChoiceBox), alert windows, file choosers | everything (or their own modal window) | — | No | — |
+| Every page, swept (PW-WP1, item 38, 23 Dec 2026; `ui2_test` focusSweep): SAMPLE EDIT, BROWSER, PARAMS, MIXER, SYNTH, MIDI OUT, HELP, CHORDS, SAMPLE, CV OUT, CV SOURCES, RADIO, BREAK, LIVE, VISUALS, TABLE - clicked, then arrows, Page, Home / End, Delete, Backspace, Insert, note letters, digits from the page up | their own | the rest to the window | **Confirmed on BREAK only**: its unused keys fell to the hidden pattern - arrows / Page / Home / End moved its cursor, Backspace / Insert edited its notes (11 of 14 keys) | **Yes** (`PaulaEditor::keyPressed`: BREAK keeps those keys; notes still play). LIVE's pad keys launching blocks is the page's purpose. ARRANGE and ENGINE not reachable in the headless rig: NOT RUN |
+| The side sections, swept: SEQUENCE, BLOCK, INSTRUMENTS with the keyboard (ARRANGER not shown in the rig: NOT RUN) | their own | — | No: none reached the pattern's cursor or notes (33 presses) | — |
 
 **Kept as they are (intentional global shortcuts):** F2 / Shift+F2 (FILL), F4 (HOLD KEYS), F1 and Cmd+/ (help), Cmd+K,
 Tab / Shift+Tab between an instrument's pages, [ ] octave (not on the pattern, browser or help), Space and Return
