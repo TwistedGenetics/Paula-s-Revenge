@@ -5548,6 +5548,9 @@ struct Ui2Test
             Rig r (22, 1440, 940);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
             st.editMode = true; st.seqPos = 2; st.block = song.sequence[2]; st.line = 10; st.track = 1; st.column = 0; st.instrument = 0;
+            // (CV OUT's page belongs to a CV OUT instrument: one is made here, so the full run reaches the page as the section on its
+            // own did - in the full run it was skipped, 18 of 19 checks)
+            if (v == V::CvOut) { st.instrument = 9; ed.refreshAll(); ed.makeCvOut(); }
             ed.setView (v); ed.refreshAll(); ed.resized(); pump (5);
             if (st.view != v) { line ("  (" + juce::String (name) + ": not reachable in this rig - skipped)"); continue; }
             auto* page = ed.pageComponent();
