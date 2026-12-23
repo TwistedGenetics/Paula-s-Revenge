@@ -103,7 +103,7 @@ void ArrangeLane::tick()
 {
     const int pos = currentPos();
     const bool playing = proc.player.isPlaying();
-    const int key = pos * 4096 + (playing ? proc.shownPosition().line : 0) + (playing ? 1 << 30 : 0);
+    const int key = pos * 4096 + (playing ? proc.shownPosition().line : 0) + (playing ? 1 << 30 : 0) + (proc.player.cuedSongPos() + 1) * 7919;   // (a jump waiting too)
     if (key == lastKey) return;
     lastKey = key;
     keepVisible (pos);
@@ -206,6 +206,17 @@ void ArrangeLane::paint (juce::Graphics& g)
             g.setColour (juce::Colour (0xff14161a).withAlpha (0.6f));
             g.fillRectList (dashes);
         }
+        if (playing && pos == proc.player.cuedSongPos())
+        {
+            // (items 16 + 50) the position a song jump waits for: ringed in the highlight colour, NOW / NEXT above its clips
+            g.setColour (sk.hot);
+            g.drawRoundedRectangle (juce::Rectangle<float> (x + gapX * 0.5f, hh - gapY, cw - gapX, (float) nT * rowH + gapY * 2), rad + 1.0f, std::max (2.0f, px * 0.9f));
+            const juce::String tag = proc.player.cuedSongNow() ? "NOW" : "NEXT";
+            const auto chip = juce::Rectangle<float> (x + gapX + px * 0.5f, hh + px * 0.5f, PixelFont::textWidth (tag, px) + px * 2.0f, px * (PixelFont::kCellH + 2.0f));
+            g.setColour (sk.bg.withAlpha (0.9f));   // (on a dark chip, so it reads over any clip colour)
+            g.fillRoundedRectangle (chip, px);
+            PixelFont::draw (g, tag, chip.getX() + px, chip.getY() + px, px, sk.hot);
+        }
         if (isCur)
         {
             // the position being edited (or playing): ringed
@@ -306,6 +317,8 @@ void ArrangeLane::mouseDown (const juce::MouseEvent& e)
     //   a marker's name   click: its whole section.
     if ((float) e.y < markerRowH() && markerNameAt ((float) e.x) >= 0)
     {
+        // (Production Workflow items 16 + 50) while the song plays: the section's first position, by the click setting
+        if (proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song && onPlayingPick && onPlayingPick (markerNameAt ((float) e.x))) { repaint(); return; }
         ops.selectSection (markerNameAt ((float) e.x));
         changed ({});
         return;

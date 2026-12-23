@@ -17,6 +17,7 @@ class ArrangeLane : public juce::Component
 public:
     explicit ArrangeLane (PaulaProcessor&);
     std::function<void (int pos)> onPick;          // a column clicked: go to that song position
+    std::function<bool (int pos)> onPlayingPick;   // (items 16 + 50) a section's name clicked while the song plays: a song jump (true: taken)
     // (Beta 3: PF-001 / PF-002 / PG-003 / PG-005) the arranger edits the song too
     std::function<void (const juce::String& status)> onChanged;   // the selection or the song changed (status may be empty)
     std::function<void()> returnFocus;                              // hand the keyboard back (to the pattern)

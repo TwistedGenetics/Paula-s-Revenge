@@ -2805,6 +2805,73 @@ static void testInstrumentLevel()
     CHECK (t.blocks[0].at (0, 0).cmd == 0xC && t.blocks[0].at (0, 0).param == 0x10);
 }
 
+// (Production Workflow items 16 + 50, D11) SONG JUMPS: a song position waiting - NOW (the next line, from its top) or at the end of
+// the block playing (its last line, a Dxx ending it early, a marked line loop's end); the song goes on from there (PRV_ONLY=songjump)
+static void testSongJump()
+{
+    auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
+    s.blocks.assign (4, Block{});
+    for (auto& b : s.blocks) b.lines = 16;
+    s.sequence = { 0, 1, 2, 3 };
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
+    std::vector<float> L (5760), R (5760);   // one line (125 BPM, speed 6)
+    auto at = [&] { return std::make_pair (p.uiSeqPos.load(), p.uiLine.load()); };
+    auto step = [&] (int n) { for (int k = 0; k < n; ++k) p.render (L.data(), R.data(), 5760); };
+    // the planted control: no jump - position 0 then 1, as always
+    p.playSong (0); step (16);
+    CHECK (at() == std::make_pair (1, 0));
+    // END OF BLOCK: asked at line 5 of position 0 - position 0 plays its 16 lines, then position 2 (1 never plays)
+    p.playSong (0); step (5);
+    CHECK (p.cueSongPos (2, false) && p.cuedSongPos() == 2 && ! p.cuedSongNow());
+    step (10);
+    CHECK (at() == std::make_pair (0, 15) && p.cuedSongPos() == 2);   // (still waiting on the last line)
+    step (1);
+    std::printf ("song jump at the block's end: now at position %d line %d\n", at().first, at().second);
+    CHECK (at() == std::make_pair (2, 0) && p.cuedSongPos() < 0 && p.getMode() == Player::Mode::Song);
+    // the song goes on from there: 2, 3, then round to 0
+    step (16); CHECK (at() == std::make_pair (3, 0));
+    step (16); CHECK (at() == std::make_pair (0, 0));
+    // NOW: at the next line, from the top of the position asked for
+    step (3);
+    CHECK (p.cueSongPos (3, true) && p.cuedSongNow());
+    step (1);
+    CHECK (at() == std::make_pair (3, 0) && p.cuedSongPos() < 0);
+    // a Dxx ending the block early is its end: position 2 has a break on line 7
+    s.blocks[2].at (7, 0).cmd = 0xD; s.blocks[2].at (7, 0).param = 0x04;
+    p.playSong (2); step (2);
+    CHECK (p.cueSongPos (0, false));
+    step (5);
+    CHECK (at() == std::make_pair (2, 7));
+    step (1);
+    std::printf ("song jump at a Dxx: position %d line %d (the break's line 4 not used: the jump starts at the top)\n", at().first, at().second);
+    CHECK (at() == std::make_pair (0, 0));
+    s.blocks[2].at (7, 0) = Cell {};
+    // called off: the song carries on as it was
+    p.playSong (0); step (4);
+    CHECK (p.cueSongPos (3, false));
+    CHECK (! p.cueSongPos (-1, false) && p.cuedSongPos() < 0);
+    step (12); CHECK (at() == std::make_pair (1, 0));
+    // a marked line loop in the block playing: END OF BLOCK comes at the loop's end (it would otherwise never come)
+    p.playSong (0);
+    p.setLineLoop (0, 4, 7);
+    step (6);
+    CHECK (p.cueSongPos (2, false));
+    int guard = 0;
+    while (at().first == 0 && guard < 40) { step (1); ++guard; }
+    std::printf ("song jump in a line loop: after %d more lines, position %d line %d\n", guard, at().first, at().second);
+    CHECK (at() == std::make_pair (2, 0) && guard <= 3);
+    p.setLineLoop (-1, 0, 0);
+    // only in song play; STOP and a new start call a waiting jump off
+    p.playBlock (1); CHECK (! p.cueSongPos (2, false) && p.cuedSongPos() < 0);
+    p.stop(); CHECK (! p.cueSongPos (2, true));
+    p.playSong (0); CHECK (p.cueSongPos (2, false)); p.stop(); CHECK (p.cuedSongPos() < 0);
+    p.playSong (0); CHECK (p.cueSongPos (2, false)); p.playSong (1); CHECK (p.cuedSongPos() < 0);
+    p.playSong (0); CHECK (p.cueSongPos (3, false)); CHECK (p.cueBlock (2) && p.cuedSongPos() < 0);   // (block play from here)
+    // out of range: the last position
+    p.playSong (0); CHECK (p.cueSongPos (99, true) && p.cuedSongPos() == 3);
+    p.stop();
+}
+
 static void testBlockSwitchAndSections()
 {
     // block play: switching block keeps the line and doesn't restart
@@ -16076,6 +16143,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songjump") { testSongJump(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (items 16 + 50)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckgroups") { testDuckGroups(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -16354,6 +16422,7 @@ int main()
     testEightTracks();
     testEnvelopeAndFilter();
     testSongOps();
+    testSongJump();   // (Production Workflow items 16 + 50)
     testStereo();
     testMED();
     testRender();

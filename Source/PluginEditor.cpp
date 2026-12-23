@@ -434,7 +434,13 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     notes.onClose = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
     notes.onSongChanged = [this] { repaint(); };
     addChildComponent (pads);
-    lane.onPick = [this] (int pos) { sequence.selectPosition (pos); };
+    lane.onPick = [this] (int pos) { if (sequence.songPlaying() && songJumpClick (pos)) { refreshAll(); return; } sequence.selectPosition (pos); };
+    // (Production Workflow items 16 + 50) clicks while the song plays: song jumps
+    lane.onPlayingPick = [this] (int pos) { const bool taken = songJumpClick (pos); if (taken) refreshAll(); return taken; };
+    sequence.onPlayingClick = [this] (int pos) { return songJumpClick (pos); };
+    sequence.onSongJump = [this] (int pos, int how) { songJump (pos, how); };
+    sequence.onJumpClickSetting = [this] { askJumpClickMode(); };
+    sequence.jumpClickName = [] { const int m = jumpClickMode(); return juce::String (m == 1 ? "JUMPS NOW" : m == 2 ? "ONLY SELECTS" : "PLAYS IT WHEN THIS BLOCK ENDS"); };
     // (Beta 3) the arranger edits the song: what it changes shows everywhere, and its keys follow the SEQUENCE list's rules
     lane.onChanged = [this] (const juce::String& m) { refreshAll(); if (m.isNotEmpty()) setStatus (m); };
     lane.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
@@ -1892,6 +1898,51 @@ void PaulaEditor::notePageKey (int key)
                    || v == View::Synth || v == View::MidiOut || v == View::CvOut;
     pageKey = page ? key : 0;
     pageKeyView = v;
+}
+
+// (Production Workflow items 16 + 50, D11) song jumps
+int  PaulaEditor::jumpClickMode()           { return juce::jlimit (0, 2, prv::prefs().getIntValue ("songJumpClick", 0)); }
+void PaulaEditor::setJumpClickMode (int m)  { prv::prefs().setValue ("songJumpClick", juce::jlimit (0, 2, m)); }
+
+bool PaulaEditor::songJumpClick (int pos)
+{
+    if (! (proc.player.isPlaying() && proc.player.getMode() == prv::Player::Mode::Song) || jumpClickMode() == 2) return false;
+    // the position a jump already waits for, clicked again: called off
+    if (pos == proc.player.cuedSongPos()) songJump (-1, -1); else songJump (pos, jumpClickMode() == 1 ? 1 : 0);
+    return true;
+}
+
+void PaulaEditor::songJump (int pos, int how)
+{
+    const auto& song = proc.song;
+    auto label = [&song] (int p)
+    {
+        juce::String sec;
+        int at = -1;
+        for (const auto& s : song.sections) if (s.pos <= p && s.pos > at && ! s.name.empty()) { at = s.pos; sec = juce::String (s.name).toUpperCase(); }
+        return "POSITION " + juce::String (p).paddedLeft ('0', 3) + (sec.isNotEmpty() ? " (" + sec + ")" : juce::String());
+    };
+    const int was = proc.player.cuedSongPos();
+    bool ok = false;
+    proc.withLock ([&] { ok = how < 0 ? (proc.player.cueSongPos (-1, false), true) : proc.player.cueSongPos (pos, how == 1); });
+    if (how < 0) { setStatus (was >= 0 ? "THE JUMP TO " + label (was) + " IS CALLED OFF - THE SONG GOES ON AS IT WAS" : juce::String ("NO JUMP WAITING")); refreshAll(); return; }
+    if (! ok) { setStatus ("A SONG JUMP NEEDS THE SONG PLAYING (SONG)"); return; }
+    setStatus (how == 1 ? "JUMPING TO " + label (pos) + " NOW - THE SONG GOES ON FROM THERE"
+                        : label (pos) + " PLAYS WHEN THIS BLOCK ENDS - THE SONG GOES ON FROM THERE (CLICK IT AGAIN TO CALL IT OFF)");
+    refreshAll();
+}
+
+void PaulaEditor::askJumpClickMode()
+{
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    choice.show (*this, "WHILE THE SONG PLAYS, A CLICK ON A POSITION OR A SECTION'S NAME...", { "PLAYS IT WHEN THIS BLOCK ENDS (IN TIME)", "JUMPS TO IT NOW (AT THE NEXT LINE, FROM ITS TOP)",
+                                                                                                 "ONLY SELECTS IT (NO JUMP)" }, [safe] (int a)
+    {
+        if (safe == nullptr || a < 0) return;
+        setJumpClickMode (a);
+        safe->setStatus (a == 0 ? "A CLICK WHILE THE SONG PLAYS: PLAYS THAT POSITION WHEN THIS BLOCK ENDS" : a == 1 ? "A CLICK WHILE THE SONG PLAYS: JUMPS THERE NOW"
+                                                                                                                  : "A CLICK WHILE THE SONG PLAYS: ONLY SELECTS (NO JUMP)");
+    });
 }
 
 // (Production Workflow items 23 + 49) CHANGE INSTRUMENT...: the instruments that have something in them, the current one first

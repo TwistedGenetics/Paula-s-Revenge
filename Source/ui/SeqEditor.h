@@ -45,6 +45,8 @@ public:
     void showMenu (int pos, std::vector<MenuItem> extra = {});
     // (the SEQUENCE panel's own lines - CLONE IN PLACE, COMBINE, LOOP SELECTION - shown in every copy of the menu)
     static std::function<std::vector<MenuItem> (int pos)>& sharedMenuLines() { static std::function<std::vector<MenuItem> (int)> f; return f; }
+    // (Production Workflow items 16 + 50) lines that lead the menu (the song jumps, while the song plays)
+    static std::function<std::vector<MenuItem> (int pos)>& sharedTopLines() { static std::function<std::vector<MenuItem> (int)> f; return f; }
 
 private:
     PaulaProcessor& proc;

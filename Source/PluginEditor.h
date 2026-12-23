@@ -98,6 +98,13 @@ public:
     // a VST / AU synth (the processor's replaceKeepingSettings does it); from the instrument's right-click and MORE
     void replaceKeepSettings (int instrument);
     void askChangeInstrument();   // (items 23 + 49) CHANGE INSTRUMENT... on the highlighted notes / instrument lane
+    // (Production Workflow items 16 + 50, D11) song jumps while the song plays: a click on a position or a section's name goes there
+    // when the block playing ends (the default) or now, by the setting; the position menu has both, and calls a waiting one off
+    bool songJumpClick (int pos);                 // a click: false when the setting is ONLY SELECTS (or the song isn't playing)
+    void songJump (int pos, int how);             // how: 0 when this block ends, 1 now, -1 call it off
+    static int  jumpClickMode();                  // 0 WHEN THIS BLOCK ENDS, 1 NOW, 2 ONLY SELECTS (app setting)
+    static void setJumpClickMode (int);
+    void askJumpClickMode();
     void askTranspose();          // (items 23 + 49) TRANSPOSE... the highlighted notes
     std::unique_ptr<juce::FileChooser> replaceChooser;
     bool loadTabsShown() const;

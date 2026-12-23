@@ -493,11 +493,11 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     setWantsKeyboardFocus (true);
     {
         juce::Component::SafePointer<SequencePanel> safe (this);
-        SeqEditor::sharedMenuLines() = [safe] (int) -> std::vector<MenuItem>
+        SeqEditor::sharedMenuLines() = [safe] (int menuPos) -> std::vector<MenuItem>
         {
             if (safe == nullptr) return {};
             auto act = [safe] (std::function<void (SequencePanel&)> f) { return [safe, f] { if (safe != nullptr) f (*safe); }; };
-            return {
+            std::vector<MenuItem> lines {
                 { safe->ops.hasRange() ? "CLONE IN PLACE (EACH HIGHLIGHTED POSITION ITS OWN COPY)" : "CLONE IN PLACE (THIS POSITION GETS ITS OWN COPY)",
                   act ([] (SequencePanel& s) { s.cloneInPlace(); }) },   // (item 42: the highlight, when there is one)
                 { "SHOW ALL OCCURRENCES OF THIS BLOCK", act ([] (SequencePanel& s) { s.showOccurrences(); }) },        // (item 43)
@@ -505,6 +505,22 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
                 { "COMBINE INTO ONE BLOCK", act ([] (SequencePanel& s) { s.combineSelection(); }) },
                 { safe->proc.editorState.selectionLoop ? "LOOP SELECTION: OFF" : "LOOP SELECTION", act ([] (SequencePanel& s) { s.setLoopSelection (! s.proc.editorState.selectionLoop); }) },
             };
+            if (safe->onJumpClickSetting)
+                lines.push_back ({ "A CLICK WHILE THE SONG PLAYS: " + (safe->jumpClickName ? safe->jumpClickName() : juce::String()) + "...", [safe] { if (safe != nullptr && safe->onJumpClickSetting) safe->onJumpClickSetting(); } });
+            return lines;
+        };
+        SeqEditor::sharedTopLines() = [safe] (int menuPos) -> std::vector<MenuItem>
+        {
+            // (Production Workflow items 16 + 50, D11) while the song plays the menu leads with going to this position - when the
+            // block playing ends, or now (the position right-clicked: while the song plays the selection is the player's)
+            std::vector<MenuItem> jumps;
+            if (safe == nullptr || ! safe->songPlaying() || ! safe->onSongJump) return jumps;
+            const int p = menuPos;
+            jumps.push_back ({ "PLAY THIS POSITION WHEN THIS BLOCK ENDS (THE SONG GOES ON FROM IT)", [safe, p] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (p, 0); } });
+            jumps.push_back ({ "JUMP TO THIS POSITION NOW", [safe, p] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (p, 1); } });
+            if (safe->proc.player.cuedSongPos() >= 0)
+                jumps.push_back ({ "CALL OFF THE JUMP WAITING (TO " + juce::String (safe->proc.player.cuedSongPos()).paddedLeft ('0', 3) + ")", [safe] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (-1, -1); } });
+            return jumps;
         };
     }
     list.onClick = [this] (int r, const juce::MouseEvent& e)
@@ -522,6 +538,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
         const bool onNumber = e.position.x - list.rowOrigin (r).x < list.grabX;
         if (ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd() && ! onNumber) { pressedInRange = r; return; }
         pressedInRange = -1;
+        if (songPlaying() && onPlayingClick && onPlayingClick (r)) { this->changed(); return; }   // (items 16 + 50: a song jump)
         selectPosition (r);
     };
     list.grabSelects = true;
@@ -529,7 +546,11 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     {
         const int r = pressedInRange;
         pressedInRange = -1;
-        if (r >= 0 && ! list.dragged()) selectPosition (r);
+        if (r >= 0 && ! list.dragged())
+        {
+            if (songPlaying() && onPlayingClick && onPlayingClick (r)) { this->changed(); return; }   // (items 16 + 50)
+            selectPosition (r);
+        }
     };
     list.isRowInRange = [this] (int r) { return ops.hasRange() && r >= ops.selStart() && r <= ops.selEnd(); };
     list.dragMoves = [this] (int r) { return r >= ops.selStart() && r <= ops.selEnd(); };
@@ -675,6 +696,8 @@ void SequencePanel::insertPosition (bool newBlock)
                   + (newBlock ? "NEW EMPTY BLOCK " : "BLOCK ") + juce::String (b).paddedLeft ('0', 3)
                   + (newBlock ? juce::String() : juce::String (" - CHANGE IT WITH BLOCK - / +")));
 }
+
+bool SequencePanel::songPlaying() const { return proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song; }
 
 void SequencePanel::selectPosition (int r)
 {

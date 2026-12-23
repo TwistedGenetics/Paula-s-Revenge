@@ -192,6 +192,13 @@ public:
     PixList& listView() { return list; }     // (tests)
     SeqEditor& seqOps() { return ops; }      // (tests)
     void selectPosition (int row);   // same as clicking it in the list
+    // (Production Workflow items 16 + 50) while the song plays: a click on a position asks the editor for a song jump first (true:
+    // taken); the position menu's JUMP lines (how: 0 when this block ends, 1 now, -1 call it off) and the click setting
+    std::function<bool (int pos)> onPlayingClick;
+    std::function<void (int pos, int how)> onSongJump;
+    std::function<void()> onJumpClickSetting;
+    std::function<juce::String()> jumpClickName;
+    bool songPlaying() const;
     void nameBlockAt (int row);      // BLOCK NAME... for the block at that song position
 };
 

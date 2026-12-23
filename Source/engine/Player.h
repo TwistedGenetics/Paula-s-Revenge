@@ -120,6 +120,13 @@ public:
     // (block play from here, from the same line); in block play, a block waiting is called off. False if stopped
     bool cueBlock (int b);
     int  playingBlock() const { return block; }
+    // (Production Workflow items 16 + 50, D11) SONG play goes to song position `pos`: NOW - at the next line, from the position's
+    // top - or when the block playing ENDS (its last line, a Dxx / Bxx that ends it early, or the end of a marked line loop). Song
+    // play goes on from there; a marked song loop isn't moved. -1 calls a waiting jump off. False (nothing waits) unless the song
+    // is playing. Taken in advanceLine on the audio thread; set under the processor's lock like queueBlock / cueBlock
+    bool cueSongPos (int pos, bool now);
+    int  cuedSongPos() const { return cuedPos; }
+    bool cuedSongNow() const { return cuedNow; }
     // where playback is heard (the block, and the line with the part of it done) - for the AUTOMATION panel
     std::atomic<int> uiEnvBlock { -1 };
     std::atomic<int> uiTblSource[kVoices], uiTblRow[kVoices];   // (NEW-032; set in the constructor)
@@ -476,6 +483,8 @@ private:
     Lane instLanes[kMaxInstruments][kInstrumentKnobs];
     int  pendingGlide[kMaxTracks] {};          // Yxx: ticks for the next knob change on the track
     volatile int queued = -1, queueQuant = 16;   // LIVE MODE: the block launched next
+    volatile int cuedPos = -1;                  // (items 16 + 50) a song position waiting: -1 none
+    volatile bool cuedNow = false;              //   ... at the next line (true) or the end of the block playing
     LiveFx live;                               // LIVE MODE: the held effects on the whole mix
     int  throwLines[kMaxTracks] {};            // DUB THROW: -1 open until the next note, > 0 lines still open, 0 closed
     bool feedbackRidden = false;

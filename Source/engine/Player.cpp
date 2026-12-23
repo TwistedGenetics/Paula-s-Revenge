@@ -565,6 +565,7 @@ void Player::playSong (int pos, int startLine)
     resetSwitches();
     for (auto& g : pendingGlide) g = 0;
     for (int i = 0; i < kMaxTracks; ++i) { voices[i] = Voice{}; phrase[i] = PhraseRun {}; }
+    cuedPos = -1;
     seqPos = std::clamp (pos, 0, (int) song->sequence.size() - 1);
     block  = song->safeBlock (song->sequence[(size_t) seqPos]);
     line   = std::clamp (startLine, 0, song->blocks[(size_t) block].lines - 1);
@@ -585,6 +586,7 @@ void Player::playSong (int pos, int startLine)
 void Player::playBlock (int b, int startLine)
 {
     if (song == nullptr || song->blocks.empty()) return;
+    cuedPos = -1;
     if (stopReleaseApplies()) releaseSounding (kMaxTracks);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
     if (mode != Mode::Stopped) sendClock (2, chunkPos);
     synthAllOff();
@@ -622,8 +624,17 @@ bool Player::switchBlock (int b)
     return true;
 }
 
+bool Player::cueSongPos (int pos, bool now)
+{
+    if (pos < 0 || song == nullptr || song->sequence.empty() || mode != Mode::Song) { cuedPos = -1; return false; }
+    cuedNow = now;
+    cuedPos = std::clamp (pos, 0, (int) song->sequence.size() - 1);
+    return true;
+}
+
 bool Player::cueBlock (int b)
 {
+    cuedPos = -1;   // (block play from here: a song jump waiting is called off)
     if (mode == Mode::Stopped || song == nullptr || song->blocks.empty()) return false;
     b = song->safeBlock (b);
     if (b == block)
@@ -646,6 +657,7 @@ void Player::stop()
     clockStartPending = false;
     synthAllOff();
     queued = -1;
+    cuedPos = -1;
     resetSwitches();
     for (auto& ph : phrase) ph = PhraseRun {};
     if (mode != Mode::Stopped) stampPosition (clockTotal, seqPos, block, line, false);   // (item 55, VDC: heard until here)
@@ -2162,6 +2174,25 @@ void Player::advanceLine()
             queued = -1;
             line = 0;
             if (mode == Mode::Song) setMode (Mode::Block);
+            breakLine = jumpPos = loopJumpLine = -1;
+            uiSeqPos = seqPos; uiBlock = block; uiLine = line;
+            return;
+        }
+    }
+
+    // (items 16 + 50, D11) a song position waiting: now, or where the block playing ends - its last line, a Dxx / Bxx ending it
+    // early, the end of a marked line loop (an E6x loop going round isn't an end). The song goes on from its top
+    if (cuedPos >= 0 && mode == Mode::Song && cuedPos < seqLen)
+    {
+        const bool loopEnd = inLineLoop() && loopJumpLine < 0 && line >= std::min (lpTo, lines - 1);
+        const bool blockEnd = loopJumpLine < 0 && (jumpPos >= 0 || breakLine >= 0 || line + 1 >= lines);
+        if (cuedNow || loopEnd || (blockEnd && ! inLineLoop()))
+        {
+            seqPos = cuedPos;
+            cuedPos = -1;
+            block = song->safeBlock (song->sequence[(size_t) seqPos]);
+            line = 0;
+            for (auto& v : voices) if (v.earlyDone) v.earlyDone = false;   // (as a jump: an early note belongs to the line it was meant for)
             breakLine = jumpPos = loopJumpLine = -1;
             uiSeqPos = seqPos; uiBlock = block; uiLine = line;
             return;

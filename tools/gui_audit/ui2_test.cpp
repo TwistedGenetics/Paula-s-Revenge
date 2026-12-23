@@ -6041,6 +6041,96 @@ struct Ui2Test
         check (! seen.empty(), "inventory written: " + juce::String ((int) seen.size()) + " actions (shortcut_inventory.txt)");
     }
 
+    // ---- PW-WP1 / PW-WP2 items 16 + 50 (PF-038, D11): song jumps while the song plays - a click on a position (sequence list or
+    // arranger) or a section's name plays it when the block playing ends (the default) or now, by the setting; the position menu
+    // leads with both; a second click calls a waiting jump off; ONLY SELECTS and a stopped song keep the click as before
+    static void songJumps (const juce::File& out)
+    {
+        line ("PW-WP2 items 16 + 50 (PF-038, D11): SONG JUMPS - WHEN THIS BLOCK ENDS / NOW (POLAR 1440 x 940)");
+        Rig r (22, 1440, 940);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& sq = ed.sequence; auto& lane = ed.getLane();
+        const int savedMode = PaulaEditor::jumpClickMode();
+        PaulaEditor::setJumpClickMode (0);
+        pr.withLock ([&] {
+            while (song.blocks.size() < 4) song.blocks.push_back (prv::Block {});
+            for (int b = 0; b < 4; ++b) song.blocks[(size_t) b].lines = 16;
+            song.sequence = { 0, 1, 2, 3 };
+            song.sections = { { 0, "INTRO" }, { 2, "DROP" } };
+            song.tempo = 125; song.speed = 6;
+        });
+        ed.setLane (true); st.seqPos = 0; ed.refreshAll(); ed.resized(); pump (5);
+        auto pos = [&] { return std::make_pair (pr.player.uiSeqPos.load(), pr.player.uiLine.load()); };
+        auto listClick = [&] (int row) { auto& l = sq.listView(); const auto o = l.rowOrigin (row); l.onClick (row, mouseAt (l, { o.x + (float) l.getWidth() * 0.6f, o.y + 3.0f })); pump (2); };
+        auto startSong = [&] { pr.withLock ([&] { pr.player.playSong (0, 0); }); ed.refreshAll(); };
+        constexpr int kLine = 12;   // (480-sample blocks: 5760 samples a line at 125 BPM, speed 6)
+
+        // (1) the default: a click on position 002 in the list while the song plays - it waits for the block's end, then the song goes on there
+        startSong(); r.play (kLine * 3);
+        const auto lane0 = lane.createComponentSnapshot (lane.getLocalBounds(), true, 1.0f);
+        listClick (2);
+        const bool cued = pr.player.cuedSongPos() == 2 && ! pr.player.cuedSongNow() && ed.statusText.startsWith ("POSITION 002 (DROP) PLAYS WHEN THIS BLOCK ENDS");
+        lane.repaint(); pump (2);
+        const auto lane1 = lane.createComponentSnapshot (lane.getLocalBounds(), true, 1.0f);
+        snapTo (ed, out, "pw_wp2_item16_jump_waiting_1440.png");
+        int ringed = 0; for (int y = 0; y < lane0.getHeight(); y += 2) for (int x = 0; x < lane0.getWidth(); x += 2) if (lane0.getPixelAt (x, y) != lane1.getPixelAt (x, y)) ++ringed;
+        r.play (kLine * 12);
+        const auto before = pos();
+        r.play (kLine);
+        const auto after = pos();
+        check (cued && before == std::make_pair (0, 15) && after == std::make_pair (2, 0) && pr.player.cuedSongPos() < 0 && ringed > 30,
+               "a click on 002 while the song plays: NEXT on the arranger (" + juce::String (ringed) + " px), position 000 plays to its last line (" + juce::String (before.first) + ":"
+               + juce::String (before.second) + "), then 002 from its top (" + juce::String (after.first) + ":" + juce::String (after.second) + "); said: " + ed.statusText);
+        r.play (kLine * 16);
+        check (pos() == std::make_pair (3, 0) && pr.player.getMode() == prv::Player::Mode::Song, "the song goes on from there (003 next)");
+
+        // (2) a second click on the waiting position calls it off; the song carries on as it was
+        startSong(); r.play (kLine * 2);
+        listClick (3); listClick (3);
+        r.play (kLine * 14);
+        check (pr.player.cuedSongPos() < 0 && pos() == std::make_pair (1, 0) && ed.statusText.contains ("CALLED OFF"), "clicked again: the jump is called off - 001 follows 000 as always (said: " + ed.statusText + ")");
+
+        // (3) the position menu leads with the jumps while the song plays; JUMP TO THIS POSITION NOW goes at the next line
+        startSong(); r.play (kLine * 4);
+        const auto top = prv::ui::SeqEditor::sharedTopLines() (3);
+        const bool menuTop = top.size() == 2 && top[0].name.startsWith ("PLAY THIS POSITION WHEN THIS BLOCK ENDS") && top[1].name == "JUMP TO THIS POSITION NOW";
+        if (menuTop) top[1].action();
+        const bool nowCued = pr.player.cuedSongNow() && pr.player.cuedSongPos() == 3;
+        r.play (kLine);
+        check (menuTop && nowCued && pos() == std::make_pair (3, 0), "the position menu while playing: PLAY ... WHEN THIS BLOCK ENDS and JUMP TO THIS POSITION NOW first; NOW goes at the next line (" + juce::String (pos().first) + ":" + juce::String (pos().second) + ")");
+
+        // (4) a section's name on the arranger: its first position
+        startSong(); r.play (kLine * 2);
+        const float my = lane.markerRowH() * 0.5f;
+        float mx = -1.0f;
+        for (float x = 0.0f; x < (float) lane.getWidth(); x += 2.0f) if (lane.markerNameAt (x) == 2) { mx = x + 1.0f; break; }
+        if (mx >= 0.0f) lane.mouseDown (mouseAt (lane, { mx, my }));
+        pump (2);
+        check (mx >= 0.0f && pr.player.cuedSongPos() == 2 && ! pr.player.cuedSongNow(), "a click on DROP's name in the arranger while playing: 002 waits for the block's end (x " + juce::String (mx, 0) + ")");
+        listClick (2);   // (called off again)
+
+        // (5) the setting: JUMPS NOW, then ONLY SELECTS (as before: no jump)
+        PaulaEditor::setJumpClickMode (1);
+        listClick (1);
+        const bool nowByClick = pr.player.cuedSongNow() && pr.player.cuedSongPos() == 1;
+        r.play (kLine);
+        const bool landed = pos().first == 1 && pos().second == 0;
+        PaulaEditor::setJumpClickMode (2);
+        listClick (3);
+        const bool selectsOnly = pr.player.cuedSongPos() < 0;
+        check (nowByClick && landed && selectsOnly, "setting JUMPS NOW: a click goes at the next line (" + juce::String ((int) landed) + "); ONLY SELECTS: no jump (" + juce::String ((int) selectsOnly) + ")");
+        PaulaEditor::setJumpClickMode (0);
+        // the setting's line is on the position menu
+        bool settingLine = false;
+        for (const auto& m : prv::ui::SeqEditor::sharedMenuLines() (1)) if (m.name.startsWith ("A CLICK WHILE THE SONG PLAYS: PLAYS IT WHEN THIS BLOCK ENDS")) settingLine = true;
+
+        // (6) planted control: stopped, the click selects the position as before and nothing waits; the menu has no jump lines
+        pr.withLock ([&] { pr.player.stop(); }); ed.refreshAll(); pump (2);
+        listClick (2);
+        check (settingLine && pr.player.cuedSongPos() < 0 && st.seqPos == 2 && prv::ui::SeqEditor::sharedTopLines() (2).empty(),
+               "control: stopped, a click selects 002 as before (selected " + juce::String (st.seqPos) + "), no jump lines; the click setting is on the menu");
+        PaulaEditor::setJumpClickMode (savedMode);
+    }
+
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
@@ -9806,6 +9896,7 @@ int main (int argc, char** argv)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
+        if (s == "songJumps") Ui2Test::songJumps (out);         // (PW-WP2, items 16 + 50)
         if (s == "shortcutInventory") Ui2Test::shortcutInventory (out);   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
@@ -9854,6 +9945,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)
+    prv_test::runGuardSection ("songJumps"); Ui2Test::songJumps (out);                     // (PW-WP2, items 16 + 50)
     prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
     prv_test::runGuardSection ("performance"); Ui2Test::performance();
     prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();

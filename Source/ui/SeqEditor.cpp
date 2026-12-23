@@ -253,6 +253,7 @@ void SeqEditor::showMenu (int pos, std::vector<MenuItem> extra)
         { "SECTION NAME...",                                    [self, pos, status] { editSectionDialog (self->proc, pos, status); } },
         { "BLOCK NAME...",                                      [self, blk, status] { editBlockNameDialog (self->proc, blk, status); } },
     };
+    if (sharedTopLines()) { auto top = sharedTopLines() (pos); items.insert (items.begin(), std::make_move_iterator (top.begin()), std::make_move_iterator (top.end())); }
     if (sharedMenuLines()) for (auto& x : sharedMenuLines() (pos)) items.push_back (std::move (x));
     for (auto& x : extra) items.push_back (std::move (x));
     ui::showMenu ("POSITION " + juce::String (pos).paddedLeft ('0', 3) + ": BLOCK " + b3 + (nm.isNotEmpty() ? " " + nm : juce::String())
