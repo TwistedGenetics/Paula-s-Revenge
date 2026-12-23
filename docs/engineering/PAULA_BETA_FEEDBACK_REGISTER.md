@@ -24,10 +24,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 1 |
+| PB | Correction implemented | 2 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
+| PB | Reproduction pending | 3 |
 | PF | Automated validation complete | 17 |
 | PF | Awaiting independent verification | 16 |
 | PF | Awaiting owner confirmation | 1 |
@@ -35,6 +36,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Closed | 1 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
+| PF | Reported | 1 |
 | PF | Triaged | 13 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
@@ -42,7 +44,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 3 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **115** |
+| **All** | | **120** |
 
 ## Bugs (PB)
 
@@ -63,6 +65,10 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-013 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 32: 'When auditing sounds using keyboard/midi this isn't triggering the envelopes ... source of note triggering should be set to auto' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 32 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | ModEngine note triggers, jam notes, DeviceModPanel | unknown | P1 | PF-028 | Beta 4 | Automated validation complete | 792dbcb | EngineTest instworkflow item 32; FileTest COMPAT-027; ui2_test instrumentWorkflow item 32 | Pending | Pending |
 | PB-014 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 35: 'Adding vst/au to favourites shouldn't jump to start of list every time' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 35 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PluginSearchBar / plug-in list | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PB-015 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 39: 'The track vu meter should be the same as the mixer vu meter' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 39 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Mixer::trackPeak, pattern header meter | unknown | P1 | unknown | Beta 3.1 | In development | unknown | unknown | Pending | Pending |
+| PB-016 | 2026-12-23 | PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'audio dropouts' (named among the correction requirements C01-C11; the full requirement text is pending) | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Audio thread / processor lock | unknown | P0 | none | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
+| PB-017 | 2026-12-23 | PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'double hits' (named among the correction requirements C01-C11; the full requirement text is pending) | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Player (notes) | unknown | P0 | none | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
+| PB-018 | 2026-12-23 | PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'keyboard latency' (named among the correction requirements C01-C11; the full requirement text is pending) | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Computer keyboard notes (PatternEditor.enterNote -> Player.jamNoteOn under the audio lock) | unknown | P0 | none | Beta 4 (PW.5) | Reproduction pending | unknown | unknown | Pending | Pending |
+| PB-019 | 2026-12-23 | PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'volume zipper noise' (named among the correction requirements C01-C11; the full requirement text is pending) | Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths) | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Mixer faders / sends / returns / master, the MASTER dial, instrument VOL | unknown | P0 | none | Beta 4 (PW.5) | Correction implemented | unknown | EngineTest PRV_ONLY=gainglide | Pending | Pending |
 
 ### PB-001
 
@@ -184,6 +190,38 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** Production Workflow Programme; PDF item 39.
 - **History:** 2026-12-17 Reported (owner PDF item 39); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Triaged (PW checkpoint 11 (item 39, mixer stage 10): one shared meter source - the pattern's track meters and the mixer strips read the same values (a track after its strip); its input kept apart (IN mark: an overload inside the channel); lined up with what is heard. Implemented and tested on Linux - owner confirmation pending (not resolved until the owner confirms)); 2026-12-21 Triaged (PW checkpoint 12 (CP11 review B, NEW-058): the shared meters' history read no longer misses older chunks heard later after the latency falls or a route hands over; compared with the rendered output every frame through routing / latency / PERFORMANCE / stop / jump / buffer-size changes (Linux). Owner confirmation pending (not resolved until the owner confirms)); 2026-12-22 In development (PW checkpoint 16 (CP15 review s10, 27ee1d3): METER point POST / PRE / INPUT on the mixer's strips, lined up with what is heard (Linux))
 
+### PB-016
+
+- **Reproduction:** unknown (awaiting the C-list)
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Prioritised by the owner. Needs the owner's conditions (buffer size, sample rate, what was playing / being edited) or the app's Diagnostics report (deadline misses and lock holds with file and line).
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01))
+
+### PB-017
+
+- **Reproduction:** unknown (awaiting the C-list)
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Prioritised by the owner. Which notes (keys, MIDI, the pattern, a song jump) is needed to reproduce.
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01))
+
+### PB-018
+
+- **Reproduction:** unknown (awaiting the C-list)
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Prioritised by the owner. The keys reach the player on the message thread under the processor's spin lock, from the next block.
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01))
+
+### PB-019
+
+- **Reproduction:** unknown (awaiting the C-list)
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Found: every level set by hand took its new value at once - the mixer's at the next block's edge (only modulation was ramped), the MASTER dial at once, an instrument's VOL in steps of 1/64. Now each glides over 15 ms (GainGlide.h); at rest exactly the old values (a song nobody moves plays sample for sample as before); automation keeps its own values and timing. OUT and SOLO already ramped across a block (item 29 / 41, unchanged).
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01))
+
 ## Feature requests (PF)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -245,6 +283,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-055 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 55: 'The audio doesn't match what I'm seeing on the screen ... a delay when pressing midi keyboard ... plugin delay compensation' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 55 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player positions, Mixer PDC, VDC (STUDIO / PERFORMANCE / DIAGNOSTIC) | unknown | P0 | NEW-056; PR-AUD-001/008/012/013/019/025/026/032; D16 | Beta 3.1 (audit) / Beta 6 | In development | unknown | unknown | Pending | Pending |
 | PF-056 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 56: 'a running time clock in top right by CPU so I can see how long my track is' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 56 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 title row | unknown | P2 | D15 | Beta 4 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-057 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 57: 'Right click option on instruments to replace instrument but keep FX, levels, and eq settings' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 57 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel menu, SongOps | unknown | P2 | PB-011 | Beta 4 | Automated validation complete | 8b41d47 | FileTest INST-057; ui2_test instrumentWorkflow item 57 | Pending | Pending |
+| PF-058 | 2026-12-23 | PW.4 studio testing, owner message of 23 Dec 2026 17:01: 'independent MONITOR volume' (named among the correction requirements C01-C11; the full requirement text is pending) | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | SAMPLE page MONITOR (Recorder) | unknown | P1 | none | Beta 4 (PW.5) | Reported | unknown | unknown | Pending | Pending |
 
 ### PF-001
 
@@ -701,6 +740,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 57.
 - **History:** 2026-12-17 Reported (owner PDF item 57); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Approved for implementation (CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)); 2026-12-23 Automated validation complete (CP21 item 57: REPLACE - KEEP SETTINGS; pw/programme 8b41d47 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN)
+
+### PF-058
+
+- **Reproduction:** unknown (awaiting the C-list)
+- **Expected:** unknown
+- **Actual:** unknown
+- **Notes:** Reading pending the C-list: the SAMPLE page's input MONITOR with its own level, independent of the master.
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing (36 / 38 passed); correction requirements C01-C11 - the C number and the owner's own words still to be recorded (the list hadn't reached engineering on 23 Dec 17:01))
 
 ## GUI and usability (PG)
 

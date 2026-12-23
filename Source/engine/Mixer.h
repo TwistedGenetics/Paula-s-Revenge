@@ -11,6 +11,7 @@
 #include "Utility.h"
 #include "Modulation.h"
 #include "MixRouting.h"
+#include "GainGlide.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -90,6 +91,8 @@ public:
     Effect* effectAt (int slot) const { return slot >= 0 && slot < kTotalSlots ? fx[slot].get() : nullptr; }
     double sampleRate() const { return sr; }
     void reset();
+    void snapGlides();   // (PW.4: the hand-set levels start at rest on their values - a new song, a reset)
+    void restGlides (const MixerSettings& m);   // (PW.4: while the mixer is flat (not run), its levels rest on the settings - the first move glides)
     // (PR-AUD-001 rank 2) the same, except the effects in `replaced`'s slots: they are about to be swapped out by apply() for
     // freshly prepared ones, so clearing their buffers (delay / reverb memory: milliseconds, inside the audio lock) is wasted
     void resetExcept (const std::vector<Pending>& replaced);
@@ -241,6 +244,13 @@ private:
     float stripAuto[kMixTracks][kModStripParams];      // automated VOLUME / SENDS (< 0 = not)
     float groupAuto[kGroups][kModGroupStripParams];    // (CP16 review s7) a group's automated VOLUME / SENDS / BALANCE (< 0 = not)
     float groupMulNow[kGroups][kModGroupStripParams];  // its modulated VOLUME / SENDS multipliers and BALANCE offset the last block ended on
+    // (PW.4 owner testing: volume zipper noise) the levels set by hand glide (GainGlide.h): each track's fader and sends, each group's fader,
+    // MUTE and sends, each return's fader and MUTE, the master's fader. Automated values are held, not glided. glideLen: kGainGlideMs here
+    GainGlide trkGl[kMixTracks], trkSendGl[kMixTracks][kReturns];
+    GainGlide grpGl[kGroups], grpMuteGl[kGroups], grpSendGl[kGroups][kReturns];
+    GainGlide retGl[kReturns], retMuteGl[kReturns], masterGl;
+    int glideLen = 720;
+    float glG[kMaxBlock] {}, glM[kMaxBlock] {}, glS[kReturns][kMaxBlock] {};   // a moving glide's gains for this block
     float duckEnv = 0.0f;                     // the SIDECHAIN DUCK's envelope of its triggers
     std::vector<float> duckGain;              // its gain for each sample of the block
     // (CP17 review s5) the duck's gains kept for the longest track alignment, read back at the duck point's own time when LINED UP; a
