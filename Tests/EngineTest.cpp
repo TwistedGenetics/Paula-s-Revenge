@@ -14354,6 +14354,32 @@ static void testModBanks()
                      lastP3 / 1000.0, setsP5, restores);
         CHECK (std::abs (lastP3 - 650) <= 1 && setsP5 == 0 && restores == 1);
     }
+    // 6. PURGE UNUSED INSTRUMENTS: the banks' routes and triggers follow their instruments' new numbers; a route keeps an instrument used
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        for (auto& in : s->instruments) in = Instrument {};
+        for (auto& blk : s->blocks) for (auto& row : blk.rows) for (auto& c : row) c = Cell {};
+        auto named = [&] (int i, const char* n) { s->instruments[(size_t) i].name = n; s->instruments[(size_t) i].data.assign (64, 1000); };
+        named (2, "UNUSED"); named (4, "PLAYED"); named (6, "ONLY BY THE MIXER BANK");
+        s->blocks[0].at (0, 0) = Cell { 25, 5, 0, 0 };   // (instrument 05 plays; 03 is named by nothing)
+        s->instruments[4].bank.p = std::make_unique<ModBank> (makeModBank());
+        to (s->instruments[4].bank.p->src[0], 0, kModInstStripBase + 4, 0, 0.3f);   // (its own VOL)
+        s->mixer.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& mb = s->mixer.bank.p->src[kBankLfos];   // (ENV 1)
+        to (mb, 0, kModInstStripBase + 6, 1, 0.5f);   // (instrument 07's OUT)
+        mb.x.notesInstr = 4;                           // (triggered by instrument 05's notes)
+        const auto plan = planInstrumentPurge (*s);
+        const bool ok7Used = plan.newIndex[6] >= 0 && plan.newIndex[2] == -1;
+        const bool applied = applyInstrumentPurge (*s, plan);
+        const int n5 = plan.newIndex[4], n7 = plan.newIndex[6];
+        const auto* ib = s->instruments[(size_t) n5].bank.get();
+        const bool ok = ok7Used && applied && n5 == 0 && n7 == 1 && ib != nullptr && ib->src[0].route[0].target == kModInstStripBase + n5
+                     && s->mixer.bank.p->src[kBankLfos].route[0].target == kModInstStripBase + n7 && s->mixer.bank.p->src[kBankLfos].x.notesInstr == n5
+                     && checkInstrumentReferences (*s).empty();
+        CHECK (ok);
+        std::printf ("  6. purge: 05 -> %02d with its bank's route on its own VOL, 07 (named only by the mixer bank) kept -> %02d, 03 purged; "
+                     "the mixer bank's ENV follows 05's notes as %02d; references clean %s\n", n5 + 1, n7 + 1, s->mixer.bank.p->src[kBankLfos].x.notesInstr + 1, ok ? "" : "FAILED");
+    }
 }
 
 static void testModLinks()

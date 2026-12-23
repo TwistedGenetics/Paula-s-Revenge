@@ -390,6 +390,7 @@ namespace
         if (target >= kInstMacroBase && target < kInstMacroBase + kMixInstruments * kInstMacros) return (target - kInstMacroBase) / kInstMacros;
         if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMaxInstruments) return target - kAutoInstrumentBase;
         if (isInstrumentSlot (target)) return instrumentOfSlot (target);   // (stage 6: its 4th insert too)
+        if (isInstStripTarget (target)) return target - kModInstStripBase;   // (Modulation V4, M-11: its VOL / OUT / PAN)
         return -1;
     }
     int movedTarget (int target, const std::vector<int>& to)
@@ -397,6 +398,7 @@ namespace
         const int i = targetInstrument (target);
         if (i < 0 || to[(size_t) i] < 0) return target;
         const int n = to[(size_t) i];
+        if (isInstStripTarget (target)) return kModInstStripBase + n;
         if (target >= kInstMacroBase) return kInstMacroBase + n * kInstMacros + (target - kInstMacroBase) % kInstMacros;
         if (target >= kAutoInstrumentBase) return kAutoInstrumentBase + n;
         return instrumentSlot (n, insertOfSlot (target));
@@ -416,6 +418,10 @@ namespace
         for (auto& m : song.mixer.mods.mod) for (auto& r : m.route) fn (r.target, -1);
         for (int i = 0; i < kMixInstruments; ++i) for (auto& m : song.mixer.instMacro[i]) for (auto& r : m.route) fn (r.target, i);
         for (int i = 0; i < kMaxInstruments; ++i) for (auto& k : song.instruments[(size_t) i].knobs) fn (k.target, i);
+        // (Modulation V4) the banks' routes: the mixer's (about anything), each instrument's (about itself). A link inside a bank
+        // (kModModBase + source) names a source of that bank, not an instrument
+        if (auto* b = song.mixer.bank.get()) for (auto& m : b->src) for (auto& r : m.route) fn (r.target, -1);
+        for (int i = 0; i < kMaxInstruments; ++i) if (auto* b = song.instruments[(size_t) i].bank.get()) for (auto& m : b->src) for (auto& r : m.route) fn (r.target, i);
     }
 }
 
@@ -498,6 +504,9 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
     // (item 32) the modulators an instrument's notes trigger (AUTO): its new number; an instrument gone - back to NOTES FROM
     for (auto& md : song.mixer.mods.mod)
         if (md.x.notesInstr >= 0) md.x.notesInstr = md.x.notesInstr < kMaxInstruments ? to[(size_t) md.x.notesInstr] : -1;
+    if (auto* b = song.mixer.bank.get())   // (Modulation V4: the mixer bank's ENVs triggered by an instrument, the same)
+        for (auto& md : b->src)
+            if (md.x.notesInstr >= 0) md.x.notesInstr = md.x.notesInstr < kMaxInstruments ? to[(size_t) md.x.notesInstr] : -1;
     // 4: the instruments, their inserts and MACROs, to their new places; the places left are empty
     std::array<Instrument, kMaxInstruments> ins;
     std::vector<std::array<FxSlot, kInstInserts>> fx ((size_t) kMixInstruments);
