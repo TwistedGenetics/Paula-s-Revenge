@@ -149,12 +149,25 @@ bool Player::instrumentIsOn (int i) const
     return instOnOv[i] >= 0 ? instOnOv[i] == 1 : ! song->instruments[(size_t) i].switchedOff;
 }
 
+bool Player::instrumentSends (int i) const
+{
+    if (! instrumentIsOn (i)) return false;
+    const auto& in = song->instruments[(size_t) i];
+    return ! ((in.isMidiOut() || in.isCvOut()) && soloedOut (i));   // (item 41: external gear can't be silenced after it - it gets no notes)
+}
+
 void Player::setInstrumentOn (int i, int state)
 {
     if (i < 0 || i >= kMaxInstruments) return;
     instOnOv[i] = std::clamp (state, -1, 1);
     if (instrumentIsOn (i)) return;
-    // switched off: its notes stop now (samples fade out over 5 ms, so there's no click)
+    stopInstrumentNotes (i);   // switched off: its notes stop now
+}
+
+void Player::stopInstrumentNotes (int i)
+{
+    if (i < 0 || i >= kMaxInstruments) return;
+    // (samples fade out over 5 ms, so there's no click)
     for (auto& v : voices)
         if (v.active && v.instr == i && v.fadeOut == 0) { v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005)); }
     for (auto& v : voices) if (v.synthNote >= 0 && v.synthInstr == i) synthRelease (v);
@@ -257,7 +270,7 @@ void Player::synthTrigger (Voice& v, const Cell& cell, int ch)
     v.synthLineVol = cell.cmd == 0xC || cell.cmd2 == 0xC ? 1 : 0;
     v.active = false;   // (no sample to play)
     auto* s = rack.at (v.instr);
-    if (s == nullptr || (ch < kMaxTracks && mute[ch].load (std::memory_order_relaxed)) || ! instrumentIsOn (v.instr)) return;
+    if (s == nullptr || (ch < kMaxTracks && mute[ch].load (std::memory_order_relaxed)) || ! instrumentSends (v.instr)) return;
     if (v.lastBend != 8192) { s->pitchBend (8192, chunkPos); v.lastBend = 8192; }
     v.synthNote = midiNoteFor (v.note);
     v.synthInstr = v.instr;
@@ -697,7 +710,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     }
     mixerEngine.mods.noteOn (-1, note, velocity127 / 127.0f);   // (MODULATION on ANY TRACK hears what you play)
     const auto& in = song->instruments[(size_t) instrIndex];
-    if (! instrumentIsOn (instrIndex)) return;   // switched off
+    if (! instrumentSends (instrIndex)) return;   // switched off (item 41: or external and soloed out)
     if (in.isPlugin())
     {
         // a plug-in instrument plays the note itself
@@ -2937,10 +2950,24 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     if (tapIns >= 0) { std::fill (tapL, tapL + numSamples, 0.0f); std::fill (tapR, tapR + numSamples, 0.0f); }
     // instruments with their own inserts (or a UTILITY): gathered on their own first
     bool anyChain = false;
+    outRampInv = 1.0f / (float) std::max (1, numSamples);
+    const uint64_t soloNow = instSolo.load (std::memory_order_relaxed);
+    auto outOf = [] (uint64_t m, int ins) { return m != 0 && ((m >> ins) & 1) == 0; };   // (item 41: soloed out by mask m)
+    if (soloNow != soloSeen)
+    {
+        // (item 41) an external instrument (MIDI / CV OUT) just soloed out: its sounding notes end - nothing comes back to silence after it
+        const int was = chunkPos; chunkPos = 0;
+        for (int ins = 0; ins < kMaxInstruments; ++ins)
+            if (const auto& ein = song->instruments[(size_t) ins]; (ein.isMidiOut() || ein.isCvOut()) && outOf (soloNow, ins) && ! outOf (soloSeen, ins))
+                stopInstrumentNotes (ins);
+        chunkPos = was;
+        soloSeen = soloNow;
+    }
     for (int ins = 0; ins < kMaxInstruments; ++ins)
     {
         const auto& cin = song->instruments[(size_t) ins];
-        const float outTarget = skipInstrumentFx ? 1.0f : cin.outGain();   // (item 29: OUT is after its effects - left out with them)
+        // (item 29: OUT is after its effects - left out with them; item 41: an instrument soloed out goes silent here, after its effects)
+        const float outTarget = (skipInstrumentFx ? 1.0f : cin.outGain()) * (outOf (soloNow, ins) ? 0.0f : 1.0f);
         outGainWas[ins] = outSnap ? outTarget : outGainNow[ins];
         outGainNow[ins] = outTarget;
         instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq());
@@ -3279,7 +3306,15 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (! instrumentIsOn (ins)) continue;   // (still run, so it's ready when switched back on)
             const bool direct = synthDirect[ins];   // (live audition: out of the tracks)
             if (! direct && (t >= nt || mute[t].load (std::memory_order_relaxed))) continue;
-            const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f * (instChain[ins] ? 1.0f : outGainNow[ins]);   // (item 29: OUT)
+            float o = instChain[ins] ? 1.0f : outGainNow[ins];   // (item 29: OUT; item 41: SOLO)
+            if (const float w = outGainWas[ins]; ! instChain[ins] && w != o)
+            {
+                // a change of OUT or SOLO: ramped across the block, here on the synth's own output (no bus of its own)
+                const float step = (o - w) / (float) numSamples;
+                for (int i = 0; i < numSamples; ++i) { const float gi = w + step * (float) (i + 1); synthL[i] *= gi; synthR[i] *= gi; }
+                o = 1.0f;
+            }
+            const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f * o;
             if (g > 0.0f && ((chunkSounding >> ins) & 1) == 0)   // (items 22 + 54: the plug-in's own output, heard; reads only)
                 for (int i = 0; i < numSamples; ++i)
                     if (std::abs (synthL[i]) * g > kActivityFloor || std::abs (synthR[i]) * g > kActivityFloor) { chunkSounding |= (uint64_t) 1 << ins; break; }

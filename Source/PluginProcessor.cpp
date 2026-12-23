@@ -421,12 +421,14 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
         player.synths().apply (synthChanges, oldSynths);
         player.mixer().setPerformanceSkip (nullptr);   // (D16: the effects taken out were the last song's - none of this one's)
         player.songReplaced();   // (NEW-029 study only: nothing unless a study tool switched it on)
+        player.instSolo = 0;     // (item 41: another song's instruments - no SOLO carried over to them)
         // (MF-007) the spectrum displays' taps start again empty: nothing of the last song shows in the new one's displays (they see
         // the count go back and start again)
         player.insTap.clear();
         player.mixer().chTap.clear();
         songLoads.fetch_add (1);
     }
+    applyMuteSolo();   // (item 41: the mixer's own SOLOs back in force, if any)
     // (PR-AUD-018) the undo history is the message thread's alone (the audio never reads it): freeing it - possibly a
     // lot of memory - no longer happens while the audio waits for the lock
     history.clear();

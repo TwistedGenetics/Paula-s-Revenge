@@ -309,6 +309,7 @@ public:
     void showPageKeys (bool load, bool edit, bool params, bool eq, bool fx);   // (Feature Update 5; PW item 3) the key of the page that is up lit
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
     void clearInstrument();            // (the right-click's CLEAR, the Delete key; tests)
+    void soloInstrument (int instrument, bool additive);   // (item 41) SOLO by instrument: the key, MORE's line, tests
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)
     bool loadInstrument (int instrument, const juce::File&);
@@ -334,6 +335,7 @@ private:
     PixButton clearBtn { "CLEAR" }, nameBtn { "NAME" };   // (not on the panel: the right-click's CLEAR and RENAME (Cmd+R); a double-click opens the instrument)
     int shownInstrument = -1;
     PixButton loopBtn { "LOOP", true };
+    PixButton soloBtn { "SOLO", true };   // (Production Workflow item 41, POLAR: beside LOOP; every skin: MORE's SOLO line)
     PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) NAME, CLEAR - the list keeps its height
     NumberBox vol { "VOL", 0, 64, 64 }, fine { "FINE", -8, 7, 0 }, trans { "TRNS", -24, 24, 0 };
     NumberBox loopStart { "LSTRT", 0, 1, 0 }, loopLen { "LLEN", 0, 1, 0 };

@@ -15109,6 +15109,130 @@ static void testInstrumentWorkflow()
                      eOut, eVol, eVoice, (double) silPeak, (double) hDiff, heritageSilent ? "yes" : "NO", ramp ? "yes" : "NO", (double) worstStep, (double) before, copied ? "yes" : "NO",
                      (double) gritResidue, gritResidue > 0 ? 20.0 * std::log10 ((double) gritResidue) : -999.0);
     }
+    // ---- item 41: SOLO by instrument identity. Soloed instruments heard wherever they play, every other one silent after its own EQ and
+    // effects (OUT's place); the same render as the song with the other instruments unheard
+    {
+        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.master = 0.2f; };
+        auto soloed = [&] (uint64_t mask, std::function<void (Player&)> more) { return [mask, more] (Player& p) { if (more) more (p); p.instSolo = mask; }; };
+        auto takeOut = [] (Song& s, int instr) { for (auto& row : s.blocks[0].rows) for (auto& c : row) if (c.instr == instr + 1) c = Cell {}; };
+        auto maxDiff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = a.size() == b.size() ? 0.0f : 1.0f; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        auto peakOf = [] (const std::vector<float>& a, size_t from = 0, size_t to = SIZE_MAX) { float pk = 0; for (size_t i = from; i < a.size() && i < to; ++i) pk = std::max (pk, std::abs (a[i])); return pk; };
+        // 1. a shared track: the hat also on track 1 between the SQUARE's notes; SOLO the SQUARE (on tracks 1 and 2), then the hat. A track
+        // plays one note at a time, so the hat's note still ends the SQUARE's there, soloed or not (the song plays as written): the reference
+        // is the song with the other instrument at VOL 0 - its notes kept, unheard
+        auto shared = [&] { auto s = instWorkflowSong(); s->blocks[0].at (9, 0) = Cell { 37, 2, 0, 0 }; s->blocks[0].at (14, 0) = Cell { 37, 2, 0, 0 }; return s; };
+        std::vector<float> sq, sqRef, hat, hatRef, both, heritage, heritageRef;
+        auto a1 = shared(); renderInstHash (*a1, 120, soloed (1u, linear), &sq);
+        auto a2 = shared(); a2->instruments[1].volume = 0; renderInstHash (*a2, 120, linear, &sqRef);
+        auto a3 = shared(); renderInstHash (*a3, 120, soloed (2u, linear), &hat);
+        auto a4 = shared(); a4->instruments[0].volume = 0; renderInstHash (*a4, 120, linear, &hatRef);
+        auto a5 = shared(); renderInstHash (*a5, 120, soloed (3u, linear), &both);
+        std::vector<float> all; auto a6 = shared(); renderInstHash (*a6, 120, linear, &all);
+        // (through the heritage output too - A500, 8-bit, 8CH GRIT: a soloed-out instrument without a bus of its own goes silent in its voices)
+        auto a7 = shared(); renderInstHash (*a7, 120, soloed (1u, nullptr), &heritage);
+        auto a8 = shared(); a8->instruments[1].volume = 0; renderInstHash (*a8, 120, nullptr, &heritageRef);
+        const float dSq = maxDiff (sq, sqRef), dHat = maxDiff (hat, hatRef), dBoth = maxDiff (both, all), dHer = maxDiff (heritage, heritageRef);
+        // planted: the hat's own sound is in the full render (so the check can fail); and taking its notes out instead would let the SQUARE
+        // ring on track 1 - a different song (measured, to show why VOL 0 is the reference)
+        const float hatInMix = maxDiff (all, sqRef);
+        std::vector<float> notesOut; auto a9 = shared(); takeOut (*a9, 1); renderInstHash (*a9, 120, linear, &notesOut);
+        const float notesOutDiff = maxDiff (sq, notesOut);
+        // 2. groups, sends, returns and effects: the SQUARE's tracks into GROUP 1 with a DRIVE, a send to return A's DELAY; the hat's track
+        // sends to return A too; the SQUARE on its own bus (EQ + DRIVE). SOLO the hat: the return hears the hat's send alone
+        auto routed = [&]
+        {
+            auto s = instGainSong();
+            mixroute::setTrackDest (s->mixer, 0, 1); mixroute::setTrackDest (s->mixer, 1, 1);
+            initFxSlot (s->mixer.group[0].inserts[0], FxType::Drive);
+            s->mixer.group[0].send[0] = 0.5f; s->mixer.ch[2].send[0] = 0.6f;
+            initFxSlot (s->mixer.ret[0].inserts[0], FxType::Delay);
+            fxid::ensure (*s);
+            return s;
+        };
+        auto forced = [&] (std::function<void (Player&)> more) { return [more] (Player& p) { p.forceMixPath = true; if (more) more (p); }; };
+        std::vector<float> rHat, rHatRef, rSq, rSqRef, rAll, rNoHat;
+        auto b1 = routed(); renderInstHash (*b1, 160, forced (soloed (2u, linear)), &rHat);
+        auto b2 = routed(); takeOut (*b2, 0); renderInstHash (*b2, 160, forced (linear), &rHatRef);
+        auto b3 = routed(); renderInstHash (*b3, 160, forced (soloed (1u, linear)), &rSq);
+        auto b4 = routed(); takeOut (*b4, 1); renderInstHash (*b4, 160, forced (linear), &rSqRef);
+        auto b5 = routed(); renderInstHash (*b5, 160, forced (linear), &rAll);
+        const float dRHat = maxDiff (rHat, rHatRef), dRSq = maxDiff (rSq, rSqRef), rHatPlanted = maxDiff (rAll, rHatRef);
+        // 3. a SOLO while playing: the soloed-out instrument's sound (here everything: the hat has no notes) ramps out across one block -
+        // after its effects, so its DRIVE and EQ don't ring on - then nothing; the SOLO taken off: the sound back, its notes never stopped
+        auto rampTest = [&] (bool bus, float& rampErr, float& after, float& back)
+        {
+            auto s = bus ? instGainSong() : instWorkflowSong(); takeOut (*s, 1);
+            std::vector<float> ref, got;
+            renderInstHash (*s, 60, linear, &ref);
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get()); linear (*p); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 60; ++i)
+            {
+                if (i == 20) p->instSolo = 2u;    // (the hat alone - silent)
+                if (i == 40) p->instSolo = 0u;
+                p->render (L.data(), R.data(), 480);
+                for (int k = 0; k < 480; ++k) { got.push_back (L[(size_t) k]); got.push_back (R[(size_t) k]); }
+            }
+            rampErr = 0;
+            const float pk = peakOf (ref, 20 * 960, 21 * 960);
+            for (int k = 0; k < 480; ++k)
+                for (int c = 0; c < 2; ++c)
+                {
+                    const size_t at = (size_t) (20 * 960 + k * 2 + c);
+                    rampErr = std::max (rampErr, std::abs (got[at] - ref[at] * (1.0f - (float) (k + 1) / 480.0f)) / std::max (pk, 1e-9f));
+                }
+            // (the voices' band-limited steps (Paula's staircase) spread the ramp's last step over a few dozen samples: silent from the next
+            // block on, and back as the render that never soloed - its notes went on unheard - from the block after the one that ramps up)
+            after = peakOf (got, 22 * 960, 40 * 960);
+            std::vector<float> tailRef (ref.begin() + 42 * 960, ref.end()), tailGot (got.begin() + 42 * 960, got.end());
+            back = maxDiff (tailRef, tailGot) + (peakOf (ref, 21 * 960, 40 * 960) > 1e-3f ? 0.0f : 1.0f);   // (planted: there was sound to silence)
+        };
+        float rampBus, afterBus, backBus, rampVoice, afterVoice, backVoice;
+        rampTest (true, rampBus, afterBus, backBus);
+        rampTest (false, rampVoice, afterVoice, backVoice);
+        // 4. the keys: the hat soloed, the SQUARE played on the keys - silent; the hat on the keys - heard
+        std::vector<float> keysOut, keysIn;
+        auto c1 = instWorkflowSong(); renderInstHash (*c1, 30, [&] (Player& p) { p.instSolo = 2u; p.jamNoteOn (37, 0, 127); }, &keysOut, false);
+        auto c2 = instWorkflowSong(); renderInstHash (*c2, 30, [&] (Player& p) { p.instSolo = 2u; p.jamNoteOn (37, 1, 127); }, &keysIn, false);
+        // 5. an external instrument (MIDI OUT): soloed out it gets no notes; soloed out while its note sounds - the note-off at once
+        auto midi = [&] (std::function<void (Player&, int)> each, int& ons, int& offs, int& offAt)
+        {
+            auto s = instWorkflowSong();
+            s->instruments[0] = Instrument {}; s->instruments[0].plugin = true; s->instruments[0].midiOut = true; s->instruments[0].pluginKey = "fake"; s->instruments[0].pluginName = "MIDI";
+            std::vector<Ev> log; long long clock = 0;
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (s.get());
+            p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
+            p->synths().syncNow (*s, 48000);
+            p->mixer().syncEffectsNow (s->mixer);
+            p->playBlock (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 40; ++i) { each (*p, i); p->render (L.data(), R.data(), 480); clock += 480; }
+            ons = offs = 0; offAt = -1;
+            for (const auto& e : log) { if (e.type == 'n') ++ons; if (e.type == 'f' || e.type == 'a') { ++offs; if (offAt < 0 && e.when >= 2 * 480) offAt = (int) (e.when / 480); } }
+            p->synths().factory = nullptr;
+        };
+        int onsSolo, offsSolo, atSolo, onsFree, offsFree, atFree, onsMid, offsMid, atMid;
+        midi ([] (Player& p, int) { p.instSolo = 2u; }, onsSolo, offsSolo, atSolo);
+        midi ([] (Player&, int) {}, onsFree, offsFree, atFree);
+        midi ([] (Player& p, int i) { if (i == 2) p.instSolo = 2u; }, onsMid, offsMid, atMid);   // (block 2: the first note sounding)
+        const bool midiOk = onsSolo == 0 && onsFree > 0 && onsMid == 1 && atMid == 2;
+        CHECK (dSq == 0.0f && dHat == 0.0f && dBoth == 0.0f && dHer == 0.0f && hatInMix > 1e-3f);
+        CHECK (dRHat < 1e-6f && dRSq < 1e-6f && rHatPlanted > 1e-3f);
+        // (bus: exact; voices: the ramp through the band-limited steps within 2% of the peak, silence and the return within float rounding)
+        CHECK (rampBus < 1e-4f && afterBus == 0.0f && backBus == 0.0f && rampVoice < 2e-2f && afterVoice < 1e-6f && backVoice < 1e-6f);
+        CHECK (peakOf (keysOut) == 0.0f && peakOf (keysIn) > 1e-3f);
+        CHECK (midiOk);
+        std::printf ("  item 41: SOLO = the song with the other instruments at VOL 0 (their notes kept, unheard) - SQUARE %.1e, hat (shares track 1) %.1e, both soloed = no solo %.1e, "
+                     "heritage output %.1e (planted: the hat's own sound %.3f; its notes taken out instead - the SQUARE rings on track 1: %.3f)\n"
+                     "  item 41: through GROUP 1 (DRIVE), its send and return A's DELAY, the SQUARE's own EQ + DRIVE: hat alone %.1e, SQUARE alone %.1e (planted %.3f)\n"
+                     "  item 41: while playing - out across one block (bus %.1e, voices %.1e of the peak), then silent (%.1e / %.1e), back unchanged (%.1e / %.1e); "
+                     "keys: a soloed-out instrument %.1e, the soloed one %.3f\n"
+                     "  item 41: MIDI OUT soloed out: %d note-ons (free: %d); soloed out while sounding: %d on, its note-off in block %d %s\n",
+                     (double) dSq, (double) dHat, (double) dBoth, (double) dHer, (double) hatInMix, (double) notesOutDiff, (double) dRHat, (double) dRSq, (double) rHatPlanted,
+                     (double) rampBus, (double) rampVoice, (double) afterBus, (double) afterVoice, (double) backBus, (double) backVoice,
+                     (double) peakOf (keysOut), (double) peakOf (keysIn), onsSolo, onsFree, onsMid, atMid, midiOk ? "yes" : "NO");
+        (void) offsSolo; (void) atSolo; (void) offsFree; (void) atFree; (void) offsMid;
+    }
 }
 
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it

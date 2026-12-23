@@ -228,9 +228,20 @@ public:
     double rateFactor (const Instrument&) const;   // how fast a sample plays at C-3 (its rate, cents, BEAT SYNC)
     // an instrument switched on/off: by its ON button, or by an automation knob while playing
     bool instrumentIsOn (int instrument) const;
+    bool instrumentSends (int instrument) const;   // (its notes go out: on, and - item 41 - not an external instrument soloed out)
     void setInstrumentOn (int instrument, int state);   // (audio lock) 0 = off, 1 = on, -1 = back to its ON button
     void resetSwitches();   // automated on/off of effects and instruments back to their buttons
     int  instrumentOnOverride (int instrument) const { return instrument >= 0 && instrument < kMaxInstruments ? instOnOv[instrument] : -1; }
+    // (Production Workflow item 41) SOLO by instrument: bit i = instrument i + 1 soloed (the message thread sets it). While any bit is set,
+    // every other instrument is silent wherever it plays - on any track, from the keys - after its own EQ and effects (OUT's place,
+    // ramped over one block: no click), so a soloed instrument keeps its tracks' strips, groups, sends and returns. An external
+    // instrument (MIDI / CV OUT) soloed out plays no notes and its sounding ones get their note-offs. A working aid: not in the song
+    std::atomic<uint64_t> instSolo { 0 };
+    bool soloedOut (int instrument) const
+    {
+        const uint64_t m = instSolo.load (std::memory_order_relaxed);
+        return m != 0 && (instrument < 0 || instrument >= kMaxInstruments || ((m >> instrument) & 1) == 0);
+    }
     bool forceMixPath = false;    // tests (and stem renders): use the mixer path even when flat
     CvBus cv;                     // CV out: the app points this at the interface's outputs for each render (all null: no CV)
 
@@ -534,7 +545,15 @@ private:
     void synthRelease (Voice& v);
     void monoTakeOver (int instr, const Voice* keep);   // (Production Workflow item 28) MONO: the instrument's other notes end
     // (item 29) OUT in a voice's gain: only for an instrument without a bus of its own (with one it is applied on the bus, after its effects)
-    float voiceOut (int instr) const { return instr >= 0 && instr < kMaxInstruments && ! instChain[instr] ? outGainNow[instr] : 1.0f; }
+    // (item 29 / 41) a voice's OUT (and SOLO) gain when its instrument has no bus of its own: ramped across the block from the last block's
+    // value, by the sample being made (chunkPos) - exactly the old 1 when nothing changes
+    float voiceOut (int instr) const
+    {
+        if (instr < 0 || instr >= kMaxInstruments || instChain[instr]) return 1.0f;
+        const float w = outGainWas[instr], n = outGainNow[instr];
+        return w == n ? n : w + (n - w) * (float) (chunkPos + 1) * outRampInv;
+    }
+    void stopInstrumentNotes (int instrument);   // (its sounding notes end: samples fade over 5 ms, synths and external gear get note-offs)
     void synthRetrigger (Voice& v, int velocityChange);
     void synthBend (Voice& v);
     void synthAllOff();
@@ -581,6 +600,8 @@ private:
     // without one it is part of its voices' gain, as VOL is). 1 while its effects are left out of a render (a raw bounce)
     float outGainNow[kMaxInstruments], outGainWas[kMaxInstruments];
     bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
+    float outRampInv = 1.0f;     // (1 / the block's length: OUT and SOLO ramps)
+    uint64_t soloSeen = 0;       // (audio thread: the SOLO mask the last block used - an external instrument soloed out stops its notes)
     StereoUtility util[kMaxInstruments];   // each instrument's UTILITY (width, mono below)
     ChannelEqProcessor instEq[kMaxInstruments];   // each instrument's own EQ
     // a plug-in instrument's filter and envelopes on its output: per sample, its gate (bit 0) and a new

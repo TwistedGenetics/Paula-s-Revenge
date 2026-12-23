@@ -159,11 +159,27 @@ public:
     prv::MuteSolo muteSolo;
     void applyMuteSolo()
     {
+        // (item 41) while an instrument is soloed, that SOLO is the one in force: the mixer's track and group SOLOs wait (kept, and back
+        // when the instrument SOLO goes); a track's own MUTE still wins, as for every SOLO (MuteSolo rule 3), and a group's MUTE (rule 4)
+        const bool byInstrument = player.instSolo.load() != 0;
         for (int t = 0; t < prv::kMaxTracks; ++t)
         {
-            const bool s = t < song.numTracks ? muteSolo.silent (song.mixer, t) : false;
+            const bool s = t < song.numTracks ? (byInstrument ? muteSolo.trackMute[t] : muteSolo.silent (song.mixer, t)) : false;
             if (player.mute[t].load() != s) player.mute[t] = s;
         }
+    }
+    // (Production Workflow item 41) SOLO by instrument, as the mixer's SOLO keys (MuteSolo rule 7): a click is exclusive (that instrument
+    // alone; again: no SOLO), CMD / CTRL adds or removes it. Not an edit (no undo step, not saved): a working aid, as the mixer's SOLO
+    void toggleInstrumentSolo (int instrument, bool additive)
+    {
+        if (instrument < 0 || instrument >= prv::kMaxInstruments) return;
+        const uint64_t bit = (uint64_t) 1 << instrument, m = player.instSolo.load();
+        player.instSolo = additive ? (m ^ bit) : (m == bit ? 0 : bit);
+        applyMuteSolo();
+    }
+    bool instrumentSoloed (int instrument) const
+    {
+        return instrument >= 0 && instrument < prv::kMaxInstruments && ((player.instSolo.load() >> instrument) & 1) != 0;
     }
     // Replace the whole song (loading). Stops playback.
     juce::StringArray refreshStretches();       // STRETCH: refit stretched instruments to the tempo (message thread)

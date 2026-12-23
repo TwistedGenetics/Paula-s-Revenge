@@ -5526,7 +5526,6 @@ struct Ui2Test
     static void instrumentWorkflow (const juce::File& out)
     {
         line ("CP21. Instrument workflow: item 28 MONO / POLY, item 29 OUT, item 41 SOLO, item 57 REPLACE - KEEP SETTINGS, item 32 note-triggered envelopes");
-        juce::ignoreUnused (out);
         // ---- item 28: POLY / MONO on PARAMS (POLAR: the VOL ENVELOPE header's right) - one undo step, the instrument's own
         for (int skin : { 22, 21 })
             for (auto& d : kMacSizes)
@@ -5544,6 +5543,7 @@ struct Ui2Test
                 const bool starts = pp.monoBtn.getButtonText() == "POLY" && ! pp.monoBtn.getToggleState() && ! r.proc->song.instruments[0].mono;
                 const int u = r.proc->history.undoCount();
                 pp.monoBtn.triggerClick(); settle();
+                if (skin == 22 && d[0] == 1440) { ed.refreshAll(); pump (2); snapTo (ed, out, "cp21_item28_mono_params_1440.png"); }
                 const bool on = r.proc->song.instruments[0].mono && ! r.proc->song.instruments[1].mono && pp.monoBtn.getButtonText() == "MONO" && pp.monoBtn.getToggleState()
                                 && r.proc->history.undoCount() == u + 1 && ed.statusText.contains ("MONO: ONE NOTE AT A TIME");
                 r.proc->history.undo(); ed.refreshAll(); pump (2);
@@ -5561,6 +5561,7 @@ struct Ui2Test
                 const bool outStarts = r.proc->song.instruments[0].outDb == 0.0f && ut.out.format (ut.out.value) == "0.0 DB";
                 const int u2 = r.proc->history.undoCount();
                 ut.setOut (-6.04f); pump (2);
+                if (skin == 22 && d[0] == 1440) snapTo (ed, out, "cp21_item29_out_params_1440.png");
                 const bool outSet = r.proc->song.instruments[0].outDb == -6.0f && r.proc->history.undoCount() == u2 + 1 && ed.statusText.contains ("OUT -6.0 DB")
                                     && ed.statusText.contains ("AFTER ITS EQ AND EFFECTS") && ut.out.format (ut.out.value) == "-6.0 DB" && r.proc->song.instruments[0].volume == 40;
                 ut.setOut (prv::Instrument::kOutMinDb - 5.0f); pump (2);
@@ -5570,6 +5571,55 @@ struct Ui2Test
                 check (outPlaced && outStarts && outSet && outInf && outUndone, sz + "item 29: OUT " + (skin == 22 ? "in the VOLUME module beside VOL" : "in the UTILITY row after VOL")
                        + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO")
                        + "; -6.0 DB: one undo step, said, VOL untouched " + (outSet ? "yes" : "NO") + "; the bottom -INF " + (outInf ? "yes" : "NO") + "; undone " + (outUndone ? "yes" : "NO"));
+                // ---- item 41: SOLO by instrument - POLAR: its key beside LOOP; every skin: MORE's SOLO line. Not an edit (no undo step)
+                auto& ip = ed.instruments;
+                auto& pr = *r.proc;
+                ed.setView (PaulaProcessor::EditorState::View::Pattern); ed.resized(); pump (3);
+                const auto sb = ip.soloBtn.getBounds(), lb = ip.loopBtn.getBounds(), mb2 = ip.moreBtn.getBounds();
+                bool keyOk = true;
+                if (skin == 22)
+                {
+                    bool clear = true;
+                    for (auto* c : ip.getChildren()) if (c != &ip.soloBtn && c->isVisible() && c->getBounds().intersects (sb)) clear = false;
+                    keyOk = ip.soloBtn.isVisible() && ip.getLocalBounds().contains (sb) && sb.getX() >= lb.getRight() && sb.getRight() <= mb2.getX()
+                            && sb.getY() == lb.getY() && sb.getWidth() == lb.getWidth() && clear && ip.soloBtn.getButtonText() == "SOLO";
+                }
+                else keyOk = ! ip.soloBtn.isVisible();
+                juce::StringArray more; for (auto& [n, f] : ip.moreItems()) more.add (n);
+                const bool inMore = more.contains ("SOLO (THIS INSTRUMENT ALONE)");
+                // the mixer's own choices: track 3 SOLO, track 2 MUTE - track 1 silent, track 2 muted
+                pr.muteSolo.trackSolo[2] = true; pr.muteSolo.trackMute[1] = true; pr.applyMuteSolo();
+                const bool mixerBefore = pr.player.mute[0].load() && pr.player.mute[1].load() && ! pr.player.mute[2].load();
+                const int u3 = pr.history.undoCount();
+                st.instrument = 0; ed.refreshAll(); pump (2);
+                if (skin == 22) ip.soloBtn.triggerClick(); else { for (auto& [n, f] : ip.moreItems()) if (n == "SOLO (THIS INSTRUMENT ALONE)") f(); }
+                settle(); ed.refreshAll(); pump (2);
+                if (skin == 22) snapTo (ed, out, "cp21_item41_solo_" + juce::String (d[0]) + ".png");
+                const bool soloOn = pr.player.instSolo.load() == 1u && pr.history.undoCount() == u3 && ed.statusText.contains ("SOLO 01 - ONLY IT, WHEREVER IT PLAYS")
+                                    && ip.list.getRowText (0).contains ("SOLO") && ! ip.list.getRowText (1).contains ("SOLO") && ip.list.isRowDim (1) && ! ip.list.isRowDim (0)
+                                    && (skin != 22 || ip.soloBtn.getToggleState());
+                // while an instrument is soloed, its SOLO is the one in force: the mixer's track SOLO waits, a track's own MUTE still wins
+                const bool mixerDuring = ! pr.player.mute[0].load() && pr.player.mute[1].load() && ! pr.player.mute[2].load() && pr.muteSolo.trackSolo[2];
+                // CMD / CTRL adds another; a plain click on the soloed one alone takes SOLO off; the mixer's SOLO back as it was
+                pr.toggleInstrumentSolo (1, true);
+                const bool added = pr.player.instSolo.load() == 3u;
+                pr.toggleInstrumentSolo (1, true); ed.refreshAll(); pump (1);
+                if (skin == 22) ip.soloBtn.triggerClick(); else ip.soloInstrument (0, false);
+                settle(); ed.refreshAll(); pump (2);
+                const bool soloOff = pr.player.instSolo.load() == 0u && ed.statusText.contains ("SOLO OFF") && ! ip.list.isRowDim (1) && ! ip.list.getRowText (0).contains ("SOLO")
+                                     && (skin != 22 || ! ip.soloBtn.getToggleState());
+                const bool mixerAfter = pr.player.mute[0].load() && pr.player.mute[1].load() && ! pr.player.mute[2].load();
+                // another song loaded: no SOLO carried over to its instruments
+                pr.toggleInstrumentSolo (3, false);
+                auto other = std::make_unique<prv::Song>();
+                pr.replaceSong (std::move (*other)); ed.refreshAll(); pump (3);
+                const bool cleared = pr.player.instSolo.load() == 0u;
+                pr.muteSolo.trackSolo[2] = false; pr.muteSolo.trackMute[1] = false; pr.applyMuteSolo();
+                check (keyOk && inMore && mixerBefore && soloOn && mixerDuring && added && soloOff && mixerAfter && cleared,
+                       sz + "item 41: SOLO " + (skin == 22 ? "beside LOOP (same size, before MORE, nothing over it)" : "in MORE (no key)") + " " + (keyOk ? "yes" : "NO (" + sb.toString() + ")")
+                       + ", MORE's line " + (inMore ? "yes" : "NO") + "; on: instrument 01 alone, said, its row marked, the others dimmed, no undo step " + (soloOn ? "yes" : "NO")
+                       + "; the mixer's track SOLO waits, a track MUTE still wins " + (mixerBefore && mixerDuring ? "yes" : "NO") + "; CMD adds " + (added ? "yes" : "NO")
+                       + "; off again, the mixer's SOLO back " + (soloOff && mixerAfter ? "yes" : "NO") + "; another song loaded - none carried over " + (cleared ? "yes" : "NO"));
             }
     }
 

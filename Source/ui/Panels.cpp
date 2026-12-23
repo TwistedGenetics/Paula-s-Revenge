@@ -1706,14 +1706,15 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
             const float y0 = Theme::snap (mid - hi / 32768.0f * half), y1 = Theme::snap (mid - lo / 32768.0f * half);
             bars.addWithoutMerging ({ area.getX() + c * dot, y0, dot, std::max (dot, y1 - y0) });
         }
-        g.setColour ((proc.player.instrumentIsOn (r) ? sk.text : sk.dim).withAlpha (0.75f));
+        g.setColour ((proc.player.instrumentIsOn (r) && ! proc.player.soloedOut (r) ? sk.text : sk.dim).withAlpha (0.75f));
         g.fillRectList (bars);
     };
     list.getRowText = [this] (int r)
     {
         const auto& in = proc.song.instruments[(size_t) r];
         const juce::String hex = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2)
-                               + (proc.player.instrumentIsOn (r) || (! in.hasData() && ! in.isPlugin()) ? " " : " OFF ");   // switched off
+                               + (proc.player.instrumentIsOn (r) || (! in.hasData() && ! in.isPlugin()) ? " " : " OFF ")   // switched off
+                               + (proc.instrumentSoloed (r) ? "SOLO " : "");   // (item 41: soloed - every other one is dimmed)
         if (in.isPlugin())   // a plug-in / MIDI-out instrument: a note mark, and "!" when it isn't loaded
             return hex + juce::String::charToString ((juce::juce_wchar) 6) + (proc.pluginLoadedInstrument (r) ? "" : "!")
                  + (in.name.empty() ? juce::String (in.pluginName) : juce::String (in.name));
@@ -1722,7 +1723,7 @@ InstrumentPanel::InstrumentPanel (PaulaProcessor& p, std::function<void()> c, st
     list.isRowDim = [this] (int r)
     {
         const auto& in = proc.song.instruments[(size_t) r];
-        return (! in.hasData() && ! in.isPlugin()) || ! proc.player.instrumentIsOn (r);
+        return (! in.hasData() && ! in.isPlugin()) || ! proc.player.instrumentIsOn (r) || proc.player.soloedOut (r);   // (item 41: soloed out)
     };
     // (items 22 + 54, POLAR proof) the row's status: its tracks, then its lamp (rowStatusW is 0 - no zone - until setActivity turns it on)
     list.paintRowStatus = [this] (juce::Graphics& g, int r, juce::Rectangle<float> z)
@@ -1942,6 +1943,30 @@ void InstrumentPanel::setupRest()
 
     for (auto* comp : std::initializer_list<juce::Component*> { &loadBtn, &editBtn, &fxBtn, &paramsBtn, &loopBtn, &vol, &fine, &trans, &loopStart, &loopLen, &wave })
         addAndMakeVisible (comp);
+    // (Production Workflow item 41) SOLO: this instrument alone, wherever it plays (CMD / CTRL: add or remove it); its key beside LOOP (POLAR)
+    soloBtn.setClickingTogglesState (false);
+    soloBtn.onClick = [this]
+    {
+        const auto m = juce::ModifierKeys::currentModifiers;
+        soloInstrument (proc.editorState.instrument, m.isCommandDown() || m.isCtrlDown());
+    };
+    soloBtn.setTooltip ("SOLO\nClick: this instrument alone, wherever it plays - every track, the keys, its groups, sends and effects "
+                        "(again: no solo). CMD / CTRL-click: add it to (or take it from) the soloed ones.\n"
+                        "Not saved with the song. A track's own MUTE still wins");
+    addChildComponent (soloBtn);
+}
+
+void InstrumentPanel::soloInstrument (int r, bool additive)
+{
+    if (r < 0 || r >= kMaxInstruments) return;
+    proc.toggleInstrumentSolo (r, additive);
+    const uint64_t m = proc.player.instSolo.load();
+    juce::StringArray on;
+    for (int i = 0; i < kMaxInstruments; ++i) if (((m >> i) & 1) != 0) on.add (juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2));
+    status (on.isEmpty() ? juce::String ("SOLO OFF - EVERY INSTRUMENT HEARD")
+                         : "SOLO " + on.joinIntoString (" + ") + " - ONLY " + (on.size() == 1 ? "IT" : "THEM")
+                           + ", WHEREVER " + (on.size() == 1 ? "IT PLAYS" : "THEY PLAY") + " (THE OTHER INSTRUMENTS DIMMED)");
+    changed();
 }
 
 template <typename Fn> void InstrumentPanel::editInstrument (const juce::String& what, Fn&& fn)
@@ -1993,6 +2018,7 @@ void InstrumentPanel::refresh()
     fine.setValue (in.finetune);
     trans.setValue (in.transpose);
     loopBtn.setToggleState (in.isLooped(), juce::dontSendNotification);
+    if (soloBtn.getToggleState() != proc.instrumentSoloed (st.instrument)) soloBtn.setToggleState (proc.instrumentSoloed (st.instrument), juce::dontSendNotification);
     const int len = std::max (4, (int) in.data.size());
     loopStart.setRange (0, len);
     loopLen.setRange (0, len);
@@ -2027,11 +2053,12 @@ void InstrumentPanel::resized()
         loopStart.setVisible (false); loopLen.setVisible (false);
         // (Test Build 4, PG-022) POLAR: EQ and FX in EQ/FX's place - LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE; MUTATOR keeps EQ/FX
         const bool split = t.polar();
-        fxBtn.setVisible (! split); eqOnlyBtn.setVisible (split); fxOnlyBtn.setVisible (split);
+        fxBtn.setVisible (! split); eqOnlyBtn.setVisible (split); fxOnlyBtn.setVisible (split); soloBtn.setVisible (split);   // (item 41: MORE elsewhere)
         if (split)
         {
-            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 66 }, { &editBtn, 60 }, { &paramsBtn, 82 }, { &eqOnlyBtn, 48 }, { &fxOnlyBtn, 48 }, { &loopBtn, 66 } };
-            const float want = 66 + 60 + 82 + 48 + 48 + 66 + 84 + 6 * 6, sc = std::min (1.0f, r1.getWidth() / S (want));
+            // (item 41) SOLO beside LOOP, as the owner placed it: LOAD | EDIT | PARAMS | EQ | FX | LOOP | SOLO | MORE
+            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 66 }, { &editBtn, 60 }, { &paramsBtn, 82 }, { &eqOnlyBtn, 48 }, { &fxOnlyBtn, 48 }, { &loopBtn, 66 }, { &soloBtn, 66 } };
+            const float want = 66 + 60 + 82 + 48 + 48 + 66 + 66 + 84 + 7 * 6, sc = std::min (1.0f, r1.getWidth() / S (want));
             for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w) * sc).toNearestInt()); r1.removeFromLeft (S (6) * sc); }
         }
         else
@@ -2040,6 +2067,7 @@ void InstrumentPanel::resized()
             for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w)).toNearestInt()); r1.removeFromLeft (S (6)); }
         }
         loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
+        soloBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
         editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
         if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
         modernKey (moreBtn, r1.removeFromLeft (std::min (S (split ? 84 : 96), r1.getWidth())), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
@@ -2058,7 +2086,7 @@ void InstrumentPanel::resized()
         return;
     }
     wave.setVisible (true);
-    eqOnlyBtn.setVisible (false); fxOnlyBtn.setVisible (false); fxBtn.setVisible (true);
+    eqOnlyBtn.setVisible (false); fxOnlyBtn.setVisible (false); fxBtn.setVisible (true); soloBtn.setVisible (false);
     list.modernRowH = -1;
     loopBtn.getProperties().remove ("prvKind");
     editBtn.getProperties().remove ("prvKind");
@@ -2217,6 +2245,8 @@ std::vector<std::pair<juce::String, std::function<void()>>> InstrumentPanel::mor
         { "NAME... (CMD+R)", [safe] { if (safe != nullptr) safe->nameBtn.onClick(); } },
         { "CLEAR", [safe] { if (safe != nullptr) safe->clearBtn.onClick(); } },
         { "PURGE UNUSED INSTRUMENTS...", [safe] { if (safe != nullptr) safe->purgeUnusedInstruments(); } },
+        { proc.instrumentSoloed (cur()) ? juce::String ("SOLO OFF") : juce::String ("SOLO (THIS INSTRUMENT ALONE)"),
+          [safe, cur] { if (safe != nullptr) safe->soloInstrument (cur(), false); } },
         { "OPEN / LOAD: WHAT KIND? (SAMPLE, SYNTH, PLUG-IN, SAVED, MIDI, CV, RECORD)...", [safe] { if (safe != nullptr && safe->openLoadMenu) safe->openLoadMenu(); } },
     };
 }
@@ -2408,6 +2438,8 @@ void InstrumentPanel::showInstrumentMenu (int r)
               ? "LAYER: FOLLOWS TRACK " + juce::String (proc.song.instruments[(size_t) r].layerFrom + 1) + " ON TRACK " + juce::String (proc.song.instruments[(size_t) r].layerTrack + 1) + " (CHANGE / OFF)..."
               : juce::String ("LAYER: PLAY ANOTHER TRACK'S NOTES (A SUB UNDER A BASSLINE)..."), [safe, r] { if (safe != nullptr) safe->showLayerMenu (r); } },
         { "PLAY C-3", [safe, r] { if (safe != nullptr) safe->proc.withLock ([&] { safe->proc.player.jamNoteOn (37, r); }); } },
+        { proc.instrumentSoloed (r) ? juce::String ("SOLO OFF") : juce::String ("SOLO (THIS INSTRUMENT ALONE, WHEREVER IT PLAYS)"),
+          [safe, r] { if (safe != nullptr) safe->soloInstrument (r, false); } },
         { "CHOP TO PHRASE...", [safe, r]
             {
                 if (safe == nullptr) return;
