@@ -31,8 +31,13 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
 - **MOD-V4 B complete on Linux (23 Dec, night, `a880bce`)** - `MOD_V4_B_PACKAGE_REPORT.md`: BankEdit, right-click MAP MODULATION on every
   eligible control, the dock (opt-in until M-5's proof - the default switch and the device tabs' retirement are D's owner decision), MIXER
   MODULATION, the ring, the fader handle, the overview with SONG MODULATORS; ui2_test 1960 / 1960. Outstanding: MiniBar rings, M-10 PREVIEW.
-- **Next action:** MOD-V4 C (hosted plug-ins): modulation and lanes by parameter ID, the exposed-parameter list with search and LEARN,
-  missing plug-in / parameter reported; floating editors only (ATTACH / DETACH / EXPAND removed, bounds remembered). Then D.
+- C part 1 `4845412`: hosted parameters by ID (routes carry the parameter ID; found again on load / change; missing ones kept, moving
+  nothing, said and listed); IBNK / MBNK layout 2.
+- **Exact checkpoint (23 Dec 2026, 23:30 UTC): A, B and C part 1 done.** Still to do in C: the exposed-parameter list (search, LEARN, right-
+  click MAP MODULATION / AUTOMATE by ID) and automation lanes by ID; floating editors only (ATTACH / DETACH / EXPAND removed, bounds
+  remembered) - its ~97 test references in editorReproduction / editorPresentation / expandedEditorView / nativeEditors rewritten to the
+  floating policy (CLAUDE.md's revised rule), the real VST3 test plug-ins and AU checks kept.
+- **Next action:** the exposed-parameter list on the plug-in FX / instrument page; then the floating-only change and its tests. Then D.
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
