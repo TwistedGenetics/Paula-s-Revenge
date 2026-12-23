@@ -1,0 +1,49 @@
+/tmp/ct1.log: 1/34 Test  #1: lab.smoke ........................   Passed    0.00 sec
+/tmp/ct1.log: 2/34 Test  #2: lab.calibrate ....................   Passed    1.28 sec
+/tmp/ct1.log: 3/34 Test  #3: lab.gate .........................   Passed    8.55 sec
+/tmp/ct1.log: 4/34 Test  #4: files.robustness .................   Passed   38.88 sec
+/tmp/ct1.log: 5/34 Test  #5: app.processor ....................   Passed   41.06 sec
+/tmp/ct1.log: 6/34 Test  #6: app.pb002 ........................   Passed    0.10 sec
+/tmp/ct1.log: 7/34 Test  #7: app.pb004 ........................   Passed    0.11 sec
+/tmp/ct1.log: 8/34 Test  #8: app.new022 .......................   Passed    0.03 sec
+/tmp/ct1.log: 9/34 Test  #9: app.new030 .......................   Passed    0.04 sec
+/tmp/ct1.log:10/34 Test #10: app.new030lifetime ...............   Passed    0.43 sec
+/tmp/ct1.log:11/34 Test #11: app.tablepreview .................   Passed    0.08 sec
+/tmp/ct1.log:12/34 Test #12: app.stack512 .....................   Passed    0.01 sec
+/tmp/ct1.log:13/34 Test #13: app.tablepublish .................   Passed    0.58 sec
+/tmp/ct1.log:14/34 Test #14: app.tb6browse ....................   Passed    0.54 sec
+/tmp/ct1.log:15/34 Test #15: app.mf007taps ....................   Passed    0.13 sec
+/tmp/ct1.log:16/34 Test #16: app.mftelemetry ..................   Passed    0.39 sec
+/tmp/ct1.log:17/34 Test #17: profile.new030holds ..............   Passed    0.83 sec
+/tmp/ct1.log:18/34 Test #18: study.pb008sr ....................   Passed    0.89 sec
+/tmp/ct1.log:19/34 Test #19: study.new029 .....................   Passed    0.48 sec
+/tmp/ct1.log:20/34 Test #20: profile.lockholds ................   Passed    2.06 sec
+/tmp/ct1.log:21/34 Test #21: profile.aud018 ...................   Passed   23.39 sec
+/tmp/ct1.log:22/34 Test #22: profile.activetail ...............   Passed   14.00 sec
+/tmp/ct1.log:23/34 Test #23: profile.endguard .................   Passed   12.63 sec
+/tmp/ct1.log:24/34 Test #24: profile.audition .................   Passed   21.23 sec
+/tmp/ct1.log:25/34 Test #25: profile.fxcost ...................   Passed   45.92 sec
+/tmp/ct1.log:26/34 Test #26: profile.new027 ...................   Passed    3.67 sec
+/tmp/ct1.log:27/34 Test #27: profile.matrix ...................   Passed   37.53 sec
+/tmp/ct1.log:28/34 Test #28: profile.modcap16 .................   Passed    0.70 sec
+/tmp/ct1.log:29/34 Test #29: profile.modcap32 .................   Passed    0.96 sec
+/tmp/ct1.log:30/34 Test #30: profile.modcap64 .................   Passed    1.46 sec
+/tmp/ct1.log:31/34 Test #31: instruments.integration ..........   Passed    6.26 sec
+/tmp/ct1.log:32/34 Test #32: beta.journeys ....................   Passed   71.18 sec
+/tmp/ct1.log:33/34 Test #33: drums.rehit ......................   Passed   22.69 sec
+/tmp/ct1.log:34/34 Test #34: heritage.baseline ................   Passed    2.02 sec
+/tmp/ct1.log:100% tests passed, 0 tests failed out of 34
+/tmp/ct1.log:Total Test time (real) = 360.13 sec
+/tmp/ct3.log:1/6 Test #36: engine.helix .....................   Passed   53.85 sec
+/tmp/ct3.log:2/6 Test #37: engine.tg101 .....................   Passed    0.62 sec
+/tmp/ct3.log:3/6 Test #38: engine.ring ......................   Passed  125.76 sec
+/tmp/ct3.log:4/6 Test #39: engine.studio ....................   Passed   27.36 sec
+/tmp/ct3.log:5/6 Test #40: engine.audit .....................   Passed    1.63 sec
+/tmp/ct3.log:6/6 Test #41: engine.modext ....................   Passed  112.94 sec
+/tmp/ct3.log:100% tests passed, 0 tests failed out of 6
+/tmp/ct3.log:Total Test time (real) = 322.16 sec
+/tmp/ct2.log:1/1 Test #35: engine.all .......................   Passed  447.80 sec
+/tmp/ct2.log:100% tests passed, 0 tests failed out of 1
+/tmp/ct2.log:Total Test time (real) = 447.80 sec
+34: heritage baseline: 152 cases, 0 changed, 0 missing; largest difference 0
+34: HERITAGE BASELINE UNCHANGED

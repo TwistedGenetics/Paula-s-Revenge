@@ -50,7 +50,7 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 - Outstanding approved functionality
 - POLAR-only interface development
 - Incremental feature documentation
-- PW: sequencer editing tools (items 20, 21, 23 / 49, 24, 27, 48); instrument workflows (28, 41, 57); EQ and FX extensions (14, 15, 40); modulation (32, 33); bounce modes A / B / C (8); arrangement operations (9, 16 / 50, 42); playback clock (56)
+- PW: sequencer editing tools (items 20, 21, 23 / 49, 24, 27, 48); instrument workflows (28, 41, 57 - **CP21: implemented, Linux-tested**); EQ and FX extensions (14, 15, 40); modulation (32 - **CP21: implemented, Linux-tested**, 33); bounce modes A / B / C (8); arrangement operations (9, 16 / 50, 42); playback clock (56); instrument OUT after EQ / FX (29, from Beta 6 - **CP21: implemented, Linux-tested**); the Modulation V4 overhaul (proposed, below)
 
 ## Beta 5 — POLAR interface completion
 
@@ -68,7 +68,7 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 - Performance optimisation
 - Extended compatibility testing
 - Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
-- PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45) and Drum Lab prototyping may start earlier in parallel
+- PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29 - implemented early, at CP21: a separate OUT; native / owner validation here); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45) and Drum Lab prototyping may start earlier in parallel
 
 ## Deferred appearance programme — after Beta 3.1, 4, 5 and 6; before release candidate
 

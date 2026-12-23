@@ -4799,9 +4799,9 @@
       "release_priority": "P2",
       "related_finding": "PB-008; D6",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "1aaaa25",
+      "regression_test": "EngineTest instworkflow item 28; FileTest COMPAT-025; ui2_test instrumentWorkflow item 28",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 28.",
@@ -4815,6 +4815,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "CP21 item 28: MONO / POLY per instrument (IMNO, gated v43); pw/programme 1aaaa25 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
     },
@@ -4834,9 +4844,9 @@
       "release_priority": "P1",
       "related_finding": "unknown",
       "target_release": "Beta 3.1 / Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "95f4144",
+      "regression_test": "EngineTest instworkflow item 29; FileTest COMPAT-026; ui2_test instrumentWorkflow item 29; macFeedback MF-006 kept",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 29.",
@@ -4850,6 +4860,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "CP21 item 29: instrument OUT after its EQ and effects (IOUT, gated v43; VOL kept as the drive into them); pw/programme 95f4144 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
     },
@@ -4959,9 +4979,9 @@
       "release_priority": "P1",
       "related_finding": "PF-028",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "792dbcb",
+      "regression_test": "EngineTest instworkflow item 32; FileTest COMPAT-027; ui2_test instrumentWorkflow item 32",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 32.",
@@ -4975,6 +4995,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "CP21 item 32: AUTO by instrument identity, keys included (MNIN, gated v43); TRACK n / ANY unchanged; pw/programme 792dbcb - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
     },
@@ -5304,9 +5334,9 @@
       "release_priority": "P2",
       "related_finding": "unknown",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "880d1b0",
+      "regression_test": "EngineTest instworkflow item 41; ui2_test instrumentWorkflow item 41",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 41.",
@@ -5320,6 +5350,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "CP21 item 41: SOLO by instrument identity (runtime, not saved); pw/programme 880d1b0 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
     },
@@ -5824,9 +5864,9 @@
       "release_priority": "P2",
       "related_finding": "PB-011",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "8b41d47",
+      "regression_test": "FileTest INST-057; ui2_test instrumentWorkflow item 57",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 57.",
@@ -5840,6 +5880,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "CP21 instruction: the owner approved pw.3 for testing and authorised items 28, 41, 29, 57 and 32 (docs/tasks/PW_CP21_INSTRUCTION_2026-12-23.md)"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Automated validation complete",
+          "note": "CP21 item 57: REPLACE - KEEP SETTINGS; pw/programme 8b41d47 - Linux: ctest 41 / 41, heritage 152 / 152; native NOT RUN"
         }
       ]
     }

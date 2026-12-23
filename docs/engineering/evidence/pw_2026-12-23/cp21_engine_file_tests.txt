@@ -1,0 +1,36 @@
+== CP21 instrument workflow (items 28, 29, 32, 41): legacy renders unchanged, MONO / POLY, OUT, SOLO, note-triggered envelopes
+  legacy hashes now: overlap 21bcbbd5e1ae481b gain 7d50da48e0e7b313 env-track 215ac50adfba27d1 jam-any 8713670d5e2f1d07 jam-track bf03b7466366215f
+  item 28: POLY both tracks sounding 1; MONO one after 20 ms 1 (fading at 2 ms 1), another instrument untouched 1; keys POLY 2 / MONO 1 voices, a key over a track's note takes over 1; synth MONO note-off at the next note-on 1 (POLY held 1)
+  item 29: OUT after EQ + DRIVE = the render scaled exactly (error 5.9e-08); planted - the same drop with VOL, before the drive: 0.208 (told apart); no bus (voices): 8.4e-08; -INF silent (peak 0.0e+00), through the heritage output (8CH GRIT aside) the notes taken out within 0.0e+00 yes; a change ramps across one block yes (largest step 0.0001 of 0.050); copied with the processing yes
+  item 29 (measured, not asserted): under 8CH GRIT the rounding residue a -INF instrument leaves on its Paula channel's other track: 6.1e-03 (-44 dBFS)
+  item 41: SOLO = the song with the other instruments at VOL 0 (their notes kept, unheard) - SQUARE 0.0e+00, hat (shares track 1) 0.0e+00, both soloed = no solo 0.0e+00, heritage output 0.0e+00 (planted: the hat's own sound 0.082; its notes taken out instead - the SQUARE rings on track 1: 0.079)
+  item 41: through GROUP 1 (DRIVE), its send and return A's DELAY, the SQUARE's own EQ + DRIVE: hat alone 0.0e+00, SQUARE alone 0.0e+00 (planted 0.314)
+  item 41: while playing - out across one block (bus 1.3e-07, voices 6.2e-03 of the peak), then silent (0.0e+00 / 5.4e-09), back unchanged (0.0e+00 / 3.0e-08); keys: a soloed-out instrument 0.0e+00, the soloed one 0.183
+  item 41: MIDI OUT soloed out: 0 note-ons (free: 2); soloed out while sounding: 1 on, its note-off in block 2 yes
+  item 32: AUTO 01 - started by its notes yes, not the hat's yes, again on another track yes, held while any track holds it yes, released after the last yes; keys: the hat's ignored yes, its own start yes and release yes; a track's note of it replaced by another instrument's ends it yes
+  item 32: TRACK 1 as before yes (the instrument passed changes nothing, bit for bit: yes); planted - ANY TRACK hears the hat's key yes; timing at 64 / 128 / 480 / 512 samples: AUTO = TRACK 1 fed the same notes 4 / 4, the attack in the block holding the note 4 / 4
+  item 32 (player): the keys move the insert through AUTO (against TRACK 1, deaf to them as before: 0.259); one track playing it: AUTO = TRACK 1 0.0e+00; two tracks: AUTO hears the second too 0.3763
+
+0 checks failed
+
+== COMPAT-025 (CP21, item 28): MONO - IMNO only when used; read back; older reader refuses; damaged refused
+ok   at != std::string::npos
+  no MONO: no IMNO yes; two MONO: v43, IMNO, read back, saved again the same yes; an older reader refuses yes; damaged refused 4 / 4
+ok   plainKept && back && olderRefused == 1 && refused == tried && tried == 4
+== COMPAT-026 (CP21, item 29): OUT - IOUT only when used; read back; played the same; older reader refuses; damaged refused
+ok   at != std::string::npos
+  all at 0 dB: no IOUT yes; two set: v43, IOUT, read back, saved again the same yes; played the same 0.0e+00; planted (OUT dropped) 0.051; an older reader refuses yes; damaged refused 5 / 5
+ok   plainKept && back && diff (a0, a1) == 0.0f && dDrop > 1e-3f && olderRefused == 1 && refused == tried && tried == 5
+== COMPAT-027 (CP21, item 32): AUTO note triggers - MNIN only when used; read back; older reader refuses; damaged refused; purge renumbers
+ok   at != std::string::npos
+  none on AUTO: no MNIN yes; two on AUTO: v43, MNIN, read back, saved again the same yes; an older reader refuses yes; damaged refused 5 / 5; purge: AUTO's instrument renumbered (03 -> 02), one gone back to NOTES FROM yes
+ok   plainKept && back && olderRefused == 1 && refused == tried && tried == 5 && renumbered
+== INST-057 (CP21, item 57): REPLACE - KEEP SETTINGS - kept, cleared, bypassed; pattern untouched; saved and reopened; refusals
+  a sample for a sample = LOAD SAMPLE (item 17) yes; a sample for the TG 101: settings, inserts, macros, modulators and the pattern kept yes, the source its own yes, learned on its parameters - knob L cleared (ON / OFF kept), the lane bypassed with its points (the others not), track 2's V cleared yes (planted: a plain load loses them yes)
+  the same synth again: everything learned kept yes; back to a sample yes; saved and reopened byte for byte yes, played the same 0.0e+00 (peak 0.671); refused: empty, MIDI OUT, nothing - the song untouched yes
+  said: THE SAMPLE'S DATA, LOOP, START / END AND SLICES, 1 KNOB LEARNED ON IT (L / Q / H / W), 1 TRACK KNOB (V / J) ON ITS CONTROLS, 1 AUTOMATION LANE ON ITS CONTROLS (BYPASSED - KEPT, NOT PLAYED)
+ok   sampleSame && kept2 && source2 && learned2 && plantedLost && same3 && back4 && reopened && dPlay == 0.0f && peak > 1e-3f && refused
+== COMPAT-017 (D8): modulator links - a REQUIRED MODM chunk (v43) only when used; read back the same, played the same; an older reader refuses; damaged MODM refused
+ok   unusedAsBefore
+ok   ! mods.linkWouldCycle (5, 2) && mods.linkWouldCycle (0, 5) && mods.linkWouldCycle (2, 5) && mods.linkWouldCycle (3, 3)
+ok   same
