@@ -28,8 +28,11 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
 - **Exact checkpoint (23 Dec 2026, night): MOD-V4 A complete** (`306684f`) except hosted parameters by ID, which the plan puts in C. The mapping
   UI for the new targets (names, right-click) is B. Package report: `MOD_V4_A_PACKAGE_REPORT.md` - ctest 42 / 42, heritage 152 / 152,
   ui2_test 1951 / 1951, file tests passed (Linux).
-- **Next action:** MOD-V4 B (POLAR interface): the bank dock on EDIT / FX, ring and fader handle, right-click MAP MODULATION on eligible
-  controls (instrument scope: its bank; mixer scope: the mixer bank), MIXER MODULATION page, SONG MODULATORS overview. Then C, D.
+- **MOD-V4 B complete on Linux (23 Dec, night, `a880bce`)** - `MOD_V4_B_PACKAGE_REPORT.md`: BankEdit, right-click MAP MODULATION on every
+  eligible control, the dock (opt-in until M-5's proof - the default switch and the device tabs' retirement are D's owner decision), MIXER
+  MODULATION, the ring, the fader handle, the overview with SONG MODULATORS; ui2_test 1960 / 1960. Outstanding: MiniBar rings, M-10 PREVIEW.
+- **Next action:** MOD-V4 C (hosted plug-ins): modulation and lanes by parameter ID, the exposed-parameter list with search and LEARN,
+  missing plug-in / parameter reported; floating editors only (ATTACH / DETACH / EXPAND removed, bounds remembered). Then D.
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
