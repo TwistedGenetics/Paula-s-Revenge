@@ -128,6 +128,21 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::dockShownHook() = [this] { return modDockWanted; };
     prv::ui::dockShowHook() = [this] (bool on) { setModDock (on); };
     prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
+    prv::ui::openBankHook() = [this] (int bank)
+    {
+        // (MOD-V4 B: the overview's OPEN) the bank's page, focused, with the dock
+        modDockWanted = true;
+        prv::prefs().setValue ("modDock", true);
+        if (bank == prv::ui::kMixerBank) { setView (View::Mixer); mixer.showStrips(); }
+        else if (bank >= 0 && bank < prv::kMixInstruments)
+        {
+            proc.editorState.instrument = bank;
+            if (prv::isBuiltinKey (proc.song.instruments[(size_t) bank].pluginKey)) setView (View::Engine);
+            else { setView (View::Mixer); mixer.openInstrumentFx (bank); }
+        }
+        resized();
+        setStatus ("MODULATION OF " + prv::ui::bankName (proc.song, bank) + ": ITS LFO 1-5 / ENV 1-4 IN THE DOCK");
+    };
     dockHookOwner = this;
     synthPage.onOpenBuiltin = [this] { setView (View::Engine); };
     proc.pluginHost.onShowDocked = [this] { setView (View::Synth); synthPage.openWindow(); };
@@ -735,7 +750,7 @@ PaulaEditor::~PaulaEditor()
     proc.pluginHost.onShowDocked = nullptr;
     proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
-    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
+    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; prv::ui::openBankHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
     blockPanel.removeMouseListener (&titleClicks);

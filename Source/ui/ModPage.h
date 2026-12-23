@@ -63,6 +63,14 @@ private:
     PixButton sourceBtn { "SOURCE: OFF" }, clearBtn { "CLEAR" }, addBtn { "ADD TARGET..." };
     PixButton bypassBtn { "BYPASS", true };   // (Test Build 6, WP8: the same BYPASS as the device panel's)
     PixButton smoothBtn { "SMOOTH FX MOVES", true };   // (WP7 / D3: the song's switch, under the list)
+    // (MOD-V4 B) OVERVIEW: the banks at a glance beside the list (the list: the SONG MODULATORS)
+    PixButton overviewBtn { "OVERVIEW: THE BANKS", true };
+    std::unique_ptr<class ModOverview> overview;
+public:
+    void showOverview (bool);
+    bool overviewShown() const;
+    ModOverview* overviewView() const { return overview.get(); }   // (tests)
+private:
     PixButton macroA { "AUTO A (V)" }, macroB { "AUTO B (J)" };
     NumberBox macroTrack { "TRACK", 1, 16, 1 };
     std::unique_ptr<PixSlider> param[kModParams];

@@ -41,7 +41,8 @@ bool editBankSource (PaulaProcessor&, int bank, int source, const juce::String& 
 // equivalent): the editor sets these - whether it shows, and showing / hiding it (an app preference)
 std::function<bool()>& dockShownHook();
 std::function<void (bool)>& dockShowHook();
-std::function<int (int bank)>& dockSourceHook();   // the source picked in the dock while it shows this bank (-1: none)
+std::function<int (int bank)>& dockSourceHook();
+std::function<void (int bank)>& openBankHook();     // go to a bank's dock: the instrument's EDIT (a built-in) or FX page, or the mixer   // the source picked in the dock while it shows this bank (-1: none)
 // (the ring) a drag on a control's ring: the dock's source for its bank - mapped (from 0) if it isn't on it - moved to its amount when the drag
 // began + total; the whole drag one undo step. Returns what to show ("LFO 2 > TRACK 1: PAN +35%"); empty: no dock source for this control
 juce::String ringDragBank (PaulaProcessor&, int target, int param, const juce::String& name, float total, bool first);

@@ -23,6 +23,7 @@
 #include "ui/InlineEdit.h"
 #include "ui/ModPage.h"
 #include "ui/BankEdit.h"   // (MOD-V4 B)
+#include "ui/ModOverview.h"
 #include "ui/TablePage.h"
 #include "engine/FxLibrary.h"
 #include "engine/FactoryTables.h"
@@ -5816,6 +5817,22 @@ struct Ui2Test
             prv::ui::dockShowHook() (false); ed.resized(); pump (3);
             check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - the mixer's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
                    + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
+            // the overview on the MODULATION page: every bank moving something with its sources and targets; OPEN goes to its dock
+            ed.setView (V::Mixer); mx.showMods(); mx.refresh(); pump (3);
+            auto& mpg = mx.modPageView();
+            mpg.showOverview (true); pump (3);
+            const auto* ov = mpg.overviewView();
+            auto hasLine = [&] (const juce::String& a, const juce::String& b) { if (ov) for (const auto& l : ov->lines()) if (l.text.contains (a) && l.text.contains (b)) return true; return false; };
+            const bool listed = ov != nullptr && hasLine ("MIXER", "") && hasLine ("LFO 2:", "TRACK 1: PAN") && hasLine ("INSTRUMENT 01", "") && hasLine ("ENV 1:", "DRIVE")
+                                && hasLine ("INSTRUMENT 02", "") && hasLine ("LFO 1:", "SUB: SHAPE");
+            snapTo (ed, out, "modv4_overview_1440.png");
+            bool opened = false;
+            if (ov != nullptr) if (auto* ok2 = ov->openKey (1)) { ok2->triggerClick(); settle(); ed.resized(); pump (5); opened = pr.editorState.view == V::Engine && pr.editorState.instrument == 1 && dk.isVisible() && dk.bank() == 1; }
+            ed.setView (V::Mixer); mx.showMods(); mx.refresh(); pump (3);
+            check (listed && opened, "MOD-V4 B: the MODULATION page's OVERVIEW - the mixer's and instruments 01 / 02's banks with their sources and targets " + juce::String (listed ? "yes" : "NO")
+                   + "; OPEN on 02 goes to its EDIT page with its bank in the dock " + (opened ? "yes" : "NO"));
+            mpg.showOverview (false);
+            prv::ui::dockShowHook() (false); ed.resized(); pump (3);
             if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
             prv::prefs().saveIfNeeded();
             check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring maps the dock's LFO 3 and sets its depth (one undo step, the value untouched) "

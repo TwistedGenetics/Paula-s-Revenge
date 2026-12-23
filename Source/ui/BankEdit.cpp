@@ -181,6 +181,7 @@ bool editBankSource (PaulaProcessor& proc, int bank, int source, const juce::Str
 std::function<bool()>& dockShownHook() { static std::function<bool()> h; return h; }
 std::function<void (bool)>& dockShowHook() { static std::function<void (bool)> h; return h; }
 std::function<int (int)>& dockSourceHook() { static std::function<int (int)> h; return h; }
+std::function<void (int)>& openBankHook() { static std::function<void (int)> h; return h; }
 
 juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const juce::String& name, float total, bool first)
 {

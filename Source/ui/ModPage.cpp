@@ -6,6 +6,7 @@
 #include "ChoiceBox.h"
 #include "../engine/Modulation.h"
 #include "modern/ModernTheme.h"
+#include "ModOverview.h"   // (MOD-V4 B)
 
 namespace prv::ui
 {
@@ -55,6 +56,11 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
     smoothBtn.setClickingTogglesState (false);
     smoothBtn.onClick = [this] { setFxSmooth (! proc.song.mixer.fxSmooth); };
     addAndMakeVisible (smoothBtn);
+    overview = std::make_unique<ModOverview> (proc);
+    addChildComponent (*overview);
+    overviewBtn.setClickingTogglesState (false);
+    overviewBtn.onClick = [this] { showOverview (! overviewShown()); };
+    addAndMakeVisible (overviewBtn);
     macroA.onClick = [this] { setMacroKnob (0); };
     macroB.onClick = [this] { setMacroKnob (1); };
     for (auto* c : std::initializer_list<juce::Component*> { &sourceBtn, &clearBtn, &addBtn, &macroA, &macroB, &macroTrack }) addAndMakeVisible (c);
@@ -385,8 +391,19 @@ void ModPage::showTargetMenu()
 }
 
 // ---------------------------------------------------------------- refresh / live values
+void ModPage::showOverview (bool on)
+{
+    overview->setVisible (on);
+    overviewBtn.setToggleState (on, juce::dontSendNotification);
+    if (on) { overview->refresh(); overview->toFront (false); }
+    if (onStatus) onStatus (on ? juce::String ("THE BANKS AT A GLANCE - THE LIST ON THE LEFT IS THE SONG MODULATORS (THE 32-MODULATOR POOL)") : juce::String ("THE SONG MODULATORS"));
+}
+
+bool ModPage::overviewShown() const { return overview != nullptr && overview->isVisible(); }
+
 void ModPage::refresh()
 {
+    if (overviewShown()) overview->refresh();
     const auto& md = cur();
     const int bank = shownBank();
     for (int i = 0; i < kMods; ++i)
@@ -553,7 +570,7 @@ void ModPage::resized()
     auto r = getLocalBounds();
     // the list: 16 at a time (D8), the banks above them, then (when all are in use) the reason no new one can be added
     auto list = r.removeFromLeft (charsW (31));
-    const int extra = kModBanks > 1 ? 3 : 1;   // (the banks' row, the capacity line, SMOOTH FX MOVES)
+    const int extra = kModBanks > 1 ? 4 : 2;   // (the banks' row, the capacity line, SMOOTH FX MOVES, OVERVIEW)
     const int lh = std::min (rowH, (list.getHeight() - gap * (kModsShown - 1 + extra * 2)) / (kModsShown + extra));
     if (kModBanks > 1)
     {
@@ -572,7 +589,10 @@ void ModPage::resized()
     capacityArea = list.removeFromTop (lh).toFloat();
     list.removeFromTop (gap);
     smoothBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (WP7 / D3: the song's switch)
+    list.removeFromTop (gap);
+    overviewBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (MOD-V4 B)
     r.removeFromLeft (gap * 6);
+    overview->setBounds (r);   // (over the selected modulator's controls while shown)
     // the selected one: its source and what it's doing now
     auto top = r.removeFromTop (rowH);
     sourceBtn.setBounds (top.removeFromLeft (charsW (19))); top.removeFromLeft (gap);
