@@ -172,7 +172,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
 
     // (PW08 modes B / C) the instruments' raw sound: their own EQ and UTILITY left out too (their inserts by skipInstrumentFx below)
     if (! r.instrumentEq)
-        for (int i : out.instruments) { auto& ins = s.instruments[(size_t) i]; ins.eq = ChannelEq {}; ins.utilWidth = 1.0f; ins.utilMonoHz = 0; }
+        for (int i : out.instruments) { auto& ins = s.instruments[(size_t) i]; ins.eq = ChannelEq {}; ins.utilWidth = 1.0f; ins.utilMonoHz = 0; ins.outDb = 0.0f; }   // (item 29: OUT too)
     auto heldPlayer = std::make_unique<Player>();   // (on the heap: a Player is ~470 KB)
     Player& p = *heldPlayer;
     p.options = options;
@@ -323,6 +323,7 @@ bool applyBounce (Song& song, BounceApply how, int instrument, const BounceRange
         const auto& old = song.instruments[(size_t) instrument];
         Instrument made = instrumentFromBounce (res, rate, old.name);
         made.eq = old.eq; made.utilWidth = old.utilWidth; made.utilMonoHz = old.utilMonoHz; made.utilSteep = old.utilSteep;
+        made.outDb = old.outDb; made.mono = old.mono;   // (items 28 / 29: its OUT and MONO stay with it, as its EQ does)
         song.instruments[(size_t) instrument] = std::move (made);   // (its inserts, MACROs, modulators and automation are the slot's: kept)
         replaceScopeWithOneNote (song, instrument, instrument, scope);
         slot = instrument;
@@ -343,6 +344,7 @@ void copyInstrumentProcessing (Song& song, int from, int to)
     const auto& src = song.instruments[(size_t) from];
     auto& dst = song.instruments[(size_t) to];
     dst.eq = src.eq; dst.utilWidth = src.utilWidth; dst.utilMonoHz = src.utilMonoHz; dst.utilSteep = src.utilSteep;
+    dst.outDb = src.outDb;   // (item 29: OUT is part of its processing)
     for (int k = 0; k < kInstInserts; ++k)
     {
         song.mixer.inst[to][k] = song.mixer.inst[from][k];

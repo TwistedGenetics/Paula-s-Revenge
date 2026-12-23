@@ -103,7 +103,7 @@ public:
     Player();
 
     void setSampleRate (double sr);
-    void setSong (const Song* s) { song = s; dropTails(); }   // (DSP-Lab round 15: a tail must never read the next song's data)
+    void setSong (const Song* s) { song = s; dropTails(); outSnap = true; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
     void playSong (int seqPos = 0, int line = 0);
@@ -533,6 +533,8 @@ private:
     void synthTrigger (Voice& v, const Cell& cell, int ch);
     void synthRelease (Voice& v);
     void monoTakeOver (int instr, const Voice* keep);   // (Production Workflow item 28) MONO: the instrument's other notes end
+    // (item 29) OUT in a voice's gain: only for an instrument without a bus of its own (with one it is applied on the bus, after its effects)
+    float voiceOut (int instr) const { return instr >= 0 && instr < kMaxInstruments && ! instChain[instr] ? outGainNow[instr] : 1.0f; }
     void synthRetrigger (Voice& v, int velocityChange);
     void synthBend (Voice& v);
     void synthAllOff();
@@ -575,6 +577,10 @@ private:
     // instruments with their own inserts: their audio is gathered here, through the inserts, then to a track
     float instL[kMaxInstruments][MixerEngine::kMaxBlock] {}, instR[kMaxInstruments][MixerEngine::kMaxBlock] {};
     bool  instChain[kMaxInstruments] {};
+    // (Production Workflow item 29) each instrument's OUT this block, and last block's (a change ramps across the block on its own bus;
+    // without one it is part of its voices' gain, as VOL is). 1 while its effects are left out of a render (a raw bounce)
+    float outGainNow[kMaxInstruments], outGainWas[kMaxInstruments];
+    bool  outSnap = true;   // (a song set or replaced: its OUT from the first sample, no ramp from the last song's)
     StereoUtility util[kMaxInstruments];   // each instrument's UTILITY (width, mono below)
     ChannelEqProcessor instEq[kMaxInstruments];   // each instrument's own EQ
     // a plug-in instrument's filter and envelopes on its output: per sample, its gate (bit 0) and a new
@@ -673,7 +679,7 @@ public:
     // tool and its tests. Off (the default, and what the app runs) a load keeps the limiter's gain reduction, as it always
     // has; on, the processor's load / exchange starts the new song with the limiter at rest (gain 1, no hold).
     void setLimiterResetStudy (bool on) { limiterResetStudy = on; }
-    void songReplaced() { if (limiterResetStudy) { limGain = 1.0f; limHold = 0; } }   // (the processor, under its lock)
+    void songReplaced() { outSnap = true; if (limiterResetStudy) { limGain = 1.0f; limHold = 0; } }   // (the processor, under its lock; item 29: a new song's OUT taken as it is, not ramped to)
     float limiterGain() const { return limGain; }   // (study tools: the gain reduction now)
     // (DSP-Lab round 15) the study counters, published once a block for the message thread (Diagnostics): relaxed atomics,
     // no lock. Peaks are the most quick slots / tails busy at once since the last resetTailStats().

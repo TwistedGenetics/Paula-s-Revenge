@@ -15037,6 +15037,78 @@ static void testInstrumentWorkflow()
     std::printf ("  item 28: POLY both tracks sounding %d; MONO one after 20 ms %d (fading at 2 ms %d), another instrument untouched %d; keys POLY %d / MONO %d voices, "
                  "a key over a track's note takes over %d; synth MONO note-off at the next note-on %d (POLY held %d)\n",
                  (int) polyBoth, (int) monoOne, (int) monoFading, (int) otherKept, (int) kp.size(), (int) km.size(), (int) keyOverTrack, (int) synthMono, (int) synthPoly);
+
+    // ---- item 29: OUT, after the instrument's EQ and effects. With its own bus (EQ + DRIVE): exactly the 0 dB render scaled by OUT -
+    // the drive's character kept (VOL still sets how hard it's driven). Planted: the same level drop made with VOL instead (before the
+    // drive) is NOT a plain scaling - the check tells the two apart
+    {
+        auto relErr = [] (const std::vector<float>& a, const std::vector<float>& b, float g)
+        {
+            double peak = 0, err = 0;
+            for (size_t i = 0; i < a.size() && i < b.size(); ++i) { peak = std::max (peak, (double) std::abs (a[i])); err = std::max (err, (double) std::abs (b[i] - a[i] * g)); }
+            return peak > 0 ? err / peak : 1.0;
+        };
+        const float g12 = std::pow (10.0f, -12.0f / 20.0f);
+        // (the output model's linear path - CLEAN, no 8CH GRIT, whose shared rounding isn't a plain scaling of anything - so a level
+        // change after the effects is exactly a scaling; the heritage path is checked for silence below)
+        const std::function<void (Player&)> linear = [] (Player& p) { p.options.model = PaulaOptions::Model::Clean; p.options.crunch8ch = false; p.options.master = 0.2f; };   // (and under the limiter)
+        std::vector<float> a0, a1, aVol, n0, n1;
+        auto sA = instGainSong(); renderInstHash (*sA, 120, linear, &a0);
+        auto sB = instGainSong(); sB->instruments[0].outDb = -12.0f; sB->instruments[1].outDb = -12.0f; renderInstHash (*sB, 120, linear, &a1);
+        auto sC = instGainSong(); sC->instruments[0].volume = (int) std::lround (20 * g12); sC->instruments[1].outDb = -12.0f; renderInstHash (*sC, 120, linear, &aVol);
+        const double eOut = relErr (a0, a1, g12), eVol = relErr (a0, aVol, g12);
+        // without a bus of its own (no EQ, no effects): in its voices' gain - the same scaling
+        auto sD = instWorkflowSong(); renderInstHash (*sD, 120, linear, &n0);
+        auto sE = instWorkflowSong(); sE->instruments[0].outDb = -12.0f; sE->instruments[1].outDb = -12.0f; renderInstHash (*sE, 120, linear, &n1);
+        const double eVoice = relErr (n0, n1, g12);
+        // -INF: silent - and, through the heritage output (A500, 8-bit, 8CH GRIT), exactly as the song with those notes taken out
+        std::vector<float> sil, silH, emptyH;
+        auto sF = instGainSong(); sF->instruments[0].outDb = Instrument::kOutMinDb; sF->instruments[1].outDb = Instrument::kOutMinDb; renderInstHash (*sF, 60, linear, &sil);
+        float silPeak = 0; for (float v : sil) silPeak = std::max (silPeak, std::abs (v));
+        // (the A500 model, 8-bit, stepped - all but 8CH GRIT: its shared rounding is measured on its own below)
+        const std::function<void (Player&)> heritageNoGrit = [] (Player& p) { p.options.crunch8ch = false; };
+        renderInstHash (*sF, 60, heritageNoGrit, &silH);
+        auto sF0 = instGainSong(); for (auto& row : sF0->blocks[0].rows) for (auto& c : row) c = Cell {};
+        renderInstHash (*sF0, 60, heritageNoGrit, &emptyH);
+        // (the band-limited steps leave float rounding of the silent voices' zero steps: below -120 dBFS)
+        float hDiff = 0; for (size_t k = 0; k < silH.size() && k < emptyH.size(); ++k) hDiff = std::max (hDiff, std::abs (silH[k] - emptyH[k]));
+        const bool heritageSilent = silH.size() == emptyH.size() && hDiff < 1e-6f;
+        // measured, not asserted: under 8CH GRIT an instrument's sound takes part in the 8-bit channel mixing at its VOL - before its EQ,
+        // effects and OUT, as its effects always did - so at OUT -INF a rounding residue of it stays on the track sharing its Paula channel
+        std::vector<float> gritH, gritE;
+        renderInstHash (*sF, 60, nullptr, &gritH); renderInstHash (*sF0, 60, nullptr, &gritE);
+        float gritResidue = 0; for (size_t k = 0; k < gritH.size() && k < gritE.size(); ++k) gritResidue = std::max (gritResidue, std::abs (gritH[k] - gritE[k]));
+        // a change while playing ramps across one block (no step): a constant synth on its own bus (a UTILITY makes the bus), OUT to -INF
+        auto sG = instWorkflowSong();
+        sG->instruments[0] = Instrument {}; sG->instruments[0].plugin = true; sG->instruments[0].pluginKey = "fake"; sG->instruments[0].pluginName = "FAKE";
+        sG->instruments[0].utilWidth = 0.5f;
+        std::vector<Ev> log; long long clock = 0;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (sG.get()); linear (*p);
+        p->synths().factory = [&] (int, const Instrument&, double) { return std::make_unique<FakeSynth> (&log, &clock); };
+        p->synths().syncNow (*sG, 48000);
+        p->mixer().syncEffectsNow (sG->mixer);
+        p->playBlock (0);
+        std::vector<float> L (480), R (480);
+        for (int i = 0; i < 40; ++i) p->render (L.data(), R.data(), 480);
+        const float before = L[479];
+        sG->instruments[0].outDb = Instrument::kOutMinDb;
+        p->render (L.data(), R.data(), 480);
+        bool ramp = before > 1e-3f;
+        float worstStep = 0;
+        for (int i = 0; i < 480; ++i) { const float want = before * (1.0f - (float) (i + 1) / 480.0f); ramp = ramp && std::abs (L[(size_t) i] - want) < 1e-4f; if (i > 0) worstStep = std::max (worstStep, std::abs (L[(size_t) i] - L[(size_t) i - 1])); }
+        p->synths().factory = nullptr;
+        // bounces: OUT is part of the instrument's processing - copied with it (mode B, CLONE AND REMAP), kept by mode C
+        auto sH = instGainSong(); sH->instruments[0].outDb = -7.5f; sH->instruments[0].mono = true;
+        copyInstrumentProcessing (*sH, 0, 5);
+        const bool copied = sH->instruments[5].outDb == -7.5f;
+        CHECK (eOut < 1e-5 && eVol > 1e-3 && eVoice < 1e-5 && silPeak == 0.0f && heritageSilent && ramp && copied);
+        std::printf ("  item 29: OUT after EQ + DRIVE = the render scaled exactly (error %.1e); planted - the same drop with VOL, before the drive: %.3f (told apart); "
+                     "no bus (voices): %.1e; -INF silent (peak %.1e), through the heritage output (8CH GRIT aside) the notes taken out within %.1e %s; a change ramps across one block %s "
+                     "(largest step %.4f of %.3f); copied with the processing %s\n"
+                     "  item 29 (measured, not asserted): under 8CH GRIT the rounding residue a -INF instrument leaves on its Paula channel's other track: %.1e (%.0f dBFS)\n",
+                     eOut, eVol, eVoice, (double) silPeak, (double) hDiff, heritageSilent ? "yes" : "NO", ramp ? "yes" : "NO", (double) worstStep, (double) before, copied ? "yes" : "NO",
+                     (double) gritResidue, gritResidue > 0 ? 20.0 * std::log10 ((double) gritResidue) : -999.0);
+    }
 }
 
 // (CP16 review s6) SUBGROUP DUCKING - CAN EVERY PATH BE DUCKED EXACTLY ONCE? Study code (engine/DuckPaths.h), nothing in the app uses it

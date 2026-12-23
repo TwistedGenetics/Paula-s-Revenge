@@ -2810,6 +2810,63 @@ static int fileTests()
         CHECK (plainKept && back && olderRefused == 1 && refused == tried && tried == 4);
     }
 
+    // ---- COMPAT-026 (CP21, Production Workflow item 29): the instruments' OUT in the REQUIRED IOUT chunk (v43) - only when one isn't 0 dB;
+    // read back and saved again byte for byte; played the same; planted (OUT dropped, as an earlier build would play it): heard; an older
+    // reader refuses; damaged or optional refused
+    std::printf ("== COMPAT-026 (CP21, item 29): OUT - IOUT only when used; read back; played the same; older reader refuses; damaged refused\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        const bool plainKept = ! has (writeSong (*plain), "IOUT");
+        auto out = std::make_unique<Song> (goldenSong());
+        out->instruments[0].outDb = -6.5f; out->instruments[2].outDb = Instrument::kOutMinDb;
+        const auto fOut = writeSong (*out);
+        auto ob = std::make_unique<Song>();
+        const bool back = has (fOut, "IOUT") && songFileVersion (fOut.getData(), fOut.getSize()) == 43 && readSong (fOut.getData(), fOut.getSize(), *ob, err)
+                          && ob->instruments[0].outDb == -6.5f && ob->instruments[2].outDb == Instrument::kOutMinDb && ob->instruments[1].outDb == 0.0f
+                          && writeSong (*ob).matches (fOut.getData(), fOut.getSize());
+        auto render = [] (Song& sg)
+        {
+            std::vector<float> au;
+            auto pl = std::make_unique<Player>(); pl->setSampleRate (48000); pl->setSong (&sg); pl->mixer().syncEffectsNow (sg.mixer); pl->playSong (0);
+            std::vector<float> L (480), R (480);
+            for (int i = 0; i < 200; ++i) { pl->render (L.data(), R.data(), 480); au.insert (au.end(), L.begin(), L.end()); au.insert (au.end(), R.begin(), R.end()); }
+            return au;
+        };
+        auto diff = [] (const std::vector<float>& a, const std::vector<float>& b) { float d = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) d = std::max (d, std::abs (a[i] - b[i])); return d; };
+        const auto a0 = render (*out), a1 = render (*ob);
+        auto dropped = std::make_unique<Song> (*ob); for (auto& in : dropped->instruments) in.outDb = 0.0f;
+        const float dDrop = diff (a0, render (*dropped));
+        const juce::MemoryBlock raw = unpack (fOut);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "IOUT", 4) == 0 && bytes[k + 4] == 1) { at = k; break; }
+        CHECK (at != std::string::npos);
+        auto readRaw = [&] (const juce::MemoryBlock& t, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); auto own = std::make_unique<Song>(); return readSong (packed.getData(), packed.getSize(), *own, e); };
+        auto patch = [&] (juce::MemoryBlock& t, int idx, uint8_t v)   // (body: 1, 2, then [0, hi, lo], [2, hi, lo] - 8 bytes)
+        {
+            auto* b = static_cast<uint8_t*> (t.getData());
+            b[at + 13 + (size_t) idx] = v;
+            const uint32_t crc = songChunkCrc (b + at + 13, 8);
+            b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+        };
+        int olderRefused = 0, refused = 0, tried = 0;
+        if (at != std::string::npos)
+        {
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 2); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }                 // layout 2
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 5, 0); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }                 // instruments 0, 0
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 3, 0); patch (t, 4, 0); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // OUT 0 written
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 3, 0x7F); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }              // +325 dB
+            { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
+        }
+        std::printf ("  all at 0 dB: no IOUT %s; two set: v43, IOUT, read back, saved again the same %s; played the same %.1e; planted (OUT dropped) %.3f; "
+                     "an older reader refuses %s; damaged refused %d / %d\n",
+                     plainKept ? "yes" : "NO", back ? "yes" : "NO", (double) diff (a0, a1), (double) dDrop, olderRefused == 1 ? "yes" : "NO", refused, tried);
+        CHECK (plainKept && back && diff (a0, a1) == 0.0f && dDrop > 1e-3f && olderRefused == 1 && refused == tried && tried == 5);
+    }
+
     // ---- COMPAT-017 (Production Workflow D8): modulators moving each other in a REQUIRED MODM chunk (v43) - written only when used, with
     // every route's place; read back the same (links in their places, the other routes too) and played the same; an older reader refuses;
     // damaged MODM refused; a lane on a modulator's control without MODM refused

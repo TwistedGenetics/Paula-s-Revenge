@@ -5551,6 +5551,25 @@ struct Ui2Test
                 check (placed && starts && on && undone, sz + "item 28: POLY / MONO on PARAMS " + (skin == 22 ? "(the VOL ENVELOPE header's right) " : "(beside AMIGA L/R) ")
                        + "- placed, nothing overlapping " + (placed ? "yes" : "NO (" + mb.toString() + ")") + "; POLY to start " + (starts ? "yes" : "NO")
                        + "; MONO: this instrument only, one undo step, said " + (on ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO"));
+                // ---- item 29: OUT beside VOL - in POLAR the VOLUME module's second knob; other skins: the UTILITY row after VOL
+                auto& ut = pp.utility;
+                const auto ob = ut.out.getBounds() + ut.getPosition();
+                const bool outPlaced = ut.out.isVisible() && ! ob.isEmpty() && pp.getLocalBounds().contains (ob)
+                                       && (skin != 22 || (pp.panBox.contains (ob.toFloat()) && ut.out.rotary && ut.out.knob))
+                                       && ! ut.out.getBounds().intersects (ut.vol.getBounds()) && ! ut.out.getBounds().intersects (ut.width.getBounds()) && ! ut.out.getBounds().intersects (ut.mono.getBounds())
+                                       && ! ob.intersects (pp.pan.getBounds());
+                const bool outStarts = r.proc->song.instruments[0].outDb == 0.0f && ut.out.format (ut.out.value) == "0.0 DB";
+                const int u2 = r.proc->history.undoCount();
+                ut.setOut (-6.04f); pump (2);
+                const bool outSet = r.proc->song.instruments[0].outDb == -6.0f && r.proc->history.undoCount() == u2 + 1 && ed.statusText.contains ("OUT -6.0 DB")
+                                    && ed.statusText.contains ("AFTER ITS EQ AND EFFECTS") && ut.out.format (ut.out.value) == "-6.0 DB" && r.proc->song.instruments[0].volume == 40;
+                ut.setOut (prv::Instrument::kOutMinDb - 5.0f); pump (2);
+                const bool outInf = r.proc->song.instruments[0].outDb == prv::Instrument::kOutMinDb && ut.out.format (ut.out.value) == "-INF";
+                r.proc->history.undo(); r.proc->history.undo(); ed.refreshAll(); pump (2);
+                const bool outUndone = r.proc->song.instruments[0].outDb == 0.0f;
+                check (outPlaced && outStarts && outSet && outInf && outUndone, sz + "item 29: OUT " + (skin == 22 ? "in the VOLUME module beside VOL" : "in the UTILITY row after VOL")
+                       + " - placed, nothing overlapping " + (outPlaced ? "yes" : "NO (" + ob.toString() + ")") + "; 0.0 DB to start " + (outStarts ? "yes" : "NO")
+                       + "; -6.0 DB: one undo step, said, VOL untouched " + (outSet ? "yes" : "NO") + "; the bottom -INF " + (outInf ? "yes" : "NO") + "; undone " + (outUndone ? "yes" : "NO"));
             }
     }
 

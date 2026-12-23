@@ -880,22 +880,35 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     auto wF  = [&] { return 2 * P + 2 * cwL + 5 * cwM; };
     auto wFE = [&] { return 2 * P + 4 * cwM; };
     auto panW = [&] { return std::max (cwM, amigaW); };
-    auto wV  = [&] { return 2 * P + cwL + 2 * cwM + panW(); };
+    // (Production Workflow item 29) VOLUME's fifth knob, OUT: in two rows - WIDTH MONO PAN under the header's keys, VOL (large) and OUT
+    // under them - where the page has the height (a fifth knob in one row would make every knob on the page smaller: MF-006, never);
+    // in one row (VOL OUT WIDTH MONO PAN) where height is what's short. Whichever gives the larger knobs
+    bool vTwo = true;
+    auto wV  = [&] { return vTwo ? 2 * P + cwL + cwM + panW() : 2 * P + cwL + 3 * cwM + panW(); };
+    auto hV  = [&] { return vTwo ? Hh + chM + rg + chL + P : Hh + chL + P; };
     auto wVE = [&] { return 2 * P + 4 * cwM; };
     auto ptShare = [&] { return (double) pt2 * (W - 2 * G) / (double) (wV() + wVE() + pt2); };
     auto ptH = [&] (int cols) { const int rows = cols >= 3 ? 3 : 5; return Hh + rows * keyH + (rows - 1) * rg + P; };
     auto hA = [&] { return std::max (Hh + keyH + rg + chL + P, Hh + graphMin + rg + chM + P); };
-    auto hB = [&] { return std::max ({ Hh + chL + P, Hh + graphMin + rg + chM + P, ptH (ptShare() >= pt3 ? 3 : 2) }); };
+    auto hB = [&] { return std::max ({ hV(), Hh + graphMin + rg + chM + P, ptH (ptShare() >= pt3 ? 3 : 2) }); };
     auto fits = [&] { return wF() + G + wFE() <= W && wV() + G + wVE() + G + pt2 <= W && hA() + G + hB() <= H; };
-    chrome(); sizes();
-    for (int i = 0; i < 80 && ! fits(); ++i)
+    auto fitAll = [&]
     {
-        if (z > 0.6f) z *= 0.97f;                 // (the knobs first, down to 60% of the concept's)
-        else if (c > 0.72f) c *= 0.96f;           // (then the chrome, a little)
-        else if (z > 0.42f) z *= 0.97f;           // (then the knobs again)
-        else break;
+        z = 1.15f; c = 1.0f;
         chrome(); sizes();
-    }
+        for (int i = 0; i < 80 && ! fits(); ++i)
+        {
+            if (z > 0.6f) z *= 0.97f;                 // (the knobs first, down to 60% of the concept's)
+            else if (c > 0.72f) c *= 0.96f;           // (then the chrome, a little)
+            else if (z > 0.42f) z *= 0.97f;           // (then the knobs again)
+            else break;
+            chrome(); sizes();
+        }
+    };
+    vTwo = true; fitAll();
+    const float zTwo = z, cTwo = c;
+    vTwo = false; fitAll();
+    if (zTwo > z + 0.001f || (std::abs (zTwo - z) <= 0.001f && cTwo >= c)) { vTwo = true; fitAll(); }
     // the keys' words follow the chrome (POLAR's key text, design units)
     for (auto* b : std::initializer_list<juce::Component*> { &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &envOnBtn, &amigaBtn, &monoBtn, &utility.steepBtn,
                                                              &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &phraseBtn })
@@ -910,7 +923,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     for (auto* sl : { &fAtk, &fDec, &fSus, &fRel }) sl->arcColour = violet;
     utility.knobs = true; utility.placed = true;
     utility.dialUnits = DM / px; utility.volDialUnits = DL / px;
-    for (auto* sl : { &utility.width, &utility.mono, &utility.vol }) { sl->nameTextH = textU; sl->arcColour = cyan; }
+    for (auto* sl : { &utility.width, &utility.mono, &utility.vol, &utility.out }) { sl->nameTextH = textU; sl->arcColour = cyan; }
 
     // the height: the two bands, then the display, then the graphs
     int aH = hA(), bH = hB();
@@ -993,30 +1006,46 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     // ---- band B: VOLUME | VOL ENVELOPE | PITCH AND TIME
     {
         auto mods = split (bandB, { wV(), wVE(), pt2 });
-        // VOLUME: VOL (large) WIDTH MONO PAN; STEEP over MONO and AMIGA L/R over PAN in the header (each over the knob it sets)
+        // VOLUME: WIDTH MONO PAN in a row under the header - STEEP over MONO and AMIGA L/R over PAN in the header, each over the knob it
+        // sets - then VOL (large) and (Production Workflow item 29) OUT under them: VOL into the instrument's EQ and effects, OUT what leaves
         auto vM = mods[0];
         panBox = vM.toFloat();
         auto vi = inner (vM);
-        std::vector<juce::Rectangle<int>> vc;
+        auto shares = [] (juce::Rectangle<int> row, std::initializer_list<int> ws)
         {
-            // VOL WIDTH MONO PAN, each its share (VOL large; PAN as wide as its key needs)
-            const double tot = cwL + 2.0 * cwM + panW();
-            auto row = vi.withSizeKeepingCentre (vi.getWidth(), std::min (vi.getHeight(), chL));
+            double tot = 0; for (int w : ws) tot += w;
+            std::vector<juce::Rectangle<int>> out;
             double x = row.getX();
-            for (int w : { cwL, cwM, cwM, panW() })
+            for (int w : ws)
             {
                 const double ww = w * row.getWidth() / tot;
                 const int x0 = (int) std::round (x), x1 = (int) std::round (x + ww);
-                vc.push_back ({ x0, row.getY(), x1 - x0, row.getHeight() });
+                out.push_back ({ x0, row.getY(), x1 - x0, row.getHeight() });
                 x += ww;
             }
+            return out;
+        };
+        std::vector<juce::Rectangle<int>> vt, vb;
+        if (vTwo)
+        {
+            auto block = vi.withSizeKeepingCentre (vi.getWidth(), std::min (vi.getHeight(), chM + rg + chL));
+            auto topRow = block.removeFromTop (std::min (chM, block.getHeight())); block.removeFromTop (std::min (rg, block.getHeight()));
+            vt = shares (topRow, { cwL, cwM, panW() });                                                     // WIDTH MONO PAN
+            const juce::Rectangle<int> under (vt[0].getX(), block.getY(), vt[1].getRight() - vt[0].getX(), block.getHeight());
+            vb = shares (under, { cwL, cwM });                                                              // VOL under WIDTH, OUT under MONO
         }
-        pan.setBounds (vc[3]);
+        else
+        {
+            const auto one = shares (vi.withSizeKeepingCentre (vi.getWidth(), std::min (vi.getHeight(), chL)), { cwL, cwM, cwM, cwM, panW() });   // VOL OUT WIDTH MONO PAN
+            vb = { one[0], one[1] }; vt = { one[2], one[3], one[4] };
+        }
+        pan.setBounds (vt[2]);
         const int hy = vM.getY() + (Hh - keyH) / 2;
-        amigaBtn.setBounds (juce::Rectangle<int> (vc[3].getX(), hy, vM.getRight() - P - vc[3].getX(), keyH));
-        const juce::Rectangle<int> ub (vM.getX(), vM.getY(), vc[2].getRight() - vM.getX(), vM.getHeight());
-        utility.volR = vc[0] - ub.getPosition(); utility.widthR = vc[1] - ub.getPosition(); utility.monoR = vc[2] - ub.getPosition();
-        utility.steepR = juce::Rectangle<int> (vc[2].getX() + kg / 2, hy, vc[2].getWidth() - kg, keyH) - ub.getPosition();
+        amigaBtn.setBounds (juce::Rectangle<int> (vt[2].getX(), hy, vM.getRight() - P - vt[2].getX(), keyH));
+        const juce::Rectangle<int> ub (vM.getX(), vM.getY(), vt[1].getRight() - vM.getX(), vM.getHeight());
+        utility.widthR = vt[0] - ub.getPosition(); utility.monoR = vt[1] - ub.getPosition();
+        utility.volR = vb[0] - ub.getPosition(); utility.outR = vb[1] - ub.getPosition();
+        utility.steepR = juce::Rectangle<int> (vt[1].getX() + kg / 2, hy, vt[1].getWidth() - kg, keyH) - ub.getPosition();
         utility.setBounds (ub);
         utility.resized();
 

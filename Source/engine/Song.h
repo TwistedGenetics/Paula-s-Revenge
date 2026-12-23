@@ -442,6 +442,12 @@ struct Instrument
     // other note of it still sounding (a sample's fades out in 5 ms; a synth's gets its note-off), so tails never overlap. false = POLY,
     // as every instrument always played. A song with one: the REQUIRED chunk IMNO (v43)
     bool mono = false;
+    // (Production Workflow item 29) OUT: the level leaving the instrument, after its EQ and effects - what VOL can't be, as VOL sets how hard
+    // its sound goes into them (drive, compression). dB, -60 (the bottom: silent) .. +12; 0 = unity, every instrument's to start with, so
+    // a song from before plays exactly as it did. A song with one off 0 dB: the REQUIRED chunk IOUT (v43)
+    float outDb = 0.0f;
+    static constexpr float kOutMinDb = -60.0f, kOutMaxDb = 12.0f;
+    float outGain() const { return outDb <= kOutMinDb ? 0.0f : outDb == 0.0f ? 1.0f : std::pow (10.0f, std::min (outDb, kOutMaxDb) / 20.0f); }
 
     bool hasData() const { return ! data.empty(); }
     int  rangeStart() const { return std::clamp (playStart, 0, std::max (0, (int) data.size() - 1)); }
@@ -612,7 +618,7 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -624,6 +630,7 @@ struct Song
     }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
     bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
+    bool usesInstrumentOut() const { for (const auto& in : instruments) if (std::lround (in.outDb * 100.0f) != 0) return true; return false; }   // (item 29: IOUT, as written)
     // (Production Workflow D8) modulators moving each other, or a V / J knob or AUTOMATION lane on a modulator's control: the REQUIRED
     // chunk MODM (v43) - an earlier build refuses such a song rather than play it without them
     bool usesModLinkTargets() const

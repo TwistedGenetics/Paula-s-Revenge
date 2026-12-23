@@ -65,6 +65,8 @@ namespace
 
 Player::Player()
 {
+    std::fill (std::begin (outGainNow), std::end (outGainNow), 1.0f);   // (item 29: OUT at unity until a song says otherwise)
+    std::fill (std::begin (outGainWas), std::end (outGainWas), 1.0f);
     for (int i = 0; i < kVoices; ++i) { uiTblSource[i].store (-1, std::memory_order_relaxed); uiTblRow[i].store (-1, std::memory_order_relaxed); }   // (NEW-032)
     megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices);
     megaShape = std::make_unique<MegaFilter[]> ((size_t) kMaxInstruments);
@@ -2319,6 +2321,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         // Paula's staircase as band-limited steps: each change of level at its exact time
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
         float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
+        g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
         if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
         {
@@ -2461,6 +2464,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     }
     // note volume (Cxx, slides, tremolo) times the instrument's level
     float g = (float) v.outVolume / 64.0f * (float) std::clamp (in.volume, 0, 64) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
+    g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
     if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
     {
@@ -2936,12 +2940,16 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     for (int ins = 0; ins < kMaxInstruments; ++ins)
     {
         const auto& cin = song->instruments[(size_t) ins];
+        const float outTarget = skipInstrumentFx ? 1.0f : cin.outGain();   // (item 29: OUT is after its effects - left out with them)
+        outGainWas[ins] = outSnap ? outTarget : outGainNow[ins];
+        outGainNow[ins] = outTarget;
         instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq());
         if (! instChain[ins]) continue;
         anyChain = true;
         std::fill (instL[ins], instL[ins] + numSamples, 0.0f);
         std::fill (instR[ins], instR[ins] + numSamples, 0.0f);
     }
+    outSnap = false;
     auto chainOf = [&] (int ch) { const int vi = voices[ch].instr; return anyChain && vi >= 0 && vi < kMaxInstruments && instChain[vi] ? vi : -1; };
     alignInstruments (song ? std::clamp (song->numTracks, 1, kMaxTracks) : 0);
 
@@ -3271,7 +3279,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (! instrumentIsOn (ins)) continue;   // (still run, so it's ready when switched back on)
             const bool direct = synthDirect[ins];   // (live audition: out of the tracks)
             if (! direct && (t >= nt || mute[t].load (std::memory_order_relaxed))) continue;
-            const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f;
+            const float g = (float) std::clamp (song->instruments[(size_t) ins].volume, 0, 64) / 64.0f * (instChain[ins] ? 1.0f : outGainNow[ins]);   // (item 29: OUT)
             if (g > 0.0f && ((chunkSounding >> ins) & 1) == 0)   // (items 22 + 54: the plug-in's own output, heard; reads only)
                 for (int i = 0; i < numSamples; ++i)
                     if (std::abs (synthL[i]) * g > kActivityFloor || std::abs (synthR[i]) * g > kActivityFloor) { chunkSounding |= (uint64_t) 1 << ins; break; }
@@ -3307,6 +3315,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
             if (in.hasEq()) instEq[ins].process (instL[ins], instR[ins], numSamples, in.eq);
             if (! skipInstrumentFx) mixerEngine.processInstrument (song->mixer, ins, instL[ins], instR[ins], numSamples, bpm);
+            if (const float o0 = outGainWas[ins], o1 = outGainNow[ins]; o0 != 1.0f || o1 != 1.0f)
+            {
+                // (item 29) OUT: the level leaving the instrument, after its EQ and effects - a change ramps across the block
+                const float step = (o1 - o0) / (float) numSamples;
+                for (int i = 0; i < numSamples; ++i) { const float gi = o0 + step * (float) (i + 1); instL[ins][i] *= gi; instR[ins][i] *= gi; }
+            }
             alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }
             const int t = synthOutputTrack (ins);
