@@ -518,8 +518,8 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
             const int p = menuPos;
             jumps.push_back ({ "PLAY THIS POSITION WHEN THIS BLOCK ENDS (THE SONG GOES ON FROM IT)", [safe, p] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (p, 0); } });
             jumps.push_back ({ "JUMP TO THIS POSITION NOW", [safe, p] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (p, 1); } });
-            if (safe->proc.player.cuedSongPos() >= 0)
-                jumps.push_back ({ "CALL OFF THE JUMP WAITING (TO " + juce::String (safe->proc.player.cuedSongPos()).paddedLeft ('0', 3) + ")", [safe] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (-1, -1); } });
+            if (const int waiting = safe->proc.player.cuedSongPos(); waiting >= 0)
+                jumps.push_back ({ "CALL OFF THE JUMP WAITING (TO " + juce::String (waiting).paddedLeft ('0', 3) + ")", [safe] { if (safe != nullptr && safe->onSongJump) safe->onSongJump (-1, -1); } });
             return jumps;
         };
     }

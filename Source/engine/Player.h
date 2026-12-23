@@ -123,10 +123,15 @@ public:
     // (Production Workflow items 16 + 50, D11) SONG play goes to song position `pos`: NOW - at the next line, from the position's
     // top - or when the block playing ENDS (its last line, a Dxx / Bxx that ends it early, or the end of a marked line loop). Song
     // play goes on from there; a marked song loop isn't moved. -1 calls a waiting jump off. False (nothing waits) unless the song
-    // is playing. Taken in advanceLine on the audio thread; set under the processor's lock like queueBlock / cueBlock
+    // is playing. The request - position, NOW or not, and the block that position played when asked - is one atomic word, so the
+    // audio thread never sees half of a replacement; it takes it with a compare-exchange (a replacement in between wins and is
+    // taken at its own moment). If the arrangement changed under it (the position gone, or playing another block), it's called off.
+    // Called under the processor's lock like queueBlock / cueBlock; the reads below need no lock (the editor paints from them)
     bool cueSongPos (int pos, bool now);
-    int  cuedSongPos() const { return cuedPos; }
-    bool cuedSongNow() const { return cuedNow; }
+    struct CuedJump { int pos = -1; bool now = false; int block = -1; };
+    CuedJump cuedSong() const   { return unpackJump (cuedJump.load (std::memory_order_acquire)); }
+    int  cuedSongPos() const    { return cuedSong().pos; }
+    bool cuedSongNow() const    { return cuedSong().now; }
     // where playback is heard (the block, and the line with the part of it done) - for the AUTOMATION panel
     std::atomic<int> uiEnvBlock { -1 };
     std::atomic<int> uiTblSource[kVoices], uiTblRow[kVoices];   // (NEW-032; set in the constructor)
@@ -483,8 +488,13 @@ private:
     Lane instLanes[kMaxInstruments][kInstrumentKnobs];
     int  pendingGlide[kMaxTracks] {};          // Yxx: ticks for the next knob change on the track
     volatile int queued = -1, queueQuant = 16;   // LIVE MODE: the block launched next
-    volatile int cuedPos = -1;                  // (items 16 + 50) a song position waiting: -1 none
-    volatile bool cuedNow = false;              //   ... at the next line (true) or the end of the block playing
+    // (items 16 + 50) the song jump waiting: bit 63 waiting, bit 62 NOW, bits 32-47 the position, bits 0-31 the block it played
+    std::atomic<uint64_t> cuedJump { 0 };
+    static_assert (std::atomic<uint64_t>::is_always_lock_free, "the song jump word must be lock-free (audio thread)");
+    static constexpr uint64_t kJumpWaits = (uint64_t) 1 << 63, kJumpNow = (uint64_t) 1 << 62;
+    static uint64_t packJump (int pos, bool now, int block) { return kJumpWaits | (now ? kJumpNow : 0) | ((uint64_t) (uint16_t) pos << 32) | (uint32_t) block; }
+    static CuedJump unpackJump (uint64_t w) { if ((w & kJumpWaits) == 0) return {}; return { (int) ((w >> 32) & 0xFFFF), (w & kJumpNow) != 0, (int) (uint32_t) w }; }
+    void clearJump() { cuedJump.store (0, std::memory_order_release); }
     LiveFx live;                               // LIVE MODE: the held effects on the whole mix
     int  throwLines[kMaxTracks] {};            // DUB THROW: -1 open until the next note, > 0 lines still open, 0 closed
     bool feedbackRidden = false;

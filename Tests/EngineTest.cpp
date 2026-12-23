@@ -1,6 +1,7 @@
 #include <tuple>
 #include <cstdlib>
 #include <thread>
+#include <mutex>
 #include <limits>
 #include <map>
 #include <array>
@@ -2870,6 +2871,74 @@ static void testSongJump()
     // out of range: the last position
     p.playSong (0); CHECK (p.cueSongPos (99, true) && p.cuedSongPos() == 3);
     p.stop();
+
+    // (PW.4 review: thread safety) a replacement wins whole: position and NOW / NEXT change together
+    p.playSong (0); step (2);
+    CHECK (p.cueSongPos (2, false) && p.cueSongPos (3, false));
+    { const auto c = p.cuedSong(); CHECK (c.pos == 3 && ! c.now && c.block == 3); }
+    step (14); CHECK (at() == std::make_pair (3, 0));
+    p.playSong (0); step (2);
+    CHECK (p.cueSongPos (2, false) && p.cueSongPos (1, true));   // (NEXT replaced by NOW: at the next line)
+    step (1); CHECK (at() == std::make_pair (1, 0));
+    // rapid successive requests inside one line: the last one is the one taken
+    p.playSong (0); step (1);
+    for (int k = 0; k < 1000; ++k) p.cueSongPos (k % 4, (k & 1) != 0);
+    { const auto c = p.cuedSong(); CHECK (c.pos == 3 && c.now); }   // (k = 999)
+    step (1); CHECK (at() == std::make_pair (3, 0) && p.cuedSongPos() < 0);
+    // the arrangement changed while it waits: the position gone, or playing another block - called off, the song carries on
+    p.playSong (0); step (2);
+    CHECK (p.cueSongPos (3, false));
+    s.sequence = { 0, 1, 2 };                                    // (position 3 deleted)
+    step (14); CHECK (at() == std::make_pair (1, 0) && p.cuedSongPos() < 0);
+    s.sequence = { 0, 1, 2, 3 };
+    p.playSong (0); step (2);
+    CHECK (p.cueSongPos (2, false));
+    s.sequence = { 0, 3, 1, 2 };                                 // (a position inserted before it: 002 now plays block 1)
+    step (14); CHECK (at() == std::make_pair (1, 0) && p.cuedSongPos() < 0);
+    s.sequence = { 0, 1, 2, 3 };
+    // STOP between the request and the block end
+    p.playSong (0); step (2); CHECK (p.cueSongPos (2, false)); p.stop(); p.playSong (0); step (16); CHECK (at() == std::make_pair (1, 0));
+    p.stop();
+}
+
+// (PW.4 review) the song jump across threads, as in the app: the "audio" thread renders and the "message" thread asks, both under one
+// lock (the processor's); a third thread reads the waiting jump with no lock, as the editor paints. Every request pairs NOW with an odd
+// position, so a torn read (position from one request, NOW from another) shows. Run under TSan: PRV_TSAN_PLANTED=1 adds a plain int
+// written by the audio thread and read by the painter - the race TSan must report (the planted control)
+static void testSongJumpThreads()
+{
+    auto sHeap = std::make_unique<Song> (oneShot (square (100, 4800))); Song& s = *sHeap;
+    s.blocks.assign (4, Block{});
+    for (auto& b : s.blocks) b.lines = 4;
+    s.sequence = { 0, 1, 2, 3, 0, 1, 2, 3 };
+    auto pHeap = std::make_unique<Player>(); Player& p = *pHeap; p.setSampleRate (48000); p.setSong (&s);
+    std::mutex lock;
+    { std::lock_guard<std::mutex> g (lock); p.playSong (0); }
+    std::atomic<bool> done { false };
+    std::atomic<int> torn { 0 }, reads { 0 }, jumps { 0 };
+    int plain = 0;   // (written by the audio thread only when planted)
+    const bool planted = std::getenv ("PRV_TSAN_PLANTED") != nullptr;
+    std::thread audio ([&] {
+        std::vector<float> L (960), R (960);
+        int last = -1;
+        for (int k = 0; k < 4000; ++k)
+        {
+            { std::lock_guard<std::mutex> g (lock); p.render (L.data(), R.data(), 960); }
+            const int now = p.uiSeqPos.load();
+            if (now != last) { ++jumps; last = now; }
+            if (planted) plain = k;
+        }
+        done = true; });
+    std::thread message ([&] {
+        unsigned r = 12345;
+        while (! done) { r = r * 1103515245u + 12345u; const int pos = (int) ((r >> 16) % 8); std::lock_guard<std::mutex> g (lock); p.cueSongPos (pos, (pos & 1) != 0); } });
+    std::thread painter ([&] {
+        int sink = 0;
+        while (! done) { const auto c = p.cuedSong(); ++reads; if (c.pos >= 0 && c.now != ((c.pos & 1) != 0)) ++torn; if (planted) sink += plain; }
+        if (sink == -1) std::printf ("."); });
+    audio.join(); message.join(); painter.join();
+    std::printf ("song jump threads: %d paints read, %d torn, %d position changes%s\n", reads.load(), torn.load(), jumps.load(), planted ? " (planted race on)" : "");
+    CHECK (torn == 0 && reads > 1000 && jumps > 100);
 }
 
 static void testBlockSwitchAndSections()
@@ -15331,6 +15400,23 @@ static void testInstrumentWorkflow()
                      (double) peakOf (keysOut), (double) peakOf (keysIn), onsSolo, onsFree, onsMid, atMid, midiOk ? "yes" : "NO");
         (void) offsSolo; (void) atSolo; (void) offsFree; (void) atFree; (void) offsMid;
     }
+    // ---- C21-1 (owner, 23 Dec 2026): a mixer track MUTE or a subgroup MUTE takes priority over instrument SOLO. The SQUARE (01) on tracks
+    // 1 and 2, both routed into group 1 (the hat's notes taken out, so only 01 plays): soloed - heard (the control); its tracks MUTEd -
+    // silent; group 1 MUTEd - exactly what group 1 MUTEd gives without the SOLO (the SOLO lifts nothing). (Found here, recorded as NEW-065:
+    // a MUTEd - or faded-down - group still lets about -36 dB of its routed tracks through, SOLO or not; investigated on its own)
+    {
+        auto peakOf = [] (const std::vector<float>& x) { float m = 0; for (float v : x) m = std::max (m, std::abs (v)); return m; };
+        auto routed = [] (bool groupMute) { auto s = instWorkflowSong(); s->blocks[0].at (4, 2) = Cell {}; s->blocks[0].at (12, 2) = Cell {};
+                                             s->mixer.trackDest[0] = s->mixer.trackDest[1] = 1; s->mixer.group[0].mute = groupMute; return s; };
+        std::vector<float> soloed, trackMuted, groupMutedSolo, groupMutedFree;
+        auto a = routed (false); renderInstHash (*a, 60, [] (Player& p) { p.instSolo = 1u; }, &soloed);
+        auto c = routed (false); renderInstHash (*c, 60, [] (Player& p) { p.instSolo = 1u; p.mute[0] = true; p.mute[1] = true; }, &trackMuted);
+        auto b = routed (true);  const uint64_t hSolo = renderInstHash (*b, 60, [] (Player& p) { p.instSolo = 1u; }, &groupMutedSolo);
+        auto d = routed (true);  const uint64_t hFree = renderInstHash (*d, 60, nullptr, &groupMutedFree);
+        CHECK (peakOf (soloed) > 1e-2f && peakOf (trackMuted) == 0.0f && hSolo == hFree);
+        std::printf ("  C21-1: SOLO 01 through group 1 - heard %.3f; its tracks MUTEd %.1e; group 1 MUTEd with the SOLO = without it: %s (%.1e / %.1e - the leak NEW-065)\n",
+                     (double) peakOf (soloed), (double) peakOf (trackMuted), hSolo == hFree ? "yes" : "NO", (double) peakOf (groupMutedSolo), (double) peakOf (groupMutedFree));
+    }
     // ---- item 32: note-triggered envelopes, AUTO by instrument identity. The engine alone: an ENV on AUTO 01 beside one on TRACK 1 and one
     // on ANY TRACK; the SQUARE (01) on tracks 1 and 2, the hat (02) on track 3, keys of either
     {
@@ -16143,6 +16229,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "ducktiming") { testDuckTiming(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "groupstrips") { testGroupStrips(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "duckpaths") { testDuckPaths(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songjumpthreads") { testSongJumpThreads(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (PW.4 review)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songjump") { testSongJump(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (items 16 + 50)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "songops") { testSongOps(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 42)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "instworkflow") { testInstrumentWorkflow(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -16423,6 +16510,7 @@ int main()
     testEnvelopeAndFilter();
     testSongOps();
     testSongJump();   // (Production Workflow items 16 + 50)
+    testSongJumpThreads();
     testStereo();
     testMED();
     testRender();
