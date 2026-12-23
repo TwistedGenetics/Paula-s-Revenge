@@ -22,6 +22,7 @@
 #include "ui/SynthPresets.h"
 #include "ui/InlineEdit.h"
 #include "ui/ModPage.h"
+#include "ui/BankEdit.h"   // (MOD-V4 B)
 #include "ui/TablePage.h"
 #include "engine/FxLibrary.h"
 #include "engine/FactoryTables.h"
@@ -5635,6 +5636,108 @@ struct Ui2Test
 
     // ---- PW.4 C07-C10: non-contiguous CLONE IN PLACE (Cmd-click), FX entry moving along the command, Shift+Up / Down in FX1 / FX2, and
     // SELECT ALL MATCHING FX COMMANDS - each touching only what it should, each one undo step
+    // (MOD-V4 B) MAP MODULATION from the right-click: a bank's LFO / ENV mapped onto the control - the mixer bank for a strip's controls and a
+    // track's insert, the instrument's own bank for its synth's controls and its inserts (mixer scope never the instrument selected); one undo
+    // step each; the menu then shows the source ON IT with INVERT and REMOVE; a source already moving 8 controls refuses and says so; a
+    // choice (a mode) offers none
+    static void modv4Map (const juce::File& out)
+    {
+        line ("MOD-V4 B: MAP MODULATION FROM THE RIGHT-CLICK (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer();
+        const auto savedHook = prv::ui::menuHook();
+        juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+        prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+        auto pick = [&] (const juce::String& startsWith) { for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith (startsWith)) { if (answer) answer (i); settle(); return true; } return false; };
+        // 1. track 1's PAN (a strip's control: the mixer bank)
+        {
+            ed.setView (V::Mixer); mx.refresh(); pump (3);
+            const int u0 = pr.history.undoCount();
+            asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
+            const bool offered = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (MIXER");
+            const bool mapped = pick ("MAP MODULATION") && asked.size() == prv::kBankSources && pick ("LFO 2");
+            const auto* mb = song.mixer.bank.get();
+            const bool route = mb != nullptr && mb->src[1].route[0].target == prv::kModStripBase + 0 && mb->src[1].route[0].param == prv::kModStripPan
+                               && std::abs (mb->src[1].route[0].amount - 0.5f) < 1e-6f && pr.history.undoCount() == u0 + 1 && ed.statusText.contains ("LFO 2 OF MIXER NOW MOVES TRACK 1: PAN");
+            asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
+            const bool shown = asked.contains ("INVERT LFO 2 (+50%)") && asked.contains ("REMOVE LFO 2 MODULATION");
+            const bool inverted = pick ("INVERT LFO 2") && song.mixer.bank.get()->src[1].route[0].amount < 0.0f;
+            asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
+            pick ("MAP MODULATION");
+            const bool marked = asked.size() > 1 && asked[1].startsWith ("LFO 2  (ON IT: -50%)");
+            pr.history.undo(); pr.history.undo(); settle();
+            const bool undone = ! song.mixer.bank;
+            // a group's BALANCE, a return's VOLUME, the master's VOLUME: offered on their strips too
+            bool others = true;
+            for (int sIdx : { prv::ui::MixerPage::kFirstGroupStrip, prv::kMixTracks, prv::kMixTracks + prv::kReturns })
+            {
+                asked.clear();
+                if (sIdx == prv::ui::MixerPage::kFirstGroupStrip) { mx.showGroupsView (true); mx.refresh(); pump (3); mx.stripPanBar (sIdx)->onRightClick(); }
+                else { mx.showGroupsView (false); mx.refresh(); pump (3); mx.stripFader (sIdx)->onColourMenu(); }
+                settle();
+                others = others && asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (MIXER");
+            }
+            mx.showGroupsView (false); mx.refresh(); pump (3);
+            check (offered && mapped && route && shown && inverted && marked && undone && others,
+                   "MOD-V4 B: track 1's PAN - right-click MAP MODULATION (MIXER) " + juce::String (offered ? "yes" : "NO") + ", LFO 1-5 / ENV 1-4 offered and LFO 2 mapped (+50%, one undo step, said) "
+                   + (mapped && route ? "yes" : "NO") + "; the menu then shows INVERT / REMOVE " + (shown ? "yes" : "NO") + ", INVERT " + (inverted ? "yes" : "NO") + ", ON IT marked "
+                   + (marked ? "yes" : "NO") + "; undone (no bank again) " + (undone ? "yes" : "NO") + "; a group's BALANCE, a return's and the master's VOLUME offer it too " + (others ? "yes" : "NO"));
+        }
+        // 2. an effect on instrument 01's insert 1: the instrument's bank (the route bound to the effect); the mixer bank untouched
+        {
+            const int sl = prv::instrumentSlot (0, 0);
+            pr.withLock ([&] { prv::initFxSlot (song.mixer.slot (sl), prv::FxType::Drive); });
+            ed.refreshAll(); ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); pump (5);
+            const int u0 = pr.history.undoCount();
+            asked.clear();
+            if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
+            settle();
+            const bool scope = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (INSTRUMENT 01");
+            const bool mapped = pick ("MAP MODULATION") && pick ("ENV 1");
+            const auto* ib = song.instruments[0].bank.get();
+            const bool ok = mapped && ib != nullptr && ib->src[prv::kBankLfos].route[0].target == sl && ib->src[prv::kBankLfos].route[0].param == 0
+                            && ib->src[prv::kBankLfos].route[0].fxId == song.mixer.slot (sl).fxId && ! song.mixer.bank && pr.history.undoCount() == u0 + 1;
+            mx.tick(); pump (3);
+            auto* k0 = mx.fxParamKnob (0);
+            const bool ring = k0 != nullptr && k0->modLo >= 0.0f && k0->modHi > k0->modLo;   // (ENV 1: unipolar, +50% from its setting)
+            snapTo (ed, out, "modv4_map_fx_knob_1440.png");
+            check (scope && ok && ring, "MOD-V4 B: an effect on instrument 01's insert - MAP MODULATION in the instrument's scope " + juce::String (scope ? "yes" : "NO")
+                   + "; ENV 1 mapped in its own bank, bound to the effect, the mixer bank untouched, one undo step " + (ok ? "yes" : "NO") + "; its knob shows the reach "
+                   + (ring ? "yes" : "NO") + " (" + ed.statusText + ")");
+        }
+        // 3. a built-in synth (SUB on 02): a continuous control offers it (its bank), a choice (MODE) doesn't; a source with 8 routes refuses
+        {
+            pr.withLock ([&] { prv::makeBuiltin (song.instruments[1], prv::kSubKey); });
+            pr.editorState.instrument = 1; ed.setView (V::Engine); pump (5);
+            const auto& ps = prv::builtinParams (prv::kSubKey);
+            int shape = -1, mode = -1;
+            for (int i = 0; i < (int) ps.size(); ++i) { if (shape < 0 && juce::String (ps[(size_t) i].name) == "SHAPE") shape = i; if (mode < 0 && juce::String (ps[(size_t) i].name) == "MODE") mode = i; }
+            asked.clear(); ed.getEnginePage().knobMenu (shape); settle();
+            const bool cont = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (INSTRUMENT 02");
+            const bool mapped = pick ("MAP MODULATION") && pick ("LFO 1");
+            asked.clear(); ed.getEnginePage().knobMenu (mode); settle();
+            const bool noChoice = asked.size() > 0 && ! asked[0].startsWith ("MAP MODULATION");
+            // a choice refused through the edit itself too; LFO 1 moving 8 controls of 02 already: a ninth is refused, said
+            juce::String saidChoice;
+            const bool choiceRefused = ! prv::ui::mapBankSource (pr, 1, 0, prv::kAutoInstrumentBase + 1, mode, 0.2f, "MODE", &saidChoice) && saidChoice.contains ("CHOICE");
+            std::vector<int> cont8;
+            for (int i = 0; i < (int) ps.size() && (int) cont8.size() < prv::kModRoutes; ++i) if (i != shape && ps[(size_t) i].kind != 3) cont8.push_back (i);
+            for (size_t k = 0; k + 1 < cont8.size(); ++k) prv::ui::mapBankSource (pr, 1, 0, prv::kAutoInstrumentBase + 1, cont8[k], 0.2f, "X");
+            juce::String said;
+            const bool refused = choiceRefused && ! prv::ui::mapBankSource (pr, 1, 0, prv::kAutoInstrumentBase + 1, cont8.back(), 0.2f, "Y", &said) && said.contains ("MOVES 8 CONTROLS ALREADY");
+            const auto* ib = song.instruments[1].bank.get();
+            const bool first = ib != nullptr && ib->src[0].route[0].target == prv::kAutoInstrumentBase + 1 && ib->src[0].route[0].param == shape;
+            ed.getEnginePage().tick(); pump (3);
+            auto* sk = ed.getEnginePage().sliderFor (shape);
+            const bool ring = sk != nullptr && sk->modLo >= 0.0f && sk->modHi > sk->modLo && sk->modNow < -1.5f;   // (LFO 1 +50%, both ways; stopped: no live marker)
+            snapTo (ed, out, "modv4_map_synth_knob_1440.png");
+            check (cont && mapped && first && noChoice && refused && ring, "MOD-V4 B: SUB's SHAPE - MAP MODULATION (INSTRUMENT 02) " + juce::String (cont ? "yes" : "NO") + ", LFO 1 mapped in its bank "
+                   + (mapped && first ? "yes" : "NO") + "; MODE (a choice) offers none " + (noChoice ? "yes" : "NO") + "; a ninth route on LFO 1 refused and said " + (refused ? "yes" : "NO")
+                   + "; SHAPE's knob shows the reach (no live marker while stopped) " + (ring ? "yes" : "NO"));
+        }
+        prv::ui::menuHook() = savedHook;
+    }
     static void c07to10 (const juce::File& out)
     {
         line ("PW.4 C07-C10: CMD-CLICK CLONING, FX ENTRY, FX SHIFT SELECTION, SELECT ALL MATCHING FX COMMANDS (POLAR 1440 x 940)");
@@ -10233,6 +10336,7 @@ int main (int argc, char** argv)
         if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
         if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
+        if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10285,6 +10389,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
     prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
     prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
+    prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

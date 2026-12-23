@@ -299,6 +299,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/ArrangePage.cpp
     Source/ui/MixerPage.cpp
     Source/ui/ModPage.cpp
+    Source/ui/BankEdit.cpp
     Source/ui/ModGraph.cpp
     Source/ui/PresetBrowser.cpp
     Source/ui/DeviceModPanel.cpp

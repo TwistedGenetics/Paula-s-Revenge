@@ -6,6 +6,7 @@
 #include "Panels.h"
 #include <limits>
 #include "ChoiceBox.h"
+#include "BankEdit.h"   // (MOD-V4 B: MAP MODULATION on a synth's controls)
 #include "SynthPresets.h"
 #include "modern/ModernTheme.h"
 #include "heritage/Heritage.h"
@@ -1106,6 +1107,19 @@ void EnginePage::refresh()
 void EnginePage::tick()
 {
     if (shownInstrument != proc.editorState.instrument || inst().pluginKey != shownKey) refresh();
+    // (MOD-V4 B) a control its bank moves: the ring - the routes' reach from its own setting and, while playing, where the sources are now
+    {
+        const int i = proc.editorState.instrument;
+        const bool playing = proc.player.isPlaying();
+        for (auto& rw : rows)
+        {
+            if (! rw.slider) continue;
+            const auto br = i >= 0 && i < kMixInstruments ? bankReach (proc, kAutoInstrumentBase + i, rw.param) : BankReach {};
+            if (! br.any) { rw.slider->setMod (-1, -1, -1); continue; }
+            const float v = rw.slider->value;
+            rw.slider->setMod (juce::jlimit (0.0f, 1.0f, v + br.lo), juce::jlimit (0.0f, 1.0f, v + br.hi), playing ? juce::jlimit (0.0f, 1.0f, v + br.now) : -2.0f);
+        }
+    }
     if (shownKey == kGrainKey && (++waveTick % 3) == 0) readWave();
     if (shownKey == kHelixKey && helixtables::newPreviews()) { updateHelixButtons(); repaint(); }
 }
@@ -1175,6 +1189,9 @@ void EnginePage::knobMenu (int param)
     juce::Component::SafePointer<EnginePage> safe (this);
     static const char* letters[] = { "L", "Q", "H", "W" };
     std::vector<MenuItem> items;
+    // (MOD-V4 B) MAP MODULATION first - the instrument's own bank (LFO 1-5 / ENV 1-4); a choice (a mode, a switch) is never modulated
+    if (ps[(size_t) param].kind != 3)
+        items = bankMenuItems (proc, kAutoInstrumentBase + i, param, name, [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); });
     items.push_back ({ "AUTOMATE (DRAW ITS ENVELOPE)", [safe, i, param] { if (safe && safe->onAutomate) safe->onAutomate (kAutoInstrumentBase + i, param); } });
     if (automationItems) for (auto& m : automationItems (kAutoInstrumentBase + i, param)) items.push_back (std::move (m));
     for (int k = 0; k < kInstrumentKnobs; ++k)

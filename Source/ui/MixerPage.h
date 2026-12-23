@@ -293,6 +293,7 @@ public:
     MiniBar* stripSendBar (int i, int send) const;   // (tests: its send A / B)
     MiniBar* stripPanBar (int i) const;              // (tests: its PAN / BAL)
     FaderMeter* stripFader (int i) const;            // (tests: its fader)
+    PixSlider* fxParamKnob (int i) const { return i >= 0 && i < kFxParams ? param[i].get() : nullptr; }   // (tests: the FX page's knob i)
     PixButton* stripGroupKey (int i, int g) const;   // (tests: a track strip's G1-G8 key - item 13)
     juce::String stripName (int i) const;            // (tests: its name key's text)
     void stripNameMenu (int i);                      // (tests: as right-clicking its name)

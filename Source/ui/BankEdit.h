@@ -1,0 +1,42 @@
+// Paula's Revenge - (Modulation V4, MOD-V4 B) the banks as the interface edits them: an instrument's LFO 1-5 / ENV 1-4 and the mixer's.
+// One place for what every control's right-click (MAP MODULATION), the rings and the dock do to a bank, so they all edit the same routes:
+// map a source onto a control, change or invert its amount, remove it. Each change is one undo step (the instrument's or the mixer's), made
+// on a copy of the bank off the audio thread and swapped in under the lock - nothing is allocated or freed there. Which bank a control
+// belongs to (bankFor): an instrument's own controls (its synth's, its VOL / OUT / PAN, its EQ, its inserts) its bank; the mixer's (tracks,
+// groups, returns, the master, their EQ and inserts) the mixer bank - mixer inserts use mixer scope, never the instrument selected.
+#pragma once
+
+#include <JuceHeader.h>
+#include "../PluginProcessor.h"
+#include "ChoiceBox.h"   // (MenuItem)
+
+namespace prv::ui
+{
+constexpr int kMixerBank = kMixInstruments;   // (a bank number: 0 .. 62 an instrument's, kMixerBank the mixer's)
+
+juce::String bankSourceName (int source);       // "LFO 1" .. "LFO 5", "ENV 1" .. "ENV 4"
+juce::String bankName (const Song&, int bank);  // "INSTRUMENT 03 BASS", "MIXER"
+int  bankFor (int target);                      // the bank a control belongs to (see above); -1: none moves it (a routing switch, a modulator)
+bool bankTargetOk (int target, int param);      // a control a bank may move (continuous: never a switch, a choice or a modulator's own)
+
+struct BankRouteRef { int source = -1, route = -1; float amount = 0.0f; };
+// the bank's sources moving this control, in source order
+std::vector<BankRouteRef> bankRoutesOn (const Song&, int bank, int target, int param);
+const ModBank* bankOf (const Song&, int bank);
+
+// how far the control's bank moves it (its routes' reach, in its 0 .. 1 control, from its own setting) and where the sources are now (the
+// engine's last block): what a ring draws. any: something in its bank moves it
+struct BankReach { bool any = false; float lo = 0.0f, hi = 0.0f, now = 0.0f; };
+BankReach bankReach (const PaulaProcessor&, int target, int param);
+
+// the edits (message thread). false + why when refused: no such bank or control, or the source already has 8 routes
+bool mapBankSource (PaulaProcessor&, int bank, int source, int target, int param, float amount, const juce::String& name, juce::String* said = nullptr);
+bool unmapBankSource (PaulaProcessor&, int bank, int source, int target, int param, juce::String* said = nullptr);
+bool setBankRouteAmount (PaulaProcessor&, int bank, int source, int route, float amount, bool merge, juce::String* said = nullptr);
+bool invertBankRoute (PaulaProcessor&, int bank, int source, int route, juce::String* said = nullptr);
+
+// the right-click items for a control: MAP MODULATION... (opens LFO 1-5 / ENV 1-4, a source already on it marked) and, for each source on
+// it, its amount and REMOVE. `name` is how the control is written ("TRACK 1: PAN"); `status` hears what was done
+std::vector<MenuItem> bankMenuItems (PaulaProcessor&, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status);
+std::vector<MenuItem> bankSourceMenuItems (PaulaProcessor&, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status);   // (the second menu; tests)
+} // namespace prv::ui

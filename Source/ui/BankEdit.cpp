@@ -1,0 +1,221 @@
+// Paula's Revenge - (Modulation V4, MOD-V4 B) the banks as the interface edits them (BankEdit.h)
+#include "BankEdit.h"
+#include "../engine/Modulation.h"
+#include "../engine/BuiltinSynths.h"
+
+namespace prv::ui
+{
+juce::String bankSourceName (int k)
+{
+    if (k >= 0 && k < kBankLfos) return "LFO " + juce::String (k + 1);
+    if (k >= kBankLfos && k < kBankSources) return "ENV " + juce::String (k - kBankLfos + 1);
+    return "-";
+}
+
+juce::String bankName (const Song& s, int bank)
+{
+    if (bank == kMixerBank) return "MIXER";
+    if (bank < 0 || bank >= kMixInstruments) return "-";
+    const auto& nm = s.instruments[(size_t) bank].name;
+    return "INSTRUMENT " + juce::String::toHexString (bank + 1).paddedLeft ('0', 2).toUpperCase() + (nm.empty() ? juce::String() : " " + juce::String (nm).toUpperCase());
+}
+
+int bankFor (int target)
+{
+    if (target < 0) return -1;
+    if (target < kTotalSlots) return isInstrumentSlot (target) ? instrumentOfSlot (target) : kMixerBank;   // (an insert: its owner's scope)
+    if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMixInstruments) return target - kAutoInstrumentBase;
+    if (isInstStripTarget (target)) return target - kModInstStripBase < kMixInstruments ? target - kModInstStripBase : -1;
+    if (isInstEqTarget (target)) return target - kModEqInstBase;
+    if (isEqTarget (target)) return kMixerBank;
+    if ((target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target) || isReturnStripTarget (target) || target == kModMasterStrip) return kMixerBank;
+    return -1;   // (a MACRO, a modulator's control, anything else: not a bank's)
+}
+
+bool bankTargetOk (int target, int param)
+{
+    if (bankFor (target) < 0 || param < 0) return false;
+    if (target < kTotalSlots) return true;
+    if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMixInstruments) return param < 512;   // (512 up: a GEAR control - MIDI)
+    if (isInstStripTarget (target)) return param < kModInstStripParams;
+    if (isEqTarget (target)) return param < kModEqParams;
+    if (target >= kModStripBase && target < kModStripBase + kMixTracks) return param < kModStripParams || param == kModStripPan;
+    if (isGroupStripTarget (target)) return param < kModGroupStripParams;
+    if (isReturnStripTarget (target)) return param < kModReturnStripParams;
+    if (target == kModMasterStrip) return param == 0;
+    return false;
+}
+
+const ModBank* bankOf (const Song& s, int bank)
+{
+    if (bank == kMixerBank) return s.mixer.bank.get();
+    if (bank >= 0 && bank < kMixInstruments) return s.instruments[(size_t) bank].bank.get();
+    return nullptr;
+}
+
+std::vector<BankRouteRef> bankRoutesOn (const Song& s, int bank, int target, int param)
+{
+    std::vector<BankRouteRef> out;
+    if (const auto* b = bankOf (s, bank))
+        for (int k = 0; k < kBankSources; ++k)
+            for (int r = 0; r < kModRoutes; ++r)
+                if (const auto& rt = b->src[k].route[r]; rt.valid() && rt.target == target && rt.param == param) out.push_back ({ k, r, rt.amount });
+    return out;
+}
+
+BankReach bankReach (const PaulaProcessor& proc, int target, int param)
+{
+    BankReach r;
+    const int bank = bankFor (target);
+    const auto* b = bankOf (proc.song, bank);
+    if (b == nullptr) return r;
+    const auto* eng = const_cast<PaulaProcessor&> (proc).player.mixer().bankMods.get();   // (read only: the sources' outputs)
+    for (int k = 0; k < kBankSources; ++k)
+    {
+        const auto& md = b->src[k];
+        if (! md.on() || md.x.bypass) continue;
+        for (const auto& rt : md.route)
+            if (rt.valid() && rt.target == target && rt.param == param)
+            {
+                r.any = true;
+                const bool bi = modBipolar (md);
+                r.lo += std::min (rt.amount * (bi ? -1.0f : 0.0f), rt.amount);
+                r.hi += std::max (rt.amount * (bi ? -1.0f : 0.0f), rt.amount);
+                if (eng != nullptr) r.now += rt.amount * eng->uiOut[modBankSlot (bank, k)].load (std::memory_order_relaxed);
+            }
+    }
+    return r;
+}
+
+namespace
+{
+    bool refuse (juce::String* said, const juce::String& why) { if (said) *said = why; return false; }
+    // one undo step: the bank changed on a copy (made here, off the audio thread), swapped in under the lock; the old one leaves with `next`
+    bool commitBank (PaulaProcessor& proc, int bank, const juce::String& label, bool merge, const std::function<bool (ModBank&)>& change)
+    {
+        const auto* cur = bankOf (proc.song, bank);
+        BankRef next;
+        next.p = std::make_unique<ModBank> (cur != nullptr ? *cur : makeModBank());
+        if (! change (*next.p)) return false;
+        if (bank == kMixerBank) proc.history.mixer (label.toUpperCase(), merge);
+        else proc.history.instrument (bank, label.toUpperCase(), merge);
+        proc.withLock ([&] { std::swap (bank == kMixerBank ? proc.song.mixer.bank : proc.song.instruments[(size_t) bank].bank, next); });
+        return true;
+    }
+    juce::String pct (float a) { return (a >= 0 ? "+" : "") + juce::String (juce::roundToInt (a * 100.0f)) + "%"; }
+}
+
+bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int param, float amount, const juce::String& name, juce::String* said)
+{
+    if (bank < 0 || bank > kMixerBank || bankFor (target) != bank) return refuse (said, "NOT A CONTROL THIS BANK MOVES");
+    if (source < 0 || source >= kBankSources || ! bankTargetOk (target, param)) return refuse (said, "NOT A CONTROL MODULATION MOVES");
+    if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMixInstruments)   // (a built-in's choice - a mode, a switch - is never moved)
+    {
+        const auto& ps = builtinParams (proc.song.instruments[(size_t) (target - kAutoInstrumentBase)].pluginKey);
+        if (param < (int) ps.size() && ps[(size_t) param].kind == 3) return refuse (said, "A CHOICE (A MODE, A SWITCH) ISN'T MODULATED");
+    }
+    const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
+    bool full = false;
+    const bool ok = commitBank (proc, bank, "MAP " + bankSourceName (source) + " > " + name, false, [&] (ModBank& b)
+    {
+        auto& md = b.src[source];
+        for (auto& r : md.route) if (r.valid() && r.target == target && r.param == param) { r.amount = std::clamp (amount, -1.0f, 1.0f); return true; }   // (on it already)
+        for (auto& r : md.route)
+            if (! r.valid())
+            {
+                r = ModRoute {};
+                r.target = target; r.param = param; r.amount = std::clamp (amount, -1.0f, 1.0f); r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx;
+                return true;
+            }
+        full = true;
+        return false;
+    });
+    if (! ok) return refuse (said, full ? bankSourceName (source) + " OF " + bankName (proc.song, bank) + " MOVES " + juce::String (kModRoutes) + " CONTROLS ALREADY: REMOVE ONE FIRST" : "NOT MAPPED");
+    if (said)
+    {
+        *said = bankSourceName (source) + " OF " + bankName (proc.song, bank) + " NOW MOVES " + name + " (" + pct (amount) + ")";
+        if (bank == kMixerBank && source >= kBankLfos) *said += " - SET WHAT TRIGGERS IT ON MIXER MODULATION";   // (a mixer ENV needs its trigger)
+    }
+    return true;
+}
+
+bool unmapBankSource (PaulaProcessor& proc, int bank, int source, int target, int param, juce::String* said)
+{
+    if (bankOf (proc.song, bank) == nullptr || source < 0 || source >= kBankSources) return refuse (said, "NOTHING TO REMOVE");
+    juce::String nm;
+    const bool ok = commitBank (proc, bank, "REMOVE " + bankSourceName (source) + " MODULATION", false, [&] (ModBank& b)
+    {
+        bool any = false;
+        for (auto& r : b.src[source].route) if (r.valid() && r.target == target && r.param == param) { nm = r.name; r = ModRoute {}; any = true; }
+        return any;
+    });
+    if (! ok) return refuse (said, "NOTHING TO REMOVE");
+    if (said) *said = bankSourceName (source) + " NO LONGER MOVES " + nm;
+    return true;
+}
+
+bool setBankRouteAmount (PaulaProcessor& proc, int bank, int source, int route, float amount, bool merge, juce::String* said)
+{
+    const auto* b = bankOf (proc.song, bank);
+    if (b == nullptr || source < 0 || source >= kBankSources || route < 0 || route >= kModRoutes || ! b->src[source].route[route].valid()) return refuse (said, "NO SUCH ROUTE");
+    const float a = std::clamp (amount, -1.0f, 1.0f);
+    const juce::String nm = b->src[source].route[route].name;
+    if (! commitBank (proc, bank, bankSourceName (source) + " AMOUNT", merge, [&] (ModBank& nb) { nb.src[source].route[route].amount = a; return true; })) return false;
+    if (said) *said = bankSourceName (source) + " > " + nm + ": " + pct (a);
+    return true;
+}
+
+bool invertBankRoute (PaulaProcessor& proc, int bank, int source, int route, juce::String* said)
+{
+    const auto* b = bankOf (proc.song, bank);
+    if (b == nullptr || source < 0 || source >= kBankSources || route < 0 || route >= kModRoutes || ! b->src[source].route[route].valid()) return refuse (said, "NO SUCH ROUTE");
+    return setBankRouteAmount (proc, bank, source, route, -b->src[source].route[route].amount, false, said);
+}
+
+std::vector<MenuItem> bankSourceMenuItems (PaulaProcessor& proc, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status)
+{
+    std::vector<MenuItem> items;
+    const int bank = bankFor (target);
+    if (bank < 0 || ! bankTargetOk (target, param)) return items;
+    const auto on = bankRoutesOn (proc.song, bank, target, param);
+    PaulaProcessor* pp = &proc;
+    for (int k = 0; k < kBankSources; ++k)
+    {
+        juce::String label = bankSourceName (k);
+        for (const auto& o : on) if (o.source == k) label += "  (ON IT: " + pct (o.amount) + ")";
+        items.push_back ({ label, [pp, bank, k, target, param, name, status]
+        {
+            juce::String said;
+            mapBankSource (*pp, bank, k, target, param, 0.5f, name, &said);
+            if (status) status (said);
+        } });
+    }
+    return items;
+}
+
+std::vector<MenuItem> bankMenuItems (PaulaProcessor& proc, int target, int param, const juce::String& name, std::function<void (const juce::String&)> status)
+{
+    std::vector<MenuItem> items;
+    const int bank = bankFor (target);
+    if (bank < 0 || ! bankTargetOk (target, param)) return items;
+    PaulaProcessor* pp = &proc;
+    const juce::String scope = bankName (proc.song, bank);
+    items.push_back ({ "MAP MODULATION... (" + scope + ": LFO 1-5 / ENV 1-4)", [pp, target, param, name, status, scope]
+    {
+        showMenu ("MAP " + name + " - " + scope, bankSourceMenuItems (*pp, target, param, name, status));
+    } });
+    for (const auto& o : bankRoutesOn (proc.song, bank, target, param))
+    {
+        const int src = o.source, rt = o.route;
+        items.push_back ({ "INVERT " + bankSourceName (src) + " (" + pct (o.amount) + ")", [pp, bank, src, rt, status]
+        {
+            juce::String said; invertBankRoute (*pp, bank, src, rt, &said); if (status) status (said);
+        } });
+        items.push_back ({ "REMOVE " + bankSourceName (src) + " MODULATION", [pp, bank, src, target, param, status]
+        {
+            juce::String said; unmapBankSource (*pp, bank, src, target, param, &said); if (status) status (said);
+        } });
+    }
+    return items;
+}
+} // namespace prv::ui

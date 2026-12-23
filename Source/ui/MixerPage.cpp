@@ -13,6 +13,7 @@
 #include "InlineEdit.h"   // (Production Workflow item 11)
 #include "FxSlotMenu.h"   // (Production Workflow items 5 + 36)
 #include "MeterColours.h"
+#include "BankEdit.h"   // (MOD-V4 B: MAP MODULATION on the strips' controls)
 #include "modern/ModernTheme.h"
 #include "../engine/Effects.h"
 #include "../engine/LowEnd.h"
@@ -362,7 +363,15 @@ public:
         };
         nameBtn.onDoubleClick = [this] { if (kind == Kind::Track && namesShared()) renameTrack(); else if (kind == Kind::Group) renameGroup(); };
         fader.track = kind == Kind::Track || kind == Kind::Group ? index : (kind == Kind::Return ? 5 + index : 3);
-        fader.onColourMenu = [this] { if (page.onMeterColourMenu) page.onMeterColourMenu(); };
+        fader.onColourMenu = [this]
+        {
+            // (MOD-V4 B) its VOLUME's modulation (the mixer bank), then the meters' colour
+            std::vector<MenuItem> items;
+            addBankItems (items, BankCtl::Volume);
+            juce::Component::SafePointer<MixStrip> safe (this);
+            items.push_back ({ "VU METER COLOUR...", [safe] { if (safe && safe->page.onMeterColourMenu) safe->page.onMeterColourMenu(); } });
+            showMenu (whoName() + " FADER", std::move (items));
+        };
         eqBtn.onClick = [this] { page.openChannel (eqChannel()); refresh(); };   // (CP15 review: a group's, a return's, the master's EQ page too)
         // PICTURES: the channel's EQ curve drawn faintly behind EQ (flat: nothing)
         eqBtn.decorate = [this] (juce::Graphics& g, juce::Rectangle<float> r, const Theme::Palette& P)
@@ -437,13 +446,17 @@ public:
             // (a group's send: right-click - PRE / POST its fader; a track's is set on its channel page, as before)
             send[s].onRightClick = [this, s]
             {
-                if (kind != Kind::Group) return;
-                // (CP16 review s7) PRE / POST its fader, and its automation: AUTOMATE and the lane's EDIT / BYPASS / CLEAR
-                const bool on = ! page.processor().song.mixer.group[index].sendPre[s];
-                juce::Component::SafePointer<MixStrip> safe (this);
-                std::vector<MenuItem> items { { on ? "MAKE IT PRE-FADER" : "MAKE IT POST-FADER", [safe, s, on]
-                    { if (safe) safe->page.edit (safe->whoName() + " SEND " + (char) ('A' + s) + (on ? " PRE-FADER" : " POST-FADER"), false, [safe, s, on] (MixerSettings& m) { m.group[safe->index].sendPre[s] = on; }); } } };
-                addAutomationItems (items, 1 + s, "AUTOMATE (DRAW ITS ENVELOPE)");
+                std::vector<MenuItem> items;
+                addBankItems (items, s == 0 ? BankCtl::SendA : BankCtl::SendB);   // (MOD-V4 B: the mixer bank)
+                if (kind == Kind::Group)
+                {
+                    // (CP16 review s7) PRE / POST its fader, and its automation: AUTOMATE and the lane's EDIT / BYPASS / CLEAR
+                    const bool on = ! page.processor().song.mixer.group[index].sendPre[s];
+                    juce::Component::SafePointer<MixStrip> safe (this);
+                    items.push_back ({ on ? "MAKE IT PRE-FADER" : "MAKE IT POST-FADER", [safe, s, on]
+                        { if (safe) safe->page.edit (safe->whoName() + " SEND " + (char) ('A' + s) + (on ? " PRE-FADER" : " POST-FADER"), false, [safe, s, on] (MixerSettings& m) { m.group[safe->index].sendPre[s] = on; }); } });
+                    addAutomationItems (items, 1 + s, "AUTOMATE (DRAW ITS ENVELOPE)");
+                }
                 showMenu (whoName() + " SEND " + (char) ('A' + s), std::move (items));
             };
             if (kind == Kind::Track || kind == Kind::Group) addAndMakeVisible (send[s]);
@@ -486,10 +499,10 @@ public:
         };
         pan.onRightClick = [this]
         {
-            if (kind != Kind::Group) return;
-            std::vector<MenuItem> items;   // (CP16 review s7) a group's BALANCE: its automation
-            addAutomationItems (items, 3, "AUTOMATE ITS BALANCE (DRAW THE ENVELOPE)");
-            showMenu (whoName() + " BALANCE", std::move (items));
+            std::vector<MenuItem> items;
+            addBankItems (items, BankCtl::Pan);   // (MOD-V4 B: the mixer bank)
+            if (kind == Kind::Group) addAutomationItems (items, 3, "AUTOMATE ITS BALANCE (DRAW THE ENVELOPE)");   // (CP16 review s7) a group's BALANCE: its automation
+            showMenu (whoName() + (kind == Kind::Track ? " PAN" : " BALANCE"), std::move (items));
         };
         if (kind != Kind::Master) addAndMakeVisible (pan);
         // (Production Workflow item 13, owner testing 22 Dec 2026) under PAN: the track's one destination - G1 .. G8 in two rows; lit: the
@@ -510,8 +523,9 @@ public:
         if (kind == Kind::Group)
             fader.onColourMenu = [this]
             {
-                // (CP16 review s7) a group's fader: its automation, then the meters' colour (as every strip's right-click)
+                // (CP16 review s7) a group's fader: its modulation (MOD-V4 B) and automation, then the meters' colour (as every strip's right-click)
                 std::vector<MenuItem> items;
+                addBankItems (items, BankCtl::Volume);
                 addAutomationItems (items, 0, "AUTOMATE ITS VOLUME (DRAW THE ENVELOPE)");
                 juce::Component::SafePointer<MixStrip> safe (this);
                 items.push_back ({ "VU METER COLOUR...", [safe] { if (safe && safe->page.onMeterColourMenu) safe->page.onMeterColourMenu(); } });
@@ -955,6 +969,33 @@ public:
         }
         items.push_back ({ automateWords, [safe, target, param] { if (safe && safe->page.onAutomate) safe->page.onAutomate (target, param); } });
         if (page.automationItems) for (auto& m : page.automationItems (target, param)) items.push_back (std::move (m));
+    }
+    // (MOD-V4 B) MAP MODULATION on a strip's control (the mixer bank): its VOLUME, a send, PAN / BALANCE - where the strip has one a bank
+    // moves (a track's: VOLUME, SEND A / B, PAN; a group's: VOLUME, SEND A / B, BALANCE; a return's: VOLUME, BALANCE; the master's: VOLUME).
+    // A group's send that couldn't move without making a loop isn't offered (addAutomationItems says why)
+    enum class BankCtl { Volume, SendA, SendB, Pan };
+    std::pair<int, int> bankTarget (BankCtl c) const   // (tests too) {target, param}, or {-1, -1}
+    {
+        switch (kind)
+        {
+            case Kind::Track:  return { kModStripBase + index, c == BankCtl::Volume ? 0 : c == BankCtl::SendA ? 1 : c == BankCtl::SendB ? 2 : kModStripPan };
+            case Kind::Group:  return { kModGroupStripBase + index, c == BankCtl::Volume ? 0 : c == BankCtl::SendA ? 1 : c == BankCtl::SendB ? 2 : 3 };
+            case Kind::Return: return c == BankCtl::Volume ? std::pair<int, int> { kModReturnStripBase + index, 0 } : c == BankCtl::Pan ? std::pair<int, int> { kModReturnStripBase + index, 1 } : std::pair<int, int> { -1, -1 };
+            case Kind::Master: return c == BankCtl::Volume ? std::pair<int, int> { kModMasterStrip, 0 } : std::pair<int, int> { -1, -1 };
+        }
+        return { -1, -1 };
+    }
+    std::vector<MenuItem> bankItemsFor (BankCtl c) { std::vector<MenuItem> v; addBankItems (v, c); return v; }   // (tests)
+    void addBankItems (std::vector<MenuItem>& items, BankCtl c)
+    {
+        const auto [target, param] = bankTarget (c);
+        if (target < 0) return;
+        auto& proc = page.processor();
+        if (kind == Kind::Group && (c == BankCtl::SendA || c == BankCtl::SendB) && mixroute::movingSendRefused (proc.song.mixer, proc.song.movedGroupSends(), target, param, nullptr)) return;
+        const juce::String what = c == BankCtl::Volume ? "VOLUME" : c == BankCtl::SendA ? "SEND A" : c == BankCtl::SendB ? "SEND B" : (kind == Kind::Track ? "PAN" : "BALANCE");
+        juce::Component::SafePointer<MixStrip> safe (this);
+        for (auto& m : bankMenuItems (proc, target, param, whoName() + ": " + what, [safe] (const juce::String& s) { if (safe) { if (safe->page.onStatus) safe->page.onStatus (s); safe->refresh(); } }))
+            items.push_back (std::move (m));
     }
     // right-click on an insert slot: COPY / PASTE / CLEAR / BYPASS / OPEN
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
@@ -1537,7 +1578,11 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             const auto& ps = fxParams (s.type);
             if (i >= (int) ps.size() || ! ps[(size_t) i].target()) return;   // (Test Build 6: a setting - the GATE's mode - is never automated)
             const int slot = fxSlot;
-            std::vector<MenuItem> items { { "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } } };
+            // (MOD-V4 B) MAP MODULATION first: the bank of whoever owns the insert (an instrument's insert: its bank; a track's, a group's, a
+            // return's, the master's: the mixer bank)
+            juce::Component::SafePointer<MixerPage> safe (this);
+            std::vector<MenuItem> items = bankMenuItems (proc, slot, i, ModPage::targetName (proc, slot, i), [safe] (const juce::String& m) { if (safe) { if (safe->onStatus) safe->onStatus (m); safe->repaint(); } });
+            items.push_back ({ "AUTOMATE (DRAW ITS ENVELOPE)", [this, slot, i] { if (onAutomate) onAutomate (slot, i); } });
             if (automationItems) for (auto& m : automationItems (slot, i)) items.push_back (std::move (m));
             for (auto& m : modulationItems (slot, i)) items.push_back (std::move (m));   // (D8, item 33: a modulation source too)
             showMenu (juce::String (ps[(size_t) i].name), std::move (items));
@@ -3079,6 +3124,8 @@ void MixerPage::tick()
                         }
                 }
             }
+            // (MOD-V4 B) its bank's routes (the insert's owner's) reach it too - the same ring
+            if (const auto br = bankReach (proc, fxSlot, i); br.any) { any = true; lo += br.lo; hi += br.hi; now += br.now; }
             // (Mac feedback MF-004) where the control actually is: the value the engine gave the effect in its last block (after
             // automation, modulation, MACROs and the clamp) - never a simulation; a slot that hasn't played lately (bypassed,
             // switched off, the instrument silent) has no live marker. The range: the routes' reach from the knob's own value
