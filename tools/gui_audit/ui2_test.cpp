@@ -6670,7 +6670,15 @@ struct Ui2Test
         const auto near = [&] (juce::Point<int> p) { return p == placed; };
        #endif
         const bool back = w2 != nullptr && w2->isShowing() && near (w2->getPosition()) && ! mx.editorEmbedded();
-        if (! back) line ("     (reopened at " + (w2 != nullptr ? w2->getPosition().toString() : juce::String ("no window")) + ", placed " + placed.toString() + ", showing " + juce::String ((int) (w2 != nullptr && w2->isShowing())) + ")");
+        // (PW.5 native run 51600291308: the state went to a separate line, which the native step's log doesn't carry - now in the check's own line)
+        juce::String whereSaid;
+        if (! back)
+        {
+            const auto* dsp = w2 != nullptr ? juce::Desktop::getInstance().getDisplays().getDisplayForRect (w2->getScreenBounds()) : nullptr;
+            whereSaid = " [reopened at " + (w2 != nullptr ? w2->getPosition().toString() + " (screen " + w2->getScreenBounds().toString() + ")" : juce::String ("no window")) + ", placed " + placed.toString()
+                      + ", showing " + juce::String ((int) (w2 != nullptr && w2->isShowing())) + ", display area " + (dsp != nullptr ? dsp->userArea.toString() : juce::String ("-")) + "]";
+            line ("     (" + whereSaid + ")");
+        }
         const bool sameFx = prv_test::TestPluginCounters::instancesMade.load() == made0 + 1 && pr.pluginAt (mx.effectSlot()) != nullptr && &pr.pluginAt (mx.effectSlot())->instance() == fx;
         check (opened && ownSize, "M-9: a plug-in loaded on the FX page opens its own window, not the page; OPEN PLUG-IN WINDOW's key says it's in front; no EXPAND " + juce::String (opened ? "yes" : "NO")
                + "; at its own size, unscaled (" + sizeSaid + ") " + (ownSize ? "yes" : "NO"));
@@ -6705,7 +6713,7 @@ struct Ui2Test
                    + (mapped ? "yes" : "NO") + " and AUTOMATE offered " + (automate ? "yes" : "NO"));
         }
         check (closed && stayed && back && sameFx, "M-9: closed by hand it stays closed (nothing in the page; leaving and coming back doesn't reopen it) " + juce::String (closed && stayed ? "yes" : "NO")
-               + "; OPEN brings it back where it was " + (back ? "yes" : "NO") + "; the plug-in never made again " + (sameFx ? "yes" : "NO"));
+               + "; OPEN brings it back where it was " + (back ? "yes" : "NO" + whereSaid) + "; the plug-in never made again " + (sameFx ? "yes" : "NO"));
         if (auto* w3 = pluginWindowFor (fx)) { w3->closeButtonPressed(); pump (5); }
         // a plug-in instrument: its window floats, its parameters are in the instrument page; AUTOMATE opens its lane by the parameter
         {
