@@ -122,6 +122,7 @@ private:
     PixButton amigaBtn { "AMIGA L/R", true };
     PixButton monoBtn { "POLY", true };   // (Production Workflow item 28) POLY / MONO: one note at a time
     PixSlider pan { "PAN" };
+    bool wideShort = false;   // (PW.6) the modulation dock is under the page
     UtilityStrip utility { proc };   // WIDTH, MONO BELOW, VOL (= the instrument's VOL)
 public:
     UtilityStrip& utilityStrip() { return utility; }   // (tests)

@@ -341,7 +341,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     juce::Rectangle<float> bottomRow (M, H - S (10) - S (40), W - 2 * M, S (40));
     // (PW.6) the permanent navigation bar, under the transport row on every page
     juce::Rectangle<float> navBar (M, S (153), W - 2 * M, S (30));
-    const float mainTop = S (190), mainBottom = bottomRow.getY() - S (12);
+    const bool navShown = prv::ui::modV4Default();   // (the layout before the V4 interface, kept for traceability, stays as it was)
+    const float mainTop = S (navShown ? 190.0f : 158.0f), mainBottom = bottomRow.getY() - S (12);
 
     // ---- title: the wordmark (painted), the song centred, then the status read-out, CPU and HELP at the right
     {
@@ -417,7 +418,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         bankBar.setVisible (banksWanted);
         if (banksWanted) bankBar.setBounds (row.removeFromRight (std::min (row.getWidth(), K (banksW))).toNearestInt());
     }
-    nav.setVisible (true);
+    nav.setVisible (navShown);
     nav.setBounds (navBar.toNearestInt());
     refreshNav();
     // ---- the bottom row: AUDIO (models and options), the view keys, TABLE (PG-023), RADIO, MORE

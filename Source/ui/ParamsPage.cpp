@@ -1,5 +1,6 @@
 // Paula's Revenge - instrument parameters page (envelopes, filter, pan)
 #include "ParamsPage.h"
+#include "DockField.h"
 #include "BankEdit.h"   // (MOD-V4 B)
 #include "Tooltips.h"
 #include "ChoiceBox.h"
@@ -612,6 +613,30 @@ void ParamsPage::resized()
     titleArea = r.removeFromTop (rowH).toFloat();
     r.removeFromTop (gap);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
+    // (PW.6) the modulation dock under the page: it is wide and short - its keys in one row, all of them, so the knobs keep their size
+    wideShort = polar() && (float) getWidth() > (float) getHeight() * 2.3f;
+    PixButton* const pageKeys[] = { &playBtn, &resetBtn, &pluginBtn, &onBtn, &learnA, &learnB, &closeBtn };
+    for (auto* b : pageKeys) b->getProperties().remove ("prvTextH");
+    if (wideShort)
+    {
+        auto row = r.removeFromBottom (rowH);
+        const float share[] = { 14, 9, 15, 5, 12, 12, 6 };
+        const int track = trackBox.preferredWidth (px);
+        float total = 0; for (float w : share) total += w;
+        const float unit = std::min (px * 6.4f, (float) (row.getWidth() - track - gap * 7) / total);
+        closeBtn.setBounds (row.removeFromRight ((int) (unit * share[6]))); row.removeFromRight (gap);
+        for (int k = 0; k < 6; ++k)
+        {
+            pageKeys[k]->setBounds (row.removeFromLeft ((int) (unit * share[k]))); row.removeFromLeft (gap);
+            if (k == 3) { trackBox.setBounds (row.removeFromLeft (track)); row.removeFromLeft (gap); }
+        }
+        for (auto* b : pageKeys) fitKeyText (*b);
+        r.removeFromBottom (gap);
+        phrases.setBounds (r);
+        polarShown = true;
+        layoutPolar (r);
+        return;
+    }
     // bottom: ON, the track and LEARN A / B for switching it, CLOSE
     auto bottom = r.removeFromBottom (rowH);
     {
@@ -908,7 +933,9 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         cwL = (int) std::max (DL * 1.16f, S (66 * c)); cwM = (int) std::max (DM * 1.24f, S (56 * c));
         chL = (int) std::ceil (DL) + tb; chM = (int) std::ceil (DM) + tb;
     };
-    auto wF  = [&] { return 2 * P + 2 * cwL + 5 * cwM; };
+    // (PW.6) wide and short: all five modules side by side, each the page's whole height - the filter's knobs in two rows, the graphs what's over
+    const bool one = wideShort;
+    auto wF  = [&] { return one ? 2 * P + std::max ({ 2 * cwL + cwM, 4 * cwM, I (290 * c) }) : 2 * P + 2 * cwL + 5 * cwM; };
     auto wFE = [&] { return 2 * P + 4 * cwM; };
     auto panW = [&] { return std::max (cwM, amigaW); };
     // (Production Workflow item 29) VOLUME's fifth knob, OUT: in two rows - WIDTH MONO PAN under the header's keys, VOL (large) and OUT
@@ -920,9 +947,10 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     auto wVE = [&] { return 2 * P + 4 * cwM; };
     auto ptShare = [&] { return (double) pt2 * (W - 2 * G) / (double) (wV() + wVE() + pt2); };
     auto ptH = [&] (int cols) { const int rows = cols >= 3 ? 3 : 5; return Hh + rows * keyH + (rows - 1) * rg + P; };
-    auto hA = [&] { return std::max (Hh + keyH + rg + chL + P, Hh + graphMin + rg + chM + P); };
-    auto hB = [&] { return std::max ({ hV(), Hh + graphMin + rg + chM + P, ptH (ptShare() >= pt3 ? 3 : 2) }); };
-    auto fits = [&] { return wF() + G + wFE() <= W && wV() + G + wVE() + G + pt2 <= W && hA() + G + hB() <= H; };
+    auto hA = [&] { return std::max (Hh + keyH + rg + chL + P + (one ? rg + chM : 0), Hh + graphMin + rg + chM + P); };
+    auto hB = [&] { return std::max ({ hV(), Hh + graphMin + rg + chM + P, ptH (! one && ptShare() >= pt3 ? 3 : 2) }); };
+    auto fits = [&] { if (one) return wF() + wFE() + wV() + wVE() + pt2 + 4 * G <= W && std::max (hA(), hB()) <= H;
+                      return wF() + G + wFE() <= W && wV() + G + wVE() + G + pt2 <= W && hA() + G + hB() <= H; };
     auto fitAll = [&]
     {
         z = 1.15f; c = 1.0f;
@@ -957,8 +985,8 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     for (auto* sl : { &utility.width, &utility.mono, &utility.vol, &utility.out }) { sl->nameTextH = textU; sl->arcColour = cyan; }
 
     // the height: the two bands, then the display, then the graphs
-    int aH = hA(), bH = hB();
-    int spare = H - (aH + G + bH), scopeH = 0;
+    int aH = one ? H : hA(), bH = one ? H : hB();
+    int spare = one ? 0 : H - (aH + G + bH), scopeH = 0;
     if (spare >= I (120)) { scopeH = std::min (spare - G, (int) ((float) H * 0.40f)); spare -= scopeH + G; }
     spare = std::max (0, spare);
     aH += spare / 2; bH += spare - spare / 2;
@@ -972,6 +1000,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     }
     else filterScope.setBounds ({});
     filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
+    const auto whole = r;
     auto bandA = r.removeFromTop (aH); r.removeFromTop (G);
     auto bandB = r;
 
@@ -988,6 +1017,8 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         }
         return out;
     };
+    std::vector<juce::Rectangle<int>> five;
+    if (one) five = split (whole, { wF(), wFE(), wV(), wVE(), pt2 });
     // a row of knobs across its width, each its share (large or not), the dials centred on one line and the names on another
     auto knobCells = [&] (juce::Rectangle<int> row, std::initializer_list<bool> large)
     {
@@ -1008,7 +1039,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
 
     // ---- band A: FILTER | FILTER ENVELOPE
     {
-        auto mods = split (bandA, { wF(), wFE() });
+        auto mods = one ? std::vector<juce::Rectangle<int>> { five[0], five[1] } : split (bandA, { wF(), wFE() });
         auto fM = mods[0];
         filterBox = fM.toFloat();
         auto hdr = headerKeys (fM);
@@ -1017,12 +1048,25 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         fitModelText();
         auto in = inner (fM);
         auto types = in.removeFromTop (keyH); in.removeFromTop (rg);
-        typeLabelP = types.removeFromLeft (I (56 * c)).toFloat();
+        typeLabelP = one ? juce::Rectangle<float>() : types.removeFromLeft (I (56 * c)).toFloat();
         const int tw = std::min (I (124 * c), (types.getWidth() - kg * 4) / 5);
         for (auto* b : { &fOff, &fLp, &fHp, &fBp, &fMore }) { b->setBounds (types.removeFromLeft (tw)); types.removeFromLeft (kg); }
-        auto cells = knobCells (in.withSizeKeepingCentre (in.getWidth(), std::min (in.getHeight(), chL)), { true, true, false, false, false, false, false });
+        if (one)
+        {
+            const int room = std::max (0, in.getHeight() - chL - chM - rg);
+            in = in.withTrimmedTop (room / 3).withTrimmedBottom (room / 3);
+            auto low = in.removeFromBottom (chM);
+            const auto a = knobCells (in.removeFromTop (chL), { true, true, false }), b = knobCells (low, { false, false, false, false });
+            cutoff.setBounds (a[0]); reso.setBounds (a[1]); envAmt.setBounds (a[2]);
+            keyTrk.setBounds (b[0]); fDrive.setBounds (b[1]); fMix.setBounds (b[2]); fChar.setBounds (b[3]);
+        }
+        else
+        {
+            auto cells = knobCells (in.withSizeKeepingCentre (in.getWidth(), std::min (in.getHeight(), chL)), { true, true, false, false, false, false, false });
+            int k = 0;
+            for (auto* c : std::initializer_list<juce::Component*> { &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar }) c->setBounds (cells[(size_t) k++]);
+        }
         int k = 0;
-        for (auto* c : std::initializer_list<juce::Component*> { &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar }) c->setBounds (cells[(size_t) k++]);
 
         auto feM = mods[1];
         fenvBox = feM.toFloat();
@@ -1036,7 +1080,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
 
     // ---- band B: VOLUME | VOL ENVELOPE | PITCH AND TIME
     {
-        auto mods = split (bandB, { wV(), wVE(), pt2 });
+        auto mods = one ? std::vector<juce::Rectangle<int>> { five[2], five[3], five[4] } : split (bandB, { wV(), wVE(), pt2 });
         // VOLUME: WIDTH MONO PAN in a row under the header - STEEP over MONO and AMIGA L/R over PAN in the header, each over the knob it
         // sets - then VOL (large) and (Production Workflow item 29) OUT under them: VOL into the instrument's EQ and effects, OUT what leaves
         auto vM = mods[0];
@@ -1100,7 +1144,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         auto ptM = mods[2];
         tuneBoxP = ptM.toFloat();
         auto t = inner (ptM);
-        const bool three = ptShare() >= pt3;   // (as the height was worked out)
+        const bool three = ! one && ptShare() >= pt3;   // (as the height was worked out)
         const int cols = three ? 3 : 2, rows = three ? 3 : 5;
         const int gapY = std::clamp ((t.getHeight() - rows * keyH) / std::max (1, rows - 1), rg, keyH);
         t = t.withSizeKeepingCentre (t.getWidth(), std::min (t.getHeight(), rows * keyH + (rows - 1) * gapY));

@@ -1625,8 +1625,10 @@ struct Ui2Test
             check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && ed.a500Btn.isVisible() && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible() && ! ed.audioBtn.isVisible(),
                    "(the checkpoint 3 layout comes back whole when revision 2 is off: - / + keys, model keys, A- / A+)");
             PaulaEditor::polarR2Enabled = true; ed.resized(); pump (5);
-            check (ed.isPolarR2() && hAfter8 - hBefore8 >= 95 && hAfter16 - hBefore16 >= 125,
-                   "pattern height at 1440 x 940: 8 tracks " + juce::String (hBefore8) + " -> " + juce::String (hAfter8) + " px (+" + juce::String (hAfter8 - hBefore8) + "), 16 tracks "
+            // (PW.6: the owner-approved navigation bar is permanent - its row comes off the height recovered, and nothing else does)
+            const int navRow = juce::roundToInt (prv::ui::modern::live().s (32.0f));
+            check (ed.isPolarR2() && ed.nav.isVisible() && hAfter8 + navRow - hBefore8 >= 95 && hAfter16 + navRow - hBefore16 >= 125,
+                   "the navigation bar's " + juce::String (navRow) + " px apart, pattern height at 1440 x 940: 8 tracks " + juce::String (hBefore8) + " -> " + juce::String (hAfter8) + " px (+" + juce::String (hAfter8 - hBefore8) + "), 16 tracks "
                    + juce::String (hBefore16) + " -> " + juce::String (hAfter16) + " px (+" + juce::String (hAfter16 - hBefore16) + ")");
             // ---- the transport row
             show (16, false, 9);
@@ -1890,7 +1892,9 @@ struct Ui2Test
                 ip.openParams(); ed.resized(); pump (5);   // (PARAMS laid out afresh: its page area)
                 const auto paramsArea = ed.params.getBounds();
                 // PARAMS' place: the same left, top and width; down to the spectrum strip's bottom too (EQ / FX have their own analysers)
-                auto inPlace = [&] { const auto b = mx.getBounds(); return b.getX() == paramsArea.getX() && b.getY() == paramsArea.getY() && b.getWidth() == paramsArea.getWidth()
+                // (PW.6: PARAMS is one of the instrument's pages with its bank docked, across the window; the EQ page keeps the panels beside it, from the
+                // same top to the same right edge)
+                auto inPlace = [&] { const auto b = mx.getBounds(); return b.getX() >= ed.instruments.getRight() && b.getY() == paramsArea.getY() && std::abs (b.getRight() - paramsArea.getRight()) <= 1
                                                                            && b.getBottom() >= paramsArea.getBottom() && b.getBottom() <= ed.getHeight(); };
                 // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default) the panel's EQ/FX key opens the instrument's EQ page - in PARAMS'
                 // place beside the panels, as before (the approved plan's dock is on EDIT and FX); its inserts' pages are focused: from PARAMS'
@@ -1908,7 +1912,7 @@ struct Ui2Test
                     what << " (view " << (int) st.view << " inset " << (int) mx.insetInWindow() << " params " << paramsArea.toString() << " panels " << (int) ed.sequence.isVisible()
                          << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << " CLOSE " << (int) keyShown (mx, "CLOSE") << " BACK " << (int) keyShown (mx, "BACK")
                          << " MIXER " << (int) ed.mixerBtn.getToggleState() << " spectrum " << (int) ed.spectrum.isVisible() << ")";
-                check (beside && keys && clean (mx, what), sz + "EQ/FX (the instrument's EQ page) in PARAMS' place " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
+                check (beside && keys && clean (mx, what), sz + "EQ/FX (the instrument's EQ page) from PARAMS' top to its right edge " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
                        + " beside the SEQUENCE, BLOCK and INSTRUMENTS panels, no dock; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
                 mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);   // (as a click on its insert 1)
                 what.clear();
@@ -1926,10 +1930,10 @@ struct Ui2Test
             ed.cycleInstrumentPages (1); pump (5);
             const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ed.instruments.isVisible() && ! ed.bankDock.isVisible();
             ed.cycleInstrumentPages (1); pump (5);
-            const bool tab2 = st.view == V::Params && ed.instruments.isVisible() && ! ed.bankDock.isVisible();
+            const bool tab2 = st.view == V::Params && ! ed.instruments.isVisible() && ed.bankDock.isVisible() && ed.bankDock.bank() == st.instrument;   // (PW.6: the instrument's bank docked)
             ed.cycleInstrumentPages (-1); pump (5);
             const bool tab3 = st.view == V::Mixer && mx.insetInWindow();
-            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels (the EQ page: no dock), then PARAMS; Shift+Tab back to EQ/FX");
+            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels (the EQ page: no dock), then PARAMS with the instrument's bank docked; Shift+Tab back to EQ/FX");
             ip.openParams(); pump (5);
             const bool toParams = st.view == V::Params;
             ip.openEqFx(); pump (5);
@@ -5233,15 +5237,20 @@ struct Ui2Test
     {
         line ("MF-006. PARAMS IN POLAR: rotaries at the FX dial, ADSR graphs, modules; every control kept, working, inside its module; other skins as before");
         using V = PaulaProcessor::EditorState::View;
+        for (bool docked : { false, true })
         for (auto& d : kMacSizes)
         {
+            const juce::ScopedValueSetter<bool> layout (prv::ui::modV4Default(), docked);   // (the earlier layout beside the panels; PW.6's with the dock)
             Rig r (22, d[0], d[1]);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& pp = ed.params;
             st.instrument = 0; ed.refreshAll();
             ed.instruments.openParams(); ed.resized(); pump (5);
-            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
+            const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + (docked ? ", the dock: " : ": ");
             check (st.view == V::Params && pp.polarLayout(), sz + "PARAMS laid out in POLAR's design");
             // (MF-006 R2) beside the side panels, the instruments in view (the owner's choice, 14 Dec 2026 22:41)
+            if (docked) check (! ed.instruments.isVisible() && ed.bankDock.isVisible() && ed.bankDock.bank() == 0 && pp.getBottom() <= ed.bankDock.getY() && pp.getWidth() > ed.getWidth() * 9 / 10,
+                               sz + "across the window above the instrument's bank (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
+            else
             check (ed.sequence.isVisible() && ed.instruments.isVisible() && pp.getRight() <= ed.getWidth() && pp.getX() >= ed.instruments.getRight(),
                    sz + "beside the SEQUENCE, BLOCK and INSTRUMENTS panels (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
             // every control shown, inside the page, rotaries at the FX dial (or less only if the page is short)
@@ -6589,6 +6598,8 @@ struct Ui2Test
             const bool noHandle = sa != nullptr && ! sa->modHandle;   // (the dock not showing the mixer bank)
             // the handle: the dock on the mixer's bank, LFO 4 picked; a press on SEND A's foot dragged right maps LFO 4 there and sets its depth
             prv::ui::dockShowHook() (prv::kChanBank0, true); ed.resized(); pump (3);
+            // (PW.6: a ring or a bar's foot dragged is the depth it shows - LFO 1's here, taken off first so the drag maps the source picked)
+            { juce::String said; prv::ui::unmapBankSource (pr, prv::kChanBank0, 0, prv::kModStripBase + 0, 1, &said); }
             dk.selectSource (3); mx.tickStripsNow(); pump (3);
             bool dragged = false; juce::String why;
             if (sa != nullptr)
@@ -11986,6 +11997,9 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
     prv_test::runGuardSection ("m5Shots"); Ui2Test::m5Shots (out);                          // (M-5)
     prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
+    prv_test::runGuardSection ("pw6Keys"); Ui2Test::pw6Keys (out);                          // (PW6-C01 / C02)
+    prv_test::runGuardSection ("pw6Interface"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);   // (PW.6)
+    prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)
     prv_test::runGuardSection ("triplets27"); Ui2Test::triplets27 (out);                    // (Production Workflow item 27)

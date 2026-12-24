@@ -1968,7 +1968,9 @@ void PaulaEditor::resized()
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
-    const bool panels = showPanels && ! wideView && dockBank < 0;
+    // (PW.6: nor beside the TB6 section opened from SONG MODULATORS - it takes the dock's place, and needs its width)
+    const bool sectionPage = prv::ui::modV4Default() && polarR2 && st.view == View::Mixer && mixer.insetInWindow() && mixer.songModulatorSectionOpen();
+    const bool panels = showPanels && ! wideView && dockBank < 0 && ! sectionPage;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
     sequence.wholeBtn.setToggleState ((fold & 7) == 6, juce::dontSendNotification);
