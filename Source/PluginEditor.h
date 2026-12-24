@@ -101,6 +101,7 @@ public:
     // a VST / AU synth (the processor's replaceKeepingSettings does it); from the instrument's right-click and MORE
     void replaceKeepSettings (int instrument);
     void askChangeInstrument();   // (items 23 + 49) CHANGE INSTRUMENT... on the highlighted notes / instrument lane
+    void askTriplets();           // (item 27, option 1) TRIPLETS... on one lane's highlighted notes: 3 IN 4 / 8 / 16 LINES
     // (Production Workflow items 16 + 50, D11) song jumps while the song plays: a click on a position or a section's name goes there
     // when the block playing ends (the default) or now, by the setting; the position menu has both, and calls a waiting one off
     bool songJumpClick (int pos);                 // a click: false when the setting is ONLY SELECTS (or the song isn't playing)

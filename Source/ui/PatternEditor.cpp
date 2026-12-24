@@ -3627,6 +3627,77 @@ juce::String PatternEditor::setCondition (uint8_t param)
     return m;
 }
 
+juce::String PatternEditor::tripletsSelection (int span)
+{
+    auto say = [this] (const juce::String& m) { if (onStatus) onStatus (m); return m; };
+    if (span != 4 && span != 8 && span != 16) return say ("TRIPLETS: 3 IN 4, 8 OR 16 LINES");
+    if (! hasSelection()) return say ("TRIPLETS: HIGHLIGHT THE NOTES OF ONE LANE FIRST");
+    const int gpt = groupsPerTrack();
+    const int t0 = sel.c0 / gpt, t1 = sel.c1 / gpt;
+    if (t0 != t1) return say ("TRIPLETS: HIGHLIGHT ONE LANE ONLY (ONE TRACK)");
+    const int blk = proc.song.safeBlock (sel.block >= 0 ? sel.block : st.block);
+    const auto& b = proc.song.blocks[(size_t) blk];
+    const uint8_t kM = cmdLetter ('M');
+    auto ownTiming = [kM] (const Cell& c)
+    {
+        uint8_t p = 0;
+        return c.has (kM, p) || c.has (3, p) || c.has (5, p) || (c.cmd == 0xE && (c.param >> 4) == 0xD) || (c.cmd2 == 0xE && (c.param2 >> 4) == 0xD);
+    };
+    // the highlighted notes, in order: those keeping their own timing stay where they are
+    std::vector<int> moving; int kept = 0;
+    for (int l = sel.l0; l <= sel.l1 && l < b.lines; ++l)
+    {
+        const auto& c = b.at (l, t0);
+        if (c.note == 0 || c.note == kNoteOff) continue;
+        if (ownTiming (c)) { ++kept; continue; }
+        moving.push_back (l);
+    }
+    if (moving.empty()) return say (kept > 0 ? "TRIPLETS: THE HIGHLIGHTED NOTES ALL HAVE A TIMING OF THEIR OWN (MXX, EDX OR A SLIDE) - LEFT AS THEY ARE" : "TRIPLETS: NO NOTES IN THE HIGHLIGHT");
+    // where each goes: the k-th on l0 + k x span / 3, on its nearest line, the rest as Mxx
+    struct Move { int from, to; int m; };
+    std::vector<Move> mv;
+    for (size_t k = 0; k < moving.size(); ++k)
+    {
+        const double at = (double) sel.l0 + (double) k * (double) span / 3.0;
+        const int line = (int) std::lround (at);
+        const int xx = (int) std::lround ((at - (double) line) * 128.0);   // (-64 .. 64)
+        if (line >= b.lines) return say ("TRIPLETS: " + juce::String ((int) moving.size()) + " NOTES NEED " + juce::String ((int) std::ceil ((double) moving.size() * span / 3.0)) + " LINES - MORE THAN THE BLOCK HAS FROM HERE");
+        mv.push_back ({ moving[k], line, xx });
+    }
+    // a destination with another note on it (not one of those moving): refused, nothing changed
+    for (const auto& m : mv)
+    {
+        const auto& c = b.at (m.to, t0);
+        const bool movingToo = std::find (moving.begin(), moving.end(), m.to) != moving.end();
+        if (! movingToo && ! c.isEmpty()) return say ("TRIPLETS: LINE " + juce::String (m.to) + " HAS ANOTHER NOTE OR COMMAND ON IT - NOTHING MOVED (CLEAR IT OR HIGHLIGHT FROM ELSEWHERE)");
+    }
+    pushUndo (blk, "TRIPLETS 3 IN " + juce::String (span));
+    int noRoom = 0;
+    proc.withLock ([&]
+    {
+        auto& bb = proc.song.blocks[(size_t) blk];
+        std::vector<Cell> cells;
+        for (const auto& m : mv) { cells.push_back (bb.at (m.from, t0)); bb.at (m.from, t0) = Cell {}; }
+        for (size_t k = 0; k < mv.size(); ++k)
+        {
+            Cell c = cells[k];
+            if (mv[k].m != 0)
+            {
+                const uint8_t p = (uint8_t) (mv[k].m > 0 ? mv[k].m : 0x80 + (-mv[k].m));
+                if (c.fx1Empty()) { c.cmd = kM; c.param = p; }
+                else if (c.fx2Empty()) { c.cmd2 = kM; c.param2 = p; }
+                else ++noRoom;
+            }
+            bb.at (mv[k].to, t0) = c;
+        }
+    });
+    changed();
+    juce::String m = juce::String ((int) mv.size()) + " NOTES IN TRIPLETS: 3 IN " + juce::String (span) + " LINES (MXX ON EACH THAT ISN'T ON A LINE)";
+    if (kept > 0) m << " - " << kept << " WITH A TIMING OF THEIR OWN LEFT AS THEY WERE";
+    if (noRoom > 0) m << " - " << noRoom << " WITH BOTH EFFECT COLUMNS IN USE ON THE NEAREST LINE ONLY";
+    return say (m);
+}
+
 // AUTO INST (Production Workflow items 31 / 52, D13: off by default). It replaces FOLLOW INSTRUMENT's setting ("followInstrument",
 // on by default, no longer read), so every user starts with it off as the owner decided
 bool PatternEditor::recordFlash()               { return prv::prefs().getBoolValue ("recordFlash", true); }

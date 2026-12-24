@@ -152,6 +152,11 @@ public:
     // BREAK TOOLS on the highlighted part (right-click it): 0 REVERSE, 1 STUTTER, 2 RATCHET, 3 RE-SEQUENCE SLICES
     juce::String breakTool (int tool);
     juce::String setCondition (uint8_t param);   // ?xy on the highlighted notes (0: take it off)
+    // (Production Workflow item 27, option 1 - owner, 23 Dec 2026) TRIPLETS: the highlighted notes of one lane, in order, onto the triplet
+    // points from the top of the highlight - three in `span` lines (4, 8 or 16) - each on its nearest line with an Mxx (xx/128 of a line,
+    // late 01-7F / early 81-FF) in a free effect column. Notes with a timing of their own (Mxx, EDx, a slide) keep it and stay; one undo step.
+    // Format-free (Mxx plays in earlier builds). The D7 lane with its own grid is a separate, outstanding requirement
+    juce::String tripletsSelection (int span);
     // the highlighted lines and tracks (false = nothing highlighted)
     bool selectionArea (int& block, int& line0, int& line1, int& track0, int& track1) const;
     void selectRange (int line0, int line1, int track0, int group0, int track1, int group1);

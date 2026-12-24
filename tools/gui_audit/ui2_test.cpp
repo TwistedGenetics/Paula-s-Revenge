@@ -5949,6 +5949,134 @@ struct Ui2Test
         }
         prv::ui::menuHook() = savedHook;
     }
+    // (Production Workflow item 27, option 1 - owner, 23 Dec 2026) TRIPLETS on one lane's highlight: the notes in order onto l0 + k x span / 3,
+    // each on its nearest line with Mxx (M2B late, MAB early for thirds); a note with its own timing (EDx) left where it is; one undo step;
+    // refused with nothing changed: two lanes, a destination holding another note, too few lines; the menu's 3 IN 8
+    static void triplets27 (const juce::File& out)
+    {
+        line ("ITEM 27: TRIPLETS ON ONE LANE'S HIGHLIGHT (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& pe = ed.pattern;
+        ed.setView (V::Pattern); pump (2);
+        const int T = 6, gpt = pe.groupsPerTrack();
+        const uint8_t kM = prv::cmdLetter ('M');
+        auto& b = song.blocks[0];
+        auto put = [&] (std::initializer_list<int> lines, int edLine = -1)
+        {
+            pr.withLock ([&]
+            {
+                for (int l = 0; l < b.lines; ++l) b.at (l, T) = prv::Cell {};
+                for (int l : lines) { auto& c = b.at (l, T); c.note = 49; c.instr = 1; }
+                if (edLine >= 0) { auto& c = b.at (edLine, T); c.note = 51; c.instr = 1; c.cmd = 0xE; c.param = 0xD2; }
+            });
+            ed.refreshAll(); pump (2);
+        };
+        auto sel = [&] (int l0, int l1, int t0, int t1) { pe.selectRange (l0, l1, t0, 0, t1, gpt - 1); pump (1); };
+        // 1. four notes on lines 0-3 and an EDx note on line 6, highlighted 0-11: 0, 1 + M2B, 3 + MAB, 4; the EDx note stays
+        put ({ 0, 1, 2, 3 }, 6);
+        const auto before = b; const int u0 = pr.history.undoCount();
+        sel (0, 11, T, T);
+        const auto said = pe.tripletsSelection (4);
+        auto cellOk = [&] (int l, uint8_t note, uint8_t mp) { const auto& c = b.at (l, T); return c.note == note && (mp == 0 ? c.fx1Empty() : (c.cmd == kM && c.param == mp)); };
+        const bool placed = cellOk (0, 49, 0) && cellOk (1, 49, 0x2B) && b.at (2, T).isEmpty() && cellOk (3, 49, 0xAB) && cellOk (4, 49, 0) && b.at (6, T).note == 51 && b.at (6, T).param == 0xD2
+                            && pr.history.undoCount() == u0 + 1 && said.contains ("1 WITH A TIMING OF THEIR OWN");
+        snapTo (ed, out, "item27_triplets_1440.png");
+        pr.history.undo(); ed.refreshAll(); pump (2);
+        bool undone = true; for (int l = 0; l < b.lines; ++l) undone = undone && b.at (l, T) == before.at (l, T);
+        // 2. refused, nothing changed: two lanes; a note in the way (line 4 outside the highlight 0-3); too few lines (the block's end)
+        sel (0, 11, T, T + 1);
+        const bool twoLanes = pe.tripletsSelection (4).contains ("ONE LANE ONLY");
+        put ({ 0, 1, 2, 3, 4 });
+        const auto before2 = b;
+        sel (0, 3, T, T);
+        const bool blocked = pe.tripletsSelection (4).contains ("LINE 4 HAS ANOTHER NOTE");
+        bool same2 = true; for (int l = 0; l < b.lines; ++l) same2 = same2 && b.at (l, T) == before2.at (l, T);
+        put ({ b.lines - 3, b.lines - 2, b.lines - 1 });
+        sel (b.lines - 3, b.lines - 1, T, T);
+        const bool tooFew = pe.tripletsSelection (16).contains ("MORE THAN THE BLOCK HAS");
+        // 3. the menu: TRIPLETS... > 3 IN 8 LINES on notes 0, 1, 2: lines 0, 3 + MAB (2.667 -> 3, early 43), 5 + M2B (5.333 -> 5, late 43)
+        put ({ 0, 1, 2 });
+        sel (0, 7, T, T);
+        ed.askTriplets(); pump (2);
+        const bool asked = ed.getChoice().isVisible() && ed.getChoice().getTitle().startsWith ("TRIPLETS");
+        ed.getChoice().choose (1); pump (3);
+        const bool menu = asked && cellOk (0, 49, 0) && cellOk (3, 49, 0xAB) && cellOk (5, 49, 0x2B);
+        check (placed && undone, "ITEM 27: TRIPLETS 3 IN 4 - lines 0, 1 + M2B, 3 + MAB, 4; the EDx note left where it was; one undo step " + juce::String (placed ? "yes" : "NO (" + said + ")") + "; undone " + (undone ? "yes" : "NO"));
+        check (twoLanes && blocked && same2 && tooFew && menu, "ITEM 27: refused with nothing changed - two lanes " + juce::String (twoLanes ? "yes" : "NO") + ", a note in the way " + (blocked && same2 ? "yes" : "NO")
+               + ", past the block's end " + (tooFew ? "yes" : "NO") + "; the menu's TRIPLETS... > 3 IN 8: lines 0, 3 + MAB, 5 + M2B " + (menu ? "yes" : "NO"));
+        put ({});
+    }
+    // (Production Workflow item 21) the keys K1-K10, owner-approved as proposed (23 Dec 2026): each does its action from the window; the keys
+    // they sit beside keep theirs (Cmd+F FOLLOW, Cmd+2 the mixer's strips, Cmd+O / Cmd+S untouched by Shift) - the planted conflict controls
+    static void keys21 (const juce::File& out)
+    {
+        line ("ITEM 21: THE KEYS K1-K10 (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        using K = juce::KeyPress; using MK = juce::ModifierKeys;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song;
+        const auto cmd = MK (MK::commandModifier), cmdShift = MK (MK::commandModifier | MK::shiftModifier);
+        auto press = [&] (int code, MK m, juce::juce_wchar text = 0) { const bool used = ed.keyPressed (K (code, m, text)); settle(); return used; };
+        ed.setView (V::Pattern); pump (3);
+        const auto savedHook = prv::ui::menuHook();
+        juce::String menuTitle;
+        prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray&, std::function<void (int)>) { menuTitle = t; };
+        // K1 NEW asks first
+        press ('n', cmd);
+        auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+        const bool k1 = alert != nullptr && alert->getName() == "New song";
+        if (alert != nullptr) { alert->exitModalState (0); pump (5); }
+        // K2 LOOP on / off: with nothing marked it says so (as the button does); with lines 0-15 marked, on and off
+        st.loopBlock = -1; st.loopOn = false; ed.refreshAll(); pump (2);
+        press ('l', cmd); const bool refusedSaid = ! st.loopOn && ed.statusText.startsWith ("MARK A LOOP FIRST");
+        st.loopBlock = st.block; st.loopFrom = 0; st.loopTo = 15; ed.refreshAll(); pump (2);
+        press ('l', cmd); const bool loop1 = st.loopOn && ed.loopBtn.getToggleState() && ed.statusText == "LOOP ON (CMD+L)";
+        press ('l', cmd); const bool k2 = refusedSaid && loop1 && ! st.loopOn && ! ed.loopBtn.getToggleState();
+        st.loopBlock = -1; ed.refreshAll(); pump (2);
+        // K3 CLONE IN PLACE: the position gets its own copy, one undo step
+        st.seqPos = 1; ed.refreshAll(); pump (2);
+        const int was = song.sequence[1]; const int u0 = pr.history.undoCount();
+        press ('d', cmdShift);
+        const bool k3 = song.sequence[1] != was && pr.history.undoCount() == u0 + 1;
+        pr.history.undo(); ed.refreshAll(); pump (2);
+        // K4 CHANGE INSTRUMENT... / K5 FILL... / K6 CONDITION... on highlighted notes
+        ed.setView (V::Pattern); ed.pattern.selectRange (0, 15, 0, 0, 0, 4); pump (2);
+        press ('i', cmd); const bool k4 = ed.getChoice().isVisible() && ed.getChoice().getTitle().startsWith ("CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT");
+        ed.getChoice().choose (-1); pump (3);
+        menuTitle.clear(); press ('f', cmdShift); const bool k5 = menuTitle.startsWith ("FILL THE HIGHLIGHT");
+        menuTitle.clear(); press ('j', cmd);
+        const bool k6 = (ed.getChoice().isVisible() && ed.getChoice().getTitle().startsWith ("PLAY THE HIGHLIGHTED NOTES")) || menuTitle.startsWith ("PLAY THE HIGHLIGHTED NOTES");
+        ed.getChoice().choose (-1); pump (3);
+        // K7 SOLO the selected instrument; K8 MUTE / SOLO the cursor's track
+        st.instrument = 0; st.track = 2; ed.refreshAll(); pump (2);
+        press ('i', cmdShift); const bool solo1 = (pr.player.instSolo.load() & 1) != 0;
+        press ('i', cmdShift); const bool k7 = solo1 && pr.player.instSolo.load() == 0;
+        press ('m', cmdShift); const bool m1 = pr.muteSolo.trackMute[2];
+        press ('m', cmdShift); const bool m2 = ! pr.muteSolo.trackMute[2];
+        press ('o', cmdShift); const bool s1 = pr.muteSolo.trackSolo[2];
+        press ('o', cmdShift); const bool k8 = m1 && m2 && s1 && ! pr.muteSolo.trackSolo[2];
+        // K9 ARRANGER (again: back); K10 MODULATION
+        const bool lane0 = st.showLane;
+        press ('0', cmd); const bool lane1 = st.showLane && st.view == V::Pattern;
+        press ('0', cmd); const bool k9 = lane1 != lane0 && st.showLane == lane0;
+        press ('2', cmdShift, '@');
+        const bool k10 = st.view == V::Mixer && ed.mixer.modPageView().isVisible();
+        snapTo (ed, out, "item21_modulation_key_1440.png");
+        // the planted conflict controls: the keys beside them keep theirs
+        ed.setView (V::Pattern); pump (2);
+        const bool f0 = st.follow; menuTitle.clear();
+        press ('f', cmd); const bool followKept = st.follow != f0 && menuTitle.isEmpty();
+        press ('f', cmd);
+        press ('2', cmd); const bool mixerKept = st.view == V::Mixer && ! ed.mixer.modPageView().isVisible();
+        ed.setView (V::Pattern); pump (2);
+        prv::ui::menuHook() = savedHook;
+        check (k1 && k2 && k3 && k4 && k5 && k6, "ITEM 21: K1 Cmd+N NEW asks first " + juce::String (k1 ? "yes" : "NO") + ", K2 Cmd+L LOOP on / off " + (k2 ? "yes" : "NO") + ", K3 Cmd+Shift+D CLONE IN PLACE (one undo step) "
+               + (k3 ? "yes" : "NO") + ", K4 Cmd+I CHANGE INSTRUMENT... " + (k4 ? "yes" : "NO") + ", K5 Cmd+Shift+F FILL... " + (k5 ? "yes" : "NO") + ", K6 Cmd+J CONDITION... " + (k6 ? "yes" : "NO"));
+        check (k7 && k8 && k9 && k10 && followKept && mixerKept, "ITEM 21: K7 Cmd+Shift+I SOLO instrument 01 (again: off) " + juce::String (k7 ? "yes" : "NO") + ", K8 Cmd+Shift+M / O MUTE / SOLO track 3 (again: off) "
+               + (k8 ? "yes" : "NO") + ", K9 Cmd+0 ARRANGER (again: back) " + (k9 ? "yes" : "NO") + ", K10 Cmd+Shift+2 MODULATION " + (k10 ? "yes" : "NO") + "; kept: Cmd+F FOLLOW " + (followKept ? "yes" : "NO")
+               + ", Cmd+2 the mixer's strips " + (mixerKept ? "yes" : "NO"));
+    }
     // (Production Workflow item 45, PW12) BUGS & REQUESTS: the tab renamed; what was written before kept as it is; numbered entries across
     // kinds under one session line; images (a file, a drop, a capture) attached to the cursor's entry as files beside the notebook, shown and
     // enlarged, removed (the file kept in Removed); malformed, oversized and WebP files refused, nothing attached; thumbnails bounded; EXPORT
@@ -10866,6 +10994,8 @@ int main (int argc, char** argv)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
         if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)
+        if (s == "keys21") Ui2Test::keys21 (out);                 // (Production Workflow item 21: K1-K10)
+        if (s == "triplets27") Ui2Test::triplets27 (out);         // (Production Workflow item 27, option 1)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10922,6 +11052,8 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
     prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
+    prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)
+    prv_test::runGuardSection ("triplets27"); Ui2Test::triplets27 (out);                    // (Production Workflow item 27)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

@@ -494,7 +494,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         choice.show (*this, "THE HIGHLIGHTED NOTES", { "BOUNCE: NO FX", "BOUNCE: INSTRUMENT FX ONLY", "BOUNCE: MIXER FX ONLY", "BOUNCE: ALL FX", "EFFECT COMMANDS...",
                                                         "REVERSE THE LINES", "STUTTER (THE FIRST QUARTER, OVER AND OVER)", "RATCHET (ROLLS THAT SPEED UP)", "RE-SEQUENCE THE SLICES (SHUFFLE)",
                                                         "CONDITION (WHICH PASSES PLAY)...", "FILL... (THE FIRST NOTE EVERY n LINES, OR FADE / ALTERNATE AN EFFECT COLUMN)", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)",
-                                                        "CHANGE INSTRUMENT... (EVERY HIGHLIGHTED NOTE)", "TRANSPOSE... (THE HIGHLIGHTED NOTES; CMD+UP / DOWN TOO)" },
+                                                        "CHANGE INSTRUMENT... (EVERY HIGHLIGHTED NOTE)", "TRANSPOSE... (THE HIGHLIGHTED NOTES; CMD+UP / DOWN TOO)",
+                                                        "TRIPLETS... (ONE LANE'S NOTES: 3 IN 4, 8 OR 16 LINES)" },
                      [safe, line, track, group] (int a)
         {
             if (safe == nullptr) return;
@@ -506,6 +507,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a == 11) safe->askBounce();
             else if (a == 12) safe->askChangeInstrument();
             else if (a == 13) safe->askTranspose();
+            else if (a == 14) safe->askTriplets();   // (Production Workflow item 27, option 1)
         });
     };
     // (Production Workflow items 23 + 49) the instrument lane highlighted on its own: what to do with its numbers
@@ -2033,6 +2035,18 @@ void PaulaEditor::askJumpClickMode()
 }
 
 // (Production Workflow items 23 + 49) CHANGE INSTRUMENT...: the instruments that have something in them, the current one first
+void PaulaEditor::askTriplets()
+{
+    if (! pattern.hasSelection()) { setStatus ("TRIPLETS: HIGHLIGHT THE NOTES OF ONE LANE FIRST"); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    choice.show (*this, "TRIPLETS: THE HIGHLIGHTED NOTES, IN ORDER, ON...", { "3 IN 4 LINES (EIGHTH TRIPLETS ON SIXTEENTH LINES)", "3 IN 8 LINES", "3 IN 16 LINES" }, [safe] (int a)
+    {
+        if (safe == nullptr || a < 0) return;
+        safe->pattern.tripletsSelection (a == 0 ? 4 : a == 1 ? 8 : 16);
+        safe->refreshAll();
+    });
+}
+
 void PaulaEditor::askChangeInstrument()
 {
     if (! pattern.hasSelection()) { setStatus ("HIGHLIGHT SOME NOTES (OR THE INSTRUMENT LANE) FIRST"); return; }
@@ -2687,6 +2701,47 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
     if (m.isCommandDown())
     {
         const auto ch = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+        // (Production Workflow item 21: the keys K1-K10, owner-approved as proposed 23 Dec 2026 - PW_WP1_SHORTCUT_AUDIT.md)
+       #if JUCE_MAC
+        const bool ctrlToo = m.isCtrlDown();   // (Ctrl+Cmd keys stay the system's / full screen's)
+       #else
+        const bool ctrlToo = false;            // (on a PC Cmd is Ctrl)
+       #endif
+        if (! m.isAltDown() && ! ctrlToo)
+        {
+            const bool shift = m.isShiftDown();
+            const bool onPattern = proc.editorState.view == View::Pattern;
+            if (! shift && ch == 'n') { newBtn.onClick(); return true; }                                   // K1 NEW (it asks first)
+            if (! shift && ch == 'l')                                                                     // K2 LOOP on / off
+            {
+                const bool want = ! proc.editorState.loopOn;
+                loopBtn.setToggleState (want, juce::dontSendNotification);
+                loopBtn.onClick();
+                if (proc.editorState.loopOn == want) setStatus (want ? "LOOP ON (CMD+L)" : "LOOP OFF (CMD+L)");   // (else LOOP's own reason - no loop marked - stays)
+                return true;
+            }
+            if (shift && ch == 'd') { sequence.cloneInPlace(); refreshAll(); return true; }                // K3 CLONE IN PLACE
+            if (! shift && ch == 'i' && onPattern) { askChangeInstrument(); return true; }                // K4 CHANGE INSTRUMENT...
+            if (shift && ch == 'f' && onPattern) { pattern.showFillMenu(); return true; }                 // K5 FILL...
+            if (! shift && ch == 'j' && onPattern) { showConditionMenu(); return true; }                  // K6 CONDITION...
+            if (shift && ch == 'i') { instruments.soloInstrument (proc.editorState.instrument, false); refreshAll(); return true; }   // K7 SOLO the selected instrument
+            if (shift && (ch == 'm' || ch == 'o'))                                                       // K8 MUTE / SOLO the cursor's track
+            {
+                const int t = juce::jlimit (0, std::max (0, proc.song.numTracks - 1), proc.editorState.track);
+                if (ch == 'm') mixer.toggleMute (t); else mixer.toggleSolo (t);
+                refreshAll();
+                setStatus ("TRACK " + juce::String (t + 1) + (ch == 'm' ? (proc.muteSolo.trackMute[t] ? " MUTED (CMD+SHIFT+M)" : " UNMUTED (CMD+SHIFT+M)")
+                                                                 : (proc.muteSolo.trackSolo[t] ? " SOLO (CMD+SHIFT+O)" : " SOLO OFF (CMD+SHIFT+O)")));
+                return true;
+            }
+            if (! shift && ch == '0') { sequence.arrangerBtn.onClick(); return true; }                     // K9 ARRANGER
+            if (shift && (ch == '2' || k.getTextCharacter() == '@'))                                     // K10 MODULATION
+            {
+                setView (View::Mixer); mixer.showMods(); mixer.refresh(); resized();
+                setStatus ("MODULATION (CMD+SHIFT+2)");
+                return true;
+            }
+        }
         if (ch == 's') { if (m.isShiftDown()) saveSongAs(); else saveSong(); return true; }
         if (ch == 'o' && ! m.isShiftDown()) { loadSong(); return true; }
         // (CHOPPAGE docked: its own UNDO / REDO, for everything in it)
