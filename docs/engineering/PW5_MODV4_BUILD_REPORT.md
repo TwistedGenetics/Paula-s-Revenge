@@ -98,7 +98,7 @@ synth (the Mac). It checks:
 4. MAP MODULATION by the parameter's ID, one undo step, found again when renumbered, and the parameter moving while the song plays;
 5. AUTOMATE: the lane carries the ID and plays into the plug-in (0.700 for 0.700).
 
-Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). The Mac result is in s7.
+Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). The Mac result is in s7B.
 
 ## 6. Older projects keep their settings and playback
 
@@ -207,9 +207,9 @@ is not a validated candidate.** Evidence: evidence/pw5_build_2026-12-24/native_r
     display's usable area.
   - **Explanation 2, a product drift:** the window reopens offset by the macOS title bar.
   - **Neither is confirmed.** The check now puts the positions and the display area in its own line, so a future log carries them.
-- **No other check failed**, so no TB7F check on the real VST3 / AU plug-ins failed. The floating editor, close and reopen with the
-  processor kept, the parameter list, LEARN, MAP by ID and AUTOMATE were all checked. The artifact's ui2_test.txt holds the line-by-line
-  list, including any NOT RUN lines (e.g. a plug-in with no automatable parameter).
+- **No other check failed**, so none of TB7F's checks on the real VST3 / AU plug-ins failed (the floating editor, close and reopen with
+  the processor kept, the parameter list, LEARN, MAP by ID, AUTOMATE). Which of them ran on each plug-in, and any NOT RUN line (e.g. a
+  plug-in with no automatable parameter), is listed only in the artifact's ui2_test.txt.
 - **Links:** [the run](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51600291308) · artifacts on the run page
   (TwistedTracker-macOS-DMG, TwistedTracker-macOS, engine-tests-macos, native-gui-macos). No artifact was downloaded or opened in
   this session.
