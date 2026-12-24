@@ -1,0 +1,23 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+        [run guard] patternLanes: resident 9.3 MB (peak 9.3 MB)
+PW-WP1 items 23 + 49 (PF-041): THE INSTRUMENT LANE, CHANGE INSTRUMENT, TRANSPOSE A HIGHLIGHT (POLAR 1440 x 940)
+  PASS  Shift+Down x9 in the instrument numbers (track 2, line 00): the instrument lane alone, lines 00-09 (lane 1, lines 0-9, tracks 1-1, cursor 9)
+  PASS  planted control: the same keys in the note column don't make an instrument-lane highlight (as before)
+  PASS  Down: each highlighted number +1, one undo step, notes / OFF / commands untouched (02 03 02 03 02 03 02 03 00 00 00; said: INSTRUMENT +1 ON 8 NOTES (UNDO PUTS IT BACK))
+  PASS  Up stops at 01 (no wrap), the INSTRUMENTS list follows when the highlight is one instrument (01 01 01 01 01 01 01 01, selected 1; said: THE HIGHLIGHTED INSTRUMENT NUMBERS CAN'T GO FURTHER (01 - 3F))
+  PASS  ... Down again: all 02, and the list follows to 02
+  PASS  UNDO puts every number back
+  PASS  right-click in the highlighted lane: THE HIGHLIGHTED INSTRUMENT NUMBERS, CHANGE INSTRUMENT... first (CHANGE INSTRUMENT... | THE NEXT INSTRUMENT (+1, OR DOWN) | THE ONE BEFORE (-1, OR UP) | CLEAR THE NUMBERS (THE NOTES KEPT))
+  PASS  CHANGE INSTRUMENT... (the list of instruments with something in them): lines 00-07 and the note with no number take 02, the OFF and the command line none, one undo step, the list follows (02 02 02 02 02 02 02 02 00 02 00; said: 5 NOTES NOW PLAY 02 (UNDO PUTS THEM BACK))
+  PASS  UNDO puts them back
+  PASS  Delete in the lane clears its numbers alone (notes and commands kept); on a note highlight the notes go too (control)
+  PASS  copy the lane (track 2), paste on track 3: its numbers alone (01 02 01 02), track 3's notes kept (61 62 63 64), the lane highlighted
+  PASS  a drag in the numbers highlights the lane (1); ALT+DRAG moves the numbers alone, lines 00-03 to 11-14 (00 00 00 00 / 01 02 01 02), the notes stay, one undo step
+  PASS  Cmd+Up on lines 00-03: those notes +1 alone (26 27 28 29 41 42 43 44 127 49), their instruments kept; Cmd+Shift+Down -12 (said: TRANSPOSED 4 NOTES -12 (UNDO PUTS THEM BACK))
+  PASS  control: with no highlight Cmd+Up transposes the whole track as before; the lane alone transposes nothing (Cmd+Up says why)
+  PASS  the highlighted notes' menu: CHANGE INSTRUMENT... and TRANSPOSE... appended, the earlier answers where they were (16 answers)
+  PASS  TRANSPOSE... +7: every highlighted note +7, the OFF kept, instruments kept, one undo step (44 45 46 47 48 49 50 51 127 56)
+  PASS  CHANGE INSTRUMENT... from the notes' menu: lines 00-03 take 01, line 04 keeps 01 (01 01 01 01 01)
+  PASS  in track 2's column (x 180-268) the lane highlight is drawn on its two instrument digits alone (changed x 207-221, digits 207.875-219.875; 3126 pixels) and isn't the note highlight (6325 pixels differ)
+  PASS  after every UNDO: the block exactly as it was
+19 / 19 PASSED (UI2_ONLY=patternLanes)

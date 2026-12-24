@@ -4689,12 +4689,12 @@
       "release_priority": "P2",
       "related_finding": "unknown",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "Correction implemented",
       "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "regression_test": "FileTest COMPAT-030; EngineTest notemute (render = the cell empty, timeline, planted control); ui2_test mute24 (2 checks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 24.",
+      "notes": "PDF item 24, option A: muted note = pitch + 128 with the REQUIRED NMUT chunk (v43, gated). Implemented on Linux; the muted cell plays nothing (note, instrument number, commands) in the Player, phrases, LAYER, the timeline, bounce scans and MOD export. Cmd+Shift+U, menus, drawn dimmed / struck through.",
       "history": [
         {
           "date": "2026-12-17",
@@ -4710,6 +4710,16 @@
           "date": "2026-12-23",
           "status": "Triaged",
           "note": "PW-WP1: format proposal (option A, note top bit + REQUIRED NMUT chunk) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Owner, 23 Dec 2026 12:48 (docs/tasks/PW4_AUTH_MOD_V4_CONTINUATION_2026-12-23.md): 'Item 24: Approve option A, non-destructive note muting. Suppress the muted note and its associated effect commands.'"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "item 24 option A (Linux); native NOT RUN; owner confirmation pending"
         }
       ]
     },

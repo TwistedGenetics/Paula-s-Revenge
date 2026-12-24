@@ -256,6 +256,11 @@ Drag across the pattern to select notes and effects: the selection snaps to whol
 
 Each change is one undo step. With ordinary notes highlighted, the right-click menu ends with **CHANGE INSTRUMENT...** (the same list) and **TRANSPOSE...** (±1, ±5, ±7 or ±12 semitones), and `Cmd+↑ / ↓` transposes them. A transpose moves the notes alone, leaving their instruments, OFFs and effect columns as they were. A note that would go past `C-0` or `B-7` stops there, as a track transpose always has.
 
+**MUTE / UNMUTE THE NOTES** (in the same menu, or `Cmd+Shift+U`; for a single note, its right-click **MUTE THIS NOTE**):
+- The highlighted notes, or the one under the cursor, stay in the pattern with their pitch, drawn dimmed and struck through, but play nothing. Their instrument number and effect commands don't play either.
+- The same again unmutes them. TRANSPOSE moves a muted note too. One undo step.
+- A song with a muted note is saved in the newer song format, which earlier versions refuse rather than lose the notes.
+
 **TRIPLETS...** (last in the same menu): highlight notes in one track and pick **3 IN 4 LINES** (eighth-note triplets on sixteenth-note lines), **3 IN 8** or **3 IN 16**.
 - The notes, in order from the top of the highlight, go onto the triplet points. Each lands on its nearest line, with an `Mxx` in a free effect column for the rest: `M2B` a third of a line late, `MAB` a third early.
 - A note that already has its own timing (`Mxx`, `EDx` or a slide) stays where it is. If both its effect columns are full, it goes on the nearest line only.
@@ -693,6 +698,7 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+J` | CONDITION... on the highlighted notes (which passes play) |
 | `Cmd+Shift+I` | SOLO the selected instrument (again: off) |
 | `Cmd+Shift+M` / `Cmd+Shift+O` | MUTE / SOLO the cursor's track (again: off) |
+| `Cmd+Shift+U` | MUTE / UNMUTE the highlighted notes (or the one under the cursor): kept, but playing nothing |
 | `Cmd+3` | CHORDS: the chord table (again to go back) |
 | `Cmd+4` | SAMPLE: record audio into the instrument (again to go back) |
 | `Cmd+5` | INTERNET RADIO (again to go back) |
