@@ -105,6 +105,9 @@ Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). T
   - Each stays v37, so earlier builds still open it, with the same song data byte for byte.
   - Each plays the same after reopening, built-in synths included (every one sounds; plug-in instruments can't be hosted there).
   - No instrument or mixer bank is switched on.
+- **Against PW.3 (the owner's fallback build):** the same six projects rendered by PW.3's source (`d83f759`) and by this build's
+  (`fb2bc12`) are **bit-identical**. Each render is 8.5 s with built-in synths, on the same machine, compiler and CPU, the only place a
+  bit-exact judgement holds (evidence/pw5_build_2026-12-24/older_projects_pw3_vs_pw5_renders.txt).
 - **Against output written by earlier code:** the 152 heritage renders, the legacy FX renders and the modulation golden trace
   (modgolden) are unchanged.
 - COMPAT-001-030 keep every newer format gated: a song is written at a new version only when it uses the new data.

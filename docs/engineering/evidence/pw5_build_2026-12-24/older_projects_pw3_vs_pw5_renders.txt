@@ -1,0 +1,12 @@
+PW.5 preflight (24 Dec 2026): older projects rendered by PW.3's source (d83f759, the owner's fallback build) and PW.5's (pw/mod-v4 fb2bc12)
+Same machine, compiler and CPU (Linux x86-64, Release, PRV_DEV_FAST) - a bit-exact judgement is valid only here (NEW-052).
+Each: 800 blocks x 512 at 48 kHz (8.5 s), stereo interleaved float32, built-in synths made as the app makes them; plug-in instruments not hosted.
+The dump code, identical in both and applied locally only (never committed to Tests/): older_projects_render_dump_patch.py beside this file.
+DEEP HOUSE 122 and MISSING PLUGINS render alike (the same hash) in both builds.
+
+DEEP HOUSE 122.f32     PW.3 6cbbcdf96f0c986e  PW.5 6cbbcdf96f0c986e  IDENTICAL
+JUNGLE 170.f32         PW.3 925cae34b560a14c  PW.5 925cae34b560a14c  IDENTICAL
+MISSING PLUGINS.f32    PW.3 6cbbcdf96f0c986e  PW.5 6cbbcdf96f0c986e  IDENTICAL
+SPEED GARAGE 134.f32   PW.3 8d7e6e8286ab84c3  PW.5 8d7e6e8286ab84c3  IDENTICAL
+TECH HOUSE 126.f32     PW.3 848a3dc6f9dedeab  PW.5 848a3dc6f9dedeab  IDENTICAL
+golden_v37.f32         PW.3 1f04ac589f316e78  PW.5 1f04ac589f316e78  IDENTICAL
