@@ -6418,13 +6418,13 @@
       "severity": "Normal",
       "release_priority": "P2",
       "related_finding": "none",
-      "target_release": "Beta 4 (PW.5)",
+      "target_release": "Beta 4 (PW.6)",
       "status": "Correction implemented",
-      "corrective_commit": "b3a777c, 820b2c9",
-      "regression_test": "ui2_test c11Focus; app.pb002",
+      "corrective_commit": "b3a777c, 820b2c9, f11d44e",
+      "regression_test": "ui2_test c11Focus; app.pb002; ui2_test pw6Keys (52 cases)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "C11; PW.4 test 36 failed.",
+      "notes": "C11; PW.4 test 36 failed. Reopened by PW.5 test 42 (PW6-C01).",
       "history": [
         {
           "date": "2026-12-23",
@@ -6440,6 +6440,416 @@
           "date": "2026-12-23",
           "status": "Correction implemented",
           "note": "PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Reproduced",
+          "note": "Reopened: owner's PW.5 test 42 FAILED (Up / Down on the BLOCK page). Reproduced on Linux with real clicks and keys through the window: with anything playing and FOLLOW on, the pattern's Up / Down were taken and did nothing. The PW.5 correction covered the BLOCK section only"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW6-C01: Up / Down, Page, Home and End let go of FOLLOW and move the cursor; a folded section never keeps the keyboard; a block stepped down and up returns to the same song position. PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-022",
+      "date_reported": "2026-12-24",
+      "owner_description": "PW6-C02: PW.5 test 44 failed: Cmd+I must open the change-instrument workflow for highlighted notes or instrument entries",
+      "technical_description": "As a real key, Cmd+I opened on every highlighted note tried. What did nothing was the case that looks highlighted and isn't: the cursor on one note, nothing marked. That note is now highlighted and offered; an empty cell is still refused, with the reason",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Pattern, CHANGE INSTRUMENT",
+      "reproduction": "The cursor on a note, nothing highlighted, Cmd+I",
+      "expected": "The instrument list opens",
+      "actual": "Only a status line",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "f11d44e",
+      "regression_test": "ui2_test pw6Keys",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "The owner's exact steps are not known: not proven to be the same case.",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-064",
+      "date_reported": "2026-12-24",
+      "owner_description": "PW6-C03: faster access to mixer inserts: empty = chooser, built-in = its controls, AU / VST = its floating editor, Shift-click = Paula's settings and modulation",
+      "technical_description": "One rule (MixerPage::clickInsert) for tracks, groups, sends and the master, on the strips and the channel page. Shift-click no longer bypasses: BYPASS is on the right-click and the effect's page",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Mixer inserts",
+      "reproduction": "Click a populated plug-in insert",
+      "expected": "The plug-in's window opens, the mixer stays",
+      "actual": "Paula's effect page opened",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b, d37c6b4",
+      "regression_test": "ui2_test pw6Interface (C03 / UI-01)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-023",
+      "date_reported": "2026-12-24",
+      "owner_description": "PW6-C04: PARAMS on a built-in synth must open the filter and envelopes, not the synth's main settings",
+      "technical_description": "The instruments panel's PARAMS sent every plug-in instrument, built-in ones too, to the settings page, and the page bounced back there",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "PARAMS",
+      "reproduction": "PARAMS with a built-in synth picked",
+      "expected": "Its filter and envelopes",
+      "actual": "Its settings page",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b",
+      "regression_test": "ui2_test pw6Interface (C04)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-024",
+      "date_reported": "2026-12-24",
+      "owner_description": "UI-01: PW.5 test 20: the window position is remembered, but minimising a plug-in causes a black screen",
+      "technical_description": "From the code, not reproduced here (needs a Mac): the window is a child of the app's window, which macOS does not minimise by itself. The yellow button now puts it away - hidden, editor and plug-in untouched, the keyboard back with the app - and its slot or OPEN PLUG-IN WINDOW brings it back in place",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Floating plug-in windows",
+      "reproduction": "Minimise a plug-in's window on the Mac",
+      "expected": "It goes away and comes back",
+      "actual": "A black screen",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "d37c6b4",
+      "regression_test": "ui2_test pw6Interface (C03 / UI-01), Linux",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "The Mac part (PluginWindowFront.mm) has not been compiled.",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-025",
+      "date_reported": "2026-12-24",
+      "owner_description": "MOD-01: the owner removed a legacy modulation of FabFilter Pro-L 2's CHANNEL LINK RELEASE; the dial went on moving until the insert was cleared",
+      "technical_description": "A hosted effect's parameter stayed where the last block left it when its last route went; it now returns to its base or its automation. Every other route on the control is listed and removable",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Hosted effect parameters",
+      "reproduction": "Remove the only route on a hosted parameter while playing",
+      "expected": "It stops at its base value",
+      "actual": "It went on / froze",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "2c962f2",
+      "regression_test": "EngineTest testPluginRouteRemoval",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Not confirmed as the owner's exact case.",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-026",
+      "date_reported": "2026-12-24",
+      "owner_description": "MOD-02: hidden legacy assignments: every active assignment must be discoverable, identifiable and removable",
+      "technical_description": "The matrix lists the song's older modulators and PW.5's mixer bank beside the new banks, each route editable and removable; a control's tag names them too",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Modulation matrix",
+      "reproduction": "A song with an older modulator on a plug-in parameter",
+      "expected": "Seen and removable",
+      "actual": "Not shown on the hosted page",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b",
+      "regression_test": "ui2_test pw6Interface (matrix)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-027",
+      "date_reported": "2026-12-24",
+      "owner_description": "MOD-03: thin modulation rings, hard to drag, little movement, no source or amount",
+      "technical_description": "Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Modulation rings",
+      "reproduction": "unknown",
+      "expected": "The approved rings",
+      "actual": "Thin bands",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b, d37c6b4",
+      "regression_test": "ui2_test pw6Interface, modv4Map, modv4D",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-065",
+      "date_reported": "2026-12-24",
+      "owner_description": "MOD-04 / UI-02: hosted parameters hard to modulate or automate; the huge parameter list unwanted",
+      "technical_description": "Five dials per hosted plug-in with LEARN, kept in the song by parameter ID (chunk HDIA), mapped by drop or right-click, AUTOMATE on the right-click; the list only with ALL PARAMETERS",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Hosted plug-in page",
+      "reproduction": "unknown",
+      "expected": "The approved hosted page",
+      "actual": "A long list",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b, d37c6b4",
+      "regression_test": "ui2_test pw6Interface (hosted dials); files.robustness COMPAT-032",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-066",
+      "date_reported": "2026-12-24",
+      "owner_description": "UI-03: PW.5 test 23: automation works, but nothing shows which parameter is automated",
+      "technical_description": "AUTO on knobs, dials, faders, bars and the parameter list while an automation lane or a recorded move plays that control",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Automation marks",
+      "reproduction": "unknown",
+      "expected": "A clear mark",
+      "actual": "None",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "3eaa84b",
+      "regression_test": "ui2_test pw6Interface (automation marks)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-028",
+      "date_reported": "2026-12-24",
+      "owner_description": "AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match",
+      "technical_description": "Same tap, different scale, fall and window; both now use one measurement (MeterScale.h)",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0)",
+      "os": "macOS (owner)",
+      "component": "Master meters",
+      "reproduction": "Watch both while playing",
+      "expected": "They agree",
+      "actual": "They differ",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "2c962f2",
+      "regression_test": "ui2_test AUDIO-01",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-24",
+          "status": "Reported",
+          "note": "PW.5 owner studio testing"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "PW.6 brief and continuation authorisation"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
     }

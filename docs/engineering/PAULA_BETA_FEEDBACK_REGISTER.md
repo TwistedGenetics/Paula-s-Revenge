@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 5 |
+| PB | Correction implemented | 12 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -34,7 +34,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 9 |
+| PF | Correction implemented | 12 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
 | PF | Triaged | 9 |
@@ -44,7 +44,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 3 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **127** |
+| **All** | | **137** |
 
 ## Bugs (PB)
 
@@ -70,7 +70,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-018 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C02 (P1): 'a noticeable delay between pressing a computer keyboard key and hearing the instrument, with the audio buffer set to 256 samples ... more noticeable in larger, older projects' | See docs/engineering/PW4_BUILD_REPORT.md, owner testing. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Computer keyboard notes (PatternEditor.enterNote -> Player.jamNoteOn under the audio lock) | Major | P1 | none | Beta 4 (PW.5) | Correction implemented | 688c888 | EngineTest PRV_ONLY=keylatency | Pending | Pending |
 | PB-019 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C03 (P1): 'audible zipper noise when adjusting volume controls' - audit instrument VOL and OUT, the instrument list's volume, track and subgroup faders, sends and returns, the master fader, the monitor volume | Mixer.cpp (track / group / return / master faders, sends, group and return MUTE), Player.cpp (MASTER dial, instrument VOL on samples and synths) | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Mixer faders / sends / returns / master, the MASTER dial, instrument VOL | Major | P1 | none | Beta 4 (PW.5) | Correction implemented | a54eba2, 01e9a68 | EngineTest PRV_ONLY=gainglide; prv_processor_test monitor | Pending | Pending |
 | PB-020 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C06 (P2, failed test 14): loading a sample, built-in synth, VST3 or AU into an occupied slot offers KEEP SETTINGS & LOAD / CLEAR SETTINGS & LOAD / CANCEL; empty slots load as before; transactional, one undo step; REPLACE - KEEP SETTINGS kept | See the specification (docs/tasks), its section C06. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Instrument loading (samples, synths, plug-ins), SongOps planReplaceKeep | Normal | P2 | PF-057 | Beta 4 (PW.5) | Correction implemented | 820b2c9 | ui2_test c06LoadAsk | Pending | Pending |
-| PB-021 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation | See the specification (docs/tasks), its section C11. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | b3a777c, 820b2c9 | ui2_test c11Focus; app.pb002 | Pending | Pending |
+| PB-021 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation | See the specification (docs/tasks), its section C11. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b3a777c, 820b2c9, f11d44e | ui2_test c11Focus; app.pb002; ui2_test pw6Keys (52 cases) | Pending | Pending |
+| PB-022 | 2026-12-24 | PW6-C02: PW.5 test 44 failed: Cmd+I must open the change-instrument workflow for highlighted notes or instrument entries | As a real key, Cmd+I opened on every highlighted note tried. What did nothing was the case that looks highlighted and isn't: the cursor on one note, nothing marked. That note is now highlighted and offered; an empty cell is still refused, with the reason | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Pattern, CHANGE INSTRUMENT | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | f11d44e | ui2_test pw6Keys | Pending | Pending |
+| PB-023 | 2026-12-24 | PW6-C04: PARAMS on a built-in synth must open the filter and envelopes, not the synth's main settings | The instruments panel's PARAMS sent every plug-in instrument, built-in ones too, to the settings page, and the page bounced back there | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | PARAMS | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (C04) | Pending | Pending |
+| PB-024 | 2026-12-24 | UI-01: PW.5 test 20: the window position is remembered, but minimising a plug-in causes a black screen | From the code, not reproduced here (needs a Mac): the window is a child of the app's window, which macOS does not minimise by itself. The yellow button now puts it away - hidden, editor and plug-in untouched, the keyboard back with the app - and its slot or OPEN PLUG-IN WINDOW brings it back in place | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Floating plug-in windows | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | d37c6b4 | ui2_test pw6Interface (C03 / UI-01), Linux | Pending | Pending |
+| PB-025 | 2026-12-24 | MOD-01: the owner removed a legacy modulation of FabFilter Pro-L 2's CHANNEL LINK RELEASE; the dial went on moving until the insert was cleared | A hosted effect's parameter stayed where the last block left it when its last route went; it now returns to its base or its automation. Every other route on the control is listed and removable | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Hosted effect parameters | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | EngineTest testPluginRouteRemoval | Pending | Pending |
+| PB-026 | 2026-12-24 | MOD-02: hidden legacy assignments: every active assignment must be discoverable, identifiable and removable | The matrix lists the song's older modulators and PW.5's mixer bank beside the new banks, each route editable and removable; a control's tag names them too | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation matrix | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (matrix) | Pending | Pending |
+| PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
+| PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
 
 ### PB-001
 
@@ -237,8 +244,64 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Reproduction:** as the specification says
 - **Expected:** as the specification says
 - **Actual:** as the specification says
-- **Notes:** C11; PW.4 test 36 failed.
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+- **Notes:** C11; PW.4 test 36 failed. Reopened by PW.5 test 42 (PW6-C01).
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-24 Reproduced (Reopened: owner's PW.5 test 42 FAILED (Up / Down on the BLOCK page). Reproduced on Linux with real clicks and keys through the window: with anything playing and FOLLOW on, the pattern's Up / Down were taken and did nothing. The PW.5 correction covered the BLOCK section only); 2026-12-24 Correction implemented (PW6-C01: Up / Down, Page, Home and End let go of FOLLOW and move the cursor; a folded section never keeps the keyboard; a block stepped down and up returns to the same song position. PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-022
+
+- **Reproduction:** The cursor on a note, nothing highlighted, Cmd+I
+- **Expected:** The instrument list opens
+- **Actual:** Only a status line
+- **Notes:** The owner's exact steps are not known: not proven to be the same case.
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-023
+
+- **Reproduction:** PARAMS with a built-in synth picked
+- **Expected:** Its filter and envelopes
+- **Actual:** Its settings page
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-024
+
+- **Reproduction:** Minimise a plug-in's window on the Mac
+- **Expected:** It goes away and comes back
+- **Actual:** A black screen
+- **Notes:** The Mac part (PluginWindowFront.mm) has not been compiled.
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-025
+
+- **Reproduction:** Remove the only route on a hosted parameter while playing
+- **Expected:** It stops at its base value
+- **Actual:** It went on / froze
+- **Notes:** Not confirmed as the owner's exact case.
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-026
+
+- **Reproduction:** A song with an older modulator on a plug-in parameter
+- **Expected:** Seen and removable
+- **Actual:** Not shown on the hosted page
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-027
+
+- **Reproduction:** unknown
+- **Expected:** The approved rings
+- **Actual:** Thin bands
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-028
+
+- **Reproduction:** Watch both while playing
+- **Expected:** They agree
+- **Actual:** They differ
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ## Feature requests (PF)
 
@@ -307,6 +370,9 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-061 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C08 (P2): FX command entry advances the cursor (C, then 4, then 0), then the normal edit step; FX1 and FX2 | See the specification (docs/tasks), its section C08. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor FX columns | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
 | PF-062 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C09 (P2): Shift+Up / Shift+Down select entries in FX1 and FX2, beyond the visible rows; copy / paste / clear / fill touch only that column | See the specification (docs/tasks), its section C09. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection | Normal | P2 | PF-041 | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
 | PF-063 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C10 (P2): SELECT ALL MATCHING FX COMMANDS (context menu): every occurrence of the command under the cursor in the current block, track and FX column, whatever its value; non-contiguous highlight; edits touch only those | See the specification (docs/tasks), its section C10. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | PatternEditor selection / context menu | Normal | P2 | none | Beta 4 (PW.5) | Correction implemented | f4299db | ui2_test c07to10 | Pending | Pending |
+| PF-064 | 2026-12-24 | PW6-C03: faster access to mixer inserts: empty = chooser, built-in = its controls, AU / VST = its floating editor, Shift-click = Paula's settings and modulation | One rule (MixerPage::clickInsert) for tracks, groups, sends and the master, on the strips and the channel page. Shift-click no longer bypasses: BYPASS is on the right-click and the effect's page | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Mixer inserts | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface (C03 / UI-01) | Pending | Pending |
+| PF-065 | 2026-12-24 | MOD-04 / UI-02: hosted parameters hard to modulate or automate; the huge parameter list unwanted | Five dials per hosted plug-in with LEARN, kept in the song by parameter ID (chunk HDIA), mapped by drop or right-click, AUTOMATE on the right-click; the list only with ALL PARAMETERS | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface (hosted dials); files.robustness COMPAT-032 | Pending | Pending |
+| PF-066 | 2026-12-24 | UI-03: PW.5 test 23: automation works, but nothing shows which parameter is automated | AUTO on knobs, dials, faders, bars and the parameter list while an automation lane or a recorded move plays that control | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Automation marks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (automation marks) | Pending | Pending |
 
 ### PF-001
 
@@ -811,6 +877,30 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** as the specification says
 - **Notes:** C10.
 - **History:** 2026-12-23 Reported (PW.4 studio owner testing; C10 (P2)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-064
+
+- **Reproduction:** Click a populated plug-in insert
+- **Expected:** The plug-in's window opens, the mixer stays
+- **Actual:** Paula's effect page opened
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-065
+
+- **Reproduction:** unknown
+- **Expected:** The approved hosted page
+- **Actual:** A long list
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-066
+
+- **Reproduction:** unknown
+- **Expected:** A clear mark
+- **Actual:** None
+- **Notes:** unknown
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
 ## GUI and usability (PG)
 

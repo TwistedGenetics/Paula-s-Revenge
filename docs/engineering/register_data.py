@@ -558,6 +558,20 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (PW.6, 24 Dec 2026) NEW-071 / NEW-072: the two investigations of the PW.6 continuation authorisation
+I('NEW-071', "A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present", 'M',
+  'docs/engineering/PW6_REPORT.md s2; Tests/ModBankCapacity.cpp; EngineTest unimod part 12',
+  'CONFIRMED',
+  "Measured at 48 kHz / 32 on Linux with all 91 banks present: 105 us a block with nothing mapped, 117 us with 4 sources and 4 routes a bank, 234 us with everything on. The outputs were right; the time was wasted.",
+  "A source that moves nothing no longer runs, except the one the dock shows and PW.5's five LFOs in the banks PW.5 had (they draw on the random numbers S&H shares). After: 29 us, 40 us, 234 us. The last is a fixed cost per block, not reduced: running sources less often would change the sound.",
+  'G2', status='CORRECTED', fix='pw/mod-v4 PW.6'),
+I('NEW-072', "app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window", 'L',
+  'docs/engineering/PW6_REPORT.md s2; docs/engineering/evidence/pw6_2026-12-24/',
+  'CONFIRMED',
+  "The check reads the whole process's heap. Failed 1 run in 9 on PW.5's code and 2 in 5 once on PW.6's; each time the one allocation was JUCE's timer thread posting a message, 0 on the audited (audio-path) thread. Eight further runs passed with no allocation on any thread.",
+  "Not changed. Proposed for the review: when another thread allocated during the window, measure again; an allocation on the audited thread still fails at once.",
+  'G2', status='OPEN', fix=''),
+
 # (PW.5 replacement run 51600291308, 24 Dec 2026) NEW-070: the floating plug-in window's reopen position, on the Mac
 I('NEW-070', "On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025)", 'M',
   'docs/engineering/evidence/pw5_build_2026-12-24/native_run51600291308/native_gui_step_text.txt; the full ui2_test.txt (with the printed positions) is in the run\'s native-gui-macos artifact, which this session cannot download',
@@ -763,6 +777,8 @@ CLASS_OVERRIDE = {
  "NEW-061":    ("CORRECTED", "CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending."),
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
+ "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
+ "NEW-072":    ("DECISION", "PW.6 (24 Dec 2026): a test measuring another thread's allocation; the audio path allocated nothing. Check unchanged; correction proposed for the review."),
  "NEW-070":    ("INVESTIGATE", "PW.5 replacement run 51600291308 (24 Dec 2026): the only native GUI failure (2024 / 2025) - a reopened plug-in window not exactly where it was closed on the Mac; fixture (screen constraint) or product (title-bar drift) to be told apart from the artifact's printed positions or the owner's checklist item 12."),
  "NEW-069":    ("CORRECTED", "PW.5 native run 51568794160 (24 Dec 2026): -156 dBFS left on a sample voice after OUT -> -INF on the Mac (FMA rounding in the band-limited steps; the C03 VOL 0 residue class). Option A (test only) approved and applied; GCC and Clang / FMA preflight passed; native confirmation in the replacement build."),
  "NEW-067":    ("CORRECTED", "PW.5 preflight (24 Dec 2026): a mapped plug-in instrument parameter moved nothing - found by the new native floating check on Linux; corrected on pw/mod-v4; native confirmation in the PW.5 build and owner confirmation pending."),

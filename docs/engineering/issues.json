@@ -2550,6 +2550,34 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-071",
+   "title": "A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present",
+   "priority": "M",
+   "location": "docs/engineering/PW6_REPORT.md s2; Tests/ModBankCapacity.cpp; EngineTest unimod part 12",
+   "disposition": "CONFIRMED",
+   "evidence": "Measured at 48 kHz / 32 on Linux with all 91 banks present: 105 us a block with nothing mapped, 117 us with 4 sources and 4 routes a bank, 234 us with everything on. The outputs were right; the time was wasted.",
+   "plan": "A source that moves nothing no longer runs, except the one the dock shows and PW.5's five LFOs in the banks PW.5 had (they draw on the random numbers S&H shares). After: 29 us, 40 us, 234 us. The last is a fixed cost per block, not reduced: running sources less often would change the sound.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "pw/mod-v4 PW.6",
+   "class": "CORRECTED",
+   "class_note": "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."
+  },
+  {
+   "id": "NEW-072",
+   "title": "app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window",
+   "priority": "L",
+   "location": "docs/engineering/PW6_REPORT.md s2; docs/engineering/evidence/pw6_2026-12-24/",
+   "disposition": "CONFIRMED",
+   "evidence": "The check reads the whole process's heap. Failed 1 run in 9 on PW.5's code and 2 in 5 once on PW.6's; each time the one allocation was JUCE's timer thread posting a message, 0 on the audited (audio-path) thread. Eight further runs passed with no allocation on any thread.",
+   "plan": "Not changed. Proposed for the review: when another thread allocated during the window, measure again; an allocation on the audited thread still fails at once.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "DECISION",
+   "class_note": "PW.6 (24 Dec 2026): a test measuring another thread's allocation; the audio path allocated nothing. Check unchanged; correction proposed for the review."
+  },
+  {
    "id": "NEW-070",
    "title": "On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025)",
    "priority": "M",
