@@ -5531,7 +5531,7 @@
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it)",
       "os": "macOS (owner)",
-      "component": "NotesPanel (FEEDBACK NOTES)",
+      "component": "NotesPanel (BUGS & REQUESTS), FeedbackStore, ClipboardImage",
       "reproduction": "unknown",
       "expected": "unknown",
       "actual": "unknown",
@@ -5539,12 +5539,12 @@
       "release_priority": "P2",
       "related_finding": "PF-022",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "7976d8c (pw/mod-v4)",
+      "regression_test": "ui2_test item45 (4 checks); the dpi section's notes checks updated to the numbered format",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 45.",
+      "notes": "Production Workflow Programme; PDF item 45. Implemented on Linux (PW_ITEM45_PACKAGE_REPORT.md): numbered entries, images (file, drop, paste on Mac / Windows, CAPTURE), VIEW / REMOVE, EXPORT FEEDBACK ZIP read back. Annotation (arrows, boxes, circles, text) is the brief's separately staged extension - not in this package. Clipboard paste is native code not compiled on Linux: NOT RUN until a native build.",
       "history": [
         {
           "date": "2026-12-17",
@@ -5555,6 +5555,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Approved for implementation",
+          "note": "Production Workflow Programme item 45 (owner PDF, programme scope; brief s16 PW12); taken up under the accelerated development policy (owner, 23 Dec 2026) and the owner's 17:01 instruction to continue the remaining approved roadmap requirements"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "7976d8c: item 45 package (Linux ui2_test 1972 / 1972); native NOT RUN; owner confirmation pending"
         }
       ]
     },

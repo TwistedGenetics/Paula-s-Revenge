@@ -406,6 +406,21 @@ Use a folder that your computers keep in step — **Dropbox**, **iCloud Drive**,
 * **Plug-ins** are found on the other computer by their name and ID, wherever they're installed. The same plug-in in the same format (**VST3 on both** — install the VST3 on the Mac too, not only the AU) keeps its sound and settings; if only the other format is there (an AU on the Mac, the VST3 on the PC) it loads with its own default settings, and the log says so. A plug-in that isn't installed shows `!NAME` and keeps its settings for when it is.
 * Let the sync finish before opening a song on the other computer. If a song won't open straight after it was saved elsewhere, it may still be syncing: wait a moment and try again. If both computers changed the same song, SAVE asks before replacing the other one's version (see Saving).
 
+## Bugs & requests (notes for the developers)
+
+**Help > Bugs & Requests...** opens the notebook's **BUGS & REQUESTS** tab, next to SONG NOTES. It is one notebook on this computer, kept whatever song is open, and whatever was written in it before stays as it is.
+- **+ BUG**, **+ FEATURE** and **+ GUI** start a numbered entry (BUG 001, FEATURE 002, GUI 003 ...). Type its title after the dash, then fill in its lines: a BUG asks what happened, the steps, what you expected and what happened instead; the others ask for a description. A session line above the entries says the date, the build, the computer, the skin and the song. A new one is written only when one of those changes.
+- **Images** go with the entry the cursor is in, and are shown at the right with **VIEW** (full size; a click or Esc closes it) and **REMOVE** (out of the entry; its file is kept in "Feedback Images/Removed"). To add one:
+  - **ADD IMAGE** (PNG or JPEG);
+  - drop the file on the notebook;
+  - paste a screenshot (Cmd / Ctrl+V, Mac and Windows);
+  - **CAPTURE**, a picture of this window behind the notebook.
+
+  An image with no entry yet starts a new BUG. Images are kept as files in "Feedback Images" beside the notebook, never in the song. A damaged file, WebP, or an image over 25 MB or 12000 pixels a side is refused and the status line says why.
+- **COPY ALL** puts the text on the clipboard. **EXPORT TEXT** writes a copy to the Desktop.
+- **EXPORT FEEDBACK ZIP** writes Twisted_Tracker_Feedback.zip to the Desktop: Feedback.txt, Report_Metadata.json, and the images named by their entries (Images/BUG_001_Mixer.png). It reads the ZIP back before saying it is done.
+- Nothing is ever uploaded or sent: where it goes is up to you.
+
 ## Diagnostics (dropouts and other problems)
 
 The app keeps a log of anything that could make the sound drop out: every audio block that took too long (and whether it waited for a page changing the song), the audio driver's own dropout count, the window stalling, saves and loads (with how long they took), the radio running dry or reconnecting, plug-ins that wouldn't load, and the audio device in use (its sample rate and buffer size).

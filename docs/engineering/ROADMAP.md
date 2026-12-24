@@ -68,7 +68,7 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 - Performance optimisation
 - Extended compatibility testing
 - Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
-- PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29 - implemented early, at CP21: a separate OUT; native / owner validation here); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45) and Drum Lab prototyping may start earlier in parallel
+- PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29 - implemented early, at CP21: a separate OUT; native / owner validation here); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45 - **implemented, Linux-tested, 24 Dec, `7976d8c`, PW_ITEM45_PACKAGE_REPORT.md; annotation staged separately**) and Drum Lab prototyping may start earlier in parallel
 
 ## Deferred appearance programme — after Beta 3.1, 4, 5 and 6; before release candidate
 

@@ -65,7 +65,7 @@ None known in MOD-V4. These earlier items are still open, as before:
 
 ## 6. Build readiness and the proposal
 
-**Ready for one consolidated Mac owner-testing candidate: PW.5 + MOD-V4 A-D, from `pw/mod-v4`.**
+**Ready for one consolidated Mac owner-testing candidate: PW.5 + MOD-V4 A-D, from `pw/mod-v4`** (since joined by item 45, PW_ITEM45_PACKAGE_REPORT.md - ui2_test 1972 / 1972).
 - It covers both the PW.5 build that is waiting and the MOD-V4 candidate, so one run replaces two.
 - **Estimate:** a Mac-only run (`[mac only]` on a new `integration/**` branch with its own commit), about 55-60 minutes. That is as long as pw.3 / PW.4 took; 0 billable minutes were reported for them.
 - **Native gates:** engine, profile (with profile.modbank), DMG, and the native GUI step with the real VST3 / AU checks.
