@@ -180,7 +180,10 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - A bit-exact comparison (hash or render) judges only on the compiler and CPU that wrote its reference; elsewhere it says NOT
   JUDGED (never a pass) and a same-machine check runs instead (NEW-052, TB6 wrap).
 - A check that can fail natively prints, when it fails, the state needed to classify it; test fixtures leave margin for
-  platform layout differences (NEW-043, TB6 wrap).
+  platform layout differences (NEW-043, TB6 wrap). Put that state in the check's own `FAIL` line: the native step's log carries
+  only FAIL lines, and artifacts can't be downloaded here (NEW-070, PW.5 wrap).
+- Native GUI results from a run where an earlier gate failed are DIAGNOSTIC ONLY: never reported as validation or offered as a
+  candidate (owner, 24 Dec 2026, PW.5 review).
 - A build the owner asks for before the independent review is recorded as owner-authorised and described as an owner-testing
   build, never as reviewed (Test Builds 3-6, TB6 wrap).
 - Platform markers (`[mac only]` / `[windows only]`) only skip the other platform on an `integration/**` push; main, `release/**`,
