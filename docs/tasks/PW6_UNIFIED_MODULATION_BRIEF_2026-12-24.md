@@ -664,20 +664,19 @@ Provide real screenshots of the implemented pages for comparison against the app
 
 Automated/simulated tests do not substitute for real native plug-in behaviour or audio verification.
 
-### 29. Provisional owner results
+### 29. Final PW.5 owner results
 
-The current PW.5 interim report records:
+(Replaces the provisional results, as directed by docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md s2.)
 
-- 7 PASS.
-- 0 formally marked FAIL.
-- 1 SKIP.
-- 44 UNTESTED.
+Build `1.01.0-beta.3.1-pw.5` / `1032bd0`; MacBook Pro M2 Max, POLAR, 256-sample buffer:
 
-The owner has separately reported modulation defects. These must not be ignored because they were not marked as failures in the provisional checklist.
+- 30 PASS: 15, 19-23, 27-41, 43, 45-52.
+- 2 FAIL: 42 and 44.
+- 1 SKIP: 26.
+- 19 DEFERRED TO PW.6: 01-14, 16-18, 24-25.
+- No remaining untested items within the PW.5 continuation scope.
 
-The owner is still testing. Further findings will be supplied.
-
-Do not mark untested items as passed.
+Earlier reported defects are preserved even where the corresponding functional test passed.
 
 ### 30. Delivery and development discipline
 
