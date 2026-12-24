@@ -33,11 +33,14 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
   MODULATION, the ring, the fader handle, the overview with SONG MODULATORS; ui2_test 1960 / 1960. Outstanding: MiniBar rings, M-10 PREVIEW.
 - C part 1 `4845412`: hosted parameters by ID (routes carry the parameter ID; found again on load / change; missing ones kept, moving
   nothing, said and listed); IBNK / MBNK layout 2.
-- **Exact checkpoint (23 Dec 2026, 23:30 UTC): A, B and C part 1 done.** Still to do in C: the exposed-parameter list (search, LEARN, right-
-  click MAP MODULATION / AUTOMATE by ID) and automation lanes by ID; floating editors only (ATTACH / DETACH / EXPAND removed, bounds
-  remembered) - its ~97 test references in editorReproduction / editorPresentation / expandedEditorView / nativeEditors rewritten to the
-  floating policy (CLAUDE.md's revised rule), the real VST3 test plug-ins and AU checks kept.
-- **Next action:** the exposed-parameter list on the plug-in FX / instrument page; then the floating-only change and its tests. Then D.
+- **MOD-V4 C complete on Linux (24 Dec, `3973bca`)** - `MOD_V4_C_PACKAGE_REPORT.md`: floating editors only (OPEN PLUG-IN WINDOW, closed
+  by hand stays closed, positions remembered, the processor never remade); the exposed-parameter list on the FX and instrument pages (search,
+  LEARN, MAP MODULATION by ID, AUTOMATE); lanes by parameter ID (optional LPID, v43 gated); ui2_test 1966 / 1966. The historical editor
+  sections run their historical presentation (floatingOnly = false for their run; real VST3 / AU checks kept) instead of the planned rewrite
+  of their ~97 references - for the review (report s3).
+- **Exact checkpoint (24 Dec 2026): A, B and C done.** Next: D - full regression (ctest, ui2, heritage, file tests, compatibility corpus),
+  DSP-Lab package, CPU / memory at 63 x 9, README / walkthrough, the M-5 owner decision, MiniBar rings, M-10 PREVIEW, one consolidated
+  report; a Mac candidate only on the owner's build authorisation.
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
