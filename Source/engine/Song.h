@@ -27,6 +27,12 @@ constexpr int kDefaultLines   = 64;
 constexpr uint8_t kNoteNone = 0;
 constexpr uint8_t kNoteMax  = 96;
 constexpr uint8_t kNoteOff  = 127;
+// (Production Workflow item 24, option A - owner, 23 Dec 2026) a muted note keeps its pitch with the top bit set (129 .. 224): it plays nothing,
+// and nor do its instrument number and effect commands; the editor still shows and edits its pitch. A song holding one is saved at v43 with
+// the REQUIRED NMUT chunk (an earlier build refuses it rather than dropping the notes quietly)
+constexpr uint8_t kNoteMuted = 128;
+constexpr bool noteMuted (uint8_t n) { return n > kNoteMuted && n <= kNoteMuted + kNoteMax; }
+constexpr uint8_t pitchOf (uint8_t n) { return noteMuted (n) ? (uint8_t) (n - kNoteMuted) : n; }   // (the note itself, muted or not)
 
 // Amiga PAL Paula clock (Hz). Sample rate of a note = clock / period.
 constexpr double kPaulaClock = 3546895.0;
@@ -98,6 +104,7 @@ struct Cell
     bool fx1Empty() const { return cmd == 0 && param == 0; }
     bool fx2Empty() const { return cmd2 == 0 && param2 == 0; }
     bool isEmpty() const { return note == 0 && instr == 0 && fx1Empty() && fx2Empty(); }
+    bool muted() const { return noteMuted (note); }   // (item 24) the whole cell plays nothing
     bool operator== (const Cell& o) const { return note == o.note && instr == o.instr && cmd == o.cmd && param == o.param && cmd2 == o.cmd2 && param2 == o.param2; }
     // looks for a command in either column
     bool has (uint8_t c, uint8_t& p) const
@@ -622,9 +629,12 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
+    // (item 24) a muted note anywhere in the song (the REQUIRED NMUT chunk; v43)
+    int mutedNotes() const { int n = 0; for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) n += b.at (l, t).muted(); return n; }
+    bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesLaneParamIds(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -766,6 +776,7 @@ inline int noteForPeriod (int period)
 
 inline std::string noteName (uint8_t note)
 {
+    note = pitchOf (note);   // (item 24: a muted note shows its pitch - the pattern draws it dimmed and struck through)
     if (note == kNoteNone) return "---";
     if (note == kNoteOff)  return "OFF";
     static const char* names[] = { "C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-" };

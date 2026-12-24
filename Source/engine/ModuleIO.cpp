@@ -517,6 +517,7 @@ IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
             for (int ch = 0; ch < channels; ++ch)
             {
                 Cell c = row < lines ? b.at (row, ch) : Cell{};
+                if (c.muted()) c = Cell {};   // (item 24: a muted note plays nothing - nor in the MOD)
                 if (c.instr > 0 && c.instr <= kMaxInstruments) lastInstr[ch] = c.instr;
                 // only one ProTracker command fits: keep column 1 if it's 0-F, else column 2
                 if (c.cmd > 15 || (c.fx1Empty() && ! c.fx2Empty()))

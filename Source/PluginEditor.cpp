@@ -495,7 +495,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                                                         "REVERSE THE LINES", "STUTTER (THE FIRST QUARTER, OVER AND OVER)", "RATCHET (ROLLS THAT SPEED UP)", "RE-SEQUENCE THE SLICES (SHUFFLE)",
                                                         "CONDITION (WHICH PASSES PLAY)...", "FILL... (THE FIRST NOTE EVERY n LINES, OR FADE / ALTERNATE AN EFFECT COLUMN)", "BOUNCE... (ONE INSTRUMENT OR A GROUP - MODES A / B / C)",
                                                         "CHANGE INSTRUMENT... (EVERY HIGHLIGHTED NOTE)", "TRANSPOSE... (THE HIGHLIGHTED NOTES; CMD+UP / DOWN TOO)",
-                                                        "TRIPLETS... (ONE LANE'S NOTES: 3 IN 4, 8 OR 16 LINES)" },
+                                                        "TRIPLETS... (ONE LANE'S NOTES: 3 IN 4, 8 OR 16 LINES)", "MUTE / UNMUTE THE NOTES (CMD+SHIFT+U)" },
                      [safe, line, track, group] (int a)
         {
             if (safe == nullptr) return;
@@ -508,6 +508,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             else if (a == 12) safe->askChangeInstrument();
             else if (a == 13) safe->askTranspose();
             else if (a == 14) safe->askTriplets();   // (Production Workflow item 27, option 1)
+            else if (a == 15) { safe->pattern.muteNotes(); safe->refreshAll(); }   // (item 24)
         });
     };
     // (Production Workflow items 23 + 49) the instrument lane highlighted on its own: what to do with its numbers
@@ -2724,6 +2725,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
             if (! shift && ch == 'i' && onPattern) { askChangeInstrument(); return true; }                // K4 CHANGE INSTRUMENT...
             if (shift && ch == 'f' && onPattern) { pattern.showFillMenu(); return true; }                 // K5 FILL...
             if (! shift && ch == 'j' && onPattern) { showConditionMenu(); return true; }                  // K6 CONDITION...
+            if (shift && ch == 'u' && onPattern) { pattern.muteNotes(); refreshAll(); return true; }       // (item 24) MUTE / UNMUTE the notes
             if (shift && ch == 'i') { instruments.soloInstrument (proc.editorState.instrument, false); refreshAll(); return true; }   // K7 SOLO the selected instrument
             if (shift && (ch == 'm' || ch == 'o'))                                                       // K8 MUTE / SOLO the cursor's track
             {

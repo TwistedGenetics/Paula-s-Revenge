@@ -3048,6 +3048,71 @@ static int fileTests()
         CHECK (at != std::string::npos && plainKept && back && passedOver && layoutLeft && crcLeft && cutLeft);
     }
 
+    // ---- COMPAT-030 (Production Workflow item 24, option A): muted notes (the note with its top bit set) and the REQUIRED NMUT chunk (v43) -
+    // only when a note is muted; read back exactly and saved again byte for byte; an earlier reader refuses; a wrong count or NMUT marked
+    // optional refused as damaged; muted values with no NMUT read as nothing (as any note past B-7 always did)
+    std::printf ("== COMPAT-030 (item 24): muted notes - NMUT only when used; read back; older reader refuses; damaged refused; no NMUT: nothing\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        const auto fPlain = writeSong (*plain);
+        const bool plainKept = ! has (fPlain, "NMUT") && plain->mutedNotes() == 0;
+        auto song = std::make_unique<Song> (*plain);
+        int put = 0;
+        for (int l = 0; l < song->blocks[0].lines && put < 2; ++l)
+            if (auto& c = song->blocks[0].at (l, 0); c.note > 0 && c.note <= kNoteMax) { c.note = (uint8_t) (c.note + kNoteMuted); ++put; }
+        const auto f = writeSong (*song);
+        auto rb = std::make_unique<Song>();
+        const bool read = readSong (f.getData(), f.getSize(), *rb, err);
+        bool same = read; for (int l = 0; l < song->blocks[0].lines && same; ++l) same = rb->blocks[0].at (l, 0) == song->blocks[0].at (l, 0);
+        const bool back = put == 2 && has (f, "NMUT") && songFileVersion (f.getData(), f.getSize()) == 43 && read && rb->mutedNotes() == 2 && same && writeSong (*rb).matches (f.getData(), f.getSize());
+        const juce::MemoryBlock raw = unpack (f);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "NMUT", 4) == 0 && bytes[k + 4] == 1 && bytes[k + 13] == 1) { at = k; break; }   // (REQUIRED, layout 1)
+        auto readRaw = [&] (const juce::MemoryBlock& t, Song& own, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); return readSong (packed.getData(), packed.getSize(), own, e); };
+        bool olderRefused = false, countRefused = false, optionalRefused = false, noChunkNothing = false;
+        if (at != std::string::npos)
+        {
+            const uint32_t len = ((uint32_t) bytes[at + 5] << 24) | ((uint32_t) bytes[at + 6] << 16) | ((uint32_t) bytes[at + 7] << 8) | bytes[at + 8];
+            auto patch = [&] (juce::MemoryBlock& t, size_t idx, uint8_t v)
+            {
+                auto* b = static_cast<uint8_t*> (t.getData());
+                b[at + 13 + idx] = v;
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            };
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; auto own = std::make_unique<Song>(); juce::String e; olderRefused = ! readRaw (t, *own, e) && e.contains ("newer version"); }
+            { juce::MemoryBlock t (raw); patch (t, 4, 3); auto own = std::make_unique<Song>(); juce::String e; countRefused = ! readRaw (t, *own, e) && e.contains ("damaged"); }   // (says 3, holds 2)
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; auto own = std::make_unique<Song>(); juce::String e; optionalRefused = ! readRaw (t, *own, e) && e.contains ("damaged"); }
+            // as an unknown optional chunk (a file that holds muted-looking values but no NMUT): they read as nothing, the rest as it was
+            {
+                juce::MemoryBlock t (raw); auto* b = static_cast<uint8_t*> (t.getData()); b[at + 3] = 'X'; b[at + 4] = 0;
+                // (the chunk table's header counts the REQUIRED ones - one fewer now; NMUT is the last of them)
+                size_t first = at;
+                for (const char* tg : { "INS8", "MODM", "TCHN", "ATIM", "IREC", "IMNO", "MNIN", "IBNK", "MBNK", "IOUT", "FXID", "ROUT", "GREQ", "RDST", "EQAB", "GSTR", "DKGR", "RMEQ" })
+                    for (size_t k = 0; k + 5 < at; ++k) if (std::memcmp (bytes + k, tg, 4) == 0 && bytes[k + 4] == 1) { first = std::min (first, k); break; }
+                const int req = ((int) b[first - 2] << 8) | b[first - 1];
+                b[first - 2] = (uint8_t) ((req - 1) >> 8); b[first - 1] = (uint8_t) (req - 1);
+                auto own = std::make_unique<Song>(); juce::String e;
+                const bool ok = readRaw (t, *own, e);
+                bool rest = ok; int cleared = 0;
+                for (int l = 0; l < song->blocks[0].lines && rest; ++l)
+                {
+                    const auto& was = song->blocks[0].at (l, 0); const auto& now = own->blocks[0].at (l, 0);
+                    if (was.muted()) { cleared += now.note == 0; rest = now.instr == was.instr && now.cmd == was.cmd && now.param == was.param; }
+                    else rest = now == was;
+                }
+                noChunkNothing = ok && rest && cleared == 2 && own->mutedNotes() == 0;
+                if (! noChunkNothing) std::printf ("     (no NMUT: read %d (%s), rest %d, cleared %d, muted %d)\n", (int) ok, e.toRawUTF8(), (int) rest, cleared, own->mutedNotes());
+            }
+        }
+        std::printf ("  no muted note: no NMUT %s; two muted notes: v43, read back, saved again the same %s; an earlier reader refuses %s; a wrong count / NMUT marked optional refused %s / %s; no NMUT: they read as nothing %s\n",
+                     plainKept ? "yes" : "NO", back ? "yes" : "NO", olderRefused ? "yes" : "NO", countRefused ? "yes" : "NO", optionalRefused ? "yes" : "NO", noChunkNothing ? "yes" : "NO");
+        CHECK (at != std::string::npos && plainKept && back && olderRefused && countRefused && optionalRefused && noChunkNothing);
+    }
+
     // ---- INST-057 (CP21, Production Workflow item 57): REPLACE - KEEP SETTINGS. A sample for a sample is exactly item 17's load; a sample
     // for a synth, a synth for a sample, a synth for another or the same synth keep every setting that isn't the source's own; learned
     // knobs, track knobs and lanes on the old source's own parameters: cleared / bypassed only when the parameters mean something else;

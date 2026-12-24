@@ -5949,6 +5949,45 @@ struct Ui2Test
         }
         prv::ui::menuHook() = savedHook;
     }
+    // (Production Workflow item 24, option A - owner, 23 Dec 2026) MUTE / UNMUTE: Cmd+Shift+U on a highlight mutes its notes (pitch kept, the top
+    // bit set; an OFF untouched) as one undo step, again unmutes; the single note's right-click item; transpose moves a muted note's pitch and
+    // keeps it muted; drawn dimmed and struck through
+    static void mute24 (const juce::File& out)
+    {
+        line ("ITEM 24: MUTE / UNMUTE NOTES (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        using K = juce::KeyPress; using MK = juce::ModifierKeys;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& pe = ed.pattern; auto& st = pr.editorState;
+        ed.setView (V::Pattern); pump (2);
+        const int T = 6, gpt = pe.groupsPerTrack();
+        auto& b = song.blocks[0];
+        pr.withLock ([&] { for (int l = 0; l < b.lines; ++l) b.at (l, T) = prv::Cell {}; b.at (0, T) = { 37, 1, 0xC, 0x20 }; b.at (2, T) = { 49, 1, 0, 0 }; b.at (3, T) = { prv::kNoteOff, 0, 0, 0 }; });
+        ed.refreshAll(); pump (2);
+        pe.selectRange (0, 3, T, 0, T, gpt - 1); pump (1);
+        const int u0 = pr.history.undoCount();
+        ed.keyPressed (K ('u', MK (MK::commandModifier | MK::shiftModifier), 0)); settle();
+        const bool muted = b.at (0, T).note == 37 + prv::kNoteMuted && b.at (2, T).note == 49 + prv::kNoteMuted && b.at (3, T).note == prv::kNoteOff && b.at (0, T).cmd == 0xC
+                           && pr.history.undoCount() == u0 + 1 && ed.statusText.startsWith ("2 NOTES MUTED");
+        snapTo (ed, out, "item24_muted_1440.png");
+        const int moved = pe.transposeSelection (12);
+        const bool transposed = moved == 2 && b.at (0, T).note == 49 + prv::kNoteMuted && b.at (2, T).note == 61 + prv::kNoteMuted;
+        pe.transposeSelection (-12);
+        ed.keyPressed (K ('u', MK (MK::commandModifier | MK::shiftModifier), 0)); settle();
+        const bool unmuted = b.at (0, T).note == 37 && b.at (2, T).note == 49 && ed.statusText.startsWith ("2 NOTES UNMUTED");
+        pr.history.undo(); pr.history.undo(); pr.history.undo(); pr.history.undo(); ed.refreshAll(); pump (2);
+        const bool undone = b.at (0, T).note == 37 && b.at (2, T).note == 49;
+        // the single note: its right-click offers MUTE THIS NOTE, then UNMUTE THIS NOTE
+        pe.clearSelection(); st.line = 2; st.track = T; st.column = 0; ed.refreshAll(); pump (1);
+        const auto said = pe.muteNotes();
+        const bool single = b.at (2, T).muted() && b.at (0, T).note == 37 && said.startsWith ("1 NOTE MUTED");
+        pe.muteNotes();
+        const bool singleBack = b.at (2, T).note == 49;
+        check (muted && transposed && unmuted && undone, "ITEM 24: Cmd+Shift+U on a highlight - its two notes muted (pitch kept, the OFF and the commands untouched), one undo step " + juce::String (muted ? "yes" : "NO")
+               + "; TRANSPOSE moves a muted note and keeps it muted " + (transposed ? "yes" : "NO") + "; again: unmuted " + (unmuted ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO"));
+        check (single && singleBack, "ITEM 24: the note under the cursor muted and unmuted (the right-click's MUTE / UNMUTE THIS NOTE) " + juce::String (single && singleBack ? "yes" : "NO (" + said + ")"));
+        pr.withLock ([&] { for (int l = 0; l < b.lines; ++l) b.at (l, T) = prv::Cell {}; });
+    }
     // (Production Workflow item 27, option 1 - owner, 23 Dec 2026) TRIPLETS on one lane's highlight: the notes in order onto l0 + k x span / 3,
     // each on its nearest line with Mxx (M2B late, MAB early for thirds); a note with its own timing (EDx) left where it is; one undo step;
     // refused with nothing changed: two lanes, a destination holding another note, too few lines; the menu's 3 IN 8
@@ -6844,8 +6883,9 @@ struct Ui2Test
         pat.mouseDown (mouseAt (pat, pat.cellCentre (2, 1, 0), M (M::rightButtonModifier | M::popupMenuClickModifier)));
         pump (2);
         const auto noteMenu = ed.choice.answers();
-        const bool appended = ed.choice.isVisible() && ed.choice.question() == "THE HIGHLIGHTED NOTES" && noteMenu.size() == 14 && noteMenu[0] == "BOUNCE: NO FX"
-                              && noteMenu[4] == "EFFECT COMMANDS..." && noteMenu[12].startsWith ("CHANGE INSTRUMENT...") && noteMenu[13].startsWith ("TRANSPOSE...");
+        const bool appended = ed.choice.isVisible() && ed.choice.question() == "THE HIGHLIGHTED NOTES" && noteMenu.size() == 16 && noteMenu[0] == "BOUNCE: NO FX"
+                              && noteMenu[4] == "EFFECT COMMANDS..." && noteMenu[12].startsWith ("CHANGE INSTRUMENT...") && noteMenu[13].startsWith ("TRANSPOSE...")
+                              && noteMenu[14].startsWith ("TRIPLETS...") && noteMenu[15].startsWith ("MUTE / UNMUTE THE NOTES");   // (items 27 / 24 appended after them)
         check (appended, "the highlighted notes' menu: CHANGE INSTRUMENT... and TRANSPOSE... appended, the earlier answers where they were (" + juce::String (noteMenu.size()) + " answers)");
         if (appended) { ed.choice.choose (13); pump (2); }
         const bool tAsked = ed.choice.isVisible() && ed.choice.question().startsWith ("TRANSPOSE THE HIGHLIGHTED NOTES BY");
@@ -6857,7 +6897,7 @@ struct Ui2Test
         pat.selectRange (0, 3, 1, 0, 1, 0);
         pat.mouseDown (mouseAt (pat, pat.cellCentre (1, 1, 0), M (M::rightButtonModifier | M::popupMenuClickModifier)));
         pump (2);
-        if (ed.choice.isVisible() && ed.choice.answers().size() == 14) { ed.choice.choose (12); pump (2); }
+        if (ed.choice.isVisible() && ed.choice.answers().size() == 16) { ed.choice.choose (12); pump (2); }
         if (ed.choice.isVisible() && ed.choice.question() == "CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT TO...") { ed.choice.choose (0); pump (2); }
         const auto h0 = juce::String::toHexString (pick.empty() ? 0 : pick[0] + 1).paddedLeft ('0', 2);
         check (! pick.empty() && instrs (1, 0, 4) == h0 + " " + h0 + " " + h0 + " " + h0 + " 01" && hash (false, true) == rest0,
@@ -10996,6 +11036,7 @@ int main (int argc, char** argv)
         if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)
         if (s == "keys21") Ui2Test::keys21 (out);                 // (Production Workflow item 21: K1-K10)
         if (s == "triplets27") Ui2Test::triplets27 (out);         // (Production Workflow item 27, option 1)
+        if (s == "mute24") Ui2Test::mute24 (out);                 // (Production Workflow item 24, option A)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -11054,6 +11095,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)
     prv_test::runGuardSection ("triplets27"); Ui2Test::triplets27 (out);                    // (Production Workflow item 27)
+    prv_test::runGuardSection ("mute24"); Ui2Test::mute24 (out);                            // (Production Workflow item 24)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

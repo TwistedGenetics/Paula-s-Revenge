@@ -964,7 +964,8 @@ void Player::processRow()
     {
         const Cell& c = b.at (line, ch);
         uint8_t chance = 0, cond = 0;
-        plays[ch] = ! (c.has (C_K, chance) && (nextRandom() % 255u) >= chance)          // Kxx: this step doesn't play this time
+        plays[ch] = ! c.muted()                                                           // (item 24) a muted note: nothing of the cell plays
+                 && ! (c.has (C_K, chance) && (nextRandom() % 255u) >= chance)          // Kxx: this step doesn't play this time
                  && ! (c.has (kCmdCond, cond) && ! conditionPlays (cond, passNo, fillNow));   // ?xy: not on this pass
     }
     // (v0.95) LAYER: an instrument playing another track's notes on its own track
@@ -1004,7 +1005,8 @@ void Player::processRow()
                 if (sk == block * 1024 + line + 1) { skipCell[(size_t) ch].store (0, std::memory_order_relaxed); continue; }   // (heard already)
                 else if ((sk - 1) / 1024 != block || (sk - 1) % 1024 < line) skipCell[(size_t) ch].store (0, std::memory_order_relaxed);   // (gone past it)
             }
-            dubLine (ch, c);
+            static const Cell silent {};
+            dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
             if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
             processCell (ch, c);
@@ -1658,7 +1660,8 @@ void Player::stepPhrase (int ch)
             if (! pr.loop) { ph.instr = -1; return; }
             ph.line = std::clamp (pr.loopStart, 0, last);
         }
-        const Cell c = b.at (ph.line, std::clamp (pr.track, 0, kMaxTracks - 1));
+        const Cell& raw = b.at (ph.line, std::clamp (pr.track, 0, kMaxTracks - 1));
+        const Cell c = raw.muted() ? Cell {} : raw;   // (item 24: a muted note in a phrase plays nothing either)
         Voice& v = phraseVoice (ch);
         phraseTriggering = true;
         if (c.note == kNoteOff) releaseVoice (v);

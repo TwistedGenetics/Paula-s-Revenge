@@ -896,6 +896,7 @@ SongTimeline songTimeline (const Song& song, int onlyBlock)
         for (int ch = 0; ch < nt; ++ch)
         {
             const auto& cell = blk.at (line, ch);
+            if (cell.muted()) continue;   // (item 24: a muted note's commands don't play - the Player skips the cell too)
             for (int k = 0; k < 2; ++k)
             {
                 const int cmd = k == 0 ? cell.cmd : cell.cmd2, param = k == 0 ? cell.param : cell.param2;

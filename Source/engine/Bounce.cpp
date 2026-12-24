@@ -62,7 +62,7 @@ std::vector<int> instrumentsInRange (const Song& song, const BounceRange& in)
         for (int l = r.line0; l <= r.line1; ++l)
         {
             const auto& c = b.at (l, t);
-            if (c.note == 0 || c.note == kNoteOff) continue;
+            if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
             const int i = c.instr > 0 ? c.instr - 1 : instrumentBefore (b, l, t);
             if (i >= 0 && i < kMaxInstruments) used.insert (i);
         }
@@ -106,7 +106,7 @@ Block rangeBlock (const Song& song, const BounceRange& r, int& speed, int& tempo
         for (int l = 0; l < part.lines; ++l)
         {
             auto& c = part.at (l, t);
-            if (c.note == 0 || c.note == kNoteOff) continue;
+            if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
             if (c.instr == 0) { const int i = instrumentBefore (src, r.line0 + l, t); if (i >= 0) c.instr = (uint8_t) (i + 1); }
             break;
         }
@@ -158,8 +158,8 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
             for (int l = 0; l < part.lines; ++l)
             {
                 auto& c = part.at (l, t);
-                if (c.instr > 0) cur = c.instr - 1;
-                if (c.note == 0 || c.note == kNoteOff) continue;
+                if (c.instr > 0 && ! c.muted()) cur = c.instr - 1;
+                if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
                 if (cur != r.onlyInstrument) { c.note = kNoteOff; c.instr = 0; }
             }
         }
@@ -417,9 +417,9 @@ ScopeReport instrumentOutsideScope (const Song& song, int ins, const BounceRange
             for (int l = 0; l < blk.lines; ++l)
             {
                 const auto& c = blk.at (l, t);
-                if (c.instr > 0) cur = c.instr - 1;
+                if (c.instr > 0 && ! c.muted()) cur = c.instr - 1;
                 const bool tbl = (c.cmd == kCmdTable && c.param == ins + 1) || (c.cmd2 == kCmdTable && c.param2 == ins + 1);
-                const bool note = c.note != 0 && c.note != kNoteOff && cur == ins;
+                const bool note = c.note != 0 && c.note != kNoteOff && ! c.muted() && cur == ins;
                 if (! note && ! tbl) continue;
                 const bool inside = b == r.block && l >= r.line0 && l <= r.line1 && t >= r.track0 && t <= r.track1 && ! tbl;
                 if (inside) continue;
@@ -478,8 +478,8 @@ OneNotePlace oneNotePlace (const Song& song, int ins, const BounceRange& in)
         for (int l = r.line0; l <= r.line1; ++l)
         {
             const auto& c = blk.at (l, t);
-            if (c.instr > 0) cur = c.instr - 1;
-            if (c.note == 0 || c.note == kNoteOff) continue;
+            if (c.instr > 0 && ! c.muted()) cur = c.instr - 1;
+            if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
             if (cur == ins) { if (firstLine[t] < 0) firstLine[t] = l; }
             else other[t] = true;
         }
@@ -505,7 +505,7 @@ bool replaceScopeWithOneNote (Song& song, int ins, int target, const BounceRange
         for (int t : pl.tracks)
         {
             int cur = -1;
-            for (int l = 0; l < blk.lines; ++l) { const auto& c = blk.at (l, t); if (c.instr > 0) cur = c.instr - 1; into[(size_t) l * kMaxTracks + (size_t) t] = cur; }
+            for (int l = 0; l < blk.lines; ++l) { const auto& c = blk.at (l, t); if (c.instr > 0 && ! c.muted()) cur = c.instr - 1; into[(size_t) l * kMaxTracks + (size_t) t] = cur; }
         }
     };
     effective (before);
@@ -514,7 +514,7 @@ bool replaceScopeWithOneNote (Song& song, int ins, int target, const BounceRange
         for (int l = r.line0; l <= r.line1; ++l)
         {
             auto& c = blk.at (l, t);
-            if (c.note == 0 || c.note == kNoteOff || before[(size_t) l * kMaxTracks + (size_t) t] != ins) continue;
+            if (c.note == 0 || c.note == kNoteOff || c.muted() || before[(size_t) l * kMaxTracks + (size_t) t] != ins) continue;
             c.note = t == pl.track ? 0 : kNoteOff;
             c.instr = 0;   // (its commands stay)
             edited[(size_t) l * kMaxTracks + (size_t) t] = true;
@@ -529,7 +529,7 @@ bool replaceScopeWithOneNote (Song& song, int ins, int target, const BounceRange
         {
             const size_t k = (size_t) l * kMaxTracks + (size_t) t;
             auto& c = blk.at (l, t);
-            if (edited[k] || c.note == 0 || c.note == kNoteOff || after[k] == before[k] || before[k] < 0) continue;
+            if (edited[k] || c.note == 0 || c.note == kNoteOff || c.muted() || after[k] == before[k] || before[k] < 0) continue;
             c.instr = (uint8_t) (before[k] + 1);   // (its own instrument, written out)
         }
     return true;

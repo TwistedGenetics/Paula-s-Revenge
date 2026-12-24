@@ -157,6 +157,9 @@ public:
     // late 01-7F / early 81-FF) in a free effect column. Notes with a timing of their own (Mxx, EDx, a slide) keep it and stay; one undo step.
     // Format-free (Mxx plays in earlier builds). The D7 lane with its own grid is a separate, outstanding requirement
     juce::String tripletsSelection (int span);
+    // (Production Workflow item 24, option A) MUTE / UNMUTE: the highlighted notes (or the one under the cursor) muted - kept with their pitch,
+    // playing nothing, nor their commands - or, when they are all muted, unmuted. One undo step
+    juce::String muteNotes();
     // the highlighted lines and tracks (false = nothing highlighted)
     bool selectionArea (int& block, int& line0, int& line1, int& track0, int& track1) const;
     void selectRange (int line0, int line1, int track0, int group0, int track1, int group1);

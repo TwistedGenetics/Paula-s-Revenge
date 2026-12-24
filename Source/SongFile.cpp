@@ -1660,6 +1660,14 @@ juce::MemoryBlock writeSong (const Song& songIn)
             writeEqBands (q, song.mixer.master.eq);
             chunks.push_back ({ "RMEQ", true, q.getMemoryBlock() });
         }
+        // "NMUT" (REQUIRED; Production Workflow item 24): the song holds muted notes (a note with its top bit set) - layout 1, how many. An
+        // earlier build would read them as nothing and the notes would be gone when it saved: it refuses the song
+        if (const int nm = song.mutedNotes(); nm > 0)
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1); c.writeIntBigEndian (nm);
+            chunks.push_back ({ "NMUT", true, c.getMemoryBlock() });
+        }
         // "LPID" (optional; Modulation V4, MOD-V4 C): the lanes on hosted plug-in parameters that know their parameter's ID - layout 1, how
         // many, then each one's block, target, parameter index and ID (a short string). An earlier build passes it over and plays those lanes
         // by their index, as it always did; this one finds the parameter again by its ID when the plug-in's list has moved
@@ -1890,7 +1898,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (! commandKnown (c.cmd) || (c.cmd == kCmdBank && version < 40)) c.cmd = 0;     // (& only from v40: older files as before)
                 if (! commandKnown (c.cmd2) || (c.cmd2 == kCmdBank && version < 40)) c.cmd2 = 0;
                 if (c.instr > kMaxInstruments) c.instr = 0;
-                if (c.note > kNoteMax && c.note != kNoteOff) c.note = 0;
+                if (c.note > kNoteMax && c.note != kNoteOff && ! (version >= 43 && noteMuted (c.note))) c.note = 0;   // (item 24: a muted note kept here; NMUT decides below)
             }
     }
     const int ns = juce::jlimit (0, kMaxSequence, (int) (uint16_t) in.readShortBigEndian());
@@ -2442,7 +2450,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                     if (! commandKnown (c.cmd) || (c.cmd == kCmdBank && version < 40)) c.cmd = 0;
                     if (! commandKnown (c.cmd2) || (c.cmd2 == kCmdBank && version < 40)) c.cmd2 = 0;
                     if (c.instr > kMaxInstruments) c.instr = 0;
-                    if (c.note > kNoteMax && c.note != kNoteOff) c.note = 0;
+                    if (c.note > kNoteMax && c.note != kNoteOff && ! (version >= 43 && noteMuted (c.note))) c.note = 0;   // (item 24: NMUT decides below)
                 }
         for (int t = kLegacyTracks; t < kMaxTracks; ++t) s.trackPan[t] = juce::jlimit (-1, 255, (int) in.readShortBigEndian());
         for (int t = kOldMixTracks; t < kMixTracks; ++t) readStrip (in, s.mixer.ch[t], version);
@@ -2609,16 +2617,16 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false;
+        bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "LPID" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "LPID", "NMUT" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
             if ((ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
-                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
+                 || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
@@ -2686,6 +2694,14 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveIBanks || ! applyInstrumentBanks (ch.data, s)) { error = "This song's file is damaged: its instruments' modulation banks " + juce::String (haveIBanks ? "are in it twice" : "don't read") + "."; return false; }
                 haveIBanks = true;
             }
+            if (ch.tag == "NMUT")
+            {
+                // (item 24) layout 1, then how many muted notes the song holds: it must be exactly what its blocks hold
+                juce::MemoryInputStream r (ch.data, false);
+                const bool ok = ch.data.getSize() == 5 && r.readByte() == 1 && (int64_t) (uint32_t) r.readIntBigEndian() == (int64_t) s.mutedNotes() && s.mutedNotes() > 0;
+                if (haveMuted || ! ok) { error = "This song's file is damaged: its muted notes " + juce::String (haveMuted ? "are in it twice" : "don't match their count") + "."; return false; }
+                haveMuted = true;
+            }
             if (ch.tag == "MBNK")
             {
                 if (haveMBank || ! applyMixerBank (ch.data, s)) { error = "This song's file is damaged: the mixer's modulation bank " + juce::String (haveMBank ? "is in it twice" : "doesn't read") + "."; return false; }
@@ -2724,6 +2740,9 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveRetDest || ! applyReturnDest (ch.data, s, why)) { error = juce::String ("This song's file is damaged: ") + (haveRetDest ? std::string ("its returns' routing is in it twice") : why) + "."; return false; }
                 haveRetDest = true;
             }
+        // (item 24) muted-note values with no NMUT: not something this version writes - they read as nothing, as any note past B-7 always did
+        if (! haveMuted)
+            for (auto& b : s.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) b.at (l, t).note = 0;
         s.loadNote = note.toStdString();
     }
     // (NEW-062 Option B) the lanes' timing: corrected when the file says so; else a song with lanes plays them as it always did (legacy),

@@ -1386,15 +1386,15 @@ void PatternEditor::paint (juce::Graphics& g)
             }
             else
             {
-                // (coloured notes: the note and instrument in the track's colour)
-                auto& on = (sk.colourNotes || mod) ? trackText[t % 8] : text;
+                // (coloured notes: the note and instrument in the track's colour; item 24: a muted note dimmed, as its commands)
+                auto& on = c.muted() ? dimText : (sk.colourNotes || mod) ? trackText[t % 8] : text;
                 PixelFont::addText (c.note ? on : dimText, note, x, ty, px);
                 if (! noteAlone) PixelFont::addText (c.instr ? on : dimText, ins, x + 4 * cw, ty, px);
             }
             // a #xy in its chord group's colour
             auto fxList = [&] (uint8_t cm, uint8_t pa, bool empty) -> PixelFont::TextList&
             {
-                if (empty) return dimText;
+                if (empty || c.muted()) return dimText;   // (item 24: a muted note's commands play nothing either)
                 if (cm == kCmdChord && pa > 0)
                     if (const int col = proc.song.chords[(size_t) pa].colour; col >= 1 && col <= kChordColours) return chordText[col - 1];
                 return (sk.colourNotes || mod) ? trackFx[t % 8] : text;
@@ -1413,6 +1413,12 @@ void PatternEditor::paint (juce::Graphics& g)
             }
             PixelFont::addText (fxList (c.cmd, c.param, c.fx1Empty()), fx (c.cmd, c.param), x + 7 * cw, ty, px);
             if (st.showFx2) PixelFont::addText (fxList (c.cmd2, c.param2, c.fx2Empty()), fx (c.cmd2, c.param2), x + 11 * cw, ty, px);
+            if (c.muted())
+            {
+                // (item 24) struck through: the note, its number and its commands play nothing
+                g.setColour ((mod ? tk.trackColour[t % 8] : Theme::skin.hot).withAlpha (0.85f));
+                g.fillRect (juce::Rectangle<float> (x - px * 0.5f, y + rh * 0.5f - std::max (1.0f, px * 0.3f), (float) (st.showFx2 ? 14 : 10) * cw, std::max (1.5f, px * 0.6f)));
+            }
         }
 
         if (cursorRow && st.track >= first && st.track < first + nVis)
@@ -2222,6 +2228,9 @@ void PatternEditor::mouseDown (const juce::MouseEvent& e)
             // (Production Workflow item 9) the track to another place, everything with it (or drag its name)
             if (track > 0) items.push_back ({ "MOVE THIS TRACK LEFT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track - 1); }) });
             if (track < proc.song.numTracks - 1) items.push_back ({ "MOVE THIS TRACK RIGHT (EVERYTHING WITH IT)", act ([track] (PatternEditor& p) { p.moveTrackTo (track, track + 1); }) });
+            // (item 24) the note here muted / unmuted
+            if (const auto& here = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (line, track); here.muted() || (here.note > 0 && here.note <= kNoteMax))
+                items.push_back ({ here.muted() ? "UNMUTE THIS NOTE (CMD+SHIFT+U)" : "MUTE THIS NOTE (CMD+SHIFT+U - IT PLAYS NOTHING, NOR ITS COMMANDS)", act ([] (PatternEditor& p) { p.clearSelection(); p.muteNotes(); }) });
             for (auto& it : std::vector<MenuItem> {
                 { "FILL DOWN FROM HERE... (THE NOTE EVERY n LINES, OR FADE / ALTERNATE AN EFFECT COLUMN)", act ([] (PatternEditor& p) { p.clearSelection(); p.showFillMenu(); }) },
                 { proc.song.numTracks < kMaxTracks ? "ADD A TRACK / TAKE ONE AWAY..." : "TAKE A TRACK AWAY...", act ([] (PatternEditor& p) { p.showTracksMenu(); }) },
@@ -2593,7 +2602,7 @@ int PatternEditor::transposeSelection (int semis)
     const int blk = sel.block;
     int n = 0;
     const auto& b0 = proc.song.blocks[(size_t) blk];
-    forEachSelected ([&] (int l, int t, int g) { const auto& c = b0.at (l, t); if (g == 0 && c.note > 0 && c.note <= kNoteMax && juce::jlimit (1, (int) kNoteMax, c.note + semis) != c.note) ++n; });
+    forEachSelected ([&] (int l, int t, int g) { const auto& c = b0.at (l, t); const int pn = pitchOf (c.note); if (g == 0 && (c.muted() || (c.note > 0 && c.note <= kNoteMax)) && juce::jlimit (1, (int) kNoteMax, pn + semis) != pn) ++n; });
     if (n == 0) return 0;
     pushUndo (blk, "TRANSPOSE " + juce::String (semis > 0 ? "+" : "") + juce::String (semis));
     proc.withLock ([&]
@@ -2603,6 +2612,7 @@ int PatternEditor::transposeSelection (int semis)
         {
             auto& c = b.at (l, t);
             if (g == 0 && c.note > 0 && c.note <= kNoteMax) c.note = (uint8_t) juce::jlimit (1, (int) kNoteMax, c.note + semis);   // (an OFF stays; instruments untouched)
+            else if (g == 0 && c.muted()) c.note = (uint8_t) (kNoteMuted + juce::jlimit (1, (int) kNoteMax, pitchOf (c.note) + semis));   // (item 24: muted, it moves too)
         });
     });
     changed();
@@ -3625,6 +3635,46 @@ juce::String PatternEditor::setCondition (uint8_t param)
     if (full > 0) m << " (" << full << " WITH BOTH EFFECT COLUMNS IN USE LEFT ALONE)";
     if (onStatus) onStatus (m);
     return m;
+}
+
+juce::String PatternEditor::muteNotes()
+{
+    // (item 24) the highlighted notes - or the note under the cursor - muted; when they are all muted already, unmuted. One undo step
+    auto say = [this] (const juce::String& m) { if (onStatus) onStatus (m); return m; };
+    const int gpt = groupsPerTrack();
+    const int blk = proc.song.safeBlock (hasSelection() && sel.block >= 0 ? sel.block : st.block);
+    auto& b = proc.song.blocks[(size_t) blk];
+    std::vector<std::pair<int, int>> cells;
+    if (hasSelection())
+    {
+        for (int l = sel.l0; l <= sel.l1 && l < b.lines; ++l)
+            if (selLine (l))
+                for (int t = sel.c0 / gpt; t <= sel.c1 / gpt && t < kMaxTracks; ++t) cells.push_back ({ l, t });
+    }
+    else cells.push_back ({ st.line, st.track });
+    int notes = 0, playing = 0;
+    for (const auto& [l, t] : cells)
+    {
+        const auto& c = b.at (l, t);
+        if (c.muted()) ++notes;
+        else if (c.note > 0 && c.note <= kNoteMax) { ++notes; ++playing; }
+    }
+    if (notes == 0) return say (hasSelection() ? "MUTE: NO NOTES IN THE HIGHLIGHT (AN OFF OR A COMMAND ALONE CAN'T BE MUTED)" : "MUTE: NO NOTE UNDER THE CURSOR");
+    const bool mute = playing > 0;   // (any still playing: mute them all; else unmute)
+    pushUndo (blk, mute ? "MUTE NOTES" : "UNMUTE NOTES");
+    proc.withLock ([&]
+    {
+        for (const auto& [l, t] : cells)
+        {
+            auto& c = b.at (l, t);
+            if (mute && c.note > 0 && c.note <= kNoteMax) c.note = (uint8_t) (c.note + kNoteMuted);
+            else if (! mute && c.muted()) c.note = pitchOf (c.note);
+        }
+    });
+    changed();
+    return say (juce::String (mute ? playing : notes) + (mute ? (playing == 1 ? " NOTE MUTED" : " NOTES MUTED") : (notes == 1 ? " NOTE UNMUTED" : " NOTES UNMUTED"))
+                + (mute ? " - THEY PLAY NOTHING, NOR THEIR COMMANDS; THE SAME AGAIN UNMUTES (CMD+SHIFT+U)" : " (CMD+SHIFT+U)")
+                + (mute ? juce::String (" - SAVED LIKE THIS, THE SONG WON'T OPEN IN EARLIER BUILDS") : juce::String()));
 }
 
 juce::String PatternEditor::tripletsSelection (int span)

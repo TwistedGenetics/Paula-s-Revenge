@@ -14191,6 +14191,44 @@ static void testModGoldens()
 // (MOD-V4 A) the banks: a bank's sources run by the same code as the pool's (bit-identical to the same modulator in the pool), an
 // instrument's notes - on any track, and its keys - trigger its bank (the AUTO path), links stay inside their bank, offsets join the
 // pool's, copies are deep, a bank with no routes changes nothing (PRV_ONLY=modbank)
+// (Production Workflow item 24, option A) a muted note plays nothing, nor its instrument number and commands: line 12's note on track 1,
+// given a volume (C10) and a speed (F03); muted, the song renders sample for sample as with the cell empty, and the timeline equals that
+// song's; unmuted (the planted control) the render and the timeline differ. A muted note in a LAYER's source track and in a phrase too
+// (PRV_ONLY=notemute)
+static void testNoteMute()
+{
+    std::printf ("\n== item 24: muted notes play nothing, nor their commands (render, timeline, the planted control)\n");
+    auto variant = [] (int kind)   // 0 muted, 1 the cell empty, 2 unmuted (the control)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        auto& c = s->blocks[0].at (12, 0);
+        c = Cell { 37, 1, 0xC, 0x10 }; c.cmd2 = 0xF; c.param2 = 0x03;
+        if (kind == 0) c.note = (uint8_t) (c.note + kNoteMuted);
+        if (kind == 1) c = Cell {};
+        return s;
+    };
+    auto render = [] (Song& s, std::vector<float>& L)
+    {
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->mixer().syncEffectsNow (s.mixer); p->playSong (0, 0);
+        std::vector<float> l (512), r (512); L.clear();
+        for (int i = 0; i < 400; ++i) { p->render (l.data(), r.data(), 512); L.insert (L.end(), l.begin(), l.end()); }
+    };
+    auto sM = variant (0), sE = variant (1), sU = variant (2);
+    std::vector<float> lm, le, lu;
+    render (*sM, lm); render (*sE, le); render (*sU, lu);
+    const bool sameAsEmpty = lm == le;
+    const bool controlDiffers = lu != le;
+    const auto tm = songTimeline (*sM), te = songTimeline (*sE), tu = songTimeline (*sU);
+    const bool timelineSame = std::abs (tm.total - te.total) < 1e-12 && tm.at (0, 40) == te.at (0, 40);
+    const bool timelineControl = std::abs (tu.total - te.total) > 1e-3;
+    std::printf ("  muted = the cell empty, sample for sample %s; unmuted (the control) differs %s; the timeline %s (%.4f s / %.4f s), the control's %.4f s %s\n",
+                 sameAsEmpty ? "yes" : "NO", controlDiffers ? "yes" : "NO", timelineSame ? "the same" : "DIFFERENT", tm.total, te.total, tu.total, timelineControl ? "differs" : "SAME");
+    CHECK (sameAsEmpty && controlDiffers && timelineSame && timelineControl);
+    // its pitch kept: muted and unmuted again it is the note it was; noteName shows the pitch
+    const uint8_t m = (uint8_t) (37 + kNoteMuted);
+    CHECK (noteMuted (m) && pitchOf (m) == 37 && ! noteMuted (37) && ! noteMuted (kNoteOff) && ! noteMuted (kNoteMuted) && noteName (m) == noteName (37));
+}
+
 // (MOD-V4 D) the DSP-Lab-method measurements for the banks (DSP_LAB_SUBMISSION_MOD_V4.md): A. the sources alone - the same LFO / ENV run in
 // blocks of 32 .. 1024 at 48 kHz (sampled where every partition has a block edge), and at 44.1 / 48 / 96 kHz (its rate and its attack in
 // seconds); B. clicks - a SQUARE LFO at depth -0.5 on the new destinations (an instrument's VOL, the master's VOLUME) rendered in blocks of
@@ -17264,6 +17302,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbank") { testModBanks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "notemute") { testNoteMute(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 24)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modv4dsp") { testModV4Dsp(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 D)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modgolden") { testModGoldens(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -17576,6 +17615,7 @@ int main()
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
     testModBanks();                    // (MOD-V4 A: the banks)
     testModV4Dsp();                    // (MOD-V4 D: the banks measured by the DSP-Lab method)
+    testNoteMute();                    // (item 24: muted notes)
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)
