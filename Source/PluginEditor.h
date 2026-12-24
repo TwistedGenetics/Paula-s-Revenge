@@ -10,6 +10,8 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "PluginProcessor.h"
 #include "ui/AutomationPanel.h"
 #include "ui/BankDock.h"   // (MOD-V4 B)
+#include "ui/ModMatrix.h"
+#include "ui/PolarNav.h"
 #include "ui/BouncePanel.h"
 #include "ui/RangeExportPanel.h"
 #include "ui/RenderJob.h"
@@ -353,6 +355,19 @@ private:
     int clockBlockOf = -1;
     double clockComputedMs = 0.0;
 public:
+    PixButton modBtn { "MODULATION", true };              // (PW.6: the project's modulation matrix, beside MIXER)
+    prv::ui::PolarNav nav;                                // (PW.6: POLAR's permanent navigation bar)
+    prv::ui::ModMatrix matrix;
+    int navTrack = 0, navGroup = 0, navInsert[4] {};       // (the group, and each kind of channel's insert, last shown: a track's, a group's, a send's, the master's)
+    void goNav (int where);
+    void refreshNav();
+    int  mixerChannel = 0;                                // (0 .. 26: the mixer channel whose bank the mixer's dock shows)
+    void followChannel (int bank);
+    void openRoute (int bank, int source, int route);     // a destination's OPEN: the page it is on, its source picked in the dock
+    void openMatrix (int bank = -1);
+    PaulaProcessor::EditorState::View matrixReturn = PaulaProcessor::EditorState::View::Pattern;
+    juce::String navInstrumentText (int i) const;
+    void pickNavInstrument (int i);
     PixButton homeBtn { "HOME" };                         // (Production Workflow item 53: POLAR's transport row, beside MIXER)
 private:
     juce::String songShown;                               // (the song's name and unsaved dot as drawn)

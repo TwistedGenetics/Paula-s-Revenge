@@ -46,6 +46,7 @@ void ModOverview::refresh()
         openBtns.push_back ({ bank, std::move (btn) });
     };
     addBank (kMixerBank);
+    for (int c = kChanBank0; c < kAllBanks; ++c) addBank (c);   // (PW.6: every mixer channel's own)
     for (int i = 0; i < kMixInstruments; ++i) addBank (i);
     // (MOD-V4 C) hosted parameters a route names that its plug-in no longer has: kept, moving nothing, listed here
     if (! proc.hostedMissing.empty())
@@ -53,7 +54,7 @@ void ModOverview::refresh()
         shown.push_back ({ -1, true, "MISSING HOSTED PARAMETERS (KEPT, MOVING NOTHING)" });
         for (const auto& m : proc.hostedMissing) shown.push_back ({ -1, false, m });
     }
-    emptyText = shown.empty() ? "NO INSTRUMENT OR MIXER MODULATION YET - RIGHT-CLICK A CONTROL: MAP MODULATION (LFO 1-5 / ENV 1-4). "
+    emptyText = shown.empty() ? "NO INSTRUMENT OR MIXER MODULATION YET - RIGHT-CLICK A CONTROL: MAP MODULATION (LFO 1-8 / DRAW 1-4 / ENV 1-8). "
                                 "THE LIST ON THE LEFT IS THE SONG MODULATORS: FOLLOWER, STEPPER, RANDOM, MSEG, MACRO, KEY, VELOCITY" : juce::String();
     resized();
     repaint();
@@ -80,7 +81,7 @@ void ModOverview::paint (juce::Graphics& g)
     g.fillAll (juce::Colour (0xff101317));
     g.setColour (T.text);
     g.setFont (T.label (std::min (px * 11.0f / T.scale, 20.0f)));
-    g.drawFittedText ("MODULATION OVERVIEW - THE BANKS (LFO 1-5 / ENV 1-4)", juce::Rectangle<float> (px * 2, 0, (float) getWidth() - px * 4, px * 13).toNearestInt(), juce::Justification::centredLeft, 1);
+    g.drawFittedText ("MODULATION OVERVIEW - THE BANKS (LFO 1-8 / DRAW 1-4 / ENV 1-8)", juce::Rectangle<float> (px * 2, 0, (float) getWidth() - px * 4, px * 13).toNearestInt(), juce::Justification::centredLeft, 1);
     const float rowH = px * 12.0f;
     float y = px * 14.0f;
     for (const auto& l : shown)

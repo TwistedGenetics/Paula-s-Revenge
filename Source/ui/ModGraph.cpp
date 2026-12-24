@@ -40,6 +40,7 @@ void ModGraph::tick (int step, float out, bool playing)
     bool changed = false;
     if (gmode == Mode::Steps && (step != liveStep || playing != livePlaying)) changed = true;
     if (gmode != Mode::Steps && std::abs (out - liveOut) > 0.01f) changed = true;
+    if (bankSource && gmode == Mode::Lfo && (playing != livePlaying || (playing && std::abs (livePos - drawnPos) > 0.003f))) changed = true;
     liveStep = step; liveOut = out; livePlaying = playing;
     if (changed) repaint();
 }
@@ -82,12 +83,13 @@ void ModGraph::rebuild()
         const double a = modEnvSeconds (md.p[0]), d = modEnvSeconds (md.p[1]), r = modEnvSeconds (md.p[3]);
         const bool oneShot = md.p[5] > 0.5f;
         const double hold = oneShot ? 0.0 : std::max (0.15, 0.3 * (a + d));
-        const double gate = a + d + hold;
+        const double dl = modEnvSeconds (md.x.envDelay), hl = modEnvSeconds (md.x.envHold);   // (PW.6; 0 for every other envelope)
+        const double gate = dl + a + hl + d + hold;
         const double total = std::max (0.05, gate + r * 1.08 + 0.02);
         drawn = modPreview (md, total, n, gate, tempo);
-        envA = (float) (a / total); envD = (float) ((a + d) / total);
+        envA = (float) ((dl + a) / total); envD = (float) ((dl + a + hl + d) / total);
         envOff = oneShot ? -1.0f : (float) (gate / total);
-        envR = (float) std::min (1.0, (oneShot ? a + d + r : gate + r) / total);
+        envR = (float) std::min (1.0, (oneShot ? dl + a + hl + d + r : gate + r) / total);
     }
     else if (gmode == Mode::Mseg)
     {
@@ -128,7 +130,7 @@ int ModGraph::addPoint (float t, float v)
     if (! editsPoints()) return -1;
     const auto& x = shape();
     const int n = x.numPts;
-    if (n >= kModPointsPool || n < 2) { if (onStatus && n >= kModPointsPool) onStatus ("16 POINTS ALREADY - REMOVE ONE FIRST"); return -1; }
+    if (n >= maxPoints() || n < 2) { if (onStatus && n >= maxPoints()) onStatus (juce::String (maxPoints()) + " POINTS ALREADY - REMOVE ONE FIRST"); return -1; }
     if (snapping) { t = snapT (t); v = snapV (v); }
     v = juce::jlimit (0.0f, 1.0f, v);
     if (t <= x.pts[0].t || t >= x.pts[n - 1].t) return -1;
@@ -136,10 +138,10 @@ int ModGraph::addPoint (float t, float v)
     while (at < n && x.pts[at].t <= t) ++at;
     if (x.pts[at - 1].t == t) return -1;   // (one point a place)
     const bool msegLabel = gmode == Mode::Mseg;
-    edit (msegLabel ? "MSEG POINT ADDED" : "LFO POINT ADDED", false, [at, t, v] (Modulator& m)
+    edit (msegLabel ? "MSEG POINT ADDED" : "LFO POINT ADDED", false, [at, t, v, most = maxPoints()] (Modulator& m)
     {
         auto& s = m.x;
-        if (s.numPts >= kModPointsPool) return;
+        if (s.numPts >= most) return;
         for (int i = s.numPts; i > at; --i) s.pts[i] = s.pts[i - 1];
         s.pts[at] = { t, v, 0.0f };
         ++s.numPts;
@@ -173,6 +175,30 @@ void ModGraph::movePoint (int i, float t, float v, bool merge)
     t = i == 0 ? 0.0f : i == n - 1 ? 1.0f : juce::jlimit (lo, hi, t);
     v = juce::jlimit (0.0f, 1.0f, v);
     edit (gmode == Mode::Mseg ? "MSEG POINT" : "LFO POINT", merge, [i, t, v] (Modulator& m) { if (i < m.x.numPts) { m.x.pts[i].t = t; m.x.pts[i].v = v; } });
+}
+
+void ModGraph::drawFreehand (float t0, float v0, float t1, float v1, bool merge)
+{
+    if (! editsPoints()) return;
+    edit ("LFO DRAWN", merge, [t0, v0, t1, v1, merge] (Modulator& m)
+    {
+        auto& s = m.x;
+        if (! merge || s.numPts != kModPoints)
+        {
+            // the wave as it is, in 64 even places: what isn't drawn over stays
+            ModExt was = s;
+            for (int k = 0; k < kModPoints; ++k) { const float t = (float) k / (float) (kModPoints - 1); s.pts[k] = { t, (float) modShapeAt (was, t), 0.0f }; }
+            s.numPts = kModPoints; s.sustainPt = -1;
+        }
+        int a = juce::roundToInt (juce::jlimit (0.0f, 1.0f, t0) * (kModPoints - 1)), b = juce::roundToInt (juce::jlimit (0.0f, 1.0f, t1) * (kModPoints - 1));
+        const int step = b >= a ? 1 : -1;
+        for (int k = a;; k += step)
+        {
+            const float f = a == b ? 1.0f : (float) (k - a) / (float) (b - a);
+            s.pts[k].v = juce::jlimit (0.0f, 1.0f, v0 + (v1 - v0) * f);
+            if (k == b) break;
+        }
+    });
 }
 
 void ModGraph::bendSegment (int i, float c, bool merge)
@@ -239,14 +265,20 @@ void ModGraph::showPointMenu (int i)
 
 void ModGraph::mouseDown (const juce::MouseEvent& e)
 {
-    snapping = ! e.mods.isShiftDown();
+    snapping = e.mods.isShiftDown() == bankSource;
     dragPoint = dragSeg = dragHandle = dragStepIdx = -1;
     dragMerged = false;
     dragFrom = e.position;
+    drawing = false;
+    if (editsPoints() && bankSource && freehand && ! e.mods.isPopupMenu())
+    {
+        drawFreehand (tAt (e.position.x), vAt (e.position.y), tAt (e.position.x), vAt (e.position.y), false);
+        drawing = true; return;
+    }
     if (editsPoints())
     {
         const int p = pointAt (e.position);
-        if (e.mods.isPopupMenu()) { showPointMenu (p); return; }
+        if (e.mods.isPopupMenu()) { if (bankSource && p > 0 && p < shape().numPts - 1) removePoint (p); else showPointMenu (p); return; }
         if (p >= 0) { dragPoint = p; return; }
         // a drag between points bends the line under the mouse
         const float t = tAt (e.position.x);
@@ -274,8 +306,9 @@ void ModGraph::mouseDown (const juce::MouseEvent& e)
 
 void ModGraph::mouseDrag (const juce::MouseEvent& e)
 {
-    snapping = ! e.mods.isShiftDown();
+    snapping = e.mods.isShiftDown() == bankSource;
     const auto a = plotArea();
+    if (drawing) { drawFreehand (tAt (dragFrom.x), vAt (dragFrom.y), tAt (e.position.x), vAt (e.position.y), true); dragFrom = e.position; return; }
     if (dragPoint >= 0) { movePoint (dragPoint, tAt (e.position.x), vAt (e.position.y), dragMerged); dragMerged = true; return; }
     if (dragSeg >= 0)
     {
@@ -305,13 +338,14 @@ void ModGraph::mouseDrag (const juce::MouseEvent& e)
 
 void ModGraph::mouseUp (const juce::MouseEvent&)
 {
+    drawing = false;
     dragPoint = dragSeg = dragHandle = dragStepIdx = -1;
 }
 
 void ModGraph::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! editsPoints()) return;
-    snapping = ! e.mods.isShiftDown();
+    if (! editsPoints() || (bankSource && freehand)) return;
+    snapping = e.mods.isShiftDown() == bankSource;
     const int p = pointAt (e.position);
     if (p >= 0) removePoint (p);
     else addPoint (tAt (e.position.x), vAt (e.position.y));
@@ -328,10 +362,10 @@ void ModGraph::paint (juce::Graphics& g)
     // the words along the top: what it is and how it runs
     juce::String head;
     if (gmode == Mode::Lfo)
-        head = juce::String (md.x.drawn ? "DRAWN" : modParamText (ModSource::Lfo, 0, md.p)) + "  " + modParamText (ModSource::Lfo, 1, md.p)
-             + (md.x.oneShot ? "  ONE-SHOT" : md.p[3] > 0.5f ? "  RETRIG" : "  FREE");
+        head = juce::String (md.x.drawn ? "DRAWN" : modParamText (ModSource::Lfo, 0, md.p)) + "  " + modParamText (md, 1)
+             + (bankSource ? "" : md.x.oneShot ? "  ONE-SHOT" : md.p[3] > 0.5f ? "  RETRIG" : "  FREE");
     else if (gmode == Mode::Env)
-        head = juce::String ("ADSR  ") + (md.p[5] > 0.5f ? "ONE-SHOT" : "GATE");
+        head = juce::String (bankSource ? "DAHDSR  " : "ADSR  ") + (md.p[5] > 0.5f ? "ONE-SHOT" : "GATE");
     else if (gmode == Mode::Mseg)
         head = "MSEG  " + juce::String (modParamText (ModSource::Mseg, 0, md.p)) + (md.p[2] > 0.5f ? "  LOOP" : md.p[3] > 0.5f ? "  RETRIG" : "  ONCE");
     else if (gmode == Mode::Steps)
@@ -345,7 +379,7 @@ void ModGraph::paint (juce::Graphics& g)
     g.setColour (T.grid);
     if (bipolar) g.fillRect (a.getX(), a.getCentreY(), a.getWidth(), 1.0f);
     g.fillRect (a.getX(), a.getBottom() - 1.0f, a.getWidth(), 1.0f);
-    const auto colour = T.mod;
+    const auto colour = sourceColour.isTransparent() ? T.mod : sourceColour;
     if (gmode == Mode::Steps)
     {
         const int steps = modStepCount (md);
@@ -389,7 +423,16 @@ void ModGraph::paint (juce::Graphics& g)
             g.setColour (colour); g.drawEllipse (juce::Rectangle<float> (px * 3.0f, px * 3.0f).withCentre (h), std::max (1.0f, px * 0.5f));
         }
     }
-    if (editsPoints())
+    drawnPos = livePos;
+    if (bankSource && gmode == Mode::Lfo && livePlaying && livePos >= 0.0f && drawn.size() >= 2)
+    {
+        // (PW.6) where it is now: the graph's columns begin at PHASE
+        float t = livePos - md.p[4]; t -= std::floor (t);
+        const auto at = toLocal (t, drawn[(size_t) juce::jlimit (0, (int) drawn.size() - 1, juce::roundToInt (t * (float) (drawn.size() - 1)))]);
+        g.setColour (juce::Colour (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
+        g.setColour (juce::Colours::white); g.fillEllipse (juce::Rectangle<float> (px * 3.0f, px * 3.0f).withCentre (at));
+    }
+    if (editsPoints() && ! (bankSource && freehand))
     {
         for (int i = 0; i < shape().numPts; ++i)
         {

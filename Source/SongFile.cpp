@@ -451,6 +451,7 @@ namespace
         {
             o.writeByte ((char) x.trig); o.writeByte ((char) ((x.smooth ? 1 : 0) | (x.fullDivs ? 2 : 0)));
             o.writeFloatBigEndian (x.envDelay); o.writeFloatBigEndian (x.envHold);
+            for (float c : x.envCurve) o.writeFloatBigEndian (c);
         }
         int routes = 0;
         for (const auto& r : md.route) routes += r.valid();
@@ -462,6 +463,7 @@ namespace
             o.writeByte ((char) k); o.writeIntBigEndian (isModModTarget (r.target) ? kModModBase + placeOf (r.target - kModModBase) : r.target); o.writeIntBigEndian (r.param);
             o.writeFloatBigEndian (r.amount); o.writeFloatBigEndian (r.base); o.writeIntBigEndian ((int) r.fxId);
             writeLong (o, r.name.data(), r.name.size());
+            if (layout >= 3) o.writeByte (r.off ? 1 : 0);
             writeLong (o, r.paramId.data(), r.paramId.size());   // (layout 2, MOD-V4 C: a hosted parameter's ID - empty for anything else)
         }
     }
@@ -493,6 +495,7 @@ namespace
         {
             const int tr = (uint8_t) in.readByte(), sw = (uint8_t) in.readByte();
             x.envDelay = in.readFloatBigEndian(); x.envHold = in.readFloatBigEndian();
+            for (auto& c : x.envCurve) { c = in.readFloatBigEndian(); if (! finite (c) || std::abs (c) > 1.0f) return false; }
             if (tr >= (int) ModTrig::Count || (sw & ~3) != 0 || ! finite (x.envDelay) || ! finite (x.envHold)) return false;
             x.trig = (ModTrig) tr; x.smooth = (sw & 1) != 0; x.fullDivs = (sw & 2) != 0;
         }
@@ -509,6 +512,7 @@ namespace
             std::vector<uint8_t> nm;
             if (! readLong (in, nm, 1 << 12) || ! r.valid() || ! finite (r.amount) || ! finite (r.base)) return false;
             r.name.assign (nm.begin(), nm.end());
+            if (layout >= 3) { const int off = (uint8_t) in.readByte(); if (off > 1) return false; r.off = off != 0; }
             if (layout >= 2)
             {
                 std::vector<uint8_t> id;
@@ -536,6 +540,7 @@ namespace
         for (int k = 0; k < kBankSources; ++k)
         {
             if (old[k] ? b.src[k].x.usesPw6() : ! (b.src[k] == fresh.src[k])) return true;
+            for (const auto& r : b.src[k].route) if (r.valid() && r.off) return true;
             for (const auto& r : b.src[k].route) if (r.valid() && isModModTarget (r.target) && ! (r.target - kModModBase < kBankSources && old[r.target - kModModBase])) return true;
         }
         return false;
@@ -594,6 +599,30 @@ namespace
             prev = i;
         }
         return in.getNumBytesRemaining() == 0;
+    }
+    bool applyHostDials (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream in (body, false);
+        if (in.readByte() != 1) return false;
+        const int n = (uint16_t) in.readShortBigEndian();
+        std::vector<std::pair<int, std::vector<HostDial>>> got;
+        for (int k = 0; k < n; ++k)
+        {
+            const int o = (uint16_t) in.readShortBigEndian();
+            if (! (o < kMaxInstruments || (o >= 1000 && o < 1000 + kTotalSlots))) return false;
+            std::vector<HostDial> d ((size_t) kHostDials);
+            for (auto& x : d)
+            {
+                x.index = in.readIntBigEndian();
+                std::vector<uint8_t> id;
+                if (x.index < -1 || ! readLong (in, id, 1 << 10)) return false;
+                x.id.assign (id.begin(), id.end());
+            }
+            got.push_back ({ o, std::move (d) });
+        }
+        if (in.getNumBytesRemaining() != 0) return false;
+        for (auto& [o, d] : got) (o < 1000 ? s.instruments[(size_t) o].dials : s.mixer.slot (o - 1000).dials) = std::move (d);
+        return true;
     }
     bool applyChannelBanks (const juce::MemoryBlock& body, Song& s)
     {
@@ -1584,6 +1613,26 @@ juce::MemoryBlock writeSong (const Song& songIn)
             const int layout = bankNeedsPw6 (*b) ? 3 : 2;
             c.writeByte ((char) layout); writeBank (c, *b, layout);
             chunks.push_back ({ "MBNK", true, c.getMemoryBlock() });
+        }
+        // "HDIA" (optional; PW.6): the hosted plug-ins' five dials - which parameter each turns. Nothing of the sound: an earlier build passes it over
+        if (song.usesHostDials())
+        {
+            juce::MemoryOutputStream c;
+            std::vector<std::pair<int, const std::vector<HostDial>*>> owners;   // (an instrument 0 .. 62, or 1000 + an FX slot)
+            auto add = [&] (int o, const std::vector<HostDial>& d) { for (const auto& x : d) if (x.used()) { owners.push_back ({ o, &d }); return; } };
+            for (int i = 0; i < kMaxInstruments; ++i) add (i, song.instruments[(size_t) i].dials);
+            for (int i = 0; i < kTotalSlots; ++i) add (1000 + i, song.mixer.slot (i).dials);
+            c.writeByte (1); c.writeShortBigEndian ((short) owners.size());
+            for (const auto& [o, d] : owners)
+            {
+                c.writeShortBigEndian ((short) o);
+                for (int k = 0; k < kHostDials; ++k)
+                {
+                    const HostDial x = k < (int) d->size() ? (*d)[(size_t) k] : HostDial {};
+                    c.writeIntBigEndian (x.index); writeLong (c, x.id.data(), x.id.size());
+                }
+            }
+            chunks.push_back ({ "HDIA", false, c.getMemoryBlock() });
         }
         // "MCBK" (REQUIRED; PW.6): the mixer channels' own banks. An earlier build would play the mixer still: it refuses the song
         if (song.usesChannelBanks())
@@ -2683,7 +2732,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "LPID", "NMUT" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
@@ -2771,6 +2820,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveMBank || ! applyMixerBank (ch.data, s)) { error = "This song's file is damaged: the mixer's modulation bank " + juce::String (haveMBank ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveMBank = true;
             }
+            if (ch.tag == "HDIA") applyHostDials (ch.data, s);   // (optional: unreadable, the dials are simply not learned)
             if (ch.tag == "MCBK")
             {
                 if (haveCBanks || ! applyChannelBanks (ch.data, s)) { error = "This song's file is damaged: the mixer channels' modulation banks " + juce::String (haveCBanks ? "are in it twice" : "don't read") + "."; return false; }

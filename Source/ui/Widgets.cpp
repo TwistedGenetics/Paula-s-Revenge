@@ -1370,7 +1370,9 @@ void PixSlider::paint (juce::Graphics& g)
         M::paint::text (g, name, nameRow, fitText (name, T.label (th), nameRow.getWidth()), on ? T.text : T.disabledText, juce::Justification::centred);
         M::paint::text (g, vt, valRow, fitText (vt, T.mono (th * 0.94f), valRow.getWidth()), on ? T.text.withAlpha (0.9f) : T.disabledText, juce::Justification::centred);
 
-        const float d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight())));
+        const bool tagged = modTag.isNotEmpty() || automated;
+        const float d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) - (modLo >= 0.0f ? px * 1.5f : 0.0f)));
+        if (tagged) paintModTag (g, juce::Rectangle<float> (a.getX(), a.getCentreY() + d * 0.5f - px * 2.0f, a.getWidth(), px * 5.0f));
         const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
         const float cx = knobR.getCentreX(), cy = knobR.getCentreY();
         const float pi = juce::MathConstants<float>::pi, start = pi * 0.75f, span = pi * 1.5f;
@@ -1397,20 +1399,21 @@ void PixSlider::paint (juce::Graphics& g)
         }
         if (modLo >= 0.0f)
         {
-            const float mw = std::max (2.0f, px * 0.85f);
+            const float mw = std::max (4.0f, std::min (px * 1.9f, d * 0.1f));
+            const auto T_mod = modColour.isTransparent() ? T.mod : modColour;
             const float a0 = -start + span * juce::jlimit (0.0f, 1.0f, modLo), a1 = -start + span * juce::jlimit (0.0f, 1.0f, modHi);
             if (a1 - a0 > 0.002f)
             {
-                juce::Path range; range.addCentredArc (cx, cy, outer, outer, 0, a0, a1, true);
-                g.setColour (T.mod.withAlpha (on ? 0.6f : 0.25f)); g.strokePath (range, juce::PathStrokeType (mw, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                juce::Path range; range.addCentredArc (cx, cy, outer + mw * 0.4f, outer + mw * 0.4f, 0, a0, a1, true);
+                g.setColour (T_mod.withAlpha (on ? 0.9f : 0.3f)); g.strokePath (range, juce::PathStrokeType (mw, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
             }
             if (modNow >= 0.0f)
             {
                 const float an = -start + span * juce::jlimit (0.0f, 1.0f, modNow);
-                const juce::Point<float> pt (cx + std::sin (an) * outer, cy - std::cos (an) * outer);
-                const float rr = mw * 1.35f;
+                const juce::Point<float> pt (cx + std::sin (an) * (outer + mw * 0.4f), cy - std::cos (an) * (outer + mw * 0.4f));
+                const float rr = mw * 0.95f;
                 g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillEllipse (pt.x - rr, pt.y - rr, rr * 2, rr * 2);
-                g.setColour (on ? T.mod.brighter (0.55f) : T.mod.withAlpha (0.4f)); g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
+                g.setColour (on ? T_mod.brighter (0.55f) : T_mod.withAlpha (0.4f)); g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
             }
         }
         // the face: a dark metal disc with a lit rim at the top and a darker skirt, a shallow dished centre
@@ -1454,6 +1457,7 @@ void PixSlider::paint (juce::Graphics& g)
         const auto vt = format (value);
         M::paint::text (g, vt, valBox, fitFont (vt, nameH * 0.74f, valBox.getWidth() - px), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         a.removeFromBottom (px * 1.5f);
+        if (modTag.isNotEmpty() || automated) paintModTag (g, a.removeFromBottom (px * 5.0f));   // (PW.6: what moves it)
         // (Test Build 6, WP4 / PG-027) the dial at dialPx units at most: a big cell no longer makes a big knob
         const float d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
         const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
@@ -1482,21 +1486,21 @@ void PixSlider::paint (juce::Graphics& g)
         // value: what you set, never written by the animation. No range (automation alone): the marker only
         if (modLo >= 0.0f)
         {
-            const float mr = d * 0.5f + px * 1.2f, mw = std::max (2.0f, px * 0.85f);
-            const auto mc = T.mod;
+            const float mw = std::max (4.0f, std::min (px * 1.9f, d * 0.12f)), mr = d * 0.5f + mw * 0.65f;
+            const auto mc = modColour.isTransparent() ? T.mod : modColour;
             const float a0 = -start + span * juce::jlimit (0.0f, 1.0f, modLo), a1 = -start + span * juce::jlimit (0.0f, 1.0f, modHi);
             const float cx = knobR.getCentreX(), cy = knobR.getCentreY();
             if (a1 - a0 > 0.002f)
             {
                 juce::Path range; range.addCentredArc (cx, cy, mr, mr, 0, a0, a1, true);
-                g.setColour (mc.withAlpha (isEnabled() ? 0.6f : 0.25f));
+                g.setColour (mc.withAlpha (isEnabled() ? 0.9f : 0.3f));
                 g.strokePath (range, juce::PathStrokeType (mw, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
             }
             if (modNow >= 0.0f)
             {
                 const float an = -start + span * juce::jlimit (0.0f, 1.0f, modNow);
                 const juce::Point<float> pt (cx + std::sin (an) * mr, cy - std::cos (an) * mr);
-                const float rr = mw * 1.35f;
+                const float rr = mw * 0.95f;
                 g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillEllipse (pt.x - rr, pt.y - rr, rr * 2, rr * 2);
                 g.setColour (isEnabled() ? mc.brighter (0.55f) : mc.withAlpha (0.4f));
                 g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
@@ -1632,8 +1636,27 @@ void PixSlider::paint (juce::Graphics& g)
         const juce::Rectangle<float> dial (r.getCentreX() - d * 0.5f, r.getY() + px * 0.5f, d, d);
         modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
         st.focus = hasKeyboardFocus (false);
-        modern::paint::knob (g, dial, T, value, false, modLo, modLo >= 0.0f ? modHi : -1.0f, modLo >= 0.0f ? modNow : -1.0f,
+        // (PW.6) the thick ring outside the dial: the dial gives it its room while something moves the control
+        const bool ring = modLo >= 0.0f && T.polar();
+        modern::paint::knob (g, ring ? dial.reduced (d * 0.1f) : dial, T, value, false, ring ? -1.0f : modLo, ! ring && modLo >= 0.0f ? modHi : -1.0f, ! ring && modLo >= 0.0f ? modNow : -1.0f,
                              steps > 1 ? steps : 0, st);
+        if (ring)
+        {
+            const float pi = juce::MathConstants<float>::pi, a0 = -pi * 0.75f, span = pi * 1.5f, mw = std::max (3.5f, d * 0.1f), mr = d * 0.5f - mw * 0.5f;
+            const auto c = dial.getCentre(); const auto mc = (modColour.isTransparent() ? T.mod : modColour);
+            const float lo = a0 + span * juce::jlimit (0.0f, 1.0f, modLo), hi = a0 + span * juce::jlimit (0.0f, 1.0f, modHi);
+            juce::Path groove; groove.addCentredArc (c.x, c.y, mr, mr, 0, a0, a0 + span, true);
+            g.setColour (juce::Colour (0xff11161c)); g.strokePath (groove, juce::PathStrokeType (mw));
+            if (hi - lo > 0.002f) { juce::Path p; p.addCentredArc (c.x, c.y, mr, mr, 0, lo, hi, true); g.setColour (mc.withAlpha (isEnabled() ? 0.92f : 0.35f)); g.strokePath (p, juce::PathStrokeType (mw)); }
+            if (modNow >= 0.0f)
+            {
+                const float an = a0 + span * juce::jlimit (0.0f, 1.0f, modNow), rr = mw * 0.8f;
+                const juce::Point<float> pt (c.x + std::sin (an) * mr, c.y - std::cos (an) * mr);
+                g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillEllipse (pt.x - rr, pt.y - rr, rr * 2, rr * 2);
+                g.setColour (juce::Colour (0xfff2eaff)); g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
+            }
+        }
+        if (T.polar() && (modTag.isNotEmpty() || automated)) paintModTag (g, juce::Rectangle<float> (r.getX(), dial.getBottom() - px * 4.0f, r.getWidth(), px * 5.0f));
         auto below = r.withTrimmedTop (d + px * 1.5f);
         if (showValue)
             modern::paint::text (g, format (value), below.removeFromTop (px * 9), T.mono (px * 7.0f),
@@ -1915,12 +1938,34 @@ void PixSlider::setFromX (float x)
     setValue ((x - t.getX()) / std::max (1.0f, t.getWidth()), true);
 }
 
+void PixSlider::paintModTag (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto& T = modern::live();
+    const float h = r.getHeight() * 0.98f;
+    auto f = T.label (h / T.scale);
+    const juce::String s = (automated ? juce::String ("AUTO") : juce::String()) + (automated && modTag.isNotEmpty() ? "  " : "") + modTag;
+    const float w = juce::GlyphArrangement::getStringWidth (f, s);
+    if (w > r.getWidth() && w > 0) f = T.label (std::max (0.62f * h, h * r.getWidth() / w) / T.scale);
+    const float wAuto = automated ? juce::GlyphArrangement::getStringWidth (f, modTag.isNotEmpty() ? "AUTO  " : "AUTO") : 0.0f, all = std::min (r.getWidth(), juce::GlyphArrangement::getStringWidth (f, s));
+    auto a = r.withSizeKeepingCentre (all + 4.0f, r.getHeight());
+    g.setColour (juce::Colour (0xff1b212b).withAlpha (0.85f)); g.fillRoundedRectangle (a, 2.0f);   // (over the dial's open foot: readable on anything)
+    a.reduce (2.0f, 0);
+    if (automated) modern::paint::text (g, "AUTO", a.removeFromLeft (wAuto), f, juce::Colour (0xffffc45c), juce::Justification::centredLeft);
+    if (modTag.isNotEmpty()) modern::paint::text (g, modTag, a, f, modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredLeft);
+}
+
 bool PixSlider::inRing (juce::Point<float> p) const
 {
-    if (! rotary || ! modern::appliesTo (*this)) return false;
+    if (! modern::appliesTo (*this) || ! knob || fader) return false;
     const auto& T = modern::live();
     const float px = Theme::px;
     auto a = getLocalBounds().toFloat();
+    if (! rotary)   // (PW.6: a synth page's knob - its ring is there once something moves it)
+    {
+        if (! T.polar() || modLo < 0.0f) return false;
+        const float dd = std::min (a.getWidth() - px, px * dialPx), q = p.getDistanceFrom ({ a.getCentreX(), a.getY() + px * 0.5f + dd * 0.5f });
+        return q >= dd * 0.36f && q <= dd * 0.5f + px * 2.5f;
+    }
     float d;
     if (nameBelow)
     {
@@ -1935,6 +1980,7 @@ bool PixSlider::inRing (juce::Point<float> p) const
         const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);
         a.removeFromTop (nameH);
         a.removeFromBottom (nameH * 1.15f + px * 1.5f);
+        if (modTag.isNotEmpty() || automated) a.removeFromBottom (px * 5.0f);
         d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
     }
     const float r = p.getDistanceFrom (a.getCentre()), R = d * 0.5f;

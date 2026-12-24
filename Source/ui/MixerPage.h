@@ -48,6 +48,7 @@ public:
     // foot with a marker where the sources have it now; while the dock shows the mixer bank (modHandle), a press on that foot drags the dock
     // source's depth (onModDrag: the whole drag's distance in bar widths, first press) instead of the value
     float modLo = -1.0f, modHi = -1.0f, modNow = -1.0f;
+    juce::Colour modColour { 0x00000000 }; juce::String modTag; bool automated = false;   // (PW.6: the source's colour, what moves it, AUTO)
     bool modHandle = false;
     std::function<juce::String (float total, bool first)> onModDrag;
     juce::Rectangle<float> modFootArea() const;   // (tests too)
@@ -77,11 +78,15 @@ public:
     // (MOD-V4 B) the modulation handle: its VOLUME's reach (positions 0 .. 1 of the travel; modLo < 0: none moves it) drawn along the fader's
     // left edge, and - while the dock shows the mixer bank (modHandle) - a handle there: a press on it drags the dock source's depth (as a
     // knob's ring does). onModDrag returns what to show; empty: not handled
-    float modLo = -1.0f, modHi = -1.0f;
+    float modLo = -1.0f, modHi = -1.0f, modNow = -1.0f;
+    juce::Colour modColour { 0x00000000 }; juce::String modTag; bool automated = false;   // (PW.6)
     bool modHandle = false;
     std::function<juce::String (float total, bool first)> onModDrag;
     juce::Rectangle<float> modHandleArea() const;   // (tests too)
-    void setMod (float lo, float hi, bool handle) { if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || handle != modHandle) { modLo = lo; modHi = hi; modHandle = handle; repaint(); } }
+    void setMod (float lo, float hi, bool handle, float now = -1.0f)
+    {
+        if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || std::abs (now - modNow) > 0.002f || handle != modHandle) { modLo = lo; modHi = hi; modNow = now; modHandle = handle; repaint(); }
+    }
 
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
@@ -136,6 +141,7 @@ public:
     std::function<void (bool song)> onPlayStop;
     std::function<void()> onMeterColourMenu;   // right-click a meter
     std::function<void()> onBackFromInstrument;   // BACK on an instrument's own insert: its page
+    std::function<void (bool open)> onModulation;   // (PW.6, POLAR) MODULATION: the channels' dock under the strips
     std::function<void()> onOctave;      // [ ] changed the octave
 
     enum class Page { Strips, Channel, Effect, Mods };
@@ -237,6 +243,8 @@ public:
     float stripMeterHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
+    void clickInsert (int slot, bool shift);      // (PW6-C03) as clicking an insert's key
+    bool openPluginWindow (int slot);             // (PW6-C03) its plug-in's own window, opened or in front (false: not loaded)
     void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
     std::vector<MenuItem> slotMenuItems (int slot);   // (its lines; tests)
     int  stepMixerSlot (int slot, int dir) const;   // < > on an effect page: the next of the mixer's slots

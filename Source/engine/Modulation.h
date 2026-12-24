@@ -18,6 +18,8 @@ bool modModulatable (ModSource, int param);              // (D8) automation can 
 bool modLinkable (ModSource, int param);                 // (D8, CP12 review D3) another modulator can move it: continuous controls only
 std::string modLinkParamName (const ModSettings&, int mod, int param);   // "RATE", "ROUTE 2 AMOUNT"
 std::string modParamText (ModSource, int i, const float* p);
+std::string modParamText (const Modulator&, int i);       // (PW.6) the same, its RATE from the full list when it uses that
+double modLfoBeats (const Modulator&);                    // (PW.6) a synced LFO's length in beats, from its own list
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
 ModBank makeModBank();                                    // (MOD-V4) a new bank: every source with its defaults, no routes
 // (MOD-V4) where bank b's sources run in the BankEngine (b: MixerTypes.h - an instrument, kMixerWideBank, kChanBank0 + a channel)
@@ -131,6 +133,7 @@ public:
 
     // for the page (any thread): each modulator's output now
     std::atomic<float> uiOut[N] {};
+    std::atomic<float> uiPos[N] {};                   // (PW.6) an LFO's place in its cycle, PHASE added (0 .. 1): the graph's marker
     std::atomic<int>   uiStep[N] {};                  // a STEPPER's step now
     float output (int m) const { return out[m]; }
 

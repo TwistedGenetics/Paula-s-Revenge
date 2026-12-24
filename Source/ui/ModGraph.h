@@ -45,6 +45,12 @@ public:
     void dragEnvHandle (int handle, float dx01, float dy01, bool merge);   // 0 ATTACK, 1 DECAY / SUSTAIN, 2 RELEASE
     static float snapT (float t) { return std::round (t * 16.0f) / 16.0f; }   // positions to sixteenths
     static float snapV (float v) { return std::round (v * 8.0f) / 8.0f; }     // levels to eighths
+    // (PW.6) a bank's source: up to 64 points, placed freely (SHIFT snaps), FREEHAND drawing, its own colour, a marker where it is now
+    bool bankSource = false, freehand = false;
+    juce::Colour sourceColour { 0x00000000 };
+    float livePos = -1.0f;
+    int maxPoints() const { return bankSource ? kModPoints : kModPointsPool; }
+    void drawFreehand (float t0, float v0, float t1, float v1, bool merge);   // the line drawn over that stretch (as the mouse does)
     bool snapping = true;                           // (Shift held while dragging: free)
 
     // what is drawn (tests): the curve's values across the graph (0 .. 1 up), and the ENV preview's note-off point (0 .. 1)
@@ -67,6 +73,7 @@ private:
     std::vector<float> drawn;      // the curve, one value per column
     float envOff = -1.0f;          // ENV: where the note ends in the preview (0 .. 1), -1 none
     float envA = 0, envD = 0, envR = 0;   // ENV: where the attack, decay and release end (0 .. 1 across)
+    float drawnPos = -1.0f; bool drawing = false;
     int liveStep = -1; float liveOut = 0; bool livePlaying = false;
     // the drag
     int dragPoint = -1, dragSeg = -1, dragHandle = -1, dragStepIdx = -1;

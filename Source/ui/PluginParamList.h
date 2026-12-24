@@ -1,7 +1,9 @@
 // Paula's Revenge - (Modulation V4, MOD-V4 C) a hosted plug-in's exposed parameters, in the page where its editor used to be (the editor itself
 // floats in its own window, M-9): every parameter with its value, a search, and LEARN - move a control in the plug-in's window and it is
 // picked here. Right-click a parameter: MAP MODULATION (the bank of whoever owns the plug-in, named by the parameter's ID - BankEdit) and
-// AUTOMATE. The plug-in is only read here, never changed; it is looked up afresh each time (no pointer kept across a reload).
+// AUTOMATE. (PW.6, the approved design) in front of that list, FIVE DIALS of this plug-in's own: LEARN one, move a control in the plug-in's
+// window, and the dial is that parameter - its name, its value, its modulation ring - remembered by the parameter's ID in the song. The whole
+// list is opened with ALL PARAMETERS. The plug-in is only read here (but for a dial turned), never changed; it is looked up afresh each time (no pointer kept across a reload).
 #pragma once
 
 #include <JuceHeader.h>
@@ -22,12 +24,22 @@ public:
     void refresh();                          // the plug-in's parameters again, through the search
     void setSearch (const juce::String&);
     void setLearn (bool);
+    // (PW.6) the dials: k 0 .. 4
+    void learnDial (int k);                  // the next control moved in its window becomes dial k (again: stops)
+    int  learningDial() const { return learnFor; }
+    void assignDial (int k, int paramIndex); // (-1: cleared) one undo step
+    int  dialParameter (int k) const;        // the parameter's index now (-1: none learned; -2: the plug-in no longer has it)
+    PixSlider& dial (int k) { return *dials[(size_t) juce::jlimit (0, kHostDials - 1, k)]; }
+    std::vector<MenuItem> dialMenuItems (int k);
+    void setListShown (bool);                // ALL PARAMETERS
+    bool listShown() const { return wide; }
     bool learning() const { return learn; }
     int  selectedParameter() const { return picked; }   // its index in the plug-in (-1: none)
     juce::StringArray shownNames() const;    // (tests) the rows' names, in order
     std::vector<MenuItem> rowMenuItems (int paramIndex);   // (tests) a parameter's right-click
     void tickLearn();                        // (tests: the timer's work, now)
     std::function<void (int target, int param)> onAutomate;
+    std::function<void()> onOpenWindow;       // (LEARN: its window, in front)
     std::function<void (const juce::String&)> onStatus;
 
     void resized() override;
@@ -40,6 +52,15 @@ private:
     juce::TextEditor search;
     PixButton learnBtn { "LEARN", true };
     juce::ListBox list;
+    PixButton allBtn { "ALL PARAMETERS", true };
+    std::unique_ptr<PixSlider> dials[kHostDials];
+    std::unique_ptr<PixButton> dialLearn[kHostDials];
+    int learnFor = -1;
+    bool wide = false;
+    juce::Rectangle<float> dialsArea, listArea;
+    const std::vector<HostDial>* dialList() const;
+    void syncDials();
+    juce::String fullName (int paramIndex) const;
     std::vector<int> rows;                   // the parameter indices shown
     std::vector<float> lastValues;           // (LEARN) each parameter's value at the last look
     juce::Rectangle<float> headArea;

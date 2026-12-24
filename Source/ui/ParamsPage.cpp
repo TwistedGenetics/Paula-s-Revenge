@@ -197,6 +197,18 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
         showMenu ("PAN", bankMenuItems (proc, kModInstStripBase + i, 2, bankName (proc.song, i) + ": PAN", [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); }));
     };
 
+    pan.onRingDrag = [this] (float total, bool first) -> juce::String   // (PW.6: as VOL's and OUT's)
+    {
+        const int i = proc.editorState.instrument;
+        return i < 0 || i >= kMixInstruments ? juce::String() : ringDragBank (proc, kModInstStripBase + i, 2, bankName (proc.song, i) + ": PAN", total, first);
+    };
+    setModTarget (pan, [this] (juce::Point<float>) -> ModTargetRef
+    {
+        const int i = proc.editorState.instrument;
+        if (i < 0 || i >= kMixInstruments) return {};
+        return { kModInstStripBase + i, 2, bankName (proc.song, i) + ": PAN", {} };
+    });
+
     playBtn.onStateChange = [this]
     {
         const bool down = playBtn.isDown();
@@ -576,8 +588,18 @@ void ParamsPage::tick()
     if (showingPhrases) phrases.tick();
     else if (filterScope.isVisible()) filterScope.tick (proc.editorState.instrument);
     if (shownInstrument != proc.editorState.instrument) refresh();
+    utility.tickMods();   // (PW.6: VOL's and OUT's rings)
+    // (PW.6) PAN's ring, its reach round the value set
+    if (const int i = proc.editorState.instrument; pan.isVisible() && i >= 0 && i < kMixInstruments)
+    {
+        const auto br = bankReach (proc, kModInstStripBase + i, 2);
+        auto at = [this] (float v) { return juce::jlimit (0.0f, 1.0f, pan.value + v * 0.5f); };
+        const bool live = proc.player.isPlaying() || BankPreview::get().live (proc, i);
+        if (br.any) pan.setMod (at (br.lo), at (br.hi), live ? at (br.now) : -2.0f); else pan.setMod (-1, -1, -1);
+        dressModKnob (proc, pan, kModInstStripBase + i, 2);
+    }
     // the ON button follows V / J switching while the song plays
-    else if (onBtn.getToggleState() != proc.player.instrumentIsOn (proc.editorState.instrument)) refresh();
+    if (shownInstrument == proc.editorState.instrument && (onBtn.getToggleState() != proc.player.instrumentIsOn (proc.editorState.instrument))) refresh();
 }
 
 void ParamsPage::resized()

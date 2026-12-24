@@ -63,7 +63,8 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
     overviewBtn.onClick = [this] { showOverview (! overviewShown()); };
     addAndMakeVisible (overviewBtn);
     mixerModBtn.setClickingTogglesState (false);
-    mixerModBtn.onClick = [] { if (openBankHook()) openBankHook() (kMixerBank); };   // (M-5: MIXER MODULATION - the mixer's LFO 1-5 / ENV 1-4)
+    mixerModBtn.onClick = [] { if (openBankHook()) openBankHook() (-1); };   // (PW.6: the channel its dock last showed)
+    //   // (M-5: MIXER MODULATION - the mixer's LFO 1-5 / ENV 1-4)
     mixerModBtn.setTooltip ("MIXER MODULATION: THE MIXER'S OWN LFO 1-5 / ENV 1-4 (TRACKS, GROUPS, RETURNS, THE MASTER) - THE STRIPS WITH THE BANK UNDER THEM");
     addAndMakeVisible (mixerModBtn);
     allSettingsBtn.setClickingTogglesState (false);

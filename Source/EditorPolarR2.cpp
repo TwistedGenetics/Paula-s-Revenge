@@ -339,7 +339,9 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     juce::Rectangle<float> fileRow (M, S (60), W - 2 * M, S (40));
     juce::Rectangle<float> transport (M, S (109), W - 2 * M, S (38));
     juce::Rectangle<float> bottomRow (M, H - S (10) - S (40), W - 2 * M, S (40));
-    const float mainTop = S (158), mainBottom = bottomRow.getY() - S (12);
+    // (PW.6) the permanent navigation bar, under the transport row on every page
+    juce::Rectangle<float> navBar (M, S (153), W - 2 * M, S (30));
+    const float mainTop = S (190), mainBottom = bottomRow.getY() - S (12);
 
     // ---- title: the wordmark (painted), the song centred, then the status read-out, CPU and HELP at the right
     {
@@ -383,13 +385,13 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         followBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);   // (a transport key, as LOOP)
         const std::pair<PixButton*, float> play[] = { { &playSongBtn, 82 }, { &playBlockBtn, 92 }, { &stopBtn, 76 }, { &editBtn, 72 }, { &loopBtn, 68 }, { &followBtn, 86 } };
         const std::tuple<NumberBox*, float, float> boxes[] = { { &tempoBox, 46, 60 }, { &speedBox, 44, 48 }, { &octBox, 44, 48 }, { &stepBox, 52, 48 } };
-        const float banksW = 330, trkLabel = 44, trkWell = 56, mixerW = 92, homeW = 76;
+        const float banksW = 330, trkLabel = 44, trkWell = 56, mixerW = 84, homeW = 70, modW = 122;
         float want = 0;
         for (auto& [b, w] : play) want += w + 7;
         want += 12;
         for (auto& [b, lw, w] : boxes) want += lw + w + 14;
-        want += mixerW + 10 + homeW + 10 + (banksWanted ? banksW + 10 : 0) + trkLabel + trkWell;
-        const float k = juce::jlimit (0.7f, 1.0f, row.getWidth() / S (want));
+        want += mixerW + 10 + homeW + 10 + modW + 10 + (banksWanted ? banksW + 10 : 0) + trkLabel + trkWell;
+        const float k = juce::jlimit (0.62f, 1.0f, row.getWidth() / S (want));
         auto K = [&] (float v) { return S (v) * k; };
         for (auto& [b, w] : play) { b->setBounds (row.removeFromLeft (K (w)).toNearestInt()); row.removeFromLeft (K (7)); }
         row.removeFromLeft (K (12));
@@ -401,6 +403,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
             b->resized();
         }
         mixerBtn.setBounds (row.removeFromLeft (K (mixerW)).toNearestInt()); row.removeFromLeft (K (10));
+        modBtn.setVisible (true);
+        modBtn.setBounds (row.removeFromLeft (K (modW)).toNearestInt()); row.removeFromLeft (K (10));
         homeBtn.setVisible (true);
         homeBtn.setBounds (row.removeFromLeft (K (homeW)).toNearestInt()); row.removeFromLeft (K (10));
         trkBox.noSteppers = true;
@@ -413,6 +417,9 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         bankBar.setVisible (banksWanted);
         if (banksWanted) bankBar.setBounds (row.removeFromRight (std::min (row.getWidth(), K (banksW))).toNearestInt());
     }
+    nav.setVisible (true);
+    nav.setBounds (navBar.toNearestInt());
+    refreshNav();
     // ---- the bottom row: AUDIO (models and options), the view keys, TABLE (PG-023), RADIO, MORE
     {
         auto row = bottomRow;

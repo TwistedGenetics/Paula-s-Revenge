@@ -117,6 +117,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     addChildComponent (editorArea);
     addChildComponent (paramList);
     paramList.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
+    paramList.onOpenWindow = [this] { openWindow(); };
     paramList.onAutomate = [this] (int target, int param) { if (onAutomate) onAutomate (target, param); };
     expandBtn.setClickingTogglesState (false);
     expandBtn.setTooltip ("MORE ROOM FOR THE PLUG-IN'S EDITOR: THE ROWS UNDER IT FOLD AWAY (ON MOVES BESIDE THIS KEY) - AGAIN: THE PAGE AS IT WAS");
@@ -487,6 +488,7 @@ void SynthPage::setKnobsOpen (bool open)
 
 void SynthPage::tick()
 {
+    if (utility.isVisible()) utility.tickMods();   // (PW.6)
     if (! dockShown() && ! showPluginPage && ! browsing && inst().isPlugin() && inst().pluginKey == kChoppageKey) updateDock();
     if (proc.editorState.instrument != shown)
     {

@@ -459,6 +459,7 @@ struct Instrument
     float outGain() const { return outDb <= kOutMinDb ? 0.0f : outDb == 0.0f ? 1.0f : std::pow (10.0f, std::min (outDb, kOutMaxDb) / 20.0f); }
     // (Modulation V4) its modulation bank (LFO 1-8, DRAW 1-4, ENV 1-8) - none until something is mapped. A song with one: the REQUIRED chunk IBNK (v43)
     BankRef bank;
+    std::vector<HostDial> dials;   // (PW.6) a plug-in instrument's five dials (HDIA)
 
     bool hasData() const { return ! data.empty(); }
     int  rangeStart() const { return std::clamp (playStart, 0, std::max (0, (int) data.size() - 1)); }
@@ -634,7 +635,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -648,6 +649,12 @@ struct Song
     bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
     bool usesModNotesByInstrument() const { for (const auto& m : mixer.mods.mod) if (m.on() && m.x.notesInstr >= 0) return true; return false; }   // (item 32: MNIN)
     bool usesInstrumentBanks() const { for (const auto& in : instruments) if (in.bank) return true; return false; }   // (MOD-V4: IBNK)
+    bool usesHostDials() const
+    {
+        for (const auto& in : instruments) for (const auto& d : in.dials) if (d.used()) return true;
+        for (int i = 0; i < kTotalSlots; ++i) for (const auto& d : mixer.slot (i).dials) if (d.used()) return true;
+        return false;
+    }
     bool usesChannelBanks() const { return mixer.usesChanBanks(); }                                                   // (PW.6: MCBK)
     bool usesMixerBank() const { return (bool) mixer.bank; }                                                          // (MOD-V4: MBNK)
     bool usesInstrumentOut() const { for (const auto& in : instruments) if (std::lround (in.outDb * 100.0f) != 0) return true; return false; }   // (item 29: IOUT, as written)

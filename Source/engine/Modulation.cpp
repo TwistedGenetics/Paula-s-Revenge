@@ -283,6 +283,7 @@ std::vector<float> modPreview (const Modulator& md, double seconds, int points, 
     ms->mod[0] = md;
     for (auto& r : ms->mod[0].route) r = ModRoute {};   // (it moves nothing here)
     ms->mod[0].x.bypass = false;
+    if (ms->mod[0].x.trig != ModTrig::AsBefore) { ms->mod[0].x.trig = ModTrig::AsBefore; ms->mod[0].x.notesInstr = -1; }   // (PW.6: the note below strikes it, whatever does in the song)
     auto me = std::make_unique<ModEngine>();
     // one engine block a point: the rate is chosen so `points` blocks of one sample span `seconds`
     const double rate = (double) (points - 1) / seconds;
@@ -290,7 +291,7 @@ std::vector<float> modPreview (const Modulator& md, double seconds, int points, 
     const int from = modNotesFrom (md);
     const int track = from >= 0 ? from : 0;
     const double bps = std::max (20.0, bpm) / 60.0;
-    me->noteOn (track, 60, 1.0f, md.x.notesInstr);   // (item 32: an AUTO one hears its instrument's note)
+    me->noteOn (track, 60, 1.0f, ms->mod[0].x.notesInstr);   // (item 32: an AUTO one hears its instrument's note)
     me->setTransport (0.0, true);
     me->run (*ms, 1, bpm);   // (the note's own block: the trigger)
     bool held = true;
@@ -377,6 +378,13 @@ int modNotesFrom (const Modulator& m)
     return -1;
 }
 
+std::string modParamText (const Modulator& m, int i)
+{
+    if (m.source == ModSource::Lfo && i == 1 && m.p[2] > 0.5f && m.x.fullDivs) return modFullDivisionName (m.p[1]);
+    return modParamText (m.source, i, m.p);
+}
+double modLfoBeats (const Modulator& m) { return m.x.fullDivs ? modFullBeats (m.p[1]) : modBeats (m.p[1]); }
+
 static std::string modSummaryOf (const Modulator& m);
 std::string modSummary (const Modulator& m)
 {
@@ -404,6 +412,17 @@ static std::string modSummaryOf (const Modulator& m)
         case ModSource::Mseg:     return "MSEG " + modParamText (m.source, 0, m.p) + (m.p[2] > 0.5f ? " LOOP" : "");
         default:                  return "OFF";
     }
+}
+
+// (PW.6) how much of a DECAY / RELEASE is left after `step` more seconds of its `len` (from `age`): CURVE 0 the exponential it always was;
+// + towards a straight line, - steeper still. A bent one ends exactly at its end
+static float envFall (float curve, double age, double step, double len)
+{
+    if (curve == 0.0f) return (float) std::exp (-7.0 * step / len);
+    const double k = curve > 0.0f ? std::max (0.05, 7.0 * (1.0 - curve)) : 7.0 * (1.0 - 2.0 * curve), end = std::exp (-k);
+    auto left = [&] (double t) { return std::max (0.0, std::exp (-k * std::min (1.0, t / len)) - end); };
+    const double was = left (age);
+    return was <= 0.0 ? 0.0f : (float) (left (age + step) / was);
 }
 
 // ---------------------------------------------------------------- the engine
@@ -836,6 +855,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 double ph = phase[m] + p[4];
                 if (x.oneShot) { if (ph > 1.0) ph -= 1.0; }   // (the end of its one cycle is 1, not 0)
                 else ph -= std::floor (ph);
+                uiPos[m].store ((float) ph, std::memory_order_relaxed);
                 v = modLfoWave (md, ph, sh[m]);   // (WP8: shared with the device panel's graph)
                 // (Test Build 6) DELAY / FADE scale the wave from its trigger, UNIPOLAR lifts it to 0 .. 1, OFFSET moves it
                 if (trig) trigAge[m] = 0.0; else trigAge[m] += dt;
@@ -956,6 +976,15 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     {
                         const double a = modEnvSeconds (p[0]);
                         const double need = a <= 0.0 ? 0.0 : (1.0 - envVal[m]) * a;
+                        if (const float cv = md.x.envCurve[0]; cv != 0.0f && a > 0.0)
+                        {
+                            // (PW.6) bent: where it is on the curve, moved on in time (+ slow then fast, - fast then slow)
+                            const double k = 5.0 * cv, ek = std::exp (k) - 1.0;
+                            const double u = std::log1p (std::clamp ((double) envVal[m], 0.0, 1.0) * ek) / k, left = (1.0 - u) * a;
+                            if (left > t) { envVal[m] = (float) ((std::exp (k * (u + t / a)) - 1.0) / ek); t = 0; continue; }
+                            t -= left; envVal[m] = 1.0f; envStage[m] = relPending[m] ? 4 : md.x.envHold > 0.0f ? 6 : 2; relPending[m] = false; stageAge[m] = 0;
+                            continue;
+                        }
                         if (need <= t) { t -= need; envVal[m] = 1.0f; envStage[m] = relPending[m] ? 4 : md.x.envHold > 0.0f ? 6 : 2; relPending[m] = false; stageAge[m] = 0; }
                         else { envVal[m] += (float) (t / a); t = 0; }
                     }
@@ -963,7 +992,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     {
                         const double d = modEnvSeconds (p[1]);
                         const double step = std::min (t, std::max (0.0, d - stageAge[m]));
-                        if (d > 0.0) envVal[m] = sus + (envVal[m] - sus) * (float) std::exp (-7.0 * step / d);
+                        if (d > 0.0) envVal[m] = sus + (envVal[m] - sus) * envFall (md.x.envCurve[1], stageAge[m], step, d);
                         stageAge[m] += step; t -= step;
                         if (stageAge[m] >= d) { envVal[m] = sus; envStage[m] = oneShot || ! gate ? 4 : 3; stageAge[m] = 0; }
                     }
@@ -979,7 +1008,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     {
                         const double r = modEnvSeconds (p[3]);
                         const double step = std::min (t, std::max (0.0, r - stageAge[m]));
-                        if (r > 0.0) envVal[m] *= (float) std::exp (-7.0 * step / r);
+                        if (r > 0.0) envVal[m] *= envFall (md.x.envCurve[2], stageAge[m], step, r);
                         stageAge[m] += step; t -= step;
                         if (stageAge[m] >= r) { envVal[m] = 0.0f; envStage[m] = 0; stageAge[m] = 0; }
                     }
@@ -1021,7 +1050,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
         if (links)
             for (const auto& r : md.route)
             {
-                if (! r.valid() || ! isLink (m, r.target) || r.param < 0 || r.param >= kModModParams) continue;
+                if (! r.valid() || r.off || ! isLink (m, r.target) || r.param < 0 || r.param >= kModModParams) continue;
                 const int t = linkTo (m, r.target);
                 if (! M (t).on()) continue;   // (nothing of it runs)
                 if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
@@ -1061,7 +1090,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
         if (md.x.bypass) continue;
         for (const auto& r : md.route)
         {
-            if (! r.valid() || r.missing) continue;   // (MOD-V4 C: a hosted parameter not found by its ID moves nothing)
+            if (! r.valid() || r.missing || r.off) continue;   // (MOD-V4 C: a hosted parameter not found by its ID moves nothing)
             if (r.target < kTotalSlots && fxGone (r.target, r.fxId)) continue;   // (its effect gone: not redirected)
             const int rk = (int) (&r - md.route);
             const int64_t lastAt = grid && ! plantNoteAtBlock ? gridDone - kLinkStep : INT64_MAX;   // (the last step's start)

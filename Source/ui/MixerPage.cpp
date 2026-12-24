@@ -89,14 +89,23 @@ void MiniBar::paint (juce::Graphics& g)
         }
         if (modLo >= 0.0f || modHandle)
         {
+            const auto mc = modColour.isTransparent() ? T.mod : modColour;
+            // (PW.6) the reach over the whole bar's height, faint, and full along its foot: the words stay their size, and readable
+            if (modLo >= 0.0f)
+            {
+                auto in = r.reduced (px * 0.8f);
+                const float a0 = juce::jlimit (0.0f, 1.0f, std::min (modLo, modHi)), a1 = juce::jlimit (0.0f, 1.0f, std::max (modLo, modHi));
+                g.setColour (mc.withAlpha (0.26f)); g.fillRect (in.withX (in.getX() + in.getWidth() * a0).withWidth (in.getWidth() * (a1 - a0)));
+                if (modNow >= 0.0f) { g.setColour (juce::Colours::white.withAlpha (0.55f)); g.fillRect (in.withX (in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 0.75f).withWidth (1.5f)); }
+            }
             // (MOD-V4 D) the reach along the foot, the marker where it is now; the foot lit as a handle while the dock can drag it (under the words)
             const auto foot = modFootArea();
             auto xAt = [&foot] (float v) { return foot.getX() + foot.getWidth() * juce::jlimit (0.0f, 1.0f, v); };
-            if (modHandle) { g.setColour (T.mod.withAlpha (0.22f)); g.fillRoundedRectangle (foot, px * 0.5f); }
+            if (modHandle) { g.setColour (mc.withAlpha (0.22f)); g.fillRoundedRectangle (foot, px * 0.5f); }
             if (modLo >= 0.0f)
             {
                 const float x0 = xAt (std::min (modLo, modHi)), x1 = xAt (std::max (modLo, modHi));
-                g.setColour (T.mod.withAlpha (0.85f));
+                g.setColour (mc.withAlpha (0.85f));
                 g.fillRoundedRectangle (juce::Rectangle<float> (x0, foot.getY(), std::max (px, x1 - x0), foot.getHeight()), px * 0.5f);
                 if (modNow >= 0.0f)
                 {
@@ -107,6 +116,19 @@ void MiniBar::paint (juce::Graphics& g)
         }
         const auto f = textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
         const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
+        // (PW.6, as approved) what moves it, at the right of its own words where both fit; AUTO in its amber
+        const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag;
+        if (tag.isNotEmpty())
+        {
+            const float wt = juce::GlyphArrangement::getStringWidth (f, tag), ww = juce::GlyphArrangement::getStringWidth (f, t);
+            if (wt + ww + px * 5.0f <= r.getWidth())
+            {
+                M::paint::text (g, t, r.reduced (px * 1.5f, 0), f, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
+                M::paint::text (g, tag, r.reduced (px * 1.5f, 0), f, automated && modTag.isEmpty() ? juce::Colour (0xffffc45c) : modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredRight);
+                return;
+            }
+            if (automated) { g.setColour (juce::Colour (0xffffc45c)); g.fillEllipse (r.getRight() - px * 3.0f, r.getY() + px, px * 1.8f, px * 1.8f); }   // (no room for the word: its amber dot)
+        }
         M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         return;
     }
@@ -132,13 +154,13 @@ juce::Rectangle<float> MiniBar::modFootArea() const
 {
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat().reduced (1.0f + px * 0.8f);
-    return r.removeFromBottom (std::max (2.0f, std::min (px * 1.1f, r.getHeight() * 0.16f)) + (modHandle ? px * 0.7f : 0.0f));
+    return r.removeFromBottom (std::max (2.0f, std::min (px * 1.0f, r.getHeight() * 0.16f)));
 }
 
 void MiniBar::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
-    modDragging = modHandle && onModDrag != nullptr && modFootArea().expanded (0.0f, Theme::px).contains (e.position);   // (MOD-V4 D: the foot - a depth, not the value)
+    modDragging = modHandle && onModDrag != nullptr && modFootArea().expanded (0.0f, Theme::px * 1.6f).contains (e.position);   // (MOD-V4 D: the foot - a depth, not the value)
     if (modDragging) { modFirst = true; DragReadout::show (*this, label + " MODULATION DEPTH"); return; }
     if (onDragStart) onDragStart();
     dragStartValue = value;
@@ -260,21 +282,37 @@ void FaderMeter::paint (juce::Graphics& g)
         else M::paint::meter (g, meter, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)), col);
         // (MOD-V4 B) its VOLUME's modulation: the reach along the left edge, and the handle while the dock can drag it
         const auto mh = modHandleArea();
+        const auto mc = modColour.isTransparent() ? T.mod : modColour;
+        auto yAt = [&] (float p) { return trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, p); };
         if (modLo >= 0.0f)
         {
-            const float y0 = trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, modHi), y1 = trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, modLo);
-            g.setColour (T.mod.withAlpha (0.75f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (mh.getCentreX() - px * 0.6f, y0, px * 1.2f, std::max (px, y1 - y0)), px * 0.6f);
+            const float y0 = yAt (modHi), y1 = yAt (modLo), bw = std::max (4.0f, px * 2.2f);
+            g.setColour (mc.withAlpha (0.88f));
+            g.fillRoundedRectangle (juce::Rectangle<float> (mh.getCentreX() - bw * 0.5f, y0, bw, std::max (px, y1 - y0)), bw * 0.4f);
+            if (modNow >= 0.0f)
+            {
+                const auto m = juce::Rectangle<float> (bw * 1.7f, px * 1.8f).withCentre ({ mh.getCentreX(), yAt (modNow) });
+                g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillRoundedRectangle (m.expanded (1.0f), px * 0.6f);
+                g.setColour (juce::Colours::white); g.fillRoundedRectangle (m, px * 0.6f);
+            }
         }
-        if (modHandle)
+        if (modHandle && modLo < 0.0f)   // (once something moves it, the reach itself is what is dragged)
         {
-            const float yc = trough.getBottom() - trough.getHeight() * dbToPos (db);
+            const float yc = yAt (dbToPos (db));
             auto h = juce::Rectangle<float> (mh.getWidth(), px * 5.0f).withCentre ({ mh.getCentreX(), yc });
-            g.setColour (T.mod);
+            g.setColour (mc);
             g.fillRoundedRectangle (h, px * 1.2f);
             g.setColour (juce::Colours::black.withAlpha (0.7f));
             g.setFont (T.label (std::min (h.getHeight() / T.scale * 0.7f, 10.0f)));
             g.drawFittedText ("M", h.toNearestInt(), juce::Justification::centred, 1);
+        }
+        if (const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag; tag.isNotEmpty())
+        {
+            auto foot = getLocalBounds().toFloat().removeFromBottom (px * 5.0f);
+            auto tf = T.label (px * 4.8f / T.scale);
+            if (const float w = juce::GlyphArrangement::getStringWidth (tf, tag); w > foot.getWidth()) tf = T.label (std::max (px * 3.2f, px * 4.8f * foot.getWidth() / w) / T.scale);
+            g.setColour (juce::Colour (0xe61b212b)); g.fillRect (foot);
+            M::paint::text (g, tag, foot, tf, automated && modTag.isEmpty() ? juce::Colour (0xffffc45c) : mc, juce::Justification::centred);
         }
         return;
     }
@@ -466,8 +504,7 @@ public:
             slotBtn[k2].onClick = [this, k2]
             {
                 const int s = slotIndex (k2);
-                if (juce::ModifierKeys::currentModifiers.isShiftDown()) page.toggleBypass (s);
-                else page.openEffect (s);
+                page.clickInsert (s, juce::ModifierKeys::currentModifiers.isShiftDown());   // (PW6-C03)
             };
             slotBtn[k2].onRightClick = [this, k2] { slotMenu (slotIndex (k2)); };
             addAndMakeVisible (slotBtn[k2]);
@@ -580,6 +617,18 @@ public:
         }
 
         fader.stereo = kind != Kind::Track;   // (a group: stereo)
+        addMouseListener (&picker, true);       // (PW.6: a press anywhere on a strip - the dock follows it)
+        {
+            auto takes = [this] (juce::Component& c, BankCtl what, const char* words)
+            {
+                setModTarget (c, [this, what, words] (juce::Point<float>) -> ModTargetRef
+                {
+                    const auto [t, p] = bankTarget (what);
+                    return t < 0 ? ModTargetRef {} : ModTargetRef { t, p, whoName() + ": " + words, {} };
+                });
+            };
+            takes (fader, BankCtl::Volume, "VOLUME"); takes (send[0], BankCtl::SendA, "SEND A"); takes (send[1], BankCtl::SendB, "SEND B"); takes (pan, BankCtl::Pan, kind == Kind::Track ? "PAN" : "BALANCE");
+        }
         // (MOD-V4 D) the bars' feet: the dock source's depth on its SENDS / PAN-BALANCE (one merged undo step a drag)
         for (int s = 0; s < kSends; ++s)
             send[s].onModDrag = [this, s] (float total, bool first) -> juce::String
@@ -907,20 +956,33 @@ public:
         {
             const auto [target, param] = bankTarget (BankCtl::Volume);
             const auto br = target >= 0 ? bankReach (page.processor(), target, param) : BankReach {};
-            const bool handle = target >= 0 && dockSourceHook() && dockSourceHook() (kMixerBank) >= 0;
-            if (! br.any) fader.setMod (-1.0f, -1.0f, handle);
+            const bool handle = target >= 0 && dockSourceHook() && dockSourceHook() (bankFor (bankTarget (BankCtl::Volume).first)) >= 0;
+            if (! br.any) fader.setMod (-1.0f, -1.0f, handle, -1.0f);
             else
             {
                 auto pos = [this] (float v) { return FaderMeter::dbToPos (fader.db + juce::Decibels::gainToDecibels (std::max (1.0e-5f, 1.0f + v), -100.0f)); };
-                fader.setMod (pos (br.lo), pos (br.hi), handle);
+                fader.setMod (pos (br.lo), pos (br.hi), handle, page.processor().player.isPlaying() || BankPreview::get().live (page.processor(), bankFor (target)) ? pos (br.now) : -1.0f);
             }
         }
         // (MOD-V4 D) its SENDS' and PAN / BALANCE's: the reach along each bar's foot, the marker where the sources have it now, the handle
         tickBarMods();
     }
+    struct Picker : juce::MouseListener { MixStrip& s; explicit Picker (MixStrip& x) : s (x) {} void mouseDown (const juce::MouseEvent&) override { if (dockFollowHook()) dockFollowHook() (s.modBank()); } } picker { *this };
+    int modBank() const { return bankFor (bankTarget (BankCtl::Volume).first); }
     void tickBarMods()
     {
-        const bool handleOk = dockSourceHook() && dockSourceHook() (kMixerBank) >= 0;
+        auto dress = [&] (auto& c, BankCtl what)
+        {
+            const auto [t, p] = bankTarget (what);
+            if (t < 0) return;
+            const auto on = allRoutesOn (page.processor().song, t, p);
+            const auto tag = routeTagText (page.processor().song, t, p);
+            const auto col = on.empty() ? juce::Colour (0x00000000) : bankSourceColour (on.front().source);
+            const bool isAuto = automatedNow (page.processor(), t, p);
+            if (c.modTag != tag || c.modColour != col || c.automated != isAuto) { c.modTag = tag; c.modColour = col; c.automated = isAuto; c.repaint(); }
+        };
+        dress (send[0], BankCtl::SendA); dress (send[1], BankCtl::SendB); dress (pan, BankCtl::Pan); dress (fader, BankCtl::Volume);
+        const bool handleOk = dockSourceHook() && dockSourceHook() (bankFor (bankTarget (BankCtl::Volume).first)) >= 0;
         auto one = [&] (MiniBar& bar, BankCtl c)
         {
             const auto [target, param] = bankTarget (c);
@@ -1323,7 +1385,9 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     addChildComponent (fxBackBtn);
     addChildComponent (*devMods);
     addChildComponent (*modPage);
-    modsBtn.onClick = [this] { showMods(); };
+    // (PW.6, as approved) POLAR: MODULATION opens the channels' banks under the strips, and closes them again; the song's older modulators are
+    // the matrix's SONG MODULATORS. Other skins: the MODULATION page as before
+    modsBtn.onClick = [this] { if (onModulation && integratedPages && modV4Default()) onModulation (! dockBelow); else showMods(); };
     addChildComponent (modsBtn);
     // (owner testing corrections, POLAR) GROUPS: the groups' strips in the mixer (again: back to the tracks); another skin: the GROUPS page
     groupsBtn.onClick = [this] { if (polarStripTabs()) showGroupsView (! groupsViewShown()); else if (onOpenGroups) onOpenGroups(); };
@@ -1512,8 +1576,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         chInsert[k].onClick = [this, k]
         {
             const int s = chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (std::min (chTrack, kMixTracks - 1), k);
-            if (juce::ModifierKeys::currentModifiers.isShiftDown()) toggleBypass (s);
-            else { openEffect (s); effectReturn = Page::Channel; }
+            clickInsert (s, juce::ModifierKeys::currentModifiers.isShiftDown());   // (PW6-C03)
+            if (currentPage == Page::Effect) effectReturn = Page::Channel;
         };
         chInsert[k].onRightClick = [this, k] { slotMenu (chInstrument >= 0 ? instrumentSlot (chInstrument, k) : trackSlot (std::min (chTrack, kMixTracks - 1), k)); };   // (items 5 + 36)
         addChildComponent (chInsert[k]);
@@ -1714,6 +1778,12 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
             for (auto& m : modulationItems (slot, i)) items.push_back (std::move (m));   // (D8, item 33: a modulation source too)
             showMenu (juce::String (ps[(size_t) i].name), std::move (items));
         };
+        setModTarget (*param[i], [this, i] (juce::Point<float>) -> ModTargetRef   // (PW.6: a dock tab dropped on it)
+        {
+            const auto& ps = fxParams (proc.song.mixer.slot (fxSlot).type);
+            if (i >= (int) ps.size() || ! ps[(size_t) i].target()) return {};
+            return { fxSlot, i, ModPage::targetName (proc, fxSlot, i), {} };
+        });
         param[i]->onRingDrag = [this, i] (float total, bool first) -> juce::String   // (MOD-V4 B: the ring - the dock's source on this control)
         {
             const auto& ps = fxParams (proc.song.mixer.slot (fxSlot).type);
@@ -1755,6 +1825,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     {
         return slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName);
     };
+    paramList.onOpenWindow = [this] { openPluginWindow (fxSlot); };
     paramList.onAutomate = [this] (int target, int param) { if (onAutomate) onAutomate (target, param); };
     paramList.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     addChildComponent (paramList);
@@ -2023,6 +2094,31 @@ std::vector<MenuItem> MixerPage::slotMenuItems (int slot)
     return fxSlotMenuItems (proc, slot, who, std::move (h));
 }
 void MixerPage::slotMenu (int slot) { showMenu (slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1), slotMenuItems (slot)); }
+
+// (PW6-C03, owner 24 Dec 2026) an insert's key, wherever it is: empty - the effects to choose from; a built-in - its controls; a VST / AU -
+// its own window, opened or brought to the front, the mixer staying where it is; SHIFT - Paula's page for it (its dials, its modulation).
+// BYPASS, REMOVE and the rest are on its right-click
+void MixerPage::clickInsert (int slot, bool shift)
+{
+    const auto& s = proc.song.mixer.slot (slot);
+    if (s.type == FxType::None) { replaceEffect (slot); return; }
+    if (s.type == FxType::Plugin && ! shift)
+    {
+        if (openPluginWindow (slot)) return;
+        if (onStatus) onStatus (juce::String (s.pluginName).toUpperCase() + " ISN'T LOADED: " + proc.pluginHost.lastError (s.pluginKey));
+    }
+    openEffect (slot);
+}
+
+bool MixerPage::openPluginWindow (int slot)
+{
+    auto* inst = proc.pluginAt (slot);
+    if (inst == nullptr) return false;
+    if (isInstrumentSlot (slot) && fxView() && slot == fxSlot) { setDetached (true); return true; }   // (its page keeps the window with it)
+    proc.pluginHost.openEditor (inst->instance(), slotOwner (slot) + " " + juce::String (insertOfSlot (slot) + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName));
+    if (onStatus) onStatus (juce::String (proc.song.mixer.slot (slot).pluginName).toUpperCase() + ": ITS WINDOW IS IN FRONT (SHIFT-CLICK: ITS DIALS AND MODULATION HERE)");
+    return true;
+}
 
 void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
 void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); }   // (... and PRESETS)
@@ -2458,9 +2554,9 @@ void MixerPage::setDetached (bool detach)
 
 void MixerPage::updateEditorArea()
 {
-    const bool show = fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin;
+    const bool plug = ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin, show = fxView() && plug;
     editorArea.setVisible (show);
-    paramList.setVisible (show && PluginEditorArea::floatingOnly);   // (MOD-V4 C: its parameters in the page)
+    paramList.setVisible ((show || (plug && integratedPages && currentPage == Page::Effect)) && PluginEditorArea::floatingOnly);   // (MOD-V4 C: its parameters in the page)
     if (paramList.isVisible()) paramList.setTarget (fxSlot);
     refreshFxChrome();
     editorArea.refresh();
@@ -3338,6 +3434,7 @@ void MixerPage::tick()
                                           : preview && any ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)
                                           : live ? juce::jlimit (0.0f, 1.0f, eff) : -2.0f);   // (POLAR: the engine's value; -2: none now)
             else param[i]->setMod (-1, -1, -1);
+            dressModKnob (proc, *param[i], fxSlot, i);   // (PW.6)
         }
     }
 }
@@ -3892,7 +3989,7 @@ void MixerPage::resized()
             return (int) std::ceil (juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (words)) + T.s (30));
         };
         struct K { PixButton* b; juce::String longT, shortT; int longC, shortC; };
-        K right[] = { { &resetAllBtn, "RESET MIXER", "RESET", 11, 5 }, { &modsBtn, "MODULATION", "MODS", 10, 4 },
+        K right[] = { { &resetAllBtn, "RESET MIXER", "RESET", 11, 5 }, { &modsBtn, dockBelow ? "CLOSE MODULATION" : "MODULATION", dockBelow ? "CLOSE MODS" : "MODS", dockBelow ? 16 : 10, dockBelow ? 10 : 4 },
                       { &meterBtn, "METER: " + mp, "M: " + mp, 12, 8 }, { &lowEndBtn, "LOW-END CHECK", "LOW END", 13, 7 } };
         int fixedW = keyW ("FULL", 4) + keyW ("FADERS", 6) + keyW ("DUCK", 4) + (groupsBtn.isVisible() ? keyW ("GROUPS", 6) : 0)
                    + (stripTab[0].isVisible() ? keyW ("ALL 16", 7) + 2 * keyW ("9-16", 5) + 6 * gap : 0)
@@ -4575,6 +4672,14 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         r.removeFromBottom (gap * 2);
     }
     const auto& s = proc.song.mixer.slot (fxSlot);
+    if (s.type == FxType::Plugin && ! fxView() && paramList.isVisible())   // (PW.6: a mixer insert's plug-in - its five dials, as an instrument's)
+    {
+        editPluginBtn.setBounds (r.removeFromTop ((int) (px * 11)).removeFromLeft ((int) (px * 80)));
+        r.removeFromTop (gap);
+        paramList.setBounds (r); paramList.setTarget (fxSlot); paramList.toFront (false);
+        pluginInfoArea = {};
+        return;
+    }
     if (s.type == FxType::Plugin && fxView())
     {
         // (Test Build 4, PG-022) the plug-in's own editor here (ATTACH), or a note that it is in its window (DETACH)

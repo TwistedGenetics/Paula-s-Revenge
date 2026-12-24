@@ -16,6 +16,7 @@
 #include "../engine/DrumSynth.h"
 #include <map>
 #include "Widgets.h"
+#include "ModDrop.h"
 
 namespace prv::ui
 {
@@ -40,6 +41,7 @@ public:
     juce::Component* controlFor (int param) const;   // (tests)
     void knobMenu (int param);           // right-click a control: make it knob L / Q / H / W or a track's AUTO A / B
     juce::String ringDrag (int param, float total, bool first);   // (MOD-V4 B) a drag on a control's ring: the dock's source on it
+    ModTargetRef modTargetOf (int param);   // (PW.6: the control a dropped dock tab maps)
 
     void paint (juce::Graphics&) override;
     void resized() override;

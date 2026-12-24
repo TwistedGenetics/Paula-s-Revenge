@@ -790,6 +790,7 @@ void EnginePage::build()
             r.slider->onChange = [this, i, n] (float v01) { edit (i, (float) juce::jlimit (0, n - 1, (int) std::lround (v01 * (float) (n - 1))), true); };
             r.slider->onRightClick = [this, i] { knobMenu (i); };
             r.slider->onRingDrag = [this, i] (float total, bool first) { return ringDrag (i, total, first); };   // (MOD-V4 B: the ring)
+            setModTarget (*r.slider, [this, i] (juce::Point<float>) { return modTargetOf (i); });   // (PW.6: a dock tab dropped on it)
             addAndMakeVisible (*r.slider);
         }
         else if (q.kind == 2 && panel)
@@ -803,6 +804,7 @@ void EnginePage::build()
             r.slider->onChange = [this, i, q] (float v01) { edit (i, (float) std::lround (q.toValue (v01)), true); };
             r.slider->onRightClick = [this, i] { knobMenu (i); };
             r.slider->onRingDrag = [this, i] (float total, bool first) { return ringDrag (i, total, first); };   // (MOD-V4 B: the ring)
+            setModTarget (*r.slider, [this, i] (juce::Point<float>) { return modTargetOf (i); });   // (PW.6: a dock tab dropped on it)
             addAndMakeVisible (*r.slider);
         }
         else if (q.kind == 3)
@@ -851,6 +853,7 @@ void EnginePage::build()
             r.slider->onChange = [this, i, q] (float v01) { edit (i, q.toValue (v01), true); };
             r.slider->onRightClick = [this, i] { knobMenu (i); };
             r.slider->onRingDrag = [this, i] (float total, bool first) { return ringDrag (i, total, first); };   // (MOD-V4 B: the ring)
+            setModTarget (*r.slider, [this, i] (juce::Point<float>) { return modTargetOf (i); });   // (PW.6: a dock tab dropped on it)
             r.slider->knob = look != Theme::PanelLook::None;
             r.slider->fader = r.slider->knob && faderFor (shownKey, q.section, q.name);
             addAndMakeVisible (*r.slider);
@@ -1117,6 +1120,7 @@ void EnginePage::tick()
         for (auto& rw : rows)
         {
             if (! rw.slider) continue;
+            dressModKnob (proc, *rw.slider, kAutoInstrumentBase + i, rw.param);   // (PW.6)
             const auto br = i >= 0 && i < kMixInstruments ? bankReach (proc, kAutoInstrumentBase + i, rw.param) : BankReach {};
             if (! br.any) { rw.slider->setMod (-1, -1, -1); continue; }
             const float v = rw.slider->value;
@@ -1189,6 +1193,14 @@ juce::String EnginePage::ringDrag (int param, float total, bool first)
     const int i = proc.editorState.instrument;
     if (param < 0 || param >= (int) ps.size() || ps[(size_t) param].kind == 3 || i < 0 || i >= kMixInstruments) return {};   // (a choice: never)
     return ringDragBank (proc, kAutoInstrumentBase + i, param, juce::String (inst().pluginName) + ": " + ps[(size_t) param].name, total, first);
+}
+
+ModTargetRef EnginePage::modTargetOf (int param)
+{
+    const int i = proc.editorState.instrument;
+    const auto& ps = builtinParams (inst().pluginKey);
+    if (param < 0 || param >= (int) ps.size()) return {};
+    return { kAutoInstrumentBase + i, param, juce::String (inst().pluginName) + ": " + ps[(size_t) param].name, {} };
 }
 
 void EnginePage::knobMenu (int param)

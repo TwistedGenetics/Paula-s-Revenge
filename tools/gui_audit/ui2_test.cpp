@@ -5988,19 +5988,19 @@ struct Ui2Test
             ed.setView (V::Mixer); mx.refresh(); pump (3);
             const int u0 = pr.history.undoCount();
             asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
-            const bool offered = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (MIXER");
+            const bool offered = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (");
             const bool mapped = pick ("MAP MODULATION") && asked.size() == prv::kBankSources && pick ("LFO 2");
-            const auto* mb = song.mixer.bank.get();
+            const prv::ModBank* mb = prv::ui::bankOf (song, prv::kChanBank0);
             const bool route = mb != nullptr && mb->src[1].route[0].target == prv::kModStripBase + 0 && mb->src[1].route[0].param == prv::kModStripPan
-                               && std::abs (mb->src[1].route[0].amount - 0.5f) < 1e-6f && pr.history.undoCount() == u0 + 1 && ed.statusText.contains ("LFO 2 OF MIXER NOW MOVES TRACK 1: PAN");
+                               && std::abs (mb->src[1].route[0].amount - 0.5f) < 1e-6f && pr.history.undoCount() == u0 + 1 && ed.statusText.contains ("LFO 2 OF TRACK 1 NOW MOVES TRACK 1: PAN");
             asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
             const bool shown = asked.contains ("INVERT LFO 2 (+50%)") && asked.contains ("REMOVE LFO 2 MODULATION");
-            const bool inverted = pick ("INVERT LFO 2") && song.mixer.bank.get()->src[1].route[0].amount < 0.0f;
+            const bool inverted = pick ("INVERT LFO 2") && prv::ui::bankOf (song, prv::kChanBank0)->src[1].route[0].amount < 0.0f;
             asked.clear(); mx.stripPanBar (0)->onRightClick(); settle();
             pick ("MAP MODULATION");
             const bool marked = asked.size() > 1 && asked[1].startsWith ("LFO 2  (ON IT: -50%)");
             pr.history.undo(); pr.history.undo(); settle();
-            const bool undone = ! song.mixer.bank;
+            const bool undone = prv::ui::bankOf (song, prv::kChanBank0) == nullptr;
             // a group's BALANCE, a return's VOLUME, the master's VOLUME: offered on their strips too
             bool others = true;
             for (int sIdx : { prv::ui::MixerPage::kFirstGroupStrip, prv::kMixTracks, prv::kMixTracks + prv::kReturns })
@@ -6009,7 +6009,7 @@ struct Ui2Test
                 if (sIdx == prv::ui::MixerPage::kFirstGroupStrip) { mx.showGroupsView (true); mx.refresh(); pump (3); mx.stripPanBar (sIdx)->onRightClick(); }
                 else { mx.showGroupsView (false); mx.refresh(); pump (3); mx.stripFader (sIdx)->onColourMenu(); }
                 settle();
-                others = others && asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (MIXER");
+                others = others && asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (" + prv::ui::bankName (song, prv::kChanBank0 + (sIdx == prv::ui::MixerPage::kFirstGroupStrip ? prv::kChanBankGroup : sIdx == prv::kMixTracks ? prv::kChanBankReturn : prv::kChanBankMaster)));
             }
             mx.showGroupsView (false); mx.refresh(); pump (3);
             check (offered && mapped && route && shown && inverted && marked && undone && others,
@@ -6090,22 +6090,22 @@ struct Ui2Test
                                  && dk.getBottom() <= ed.getHeight() && dk.getWidth() > ed.getWidth() / 2 && mx.getBounds().getBottom() <= dk.getY();
             dk.selectSource (prv::kBankEnv0); pump (3);   // (ENV 1: the DRIVE route from part 2)
             const bool tabs = dk.tabNames().size() == prv::kBankSources && dk.tabNames()[0] == "LFO 1" && dk.tabNames()[prv::kBankDraw0] == "DRAW 1" && dk.tabNames()[prv::kBankSources - 1] == "ENV 8" && dk.tabMarked (prv::kBankEnv0) && ! dk.tabMarked (1);
-            const bool routeShown = dk.routeNames().size() == 1 && dk.routeNames()[0].contains ("DRIVE") && dk.knobNames().contains ("ATTACK");
+            const bool routeShown = dk.routeNames().size() == 1 && dk.routeNames()[0].contains ("DRIVE") && dk.fieldNames().contains ("ATTACK");
             const int u0 = pr.history.undoCount();
             bool amountOk = false, knobOk = false;
             if (auto* a = dk.routeAmount (0)) { a->setValue (0.25f, true); settle(); amountOk = std::abs (song.instruments[0].bank.get()->src[prv::kBankEnv0].route[0].amount + 0.5f) < 1e-4f; }
             int attackIdx = -1;
             { const auto& ps = prv::modParams (song.instruments[0].bank.get()->src[prv::kBankEnv0].source); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "ATTACK") attackIdx = i; }
-            if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankEnv0].p[attackIdx] - 0.7f) < 1e-4f; }
+            if (auto* at = dk.field ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankEnv0].p[attackIdx] - 0.7f) < 1e-4f; }
             const bool steps = pr.history.undoCount() >= u0 + 2;
             // an LFO's switches and SHAPE are keys: SHAPE picked from its menu, SYNC flipped
             dk.selectSource (0); pump (2);
-            bool keysOk = dk.keyNames().contains ("SHAPE") && dk.keyNames().contains ("SYNC") && dk.keyNames().contains ("RETRIG") && ! dk.knobNames().contains ("SHAPE");
+            bool keysOk = dk.fieldNames().contains ("SHAPE") && dk.fieldNames().contains ("RATE MODE") && dk.fieldNames().contains ("TRIGGER") && dk.field ("SHAPE")->kind == prv::ui::DockField::Kind::Choice;   // (PW.6: choices, by name)
             dk.pickShape (4); pump (2);
             const auto* lb = song.instruments[0].bank.get();
-            keysOk = keysOk && lb != nullptr && std::abs (lb->src[0].p[0] - 0.8f) < 1e-5f && dk.keyNamed ("SHAPE")->getButtonText().startsWith ("SHAPE: ");
+            keysOk = keysOk && lb != nullptr && std::abs (lb->src[0].p[0] - 0.8f) < 1e-5f && dk.field ("SHAPE")->shown() == juce::String (prv::modWaveShapeName (4)).toUpperCase();
             const float sync0 = lb != nullptr ? lb->src[0].p[2] : -1.0f;
-            if (auto* sk = dk.keyNamed ("SYNC")) { sk->triggerClick(); settle(); }
+            if (auto* sk = dk.field ("RATE MODE")) { asked.clear(); sk->triggerClick(); settle(); if (answer) { int at = -1; for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith (sync0 > 0.5f ? "HZ" : "SYNC")) at = i; answer (at); settle(); } }
             keysOk = keysOk && std::abs (song.instruments[0].bank.get()->src[0].p[2] - sync0) > 0.5f;
             dk.selectSource (prv::kBankEnv0); pump (2);
             snapTo (ed, out, "modv4_dock_after_1440.png");
@@ -6153,24 +6153,26 @@ struct Ui2Test
             const bool normalMixer = ! dk.isVisible() && ! ed.mixerModulationOpen();
             mx.showMods(); mx.refresh(); pump (3);
             mx.modPageView().mixerModBtn.triggerClick(); settle(); ed.resized(); pump (5);
-            const bool fromModPage = ed.mixerModulationOpen() && dk.isVisible() && dk.bank() == prv::ui::kMixerBank && mx.stripsShown() && dk.closeBtn.isVisible();
+            const bool fromModPage = ed.mixerModulationOpen() && dk.isVisible() && prv::ui::isChannelBank (dk.bank()) && mx.stripsShown() && dk.closeBtn.isVisible();   // (PW.6: a channel's own)
             dk.closeBtn.triggerClick(); settle(); ed.resized(); pump (3);
             const bool closedAgain = ! ed.mixerModulationOpen() && ! dk.isVisible();
             check (normalMixer && fromModPage && closedAgain, "M-5: the normal mixer has no dock " + juce::String (normalMixer ? "yes" : "NO") + "; the MODULATION page's MIXER MODULATION opens the mixer's bank under the strips (CLOSE shown) "
                    + (fromModPage ? "yes" : "NO") + "; CLOSE: the mixer as it was " + (closedAgain ? "yes" : "NO"));
             // MIXER MODULATION: the dock under the whole mixer holds the mixer's bank; a mixer ENV says and sets what triggers it
-            prv::ui::dockShowHook() (prv::ui::kMixerBank, true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
-            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
+            prv::ui::dockShowHook() (prv::kChanBank0, true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
             dk.selectSource (1); pump (3);
-            const bool mixerDock = dk.isVisible() && dk.bank() == prv::ui::kMixerBank && dk.routeNames().contains ("TRACK 1: PAN") && mx.getBounds().getBottom() <= dk.getY();
+            const bool mixerDock = dk.isVisible() && dk.bank() == prv::kChanBank0 && dk.routeNames().contains ("TRACK 1: PAN") && mx.getBounds().getBottom() <= dk.getY();
             dk.selectSource (prv::kBankEnv0); pump (3);
-            const bool trig0 = dk.triggerText() == "ANY NOTE";
-            dk.setMixerTrigger (1, -1); pump (2);
-            const bool trigTrack = dk.triggerText() == "TRACK 2'S NOTES";
-            dk.setMixerTrigger (-1, 0); pump (2);
-            const bool trigInst = dk.triggerText() == "INSTRUMENT 01'S NOTES" && song.mixer.bank.get()->src[prv::kBankEnv0].x.notesInstr == 0;
+            const juce::String was = dk.triggerText();
+            const bool trig0 = was == "TRACK 1";   // (PW.6: a track's own ENV starts from its own notes)
+            dk.setTriggerTrack (1); pump (2);
+            const bool trigTrack = dk.triggerText() == "TRACK 2";
+            dk.setTriggerInstrument (0); pump (2);
+            const bool trigInst = dk.triggerText() == "INSTRUMENT 01" && prv::ui::bankOf (song, prv::kChanBank0)->src[prv::kBankEnv0].x.notesInstr == 0;
             // a fader's modulation handle: with LFO 4 picked, a press on track 2's handle dragged up sets LFO 4's depth on its VOLUME; the reach is
             // then drawn beside the fader
+            prv::ui::dockFollowHook() (prv::kChanBank0 + 1);   // (touching track 2's strip)
             dk.selectSource (3); mx.tickStripsNow(); pump (3);
             bool handleOk = false;
             if (auto* fm = mx.stripFader (1))
@@ -6187,7 +6189,7 @@ struct Ui2Test
                 fm->mouseUp (juce::MouseEvent (src, up, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, fm, fm, now, down, now, 1, true));
                 settle(); mx.tickStripsNow(); pump (3);
                 float a = 0; bool on = false;
-                for (const auto& o : prv::ui::bankRoutesOn (song, prv::ui::kMixerBank, prv::kModStripBase + 1, 0)) if (o.source == 3) { a = o.amount; on = true; }
+                for (const auto& o : prv::ui::bankRoutesOn (song, prv::kChanBank0 + 1, prv::kModStripBase + 1, 0)) if (o.source == 3) { a = o.amount; on = true; }
                 handleOk = shown && on && a > 0.15f && a < 0.3f && std::abs (fm->db - dbBefore) < 1e-6f && fm->modLo >= 0.0f && fm->modHi > fm->modLo;
                 if (! handleOk) line ("     (handle shown " + juce::String ((int) shown) + ", mapped " + juce::String ((int) on) + " " + juce::String (a, 3) + ", db " + juce::String (dbBefore, 2) + " -> " + juce::String (fm->db, 2)
                                       + ", reach " + juce::String (fm->modLo, 3) + " .. " + juce::String (fm->modHi, 3) + ", area " + ha.toString() + ")");
@@ -6196,15 +6198,15 @@ struct Ui2Test
             check (handleOk, "MOD-V4 B: a fader's modulation handle - track 2's dragged sets the dock's LFO 4 depth on its VOLUME (the fader untouched) and the reach is drawn beside it "
                    + juce::String (handleOk ? "yes" : "NO"));
             prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (3);
-            check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - the mixer's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
-                   + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
+            check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - track 1's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
+                   + "; a channel ENV's trigger (" + was + ") -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
             // the overview on the MODULATION page: every bank moving something with its sources and targets; OPEN goes to its dock
             ed.setView (V::Mixer); mx.showMods(); mx.refresh(); pump (3);
             auto& mpg = mx.modPageView();
             mpg.showOverview (true); pump (3);
             const auto* ov = mpg.overviewView();
             auto hasLine = [&] (const juce::String& a, const juce::String& b) { if (ov) for (const auto& l : ov->lines()) if (l.text.contains (a) && l.text.contains (b)) return true; return false; };
-            const bool listed = ov != nullptr && hasLine ("MIXER", "") && hasLine ("LFO 2:", "TRACK 1: PAN") && hasLine ("INSTRUMENT 01", "") && hasLine ("ENV 1:", "DRIVE")
+            const bool listed = ov != nullptr && hasLine ("TRACK 1", "") && hasLine ("LFO 2:", "TRACK 1: PAN") && hasLine ("INSTRUMENT 01", "") && hasLine ("ENV 1:", "DRIVE")
                                 && hasLine ("INSTRUMENT 02", "") && hasLine ("LFO 1:", "SUB: SHAPE");
             snapTo (ed, out, "modv4_overview_1440.png");
             bool opened = false;
@@ -6233,7 +6235,7 @@ struct Ui2Test
             eg.setTrack (0);
             pr.withLock ([&] { song.mixer.ch[0].eq = prv::ChannelEq {}; song.mixer.ch[0].eq.add (1000.0f, 3.0f); song.instruments[0].eq = prv::ChannelEq {}; song.instruments[0].eq.add (500.0f, -2.0f); });
             asked.clear(); eg.showPointMenu (0); settle();
-            const bool trackEq = pick ("MAP GAIN MODULATION... (MIXER") && pick ("LFO 4") && song.mixer.bank && [&] { for (const auto& rt : song.mixer.bank.get()->src[3].route) if (rt.valid() && rt.target == prv::kModEqBase + 0 && rt.param == 1) return true; return false; }();
+            const bool trackEq = pick ("MAP GAIN MODULATION... (TRACK 1") && pick ("LFO 4") && prv::ui::bankOf (song, prv::kChanBank0) != nullptr && [&] { for (const auto& rt : prv::ui::bankOf (song, prv::kChanBank0)->src[3].route) if (rt.valid() && rt.target == prv::kModEqBase + 0 && rt.param == 1) return true; return false; }();
             eg.setInstrument (0);
             asked.clear(); eg.showPointMenu (0); settle();
             const bool instEq = pick ("MAP FREQ MODULATION... (INSTRUMENT 01") && pick ("LFO 5") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[4].route) if (rt.valid() && rt.target == prv::kModEqInstBase + 0 && rt.param == 0) return true; return false; }();
@@ -6246,7 +6248,7 @@ struct Ui2Test
             auto& us = ed.getParams().utilityStrip();
             asked.clear(); if (us.vol.onRightClick) us.vol.onRightClick(); settle();
             const bool volMap = pick ("MAP MODULATION") && pick ("ENV 2") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[prv::kBankEnv0 + 1].route) if (rt.valid() && rt.target == prv::kModInstStripBase + 0 && rt.param == 0) return true; return false; }();
-            check (trackEq && instEq && faderLane && listOut && volMap, "MOD-V4 B: an EQ point's GAIN (track 1, the mixer's bank) " + juce::String (trackEq ? "yes" : "NO") + " and FREQ (instrument 01's own EQ, its bank) "
+            check (trackEq && instEq && faderLane && listOut && volMap, "MOD-V4 B: an EQ point's GAIN (track 1, its own bank) " + juce::String (trackEq ? "yes" : "NO") + " and FREQ (instrument 01's own EQ, its bank) "
                    + (instEq ? "yes" : "NO") + "; a track fader: MAP MODULATION and AUTOMATE " + (faderLane ? "yes" : "NO") + "; the list's OUT " + (listOut ? "yes" : "NO") + "; PARAMS' VOL (ENV 2 mapped) " + (volMap ? "yes" : "NO"));
         }
         // 6. (MOD-V4 C) a hosted plug-in's parameter is named by its ID: PRV FX A on instrument 01's insert - LFO 2 mapped on its TONE carries
@@ -6568,14 +6570,14 @@ struct Ui2Test
         {
             auto* sa = mx.stripSendBar (0, 0); auto* pb = mx.stripPanBar (0);
             if (sa != nullptr) sa->setValue (0.5f, true);
-            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 0, prv::kModStripBase + 0, 1, 0.5f, "TRACK 1: SEND A");
-            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 0, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::kModStripBase + 0, 1, 0.5f, "TRACK 1: SEND A");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
             mx.tickStripsNow(); pump (3);
             const bool sendReach = sa != nullptr && std::abs (sa->modLo - 0.25f) < 0.01f && std::abs (sa->modHi - 0.75f) < 0.01f;
             const bool panReach = pb != nullptr && std::abs (pb->modLo - (pb->value - 0.2f)) < 0.01f && std::abs (pb->modHi - (pb->value + 0.2f)) < 0.01f;
             const bool noHandle = sa != nullptr && ! sa->modHandle;   // (the dock not showing the mixer bank)
             // the handle: the dock on the mixer's bank, LFO 4 picked; a press on SEND A's foot dragged right maps LFO 4 there and sets its depth
-            prv::ui::dockShowHook() (prv::ui::kMixerBank, true); ed.resized(); pump (3);
+            prv::ui::dockShowHook() (prv::kChanBank0, true); ed.resized(); pump (3);
             dk.selectSource (3); mx.tickStripsNow(); pump (3);
             bool dragged = false; juce::String why;
             if (sa != nullptr)
@@ -6592,7 +6594,7 @@ struct Ui2Test
                 sa->mouseUp (juce::MouseEvent (src, right, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, sa, sa, now, down, now, 1, true));
                 settle(); mx.tickStripsNow(); pump (3);
                 float a = 0; bool on = false;
-                for (const auto& o : prv::ui::bankRoutesOn (song, prv::ui::kMixerBank, prv::kModStripBase + 0, 1)) if (o.source == 3) { a = o.amount; on = true; }
+                for (const auto& o : prv::ui::bankRoutesOn (song, prv::kChanBank0, prv::kModStripBase + 0, 1)) if (o.source == 3) { a = o.amount; on = true; }
                 dragged = shown && on && a > 0.15f && a < 0.35f && std::abs (sa->value - v0) < 1e-6f && pr.history.undoCount() == u0 + 1;
                 why = "handle " + juce::String ((int) shown) + ", mapped " + juce::String ((int) on) + " " + juce::String (a, 3) + ", value " + juce::String (v0, 3) + " -> " + juce::String (sa->value, 3)
                       + ", undo steps " + juce::String (pr.history.undoCount() - u0);
@@ -6602,13 +6604,13 @@ struct Ui2Test
                    + (panReach ? "yes" : "NO") + "; no handle without the mixer's dock " + (noHandle ? "yes" : "NO") + "; the foot dragged: LFO 4 on SEND A, the value untouched, one undo step "
                    + (dragged ? "yes" : "NO (" + why + ")"));
         }
-        // 2. PREVIEW: stopped, LFO 1 (on track 1's PAN) and ENV 1 (mapped on track 2's PAN) - off: no marker moves; on: they move, the song's engine
+        // 2. PREVIEW: stopped, LFO 1 (on track 1's PAN) and ENV 1 (on its SEND B) - off: no marker moves; on: they move, the song's engine
         //    silent, the bank unchanged; playing: the song's engine's values again
         {
             auto& pv = prv::ui::BankPreview::get();
-            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, prv::kBankEnv0, prv::kModStripBase + 1, prv::kModStripPan, 0.5f, "TRACK 2: PAN");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, prv::kBankEnv0, prv::kModStripBase + 0, 2, 0.5f, "TRACK 1: SEND B");
             dk.selectSource (0); pump (2);
-            const auto bank0 = *song.mixer.bank.get();
+            const auto bank0 = *prv::ui::bankOf (song, prv::kChanBank0);
             const auto reach = [&] (int t) { return prv::ui::bankReach (pr, prv::kModStripBase + t, prv::kModStripPan); };
             pv.setOn (false);
             const float off0 = reach (0).now;
@@ -6618,14 +6620,14 @@ struct Ui2Test
             float lfoLo = 1e9f, lfoHi = -1e9f, envHi = 0.0f;
             for (int k = 0; k < 40; ++k)
             {
-                pv.stepForTests (pr, prv::ui::kMixerBank, 0.05);
-                lfoLo = std::min (lfoLo, reach (0).now); lfoHi = std::max (lfoHi, reach (0).now); envHi = std::max (envHi, reach (1).now);
+                pv.stepForTests (pr, prv::kChanBank0, 0.05);
+                lfoLo = std::min (lfoLo, reach (0).now); lfoHi = std::max (lfoHi, reach (0).now); envHi = std::max (envHi, prv::ui::bankReach (pr, prv::kModStripBase + 0, 2).now);
             }
             const auto* eng = pr.player.mixer().bankMods.get();
             float engineOut = 0.0f;
-            if (eng != nullptr) for (int k = 0; k < prv::kBankSources; ++k) engineOut = std::max (engineOut, std::abs (eng->uiOut[prv::modBankSlot (prv::ui::kMixerBank, k)].load()));
+            if (eng != nullptr) for (int k = 0; k < prv::kBankSources; ++k) engineOut = std::max (engineOut, std::abs (eng->uiOut[prv::modBankSlot (prv::kChanBank0, k)].load()));
             bool same = true;
-            const auto& b1 = *song.mixer.bank.get();
+            const auto& b1 = *prv::ui::bankOf (song, prv::kChanBank0);
             auto eqf = [] (float x, float y) { return std::memcmp (&x, &y, sizeof (float)) == 0; };   // (exactly: nothing saved may change)
             for (int k = 0; k < prv::kBankSources && same; ++k)
             {
@@ -6637,7 +6639,7 @@ struct Ui2Test
             const bool silent = engineOut < 1e-9f;
             snapTo (ed, out, "modv4_d_preview_1440.png");
             pr.withLock ([&] { pr.player.playSong (0, 0); }); r.play (2);
-            const bool playingOwn = ! pv.live (pr, prv::ui::kMixerBank);
+            const bool playingOwn = ! pv.live (pr, prv::kChanBank0);
             pr.withLock ([&] { pr.player.stop(); }); r.play (1);
             dk.previewBtn.triggerClick(); pump (2);
             const bool offAgain = ! pv.on();
@@ -6645,7 +6647,7 @@ struct Ui2Test
                    "MOD-V4 D, M-10: PREVIEW (the dock's key " + juce::String (previewKey && keyOn ? "yes" : "NO") + ") - stopped, LFO 1's marker moves " + juce::String (lfoLo, 2) + " .. " + juce::String (lfoHi, 2)
                    + " and ENV 1's up to " + juce::String (envHi, 2) + " " + (moved ? "yes" : "NO") + "; the song's engine silent " + (silent ? "yes" : "NO (" + juce::String (engineOut, 3) + ")")
                    + "; the bank unchanged " + (same ? "yes" : "NO") + "; playing: the song's engine again " + (playingOwn ? "yes" : "NO") + "; off " + (offAgain ? "yes" : "NO"));
-            prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (2);
+            prv::ui::dockShowHook() (prv::kChanBank0, false); ed.resized(); pump (2);
         }
     }
     // (MOD-V4 C, M-9) floating editors only: a plug-in loaded on the FX page opens its own window, never the page (no ATTACH / EXPAND); closed
@@ -6854,6 +6856,60 @@ struct Ui2Test
                 asDesigned = asDesigned && ok;
             }
         check (asDesigned, "M-5: before - no dock unless asked for; after - the dock fixed on EDIT and FX, the panels hidden; the normal mixer clear in both (m5_before_* / m5_after_* shots)" + said);
+    }
+    // (PW.6) the unified modulation interface as built, for the review against the approved design: every page that has the dock, the mixer
+    // with and without it, the matrix - at the owner's size and two smaller ones
+    static void pw6Shots (const juce::File& out)
+    {
+        line ("PW.6. THE UNIFIED MODULATION INTERFACE (POLAR): SCREENSHOTS");
+        using V = PaulaProcessor::EditorState::View;
+        for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 }, juce::Point<int> { 1024, 700 } })
+        {
+            Rig r (22, size.x, size.y);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer(); auto& st = pr.editorState; auto& dk = ed.bankDock;
+            const juce::String sz = "_" + juce::String (size.x) + ".png";
+            auto shot = [&] (const char* name) { ed.resized(); pump (5); ed.timerCallback(); pump (2); snapTo (ed, out, "pw6_" + juce::String (name) + sz); };
+            pr.withLock ([&] {
+                prv::makeBuiltin (song.instruments[1], prv::kSubKey);
+                prv::initFxSlot (song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Drive);
+                prv::initFxSlot (song.mixer.slot (prv::instrumentSlot (1, 0)), prv::FxType::Phaser);
+                prv::initFxSlot (song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+                prv::initFxSlot (song.mixer.slot (prv::returnSlot (0, 0)), prv::FxType::DubDelay);
+                prv::initFxSlot (song.mixer.slot (prv::masterSlot (0)), prv::FxType::Compressor);
+                prv::initFxSlot (song.mixer.slot (prv::groupSlot (0, 0)), prv::FxType::Chorus);
+                prv::initModulator (song.mixer.mods.mod[0], prv::ModSource::Lfo);
+                song.mixer.mods.mod[0].route[0] = { prv::instrumentSlot (0, 0), 0, 0.5f, 0.5f, "INSTRUMENT 01 DRIVE: DRIVE" };
+            });
+            pr.updateMixerEffects();
+            const auto& ps = prv::builtinParams (prv::kSubKey);
+            std::vector<int> c; for (int i = 0; i < (int) ps.size() && (int) c.size() < 6; ++i) if (ps[(size_t) i].kind != 3) c.push_back (i);
+            auto name = [&] (int p) { return "SUB: " + juce::String (ps[(size_t) p].name); };
+            const int ins = prv::kAutoInstrumentBase + 1;
+            prv::ui::mapBankSource (pr, 1, 0, ins, c[0], 0.42f, name (c[0]));
+            prv::ui::mapBankSource (pr, 1, prv::kBankDraw0 + 1, ins, c[1], -0.35f, name (c[1]));
+            prv::ui::mapBankSource (pr, 1, prv::kBankEnv0, ins, c[2], 0.3f, name (c[2]));
+            prv::ui::mapBankSource (pr, 1, 0, ins, c[3], -0.25f, name (c[3]));
+            prv::ui::mapBankSource (pr, 1, 0, prv::instrumentSlot (1, 0), 0, 0.3f, "INSTRUMENT 02 PHASER: RATE");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::kModStripBase + 0, 0, 0.3f, "TRACK 1: VOLUME");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::trackSlot (0, 0), 1, 0.35f, "TRACK 1 FILTER: CUTOFF");
+            st.instrument = 1; ed.refreshAll();
+            ed.setView (V::Pattern); shot ("pattern");
+            ed.goNav (prv::ui::PolarNav::Builtin); dk.selectSource (0); shot ("builtin_edit_lfo");
+            dk.selectSource (prv::kBankDraw0 + 1); shot ("builtin_edit_draw");
+            dk.selectSource (prv::kBankEnv0); shot ("builtin_edit_env");
+            ed.goNav (prv::ui::PolarNav::Params); dk.selectSource (0); shot ("params");
+            ed.goNav (prv::ui::PolarNav::InstrFx); shot ("instr_fx");
+            ed.goNav (prv::ui::PolarNav::TrackFx); shot ("track_fx");
+            ed.goNav (prv::ui::PolarNav::GroupFx); shot ("group_fx");
+            ed.goNav (prv::ui::PolarNav::SendAFx); shot ("send_a_fx");
+            ed.goNav (prv::ui::PolarNav::MasterFx); shot ("master_fx");
+            ed.goNav (prv::ui::PolarNav::Groups); shot ("groups");
+            mx.showGroupsView (false);
+            ed.setView (V::Mixer); mx.showStrips(); shot ("mixer");
+            prv::ui::dockShowHook() (prv::kChanBank0, true); shot ("mixer_dock");
+            ed.openMatrix(); shot ("matrix");
+        }
     }
     static void c07to10 (const juce::File& out)
     {
@@ -11464,6 +11520,7 @@ int main (int argc, char** argv)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
+        if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
         if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)

@@ -26,7 +26,7 @@ namespace { const juce::String kHelpText = "SPACE=PLAY  RETURN=PLAY+REC  ESC=EDI
 
 PaulaEditor::PaulaEditor (PaulaProcessor& p)
     : AudioProcessorEditor (p), proc (p),
-      pattern (p), lane (p), pads (p),
+      matrix (p), pattern (p), lane (p), pads (p),
       sequence (p, [this] { refreshAll(); }),
       blockPanel (p, [this] { refreshAll(); }),
       instruments (p, [this] { refreshAll(); if (params.isVisible()) params.refresh(); if (synthPage.isVisible()) synthPage.refresh(); },   // (PW.4 C05: the list's OUT and the page's in step)
@@ -81,6 +81,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     // and playback carry on
     homeBtn.setTooltip ("HOME - BACK TO THE TRACKER'S MAIN SCREEN (THE SONG KEEPS PLAYING)");
     homeBtn.getProperties().set ("prvModern", true);
+    modBtn.getProperties().set ("prvModern", true); modBtn.getProperties().set ("prvKind", (int) prv::ui::modern::KeyKind::Secondary);
     homeBtn.onClick = [this] { goHome(); };
     addChildComponent (homeBtn);
     helpBtn.onClick = [this] { toggleHelp(); };
@@ -129,28 +130,59 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::dockShownHook() = [this] (int bank)
     {
         if (! prv::ui::modV4Default()) return modDockWanted;
-        return bank == prv::ui::kMixerBank ? mixerModOpen : true;   // (M-5: an instrument's dock is fixed on its pages)
+        return prv::ui::isMixerBank (bank) ? modulationDockBank() == bank : true;   // (M-5: an instrument's dock is fixed on its pages)
     };
     prv::ui::dockShowHook() = [this] (int bank, bool on)
     {
         if (! prv::ui::modV4Default()) { setModDock (on); return; }
-        if (bank == prv::ui::kMixerBank) setMixerModulation (on);
+        if (! prv::ui::isMixerBank (bank)) return;
+        if (on) followChannel (bank);
+        setMixerModulation (on);
     };
     prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
+    prv::ui::dockFollowHook() = [this] (int bank) { if (mixerModOpen && proc.editorState.view == View::Mixer && mixer.stripsShown()) followChannel (bank); };
+    prv::ui::openMatrixHook() = [this] { openMatrix(); };
     prv::ui::openBankHook() = [this] (int bank)
     {
-        // (MOD-V4 B: the overview's OPEN) the bank's page, focused, with the dock - (M-5) the mixer's: MIXER MODULATION
+        // (MOD-V4 B: the overview's OPEN) the bank's page with its dock: an instrument's, a mixer channel's strip; PW.5's one mixer bank has no
+        // page of its own any more - its assignments are on the matrix
         if (! prv::ui::modV4Default()) { modDockWanted = true; prv::prefs().setValue ("modDock", true); }
-        if (bank == prv::ui::kMixerBank) { if (prv::ui::modV4Default()) setMixerModulation (true); else { setView (View::Mixer); mixer.showStrips(); } }
+        if (bank == prv::ui::kMixerBank) { openMatrix (bank); return; }
+        if (bank < 0) { setMixerModulation (true); return; }   // (the mixer's, on the channel it last showed)
+        if (prv::ui::isChannelBank (bank)) { followChannel (bank); setMixerModulation (true); }
         else if (bank >= 0 && bank < prv::kMixInstruments)
         {
             proc.editorState.instrument = bank;
-            if (prv::isBuiltinKey (proc.song.instruments[(size_t) bank].pluginKey)) setView (View::Engine);
-            else { setView (View::Mixer); mixer.openInstrumentFx (bank); }
+            const auto& in = proc.song.instruments[(size_t) bank];
+            if (prv::isBuiltinKey (in.pluginKey)) setView (View::Engine);
+            else if (in.isPlugin()) setView (View::Synth);
+            else { fxReturn = proc.editorState.view; setView (View::Mixer); mixer.openInstrumentFx (bank); }
         }
         resized();
-        setStatus ("MODULATION OF " + prv::ui::bankName (proc.song, bank) + ": ITS LFO 1-5 / ENV 1-4 IN THE DOCK");
+        setStatus ("MODULATION OF " + prv::ui::bankName (proc.song, bank) + ": ITS LFO 1-8 / DRAW 1-4 / ENV 1-8 IN THE DOCK");
     };
+    bankDock.onMatrix = [this] { openMatrix (bankDock.bank()); };
+    bankDock.onOpenRoute = matrix.onOpenRoute = [this] (int bank, int source, int route) { openRoute (bank, source, route); };
+    matrix.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    matrix.onClose = [this] { setView (matrixReturn); };
+    matrix.onSongModulators = [this] { setView (View::Mixer); mixer.showMods(); mixer.refresh(); resized(); };
+    matrix.editPool = [this] (const juce::String& label, bool merge, std::function<void (prv::MixerSettings&)> fn) { mixer.editMixer (label, merge, std::move (fn)); };
+    addChildComponent (matrix);
+    modBtn.setClickingTogglesState (false);
+    modBtn.onClick = [this] { if (proc.editorState.view == View::Matrix) setView (matrixReturn); else openMatrix(); };
+    prv::ui::setTip (&modBtn, "Modulation: every modulation in the song on one page, edited there");
+    addChildComponent (modBtn);
+    nav.onGo = [this] (int where) { goNav (where); };
+    nav.inst.onClick = [this]
+    {
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        std::vector<prv::ui::MenuItem> v;
+        for (int i = 0; i < prv::kMaxInstruments; ++i)
+            if (const auto& in = proc.song.instruments[(size_t) i]; in.hasData() || in.isPlugin() || in.isMidiOut() || in.isCvOut() || i == proc.editorState.instrument)
+                v.push_back ({ navInstrumentText (i), [safe, i] { if (safe) safe->pickNavInstrument (i); } });
+        prv::ui::showMenu ("INSTRUMENT", std::move (v));
+    };
+    addChildComponent (nav);
     dockHookOwner = this;
     synthPage.onOpenBuiltin = [this] { setView (View::Engine); };
     proc.pluginHost.onShowDocked = [this] { setView (View::Synth); synthPage.openWindow(); };
@@ -551,7 +583,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     instruments.openParams = [this]
     {
         const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-        setView (in.isMidiOut() ? View::MidiOut : in.isCvOut() ? View::CvOut : in.isPlugin() ? View::Synth : View::Params);
+        // (PW6-C04, owner 24 Dec 2026) a built-in synth: its filter and envelopes, not its settings (EDIT, or BACK TO PLUG-IN there, has those)
+        setView (in.isMidiOut() ? View::MidiOut : in.isCvOut() ? View::CvOut : in.isPlugin() && ! in.isBuiltin() ? View::Synth : View::Params);
         notePageKey (3);
     };
     sequence.openArrange = [this] { setView (View::Pattern); setLane (true); };
@@ -583,6 +616,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onOpenGroups = [this] { openGroups(); };   // (mixer stage 5)
     mixer.onTrackNamesChanged = [this] { pattern.repaint(); repaint(); };   // (Production Workflow item 11: one name, both places)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
+    mixer.onModulation = [this] (bool open) { setMixerModulation (open); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
     mixerBtn.onClick = [this]
@@ -762,7 +796,7 @@ PaulaEditor::~PaulaEditor()
     proc.pluginHost.onShowDocked = nullptr;
     proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
-    if (dockHookOwner == this) { prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; prv::ui::openBankHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
+    if (dockHookOwner == this) { prv::ui::dockFollowHook() = nullptr; prv::ui::openMatrixHook() = nullptr; prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; prv::ui::openBankHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
     blockPanel.removeMouseListener (&titleClicks);
@@ -847,6 +881,7 @@ juce::Component* PaulaEditor::pageComponent()
         case View::Table: return &tablePage;
         case View::Live: return &livePage;
         case View::Visuals: return &visualsPage;
+        case View::Matrix: return &matrix;
         case View::Pattern: return &pattern;
     }
     return &pattern;
@@ -945,7 +980,8 @@ void PaulaEditor::setView (View v)
     if (st.view == View::MidiOut && v != View::MidiOut) proc.withLock ([&] { proc.player.jamAllOff(); });
     if (st.view == View::CvOut && v != View::CvOut) proc.withLock ([&] { proc.player.jamAllOff(); });
     if (st.view == View::Engine && v != View::Engine) proc.withLock ([&] { proc.player.jamAllOff(); });   // (v0.79)
-    auto wide = [] (View w) { return w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
+    if (v == View::Matrix && st.view != View::Matrix) matrixReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
+    auto wide = [] (View w) { return w == View::Matrix || w == View::Params || w == View::Synth || w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
     const bool layoutChange = wide (st.view) != wide (v)
                            || (modernUi && (st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
@@ -972,6 +1008,8 @@ void PaulaEditor::setView (View v)
     tablePage.setVisible (v == View::Table);
     livePage.setVisible (v == View::Live);
     visualsPage.setVisible (v == View::Visuals);
+    matrix.setVisible (v == View::Matrix);
+    modBtn.setToggleState (v == View::Matrix, juce::dontSendNotification);
     if (v == View::Visuals) visualsPage.toFront (false);
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
     tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification);
@@ -997,6 +1035,7 @@ void PaulaEditor::setView (View v)
     else if (v == View::Table) tablePage.opened();
     else if (v == View::Live) livePage.opened();
     else if (v == View::Visuals) visualsPage.opened();
+    else if (v == View::Matrix) { matrix.refresh (true); matrix.grabKeyboardFocus(); }
     else pattern.grabKeyboardFocus();
     refreshAll();
 }
@@ -1267,6 +1306,8 @@ void PaulaEditor::timerCallback()
     if (enginePage.isVisible()) enginePage.tick();
     if (const int db = modulationDockBank(); (db >= 0) != bankDock.isVisible() || (db >= 0 && db != bankDock.bank())) resized();   // (MOD-V4 B: another instrument, page)
     if (bankDock.isVisible()) bankDock.tick();
+    if (matrix.isVisible()) { matrix.refresh(); matrix.tick(); }
+    refreshNav();
     if (radioPage.isVisible()) radioPage.tick();
     if (breakPage.isVisible()) breakPage.tick();
     if (tablePage.isVisible()) tablePage.tick();
@@ -1290,7 +1331,7 @@ void PaulaEditor::timerCallback()
         if ((view == View::Params || view == View::Synth || view == View::CvOut) && cur.isMidiOut()) setView (View::MidiOut);
         else if ((view == View::Params || view == View::Synth || view == View::MidiOut) && cur.isCvOut()) setView (View::CvOut);
         else if ((view == View::Params || view == View::MidiOut || view == View::CvOut) && cur.isPlugin() && ! cur.isMidiOut() && ! cur.isCvOut()
-                 && ! (view == View::Params && paramsForPlugin == proc.editorState.instrument)) setView (View::Synth);   // (unless its filter / envelopes asked for)
+                 && ! (view == View::Params && (cur.isBuiltin() || paramsForPlugin == proc.editorState.instrument))) setView (View::Synth);   // (unless its filter / envelopes asked for)
         else if (view == View::CvOut && ! cur.isCvOut()) setView (View::Params);
     }
     recordAutomation();
@@ -1532,14 +1573,166 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
 void PaulaEditor::setMixerModulation (bool on)
 {
-    // (M-5, spec s8) MIXER MODULATION: the mixer's bank on its own page - the strips with the bank's dock under them, only while it is open
-    // (the normal mixer keeps its whole layout and its faders' travel)
+    // (M-5, spec s8; PW.6) the mixer's MODULATION: the strips with one channel's bank in the dock under them, only while it is open - touch a
+    // strip and the dock is that channel's. CLOSE: the whole mixer, its faders' full travel
     mixerModOpen = on;
     if (on) { setView (View::Mixer); mixer.showStrips(); mixerModOpen = true; }
     resized();
     refreshAll();
-    setStatus (on ? juce::String ("MIXER MODULATION: THE MIXER'S LFO 1-5 / ENV 1-4 - RIGHT-CLICK A FADER, PAN OR SEND TO MAP IT, DRAG ITS M HANDLE OR ITS BAR'S FOOT FOR DEPTH; CLOSE TO LEAVE")
+    setStatus (on ? prv::ui::bankName (proc.song, prv::kChanBank0 + mixerChannel) + ": ITS OWN LFO 1-8 / DRAW 1-4 / ENV 1-8 - DRAG A TAB ONTO A CONTROL, OR RIGHT-CLICK THE CONTROL; TOUCH ANOTHER STRIP FOR ITS BANK"
                   : juce::String ("MIXER MODULATION CLOSED - THE MIXER AS IT WAS"));
+}
+
+void PaulaEditor::followChannel (int bank)
+{
+    if (! prv::ui::isChannelBank (bank)) return;
+    mixerChannel = bank - prv::kChanBank0;
+    if (mixerModOpen && bankDock.isVisible() && bankDock.bank() != bank) { bankDock.setBank (bank); bankDock.repaint(); }
+}
+
+void PaulaEditor::openMatrix (int bank)
+{
+    if (! modernUi || ! polarR2) { setView (View::Mixer); mixer.showMods(); mixer.refresh(); resized(); return; }   // (POLAR's; the other skins keep MODULATION)
+    setView (View::Matrix);
+    if (bank >= 0) matrix.showBank (bank);
+    setStatus ("PROJECT MODULATION: EVERY ROUTE IN THE SONG - CHANGE IT HERE, OR OPEN THE PAGE IT IS ON");
+}
+
+// a destination's OPEN: the page its control is on, its source picked in the dock there
+void PaulaEditor::openRoute (int bank, int source, int route)
+{
+    prv::ModRoute r;
+    if (bank == prv::ui::ModMatrix::kPool)
+    {
+        if (source < 0 || source >= prv::kMods || route < 0 || route >= prv::kModRoutes) return;
+        r = proc.song.mixer.mods.mod[source].route[route];
+        if (! r.valid()) { setView (View::Mixer); mixer.showMods (source); resized(); return; }
+    }
+    else
+    {
+        const auto* b = prv::ui::bankOf (proc.song, bank);
+        if (b == nullptr || source < 0 || source >= prv::kBankSources || route < 0 || route >= prv::kModRoutes) return;
+        r = b->src[source].route[route];
+        if (! r.valid()) return;
+    }
+    const int t = r.target, owner = prv::ui::bankFor (t);
+    auto& st = proc.editorState;
+    if (owner >= 0 && owner < prv::kMixInstruments)
+    {
+        st.instrument = owner;
+        const auto& in = proc.song.instruments[(size_t) owner];
+        if (t < prv::kTotalSlots) { fxReturn = st.view == View::Mixer ? View::Params : st.view; setView (View::Mixer); mixer.openInstrumentFx (owner, prv::insertOfSlot (t)); }
+        else if (t == prv::kAutoInstrumentBase + owner) setView (in.isBuiltin() ? View::Engine : View::Synth);
+        else if (prv::isInstEqTarget (t)) { fxReturn = st.view == View::Mixer ? View::Params : st.view; setView (View::Mixer); mixer.openInstrumentEq (owner); }
+        else setView (in.isPlugin() && ! in.isBuiltin() ? View::Synth : View::Params);   // (its VOLUME / OUT / PAN)
+        if (in.isPlugin() && ! in.isBuiltin() && st.view == View::Params) paramsForPlugin = owner;
+    }
+    else if (prv::ui::isMixerBank (owner))
+    {
+        if (t < prv::kTotalSlots) { setView (View::Mixer); mixer.openEffect (t); }
+        else if (prv::isEqTarget (t)) { setView (View::Mixer); mixer.openChannel (t - prv::kModEqBase); }
+        else
+        {
+            const int ch = owner - prv::kChanBank0;
+            followChannel (owner);
+            setMixerModulation (true);
+            if (ch >= prv::kChanBankGroup && ch < prv::kChanBankReturn) mixer.showGroupsView (true);
+            else if (ch < prv::kChanBankGroup && mixer.stripView() < 2) mixer.setStripView (ch / 8);
+        }
+    }
+    else if (bank != prv::ui::ModMatrix::kPool && prv::ui::openBankHook() && ! prv::ui::isMixerBank (bank)) prv::ui::openBankHook() (bank);
+    else { setView (View::Mixer); mixer.showMods (bank == prv::ui::ModMatrix::kPool ? source : -1); }
+    resized();
+    if (bankDock.isVisible() && bankDock.bank() == bank) bankDock.selectSource (source);
+    refreshAll();
+}
+
+juce::String PaulaEditor::navInstrumentText (int i) const
+{
+    return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + "  " + juce::String (proc.song.instruments[(size_t) i].name).toUpperCase();
+}
+
+void PaulaEditor::pickNavInstrument (int i)
+{
+    auto& st = proc.editorState;
+    st.instrument = juce::jlimit (0, prv::kMaxInstruments - 1, i);
+    const auto& in = proc.song.instruments[(size_t) st.instrument];
+    // the page stays; one that isn't this instrument's (a synth's EDIT for a sample) becomes its own
+    if (st.view == View::Mixer && mixer.insetInWindow()) mixer.followInstrument (st.instrument);
+    else if (st.view == View::Engine && ! in.isBuiltin()) setView (in.isPlugin() ? View::Synth : View::Params);
+    else if (st.view == View::Synth && (in.isBuiltin() || ! in.isPlugin())) setView (in.isBuiltin() ? View::Engine : View::Params);
+    refreshAll();
+}
+
+void PaulaEditor::goNav (int where)
+{
+    using N = prv::ui::PolarNav;
+    auto& st = proc.editorState;
+    const int i = st.instrument;
+    auto fromHere = [&] { return st.view == View::Mixer ? (fxReturn == View::Mixer ? View::Params : fxReturn) : st.view; };
+    // the insert last shown there if it still holds an effect, else the first that does, else the first
+    auto insertIn = [&] (int kind, prv::SlotOwner o, int index)
+    {
+        int k = navInsert[kind];
+        if (proc.song.mixer.slot (prv::slotNumber (o, index, k)).type == prv::FxType::None)
+        {
+            k = 0;
+            for (int n = 0; n < prv::kChannelInserts; ++n) if (proc.song.mixer.slot (prv::slotNumber (o, index, n)).type != prv::FxType::None) { k = n; break; }
+        }
+        setView (View::Mixer);
+        mixer.openEffect (prv::slotNumber (o, index, k));
+    };
+    switch (where)
+    {
+        case N::Params:   paramsForPlugin = i; setView (View::Params); break;
+        case N::Builtin:  setView (View::Engine); break;
+        case N::Hosted:   setView (View::Synth); break;
+        case N::InstrFx:  fxReturn = fromHere(); setView (View::Mixer); mixer.openInstrumentFx (i); break;
+        case N::Groups:   setView (View::Mixer); mixer.showStrips(); mixer.showGroupsView (true); break;
+        case N::TrackFx:  insertIn (0, prv::SlotOwner::Track, juce::jlimit (0, std::max (0, proc.song.numTracks - 1), st.track)); break;
+        case N::GroupFx:  insertIn (1, prv::SlotOwner::Group, navGroup); break;
+        case N::SendAFx:  insertIn (2, prv::SlotOwner::Return, 0); break;
+        case N::SendBFx:  insertIn (2, prv::SlotOwner::Return, 1); break;
+        case N::MasterFx: insertIn (3, prv::SlotOwner::Master, 0); break;
+        default: return;
+    }
+    resized();
+    refreshAll();
+}
+
+void PaulaEditor::refreshNav()
+{
+    if (! nav.isVisible()) return;
+    using N = prv::ui::PolarNav;
+    const auto& st = proc.editorState;
+    const auto& in = proc.song.instruments[(size_t) st.instrument];
+    int where = -1;
+    if (st.view == View::Params) where = N::Params;
+    else if (st.view == View::Engine) where = N::Builtin;
+    else if (st.view == View::Synth) where = N::Hosted;
+    else if (st.view == View::Mixer)
+    {
+        if (mixer.page() == prv::ui::MixerPage::Page::Effect)
+        {
+            const auto p = prv::slotPlace (mixer.effectSlot());
+            switch (p.owner)
+            {
+                case prv::SlotOwner::Instrument: where = N::InstrFx; break;
+                case prv::SlotOwner::Track:  where = N::TrackFx; navInsert[0] = p.k; break;
+                case prv::SlotOwner::Group:  where = N::GroupFx; navInsert[1] = p.k; navGroup = p.index; break;
+                case prv::SlotOwner::Return: where = p.index == 0 ? N::SendAFx : N::SendBFx; navInsert[2] = p.k; break;
+                case prv::SlotOwner::Master: where = N::MasterFx; navInsert[3] = p.k; break;
+                default: break;
+            }
+        }
+        else if (mixer.stripsShown() && mixer.groupsViewShown()) where = N::Groups;
+    }
+    std::array<juce::String, N::Count> why;
+    const juce::String out = in.isMidiOut() ? "THIS INSTRUMENT PLAYS MIDI OUT" : in.isCvOut() ? "THIS INSTRUMENT PLAYS CV OUT" : "";
+    why[N::Params] = out;
+    if (! in.isBuiltin()) why[N::Builtin] = out.isNotEmpty() ? out : in.isPlugin() ? "THIS INSTRUMENT IS AN AU / VST: AU/VST EDIT" : "THIS INSTRUMENT PLAYS SAMPLES, NOT A BUILT-IN SYNTH";
+    if (in.isBuiltin() || ! in.isPlugin()) why[N::Hosted] = out.isNotEmpty() ? out : in.isBuiltin() ? "THIS INSTRUMENT IS A BUILT-IN SYNTH: BUILT-IN EDIT" : "THIS INSTRUMENT PLAYS SAMPLES, NOT A PLUG-IN";
+    nav.show (where, why, navInstrumentText (st.instrument));
 }
 
 void PaulaEditor::setModDock (bool on)
@@ -1560,10 +1753,16 @@ int PaulaEditor::modulationDockBank() const
     if (! v4 && ! modDockWanted) return -1;   // (the earlier layout: opened by the user)
     const auto& st = proc.editorState;
     if (st.view == View::Mixer && ! mixer.insetInWindow())   // (MIXER MODULATION: the mixer's bank - V4: its own page, under the strips alone)
-        return ! v4 ? prv::ui::kMixerBank : (mixerModOpen && mixer.stripsShown() ? prv::ui::kMixerBank : -1);
+    {
+        // (PW.6) every channel has its own bank: under the strips while MODULATION is open, and always on an insert's page
+        if (mixer.page() == prv::ui::MixerPage::Page::Effect) return mixer.songModulatorSectionOpen() ? -1 : prv::ui::bankFor (mixer.effectSlot());
+        return (mixerModOpen || ! v4) && mixer.stripsShown() ? prv::kChanBank0 + mixerChannel : -1;
+    }
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
-    if (st.view == View::Engine && prv::isBuiltinKey (proc.song.instruments[(size_t) i].pluginKey)) return i;
+    const auto& in = proc.song.instruments[(size_t) i];
+    if (st.view == View::Engine && prv::isBuiltinKey (in.pluginKey)) return i;
+    if (v4 && ! in.isMidiOut() && ! in.isCvOut() && (st.view == View::Params || (st.view == View::Synth && in.isPlugin() && ! in.isBuiltin()))) return i;   // (PW.6: the same bank on every page of the instrument)
     // (the instrument's FX page and its inserts' pages; the EQ-only page keeps the panels beside it - the approved plan names EDIT and FX;
     //  its bands are still mapped from their right-click)
     // (and the TB6 section opened from SONG MODULATORS takes the dock's place while it is open: one modulation editor on the page)
@@ -1577,6 +1776,7 @@ void PaulaEditor::resized()
     if (rangePanel.isVisible()) rangePanel.setBounds (getLocalBounds());
     autoInstBtn.setVisible (false);   // (POLAR's command row shows it again; every other skin leaves it hidden)
     homeBtn.setVisible (false);       // (item 53: POLAR's transport row shows it again)
+    modBtn.setVisible (false); nav.setVisible (false);   // (PW.6: POLAR's)
     mr.clock = {};                    // (item 56: POLAR's title bar sets it again)
     // (UI-4, MUTATOR / POLAR) a built-in synth's page is laid out beside the side panels; if even its smallest knobs don't fit
     // there (MORPH's and GRAIN's pages at 1440 x 940), it takes the window's width instead, as the mixer does - every control
@@ -1739,10 +1939,13 @@ void PaulaEditor::resized()
     const bool mixerInset = st.view == View::Mixer && mixer.insetInWindow();
     // (MOD-V4 B) MIXER MODULATION: the mixer bank's dock under the mixer (the mixer's whole view; an instrument's page has its own bank)
     const int dockBank = modulationDockBank();
-    if (dockBank == prv::ui::kMixerBank)
+    const bool mixerDock = prv::ui::isMixerBank (dockBank);
+    auto dockH = [&] { return std::min (bankDock.preferredHeight(), (int) (main.getHeight() * 0.46f)); };
+    bankDock.closable = mixerDock && mixer.stripsShown();
+    if (mixerDock)
     {
         bankDock.setBank (dockBank);
-        bankDock.setBounds (main.removeFromBottom (std::min (bankDock.preferredHeight(), main.getHeight() / 3)));
+        bankDock.setBounds (main.removeFromBottom (dockH()));
         main.removeFromBottom (gap);
     }
     if (st.view == View::Mixer && ! mixerInset) mixer.setBounds (main);
@@ -1753,8 +1956,9 @@ void PaulaEditor::resized()
     breakPage.setBounds (main);
     tablePage.setBounds (main);
     livePage.setBounds (main);
+    matrix.setBounds (main);
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
-    const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
+    const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Matrix || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
@@ -1831,7 +2035,7 @@ void PaulaEditor::resized()
     automation.setVisible (autoShown);
     // (UI-4) under MUTATOR / POLAR a built-in synth's page takes the spectrum strip's room too: 13 synth panels need the height
     // (PG-021) an instrument's EQ / FX page beside the panels has its own analyser (the EQ's SPECTRUM, the insert's INSTRUMENT ONLY)
-    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine) && ! mixerInset);
+    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine) && ! mixerInset && dockBank < 0);
     if (autoShown)
     {
         const int h = juce::jlimit ((int) (px * 60), std::max ((int) (px * 60), main.getHeight() - (int) (px * 80)), st.autoHeight > 0 ? st.autoHeight : (int) (main.getHeight() * 0.42f));
@@ -1878,10 +2082,10 @@ void PaulaEditor::resized()
     // (MOD-V4 B) the modulation dock: the instrument's LFO 1-5 / ENV 1-4 along the bottom of its focused EDIT / EQ / FX page
     bankDock.setVisible (dockBank >= 0);
     mixer.setDockBelow (dockBank >= 0 && st.view == View::Mixer);
-    if (dockBank >= 0 && dockBank != prv::ui::kMixerBank)
+    if (dockBank >= 0 && ! mixerDock)
     {
         bankDock.setBank (dockBank);
-        bankDock.setBounds (main.removeFromBottom (std::min (bankDock.preferredHeight(), main.getHeight() / 3)));
+        bankDock.setBounds (main.removeFromBottom (dockH()));
         main.removeFromBottom (gap);
     }
     sampleEditor.setBounds (main);
@@ -2848,6 +3052,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         case View::Table:      return tablePage.keyPressed (k);
         case View::Live:       return livePage.keyPressed (k);
         case View::Visuals:    return visualsPage.keyPressed (k);
+        case View::Matrix:     return matrix.keyPressed (k);
         default:               return pattern.keyPressed (k);
     }
 }

@@ -282,6 +282,16 @@ public:
     // MODULATION: the range it's moved in and where it is now (-1 = not modulated; (Mac feedback MF-004, POLAR) modNow below 0 with a
     // range: modulated, but no live value to show - the effect isn't playing)
     float modLo = -1, modHi = -1, modNow = -1;
+    // (PW.6, the approved ring) thick, in its source's colour; what moves it and how far, written under the dial ("LFO 1 +42%"); auto: an
+    // automation lane plays it (A). modBack: the ring falls below the set value from a negative depth (drawn hollow at its far end)
+    juce::Colour modColour { 0x00000000 };
+    juce::String modTag;
+    bool automated = false, modNegative = false;
+    void setModSource (juce::Colour c, const juce::String& tag, bool isAuto, bool negative)
+    {
+        if (c != modColour || tag != modTag || isAuto != automated || negative != modNegative) { modColour = c; modTag = tag; automated = isAuto; modNegative = negative; repaint(); }
+    }
+    void paintModTag (juce::Graphics&, juce::Rectangle<float> under);
     void setMod (float lo, float hi, float now)
     {
         if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || std::abs (now - modNow) > 0.002f) { modLo = lo; modHi = hi; modNow = now; repaint(); }

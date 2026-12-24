@@ -164,8 +164,12 @@ std::vector<FxType> fxTypesIn (FxCategory);              // the built-in effects
 
 // An insert slot: the effect and its parameters (all 0..1; each effect maps them).
 // A plug-in slot (VST3 / AU) keeps which plug-in it is and the plug-in's own saved state.
+// (PW.6) a hosted plug-in's five dials: the parameter each one turns, by its ID (index: where it was last found)
+constexpr int kHostDials = 5;
+struct HostDial { std::string id; int index = -1; bool operator== (const HostDial& o) const { return id == o.id && index == o.index; } bool used() const { return index >= 0 || ! id.empty(); } };
 struct FxSlot
 {
+    std::vector<HostDial> dials;   // (empty: none learned; else kHostDials; saved in the optional chunk HDIA - never part of the sound)
     FxType type = FxType::None;
     bool   bypass = false;
     float  p[kFxParams] {};

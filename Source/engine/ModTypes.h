@@ -70,14 +70,15 @@ struct ModExt
     bool  smooth = false;                         // DRAWN: a smooth line through its points (else straight, or as each point's curve bends it)
     bool  fullDivs = false;                       // LFO, synced: RATE picks from the full list (1/32 T .. 8 BARS), not the twelve of up to PW.5
     float envDelay = 0.0f, envHold = 0.0f;        // ENV: DELAY before its attack, HOLD at its top (as ATTACK: 0 none, else 1 ms .. 10 s)
-    bool usesPw6() const { return trig != ModTrig::AsBefore || smooth || fullDivs || envDelay != 0.0f || envHold != 0.0f || numPts > kModPointsPool; }
+    float envCurve[3] {};                         // ENV: ATTACK, DECAY, RELEASE bent (-1 .. 1; 0 as before: a straight attack, exponential falls)
+    bool usesPw6() const { return envCurve[0] != 0.0f || envCurve[1] != 0.0f || envCurve[2] != 0.0f || trig != ModTrig::AsBefore || smooth || fullDivs || envDelay != 0.0f || envHold != 0.0f || numPts > kModPointsPool; }
 
     bool operator== (const ModExt& o) const
     {
         if (offset != o.offset || delay != o.delay || fade != o.fade || unipolar != o.unipolar || oneShot != o.oneShot
             || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt
             || bypass != o.bypass || notesInstr != o.notesInstr || trig != o.trig || smooth != o.smooth || fullDivs != o.fullDivs
-            || envDelay != o.envDelay || envHold != o.envHold) return false;
+            || envDelay != o.envDelay || envHold != o.envHold || envCurve[0] != o.envCurve[0] || envCurve[1] != o.envCurve[1] || envCurve[2] != o.envCurve[2]) return false;
         for (int i = 0; i < kModStepsMax - kModSteps; ++i) if (steps2[i] != o.steps2[i]) return false;
         for (int i = 0; i < kModPoints; ++i) if (! (pts[i] == o.pts[i])) return false;
         return true;
@@ -125,8 +126,9 @@ struct ModRoute
     // is kept, and is reported (not saved: worked out again whenever the plug-in loads). Bank routes only (IBNK / MBNK, layout 2)
     std::string paramId;
     bool missing = false;
+    bool off = false;             // (PW.6) switched off: kept, listed, moving nothing (banks only: layout 3)
     bool valid() const { return target >= 0 && param >= 0; }
-    bool operator== (const ModRoute& o) const { return target == o.target && param == o.param && amount == o.amount && base == o.base && name == o.name && paramId == o.paramId; }
+    bool operator== (const ModRoute& o) const { return target == o.target && param == o.param && amount == o.amount && base == o.base && name == o.name && paramId == o.paramId && off == o.off; }
 };
 
 struct Modulator

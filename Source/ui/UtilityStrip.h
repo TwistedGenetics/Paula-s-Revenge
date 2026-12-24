@@ -45,6 +45,12 @@ public:
                                             [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); });
                 showMenu (c == 0 ? "VOL" : "OUT", std::move (items));
             };
+            setModTarget (s, [this, c] (juce::Point<float>) -> ModTargetRef   // (PW.6: a dock tab dropped on it)
+            {
+                const int i = proc.editorState.instrument;
+                if (i < 0 || i >= kMixInstruments) return {};
+                return { kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"), {} };
+            });
             s.onRingDrag = [this, c] (float total, bool first) -> juce::String
             {
                 const int i = proc.editorState.instrument;
@@ -58,6 +64,25 @@ public:
 
     std::function<void()> onChanged;
     std::function<void (const juce::String&)> onStatus;
+
+    // (PW.6) VOL's and OUT's rings: what moves them multiplies the level, so the reach is drawn from the value set
+    void tickMods()
+    {
+        const int i = proc.editorState.instrument;
+        for (int c = 0; c < 2; ++c)
+        {
+            auto& s = c == 0 ? vol : out;
+            const auto br = i >= 0 && i < kMixInstruments ? bankReach (proc, kModInstStripBase + i, c) : BankReach {};
+            auto at = [&] (float v)
+            {
+                const float m = std::max (0.0f, 1.0f + v);
+                return juce::jlimit (0.0f, 1.0f, c == 0 ? s.value * m : dbToSlider (sliderToDb (s.value) + juce::Decibels::gainToDecibels (m, -100.0f)));
+            };
+            if (br.any) s.setMod (at (br.lo), at (br.hi), proc.player.isPlaying() || BankPreview::get().live (proc, i) ? at (br.now) : -2.0f);
+            else s.setMod (-1, -1, -1);
+            if (i >= 0 && i < kMixInstruments) dressModKnob (proc, s, kModInstStripBase + i, c);
+        }
+    }
 
     // (tests use these too)
     void setWidth (float w)
