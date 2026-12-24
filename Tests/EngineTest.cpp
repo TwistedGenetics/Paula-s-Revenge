@@ -16637,18 +16637,42 @@ static void testGainGlides()
             CHECK (pk > 1e-2f && d < 1e-5f);
             std::printf ("  %s: 64- against 480-sample blocks differ by %.1e of the peak (float rounding only)%s\n", c.name, d, pk > 1e-2f && d < 1e-5f ? "" : " FAILED");
         }
-        const Case infCases[] = {
-            { "track fader to -INF", fader (-6.0f), fader (-80.0f), dA, 0.0f, 0.0f },
-            { "master fader to -INF", master (-6.0f), master (-80.0f), dA, 0.0f, 0.0f },
-            { "instrument OUT to -INF", out (0.0f), out (Instrument::kOutMinDb), 1.0f, 0.0f, 0.0f },
+        // (PW.5 native run 51568794160, NEW-069 - PROPOSED, for the owner's approval) OUT on a sample voice is a level inside its band-limited
+        // steps: the glide's small steps leave the steps' held level a float rounding from zero - the VOL 0 residue below. With Apple's
+        // compiler (FMA contraction; reproduced on Linux with clang -mfma -ffp-contract=on) it is 1.6e-08 (-156 dBFS); GCC happened to leave
+        // exactly 0. Bounded like VOL 0 (-140 dBFS) and printed. Exact zero is still required where it is exact by construction: the faders,
+        // and OUT applied on an instrument's own bus
+        constexpr float kStepsResidue = 1e-7f;   // (-140 dBFS: the band-limited steps' rounding, as VOL 0's bound below)
+        struct InfCase { const char* name; std::function<void (Song&, Player&)> a, b; bool exact; };
+        const InfCase infCases[] = {
+            { "track fader to -INF", fader (-6.0f), fader (-80.0f), true },
+            { "master fader to -INF", master (-6.0f), master (-80.0f), true },
+            { "instrument OUT to -INF (its bus)", outBus (0.0f), outBus (Instrument::kOutMinDb), true },
+            { "instrument OUT to -INF (voices: band-limited steps)", out (0.0f), out (Instrument::kOutMinDb), false },
         };
         for (const auto& c : infCases)
         {
             const auto got = render (c.a, [&] (Song& s, Player& p) { c.b (s, p); });
             const float left = diffFrom (got, std::vector<float> (got.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
             const float before = diffFrom (got, std::vector<float> (got.size(), 0.0f), 0, kAt * kB);
-            CHECK (before > 1e-2f && left == 0.0f);
-            std::printf ("  %s: silent once settled (largest sample %.1e)%s\n", c.name, left, before > 1e-2f && left == 0.0f ? "" : " FAILED");
+            const bool ok = before > 1e-2f && (c.exact ? left == 0.0f : left <= kStepsResidue);
+            CHECK (ok);
+            std::printf ("  %s: silent once settled (largest sample %.1e = %.0f dBFS; %s)%s\n", c.name, left, left > 0.0f ? 20.0 * std::log10 ((double) left) : -999.0,
+                         c.exact ? "exactly 0 required" : "the steps' residue, bounded at -140 dBFS", ok ? "" : " FAILED");
+        }
+        // planted controls (owner / ChatGPT, NEW-069 review): the bound still rejects a real residual - OUT at -59 dB (one step above -INF) on the
+        // same voices, and the settled -INF render with a -134 dBFS offset planted in it; the -INF render itself stays inside the bound
+        {
+            const auto real = render (out (0.0f), [&] (Song& s, Player& p) { out (-59.0f) (s, p); });
+            const float realLeft = diffFrom (real, std::vector<float> (real.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            auto planted = render (out (0.0f), [&] (Song& s, Player& p) { out (Instrument::kOutMinDb) (s, p); });
+            const float clean = diffFrom (planted, std::vector<float> (planted.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            for (size_t i = (size_t) (kAt * kB + glide + 64); i < planted.size(); ++i) planted[i] += 2e-7f;
+            const float plantedLeft = diffFrom (planted, std::vector<float> (planted.size(), 0.0f), kAt * kB + glide + 64, kBlocks * kB);
+            const bool rejects = realLeft > kStepsResidue && plantedLeft > kStepsResidue && clean <= kStepsResidue;
+            CHECK (rejects);
+            std::printf ("  planted controls: OUT -59 dB leaves %.1e (rejected %s); the -INF render %.1e (accepted) with a -134 dBFS offset planted %.1e (rejected %s)%s\n",
+                         realLeft, realLeft > kStepsResidue ? "yes" : "NO", clean, plantedLeft, plantedLeft > kStepsResidue ? "yes" : "NO", rejects ? "" : " FAILED");
         }
         // VOL 0 (the tracker's level, inside the voices' band-limited steps): the glide's many small steps leave the steps' running level
         // a float rounding away from zero (measured -153 dBFS, a constant while the note lasts); the old instant step (the glide snapped)

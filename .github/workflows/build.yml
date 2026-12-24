@@ -41,6 +41,7 @@ jobs:
         run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 
       - name: Build
+        id: build
         run: |
           set -o pipefail
           cmake --build build --config Release -j 4 2>&1 | tee build.log
@@ -170,10 +171,14 @@ jobs:
       # it stopped early) fail this step, the job and the run (option B, owner, 11 Dec 2026), with an error on the run; the
       # packages are already uploaded and the results are kept
       - name: Native GUI checks
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 60
         shell: bash
         run: |
           set -o pipefail
+          # (PW.5 review, owner 24 Dec 2026) run after a failed gate too, once the app has built, for diagnosis only: the gates are unchanged,
+          # the job still fails, and nothing is signed, packaged or offered as a candidate
+          if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (macOS): diagnostic only::an earlier gate failed - these results diagnose the run; it is not a validated candidate"; echo "**Native GUI checks (macOS): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
           mkdir -p native-gui
           cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not configure"; exit 1; }
           cmake --build guibuild --config Release -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -E "error:" native-gui/guibuild.log | head -40; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not build"; exit 1; }
@@ -309,6 +314,7 @@ jobs:
           grep -E "^-- ASIO" configure.log | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - name: Build
+        id: build
         run: |
           set -o pipefail
           cmake --build build -j 4 2>&1 | tee build.log
@@ -393,9 +399,13 @@ jobs:
       # on the run and keeps the results; the job and the run turn red (option B, owner, 11 Dec 2026). The run guard reads ui2_test.pdb
       # in the build folder to name a crash's function and line in the log
       - name: Native GUI checks
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 60
         run: |
           set -o pipefail
+          # (PW.5 review, owner 24 Dec 2026) run after a failed gate too, once the app has built, for diagnosis only: the gates are unchanged,
+          # the job still fails, and nothing is signed, packaged or offered as a candidate
+          if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (Windows): diagnostic only::an earlier gate failed - these results diagnose the run; it is not a validated candidate"; echo "**Native GUI checks (Windows): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
           JUCE="$(cygpath -m "$PWD/build/_deps/juce-src")"
           mkdir -p native-gui
           cmake -B guibuild -S tools/gui_audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DJUCE_DIR="$JUCE" ${PRV_ASIO_SDK:+-DPRV_ASIO_SDK="$PRV_ASIO_SDK"} > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (Windows) NOT RUN::the test tools did not configure"; exit 1; }
