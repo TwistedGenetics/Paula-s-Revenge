@@ -13,7 +13,7 @@ NEW-066, and every PW feature approved before it. It is not merged into a releas
 | Source | `pw/mod-v4` at `fb2bc12` (pinned; code `055cbe6`) |
 | Build branch / commit | `integration/pw5-mac` at `14e706f` (the label commit alone on top of the source; `[mac only]`) |
 | Run | [51568794160](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51568794160) (started 24 Dec 2026 10:47 UTC; macOS only - the Windows job skipped by `[mac only]`) |
-| Artifacts | @ARTIFACTS@ |
+| Artifacts | **None.** The run failed its engine gate (s7), so the app was not signed, packaged or put in a disk image. PW.4 and PW.3 remain the builds you can test. |
 
 ## 2. M-5: the V4 interface is POLAR's default (done before the build, as the authorisation asked)
 
@@ -116,7 +116,29 @@ Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). T
 
 ## 7. Native results
 
-@NATIVE@
+**Run 51568794160 FAILED at its engine gate. No DMG was made.** Evidence: evidence/pw5_build_2026-12-24/native_run51568794160/.
+
+| Step | Result |
+|---|---|
+| Build (macOS universal) | passed |
+| Engine tests (`ctest -L engine`) | **19 / 20 suites passed; engine.all FAILED on one check** - EngineTest.cpp:16650, C03's "instrument OUT to -INF: silent once settled (largest sample 1.6e-08)". heritage.baseline, beta.journeys, files.robustness, app.* and the rest passed |
+| Lock profile (`ctest -L profile`) | **14 / 14 passed**, profile.modbank included; full output kept (lock_profile_full.txt) |
+| Sign / check the app starts / package / disk image | **NOT RUN** (skipped after the failure) |
+| Native GUI checks (ui2_test, TB7 and TB7F) | **NOT RUN** (skipped), so there is no `N / N PASSED` summary. The floating presentation, LEARN and automation on the Mac are not natively validated yet |
+| Windows | skipped by `[mac only]` (not part of this build) |
+
+**The failure, investigated (NEW-069):**
+- **The figure is reproduced exactly on Linux** with clang `-mfma -ffp-contract=on` (FMA contraction, Apple clang's default): 1.6e-08. GCC leaves 0, which is why Linux passed.
+- **Cause.** On a sample voice, OUT is a level inside the Amiga band-limited steps. Their held level is the running sum of every
+  change, so the glide's small steps leave a float rounding there. This is the C03 residue the PW.5 report already states for VOL 0
+  (-153 dBFS, bounded at -140 dBFS).
+- **What is exact.** The faders, and OUT on an instrument's own bus, are exactly 0 with FMA too.
+- **Impact:** -156 dBFS while the note lasts, inaudible. Not a fault in OUT, and nothing was mis-built.
+- **Options for the owner:**
+  - **A.** Bound the voices' case like VOL 0 (-140 dBFS, printed) and add an exact-zero check for OUT on a bus. This is a threshold
+    change, so it is not applied. It is verified on both Linux builds: NEW069_PROPOSED_TEST_CORRECTION.diff.
+  - **B.** Snap the held level in the band-limited steps. That changes the heritage path, so it needs ChatGPT's DSP review and your approval.
+- **A corrected rebuild** is one more Mac run (~55-60 min) and needs your authorisation. The failed run is not repeated without it.
 
 ## 8. C01 / C02 and NEW-065
 

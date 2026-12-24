@@ -1,0 +1,963 @@
+﻿2026-12-24T11:20:23.2184310Z ##[group]Run ctest --test-dir build -L profile -C Release -V 2>&1 | tee build/lock-profile.txt || true
+2026-12-24T11:20:23.2185320Z [36;1mctest --test-dir build -L profile -C Release -V 2>&1 | tee build/lock-profile.txt || true[0m
+2026-12-24T11:20:23.2495470Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-24T11:20:23.2495560Z ##[endgroup]
+2026-12-24T11:20:23.3964430Z UpdateCTestConfiguration  from :/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/DartConfiguration.tcl
+2026-12-24T11:20:23.3972000Z Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:20:23.3972200Z Constructing a list of tests
+2026-12-24T11:20:23.3987450Z Done constructing a list of tests
+2026-12-24T11:20:23.3987630Z Updating test list for fixtures
+2026-12-24T11:20:23.3993350Z Added 0 tests to meet fixture requirements
+2026-12-24T11:20:23.3993680Z Checking test dependency graph...
+2026-12-24T11:20:23.3993780Z Checking test dependency graph end
+2026-12-24T11:20:23.3993830Z test 18
+2026-12-24T11:20:23.3993980Z       Start 18: profile.new030holds
+2026-12-24T11:20:23.3994090Z 
+2026-12-24T11:20:23.3994440Z 18: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_processor_test "new030-holds"
+2026-12-24T11:20:23.3994720Z 18: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:20:23.3994840Z 18: Test timeout computed to be: 600
+2026-12-24T11:20:28.0643080Z 18: NEW-030 lock holds: a plain build (no sanitizer), 30 repetitions per case
+2026-12-24T11:20:28.0643890Z 18:   old instrument | placement  | hold median | hold p90 | hold max | freed after the lock (median) | longest audio block
+2026-12-24T11:20:28.0644490Z 18:     1 s stereo   | assignment |   0.0026 ms | 0.0043 ms | 0.0083 ms |   0.0006 ms                   |   0.360 ms
+2026-12-24T11:20:28.0645020Z 18:     1 s stereo   | swap       |   0.0014 ms | 0.0020 ms | 0.0025 ms |   0.0013 ms                   |   0.235 ms
+2026-12-24T11:20:28.0645520Z 18:    10 s stereo   | assignment |   0.0022 ms | 0.0029 ms | 0.0047 ms |   0.0004 ms                   |   1.958 ms
+2026-12-24T11:20:28.0646050Z 18:    10 s stereo   | swap       |   0.0014 ms | 0.0020 ms | 0.0022 ms |   0.0015 ms                   |   0.124 ms
+2026-12-24T11:20:28.0646540Z 18:    60 s stereo   | assignment |   0.1272 ms | 0.1636 ms | 0.2142 ms |   0.0004 ms                   |   0.292 ms
+2026-12-24T11:20:28.0647050Z 18:    60 s stereo   | swap       |   0.0017 ms | 0.0031 ms | 0.0055 ms |   0.1608 ms                   |   0.178 ms
+2026-12-24T11:20:28.0647700Z 18:   (a block lasts 5.333 ms at 256 samples, 48 kHz; the longest audio block includes any wait for the lock)
+2026-12-24T11:20:28.0653740Z  1/14 Test #18: profile.new030holds ..............   Passed    4.67 sec
+2026-12-24T11:20:28.0658700Z test 20
+2026-12-24T11:20:28.0659050Z       Start 20: study.new029
+2026-12-24T11:20:28.0659240Z 
+2026-12-24T11:20:28.0659550Z 20: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_processor_test "new029-limiter"
+2026-12-24T11:20:28.0660120Z 20: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:20:28.0660460Z 20: Test timeout computed to be: 300
+2026-12-24T11:20:28.5386370Z 20:   limiter gain while A plays: 0.259 (-11.7 dB)
+2026-12-24T11:20:28.5386940Z 20:   limiter gain at the load:   retained 0.259 (-11.7 dB), reset study 1.000000, cold 0.999785
+2026-12-24T11:20:28.5387460Z 20:   B's first 150 ms: -20.31 dB RMS, 150-500 ms: -15.77 dB RMS (retained)
+2026-12-24T11:20:28.5387880Z 20:   B's first 150 ms: -14.80 dB RMS, 150-500 ms: -14.79 dB RMS (reset)
+2026-12-24T11:20:28.5388290Z 20:   B's first 150 ms: -14.81 dB RMS, 150-500 ms: -14.79 dB RMS (cold)
+2026-12-24T11:20:28.5388700Z 20:   ok   song A drives the limiter (gain 0.259)
+2026-12-24T11:20:28.5389090Z 20:   retained against cold: first 150 ms -5.50 dB, largest sample difference 0.1908
+2026-12-24T11:20:28.5390370Z 20:   ok   NEW-029 reproduced: with the gain reduction kept, B's start differs from the same load made long after A stopped
+2026-12-24T11:20:28.5394020Z 20:   reset against cold: largest sample difference 0.000055 (-85.2 dB) at 1.8 ms after PLAY; after 50 ms 0.000055; first 150 ms +0.002 dB
+2026-12-24T11:20:28.5396030Z 20:   ok   reset study: B starts as from a cold load (within -60 dB sample for sample, level within 0.05 dB): it inherits A's gain reduction no longer
+2026-12-24T11:20:28.5397830Z 20:   ok   between the load and PLAY both are exactly silent (peaks 0, 0): a reset at the load cannot make a step
+2026-12-24T11:20:28.5399000Z 20:   largest sample-to-sample step in B's first 5 ms: retained 0.0012, reset 0.0047, cold 0.0047
+2026-12-24T11:20:28.5399550Z 20:   ok   STOP / PLAY of the same song keeps the gain reduction with the study on or off (0.259, 0.259)
+2026-12-24T11:20:28.5400110Z 20:   ok   a whole-song undo step (exchangeSong) keeps the limiter as it was, study on (0.259)
+2026-12-24T11:20:28.5403030Z 20:   ok   five loads 5 ms apart, study on: finite, peak 0.900 (within full scale), the same twice
+2026-12-24T11:20:28.5404170Z 20:   further validation (checkpoint 10):
+2026-12-24T11:20:28.5405410Z 20:   reset study against a fresh processor (an offline render's start): largest sample difference 0; retained 0.1909
+2026-12-24T11:20:28.5407160Z 20:   ok   reset study: B's live start after a load matches a processor that never played A (within -60 dB sample for sample)
+2026-12-24T11:20:28.5408840Z 20:   reset study, blocks of 512 against 48: largest sample difference 0
+2026-12-24T11:20:28.5420380Z 20:   ok   reset study: the same at blocks of 512 as at 48, and silent between load and PLAY
+2026-12-24T11:20:28.5422540Z 20:   with the take-over study on: tails sounding after the load 0 (retained) / 0 (reset); limiter at the load 0.259 / 1.000000; against a fresh processor with the same study: reset 0, retained 0.1909
+2026-12-24T11:20:28.5424610Z 20:   ok   a load cuts A's tails, retained or reset, and is silent until PLAY (SR-01)
+2026-12-24T11:20:28.5426240Z 20:   ok   reset study with the take-over study on: B starts as on a processor that never played A, sample for sample (nothing of A carries over)
+2026-12-24T11:20:28.5427830Z 20:   ok   whole-song undo then redo keep the limiter as it was, study on (0.259)
+2026-12-24T11:20:28.5429250Z 20:   B at +12 dB master: limiter gain after 500 ms reset 0.878, cold 0.878; largest sample difference 0.000192523
+2026-12-24T11:20:28.5431600Z 20:   ok   with B's master at +12 dB, B limits itself exactly as from a cold load (the reset leaves the master settings alone)
+2026-12-24T11:20:28.5433440Z 20: new029-limiter: all pass
+2026-12-24T11:20:28.5433880Z  2/14 Test #20: study.new029 .....................   Passed    0.47 sec
+2026-12-24T11:20:28.5434180Z test 21
+2026-12-24T11:20:28.5434370Z       Start 21: profile.lockholds
+2026-12-24T11:20:28.5434530Z 
+2026-12-24T11:20:28.5434830Z 21: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_processor_test "lockprofile" "3"
+2026-12-24T11:20:28.5435440Z 21: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:20:28.5435880Z 21: Test timeout computed to be: 900
+2026-12-24T11:20:36.0815500Z 21:   measured: CONTROL (Beta 1, not the app): song copied inside the lock
+2026-12-24T11:20:36.0816260Z 21:   measured:   RENDER WAV / BOUNCE / RESAMPLE as the app does it: song copied outside, options inside
+2026-12-24T11:20:36.0816820Z 21:   measured: instrument replaced in place (in = Instrument {}): the old sample freed inside
+2026-12-24T11:20:36.0817830Z 21:   measured:   proposed: the fresh instrument built outside, swapped in, the old one freed after
+2026-12-24T11:20:36.0818310Z 21:   measured: Akai receive: in.data = received (copy, old freed) inside
+2026-12-24T11:20:36.0818720Z 21:   measured:   proposed: copied outside, swapped in, the old freed after
+2026-12-24T11:20:36.0819290Z 21:   measured: STRETCH off: stretch::restore (the stretched data freed by the move) inside
+2026-12-24T11:20:36.0819770Z 21:   measured: STRETCH kept as the sample: stretch::bake (the source freed) inside
+2026-12-24T11:20:36.0820520Z 21:   measured:   proposed: the parts to free swapped out inside, freed after
+2026-12-24T11:20:36.0820980Z 21:   measured: replaceSong (open a song): its locked section (swap, mixer reset, effects in)
+2026-12-24T11:20:36.0821440Z 21:   measured: undo of an instrument step (the 30 s sample swapped back)
+2026-12-24T11:20:36.0821810Z 21:   measured: undo of a mixer step (the whole mixer swapped)
+2026-12-24T11:20:36.0822280Z 21:   measured: updateMixerEffects after every track insert changed type
+2026-12-24T11:20:36.0822680Z 21:   measured: a pattern cell typed (the baseline: what most edits are)
+2026-12-24T11:20:36.0823000Z 21: 
+2026-12-24T11:20:36.0823510Z 21: 3 rounds each; ms. 'hold' = inside the lock (* = the whole call, the hold not separable here); 'audio wait' = the longest
+2026-12-24T11:20:36.0824230Z 21: wait of the audio thread for the lock in that round (DIAGNOSTICS, measured in processBlock)
+2026-12-24T11:20:36.0824890Z 21: 
+2026-12-24T11:20:36.0825340Z 21: section                                                                                       hold p50  hold max    wait p50    wait max  where
+2026-12-24T11:20:36.0825920Z 21: CONTROL (Beta 1, not the app): song copied inside the lock                                     58.273    59.375       56.616      56.727  
+2026-12-24T11:20:36.0826680Z 21:   RENDER WAV / BOUNCE / RESAMPLE as the app does it: song copied outside, options inside        0.001     0.001        0.000       0.000  PluginEditor.cpp (rank 1)
+2026-12-24T11:20:36.0827640Z 21: instrument replaced in place (in = Instrument {}): the old sample freed inside                  0.013     0.424        0.000       0.000  SynthPage.cpp:208, PluginEditor.cpp:1601, MidiOutPage.cpp:165
+2026-12-24T11:20:36.0828570Z 21:   proposed: the fresh instrument built outside, swapped in, the old one freed after             0.007     0.010        0.000       0.000  
+2026-12-24T11:20:36.0829390Z 21: Akai receive: in.data = received (copy, old freed) inside                                       0.459     0.480        0.000       0.000  AkaiPanel.cpp:235
+2026-12-24T11:20:36.0830120Z 21:   proposed: copied outside, swapped in, the old freed after                                     0.000     0.000        0.000       0.000  
+2026-12-24T11:20:36.0830930Z 21: STRETCH off: stretch::restore (the stretched data freed by the move) inside                     0.009     0.254        0.000       0.000  PluginProcessor.cpp:231 (refreshStretches)
+2026-12-24T11:20:36.0831860Z 21: STRETCH kept as the sample: stretch::bake (the source freed) inside                             1.877     2.580        0.000       2.289  PluginProcessor.cpp:238 (refreshStretches)
+2026-12-24T11:20:36.0832570Z 21:   proposed: the parts to free swapped out inside, freed after                                   0.001     0.001        0.000       0.000  
+2026-12-24T11:20:36.0833370Z 21: replaceSong (open a song): its locked section (swap, mixer reset, effects in)                   4.860*    5.503*       0.000       0.000  PluginProcessor.cpp:277
+2026-12-24T11:20:36.0834080Z 21: undo of an instrument step (the 30 s sample swapped back)                                       1.054*    1.815*       0.000       0.000  History.cpp:168
+2026-12-24T11:20:36.0834720Z 21: undo of a mixer step (the whole mixer swapped)                                                  0.338*    0.778*       0.000       0.000  History.cpp:179
+2026-12-24T11:20:36.0835410Z 21: updateMixerEffects after every track insert changed type                                        0.210*    1.207*       0.000       0.000  PluginProcessor.cpp:213
+2026-12-24T11:20:36.0836120Z 21: a pattern cell typed (the baseline: what most edits are)                                        0.001     0.001        0.000       0.000  PatternEditor.cpp (cell entry)
+2026-12-24T11:20:36.0836550Z 21: 
+2026-12-24T11:20:36.0836810Z 21: DIAGNOSTICS' long holders over the whole run (withLock > 0.5 ms, file:line, longest):
+2026-12-24T11:20:36.0837160Z 21:   ProcessorTest.cpp:463  5x  59.38 ms
+2026-12-24T11:20:36.0837380Z 21:   ProcessorTest.cpp:477  4x  1.20 ms
+2026-12-24T11:20:36.0837840Z 21:   ProcessorTest.cpp:497  2x  0.73 ms
+2026-12-24T11:20:36.0878210Z  3/14 Test #21: profile.lockholds ................   Passed    7.55 sec
+2026-12-24T11:20:36.0880040Z test 22
+2026-12-24T11:20:36.0881370Z       Start 22: profile.aud018
+2026-12-24T11:20:36.0881560Z 
+2026-12-24T11:20:36.0881920Z 22: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_processor_test "aud018-study" "100" "0"
+2026-12-24T11:20:36.0882590Z 22: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:20:36.0882920Z 22: Test timeout computed to be: 900
+2026-12-24T11:22:17.4404470Z 22: aud018-study: 100 rounds, 0 busy threads, 3 CPUs
+2026-12-24T11:22:17.4405670Z 22:   replaceSong: mean 2.868 ms; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000); wait longer than the whole replaceSong in 0
+2026-12-24T11:22:17.4407290Z 22:   control, nothing holding the lock: recorded wait > 1.0 ms in 0 rounds, >= 2.0 ms in 0 (worst 0.000)
+2026-12-24T11:22:17.4408010Z 22:   (NEW-026) an empty withLock while the audio thread runs: mean 0.352 ms, worst 12.350, over 100 ms in 0 rounds
+2026-12-24T11:22:17.4409260Z 22:   (NEW-026) freeing the same undo history with no audio running: mean 1.776 ms, worst 9.348
+2026-12-24T11:22:17.4409900Z 22:   (NEW-026, paced audio: 128 samples every 2.67 ms asked; achieved mean 2.67 ms, worst 10.15 ms)
+2026-12-24T11:22:17.4410650Z 22:   (NEW-026, paced) replaceSong: mean 2.415 ms, worst 7.291; recorded audio wait >= 2.0 ms in 0 rounds (worst 0.000)
+2026-12-24T11:22:17.4411270Z 22:   (NEW-026, paced) an empty withLock: mean 0.001 ms, worst 0.002
+2026-12-24T11:22:17.4511120Z  4/14 Test #22: profile.aud018 ...................   Passed  101.36 sec
+2026-12-24T11:22:17.4523100Z test 23
+2026-12-24T11:22:17.4523410Z       Start 23: profile.activetail
+2026-12-24T11:22:17.4523870Z 
+2026-12-24T11:22:17.4524730Z 23: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_active_tail_study
+2026-12-24T11:22:17.4525400Z 23: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:22:17.4525910Z 23: Test timeout computed to be: 900
+2026-12-24T11:22:30.1573730Z 23: Twisted Tracker active-tail study (DSP-Lab round 13 candidate + round 15 changes, test-only). Take-over slots: 32, tails a voice: 2, voices: 20
+2026-12-24T11:22:30.1574550Z 23: 
+2026-12-24T11:22:30.1574980Z 23: A  deterministic order (8 tracks a line every 9.8 ms + 40 keys, 100 ms tails; 828 take-overs, 0 cut)
+2026-12-24T11:22:30.1576230Z 23:    block    1: bit-identical to block 512
+2026-12-24T11:22:30.1576630Z 23:    block    7: bit-identical to block 512
+2026-12-24T11:22:30.1576950Z 23:    block   64: bit-identical to block 512
+2026-12-24T11:22:30.1577240Z 23:    block  256: bit-identical to block 512
+2026-12-24T11:22:30.1577900Z 23:    block 2048: bit-identical to block 512
+2026-12-24T11:22:30.1578260Z 23:    study off, block 7 against 512: bit-identical
+2026-12-24T11:22:30.1578540Z 23: 
+2026-12-24T11:22:30.1578920Z 23: B  sequencer take-over, 4 tracks, a note every line (9.8 ms), 1 s, after the first line:
+2026-12-24T11:22:30.1579580Z 23:    largest step (first difference) and corner (second difference: a step shows at its size, a 1 ms fade
+2026-12-24T11:22:30.1580270Z 23:    of full scale at about 0.002). DSP-Lab's figures are on other material and are not comparable directly.
+2026-12-24T11:22:30.1580820Z 23:    sub   no study (hard cut): step 0.2327  corner 0.2391
+2026-12-24T11:22:30.1581270Z 23:    sub   fade   2 ms: step 0.0134  corner 0.0067   take-overs    0  cut 0  busy at most 4
+2026-12-24T11:22:30.1581810Z 23:    sub   fade  30 ms: step 0.0164  corner 0.0115   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1582280Z 23:    sub   fade 100 ms: step 0.0293  corner 0.0081   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1582830Z 23:    sub   fade 400 ms: step 0.0306  corner 0.0078   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1583310Z 23:    kick  no study (hard cut): step 0.6043  corner 0.6138
+2026-12-24T11:22:30.1584720Z 23:    kick  fade   2 ms: step 0.0264  corner 0.0277   take-overs    0  cut 0  busy at most 4
+2026-12-24T11:22:30.1585270Z 23:    kick  fade  30 ms: step 0.0206  corner 0.0174   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1585800Z 23:    kick  fade 100 ms: step 0.0212  corner 0.0166   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1586330Z 23:    kick  fade 400 ms: step 0.0213  corner 0.0182   take-overs  400  cut 0  busy at most 12
+2026-12-24T11:22:30.1586680Z 23: 
+2026-12-24T11:22:30.1587120Z 23: C  key-voice take-over (looped sub, 5 keys on 4 key voices; DSP-Lab: today 0.0098, candidate 0.0030)
+2026-12-24T11:22:30.1587650Z 23:    no study: step at the take-over 0.0837  corner 0.0835
+2026-12-24T11:22:30.1588010Z 23:    2 ms tails: step at the take-over 0.0025  corner 0.0019
+2026-12-24T11:22:30.1588710Z 23:    3 ms tails: step at the take-over 0.0019  corner 0.0019
+2026-12-24T11:22:30.1589050Z 23: 
+2026-12-24T11:22:30.1589390Z 23: D1 key burst: N keys at ONE sample (a chord preview, a host sending a chord), one key sounding before.
+2026-12-24T11:22:30.1590080Z 23:    Peak of the 5 ms after the burst re ONE key pressed alone (4 key voices: +12 dB is four in phase).
+2026-12-24T11:22:30.1590730Z 23:    DSP-Lab's candidate as given, then with 'a note replaced before it sounded leaves no tail'.
+2026-12-24T11:22:30.1591400Z 23:    kick   2 ms  N   4: no study +12.0 dB | candidate +12.2 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1592140Z 23:    kick   2 ms  N   8: no study +12.0 dB | candidate +15.6 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1592960Z 23:    kick   2 ms  N  16: no study +12.0 dB | candidate +18.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1593730Z 23:    kick   2 ms  N  32: no study +12.0 dB | candidate +21.9 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1594410Z 23:    kick   2 ms  N  64: no study +12.0 dB | candidate +24.0 dB, take-overs  53, cut  21, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1595200Z 23:    kick   2 ms  N 128: no study +12.0 dB | candidate +24.0 dB, take-overs 117, cut  85, busy  8 | no tail if unheard +12.2 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1596090Z 23:    kick 400 ms  N   4: no study +12.0 dB | candidate +12.4 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1596860Z 23:    kick 400 ms  N   8: no study +12.0 dB | candidate +18.3 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1597590Z 23:    kick 400 ms  N  16: no study +12.0 dB | candidate +21.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1598410Z 23:    kick 400 ms  N  32: no study +12.0 dB | candidate +23.0 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1599190Z 23:    kick 400 ms  N  64: no study +12.0 dB | candidate +25.0 dB, take-overs  53, cut  21, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1600030Z 23:    kick 400 ms  N 128: no study +12.0 dB | candidate +25.0 dB, take-overs 117, cut  85, busy  8 | no tail if unheard +12.4 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1600780Z 23:    sub    2 ms  N   4: no study +12.0 dB | candidate +12.0 dB, take-overs   0, cut   0, busy  1 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1601550Z 23:    sub    2 ms  N   8: no study +12.0 dB | candidate +12.0 dB, take-overs   0, cut   0, busy  5 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1602320Z 23:    sub    2 ms  N  16: no study +12.0 dB | candidate +12.0 dB, take-overs   5, cut   0, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1603490Z 23:    sub    2 ms  N  32: no study +12.0 dB | candidate +12.0 dB, take-overs  21, cut   0, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1604260Z 23:    sub    2 ms  N  64: no study +12.0 dB | candidate +12.6 dB, take-overs  53, cut  21, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1605060Z 23:    sub    2 ms  N 128: no study +12.0 dB | candidate +12.6 dB, take-overs 117, cut  85, busy  8 | no tail if unheard +12.0 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1605890Z 23:    sub  400 ms  N   4: no study +12.0 dB | candidate  +9.6 dB, take-overs   0, cut   0, busy  1 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1606710Z 23:    sub  400 ms  N   8: no study +12.0 dB | candidate +16.9 dB, take-overs   0, cut   0, busy  5 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1607620Z 23:    sub  400 ms  N  16: no study +12.0 dB | candidate +21.6 dB, take-overs   5, cut   0, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1608760Z 23:    sub  400 ms  N  32: no study +12.0 dB | candidate +21.6 dB, take-overs  21, cut   0, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1609660Z 23:    sub  400 ms  N  64: no study +12.0 dB | candidate +21.6 dB, take-overs  53, cut  21, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1610390Z 23:    sub  400 ms  N 128: no study +12.0 dB | candidate +21.6 dB, take-overs 117, cut  85, busy  8 | no tail if unheard  +9.6 dB, take-overs   0, cut 0
+2026-12-24T11:22:30.1610910Z 23: 
+2026-12-24T11:22:30.1611340Z 23: D2 key burst spread over time: 64 keys, s ms apart, 400 ms tails, volume 8. From the burst on: largest step,
+2026-12-24T11:22:30.1611870Z 23:    corner, take-overs, cuts (candidate as given | no tail if unheard)
+2026-12-24T11:22:30.1612600Z 23:    sub  every 0.02 ms: no study step 0.0065 corner 0.0065 | step 0.0084 corner 0.0084 take-overs 53 cut 21 busy 40 | step 0.0084 corner 0.0084 cut 21
+2026-12-24T11:22:30.1613500Z 23:    sub  every 0.05 ms: no study step 0.0075 corner 0.0070 | step 0.0038 corner 0.0003 take-overs 53 cut  0 busy 24 | step 0.0038 corner 0.0003 cut 0
+2026-12-24T11:22:30.1614350Z 23:    sub  every 0.10 ms: no study step 0.0091 corner 0.0086 | step 0.0034 corner 0.0003 take-overs 53 cut  0 busy 15 | step 0.0034 corner 0.0003 cut 0
+2026-12-24T11:22:30.1615340Z 23:    sub  every 0.25 ms: no study step 0.0143 corner 0.0138 | step 0.0033 corner 0.0003 take-overs 53 cut  0 busy 12 | step 0.0033 corner 0.0003 cut 0
+2026-12-24T11:22:30.1616170Z 23:    sub  every 0.50 ms: no study step 0.0218 corner 0.0218 | step 0.0024 corner 0.0003 take-overs 53 cut  0 busy 10 | step 0.0024 corner 0.0003 cut 0
+2026-12-24T11:22:30.1616960Z 23:    sub  every 1.00 ms: no study step 0.0329 corner 0.0337 | step 0.0015 corner 0.0003 take-overs 53 cut  0 busy  9 | step 0.0015 corner 0.0003 cut 0
+2026-12-24T11:22:30.1617890Z 23:    kick every 0.02 ms: no study step 0.0044 corner 0.0076 | step 0.0208 corner 0.0225 take-overs 53 cut 21 busy 40 | step 0.0208 corner 0.0225 cut 21
+2026-12-24T11:22:30.1620190Z 23:    kick every 0.05 ms: no study step 0.0064 corner 0.0108 | step 0.0129 corner 0.0011 take-overs 53 cut  0 busy 24 | step 0.0129 corner 0.0011 cut 0
+2026-12-24T11:22:30.1621160Z 23:    kick every 0.10 ms: no study step 0.0164 corner 0.0205 | step 0.0101 corner 0.0011 take-overs 53 cut  0 busy 15 | step 0.0101 corner 0.0011 cut 0
+2026-12-24T11:22:30.1622110Z 23:    kick every 0.25 ms: no study step 0.0340 corner 0.0374 | step 0.0061 corner 0.0011 take-overs 53 cut  0 busy 12 | step 0.0061 corner 0.0011 cut 0
+2026-12-24T11:22:30.1623640Z 23:    kick every 0.50 ms: no study step 0.0194 corner 0.0212 | step 0.0026 corner 0.0011 take-overs 53 cut  0 busy 10 | step 0.0026 corner 0.0011 cut 0
+2026-12-24T11:22:30.1624680Z 23:    kick every 1.00 ms: no study step 0.0347 corner 0.0358 | step 0.0015 corner 0.0011 take-overs 53 cut  0 busy  9 | step 0.0015 corner 0.0011 cut 0
+2026-12-24T11:22:30.1625650Z 23: 
+2026-12-24T11:22:30.1626100Z 23: D3 sequencer and keys at one sample: 16 tracks retrigger on every line (400 ms tails, every tail busy)
+2026-12-24T11:22:30.1626920Z 23:    and the four key voices are re-pressed on the same samples: 20 take-overs at once at most
+2026-12-24T11:22:30.1627480Z 23:    take-overs 1236  cut 0  busy at most 60 (of 40 tails and 32 take-over slots)
+2026-12-24T11:22:30.1627950Z 23: 
+2026-12-24T11:22:30.1628500Z 23: E  cost per block (median and worst of the timed blocks, 10 s at 48 kHz) against the block's real time.
+2026-12-24T11:22:30.1629950Z 23:    The worst block includes the shared machine's scheduling; the median is the figure to compare.
+2026-12-24T11:22:30.1630970Z 23:    block 512 (10667 us):
+2026-12-24T11:22:30.1631800Z 23:      16 tracks + 4 keys sounding, study off                         median  278.6 us ( 2.6 %)  worst   391.2 us (  3.7 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1632580Z 23:      the same, study on, no tail sounding (idle cost)               median  278.1 us ( 2.6 %)  worst   335.0 us (  3.1 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1633290Z 23:      16 tracks a line every 9.8 ms, study off (hard cuts)           median  299.9 us ( 2.8 %)  worst   385.5 us (  3.6 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1634040Z 23:      the same, 400 ms tails (every tail busy)                       median  814.8 us ( 7.6 %)  worst  1120.9 us ( 10.5 %)  busy at most 48  cut 0
+2026-12-24T11:22:30.1634800Z 23:      the same + 16-key bursts every 1 ms (take-over slots full)     median 1541.0 us (14.4 %)  worst  2074.7 us ( 19.5 %)  busy at most 72  cut 0
+2026-12-24T11:22:30.1635380Z 23:    block 128 (2667 us):
+2026-12-24T11:22:30.1635840Z 23:      16 tracks + 4 keys sounding, study off                         median   71.1 us ( 2.7 %)  worst   148.7 us (  5.6 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1636640Z 23:      the same, study on, no tail sounding (idle cost)               median   71.3 us ( 2.7 %)  worst   157.5 us (  5.9 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1637490Z 23:      16 tracks a line every 9.8 ms, study off (hard cuts)           median   71.5 us ( 2.7 %)  worst   156.2 us (  5.9 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1638270Z 23:      the same, 400 ms tails (every tail busy)                       median  192.8 us ( 7.2 %)  worst   300.5 us ( 11.3 %)  busy at most 48  cut 0
+2026-12-24T11:22:30.1639070Z 23:      the same + 16-key bursts every 1 ms (take-over slots full)     median  363.8 us (13.6 %)  worst   589.1 us ( 22.1 %)  busy at most 72  cut 0
+2026-12-24T11:22:30.1639620Z 23:    block 32 (667 us):
+2026-12-24T11:22:30.1640110Z 23:      16 tracks + 4 keys sounding, study off                         median   19.5 us ( 2.9 %)  worst   101.9 us ( 15.3 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1640810Z 23:      the same, study on, no tail sounding (idle cost)               median   19.5 us ( 2.9 %)  worst   106.7 us ( 16.0 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1641620Z 23:      16 tracks a line every 9.8 ms, study off (hard cuts)           median   19.5 us ( 2.9 %)  worst    94.1 us ( 14.1 %)  busy at most  0  cut 0
+2026-12-24T11:22:30.1642430Z 23:      the same, 400 ms tails (every tail busy)                       median   49.9 us ( 7.5 %)  worst   260.0 us ( 39.0 %)  busy at most 48  cut 0
+2026-12-24T11:22:30.1643170Z 23:      the same + 16-key bursts every 1 ms (take-over slots full)     median   96.4 us (14.5 %)  worst   520.6 us ( 78.1 %)  busy at most 72  cut 0
+2026-12-24T11:22:30.1643780Z 23:    Bound: 20 voices + 40 tails + 32 take-over fades = 92 voice renders a sample at most.
+2026-12-24T11:22:30.1644180Z 23: 
+2026-12-24T11:22:30.1644620Z 23: F  rapid MIDI: 2000 keys, one every s ms, kick (peaks at once) at volume 8. Largest step and corner, peak re
+2026-12-24T11:22:30.1645100Z 23:    one key, cost
+2026-12-24T11:22:30.1645630Z 23:    no study     every 0.25 ms: step 0.0385  corner 0.0413  peak +12.0 dB  take-overs    0  cut    0  busy at most  0  render  2.9 % of real time
+2026-12-24T11:22:30.1646670Z 23:    no study     every 0.50 ms: step 0.0365  corner 0.0395  peak +11.7 dB  take-overs    0  cut    0  busy at most  0  render  1.9 % of real time
+2026-12-24T11:22:30.1647440Z 23:    no study     every 1.00 ms: step 0.0338  corner 0.0365  peak +11.5 dB  take-overs    0  cut    0  busy at most  0  render  1.4 % of real time
+2026-12-24T11:22:30.1648140Z 23:    no study     every 2.00 ms: step 0.0347  corner 0.0381  peak +10.6 dB  take-overs    0  cut    0  busy at most  0  render  1.2 % of real time
+2026-12-24T11:22:30.1648920Z 23:    2 ms tails   every 0.25 ms: step 0.0113  corner 0.0037  peak +17.0 dB  take-overs    0  cut    0  busy at most  8  render  4.1 % of real time
+2026-12-24T11:22:30.1649700Z 23:    2 ms tails   every 0.50 ms: step 0.0096  corner 0.0039  peak +14.0 dB  take-overs    0  cut    0  busy at most  4  render  2.7 % of real time
+2026-12-24T11:22:30.1650490Z 23:    2 ms tails   every 1.00 ms: step 0.0054  corner 0.0043  peak +12.0 dB  take-overs    0  cut    0  busy at most  2  render  1.7 % of real time
+2026-12-24T11:22:30.1651310Z 23:    2 ms tails   every 2.00 ms: step 0.0050  corner 0.0041  peak +11.6 dB  take-overs    0  cut    0  busy at most  1  render  1.2 % of real time
+2026-12-24T11:22:30.1652090Z 23:    400 ms tails every 0.25 ms: step 0.0101  corner 0.0037  peak +17.6 dB  take-overs 1988  cut    0  busy at most 12  render  4.8 % of real time
+2026-12-24T11:22:30.1652870Z 23:    400 ms tails every 0.50 ms: step 0.0101  corner 0.0038  peak +14.6 dB  take-overs 1988  cut    0  busy at most 10  render  3.5 % of real time
+2026-12-24T11:22:30.1653590Z 23:    400 ms tails every 1.00 ms: step 0.0076  corner 0.0044  peak +15.3 dB  take-overs 1988  cut    0  busy at most  9  render  2.7 % of real time
+2026-12-24T11:22:30.1703760Z 23:    400 ms tails every 2.00 ms: step 0.0063  corner 0.0041  peak +14.1 dB  take-overs 1988  cut    0  busy at most  9  render  2.2 % of real time
+2026-12-24T11:22:30.1704640Z 23: 
+2026-12-24T11:22:30.1705060Z 23: G  the flam at break slice points (a chopped break on one track, a note every line, CLEAN)
+2026-12-24T11:22:30.1705490Z 23:    G1 synthetic break, cuts exactly on the old voice's next hit
+2026-12-24T11:22:30.1706310Z 23:      0.5 ms                       cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   -0.2 dB  | any tail re the new hit: median   -3.0, worst   -0.2 dB  | releases shortened 0  | largest corner in a tail 0.2398
+2026-12-24T11:22:30.1708020Z 23:      2 ms                         cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -1.5 dB, worst   +1.7 dB  | any tail re the new hit: median   -1.5, worst   +1.7 dB  | releases shortened 0  | largest corner in a tail 0.2960
+2026-12-24T11:22:30.1709310Z 23:      3 ms                         cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -1.1 dB, worst   +4.3 dB  | any tail re the new hit: median   -1.1, worst   +4.3 dB  | releases shortened 0  | largest corner in a tail 0.3046
+2026-12-24T11:22:30.1710500Z 23:      2 ms, ends before an onset   cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   +0.1 dB  | any tail re the new hit: median   -2.9, worst   +0.1 dB  | releases shortened 16  | largest corner in a tail 0.2398
+2026-12-24T11:22:30.1711670Z 23:      3 ms, ends before an onset   cuts 29  flams 26 (tail rises > 6 dB inside the release)  flam re the new hit: median   -3.0 dB, worst   +0.1 dB  | any tail re the new hit: median   -2.9, worst   +0.1 dB  | releases shortened 16  | largest corner in a tail 0.2398
+2026-12-24T11:22:30.1712520Z 23:    G2 break170.wav, chopped at the 9xx step at or before each sixteenth
+2026-12-24T11:22:30.1713350Z 23:      0.5 ms                       cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.8, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.0508
+2026-12-24T11:22:30.1714880Z 23:      2 ms                         cuts 31  flams  1 (tail rises > 6 dB inside the release)  flam re the new hit: median  -15.8 dB, worst  -15.8 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.0629
+2026-12-24T11:22:30.1715990Z 23:      3 ms                         cuts 31  flams  1 (tail rises > 6 dB inside the release)  flam re the new hit: median   -9.9 dB, worst   -9.9 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 0  | largest corner in a tail 0.1275
+2026-12-24T11:22:30.1717210Z 23:      2 ms, ends before an onset   cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 1  | largest corner in a tail 0.0629
+2026-12-24T11:22:30.1718680Z 23:      3 ms, ends before an onset   cuts 31  flams  0 (tail rises > 6 dB inside the release)  flam re the new hit: median -999.0 dB, worst -999.0 dB  | any tail re the new hit: median  -19.7, worst   +2.5 dB  | releases shortened 3  | largest corner in a tail 0.1275
+2026-12-24T11:22:30.1719660Z 23:    (no study: a hard cut, no tail, no flam; the clicks a hard cut leaves at these points are DSP-Lab's product test 07)
+2026-12-24T11:22:30.1720160Z 23: 
+2026-12-24T11:22:30.1720520Z 23: H  (DSP-Lab round 15) song replacement, STOP and the counters (sub sustaining on 4 tracks, CLEAN, 400 ms tails)
+2026-12-24T11:22:30.1721130Z 23:    H1 400 ms tails, song replaced while they sound: tails left 0, peak after -240.0 dB re full scale
+2026-12-24T11:22:30.1721800Z 23:    H1   2 ms tails, song replaced while they sound: tails left 0, peak after -240.0 dB re full scale
+2026-12-24T11:22:30.1722520Z 23:    H2 STOP, today (hard cut)   CLEAN: largest step 0.8352, corner 0.8352; peak 1 ms after the release -240.0 dB; STOP releases 0
+2026-12-24T11:22:30.1723240Z 23:    H2 STOP, 2 ms release       CLEAN: largest step 0.0137, corner 0.0006; peak 1 ms after the release -240.0 dB; STOP releases 4
+2026-12-24T11:22:30.1724020Z 23:    H2 STOP, 2 ms release       A500 (heritage: off unless asked): largest step 0.2957, corner 0.1894; peak 1 ms after the release  -29.4 dB; STOP releases 0
+2026-12-24T11:22:30.1724820Z 23:    H2 STOP, 3 ms release       CLEAN: largest step 0.0096, corner 0.0003; peak 1 ms after the release -240.0 dB; STOP releases 4
+2026-12-24T11:22:30.6290280Z 23:    H2 STOP, 3 ms release       A500 (heritage: off unless asked): largest step 0.2957, corner 0.1894; peak 1 ms after the release  -29.7 dB; STOP releases 0
+2026-12-24T11:22:30.6291600Z 23:    H3 counters: stolen 500 (engine 500), cut 20 (engine 20), peak quick slots 32 of 32, peak tails 40
+2026-12-24T11:22:30.6292360Z 23:    H4 STOP 0.5 ms release over a 5 ms switch-off fade: largest step 0.0256; peak 1 ms after the release -240.0 dB
+2026-12-24T11:22:30.6293000Z 23:    H4 STOP 0.5 ms release over 400 ms tails        : largest step 0.0432; peak 1 ms after the release -240.0 dB
+2026-12-24T11:22:30.6293640Z 23:    H4 STOP 2.0 ms release over a 5 ms switch-off fade: largest step 0.0090; peak 1 ms after the release -240.0 dB
+2026-12-24T11:22:30.6294250Z 23:    H4 STOP 2.0 ms release over 400 ms tails        : largest step 0.0179; peak 1 ms after the release -240.0 dB
+2026-12-24T11:22:30.6294830Z 23:    H5 every study off: published stolen 0 cut 0 peaks 0 / 0; after a reset 0
+2026-12-24T11:22:30.6295170Z 23: 
+2026-12-24T11:22:30.6295600Z 23: P  (DSP-Lab R16 part 2) properties (a)-(d), every study on (take-over 2 ms + skipUnsounded + stopAtOnset, end guard
+2026-12-24T11:22:30.6296340Z 23:    2 ms with regions and rule 0, STOP release 3 ms, limiter reset), CLEAN, 48 kHz. Locks counted here: no (this platform: allocations only)
+2026-12-24T11:22:30.6297070Z 23:    (a) incoming note: (out(+B) - out(-B)) / 2 against B alone: largest difference 3.73e-09 (-168.6 dB) at sample 1885; peak 0.235
+2026-12-24T11:22:30.6297820Z 23:    (b) against every study off: T (the take-over) at sample 1882; outputs differ from 1882 to 1977 (96 samples; the fade is 96)
+2026-12-24T11:22:30.6298840Z 23:    (c) live in blocks of 1: bit-identical to the offline render (1024)
+2026-12-24T11:22:30.6299270Z 23:    (c) live in blocks of 64: bit-identical to the offline render (1024)
+2026-12-24T11:22:30.6299740Z 23:    (c) live in blocks of 512: bit-identical to the offline render (1024)
+2026-12-24T11:22:30.6300230Z 23:    (c) live in blocks of 4096: bit-identical to the offline render (1024)
+2026-12-24T11:22:30.6300830Z 23:    (c) live in blocks of varying (1 / 37 / 512 / 3 / 4096 / 128 / 900): bit-identical to the offline render (1024)
+2026-12-24T11:22:30.6301590Z 23:    (d) in render, everything above: 0 allocations, locks not counted on this platform; the lock counter sees a std::mutex: n/a
+2026-12-24T11:22:30.6302250Z 23: 
+2026-12-24T11:22:30.6302420Z 23: All invariants hold.
+2026-12-24T11:22:30.6309500Z  5/14 Test #23: profile.activetail ...............   Passed   13.18 sec
+2026-12-24T11:22:30.6314660Z test 24
+2026-12-24T11:22:30.6314990Z       Start 24: profile.endguard
+2026-12-24T11:22:30.6315250Z 
+2026-12-24T11:22:30.6315640Z 24: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_end_guard_study
+2026-12-24T11:22:30.6316220Z 24: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:22:30.6316650Z 24: Test timeout computed to be: 900
+2026-12-24T11:22:40.2091770Z 24: Twisted Tracker natural-termination guard study (in-engine, study-only). Click at the end = the largest second
+2026-12-24T11:22:40.2092700Z 24: difference within 1 ms of where the note stops, over the largest one in the middle half of the note (its own
+2026-12-24T11:22:40.2093450Z 24: corners), in dB: above 0 the end adds a corner the sound doesn't have. Energy = the whole note against no guard.
+2026-12-24T11:22:40.2093940Z 24: 
+2026-12-24T11:22:40.2094300Z 24: 1  CLEAN linear: forward / reverse, C-1 .. C-5
+2026-12-24T11:22:40.2094730Z 24:    sub 55 Hz ending at a crest          forward
+2026-12-24T11:22:40.2095200Z 24:      C-1  none  +88.1 | 1 ms  +34.8  energy  -0.0 dB | 2 ms  +22.6  energy  -0.0 dB
+2026-12-24T11:22:40.2095620Z 24:      C-2  none  +82.0 | 1 ms  +28.8  energy  -0.0 dB | 2 ms  +16.6  energy  -0.0 dB
+2026-12-24T11:22:40.2096330Z 24:      C-3  none  +76.0 | 1 ms  +22.6  energy  -0.0 dB | 2 ms  +10.6  energy  -0.0 dB
+2026-12-24T11:22:40.2096810Z 24:      C-4  none  +69.7 | 1 ms  +16.3  energy  -0.0 dB | 2 ms   +4.3  energy  -0.0 dB
+2026-12-24T11:22:40.2097430Z 24:      C-5  none  +60.4 | 1 ms   +7.8  energy  -0.0 dB | 2 ms   +0.6  energy  -0.1 dB
+2026-12-24T11:22:40.2097830Z 24:    sub 55 Hz ending at a crest          REVERSE
+2026-12-24T11:22:40.2098220Z 24:      C-1  none  +33.6 | 1 ms  -14.7  energy  -0.0 dB | 2 ms  -28.0  energy  -0.0 dB
+2026-12-24T11:22:40.2098670Z 24:      C-2  none  +33.6 | 1 ms  -11.4  energy  -0.0 dB | 2 ms  -22.0  energy  -0.0 dB
+2026-12-24T11:22:40.2099100Z 24:      C-3  none  +33.6 | 1 ms   -7.4  energy  -0.0 dB | 2 ms  -14.6  energy  -0.0 dB
+2026-12-24T11:22:40.2099580Z 24:      C-4  none  +33.6 | 1 ms   -3.1  energy  -0.0 dB | 2 ms   -9.2  energy  -0.0 dB
+2026-12-24T11:22:40.2100060Z 24:      C-5  none  +33.6 | 1 ms   +0.1  energy  -0.0 dB | 2 ms   -5.2  energy  -0.1 dB
+2026-12-24T11:22:40.2100410Z 24:    1 kHz ending at zero, steep          forward
+2026-12-24T11:22:40.2100860Z 24:      C-1  none   +7.5 | 1 ms   -2.4  energy  -0.0 dB | 2 ms   -6.0  energy  -0.0 dB
+2026-12-24T11:22:40.2101330Z 24:      C-2  none   +7.9 | 1 ms   -1.8  energy  -0.0 dB | 2 ms  -11.4  energy  -0.0 dB
+2026-12-24T11:22:40.2101770Z 24:      C-3  none   +2.7 | 1 ms   -1.3  energy  -0.0 dB | 2 ms   -8.2  energy  -0.0 dB
+2026-12-24T11:22:40.2102170Z 24:      C-4  none   +6.0 | 1 ms   -2.3  energy  -0.0 dB | 2 ms   -9.0  energy  -0.1 dB
+2026-12-24T11:22:40.2102640Z 24:      C-5  none   -0.2 | 1 ms   -1.2  energy  -0.1 dB | 2 ms   -7.7  energy  -0.1 dB
+2026-12-24T11:22:40.2103220Z 24:    1 kHz ending at zero, steep          REVERSE
+2026-12-24T11:22:40.2103980Z 24:      C-1  none   -1.1 | 1 ms   -9.8  energy  -0.0 dB | 2 ms  -20.4  energy  -0.0 dB
+2026-12-24T11:22:40.2104630Z 24:      C-2  none   +0.0 | 1 ms   +0.0  energy  -0.0 dB | 2 ms   -6.3  energy  -0.0 dB
+2026-12-24T11:22:40.2105130Z 24:      C-3  none   +0.0 | 1 ms   -0.1  energy  -0.0 dB | 2 ms   -5.9  energy  -0.0 dB
+2026-12-24T11:22:40.2105560Z 24:      C-4  none   +0.0 | 1 ms   -0.0  energy  -0.0 dB | 2 ms   -5.8  energy  -0.1 dB
+2026-12-24T11:22:40.2106110Z 24:      C-5  none   -0.0 | 1 ms   -0.1  energy  -0.1 dB | 2 ms   -6.2  energy  -0.1 dB
+2026-12-24T11:22:40.2106520Z 24:    sub 30 Hz ending at zero (gentle)    forward
+2026-12-24T11:22:40.2106960Z 24:      C-1  none  +34.4 | 1 ms  +34.4  energy  +0.0 dB (not armed) | 2 ms  +34.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2107460Z 24:      C-2  none  +35.6 | 1 ms  +35.6  energy  +0.0 dB (not armed) | 2 ms  +35.6  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2108250Z 24:      C-3  none  +36.2 | 1 ms  +36.2  energy  +0.0 dB (not armed) | 2 ms  +36.2  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2108870Z 24:      C-4  none  +36.4 | 1 ms  +36.4  energy  +0.0 dB (not armed) | 2 ms  +36.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2109330Z 24:      C-5  none  +28.4 | 1 ms  +28.4  energy  +0.0 dB (not armed) | 2 ms  +28.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2109810Z 24:    sub 30 Hz ending at zero (gentle)    REVERSE
+2026-12-24T11:22:40.2110140Z 24:      C-1  none   +0.0 | 1 ms   +0.0  energy  -0.0 dB | 2 ms   -6.4  energy  -0.0 dB
+2026-12-24T11:22:40.2110600Z 24:      C-2  none   +0.0 | 1 ms   +0.1  energy  -0.0 dB | 2 ms   -6.4  energy  -0.0 dB
+2026-12-24T11:22:40.2111090Z 24:      C-3  none   +0.0 | 1 ms   +0.1  energy  -0.0 dB | 2 ms   -5.7  energy  -0.0 dB
+2026-12-24T11:22:40.2111620Z 24:      C-4  none   +0.0 | 1 ms   -0.1  energy  -0.0 dB | 2 ms   -6.2  energy  -0.0 dB
+2026-12-24T11:22:40.2112160Z 24:      C-5  none   +2.9 | 1 ms   -1.1  energy  -0.0 dB | 2 ms   -8.2  energy  -0.0 dB
+2026-12-24T11:22:40.2112590Z 24:    kick, died away                      forward
+2026-12-24T11:22:40.2112990Z 24:      C-1  none   -6.6 | 1 ms   -6.6  energy  +0.0 dB (not armed) | 2 ms   -6.6  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2113640Z 24:      C-2  none   -6.1 | 1 ms   -6.1  energy  +0.0 dB (not armed) | 2 ms   -6.1  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2114160Z 24:      C-3  none   -5.7 | 1 ms   -5.7  energy  +0.0 dB (not armed) | 2 ms   -5.7  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2114670Z 24:      C-4  none   -6.0 | 1 ms   -6.0  energy  +0.0 dB (not armed) | 2 ms   -6.0  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2115200Z 24:      C-5  none   -8.7 | 1 ms   -8.7  energy  +0.0 dB (not armed) | 2 ms   -8.7  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2115560Z 24:    kick, died away                      REVERSE
+2026-12-24T11:22:40.2115880Z 24:      C-1  none  +40.6 | 1 ms  +40.1  energy  -0.0 dB | 2 ms  +36.3  energy  -0.0 dB
+2026-12-24T11:22:40.2116280Z 24:      C-2  none  +40.6 | 1 ms  +38.6  energy  -0.0 dB | 2 ms  +33.0  energy  -0.1 dB
+2026-12-24T11:22:40.2116630Z 24:      C-3  none  +40.6 | 1 ms  +33.9  energy  -0.1 dB | 2 ms  +25.1  energy  -0.3 dB
+2026-12-24T11:22:40.2117040Z 24:      C-4  none  +40.6 | 1 ms  +38.3  energy  -0.3 dB | 2 ms  +33.2  energy  -0.5 dB
+2026-12-24T11:22:40.2117390Z 24:      C-5  none  +40.4 | 1 ms  +36.1  energy  -0.5 dB | 2 ms  +27.0  energy  -1.1 dB
+2026-12-24T11:22:40.2117760Z 24:    break, END inside a hit              forward
+2026-12-24T11:22:40.2118140Z 24:      C-1  none   +1.1 | 1 ms   -5.0  energy  -0.0 dB | 2 ms  -11.6  energy  -0.0 dB
+2026-12-24T11:22:40.2118520Z 24:      C-2  none   -4.7 | 1 ms  -11.2  energy  -0.0 dB | 2 ms  -20.3  energy  -0.0 dB
+2026-12-24T11:22:40.2118870Z 24:      C-3  none   -4.6 | 1 ms   -4.6  energy  -0.0 dB | 2 ms  -11.1  energy  -0.0 dB
+2026-12-24T11:22:40.2119210Z 24:      C-4  none   -4.7 | 1 ms   -6.6  energy  -0.0 dB | 2 ms  -14.8  energy  -0.0 dB
+2026-12-24T11:22:40.2119600Z 24:      C-5  none   -4.7 | 1 ms   -5.4  energy  -0.0 dB | 2 ms  -12.3  energy  -0.0 dB
+2026-12-24T11:22:40.2120070Z 24:    break, END inside a hit              REVERSE
+2026-12-24T11:22:40.2120390Z 24:      C-1  none   -1.8 | 1 ms   -7.4  energy  -0.0 dB | 2 ms  -13.7  energy  -0.0 dB
+2026-12-24T11:22:40.2120810Z 24:      C-2  none   -1.8 | 1 ms   -3.1  energy  -0.0 dB | 2 ms  -10.9  energy  -0.0 dB
+2026-12-24T11:22:40.2121390Z 24:      C-3  none   -0.2 | 1 ms   -1.1  energy  -0.0 dB | 2 ms   -9.4  energy  -0.0 dB
+2026-12-24T11:22:40.2121770Z 24:      C-4  none   -1.1 | 1 ms   -2.3  energy  -0.0 dB | 2 ms   -8.2  energy  -0.1 dB
+2026-12-24T11:22:40.2122140Z 24:      C-5  none   +1.5 | 1 ms   -1.3  energy  -0.0 dB | 2 ms   -7.6  energy  -0.1 dB
+2026-12-24T11:22:40.2122440Z 24:    short: 1 ms at a crest               forward
+2026-12-24T11:22:40.2122730Z 24:      C-1  none  +62.9 | 1 ms  +10.9  energy  -1.4 dB | 2 ms  +10.5  energy  -1.4 dB
+2026-12-24T11:22:40.2123150Z 24:      C-2  none  +58.4 | 1 ms  +17.0  energy  -1.5 dB | 2 ms  +17.0  energy  -1.5 dB
+2026-12-24T11:22:40.2123540Z 24:      C-3  none  +52.0 | 1 ms  +22.5  energy  -1.5 dB | 2 ms  +22.5  energy  -1.5 dB
+2026-12-24T11:22:40.2123890Z 24:      C-4  none  +45.8 | 1 ms  +27.2  energy  -1.4 dB | 2 ms  +27.2  energy  -1.4 dB
+2026-12-24T11:22:40.2124230Z 24:      C-5  none  +37.5 | 1 ms  +28.8  energy  -1.5 dB | 2 ms  +28.8  energy  -1.5 dB
+2026-12-24T11:22:40.2124520Z 24:    short: 1 ms at a crest               REVERSE
+2026-12-24T11:22:40.2124810Z 24:      C-1  none   +1.0 | 1 ms   +0.4  energy  -0.0 dB | 2 ms   +0.4  energy  -0.0 dB
+2026-12-24T11:22:40.2125140Z 24:      C-2  none   +1.0 | 1 ms   +0.4  energy  -0.0 dB | 2 ms   +0.4  energy  -0.0 dB
+2026-12-24T11:22:40.2125480Z 24:      C-3  none   +1.0 | 1 ms   +0.6  energy  -0.0 dB | 2 ms   +0.6  energy  -0.0 dB
+2026-12-24T11:22:40.2125870Z 24:      C-4  none   +2.1 | 1 ms   +2.9  energy  -0.0 dB | 2 ms   +2.9  energy  -0.0 dB
+2026-12-24T11:22:40.2126220Z 24:      C-5  none   +4.9 | 1 ms   +4.2  energy  -0.0 dB | 2 ms   +4.2  energy  -0.0 dB
+2026-12-24T11:22:40.2126520Z 24:    short: 3 ms at a crest               forward
+2026-12-24T11:22:40.2126810Z 24:      C-1  none  +62.9 | 1 ms  +11.5  energy  -0.5 dB | 2 ms   -2.5  energy  -0.9 dB
+2026-12-24T11:22:40.2127170Z 24:      C-2  none  +57.0 | 1 ms   +6.6  energy  -0.9 dB | 2 ms   -0.2  energy  -1.3 dB
+2026-12-24T11:22:40.2127540Z 24:      C-3  none  +50.7 | 1 ms   +4.4  energy  -1.3 dB | 2 ms   +4.4  energy  -1.3 dB
+2026-12-24T11:22:40.2128130Z 24:      C-4  none  +45.0 | 1 ms   +9.3  energy  -1.3 dB | 2 ms   +9.3  energy  -1.3 dB
+2026-12-24T11:22:40.2128480Z 24:      C-5  none  +34.7 | 1 ms  +10.7  energy  -1.4 dB | 2 ms  +10.7  energy  -1.4 dB
+2026-12-24T11:22:40.2128780Z 24:    short: 3 ms at a crest               REVERSE
+2026-12-24T11:22:40.2129070Z 24:      C-1  none   -0.1 | 1 ms   -0.7  energy  -0.0 dB | 2 ms   -7.1  energy  -0.1 dB
+2026-12-24T11:22:40.2129430Z 24:      C-2  none   -0.1 | 1 ms   -2.7  energy  -0.1 dB | 2 ms   -5.6  energy  -0.3 dB
+2026-12-24T11:22:40.2129800Z 24:      C-3  none   -0.1 | 1 ms   -4.9  energy  -0.3 dB | 2 ms   -4.9  energy  -0.3 dB
+2026-12-24T11:22:40.2130180Z 24:      C-4  none   +0.0 | 1 ms   +0.0  energy  -0.3 dB | 2 ms   +0.0  energy  -0.3 dB
+2026-12-24T11:22:40.2130540Z 24:      C-5  none   +1.8 | 1 ms   +0.0  energy  -0.3 dB | 2 ms   +0.0  energy  -0.3 dB
+2026-12-24T11:22:40.2130850Z 24:    short: 10 ms at a crest              forward
+2026-12-24T11:22:40.2131220Z 24:      C-1  none  +62.5 | 1 ms  +10.5  energy  -0.1 dB | 2 ms   -3.0  energy  -0.3 dB
+2026-12-24T11:22:40.2131610Z 24:      C-2  none  +56.4 | 1 ms   +6.1  energy  -0.3 dB | 2 ms   -5.5  energy  -0.4 dB
+2026-12-24T11:22:40.2132020Z 24:      C-3  none  +50.5 | 1 ms   +1.1  energy  -0.4 dB | 2 ms   -7.5  energy  -0.6 dB
+2026-12-24T11:22:40.2132420Z 24:      C-4  none  +44.4 | 1 ms   +2.2  energy  -0.6 dB | 2 ms   +0.1  energy  -0.7 dB
+2026-12-24T11:22:40.2132810Z 24:      C-5  none  +34.6 | 1 ms   +1.7  energy  -0.7 dB | 2 ms   +1.7  energy  -0.7 dB
+2026-12-24T11:22:40.2133150Z 24:    short: 10 ms at a crest              REVERSE
+2026-12-24T11:22:40.2133680Z 24:      C-1  none  +20.5 | 1 ms   -7.7  energy  -0.1 dB | 2 ms  -14.7  energy  -0.3 dB
+2026-12-24T11:22:40.2134040Z 24:      C-2  none  +20.5 | 1 ms   -2.9  energy  -0.3 dB | 2 ms   -9.5  energy  -0.4 dB
+2026-12-24T11:22:40.2134400Z 24:      C-3  none  +20.5 | 1 ms   +0.0  energy  -0.4 dB | 2 ms   -5.5  energy  -0.5 dB
+2026-12-24T11:22:40.2134760Z 24:      C-4  none  +20.5 | 1 ms   -3.8  energy  -0.5 dB | 2 ms   -6.3  energy  -0.7 dB
+2026-12-24T11:22:40.2135110Z 24:      C-5  none  +20.6 | 1 ms   -0.1  energy  -0.7 dB | 2 ms   -0.1  energy  -0.7 dB
+2026-12-24T11:22:40.2135440Z 24:    sub 55 Hz, LOOPED                    forward
+2026-12-24T11:22:40.2135790Z 24:      C-1  none   -0.6 | 1 ms   -0.6  energy  +0.0 dB (not armed) | 2 ms   -0.6  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2136400Z 24:      C-2  none   -1.1 | 1 ms   -1.1  energy  +0.0 dB (not armed) | 2 ms   -1.1  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2136860Z 24:      C-3  none   -0.7 | 1 ms   -0.7  energy  +0.0 dB (not armed) | 2 ms   -0.7  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2137320Z 24:      C-4  none   -0.8 | 1 ms   -0.8  energy  +0.0 dB (not armed) | 2 ms   -0.8  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2137770Z 24:      C-5  none   -1.4 | 1 ms   -1.4  energy  +0.0 dB (not armed) | 2 ms   -1.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2138120Z 24:    sub 55 Hz, LOOPED                    REVERSE
+2026-12-24T11:22:40.2138480Z 24:      C-1  none  -26.4 | 1 ms  -26.4  energy  +0.0 dB (not armed) | 2 ms  -26.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2138940Z 24:      C-2  none  -19.5 | 1 ms  -19.5  energy  +0.0 dB (not armed) | 2 ms  -19.5  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2139390Z 24:      C-3  none  -13.6 | 1 ms  -13.6  energy  +0.0 dB (not armed) | 2 ms  -13.6  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2139840Z 24:      C-4  none   -7.4 | 1 ms   -7.4  energy  +0.0 dB (not armed) | 2 ms   -7.4  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2140310Z 24:      C-5  none   -0.1 | 1 ms   -0.1  energy  +0.0 dB (not armed) | 2 ms   -0.1  energy  +0.0 dB (not armed)
+2026-12-24T11:22:40.2140620Z 24: 
+2026-12-24T11:22:40.2140790Z 24: 2  START / END inside the break (C-3, CLEAN linear)
+2026-12-24T11:22:40.2141070Z 24:    START  1035 END  2071: none   +1.7 dB | 2 ms  -13.1 dB
+2026-12-24T11:22:40.2141360Z 24:    START  1381 END  3107: none   -3.6 dB | 2 ms  -16.1 dB
+2026-12-24T11:22:40.2141710Z 24:    START   100 END   828: none   -2.9 dB | 2 ms  -10.9 dB
+2026-12-24T11:22:40.2141940Z 24: 
+2026-12-24T11:22:40.2142200Z 24: 3  pitch moving into the end (sub ending at a crest; 1xx / 2xx portamento, 4xy vibrato)
+2026-12-24T11:22:40.2142610Z 24:    108: ends at 0.298 s (no slide: 0.400 s)  none  +65.5 dB | 2 ms   +0.1 dB
+2026-12-24T11:22:40.2142970Z 24:    208: ends at 0.554 s (no slide: 0.400 s)  none  +75.7 dB | 2 ms  +10.3 dB
+2026-12-24T11:22:40.2143320Z 24:    48F: ends at 0.397 s (no slide: 0.400 s)  none  +61.6 dB | 2 ms   -3.9 dB
+2026-12-24T11:22:40.2143590Z 24: 
+2026-12-24T11:22:40.2143860Z 24: 4  models (sub ending at a crest, C-3, 2 ms): heritage models change only with heritageToo
+2026-12-24T11:22:40.2144290Z 24:    CLEAN linear         none  +76.0 dB | guard  +10.6 dB | with heritageToo  +10.6 dB
+2026-12-24T11:22:40.2144690Z 24:    CLEAN stepped        none  +28.6 dB | guard  -12.9 dB | with heritageToo  -12.9 dB
+2026-12-24T11:22:40.2145120Z 24:    A500 8-bit stepped   none  +32.4 dB | guard  +32.4 dB (unchanged) | with heritageToo   -1.0 dB
+2026-12-24T11:22:40.2145590Z 24:    S950 (12-bit)        none  +33.0 dB | guard  +33.0 dB (unchanged) | with heritageToo  -15.2 dB
+2026-12-24T11:22:40.2145900Z 24: 
+2026-12-24T11:22:40.2146160Z 24: 5  R16 s3.6: shortRule 0 (quarter cap) against 1 (no guard under 4 G), CLEAN linear, forward
+2026-12-24T11:22:40.2146510Z 24:    hat 6 ms, cut off (noise)           
+2026-12-24T11:22:40.2146890Z 24:      C-3 (  6.0 ms)  none   +0.8 | 1 ms r0   -0.2  -0.6 dB | 1 ms r1   -0.2  -0.6 dB | 2 ms r0   -4.6  -0.9 dB | 2 ms r1   +0.8  +0.0 dB (off)
+2026-12-24T11:22:40.2147920Z 24:      C-4 (  3.0 ms)  none   +1.8 | 1 ms r0   -0.1  -0.9 dB | 1 ms r1   +1.8  +0.0 dB (off) | 2 ms r0   -0.1  -0.9 dB | 2 ms r1   +1.8  +0.0 dB (off)
+2026-12-24T11:22:40.2148560Z 24:      C-5 (  1.5 ms)  none   +2.0 | 1 ms r0   +0.0  -0.7 dB | 1 ms r1   +2.0  +0.0 dB (off) | 2 ms r0   +0.0  -0.7 dB | 2 ms r1   +2.0  +0.0 dB (off)
+2026-12-24T11:22:40.2149010Z 24:    blip 20 ms, 1 kHz ending at a crest 
+2026-12-24T11:22:40.2149390Z 24:      C-3 ( 20.0 ms)  none  +26.4 | 1 ms r0   -3.7  -0.2 dB | 1 ms r1   -3.7  -0.2 dB | 2 ms r0   -9.8  -0.3 dB | 2 ms r1   -9.8  -0.3 dB
+2026-12-24T11:22:40.2149940Z 24:      C-4 ( 10.0 ms)  none  +20.8 | 1 ms r0   +0.0  -0.3 dB | 1 ms r1   +0.0  -0.3 dB | 2 ms r0   -5.7  -0.6 dB | 2 ms r1   -5.7  -0.6 dB
+2026-12-24T11:22:40.2150570Z 24:      C-5 (  5.0 ms)  none  +11.8 | 1 ms r0   -0.4  -0.6 dB | 1 ms r1   -0.4  -0.6 dB | 2 ms r0   -1.4  -0.7 dB | 2 ms r1  +11.8  +0.0 dB (off)
+2026-12-24T11:22:40.2150980Z 24:    sub 55 Hz ending at a crest         
+2026-12-24T11:22:40.2151380Z 24:      C-3 (400.0 ms)  none  +76.0 | 1 ms r0  +22.6  -0.0 dB | 1 ms r1  +22.6  -0.0 dB | 2 ms r0  +10.6  -0.0 dB | 2 ms r1  +10.6  -0.0 dB
+2026-12-24T11:22:40.2151940Z 24:      C-4 (200.0 ms)  none  +69.7 | 1 ms r0  +16.3  -0.0 dB | 1 ms r1  +16.3  -0.0 dB | 2 ms r0   +4.3  -0.0 dB | 2 ms r1   +4.3  -0.0 dB
+2026-12-24T11:22:40.2152500Z 24:      C-5 (100.0 ms)  none  +60.4 | 1 ms r0   +7.8  -0.0 dB | 1 ms r1   +7.8  -0.0 dB | 2 ms r0   +0.6  -0.1 dB | 2 ms r1   +0.6  -0.1 dB
+2026-12-24T11:22:40.2153120Z 24:    (columns: guard length, rule, end corner against the note's own, energy against no guard; '(off)': not armed)
+2026-12-24T11:22:40.2153850Z 24:    Round 14's end-guard table (DSP-Lab product test 08 s3) and round 13's 1e-5 check are DSP-Lab's reference runs:
+2026-12-24T11:22:40.2154440Z 24:    not reproduced here (their definitions are not in the handovers the product holds; asked of DSP-Lab).
+2026-12-24T11:22:40.2154810Z 24: 
+2026-12-24T11:22:40.2154950Z 24: All invariants hold.
+2026-12-24T11:22:40.2155250Z  6/14 Test #24: profile.endguard .................   Passed    9.58 sec
+2026-12-24T11:22:40.2155560Z test 25
+2026-12-24T11:22:40.2155770Z       Start 25: profile.audition
+2026-12-24T11:22:40.2155960Z 
+2026-12-24T11:22:40.2156210Z 25: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_audition_study
+2026-12-24T11:22:40.2156810Z 25: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:22:40.2157220Z 25: Test timeout computed to be: 900
+2026-12-24T11:22:56.8274390Z 25: Twisted Tracker audition study (test-only release). Today = 0 ms, then 3 ms and 5 ms raised cosine.
+2026-12-24T11:22:56.8292720Z 25: 
+2026-12-24T11:22:56.8296330Z 25: 1  tone 110 Hz cut at about 250 ms: the worst of 12 cut points 1.3 ms apart. The ending's largest corner
+2026-12-24T11:22:56.8299330Z 25:    (second difference) re the sound's level, dB: a hard step shows near 0 dB
+2026-12-24T11:22:56.8300060Z 25:    stop                                     | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8300670Z 25:    pause                                    | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8301250Z 25:    switch to another sample                 | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8301870Z 25:    restart the sample                       | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8302510Z 25:    move the position (to 0.6 s)             | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8303120Z 25:    MIDI note to the browser (restarts it)   | today   -0.0 dB | 3 ms   -66.9 dB | 5 ms   -70.4 dB
+2026-12-24T11:22:56.8303600Z 25: 
+2026-12-24T11:22:56.8304080Z 25: 1  tone 41 Hz cut at about 250 ms: the worst of 12 cut points 1.3 ms apart. The ending's largest corner
+2026-12-24T11:22:56.8304740Z 25:    (second difference) re the sound's level, dB: a hard step shows near 0 dB
+2026-12-24T11:22:56.8306610Z 25:    stop                                     | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8307380Z 25:    pause                                    | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8307990Z 25:    switch to another sample                 | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8308650Z 25:    restart the sample                       | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8309400Z 25:    move the position (to 0.6 s)             | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8310060Z 25:    MIDI note to the browser (restarts it)   | today   +0.0 dB | 3 ms   -71.4 dB | 5 ms   -78.7 dB
+2026-12-24T11:22:56.8310590Z 25: 
+2026-12-24T11:22:56.8311730Z 25: 2  rapid navigation: a new tone every s ms for 1 s (each one handed back). Largest corner in the output re the
+2026-12-24T11:22:56.8312470Z 25:    level (a new tone starting from zero has a corner of its own, about -30 dB); fades started; fades cut short
+2026-12-24T11:22:56.8313510Z 25:    every   1.0 ms | today          +0.0 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -11.9 dB, fades 1000, taken over    0, cut 998 | 3 ms          -29.4 dB, fades 1000, taken over  998, cut   0 | 5 ms          -29.9 dB, fades 1000, taken over  998, cut   0
+2026-12-24T11:22:56.8314860Z 25:    every   2.0 ms | today          +0.1 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -30.5 dB, fades  500, taken over    0, cut   0 | 3 ms          -30.5 dB, fades  500, taken over    0, cut   0 | 5 ms          -31.4 dB, fades  500, taken over  498, cut   0
+2026-12-24T11:22:56.8316100Z 25:    every   5.0 ms | today          -0.4 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -30.4 dB, fades  200, taken over    0, cut   0 | 3 ms          -30.4 dB, fades  200, taken over    0, cut   0 | 5 ms          -30.4 dB, fades  200, taken over    0, cut   0
+2026-12-24T11:22:56.8317340Z 25:    every  10.0 ms | today          -0.2 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -30.4 dB, fades  100, taken over    0, cut   0 | 3 ms          -30.4 dB, fades  100, taken over    0, cut   0 | 5 ms          -30.4 dB, fades  100, taken over    0, cut   0
+2026-12-24T11:22:56.8318590Z 25:    every  33.0 ms | today          -2.7 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -30.3 dB, fades   31, taken over    0, cut   0 | 3 ms          -30.3 dB, fades   31, taken over    0, cut   0 | 5 ms          -30.3 dB, fades   31, taken over    0, cut   0
+2026-12-24T11:22:56.8320390Z 25:    every 100.0 ms | today         -30.4 dB, fades    0, taken over    0, cut   0 | 3 ms, no t/o  -30.4 dB, fades   10, taken over    0, cut   0 | 3 ms          -30.4 dB, fades   10, taken over    0, cut   0 | 5 ms          -30.4 dB, fades   10, taken over    0, cut   0
+2026-12-24T11:22:56.8321190Z 25: 
+2026-12-24T11:22:56.8321670Z 25: 3  stress: 1 000 switches 1 ms apart (a third of them MIDI notes on the audio thread), then stop and one reclaim
+2026-12-24T11:22:56.8322980Z 25:    3 ms (no take-over) fades 1000, taken over    0, cut 998; most buffers kept 2, list full 0; after the fades 2 kept, 2 freed by the reclaim, 0 left; allocations in processBlock 0
+2026-12-24T11:22:56.8324060Z 25:    3 ms (take-over)  fades 1000, taken over  998, cut   0; most buffers kept 2, list full 0; after the fades 2 kept, 2 freed by the reclaim, 0 left; allocations in processBlock 0
+2026-12-24T11:22:56.8325160Z 25:    5 ms (no take-over) fades 1000, taken over    0, cut 998; most buffers kept 2, list full 0; after the fades 2 kept, 2 freed by the reclaim, 0 left; allocations in processBlock 0
+2026-12-24T11:22:56.8326530Z 25:    5 ms (take-over)  fades 1000, taken over  998, cut   0; most buffers kept 2, list full 0; after the fades 2 kept, 2 freed by the reclaim, 0 left; allocations in processBlock 0
+2026-12-24T11:22:56.8327500Z 25: 
+2026-12-24T11:22:56.8327880Z 25: All invariants hold.
+2026-12-24T11:22:56.8350430Z  7/14 Test #25: profile.audition .................   Passed   16.62 sec
+2026-12-24T11:22:56.8364450Z test 26
+2026-12-24T11:22:56.8366990Z       Start 26: profile.fxcost
+2026-12-24T11:22:56.8371270Z 
+2026-12-24T11:22:56.8372010Z 26: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_fx_cost_study "3"
+2026-12-24T11:22:56.8373040Z 26: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:22:56.8379270Z 26: Test timeout computed to be: 1800
+2026-12-24T11:23:21.7098910Z 26: == Test Build 6 WP15: the built-in effects' cost, SMOOTH FX MOVES off / on (best of 3; wall time; not native unless the profile run says so)
+2026-12-24T11:23:21.7099900Z 26: effect        |  44k/256 off  on  on/off |  48k/256 off  on  on/off |  48k/64  off  on  on/off |  96k/256 off  on  on/off | 192k/256 off  on  on/off
+2026-12-24T11:23:21.7100850Z 26:   (each figure: % of the block's real time for one effect)
+2026-12-24T11:23:21.7101400Z 26: FILTER        |         0.102 0.275  2.69 |         0.113 0.304  2.69 |         0.133 0.335  2.53 |         0.232 0.618  2.67 |         0.456 1.232  2.70
+2026-12-24T11:23:21.7102050Z 26: DRIVE         |         0.092 0.175  1.90 |         0.096 0.180  1.88 |         0.120 0.191  1.59 |         0.190 0.358  1.89 |         0.382 0.665  1.74
+2026-12-24T11:23:21.7102680Z 26: COMPRESSOR    |         0.141 0.169  1.20 |         0.156 0.184  1.18 |         0.201 0.229  1.14 |         0.289 0.340  1.18 |         0.624 0.690  1.11
+2026-12-24T11:23:21.7103340Z 26: DELAY         |         0.073 0.146  2.00 |         0.081 0.173  2.14 |         0.110 0.196  1.78 |         0.170 0.341  2.00 |         0.313 0.630  2.01
+2026-12-24T11:23:21.7103990Z 26: REVERB        |         0.147 0.153  1.04 |         0.162 0.165  1.02 |         0.174 0.178  1.02 |         0.303 0.328  1.08 |         0.643 0.605  0.94
+2026-12-24T11:23:21.7104720Z 26: CHORUS        |         0.132 0.143  1.09 |         0.148 0.156  1.05 |         0.174 0.183  1.05 |         0.283 0.287  1.01 |         0.548 0.620  1.13
+2026-12-24T11:23:21.7105310Z 26: VAST          |         0.722 0.809  1.12 |         0.788 0.877  1.11 |         0.839 0.932  1.11 |         1.877 1.903  1.01 |         3.383 3.496  1.03
+2026-12-24T11:23:21.7105940Z 26: SPACE         |         0.582 0.686  1.18 |         0.634 0.704  1.11 |         0.697 0.737  1.06 |         1.279 1.406  1.10 |         2.657 2.964  1.12
+2026-12-24T11:23:21.7106590Z 26: TAPE ECHO     |         0.648 0.639  0.99 |         0.733 0.690  0.94 |         0.774 0.730  0.94 |         1.397 1.427  1.02 |         2.821 2.843  1.01
+2026-12-24T11:23:21.7107580Z 26: ENSEMBLE      |         0.181 0.194  1.07 |         0.196 0.210  1.07 |         0.209 0.221  1.06 |         0.359 0.404  1.13 |         0.676 0.724  1.07
+2026-12-24T11:23:21.7108290Z 26: ROOMS         |         0.866 0.908  1.05 |         0.947 1.041  1.10 |         0.996 0.999  1.00 |         1.932 2.062  1.07 |         3.950 4.053  1.03
+2026-12-24T11:23:21.7108980Z 26: SPRING        |         0.882 0.848  0.96 |         0.931 0.953  1.02 |         0.969 1.034  1.07 |         2.004 2.109  1.05 |         4.078 3.953  0.97
+2026-12-24T11:23:21.7109700Z 26: DUB DELAY     |         0.939 0.828  0.88 |         1.002 0.892  0.89 |         0.989 0.995  1.01 |         1.959 1.838  0.94 |         3.965 3.932  0.99
+2026-12-24T11:23:21.7110370Z 26: BBD DELAY     |         0.253 0.260  1.03 |         0.275 0.285  1.04 |         0.315 0.300  0.95 |         0.500 0.559  1.12 |         0.989 1.080  1.09
+2026-12-24T11:23:21.7111160Z 26: GRAIN DELAY   |         0.181 0.181  1.00 |         0.213 0.213  1.00 |         0.246 0.245  1.00 |         0.392 0.392  1.00 |         0.846 0.790  0.93
+2026-12-24T11:23:21.7111820Z 26: MULTI-TAP     |         0.237 0.251  1.06 |         0.261 0.252  0.97 |         0.274 0.298  1.09 |         0.517 0.513  0.99 |         0.961 1.026  1.07
+2026-12-24T11:23:21.7112570Z 26: FLANGER       |         0.146 0.162  1.12 |         0.157 0.176  1.12 |         0.188 0.206  1.10 |         0.290 0.325  1.12 |         0.628 0.648  1.03
+2026-12-24T11:23:21.7113620Z 26: PHASER        |         0.376 0.414  1.10 |         0.440 0.416  0.95 |         0.439 0.486  1.11 |         0.810 0.868  1.07 |         1.672 1.739  1.04
+2026-12-24T11:23:21.7114440Z 26: ROTARY        |         0.673 0.717  1.07 |         0.732 0.741  1.01 |         0.769 0.757  0.98 |         1.616 1.541  0.95 |         3.160 3.117  0.99
+2026-12-24T11:23:21.7115100Z 26: TREMOLO       |         0.168 0.165  0.98 |         0.177 0.177  1.00 |         0.212 0.212  1.00 |         0.333 0.352  1.06 |         0.705 0.715  1.01
+2026-12-24T11:23:21.7115760Z 26: FREQ SHIFTER  |         0.214 0.212  0.99 |         0.222 0.231  1.04 |         0.251 0.271  1.08 |         0.462 0.489  1.06 |         0.905 0.916  1.01
+2026-12-24T11:23:21.7116430Z 26: AUTO-FILTER   |         0.276 0.283  1.03 |         0.296 0.309  1.04 |         0.339 0.345  1.02 |         0.563 0.596  1.06 |         1.089 1.187  1.09
+2026-12-24T11:23:21.7117720Z 26: DIMENSION     |         0.086 0.094  1.09 |         0.094 0.101  1.08 |         0.120 0.125  1.04 |         0.200 0.212  1.06 |         0.406 0.390  0.96
+2026-12-24T11:23:21.7118490Z 26: MORPH FILTER  |         0.245 0.275  1.12 |         0.287 0.298  1.04 |         0.312 0.315  1.01 |         0.565 0.595  1.05 |         1.070 1.107  1.04
+2026-12-24T11:23:21.7119600Z 26: PHAT CRUSHER  |         1.458 1.547  1.06 |         1.703 1.837  1.08 |         1.811 1.715  0.95 |         3.190 3.297  1.03 |         6.341 6.802  1.07
+2026-12-24T11:23:21.7120520Z 26: the most expensive with it on: PHAT CRUSHER at 192k/256 6.802 % of real time; the largest on / off ratio (renders over 2 ms): FILTER at 192k/256 x2.70
+2026-12-24T11:23:21.7121060Z 26: 
+2026-12-24T11:23:21.7121370Z 26: == the factory libraries: memory, first call, the browser's search
+2026-12-24T11:23:21.7122000Z 26: FX library: 512 presets, 73 modulators, about 148.2 KB; built in 0.37 ms on first use
+2026-12-24T11:23:21.7122620Z 26: TABLE library: 512 tables, about 213.6 KB (sizeof one 296 bytes); built in 0.24 ms on first use
+2026-12-24T11:23:21.7123100Z 26:   search "dub" in the FX library: 58 found, 0.303 ms a keystroke
+2026-12-24T11:23:21.7123630Z 26:   search "reverb" in the FX library: 4 found, 0.345 ms a keystroke
+2026-12-24T11:23:21.7124150Z 26:   search "x" in the FX library: 108 found, 0.285 ms a keystroke
+2026-12-24T11:23:21.7124530Z 26:   search "arp" in the TABLE library: 72 found, 0.328 ms a keystroke
+2026-12-24T11:23:21.7125080Z 26:   search "glide" in the TABLE library: 7 found, 0.338 ms a keystroke
+2026-12-24T11:23:21.7125450Z 26: 
+2026-12-24T11:23:21.7125670Z 26: FX COST STUDY: invariants held (measurements only)
+2026-12-24T11:23:21.7126140Z  8/14 Test #26: profile.fxcost ...................   Passed   24.87 sec
+2026-12-24T11:23:21.7126590Z test 27
+2026-12-24T11:23:21.7126830Z       Start 27: profile.new027
+2026-12-24T11:23:21.7126980Z 
+2026-12-24T11:23:21.7127310Z 27: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_reverse_study
+2026-12-24T11:23:21.7127880Z 27: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:23:21.7128330Z 27: Test timeout computed to be: 600
+2026-12-24T11:23:24.5340280Z 27: Twisted Tracker NEW-027: reverse against forward playback per model (measurements; nothing is switched or changed).
+2026-12-24T11:23:24.5341220Z 27: A looped sine, 32768 samples at 48 kHz from 100 ms in. 'res' = all non-fundamental power re the fundamental;
+2026-12-24T11:23:24.5341950Z 27: 'spur' = the largest single spur re the fundamental; 'rev-fwd' = how much more residual the reverse branch has (dB);
+2026-12-24T11:23:24.5342610Z 27: 'level' = the reverse render's RMS re the forward one (dB).
+2026-12-24T11:23:24.5343040Z 27: 
+2026-12-24T11:23:24.5343280Z 27: 1000 Hz sine (as written; at C-3 it plays at 1000 Hz)
+2026-12-24T11:23:24.5343750Z 27:   model                           note    out Hz   fwd res fwd spur   rev res rev spur   rev-fwd   level
+2026-12-24T11:23:24.5344330Z 27:   CLEAN, STEPPED off (linear)     C-1      250.5     -45.3    -47.7     -19.2    -23.8     +26.1   +0.11
+2026-12-24T11:23:24.5345410Z 27:   CLEAN, STEPPED off (linear)     C-2      499.5     -45.3    -47.7     -19.2    -23.8     +26.1   +0.10
+2026-12-24T11:23:24.5345950Z 27:   CLEAN, STEPPED off (linear)     C-3     1000.5     -45.3    -47.7     -19.2    -23.8     +26.1   +0.11
+2026-12-24T11:23:24.5346460Z 27:   CLEAN, STEPPED off (linear)     G-3     1498.5     -45.3    -47.7     -19.2    -23.8     +26.1   +0.10
+2026-12-24T11:23:24.5347020Z 27:   CLEAN, STEPPED off (linear)     C-4     1999.5     -45.3    -47.7     -19.0    -24.4     +26.2   +0.10
+2026-12-24T11:23:24.5347570Z 27:   A500, STEPPED off, 8-bit        C-1      250.5     -45.1    -50.3     -23.4    -26.4     +21.7   +0.08
+2026-12-24T11:23:24.5348120Z 27:   A500, STEPPED off, 8-bit        C-2      499.5     -47.0    -54.4     -27.1    -30.5     +20.0   +0.06
+2026-12-24T11:23:24.5348810Z 27:   A500, STEPPED off, 8-bit        C-3     1000.5     -49.2    -62.6     -28.7    -33.7     +20.5   +0.06
+2026-12-24T11:23:24.5349350Z 27:   A500, STEPPED off, 8-bit        G-3     1498.5     -49.7    -59.6     -26.3    -29.6     +23.4   +0.06
+2026-12-24T11:23:24.5349890Z 27:   A500, STEPPED off, 8-bit        C-4     1999.5     -50.2    -61.0     -27.3    -33.5     +22.9   +0.06
+2026-12-24T11:23:24.5350390Z 27:   A1200, STEPPED off, 8-bit       C-1      250.5     -43.6    -48.0     -20.1    -24.2     +23.4   +0.10
+2026-12-24T11:23:24.5350960Z 27:   A1200, STEPPED off, 8-bit       C-2      499.5     -44.2    -48.9     -21.0    -25.0     +23.2   +0.09
+2026-12-24T11:23:24.5351510Z 27:   A1200, STEPPED off, 8-bit       C-3     1000.5     -45.3    -51.0     -22.0    -27.1     +23.3   +0.08
+2026-12-24T11:23:24.5352000Z 27:   A1200, STEPPED off, 8-bit       G-3     1498.5     -45.7    -52.0     -22.0    -28.1     +23.7   +0.08
+2026-12-24T11:23:24.5352510Z 27:   A1200, STEPPED off, 8-bit       C-4     1999.5     -45.5    -51.2     -21.6    -27.9     +23.9   +0.08
+2026-12-24T11:23:24.5353030Z 27:   A4000, STEPPED off, 8-bit       C-1      250.5     -44.9    -50.0     -23.1    -26.1     +21.8   +0.08
+2026-12-24T11:23:24.5353570Z 27:   A4000, STEPPED off, 8-bit       C-2      499.5     -46.8    -53.8     -26.4    -30.0     +20.3   +0.06
+2026-12-24T11:23:24.5354060Z 27:   A4000, STEPPED off, 8-bit       C-3     1000.5     -48.9    -60.8     -28.1    -33.7     +20.8   +0.06
+2026-12-24T11:23:24.5354630Z 27:   A4000, STEPPED off, 8-bit       G-3     1498.5     -49.4    -59.7     -26.0    -29.7     +23.4   +0.06
+2026-12-24T11:23:24.5355260Z 27:   A4000, STEPPED off, 8-bit       C-4     1999.5     -49.9    -60.0     -26.8    -33.5     +23.0   +0.06
+2026-12-24T11:23:24.5355900Z 27:   S950 (12-bit, stepped)          C-1      250.5     -20.2    -23.9     -19.6    -23.8      +0.5   +0.01
+2026-12-24T11:23:24.5356500Z 27:   S950 (12-bit, stepped)          C-2      499.5     -21.5    -24.2     -20.2    -23.8      +1.3   +0.01
+2026-12-24T11:23:24.5357040Z 27:   S950 (12-bit, stepped)          C-3     1000.5     -26.5    -27.1     -22.0    -25.5      +4.5   +0.02
+2026-12-24T11:23:24.5358120Z 27:   S950 (12-bit, stepped)          G-3     1498.5     -53.1    -54.9     -24.9    -30.1     +28.2   +0.03
+2026-12-24T11:23:24.5358670Z 27:   S950 (12-bit, stepped)          C-4     1999.5     -33.1    -34.7     -21.6    -25.6     +11.4   +0.05
+2026-12-24T11:23:24.5359210Z 27:   S1000 (16-bit)                  C-1      250.5     -45.3    -47.7     -19.4    -23.8     +25.9   +0.11
+2026-12-24T11:23:24.5359780Z 27:   S1000 (16-bit)                  C-2      499.5     -45.3    -47.7     -19.6    -23.8     +25.8   +0.10
+2026-12-24T11:23:24.5360310Z 27:   S1000 (16-bit)                  C-3     1000.5     -45.3    -47.7     -19.3    -23.8     +26.0   +0.10
+2026-12-24T11:23:24.5360820Z 27:   S1000 (16-bit)                  G-3     1498.5     -57.3    -60.3     -24.4    -30.1     +32.9   +0.07
+2026-12-24T11:23:24.5361310Z 27:   S1000 (16-bit)                  C-4     1999.5     -45.4    -47.7     -19.5    -24.4     +25.9   +0.10
+2026-12-24T11:23:24.5361860Z 27:   CLEAN, STEPPED on (blep path)   C-1      250.5     -19.8    -23.8     -19.7    -23.9      +0.1   +0.00
+2026-12-24T11:23:24.5362630Z 27:   CLEAN, STEPPED on (blep path)   C-2      499.5     -20.4    -23.8     -20.3    -24.2      +0.1   +0.00
+2026-12-24T11:23:24.5363250Z 27:   CLEAN, STEPPED on (blep path)   C-3     1000.5     -21.3    -23.8     -20.8    -25.4      +0.6   -0.00
+2026-12-24T11:23:24.5363890Z 27:   CLEAN, STEPPED on (blep path)   G-3     1498.5     -64.5    -72.2     -24.7    -30.1     +39.8   -0.00
+2026-12-24T11:23:24.5364560Z 27:   CLEAN, STEPPED on (blep path)   C-4     1999.5     -63.8    -69.7     -20.7    -26.2     +43.1   +0.01
+2026-12-24T11:23:24.5365250Z 27:   A500, STEPPED on, 8-bit (blep)  C-1      250.5     -23.7    -26.4     -23.6    -26.5      +0.1   +0.00
+2026-12-24T11:23:24.5365760Z 27:   A500, STEPPED on, 8-bit (blep)  C-2      499.5     -28.3    -30.5     -27.4    -30.9      +0.8   +0.00
+2026-12-24T11:23:24.5366450Z 27:   A500, STEPPED on, 8-bit (blep)  C-3     1000.5     -36.9    -38.8     -29.0    -33.7      +7.9   -0.00
+2026-12-24T11:23:24.5367060Z 27:   A500, STEPPED on, 8-bit (blep)  G-3     1498.5     -49.9    -65.9     -26.3    -29.6     +23.6   -0.01
+2026-12-24T11:23:24.5367660Z 27:   A500, STEPPED on, 8-bit (blep)  C-4     1999.5     -50.7    -66.0     -27.6    -33.4     +23.0   -0.02
+2026-12-24T11:23:24.5368220Z 27:   A1200, STEPPED on, 8-bit (blep) C-1      250.5     -20.6    -24.2     -20.5    -24.3      +0.1   +0.01
+2026-12-24T11:23:24.5368780Z 27:   A1200, STEPPED on, 8-bit (blep) C-2      499.5     -22.0    -25.0     -21.8    -25.4      +0.2   +0.00
+2026-12-24T11:23:24.5369410Z 27:   A1200, STEPPED on, 8-bit (blep) C-3     1000.5     -24.7    -27.1     -23.4    -28.7      +1.4   -0.00
+2026-12-24T11:23:24.5369960Z 27:   A1200, STEPPED on, 8-bit (blep) G-3     1498.5     -47.3    -64.5     -25.2    -30.0     +22.0   -0.00
+2026-12-24T11:23:24.5370520Z 27:   A1200, STEPPED on, 8-bit (blep) C-4     1999.5     -47.8    -64.9     -22.9    -29.0     +24.9   -0.00
+2026-12-24T11:23:24.5370950Z 27: 
+2026-12-24T11:23:24.5371170Z 27: 3500 Hz sine (as written; at C-3 it plays at 3500 Hz)
+2026-12-24T11:23:24.5371640Z 27:   model                           note    out Hz   fwd res fwd spur   rev res rev spur   rev-fwd   level
+2026-12-24T11:23:24.5372200Z 27:   CLEAN, STEPPED off (linear)     C-1      874.5     -21.9    -22.9      -7.9    -11.4     +14.0   +1.26
+2026-12-24T11:23:24.5372730Z 27:   CLEAN, STEPPED off (linear)     C-2     1750.5     -21.9    -22.9      -7.9    -11.4     +14.0   +1.27
+2026-12-24T11:23:24.5373360Z 27:   CLEAN, STEPPED off (linear)     C-3     3499.5     -21.9    -22.9      -7.9    -11.4     +14.0   +1.27
+2026-12-24T11:23:24.5373920Z 27:   CLEAN, STEPPED off (linear)     G-3     5244.1     -21.9    -22.9      -7.9    -11.4     +14.0   +1.27
+2026-12-24T11:23:24.5374480Z 27:   CLEAN, STEPPED off (linear)     C-4     7000.5     -21.9    -22.9      -7.8    -11.9     +14.1   +1.27
+2026-12-24T11:23:24.5374980Z 27:   A500, STEPPED off, 8-bit        C-1      874.5     -24.1    -24.7     -11.6    -13.2     +12.5   +0.92
+2026-12-24T11:23:24.5375520Z 27:   A500, STEPPED off, 8-bit        C-2     1750.5     -27.3    -27.7     -14.5    -16.2     +12.8   +0.79
+2026-12-24T11:23:24.5376070Z 27:   A500, STEPPED off, 8-bit        C-3     3499.5     -32.1    -33.0     -15.6    -20.9     +16.5   +0.76
+2026-12-24T11:23:24.5376700Z 27:   A500, STEPPED off, 8-bit        G-3     5244.1     -32.7    -35.3     -13.1    -16.8     +19.6   +0.85
+2026-12-24T11:23:24.5377190Z 27:   A500, STEPPED off, 8-bit        C-4     7000.5     -30.0    -31.2     -11.3    -16.7     +18.7   +0.93
+2026-12-24T11:23:24.5377740Z 27:   A1200, STEPPED off, 8-bit       C-1      874.5     -22.2    -23.1      -8.8    -11.7     +13.4   +1.16
+2026-12-24T11:23:24.5378290Z 27:   A1200, STEPPED off, 8-bit       C-2     1750.5     -22.9    -23.7      -9.5    -12.3     +13.4   +1.08
+2026-12-24T11:23:24.5378790Z 27:   A1200, STEPPED off, 8-bit       C-3     3499.5     -24.5    -25.3     -10.4    -13.8     +14.1   +1.01
+2026-12-24T11:23:24.5379530Z 27:   A1200, STEPPED off, 8-bit       G-3     5244.1     -25.1    -26.4     -10.2    -14.9     +14.8   +1.02
+2026-12-24T11:23:24.5380070Z 27:   A1200, STEPPED off, 8-bit       C-4     7000.5     -24.5    -26.2      -9.5    -15.2     +15.0   +1.08
+2026-12-24T11:23:24.5380620Z 27:   A4000, STEPPED off, 8-bit       C-1      874.5     -23.9    -24.5     -11.3    -13.0     +12.6   +0.94
+2026-12-24T11:23:24.5381150Z 27:   A4000, STEPPED off, 8-bit       C-2     1750.5     -26.8    -27.3     -14.0    -15.8     +12.8   +0.81
+2026-12-24T11:23:24.5381700Z 27:   A4000, STEPPED off, 8-bit       C-3     3499.5     -31.1    -32.0     -15.1    -20.6     +16.0   +0.77
+2026-12-24T11:23:24.5382240Z 27:   A4000, STEPPED off, 8-bit       G-3     5244.1     -31.5    -35.5     -12.9    -16.9     +18.6   +0.86
+2026-12-24T11:23:24.5382800Z 27:   A4000, STEPPED off, 8-bit       C-4     7000.5     -29.1    -31.2     -11.2    -16.6     +17.9   +0.94
+2026-12-24T11:23:24.5383350Z 27:   S950 (12-bit, stepped)          C-1      874.5      -8.8    -11.5      -8.3    -11.4      +0.5   +0.06
+2026-12-24T11:23:24.5383910Z 27:   S950 (12-bit, stepped)          C-2     1750.5      -9.8    -11.7      -8.8    -11.4      +1.1   +0.13
+2026-12-24T11:23:24.5384460Z 27:   S950 (12-bit, stepped)          C-3     3499.5     -12.4    -12.5      -9.7    -11.5      +2.7   +0.27
+2026-12-24T11:23:24.5385000Z 27:   S950 (12-bit, stepped)          G-3     5244.1     -33.1    -38.2     -13.5    -18.5     +19.5   +0.36
+2026-12-24T11:23:24.5385550Z 27:   S950 (12-bit, stepped)          C-4     7000.5     -27.8    -29.4     -11.2    -15.8     +16.6   +0.60
+2026-12-24T11:23:24.5386140Z 27:   S1000 (16-bit)                  C-1      874.5     -21.9    -22.9      -8.2    -11.4     +13.8   +1.23
+2026-12-24T11:23:24.5386650Z 27:   S1000 (16-bit)                  C-2     1750.5     -22.0    -22.9      -8.3    -11.4     +13.6   +1.22
+2026-12-24T11:23:24.5387170Z 27:   S1000 (16-bit)                  C-3     3499.5     -22.5    -22.9      -9.0    -11.4     +13.6   +1.14
+2026-12-24T11:23:24.5387710Z 27:   S1000 (16-bit)                  G-3     5244.1     -24.7    -26.7      -9.7    -15.2     +15.0   +1.08
+2026-12-24T11:23:24.5388260Z 27:   S1000 (16-bit)                  C-4     7000.5     -29.2    -30.3     -10.8    -15.8     +18.4   +0.97
+2026-12-24T11:23:24.5388780Z 27:   CLEAN, STEPPED on (blep path)   C-1      874.5      -8.5    -11.4      -8.4    -11.5      +0.0   -0.00
+2026-12-24T11:23:24.5389630Z 27:   CLEAN, STEPPED on (blep path)   C-2     1750.5      -9.0    -11.4      -8.9    -11.7      +0.1   -0.00
+2026-12-24T11:23:24.5390240Z 27:   CLEAN, STEPPED on (blep path)   C-3     3499.5     -11.1    -11.4      -9.9    -12.5      +1.2   +0.02
+2026-12-24T11:23:24.5390840Z 27:   CLEAN, STEPPED on (blep path)   G-3     5244.1     -14.2    -14.2     -10.6    -16.6      +3.6   +0.03
+2026-12-24T11:23:24.5391460Z 27:   CLEAN, STEPPED on (blep path)   C-4     7000.5     -52.2    -58.9     -11.1    -15.9     +41.1   -0.00
+2026-12-24T11:23:24.5391980Z 27:   A500, STEPPED on, 8-bit (blep)  C-1      874.5     -11.8    -13.2     -11.7    -13.3      +0.1   -0.00
+2026-12-24T11:23:24.5392590Z 27:   A500, STEPPED on, 8-bit (blep)  C-2     1750.5     -15.4    -16.2     -14.8    -16.5      +0.6   -0.00
+2026-12-24T11:23:24.5393160Z 27:   A500, STEPPED on, 8-bit (blep)  C-3     3499.5     -21.5    -21.5     -16.0    -20.8      +5.5   +0.00
+2026-12-24T11:23:24.5393700Z 27:   A500, STEPPED on, 8-bit (blep)  G-3     5244.1     -31.4    -31.6     -13.2    -16.7     +18.2   +0.03
+2026-12-24T11:23:24.5394270Z 27:   A500, STEPPED on, 8-bit (blep)  C-4     7000.5     -44.0    -56.1     -11.3    -16.8     +32.7   -0.02
+2026-12-24T11:23:24.5394850Z 27:   A1200, STEPPED on, 8-bit (blep) C-1      874.5      -9.2    -11.7      -9.1    -11.7      +0.0   -0.00
+2026-12-24T11:23:24.5395450Z 27:   A1200, STEPPED on, 8-bit (blep) C-2     1750.5     -10.4    -12.3     -10.2    -12.5      +0.2   -0.00
+2026-12-24T11:23:24.5395990Z 27:   A1200, STEPPED on, 8-bit (blep) C-3     3499.5     -13.6    -13.8     -11.9    -14.8      +1.7   +0.01
+2026-12-24T11:23:24.5396670Z 27:   A1200, STEPPED on, 8-bit (blep) G-3     5244.1     -17.7    -17.7     -12.2    -18.1      +5.5   +0.01
+2026-12-24T11:23:24.5397260Z 27:   A1200, STEPPED on, 8-bit (blep) C-4     7000.5     -45.5    -58.2     -11.5    -16.1     +33.9   -0.03
+2026-12-24T11:23:24.5397640Z 27: 
+2026-12-24T11:23:24.5397900Z 27: measurement invariants: all hold
+2026-12-24T11:23:24.5398330Z  9/14 Test #27: profile.new027 ...................   Passed    2.82 sec
+2026-12-24T11:23:24.5398710Z test 28
+2026-12-24T11:23:24.5398910Z       Start 28: profile.matrix
+2026-12-24T11:23:24.5399110Z 
+2026-12-24T11:23:24.5399470Z 28: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_active_tail_study "matrix" "3"
+2026-12-24T11:23:24.5400090Z 28: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:23:24.5400680Z 28: Test timeout computed to be: 1800
+2026-12-24T11:23:24.6649900Z 28: M  native matrix (handover R16 s3). Candidate: DSP-Lab round 15, take-over slots 32, tails a voice 2. 3.0 s a row.
+2026-12-24T11:23:24.6650720Z 28:    Loads: 16 tracks of a looped sub (volume 8) + 4 key voices; 'every line' = a note every 9.8 ms; flood = 16 keys a ms;
+2026-12-24T11:23:24.6651400Z 28:    STOP = the STOP study (2 ms) with a stop and restart every 50 ms. Times include key handling, as the processor runs it.
+2026-12-24T11:23:24.6652110Z 28:    rate   block load               mean us    p99 us  worst us  worst% missed tails voices stolen   cut stops qpeak median us    p95 us
+2026-12-24T11:23:24.6652790Z 28:    44100  32    study off             19.4      24.6     145.9   20.1%      0     0     20      0     0     0     0      19.4      20.3
+2026-12-24T11:23:24.7588270Z 28:    44100  32    idle (study on)       20.1      31.0      91.5   12.6%      0     0     20      0     0     0     0      19.5      24.0
+2026-12-24T11:23:24.8792450Z 28:    44100  32    hard cuts             21.4      44.6     102.4   14.1%      0     0     20      0     0     0     0      19.5      37.8
+2026-12-24T11:23:24.9910950Z 28:    44100  32    2 ms release          24.6      55.0     137.3   18.9%      0    16     36      0     0     0     0      19.6      46.6
+2026-12-24T11:23:25.1318410Z 28:    44100  32    3 ms release          26.1      54.9      96.8   13.3%      0    16     36      0     0     0     0      19.7      46.6
+2026-12-24T11:23:25.3644820Z 28:    44100  32    400 ms tails          53.5      91.5     111.6   15.4%      0    48     68   4848     0     0    16      49.6      80.7
+2026-12-24T11:23:25.7783510Z 28:    44100  32    flood                 97.6     160.1     357.6   49.3%      0    72     92  52936     0     0    32      98.4     131.5
+2026-12-24T11:23:25.8938110Z 28:    44100  32    STOP (2 ms)           25.4      65.9      96.0   13.2%      0    32     52      0     0   944     0      19.6      50.0
+2026-12-24T11:23:25.9797900Z 28:    44100  128   study off             73.1      91.9     142.6    4.9%      0     0     20      0     0     0     0      71.3      84.1
+2026-12-24T11:23:26.0624860Z 28:    44100  128   idle (study on)       70.5      87.5     138.6    4.8%      0     0     20      0     0     0     0      70.8      73.2
+2026-12-24T11:23:26.1543870Z 28:    44100  128   hard cuts             78.9     110.7     138.2    4.8%      0     0     20      0     0     0     0      71.6      95.8
+2026-12-24T11:23:26.2553750Z 28:    44100  128   2 ms release          87.9     136.4     154.5    5.3%      0    16     36      0     0     0     0      73.9     130.3
+2026-12-24T11:23:26.3657210Z 28:    44100  128   3 ms release          97.2     155.5     183.9    6.3%      0    16     36      0     0     0     0      92.1     145.3
+2026-12-24T11:23:26.5886830Z 28:    44100  128   400 ms tails         206.0     261.7     360.0   12.4%      0    48     68   4848     0     0    16     193.5     245.5
+2026-12-24T11:23:26.9911100Z 28:    44100  128   flood                380.6     482.2     702.4   24.2%      0    72     92  52936     0     0    32     371.8     437.2
+2026-12-24T11:23:27.1272450Z 28:    44100  128   STOP (2 ms)          119.9     358.3    8133.4  280.2%      1    32     52      0     0   944     0      88.5     200.4
+2026-12-24T11:23:27.2279960Z 28:    44100  256   study off            172.4     300.3    7041.6  121.3%      1     0     20      0     0     0     0     151.8     192.0
+2026-12-24T11:23:27.3275160Z 28:    44100  256   idle (study on)      170.5     410.8    2685.4   46.3%      0     0     20      0     0     0     0     150.5     205.2
+2026-12-24T11:23:27.4488640Z 28:    44100  256   hard cuts            213.3    1226.5    8790.8  151.4%      1     0     20      0     0     0     0     164.6     269.9
+2026-12-24T11:23:27.5684650Z 28:    44100  256   2 ms release         209.8     418.1    5183.7   89.3%      0    16     36      0     0     0     0     199.5     272.1
+2026-12-24T11:23:27.6908390Z 28:    44100  256   3 ms release         215.3     334.9    5128.7   88.4%      0    16     36      0     0     0     0     205.9     263.4
+2026-12-24T11:23:27.9603650Z 28:    44100  256   400 ms tails         470.2     884.2    5545.8   95.5%      0    48     68   4848     0     0    16     438.2     533.2
+2026-12-24T11:23:28.3834760Z 28:    44100  256   flood                804.4    1273.1    6991.5  120.4%      2    72     92  52936     0     0    32     771.9     877.8
+2026-12-24T11:23:28.4878200Z 28:    44100  256   STOP (2 ms)          184.3     277.8     303.9    5.2%      0    32     52      0     0   944     0     185.5     262.3
+2026-12-24T11:23:28.5709590Z 28:    44100  512   study off            281.1     322.0     352.5    3.0%      0     0     20      0     0     0     0     278.3     298.3
+2026-12-24T11:23:28.6520310Z 28:    44100  512   idle (study on)      274.2     308.3     342.7    3.0%      0     0     20      0     0     0     0     276.3     295.3
+2026-12-24T11:23:28.7430300Z 28:    44100  512   hard cuts            311.2     484.2    1001.0    8.6%      0     0     20      0     0     0     0     303.1     335.2
+2026-12-24T11:23:28.8428150Z 28:    44100  512   2 ms release         346.9     427.0     452.5    3.9%      0    16     36      0     0     0     0     341.8     392.0
+2026-12-24T11:23:28.9522110Z 28:    44100  512   3 ms release         385.5     447.8     489.2    4.2%      0    16     36      0     0     0     0     382.5     431.8
+2026-12-24T11:23:29.1753570Z 28:    44100  512   400 ms tails         823.0     928.1     951.0    8.2%      0    48     68   4848     0     0    16     822.1     892.8
+2026-12-24T11:23:29.6144310Z 28:    44100  512   flood               1659.1    2063.8    2223.5   19.2%      0    72     92  52936     0     0    32    1639.3    1951.6
+2026-12-24T11:23:29.7302580Z 28:    44100  512   STOP (2 ms)          402.1     627.3     735.5    6.3%      0    32     52      0     0   944     0     384.5     535.5
+2026-12-24T11:23:29.8380460Z 28:    48000  32    study off             21.4      35.7     111.0   16.6%      0     0     20      0     0     0     0      20.0      26.5
+2026-12-24T11:23:29.9482550Z 28:    48000  32    idle (study on)       21.7      38.3     340.0   51.0%      0     0     20      0     0     0     0      20.0      26.7
+2026-12-24T11:23:30.0654560Z 28:    48000  32    hard cuts             23.4      63.7     419.2   62.9%      0     0     20      0     0     0     0      20.0      43.0
+2026-12-24T11:23:30.1922700Z 28:    48000  32    2 ms release          25.5      59.3     202.5   30.4%      0    16     36      0     0     0     0      19.7      49.0
+2026-12-24T11:23:30.3214600Z 28:    48000  32    3 ms release          26.0      54.7      91.0   13.6%      0    16     36      0     0     0     0      19.6      46.1
+2026-12-24T11:23:30.5760750Z 28:    48000  32    400 ms tails          54.3      94.0     146.0   21.9%      0    48     68   4864     0     0    16      49.6      81.2
+2026-12-24T11:23:31.0110230Z 28:    48000  32    flood                 94.2     143.9     276.9   41.5%      0    72     92  52840     0     0    32      95.5     124.3
+2026-12-24T11:23:31.1342160Z 28:    48000  32    STOP (2 ms)           25.3      70.0      90.0   13.5%      0    32     52      0     0   944     0      19.6      48.0
+2026-12-24T11:23:31.2237220Z 28:    48000  128   study off             70.2      89.0     143.2    5.4%      0     0     20      0     0     0     0      68.6      76.8
+2026-12-24T11:23:31.3154140Z 28:    48000  128   idle (study on)       72.6      90.0     145.2    5.4%      0     0     20      0     0     0     0      71.1      81.3
+2026-12-24T11:23:31.4150770Z 28:    48000  128   hard cuts             79.8     109.3     143.2    5.4%      0     0     20      0     0     0     0      73.2     101.9
+2026-12-24T11:23:31.5397730Z 28:    48000  128   2 ms release         101.5     202.9     275.4   10.3%      0    16     36      0     0     0     0      86.3     158.5
+2026-12-24T11:23:31.6766860Z 28:    48000  128   3 ms release         111.1     260.9     497.9   18.7%      0    16     36      0     0     0     0     103.8     180.7
+2026-12-24T11:23:31.9558700Z 28:    48000  128   400 ms tails         239.0     421.7     863.3   32.4%      0    48     68   4864     0     0    16     224.6     314.8
+2026-12-24T11:23:32.4260820Z 28:    48000  128   flood                407.8     605.8    1046.8   39.3%      0    72     92  52840     0     0    32     394.7     510.0
+2026-12-24T11:23:32.5429880Z 28:    48000  128   STOP (2 ms)           94.4     192.8     205.0    7.7%      0    32     52      0     0   944     0      79.9     159.3
+2026-12-24T11:23:32.6321320Z 28:    48000  256   study off            139.5     159.5     213.0    4.0%      0     0     20      0     0     0     0     139.5     150.7
+2026-12-24T11:23:32.7222140Z 28:    48000  256   idle (study on)      143.2     165.2     227.4    4.3%      0     0     20      0     0     0     0     140.2     158.2
+2026-12-24T11:23:32.8197050Z 28:    48000  256   hard cuts            154.8     223.8     285.5    5.4%      0     0     20      0     0     0     0     153.3     191.0
+2026-12-24T11:23:32.9317240Z 28:    48000  256   2 ms release         181.6     242.6     296.4    5.6%      0    16     36      0     0     0     0     182.7     224.6
+2026-12-24T11:23:33.0469660Z 28:    48000  256   3 ms release         185.8     249.5     259.5    4.9%      0    16     36      0     0     0     0     186.8     229.9
+2026-12-24T11:23:33.2968450Z 28:    48000  256   400 ms tails         426.2     558.1     703.6   13.2%      0    48     68   4864     0     0    16     430.1     498.6
+2026-12-24T11:23:33.7477880Z 28:    48000  256   flood                783.3    1047.8    1469.6   27.6%      0    72     92  52840     0     0    32     771.5     896.6
+2026-12-24T11:23:33.8763720Z 28:    48000  256   STOP (2 ms)          208.4     375.1     493.7    9.3%      0    32     52      0     0   944     0     202.9     317.5
+2026-12-24T11:23:33.9717220Z 28:    48000  512   study off            302.6     402.2     508.0    4.8%      0     0     20      0     0     0     0     296.0     350.1
+2026-12-24T11:23:34.0715000Z 28:    48000  512   idle (study on)      315.6     459.7     541.8    5.1%      0     0     20      0     0     0     0     297.8     414.2
+2026-12-24T11:23:34.1745990Z 28:    48000  512   hard cuts            331.1     508.0     522.8    4.9%      0     0     20      0     0     0     0     318.3     408.8
+2026-12-24T11:23:34.2971370Z 28:    48000  512   2 ms release         401.0     579.0    1210.2   11.3%      0    16     36      0     0     0     0     390.4     517.9
+2026-12-24T11:23:34.4275010Z 28:    48000  512   3 ms release         423.6     614.5     708.4    6.6%      0    16     36      0     0     0     0     419.6     504.8
+2026-12-24T11:23:34.6925520Z 28:    48000  512   400 ms tails         902.7    1169.5    1244.6   11.7%      0    48     68   4864     0     0    16     898.5    1028.2
+2026-12-24T11:23:35.1487560Z 28:    48000  512   flood               1581.0    2176.5    3066.5   28.7%      0    72     92  52840     0     0    32    1532.4    1829.2
+2026-12-24T11:23:35.2616120Z 28:    48000  512   STOP (2 ms)          365.2     456.2     560.0    5.2%      0    32     52      0     0   944     0     349.2     418.2
+2026-12-24T11:23:35.4502280Z 28:    96000  32    study off             19.7      24.3      90.2   27.0%      0     0     20      0     0     0     0      19.5      20.2
+2026-12-24T11:23:35.6391240Z 28:    96000  32    idle (study on)       19.7      24.4      96.9   29.1%      0     0     20      0     0     0     0      19.5      20.2
+2026-12-24T11:23:35.8362720Z 28:    96000  32    hard cuts             20.7      42.4     142.8   42.8%      0     0     20      0     0     0     0      19.5      24.8
+2026-12-24T11:23:36.0684550Z 28:    96000  32    2 ms release          24.6      60.2     128.3   38.5%      0    16     36      0     0     0     0      19.6      42.0
+2026-12-24T11:23:36.3040300Z 28:    96000  32    3 ms release          25.0      52.2     105.4   31.6%      0    16     36      0     0     0     0      19.5      35.0
+2026-12-24T11:23:36.7889460Z 28:    96000  32    400 ms tails          52.7      91.0     142.5   42.8%      0    48     68   4864     0     0    16      49.6      68.0
+2026-12-24T11:23:37.5653890Z 28:    96000  32    flood                 85.0     136.0     287.4   86.2%      0    72     92  52840     0     0    32      74.7     113.8
+2026-12-24T11:23:37.7934030Z 28:    96000  32    STOP (2 ms)           24.1      58.6     108.9   32.7%      0    32     52      0     0   944     0      19.5      43.5
+2026-12-24T11:23:37.9667250Z 28:    96000  128   study off             72.9      90.5     175.1   13.1%      0     0     20      0     0     0     0      71.0      85.5
+2026-12-24T11:23:38.1379340Z 28:    96000  128   idle (study on)       71.4      89.8     168.2   12.6%      0     0     20      0     0     0     0      70.8      79.4
+2026-12-24T11:23:38.3148850Z 28:    96000  128   hard cuts             73.9     101.3     146.1   11.0%      0     0     20      0     0     0     0      71.0      91.8
+2026-12-24T11:23:38.5206300Z 28:    96000  128   2 ms release          86.6     149.2     169.0   12.7%      0    16     36      0     0     0     0      71.5     135.0
+2026-12-24T11:23:38.7402680Z 28:    96000  128   3 ms release          92.9     152.7     180.6   13.5%      0    16     36      0     0     0     0      72.8     139.6
+2026-12-24T11:23:39.2093910Z 28:    96000  128   400 ms tails         203.7     290.8     337.5   25.3%      0    48     68   4864     0     0    16     192.0     262.5
+2026-12-24T11:23:39.9842120Z 28:    96000  128   flood                339.9     459.8    1216.7   91.3%      0    72     92  52840     0     0    32     332.0     411.5
+2026-12-24T11:23:40.2302850Z 28:    96000  128   STOP (2 ms)          104.6     322.5     717.9   53.8%      0    32     52      0     0   944     0      80.7     198.4
+2026-12-24T11:23:40.4896700Z 28:    96000  256   study off            217.9     548.0     793.9   29.8%      0     0     20      0     0     0     0     155.3     515.6
+2026-12-24T11:23:40.7051280Z 28:    96000  256   idle (study on)      180.2     521.8     695.2   26.1%      0     0     20      0     0     0     0     153.5     336.3
+2026-12-24T11:23:40.9512560Z 28:    96000  256   hard cuts            206.6     596.9     645.8   24.2%      0     0     20      0     0     0     0     165.0     511.0
+2026-12-24T11:23:41.2164640Z 28:    96000  256   2 ms release         223.1     734.6     894.2   33.5%      0    16     36      0     0     0     0     190.3     474.3
+2026-12-24T11:23:41.4465870Z 28:    96000  256   3 ms release         195.3     351.3     950.2   35.6%      0    16     36      0     0     0     0     180.8     294.2
+2026-12-24T11:23:41.9643870Z 28:    96000  256   400 ms tails         450.6     723.3    1200.6   45.0%      0    48     68   4864     0     0    16     438.6     551.1
+2026-12-24T11:23:42.8188280Z 28:    96000  256   flood                749.5    1084.8    2351.7   88.2%      0    72     92  52840     0     0    32     726.6     865.5
+2026-12-24T11:23:43.0581240Z 28:    96000  256   STOP (2 ms)          203.0     409.5     945.2   35.4%      0    32     52      0     0   944     0     180.2     340.8
+2026-12-24T11:23:43.2461730Z 28:    96000  512   study off            313.3     407.6     630.2   11.8%      0     0     20      0     0     0     0     303.8     351.2
+2026-12-24T11:23:43.4389130Z 28:    96000  512   idle (study on)      322.6     657.2    1111.4   20.8%      0     0     20      0     0     0     0     303.3     423.8
+2026-12-24T11:23:43.6323540Z 28:    96000  512   hard cuts            320.9     432.7     599.7   11.2%      0     0     20      0     0     0     0     317.6     367.5
+2026-12-24T11:23:43.8577100Z 28:    96000  512   2 ms release         378.5     587.0     731.6   13.7%      0    16     36      0     0     0     0     385.8     467.8
+2026-12-24T11:23:44.0949900Z 28:    96000  512   3 ms release         402.3     609.0     847.7   15.9%      0    16     36      0     0     0     0     401.1     504.8
+2026-12-24T11:23:44.6103570Z 28:    96000  512   400 ms tails         896.1    1129.5    2263.5   42.4%      0    48     68   4864     0     0    16     888.9    1012.3
+2026-12-24T11:23:45.4517080Z 28:    96000  512   flood               1475.7    1893.4    2854.7   53.5%      0    72     92  52840     0     0    32    1475.3    1631.8
+2026-12-24T11:23:45.6863580Z 28:    96000  512   STOP (2 ms)          396.6     677.2    1443.4   27.1%      0    32     52      0     0   944     0     387.1     561.5
+2026-12-24T11:23:46.0978570Z 28:    192000 32    study off             22.1      68.2     168.6  101.2%      1     0     20      0     0     0     0      19.5      24.7
+2026-12-24T11:23:46.5081130Z 28:    192000 32    idle (study on)       22.0      59.0     129.8   77.9%      0     0     20      0     0     0     0      19.6      24.7
+2026-12-24T11:23:46.9290190Z 28:    192000 32    hard cuts             22.6      60.2     640.5  384.3%      3     0     20      0     0     0     0      19.6      27.1
+2026-12-24T11:23:47.4169260Z 28:    192000 32    2 ms release          26.3      74.0     198.7  119.2%      2    16     36      0     0     0     0      21.7      46.3
+2026-12-24T11:23:47.9481140Z 28:    192000 32    3 ms release          28.8     101.8     252.9  151.7%     14    16     36      0     0     0     0      20.9      59.8
+2026-12-24T11:23:49.0409460Z 28:    192000 32    400 ms tails          60.0     177.6     387.9  232.7%    244    48     68   4864     0     0    16      51.4      96.6
+2026-12-24T11:23:50.7310380Z 28:    192000 32    flood                 93.0     213.1     513.2  308.0%    373    72     92  52840     0     0    32      83.8     135.9
+2026-12-24T11:23:51.2487460Z 28:    192000 32    STOP (2 ms)           27.9      82.0     415.5  249.3%      3    32     52      0     0   944     0      22.8      57.3
+2026-12-24T11:23:51.6928970Z 28:    192000 128   study off             95.7     277.3     416.2   62.4%      0     0     20      0     0     0     0      81.8     238.8
+2026-12-24T11:23:52.1639230Z 28:    192000 128   idle (study on)      100.4     287.7    1045.6  156.8%      2     0     20      0     0     0     0      80.4     258.5
+2026-12-24T11:23:52.5956170Z 28:    192000 128   hard cuts             91.9     274.6     387.7   58.2%      0     0     20      0     0     0     0      75.6     239.3
+2026-12-24T11:23:53.0425090Z 28:    192000 128   2 ms release          95.4     192.8     493.8   74.1%      0    16     36      0     0     0     0      79.5     157.0
+2026-12-24T11:23:53.5154220Z 28:    192000 128   3 ms release         102.3     214.4     601.6   90.2%      0    16     36      0     0     0     0      81.2     169.2
+2026-12-24T11:23:54.5348740Z 28:    192000 128   400 ms tails         224.0     354.9    1017.8  152.7%      4    48     68   4864     0     0    16     208.1     304.8
+2026-12-24T11:23:56.1331100Z 28:    192000 128   flood                352.5     553.0    1228.9  184.3%     18    72     92  52840     0     0    32     337.6     453.2
+2026-12-24T11:23:56.5713310Z 28:    192000 128   STOP (2 ms)           93.6     221.9     516.0   77.4%      0    32     52      0     0   944     0      73.9     161.8
+2026-12-24T11:23:56.9228690Z 28:    192000 256   study off            151.0     233.2     425.6   31.9%      0     0     20      0     0     0     0     143.8     185.2
+2026-12-24T11:23:57.2733210Z 28:    192000 256   idle (study on)      150.6     246.9     536.7   40.3%      0     0     20      0     0     0     0     141.0     186.5
+2026-12-24T11:23:57.6354050Z 28:    192000 256   hard cuts            156.1     249.0     513.6   38.5%      0     0     20      0     0     0     0     150.0     195.9
+2026-12-24T11:23:58.0584620Z 28:    192000 256   2 ms release         182.8     334.6     748.8   56.2%      0    16     36      0     0     0     0     152.5     297.9
+2026-12-24T11:23:58.5063980Z 28:    192000 256   3 ms release         194.2     327.8     602.4   45.2%      0    16     36      0     0     0     0     166.0     299.7
+2026-12-24T11:23:59.4905520Z 28:    192000 256   400 ms tails         432.3     629.1    1391.2  104.3%      1    48     68   4864     0     0    16     414.4     551.6
+2026-12-24T11:24:01.1130510Z 28:    192000 256   flood                715.8    1209.1    3596.2  269.7%     14    72     92  52840     0     0    32     689.6     877.3
+2026-12-24T11:24:01.5675450Z 28:    192000 256   STOP (2 ms)          197.0     426.5     549.3   41.2%      0    32     52      0     0   944     0     164.8     322.8
+2026-12-24T11:24:01.9418930Z 28:    192000 512   study off            322.0     570.8    1070.7   40.2%      0     0     20      0     0     0     0     309.0     391.2
+2026-12-24T11:24:02.3273040Z 28:    192000 512   idle (study on)      331.3     717.3    1140.4   42.8%      0     0     20      0     0     0     0     313.9     443.4
+2026-12-24T11:24:02.7662950Z 28:    192000 512   hard cuts            380.1    1033.9    1342.8   50.4%      0     0     20      0     0     0     0     335.5     646.9
+2026-12-24T11:24:03.2828770Z 28:    192000 512   2 ms release         446.3    1111.6    1802.0   67.6%      0    16     36      0     0     0     0     393.0     774.5
+2026-12-24T11:24:03.7753170Z 28:    192000 512   3 ms release         424.2     902.7    1636.2   61.4%      0    16     36      0     0     0     0     380.4     645.2
+2026-12-24T11:24:04.8058660Z 28:    192000 512   400 ms tails         906.1    1204.9    3031.8  113.7%      1    48     68   4864     0     0    16     878.3    1061.6
+2026-12-24T11:24:06.3997600Z 28:    192000 512   flood               1405.9    1736.4    3089.2  115.8%      2    72     92  52840     0     0    32    1384.1    1609.0
+2026-12-24T11:24:06.8459500Z 28:    192000 512   STOP (2 ms)          387.3     718.8    1123.2   42.1%      0    32     52      0     0   944     0     340.9     624.9
+2026-12-24T11:24:06.8484550Z 28:    Missed: blocks that took longer than their own real time (a hosted runner's scheduling counts too; a driver's
+2026-12-24T11:24:06.8485700Z 28:    dropouts are not visible here). The worst block is one sample of the machine; p99 is the figure to compare.
+2026-12-24T11:24:06.8525150Z 10/14 Test #28: profile.matrix ...................   Passed   42.32 sec
+2026-12-24T11:24:06.8539780Z test 29
+2026-12-24T11:24:06.8540750Z       Start 29: profile.modcap16
+2026-12-24T11:24:06.8541640Z 
+2026-12-24T11:24:06.8541970Z 29: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_modcap_16 "3"
+2026-12-24T11:24:06.8542620Z 29: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:24:06.8543010Z 29: Test timeout computed to be: 1200
+2026-12-24T11:24:07.8661130Z 29: == Modulator capacity study (Test Build 6): 16 modulators, 8 routes each
+2026-12-24T11:24:07.8663320Z 29: memory: Modulator 1032 bytes (ModExt 296), song's MODULATION 16512 bytes (in every undo copy of the mixer), ModEngine 46784 bytes
+2026-12-24T11:24:07.8665470Z 29:         the mixer's settings in all (each MIXER undo step keeps a copy): 172064 bytes, 10 % of it MODULATION
+2026-12-24T11:24:07.8667280Z 29: routing: 128 routes in all (8 per modulator); plug-in parameter sets reserved per block: 1136
+2026-12-24T11:24:07.8670320Z 29: file: up to 530 bytes per modulator (v25 251 + v41 279, before route names and compression); 16 modulators: 8480 bytes
+2026-12-24T11:24:07.8672130Z 29: format: the modulator's number and the count are bytes (room for 255); a song from a 16-modulator build that
+2026-12-24T11:24:07.8673720Z 29:         uses more than 16 would need its own gate - earlier builds keep only numbers below 16
+2026-12-24T11:24:07.8674810Z 29: 
+2026-12-24T11:24:07.8675610Z 29: rate     block         | TYPICAL (half on, 2 routes)        | WORST (all on, heaviest, 8 routes)
+2026-12-24T11:24:07.8677250Z 29:                        |  mean us   p99 us   max us   CPU % |  mean us   p99 us   max us   CPU %
+2026-12-24T11:24:07.8678450Z 29: 44.1     32            |     1.67     3.83     38.2   0.230 |     2.41     3.17     36.9   0.332
+2026-12-24T11:24:07.8680380Z 29: 44.1     64            |     2.34     4.96     38.9   0.161 |     3.15     7.33     38.8   0.217
+2026-12-24T11:24:07.8682000Z 29: 44.1     128           |     3.34     6.96     39.3   0.115 |     4.67    18.96     42.2   0.161
+2026-12-24T11:24:07.8683240Z 29: 44.1     256           |     6.88    23.29     42.0   0.118 |     7.64    23.67     44.2   0.132
+2026-12-24T11:24:07.8684280Z 29: 44.1     512           |    11.80    28.25     42.2   0.102 |    12.54    25.58     47.5   0.108
+2026-12-24T11:24:07.8684940Z 29: 44.1     1024          |    22.59    37.21     44.4   0.097 |    23.41    28.50     33.9   0.101
+2026-12-24T11:24:07.8685460Z 29: 48.0     32            |     1.49     2.04     42.0   0.224 |     2.35     5.83     40.9   0.353
+2026-12-24T11:24:07.8686010Z 29: 48.0     64            |     2.06     4.83     38.2   0.154 |     3.27     8.33     59.5   0.246
+2026-12-24T11:24:07.8686450Z 29: 48.0     128           |     3.37     4.88     40.4   0.126 |     4.66    13.71     51.2   0.175
+2026-12-24T11:24:07.8686900Z 29: 48.0     256           |     6.53    23.29     48.8   0.122 |     7.72    23.62     43.6   0.145
+2026-12-24T11:24:07.8687810Z 29: 48.0     512           |    13.07    44.92     48.9   0.122 |    12.43    30.88     48.3   0.116
+2026-12-24T11:24:07.8689600Z 29: 48.0     1024          |    25.14    62.25     83.6   0.118 |    26.02    60.54     62.7   0.122
+2026-12-24T11:24:07.8690720Z 29: 96.0     32            |     1.61     3.67     38.2   0.482 |     2.38     3.08     43.8   0.713
+2026-12-24T11:24:07.8692150Z 29: 96.0     64            |     2.19     2.79     48.3   0.328 |     2.99     6.92     46.0   0.448
+2026-12-24T11:24:07.8693650Z 29: 96.0     128           |     3.51     6.83     41.2   0.263 |     4.33     9.00     47.2   0.325
+2026-12-24T11:24:07.8694770Z 29: 96.0     256           |     6.25    10.62     41.6   0.234 |     7.70    38.08     44.3   0.289
+2026-12-24T11:24:07.8695970Z 29: 96.0     512           |    12.35    49.50     57.0   0.232 |    13.30    44.00     49.1   0.249
+2026-12-24T11:24:07.8697170Z 29: 96.0     1024          |    23.72    61.79     66.0   0.222 |    25.34    56.17     75.1   0.238
+2026-12-24T11:24:07.8698310Z 29: 192.0    32            |     1.53     3.71     39.8   0.917 |     2.36     5.96     69.0   1.416
+2026-12-24T11:24:07.8699730Z 29: 192.0    64            |     2.25     4.75     55.4   0.675 |     2.93     3.83     49.2   0.878
+2026-12-24T11:24:07.8700880Z 29: 192.0    128           |     3.58     6.83     68.8   0.537 |     4.34     9.29     50.2   0.650
+2026-12-24T11:24:07.8702300Z 29: 192.0    256           |     6.79    22.25     58.3   0.509 |     7.53    24.71   1102.8   0.565
+2026-12-24T11:24:07.8702930Z 29: 192.0    512           |    11.86    44.17    370.2   0.445 |    14.35    51.17     62.9   0.538
+2026-12-24T11:24:07.8703420Z 29: 192.0    1024          |    26.91    62.96    137.5   0.505 |    26.69    61.38    133.2   0.500
+2026-12-24T11:24:07.8703860Z 29: 
+2026-12-24T11:24:07.8704660Z 29: audio thread: 0 allocations inside run() / listen() across every measurement; outputs finite and in range: yes
+2026-12-24T11:24:07.8706800Z 29: (measurements on this machine only; the CPU % is of one core)
+2026-12-24T11:24:07.8731800Z 29: 0 checks failed
+2026-12-24T11:24:07.8732260Z 11/14 Test #29: profile.modcap16 .................   Passed    1.01 sec
+2026-12-24T11:24:07.8732680Z test 30
+2026-12-24T11:24:07.8732900Z       Start 30: profile.modcap32
+2026-12-24T11:24:07.8733090Z 
+2026-12-24T11:24:07.8733460Z 30: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_modcap_32 "3"
+2026-12-24T11:24:07.8733980Z 30: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:24:07.8734530Z 30: Test timeout computed to be: 1200
+2026-12-24T11:24:09.2685680Z 30: == Modulator capacity study (Test Build 6): 32 modulators, 8 routes each
+2026-12-24T11:24:09.2686790Z 30: memory: Modulator 1032 bytes (ModExt 296), song's MODULATION 33024 bytes (in every undo copy of the mixer), ModEngine 54016 bytes
+2026-12-24T11:24:09.2688670Z 30:         the mixer's settings in all (each MIXER undo step keeps a copy): 188576 bytes, 18 % of it MODULATION
+2026-12-24T11:24:09.2689450Z 30: routing: 256 routes in all (8 per modulator); plug-in parameter sets reserved per block: 1264
+2026-12-24T11:24:09.2690770Z 30: file: up to 530 bytes per modulator (v25 251 + v41 279, before route names and compression); 32 modulators: 16960 bytes
+2026-12-24T11:24:09.2691570Z 30: format: the modulator's number and the count are bytes (room for 255); a song from a 32-modulator build that
+2026-12-24T11:24:09.2692220Z 30:         uses more than 16 would need its own gate - earlier builds keep only numbers below 16
+2026-12-24T11:24:09.2692790Z 30: 
+2026-12-24T11:24:09.2693280Z 30: rate     block         | TYPICAL (half on, 2 routes)        | WORST (all on, heaviest, 8 routes)
+2026-12-24T11:24:09.2693900Z 30:                        |  mean us   p99 us   max us   CPU % |  mean us   p99 us   max us   CPU %
+2026-12-24T11:24:09.2694490Z 30: 44.1     32            |     2.59    14.42    203.2   0.356 |     5.83    20.79    370.2   0.804
+2026-12-24T11:24:09.2694970Z 30: 44.1     64            |     3.95    25.88    435.9   0.273 |     4.92    14.04     45.3   0.339
+2026-12-24T11:24:09.2695950Z 30: 44.1     128           |     4.44     5.46     40.5   0.153 |     6.23    19.96     42.0   0.215
+2026-12-24T11:24:09.2696570Z 30: 44.1     256           |     7.51    21.75     43.5   0.129 |     9.28    23.96     74.9   0.160
+2026-12-24T11:24:09.2697000Z 30: 44.1     512           |    13.86    34.96     52.9   0.119 |    14.16    18.04     55.7   0.122
+2026-12-24T11:24:09.2697780Z 30: 44.1     1024          |    23.77    48.79     60.1   0.102 |    28.51    65.21     70.5   0.123
+2026-12-24T11:24:09.2698340Z 30: 48.0     32            |     2.27     5.46     40.0   0.341 |     4.06     9.75     41.6   0.610
+2026-12-24T11:24:09.2698850Z 30: 48.0     64            |     2.88     3.62     39.2   0.216 |     4.59     5.92     45.1   0.344
+2026-12-24T11:24:09.2699310Z 30: 48.0     128           |     4.52    22.67     89.3   0.169 |     6.14    30.71     44.8   0.230
+2026-12-24T11:24:09.2699710Z 30: 48.0     256           |     7.55    38.42     43.9   0.142 |     9.59    42.00     49.5   0.180
+2026-12-24T11:24:09.2700190Z 30: 48.0     512           |    13.51    48.17     50.2   0.127 |    15.49    51.33     67.4   0.145
+2026-12-24T11:24:09.2700680Z 30: 48.0     1024          |    26.17    60.71     61.8   0.123 |    25.99    60.71     63.0   0.122
+2026-12-24T11:24:09.2701270Z 30: 96.0     32            |     2.32     5.54     64.3   0.697 |     4.04    19.25     50.2   1.212
+2026-12-24T11:24:09.2701910Z 30: 96.0     64            |     3.18     8.29     63.0   0.478 |     4.64    10.79     45.8   0.696
+2026-12-24T11:24:09.2702450Z 30: 96.0     128           |     4.31     9.54     52.6   0.323 |     6.15    15.79     46.1   0.461
+2026-12-24T11:24:09.2702890Z 30: 96.0     256           |     7.40    13.46     43.6   0.277 |     9.07    39.21     85.4   0.340
+2026-12-24T11:24:09.2703300Z 30: 96.0     512           |    13.67    47.92     55.2   0.256 |    15.23    50.75     66.5   0.286
+2026-12-24T11:24:09.2703740Z 30: 96.0     1024          |    25.15    61.92     62.1   0.236 |    27.01    62.54     99.6   0.253
+2026-12-24T11:24:09.2704390Z 30: 192.0    32            |     2.16     5.42    210.6   1.294 |     4.04     9.75     68.8   2.426
+2026-12-24T11:24:09.2704900Z 30: 192.0    64            |     2.85     6.50     46.6   0.856 |     4.68    10.54     79.1   1.404
+2026-12-24T11:24:09.2705440Z 30: 192.0    128           |     4.29     5.38     43.8   0.644 |     8.11    39.33  21147.4   1.217
+2026-12-24T11:24:09.2705950Z 30: 192.0    256           |     9.26    44.79    485.7   0.695 |     9.14    40.00   1292.4   0.686
+2026-12-24T11:24:09.2706370Z 30: 192.0    512           |    12.37    47.29     59.5   0.464 |    15.80    52.00    136.0   0.592
+2026-12-24T11:24:09.2706820Z 30: 192.0    1024          |    28.77    88.04    359.5   0.539 |    28.80    63.96     73.6   0.540
+2026-12-24T11:24:09.2707390Z 30: 
+2026-12-24T11:24:09.2707790Z 30: audio thread: 0 allocations inside run() / listen() across every measurement; outputs finite and in range: yes
+2026-12-24T11:24:09.2708350Z 30: (measurements on this machine only; the CPU % is of one core)
+2026-12-24T11:24:09.2708800Z 30: 0 checks failed
+2026-12-24T11:24:09.2709150Z 12/14 Test #30: profile.modcap32 .................   Passed    1.40 sec
+2026-12-24T11:24:09.2709500Z test 31
+2026-12-24T11:24:09.2709910Z       Start 31: profile.modcap64
+2026-12-24T11:24:09.2710140Z 
+2026-12-24T11:24:09.2711270Z 31: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_modcap_64 "3"
+2026-12-24T11:24:09.2713280Z 31: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:24:09.2714660Z 31: Test timeout computed to be: 1200
+2026-12-24T11:24:11.2327260Z 31: == Modulator capacity study (Test Build 6): 64 modulators, 8 routes each
+2026-12-24T11:24:11.2329130Z 31: memory: Modulator 1032 bytes (ModExt 296), song's MODULATION 66048 bytes (in every undo copy of the mixer), ModEngine 68480 bytes
+2026-12-24T11:24:11.2330960Z 31:         the mixer's settings in all (each MIXER undo step keeps a copy): 221600 bytes, 30 % of it MODULATION
+2026-12-24T11:24:11.2332610Z 31: routing: 512 routes in all (8 per modulator); plug-in parameter sets reserved per block: 1520
+2026-12-24T11:24:11.2334520Z 31: file: up to 530 bytes per modulator (v25 251 + v41 279, before route names and compression); 64 modulators: 33920 bytes
+2026-12-24T11:24:11.2335650Z 31: format: the modulator's number and the count are bytes (room for 255); a song from a 64-modulator build that
+2026-12-24T11:24:11.2337840Z 31:         uses more than 16 would need its own gate - earlier builds keep only numbers below 16
+2026-12-24T11:24:11.2339040Z 31: 
+2026-12-24T11:24:11.2339400Z 31: rate     block         | TYPICAL (half on, 2 routes)        | WORST (all on, heaviest, 8 routes)
+2026-12-24T11:24:11.2339990Z 31:                        |  mean us   p99 us   max us   CPU % |  mean us   p99 us   max us   CPU %
+2026-12-24T11:24:11.2340580Z 31: 44.1     32            |     4.11    11.88     66.6   0.567 |     7.16    32.38   1208.2   0.986
+2026-12-24T11:24:11.2341040Z 31: 44.1     64            |     4.20     9.50     42.2   0.289 |     7.30    13.92     47.5   0.503
+2026-12-24T11:24:11.2341520Z 31: 44.1     128           |     5.92    27.67     63.5   0.204 |     9.38    43.79     51.8   0.323
+2026-12-24T11:24:11.2342010Z 31: 44.1     256           |     9.02    41.83    172.6   0.155 |    12.46    45.17     50.0   0.215
+2026-12-24T11:24:11.2342490Z 31: 44.1     512           |    14.99    49.67     53.2   0.129 |    18.46    55.12     57.7   0.159
+2026-12-24T11:24:11.2342920Z 31: 44.1     1024          |    27.52    64.62     66.3   0.119 |    28.87    66.21     94.6   0.124
+2026-12-24T11:24:11.2343420Z 31: 48.0     32            |     3.52     8.62     43.3   0.528 |     7.03    22.21     57.1   1.055
+2026-12-24T11:24:11.2343960Z 31: 48.0     64            |     3.92     9.96    144.2   0.294 |     7.92    30.54     82.5   0.594
+2026-12-24T11:24:11.2344450Z 31: 48.0     128           |     5.70    19.50     58.0   0.214 |     8.50    26.42     46.5   0.319
+2026-12-24T11:24:11.2345220Z 31: 48.0     256           |     8.03    10.29     11.8   0.151 |    12.24    42.29     53.8   0.229
+2026-12-24T11:24:11.2345710Z 31: 48.0     512           |    15.29    48.67     58.2   0.143 |    18.71    53.71     56.3   0.175
+2026-12-24T11:24:11.2346170Z 31: 48.0     1024          |    27.45    60.79     63.0   0.129 |    30.80    67.08     70.0   0.144
+2026-12-24T11:24:11.2346640Z 31: 96.0     32            |     3.54     9.08    131.5   1.063 |     7.10    24.17    123.5   2.129
+2026-12-24T11:24:11.2347560Z 31: 96.0     64            |     3.89     9.96     53.9   0.583 |     7.77    26.96    157.3   1.166
+2026-12-24T11:24:11.2349100Z 31: 96.0     128           |     5.62    23.62     54.5   0.421 |     9.13    36.96     68.0   0.685
+2026-12-24T11:24:11.2350670Z 31: 96.0     256           |     8.64    39.08     47.7   0.324 |    12.21    46.25     73.3   0.458
+2026-12-24T11:24:11.2351180Z 31: 96.0     512           |    14.99    50.00     52.7   0.281 |    18.73    54.83     62.3   0.351
+2026-12-24T11:24:11.2351770Z 31: 96.0     1024          |    27.09    61.38    110.3   0.254 |    29.34    72.71     89.7   0.275
+2026-12-24T11:24:11.2352330Z 31: 192.0    32            |     3.49     9.50    228.3   2.094 |     7.10    28.33    121.6   4.262
+2026-12-24T11:24:11.2352750Z 31: 192.0    64            |     4.11     9.92     59.8   1.234 |     7.75    24.46    325.3   2.326
+2026-12-24T11:24:11.2353280Z 31: 192.0    128           |     5.52     9.62     42.5   0.827 |     9.21    34.67    152.8   1.381
+2026-12-24T11:24:11.2353710Z 31: 192.0    256           |     8.56    28.38    119.8   0.642 |    12.09    46.88     93.9   0.907
+2026-12-24T11:24:11.2354170Z 31: 192.0    512           |    13.93    23.96     71.3   0.522 |    18.37    51.58     57.1   0.689
+2026-12-24T11:24:11.2355350Z 31: 192.0    1024          |    26.97    63.21     71.0   0.506 |    30.09    65.42     71.9   0.564
+2026-12-24T11:24:11.2355750Z 31: 
+2026-12-24T11:24:11.2356220Z 31: audio thread: 0 allocations inside run() / listen() across every measurement; outputs finite and in range: yes
+2026-12-24T11:24:11.2356860Z 31: (measurements on this machine only; the CPU % is of one core)
+2026-12-24T11:24:11.2357210Z 31: 0 checks failed
+2026-12-24T11:24:11.2357510Z 13/14 Test #31: profile.modcap64 .................   Passed    1.96 sec
+2026-12-24T11:24:11.2357890Z test 32
+2026-12-24T11:24:11.2358170Z       Start 32: profile.modbank
+2026-12-24T11:24:11.2358500Z 
+2026-12-24T11:24:11.2358790Z 32: Test command: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/prv_modbankcap "3"
+2026-12-24T11:24:11.2359350Z 32: Working Directory: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+2026-12-24T11:24:11.2359800Z 32: Test timeout computed to be: 1500
+2026-12-24T11:24:16.2085710Z 32: == Modulation banks capacity (MOD-V4 D): 64 banks x 9 sources = 576, 8 routes each
+2026-12-24T11:24:16.2086610Z 32: memory: ModBank 9288 bytes (Modulator 1032); the song's banks at most 64 x 9288 = 594432 bytes (only banks in use exist - an empty one is no
+2026-12-24T11:24:16.2087430Z 32:         allocation); an edit's undo step keeps a copy of the one bank it changed; BankEngine 299904 bytes (one, the mixer's)
+2026-12-24T11:24:16.2087950Z 32: 
+2026-12-24T11:24:16.2088340Z 32: rate     block  | TYPICAL (2 sources a bank, 2 routes) | WORST (all 576 on, heaviest, 8 routes)
+2026-12-24T11:24:16.2089010Z 32:                 |  mean us   p99 us   max us   CPU % |  mean us   p99 us   max us   CPU %
+2026-12-24T11:24:16.2089570Z 32: 44.1     32     |    12.58    46.67     95.6   1.734 |    54.50   124.75    177.9   7.511
+2026-12-24T11:24:16.2089990Z 32: 44.1     64     |    12.62    46.29     64.5   0.869 |    54.86   162.42    247.4   3.780
+2026-12-24T11:24:16.2090830Z 32: 44.1     128    |    11.44    14.54     19.3   0.394 |    51.53    89.00    181.9   1.775
+2026-12-24T11:24:16.2091310Z 32: 44.1     256    |    12.78    48.08     49.1   0.220 |    53.51   118.62    131.0   0.922
+2026-12-24T11:24:16.2091800Z 32: 44.1     512    |    12.33    33.08     49.0   0.106 |    52.51    97.33    103.9   0.452
+2026-12-24T11:24:16.2092780Z 32: 44.1     1024   |    12.62    46.00     47.8   0.054 |    53.60    88.54     97.8   0.231
+2026-12-24T11:24:16.2093350Z 32: 48.0     32     |    12.65    47.33     78.1   1.897 |    54.37   127.96    190.5   8.155
+2026-12-24T11:24:16.2093880Z 32: 48.0     64     |    13.11    46.54    213.6   0.983 |    54.32   127.08    252.1   4.074
+2026-12-24T11:24:16.2094290Z 32: 48.0     128    |    12.50    48.38     64.0   0.469 |    53.47   132.08    230.5   2.005
+2026-12-24T11:24:16.2094820Z 32: 48.0     256    |    12.76    48.67     63.1   0.239 |    53.37   110.67    155.7   1.001
+2026-12-24T11:24:16.2096620Z 32: 48.0     512    |    11.83    53.21     55.1   0.111 |    53.84   151.67    188.5   0.505
+2026-12-24T11:24:16.2098630Z 32: 48.0     1024   |    12.77    21.00     46.8   0.060 |    51.90    87.83     88.0   0.243
+2026-12-24T11:24:16.2099920Z 32: 96.0     32     |    12.83    45.71    203.3   3.848 |    55.42   110.62    546.3  16.626
+2026-12-24T11:24:16.2101240Z 32: 96.0     64     |    12.84    46.21     84.9   1.926 |    54.68   126.92    239.5   8.203
+2026-12-24T11:24:16.2101890Z 32: 96.0     128    |    12.53    46.04     64.8   0.940 |    53.96   102.67    151.5   4.047
+2026-12-24T11:24:16.2102370Z 32: 96.0     256    |    12.83    47.88     54.8   0.481 |    56.13   135.92    191.0   2.105
+2026-12-24T11:24:16.2104040Z 32: 96.0     512    |    12.74    34.75    133.9   0.239 |    57.84   147.29    175.0   1.085
+2026-12-24T11:24:16.2104620Z 32: 96.0     1024   |    12.90    54.42     63.6   0.121 |    56.28   158.17    159.5   0.528
+2026-12-24T11:24:16.2105160Z 32: 192.0    32     |    15.60    55.96    992.2   9.361 |    64.32   169.21    430.3  38.592
+2026-12-24T11:24:16.2105610Z 32: 192.0    64     |    12.97    47.25    438.8   3.892 |    55.89   119.79    390.5  16.767
+2026-12-24T11:24:16.2106150Z 32: 192.0    128    |    12.81    46.96    107.0   1.921 |    53.87   103.92    198.3   8.081
+2026-12-24T11:24:16.2106740Z 32: 192.0    256    |    12.64    47.04     66.3   0.948 |    54.19   112.00    332.2   4.064
+2026-12-24T11:24:16.2112870Z 32: 192.0    512    |    12.58    44.42     64.9   0.472 |    52.84   106.50    170.7   1.982
+2026-12-24T11:24:16.2114500Z 32: 192.0    1024   |    12.25    42.46     45.1   0.230 |    53.36    90.04    141.3   1.001
+2026-12-24T11:24:16.2115610Z 32: 
+2026-12-24T11:24:16.2116410Z 32: worst case at 48 kHz / 256: 1.001 % of one core
+2026-12-24T11:24:16.2118940Z 32: audio thread: 0 allocations inside runView() across every measurement; outputs finite and in range: yes
+2026-12-24T11:24:16.2119750Z 32: (measurements on this machine only; the CPU % is of one core)
+2026-12-24T11:24:16.2120150Z 32: 0 checks failed
+2026-12-24T11:24:16.2120490Z 14/14 Test #32: profile.modbank ..................   Passed    4.98 sec
+2026-12-24T11:24:16.2120810Z 
+2026-12-24T11:24:16.2120930Z 100% tests passed out of 14
+2026-12-24T11:24:16.2121120Z 
+2026-12-24T11:24:16.2121230Z Label Time Summary:
+2026-12-24T11:24:16.2121520Z profile    = 232.79 sec*proc (14 tests)
+2026-12-24T11:24:16.2121720Z 
+2026-12-24T11:24:16.2121850Z Total Test time (real) = 232.81 sec

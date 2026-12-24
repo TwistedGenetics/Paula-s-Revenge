@@ -1,0 +1,5 @@
+Linux reproduction of the Mac failure (24 Dec 2026): clang++ 18, -mfma -ffp-contract=on (FMA contraction, as Apple clang does by default), Release, PRV_ONLY=gainglide, committed code fb2bc12
+  track fader to -INF: silent once settled (largest sample 0.0e+00)
+  master fader to -INF: silent once settled (largest sample 0.0e+00)
+  instrument OUT to -INF: silent once settled (largest sample 1.6e-08) FAILED
+1 checks failed

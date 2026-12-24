@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **68**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **69**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 107 |
+| CONFIRMED | 108 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 6 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **68**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 99 |
+| OPEN | 100 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-069](#new-069) | On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check | L | CONFIRMED | G2 | OPEN |
 | [NEW-067](#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-068](#new-068) | A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-066](#new-066) | On the Mac, an instrument's OUT at 0 dB reads "-0.0 DB" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR) | L | CONFIRMED | G2 | CORRECTED |
@@ -1763,6 +1764,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-069
+
+**On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `docs/engineering/evidence/pw5_build_2026-12-24/native_run51568794160/ (engine_tests_failed_step.log, fma_reproduction_linux_clang.txt, NEW069_PROPOSED_TEST_CORRECTION.diff); EngineTest gainglide (C03)`
+- **Evidence:** Run 51568794160 (macOS): engine 19 / 20 suites, engine.all one check: 'instrument OUT to -INF: silent once settled (largest sample 1.6e-08)'. Reproduced exactly on Linux with clang -mfma -ffp-contract=on (FMA contraction, Apple clang's default); GCC leaves 0. Cause: OUT on a sample voice is a level inside the Amiga band-limited steps (BlepChannel), whose held level is the running sum of every change; the glide's small steps leave a float rounding there - the C03 residue already reported for VOL 0 (-153 dBFS, bounded at -140 dBFS). The faders and OUT on an instrument's bus are exactly 0 with FMA. Inaudible; not a fault in OUT.
+- **Plan:** Not changed, for the owner: (A) the check bounds the voices' case like VOL 0 (-140 dBFS) and adds an exact-zero check for OUT on a bus - verified on both Linux builds (the diff in the evidence folder); or (B) a band-limited-step change snapping the held level, which alters the heritage path (DSP review and approval). A corrected Mac rebuild needs the owner's authorisation.
 
 ## NEW-067
 
