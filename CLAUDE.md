@@ -174,6 +174,9 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   architecture, DSP, reliability, licensing or budget decisions; a blocked package never stops independent work.
 - Run timing-sensitive suites (ctest, ui2_test) with nothing else compiling; a failure seen under load is recorded with its
   numbers, then rerun idle (NEW-026, TB6 CP3).
+- Clang / FMA preflight (owner, 24 Dec 2026, NEW-069; GOVERNANCE permanent policy 9): before a native build carrying audio-engine or
+  engine-test changes, also build and run the engine suites with Clang `-mfma -ffp-contract=on` (Apple's compiler contracts by default),
+  beside Linux GCC. An exact float comparison that holds on one compiler only is a finding to classify, not a pass.
 - A bit-exact comparison (hash or render) judges only on the compiler and CPU that wrote its reference; elsewhere it says NOT
   JUDGED (never a pass) and a same-machine check runs instead (NEW-052, TB6 wrap).
 - A check that can fail natively prints, when it fails, the state needed to classify it; test fixtures leave margin for

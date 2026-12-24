@@ -2556,12 +2556,12 @@
    "location": "docs/engineering/evidence/pw5_build_2026-12-24/native_run51568794160/ (engine_tests_failed_step.log, fma_reproduction_linux_clang.txt, NEW069_PROPOSED_TEST_CORRECTION.diff); EngineTest gainglide (C03)",
    "disposition": "CONFIRMED",
    "evidence": "Run 51568794160 (macOS): engine 19 / 20 suites, engine.all one check: 'instrument OUT to -INF: silent once settled (largest sample 1.6e-08)'. Reproduced exactly on Linux with clang -mfma -ffp-contract=on (FMA contraction, Apple clang's default); GCC leaves 0. Cause: OUT on a sample voice is a level inside the Amiga band-limited steps (BlepChannel), whose held level is the running sum of every change; the glide's small steps leave a float rounding there - the C03 residue already reported for VOL 0 (-153 dBFS, bounded at -140 dBFS). The faders and OUT on an instrument's bus are exactly 0 with FMA. Inaudible; not a fault in OUT.",
-   "plan": "Not changed, for the owner: (A) the check bounds the voices' case like VOL 0 (-140 dBFS) and adds an exact-zero check for OUT on a bus - verified on both Linux builds (the diff in the evidence folder); or (B) a band-limited-step change snapping the held level, which alters the heritage path (DSP review and approval). A corrected Mac rebuild needs the owner's authorisation.",
+   "plan": "Option A approved by the owner with ChatGPT's review (docs/tasks/PW5_BUILD_FAILURE_REVIEW_2026-12-24.md) and applied - test only: the -140 dBFS bound on the band-limited sample voice path alone; exact zero kept for the track and master faders and an instrument's bus (a new check); planted controls (OUT -59 dB, a -134 dBFS offset) prove a real residual is still rejected. No engine or heritage change. Preflight: GCC and Clang -mfma -ffp-contract=on, ctest -L engine 20 / 20 on both. Native confirmation in the replacement PW.5 build.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "PW.5 native run 51568794160 (24 Dec 2026): -156 dBFS left on a sample voice after OUT -> -INF on the Mac (FMA rounding in the band-limited steps; the C03 VOL 0 residue class); the build's engine gate failed - test correction (A) or a heritage-path change (B) for the owner; rebuild needs authorisation."
+   "status": "CORRECTED",
+   "fix": "pw/mod-v4 NEW-069 test correction (option A)",
+   "class": "CORRECTED",
+   "class_note": "PW.5 native run 51568794160 (24 Dec 2026): -156 dBFS left on a sample voice after OUT -> -INF on the Mac (FMA rounding in the band-limited steps; the C03 VOL 0 residue class). Option A (test only) approved and applied; GCC and Clang / FMA preflight passed; native confirmation in the replacement build."
   },
   {
    "id": "NEW-067",

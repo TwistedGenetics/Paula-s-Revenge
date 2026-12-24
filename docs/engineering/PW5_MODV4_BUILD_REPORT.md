@@ -140,6 +140,49 @@ Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). T
   - **B.** Snap the held level in the band-limited steps. That changes the heritage path, so it needs ChatGPT's DSP review and your approval.
 - **A corrected rebuild** is one more Mac run (~55-60 min) and needs your authorisation. The failed run is not repeated without it.
 
+## 7A. The review and the replacement build's preflight (24 Dec 2026)
+
+The owner, with ChatGPT's independent review, approved option A (docs/tasks/PW5_BUILD_FAILURE_REVIEW_2026-12-24.md). Applied
+in `de05d0a`, test only:
+- **The -140 dBFS bound covers only the band-limited sample voice path.** OUT -> -INF now has two checks: on an instrument's bus it
+  must be exactly 0 (new), and on its voices the steps' residue must be at most -140 dBFS (printed). The track and master faders
+  keep exact zero.
+- **Planted controls show a real residual is still rejected.** OUT at -59 dB leaves 4.5e-04, which is rejected. The settled -INF
+  render with a -134 dBFS offset planted in it is rejected. The -INF render itself is accepted.
+- **No change to the production engine or heritage DSP, and no test disabled.**
+
+**Preflight (Linux; never native validation):**
+
+| Build | Result |
+|---|---|
+| GCC (the usual Linux build) | gainglide 0 failed; `engine.all` passed; the voices' -INF residue is 0 here |
+| Clang `-mfma -ffp-contract=on` (Apple's rounding) | **`ctest -L engine` 20 / 20**, the Mac gate's own set; the voices' residue is 1.6e-08 (accepted), the planted controls are rejected; heritage baseline unchanged (largest difference 8.94e-08) |
+
+Evidence: fma_preflight_ctest_engine_20.txt, fma_preflight_gainglide_optionA.txt, gcc_preflight_gainglide_optionA.txt.
+
+**The exact-zero audit of the new glide and modulation work:**
+- **Engine.** The new checks hold 13 exact float comparisons: gainglide 3, modbank 4, instworkflow 7 and modlinks 1, with the
+  rest of the new groups holding none. All of them passed natively on the Mac in run 51568794160 except NEW-069's, and all pass
+  under Clang / FMA. They compare renders of the same code path, or silence made by an exact zero gain.
+- **GUI.** The new sections compare audio values with tolerances. Their exact comparisons are on stored settings (outDb set or
+  undone, a box value rounded with `roundToInt`).
+- **Result: no other defect found, and no unrelated threshold changed.**
+
+**The workflow change (`.github/workflows/build.yml`, applied under your direction; the diff in short):**
+```
+       - name: Build
++        id: build
+ ...
+       - name: Native GUI checks            (macOS, and the same on Windows)
++        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+ ...
++          if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (macOS): diagnostic only::..."; 
++            echo "**Native GUI checks (macOS): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
+```
+Signing, packaging, the DMG and the job's failure status are unchanged. A run with a failed gate still fails and makes no package.
+
+**Permanent requirement:** Clang / FMA preflight for audio-engine changes (GOVERNANCE permanent policy 9; CLAUDE.md standing rules).
+
 ## 8. C01 / C02 and NEW-065
 
 - **C01 (dropouts, double hits): still open.** It isn't reproduced, and the diagnostic (DELAY CHANGES WHILE PLAYING) is in this build. Owner confirmation is needed.
@@ -213,4 +256,4 @@ Linux, as a functional run only: 8 / 8 on the VST3 pair (after NEW-067's fix). T
 - The D7 per-track triplet grid (item 27): OUTSTANDING. Also item 21 F1, item 48's random / preview, PW-WP3 (Beta 6), item 25.
 - The focused FX page's knob size for complex effects with the dock (s2): for owner testing, with no change proposed until then.
 - Retiring the TB6 section's code (kept behind SONG MODULATORS' ALL SETTINGS and the earlier layout) is the owner's later call.
-- NEW-067 / NEW-068: corrected, awaiting native confirmation (s7) and the owner's.
+- NEW-067 / NEW-068 / NEW-069: corrected, awaiting native confirmation (the replacement build) and the owner's.

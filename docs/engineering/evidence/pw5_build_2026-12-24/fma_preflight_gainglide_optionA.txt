@@ -1,0 +1,13 @@
+  track fader -6 -> -20 dB: before the move 0.0e+00, after the glide (720 samples) 0.0e+00 of the peak; off a line by 0.0000 of the change - planted, the old step: 0.999 
+  master fader -6 -> -20 dB: before the move 0.0e+00, after the glide (720 samples) 0.0e+00 of the peak; off a line by 0.0000 of the change - planted, the old step: 0.999 
+  instrument OUT 0 -> -12 dB (no bus: in its voices): before the move 0.0e+00, after the glide (720 samples) 9.4e-08 of the peak; off a line by 0.0045 of the change - planted, the old step: 0.999 
+  instrument VOL 64 -> 16: before the move 0.0e+00, after the glide (720 samples) 1.1e-07 of the peak; off a line by 0.0045 of the change - planted, the old step: 0.999 
+  group fader -6 -> -20 dB: before the move 0.0e+00, after the glide (720 samples) 0.0e+00 of the peak; off a line by 0.0000 of the change - planted, the old step: 0.999 
+  send A 0.8 -> 0.2 (before the fader): before the move 0.0e+00, after the glide (720 samples) 0.0e+00 of the peak; off a line by 0.0000 of the change - planted, the old step: 0.999 
+  return A fader -6 -> -20 dB: before the move 0.0e+00, after the glide (720 samples) 0.0e+00 of the peak; off a line by 0.0000 of the change - planted, the old step: 0.999 
+  track fader to -INF: silent once settled (largest sample 0.0e+00 = -999 dBFS; exactly 0 required)
+  master fader to -INF: silent once settled (largest sample 0.0e+00 = -999 dBFS; exactly 0 required)
+  instrument OUT to -INF (its bus): silent once settled (largest sample 0.0e+00 = -999 dBFS; exactly 0 required)
+  instrument OUT to -INF (voices: band-limited steps): silent once settled (largest sample 1.6e-08 = -156 dBFS; the steps' residue, bounded at -140 dBFS)
+  planted controls: OUT -59 dB leaves 4.5e-04 (rejected yes); the -INF render 1.6e-08 (accepted) with a -134 dBFS offset planted 2.2e-07 (rejected yes)
+0 checks failed

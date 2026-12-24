@@ -1,0 +1,49 @@
+Test project /home/claude/fmabuild
+      Start  4: files.robustness
+ 1/20 Test  #4: files.robustness .................   Passed   38.97 sec
+      Start  5: app.processor
+ 2/20 Test  #5: app.processor ....................   Passed   35.99 sec
+      Start  6: app.pb002
+ 3/20 Test  #6: app.pb002 ........................   Passed    0.11 sec
+      Start  7: app.pb004
+ 4/20 Test  #7: app.pb004 ........................   Passed    0.09 sec
+      Start  8: app.new022
+ 5/20 Test  #8: app.new022 .......................   Passed    0.02 sec
+      Start  9: app.new030
+ 6/20 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+ 7/20 Test #10: app.new030lifetime ...............   Passed    0.41 sec
+      Start 11: app.tablepreview
+ 8/20 Test #11: app.tablepreview .................   Passed    0.06 sec
+      Start 12: app.stack512
+ 9/20 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+10/20 Test #13: app.tablepublish .................   Passed    0.57 sec
+      Start 14: app.tb6browse
+11/20 Test #14: app.tb6browse ....................   Passed    0.54 sec
+      Start 15: app.monitor
+12/20 Test #15: app.monitor ......................   Passed    0.25 sec
+      Start 16: app.mf007taps
+13/20 Test #16: app.mf007taps ....................   Passed    0.10 sec
+      Start 17: app.mftelemetry
+14/20 Test #17: app.mftelemetry ..................   Passed    0.37 sec
+      Start 19: study.pb008sr
+15/20 Test #19: study.pb008sr ....................   Passed    0.70 sec
+      Start 33: instruments.integration
+16/20 Test #33: instruments.integration ..........   Passed    7.07 sec
+      Start 34: beta.journeys
+17/20 Test #34: beta.journeys ....................   Passed   69.86 sec
+      Start 35: drums.rehit
+18/20 Test #35: drums.rehit ......................   Passed   22.02 sec
+      Start 36: heritage.baseline
+19/20 Test #36: heritage.baseline ................   Passed    2.07 sec
+      Start 37: engine.all
+20/20 Test #37: engine.all .......................   Passed  470.69 sec
+
+100% tests passed, 0 tests failed out of 20
+
+Label Time Summary:
+engine    = 649.94 sec*proc (20 tests)
+quick     = 108.69 sec*proc (17 tests)
+
+Total Test time (real) = 649.95 sec
