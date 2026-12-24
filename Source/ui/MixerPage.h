@@ -44,8 +44,22 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
+    // (MOD-V4 D, B's outstanding item) its modulation: the reach (bar positions 0 .. 1; modLo < 0: nothing moves it) as a line along the bar's
+    // foot with a marker where the sources have it now; while the dock shows the mixer bank (modHandle), a press on that foot drags the dock
+    // source's depth (onModDrag: the whole drag's distance in bar widths, first press) instead of the value
+    float modLo = -1.0f, modHi = -1.0f, modNow = -1.0f;
+    bool modHandle = false;
+    std::function<juce::String (float total, bool first)> onModDrag;
+    juce::Rectangle<float> modFootArea() const;   // (tests too)
+    void setMod (float lo, float hi, float now, bool handle)
+    {
+        if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || std::abs (now - modNow) > 0.002f || handle != modHandle)
+            { modLo = lo; modHi = hi; modNow = now; modHandle = handle; repaint(); }
+    }
+
 private:
     float dragStartValue = 0, wheelAccum = 0;
+    bool modDragging = false, modFirst = false;
 };
 
 // A vertical fader (-INF .. +6 dB) with a level meter beside it

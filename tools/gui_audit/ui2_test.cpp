@@ -5949,6 +5949,100 @@ struct Ui2Test
         }
         prv::ui::menuHook() = savedHook;
     }
+    // (MOD-V4 D) B's outstanding interface items: the mixer bars' modulation (the SENDS' and PAN's reach along the bar's foot, the marker,
+    // the handle dragging the dock source's depth - the bar's value untouched, one undo step) and M-10 PREVIEW (stopped: the bank's sources
+    // run privately so the markers move - the song's engine silent and the bank itself unchanged; playing: the song's engine again)
+    static void modv4D (const juce::File& out)
+    {
+        line ("MOD-V4 D: THE MIXER BARS' MODULATION AND PREVIEW (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer(); auto& dk = ed.bankDock;
+        ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (3);
+        // 1. the bars: track 1's SEND A at 50% and its PAN centred, LFO 1 of the mixer's bank on both
+        {
+            auto* sa = mx.stripSendBar (0, 0); auto* pb = mx.stripPanBar (0);
+            if (sa != nullptr) sa->setValue (0.5f, true);
+            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 0, prv::kModStripBase + 0, 1, 0.5f, "TRACK 1: SEND A");
+            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 0, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
+            mx.tickStripsNow(); pump (3);
+            const bool sendReach = sa != nullptr && std::abs (sa->modLo - 0.25f) < 0.01f && std::abs (sa->modHi - 0.75f) < 0.01f;
+            const bool panReach = pb != nullptr && std::abs (pb->modLo - (pb->value - 0.2f)) < 0.01f && std::abs (pb->modHi - (pb->value + 0.2f)) < 0.01f;
+            const bool noHandle = sa != nullptr && ! sa->modHandle;   // (the dock not showing the mixer bank)
+            // the handle: the dock on the mixer's bank, LFO 4 picked; a press on SEND A's foot dragged right maps LFO 4 there and sets its depth
+            prv::ui::dockShowHook() (true); ed.resized(); pump (3);
+            dk.selectSource (3); mx.tickStripsNow(); pump (3);
+            bool dragged = false; juce::String why;
+            if (sa != nullptr)
+            {
+                const float v0 = sa->value; const int u0 = pr.history.undoCount();
+                const auto foot = sa->modFootArea();
+                const auto down = foot.getCentre();
+                auto src = juce::Desktop::getInstance().getMainMouseSource();
+                const auto now = juce::Time::getCurrentTime();
+                const bool shown = sa->modHandle;
+                sa->mouseDown (juce::MouseEvent (src, down, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, sa, sa, now, down, now, 1, false));
+                const juce::Point<float> right (down.x + (float) sa->getWidth() * 0.5f, down.y);
+                sa->mouseDrag (juce::MouseEvent (src, right, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, sa, sa, now, down, now, 1, true));
+                sa->mouseUp (juce::MouseEvent (src, right, juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, sa, sa, now, down, now, 1, true));
+                settle(); mx.tickStripsNow(); pump (3);
+                float a = 0; bool on = false;
+                for (const auto& o : prv::ui::bankRoutesOn (song, prv::ui::kMixerBank, prv::kModStripBase + 0, 1)) if (o.source == 3) { a = o.amount; on = true; }
+                dragged = shown && on && a > 0.15f && a < 0.35f && std::abs (sa->value - v0) < 1e-6f && pr.history.undoCount() == u0 + 1;
+                why = "handle " + juce::String ((int) shown) + ", mapped " + juce::String ((int) on) + " " + juce::String (a, 3) + ", value " + juce::String (v0, 3) + " -> " + juce::String (sa->value, 3)
+                      + ", undo steps " + juce::String (pr.history.undoCount() - u0);
+            }
+            snapTo (ed, out, "modv4_d_mixer_bars_1440.png");
+            check (sendReach && panReach && noHandle && dragged, "MOD-V4 D: the bars' modulation - SEND A's reach 25% .. 75% " + juce::String (sendReach ? "yes" : "NO") + ", PAN's +/- 0.2 "
+                   + (panReach ? "yes" : "NO") + "; no handle without the mixer's dock " + (noHandle ? "yes" : "NO") + "; the foot dragged: LFO 4 on SEND A, the value untouched, one undo step "
+                   + (dragged ? "yes" : "NO (" + why + ")"));
+        }
+        // 2. PREVIEW: stopped, LFO 1 (on track 1's PAN) and ENV 1 (mapped on track 2's PAN) - off: no marker moves; on: they move, the song's engine
+        //    silent, the bank unchanged; playing: the song's engine's values again
+        {
+            auto& pv = prv::ui::BankPreview::get();
+            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, prv::kBankLfos, prv::kModStripBase + 1, prv::kModStripPan, 0.5f, "TRACK 2: PAN");
+            dk.selectSource (0); pump (2);
+            const auto bank0 = *song.mixer.bank.get();
+            const auto reach = [&] (int t) { return prv::ui::bankReach (pr, prv::kModStripBase + t, prv::kModStripPan); };
+            pv.setOn (false);
+            const float off0 = reach (0).now;
+            const bool previewKey = dk.previewBtn.isVisible() && ! dk.previewBtn.getToggleState();
+            dk.previewBtn.triggerClick(); pump (2);
+            const bool keyOn = pv.on() && dk.previewBtn.getToggleState();
+            float lfoLo = 1e9f, lfoHi = -1e9f, envHi = 0.0f;
+            for (int k = 0; k < 40; ++k)
+            {
+                pv.stepForTests (pr, prv::ui::kMixerBank, 0.05);
+                lfoLo = std::min (lfoLo, reach (0).now); lfoHi = std::max (lfoHi, reach (0).now); envHi = std::max (envHi, reach (1).now);
+            }
+            const auto* eng = pr.player.mixer().bankMods.get();
+            float engineOut = 0.0f;
+            if (eng != nullptr) for (int k = 0; k < prv::kBankSources; ++k) engineOut = std::max (engineOut, std::abs (eng->uiOut[prv::modBankSlot (prv::ui::kMixerBank, k)].load()));
+            bool same = true;
+            const auto& b1 = *song.mixer.bank.get();
+            auto eqf = [] (float x, float y) { return std::memcmp (&x, &y, sizeof (float)) == 0; };   // (exactly: nothing saved may change)
+            for (int k = 0; k < prv::kBankSources && same; ++k)
+            {
+                same = b1.src[k].source == bank0.src[k].source;
+                for (int q = 0; q < prv::kModParams && same; ++q) same = eqf (b1.src[k].p[q], bank0.src[k].p[q]);
+                for (int q = 0; q < prv::kModRoutes && same; ++q) same = b1.src[k].route[q].target == bank0.src[k].route[q].target && eqf (b1.src[k].route[q].amount, bank0.src[k].route[q].amount);
+            }
+            const bool moved = std::abs (off0) < 1e-9f && lfoHi - lfoLo > 0.05f && envHi > 0.05f;
+            const bool silent = engineOut < 1e-9f;
+            snapTo (ed, out, "modv4_d_preview_1440.png");
+            pr.withLock ([&] { pr.player.playSong (0, 0); }); r.play (2);
+            const bool playingOwn = ! pv.live (pr, prv::ui::kMixerBank);
+            pr.withLock ([&] { pr.player.stop(); }); r.play (1);
+            dk.previewBtn.triggerClick(); pump (2);
+            const bool offAgain = ! pv.on();
+            check (previewKey && keyOn && moved && silent && same && playingOwn && offAgain,
+                   "MOD-V4 D, M-10: PREVIEW (the dock's key " + juce::String (previewKey && keyOn ? "yes" : "NO") + ") - stopped, LFO 1's marker moves " + juce::String (lfoLo, 2) + " .. " + juce::String (lfoHi, 2)
+                   + " and ENV 1's up to " + juce::String (envHi, 2) + " " + (moved ? "yes" : "NO") + "; the song's engine silent " + (silent ? "yes" : "NO (" + juce::String (engineOut, 3) + ")")
+                   + "; the bank unchanged " + (same ? "yes" : "NO") + "; playing: the song's engine again " + (playingOwn ? "yes" : "NO") + "; off " + (offAgain ? "yes" : "NO"));
+            prv::ui::dockShowHook() (false); ed.resized(); pump (2);
+        }
+    }
     // (MOD-V4 C, M-9) floating editors only: a plug-in loaded on the FX page opens its own window, never the page (no ATTACH / EXPAND); closed
     // by hand it stays closed (leaving and coming back doesn't reopen it); OPEN PLUG-IN WINDOW brings it back where it was; the plug-in itself
     // is never made again. The instrument plug-in page the same
@@ -10664,6 +10758,7 @@ int main (int argc, char** argv)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
+        if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10718,6 +10813,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
     prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
     prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
+    prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

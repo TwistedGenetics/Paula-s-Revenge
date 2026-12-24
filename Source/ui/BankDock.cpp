@@ -33,6 +33,17 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
     triggerBtn.textScale = 0.8f;
     triggerBtn.onClick = [this] { showTriggerMenu(); };
     addChildComponent (triggerBtn);
+    previewBtn.setClickingTogglesState (false);
+    previewBtn.textScale = 0.8f;
+    previewBtn.setToggleState (BankPreview::get().on(), juce::dontSendNotification);
+    previewBtn.setTooltip ("PREVIEW: WHILE STOPPED, THE BANK'S LFOS AND ENVELOPES RUN SO THE RINGS' MARKERS MOVE - NO SOUND, NOTHING SAVED CHANGES");
+    previewBtn.onClick = [this]
+    {
+        BankPreview::get().setOn (! BankPreview::get().on());
+        previewBtn.setToggleState (BankPreview::get().on(), juce::dontSendNotification);
+        say (BankPreview::get().on() ? juce::String ("PREVIEW ON: WHILE STOPPED, THE MARKERS MOVE AS THE SOURCES WOULD - NO SOUND") : juce::String ("PREVIEW OFF"));
+    };
+    addAndMakeVisible (previewBtn);
     graphView = std::make_unique<ModGraph>();
     graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)
     {
@@ -219,9 +230,13 @@ void BankDock::syncValues()
 void BankDock::tick()
 {
     if (shownBank < 0) return;
+    auto& pv = BankPreview::get();
+    pv.tick (proc, shownBank);   // (M-10: runs only when PREVIEW is on and the song is stopped)
+    if (previewBtn.getToggleState() != pv.on()) previewBtn.setToggleState (pv.on(), juce::dontSendNotification);
     const auto* eng = proc.player.mixer().bankMods.get();
-    const float out = eng != nullptr ? eng->uiOut[modBankSlot (shownBank, sel)].load (std::memory_order_relaxed) : 0.0f;
-    graphView->tick (0, out, proc.player.isPlaying());
+    const bool preview = pv.live (proc, shownBank);
+    const float out = preview ? pv.out (shownBank, sel) : eng != nullptr ? eng->uiOut[modBankSlot (shownBank, sel)].load (std::memory_order_relaxed) : 0.0f;
+    graphView->tick (0, out, proc.player.isPlaying() || preview);
     // the song changed under it (undo, another page): follow
     const auto* cur = current();
     if (cur != nullptr && (cur->source != builtFor || [&] { int n = 0; for (const auto& r : cur->route) n += r.valid(); return n != (int) rows.size(); }())) refresh();
@@ -301,6 +316,7 @@ void BankDock::resized()
     {
         auto h = headArea;
         nameArea = h.removeFromLeft (std::min (h.getWidth() * 0.22f, px * 60.0f));
+        previewBtn.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.12f, px * 34.0f)).reduced (px * 0.5f).toNearestInt());
         if (triggerBtn.isVisible()) triggerBtn.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.28f, px * 70.0f)).reduced (px * 0.5f).toNearestInt());
         const float w = h.getWidth() / (float) kBankSources;
         for (int k = 0; k < kBankSources; ++k) tabBtn[k]->setBounds (h.removeFromLeft (w).reduced (px * 0.5f).toNearestInt());

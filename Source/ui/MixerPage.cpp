@@ -86,6 +86,24 @@ void MiniBar::paint (juce::Graphics& g)
             g.setGradientFill (juce::ColourGradient (T.sliderFrom.withAlpha (0.55f), lit.getX(), 0, T.sliderTo.withAlpha (0.75f), lit.getRight(), 0, false));
             g.fillRoundedRectangle (lit, px * 0.6f);
         }
+        if (modLo >= 0.0f || modHandle)
+        {
+            // (MOD-V4 D) the reach along the foot, the marker where it is now; the foot lit as a handle while the dock can drag it (under the words)
+            const auto foot = modFootArea();
+            auto xAt = [&foot] (float v) { return foot.getX() + foot.getWidth() * juce::jlimit (0.0f, 1.0f, v); };
+            if (modHandle) { g.setColour (T.mod.withAlpha (0.22f)); g.fillRoundedRectangle (foot, px * 0.5f); }
+            if (modLo >= 0.0f)
+            {
+                const float x0 = xAt (std::min (modLo, modHi)), x1 = xAt (std::max (modLo, modHi));
+                g.setColour (T.mod.withAlpha (0.85f));
+                g.fillRoundedRectangle (juce::Rectangle<float> (x0, foot.getY(), std::max (px, x1 - x0), foot.getHeight()), px * 0.5f);
+                if (modNow >= 0.0f)
+                {
+                    g.setColour (juce::Colours::white);
+                    g.fillRect (juce::Rectangle<float> (px * 1.4f, foot.getHeight()).withCentre ({ xAt (modNow), foot.getCentreY() }));   // (within the foot: the words stay clear)
+                }
+            }
+        }
         const auto f = textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
         const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
         M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
@@ -109,9 +127,18 @@ void MiniBar::paint (juce::Graphics& g)
     PixelFont::drawCentred (g, t, r, px, isEnabled() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
 }
 
+juce::Rectangle<float> MiniBar::modFootArea() const
+{
+    const float px = Theme::px;
+    auto r = getLocalBounds().toFloat().reduced (1.0f + px * 0.8f);
+    return r.removeFromBottom (std::max (2.0f, std::min (px * 1.1f, r.getHeight() * 0.16f)) + (modHandle ? px * 0.7f : 0.0f));
+}
+
 void MiniBar::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
+    modDragging = modHandle && onModDrag != nullptr && modFootArea().expanded (0.0f, Theme::px).contains (e.position);   // (MOD-V4 D: the foot - a depth, not the value)
+    if (modDragging) { modFirst = true; DragReadout::show (*this, label + " MODULATION DEPTH"); return; }
     if (onDragStart) onDragStart();
     dragStartValue = value;
     DragReadout::show (*this, label + " " + format (value));
@@ -119,13 +146,21 @@ void MiniBar::mouseDown (const juce::MouseEvent& e)
 
 void MiniBar::mouseDrag (const juce::MouseEvent& e)
 {
+    if (modDragging)
+    {
+        const float total = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / std::max (40.0f, (float) getWidth() * 2.0f) * (e.mods.isShiftDown() ? 0.125f : 1.0f);
+        const juce::String said = onModDrag ? onModDrag (total, modFirst) : juce::String();
+        modFirst = false;
+        if (said.isNotEmpty()) DragReadout::show (*this, said);
+        return;
+    }
     // relative and calm: the whole range takes about two widths of travel (Shift = fine)
     const float span = std::max (40.0f, (float) getWidth() * 2.0f) * (e.mods.isShiftDown() ? 8.0f : 1.0f);
     setValue (dragStartValue + (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / span, true);
     DragReadout::show (*this, label + " " + format (value));
 }
 
-void MiniBar::mouseUp (const juce::MouseEvent&) { DragReadout::hide(); }
+void MiniBar::mouseUp (const juce::MouseEvent&) { modDragging = false; DragReadout::hide(); }
 
 void MiniBar::mouseDoubleClick (const juce::MouseEvent&)
 {
@@ -553,6 +588,21 @@ public:
         }
 
         fader.stereo = kind != Kind::Track;   // (a group: stereo)
+        // (MOD-V4 D) the bars' feet: the dock source's depth on its SENDS / PAN-BALANCE (one merged undo step a drag)
+        for (int s = 0; s < kSends; ++s)
+            send[s].onModDrag = [this, s] (float total, bool first) -> juce::String
+            {
+                const auto [target, param] = bankTarget (s == 0 ? BankCtl::SendA : BankCtl::SendB);
+                auto& pr = page.processor();
+                std::string why;   // (a group's send that couldn't move without making a loop: refused here as its menu refuses it)
+                if (target >= 0 && kind == Kind::Group && mixroute::movingSendRefused (pr.song.mixer, pr.song.movedGroupSends(), target, param, &why)) return "NOT MODULATED: " + juce::String (why);
+                return target >= 0 ? ringDragBank (pr, target, param, whoName() + (s == 0 ? ": SEND A" : ": SEND B"), total, first) : juce::String();
+            };
+        pan.onModDrag = [this] (float total, bool first) -> juce::String
+        {
+            const auto [target, param] = bankTarget (BankCtl::Pan);
+            return target >= 0 ? ringDragBank (page.processor(), target, param, whoName() + (kind == Kind::Track ? ": PAN" : ": BALANCE"), total, first) : juce::String();
+        };
         fader.onModDrag = [this] (float total, bool first) -> juce::String   // (MOD-V4 B: the handle - the dock source's depth on its VOLUME)
         {
             const auto [target, param] = bankTarget (BankCtl::Volume);
@@ -873,6 +923,28 @@ public:
                 fader.setMod (pos (br.lo), pos (br.hi), handle);
             }
         }
+        // (MOD-V4 D) its SENDS' and PAN / BALANCE's: the reach along each bar's foot, the marker where the sources have it now, the handle
+        tickBarMods();
+    }
+    void tickBarMods()
+    {
+        const bool handleOk = dockSourceHook() && dockSourceHook() (kMixerBank) >= 0;
+        auto one = [&] (MiniBar& bar, BankCtl c)
+        {
+            const auto [target, param] = bankTarget (c);
+            if (target < 0 || ! bar.isVisible()) { bar.setMod (-1.0f, -1.0f, -1.0f, false); return; }
+            const auto br = bankReach (page.processor(), target, param);
+            const bool handle = handleOk;
+            if (! br.any) { bar.setMod (-1.0f, -1.0f, -1.0f, handle); return; }
+            if (c == BankCtl::Pan)
+            {
+                // an offset on the balance: a track's and a return's in -1 .. 1 (half the bar each way), a group's in bar positions
+                const float k = kind == Kind::Group ? 1.0f : 0.5f;
+                bar.setMod (bar.value + br.lo * k, bar.value + br.hi * k, bar.value + br.now * k, handle);
+            }
+            else bar.setMod (bar.value * std::max (0.0f, 1.0f + br.lo), bar.value * std::max (0.0f, 1.0f + br.hi), bar.value * std::max (0.0f, 1.0f + br.now), handle);   // (a multiplier)
+        };
+        one (send[0], BankCtl::SendA); one (send[1], BankCtl::SendB); one (pan, BankCtl::Pan);
     }
 
     // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)
@@ -3211,9 +3283,11 @@ void MixerPage::tick()
             const float eff = live ? me.uiFxEff[fxSlot][i].load (std::memory_order_relaxed) : -1.0f;
             const bool polar = modern::appliesTo (*this) && modern::live().polar();
             const bool moved = polar && live && std::abs (eff - s.p[i]) > 0.002f;   // (automation alone: a marker, no range)
+            const bool preview = BankPreview::get().live (proc, bankFor (fxSlot));   // (M-10: stopped, PREVIEW on - the bank's sources, not the engine's)
             if ((any || moved) && s.type != FxType::Plugin)
                 param[i]->setMod (juce::jlimit (0.0f, 1.0f, s.p[i] + lo), juce::jlimit (0.0f, 1.0f, s.p[i] + hi),
                                   ! polar ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)        // (other skins: as before)
+                                          : preview && any ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)
                                           : live ? juce::jlimit (0.0f, 1.0f, eff) : -2.0f);   // (POLAR: the engine's value; -2: none now)
             else param[i]->setMod (-1, -1, -1);
         }

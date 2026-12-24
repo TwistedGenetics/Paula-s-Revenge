@@ -1113,7 +1113,7 @@ void EnginePage::tick()
     // (MOD-V4 B) a control its bank moves: the ring - the routes' reach from its own setting and, while playing, where the sources are now
     {
         const int i = proc.editorState.instrument;
-        const bool playing = proc.player.isPlaying();
+        const bool playing = proc.player.isPlaying() || BankPreview::get().live (proc, i);   // (M-10: PREVIEW moves the marker while stopped)
         for (auto& rw : rows)
         {
             if (! rw.slider) continue;

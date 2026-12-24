@@ -81,10 +81,85 @@ BankReach bankReach (const PaulaProcessor& proc, int target, int param)
                 const bool bi = modBipolar (md);
                 r.lo += std::min (rt.amount * (bi ? -1.0f : 0.0f), rt.amount);
                 r.hi += std::max (rt.amount * (bi ? -1.0f : 0.0f), rt.amount);
-                if (eng != nullptr) r.now += rt.amount * eng->uiOut[modBankSlot (bank, k)].load (std::memory_order_relaxed);
+                if (BankPreview::get().live (proc, bank)) r.now += rt.amount * BankPreview::get().out (bank, k);   // (M-10: stopped, PREVIEW on)
+                else if (eng != nullptr) r.now += rt.amount * eng->uiOut[modBankSlot (bank, k)].load (std::memory_order_relaxed);
             }
     }
     return r;
+}
+
+// ---- (MOD-V4 D, M-10) PREVIEW
+BankPreview& BankPreview::get() { static BankPreview p; return p; }
+BankPreview::BankPreview() = default;
+BankPreview::~BankPreview() = default;
+
+void BankPreview::setOn (bool o)
+{
+    isOn = o;
+    ranBank = -1;   // (starts afresh: its sources from their beginning)
+    lastMs = juce::Time::getMillisecondCounterHiRes();
+}
+
+bool BankPreview::live (const PaulaProcessor& proc, int bank) const
+{
+    return isOn && bank >= 0 && bank == ranBank && eng != nullptr && ! const_cast<PaulaProcessor&> (proc).player.isPlaying()
+           && juce::Time::getMillisecondCounterHiRes() - lastRunMs < 500.0;
+}
+
+float BankPreview::out (int bank, int source) const
+{
+    if (eng == nullptr || bank != ranBank || source < 0 || source >= kBankSources) return 0.0f;
+    return eng->uiOut[modBankSlot (bank, source)].load (std::memory_order_relaxed);
+}
+
+void BankPreview::tick (const PaulaProcessor& proc, int bank)
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const double secs = std::clamp ((now - lastMs) / 1000.0, 0.0, 0.1);   // (a stall never jumps it far)
+    lastMs = now;
+    if (! isOn || const_cast<PaulaProcessor&> (proc).player.isPlaying()) { ranBank = -1; return; }
+    run (proc, bank, secs);
+}
+
+void BankPreview::stepForTests (const PaulaProcessor& proc, int bank, double seconds)
+{
+    for (double t = 0.0; t < seconds; t += 0.05) run (proc, bank, std::min (0.05, seconds - t));
+}
+
+void BankPreview::run (const PaulaProcessor& proc, int bank, double secs)
+{
+    const auto* b = bankOf (proc.song, bank);
+    if (b == nullptr) { ranBank = -1; return; }
+    const double sr = 48000.0;
+    if (eng == nullptr) eng = std::make_unique<BankEngine>();
+    if (bank != ranBank) { eng->prepare (sr); eng->reset(); ranBank = bank; beats = 0.0; gateOn = false; }
+    static const Modulator off {};
+    static std::array<const Modulator*, kModBankSlots> view {};
+    static std::array<int, kModBankSlots> instrOf {}, linkBase {};
+    for (int s = 0; s < kModBankSlots; ++s) { view[(size_t) s] = &off; instrOf[(size_t) s] = -1; linkBase[(size_t) s] = 0; }
+    for (int k = 0; k < kBankSources; ++k)
+    {
+        const int s = modBankSlot (bank, k);
+        view[(size_t) s] = &b->src[k];
+        instrOf[(size_t) s] = bank < kMixInstruments ? bank : -1;
+        linkBase[(size_t) s] = modBankSlot (bank, 0);
+    }
+    lastRunMs = juce::Time::getMillisecondCounterHiRes();
+    const double bpm = std::max (32, proc.song.tempo);
+    int left = (int) std::lround (secs * sr);
+    while (left > 0)
+    {
+        const int n = std::min (left, 256);
+        // its envelopes struck every two beats, held for one (as a note on the bank's instrument would; the mixer's: a played key)
+        const double was = beats;
+        beats += (double) n / sr * bpm / 60.0;
+        if (std::floor (was / 2.0) != std::floor (beats / 2.0) || (was == 0.0 && ! gateOn))
+        { eng->notePos = 0; eng->noteOn (-1, 60, 1.0f, bank < kMixInstruments ? bank : -1); gateOn = true; }
+        else if (gateOn && std::fmod (beats, 2.0) >= 1.0) { eng->keyOff (60); eng->noteOff (-1); gateOn = false; }
+        eng->setTransport (beats, true);
+        eng->runView (view.data(), instrOf.data(), linkBase.data(), n, bpm, nullptr);
+        left -= n;
+    }
 }
 
 namespace

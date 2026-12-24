@@ -14191,6 +14191,137 @@ static void testModGoldens()
 // (MOD-V4 A) the banks: a bank's sources run by the same code as the pool's (bit-identical to the same modulator in the pool), an
 // instrument's notes - on any track, and its keys - trigger its bank (the AUTO path), links stay inside their bank, offsets join the
 // pool's, copies are deep, a bank with no routes changes nothing (PRV_ONLY=modbank)
+// (MOD-V4 D) the DSP-Lab-method measurements for the banks (DSP_LAB_SUBMISSION_MOD_V4.md): A. the sources alone - the same LFO / ENV run in
+// blocks of 32 .. 1024 at 48 kHz (sampled where every partition has a block edge), and at 44.1 / 48 / 96 kHz (its rate and its attack in
+// seconds); B. clicks - a SQUARE LFO at depth -0.5 on the new destinations (an instrument's VOL, the master's VOLUME) rendered in blocks of
+// 32 / 256 / 1024: the largest second difference against the unmodulated sound's and against the step the change would make unramped, and
+// the partitions against each other. Measurements, with only safety checks (finite; no partition or rate far from the others; ramps below
+// an unramped step) (PRV_ONLY=modv4dsp)
+static void testModV4Dsp()
+{
+    std::printf ("\n== MOD-V4 D: the banks measured by the DSP-Lab method (sources by block size and rate; clicks on the new destinations)\n");
+    auto to = [] (Modulator& md, int k, int target, int param, float amt) { ModRoute r; r.target = target; r.param = param; r.amount = amt; md.route[k] = r; };
+    static const Modulator off {};
+    // ---- A. the sources alone: instrument 02's LFO 1 (SINE, free, 0.7 = 2.52 Hz) and ENV 1 (struck at 5120, let go at 48128)
+    ModBank bk = makeModBank();
+    bk.src[0].p[0] = 0.0f; bk.src[0].p[1] = 0.7f; bk.src[0].p[2] = 0.0f; to (bk.src[0], 0, kModInstStripBase + 1, 0, 0.5f);
+    bk.src[kBankLfos].p[0] = 0.25f; bk.src[kBankLfos].p[1] = 0.3f; bk.src[kBankLfos].p[2] = 0.6f; bk.src[kBankLfos].p[3] = 0.3f; to (bk.src[kBankLfos], 0, kModInstStripBase + 1, 1, 0.5f);
+    std::vector<const Modulator*> v ((size_t) kModBankSlots, &off); std::vector<int> io ((size_t) kModBankSlots, -1), lb ((size_t) kModBankSlots, 0);
+    for (int k = 0; k < kBankSources; ++k) { const int s = modBankSlot (1, k); v[(size_t) s] = &bk.src[k]; io[(size_t) s] = 1; lb[(size_t) s] = modBankSlot (1, 0); }
+    // run `seconds` in blocks of n at sr; record each source's output at every block's end, with the sample count there
+    struct Trace { std::vector<int64_t> at; std::vector<float> lfo, env; };
+    auto runSources = [&] (double sr, int n, double seconds, int64_t onAt, int64_t offAt)
+    {
+        auto be = std::make_unique<BankEngine>(); be->prepare (sr); be->reset();
+        Trace t; int64_t pos = 0; const int64_t end = (int64_t) (seconds * sr);
+        while (pos < end)
+        {
+            if (pos <= onAt && onAt < pos + n) { be->notePos = (int) (onAt - pos); be->noteOn (3, 48, 0.9f, 1); }
+            if (pos <= offAt && offAt < pos + n) { be->notePos = (int) (offAt - pos); be->noteOff (3); }
+            be->setTransport ((double) pos / sr * 2.9, true);
+            be->runView (v.data(), io.data(), lb.data(), n, 174.0, nullptr);
+            pos += n;
+            t.at.push_back (pos); t.lfo.push_back (be->output (modBankSlot (1, 0))); t.env.push_back (be->output (modBankSlot (1, kBankLfos)));
+        }
+        return t;
+    };
+    bool finite = true;
+    {
+        // A1. block sizes at 48 kHz: sampled at every 1024th sample, against blocks of 32
+        const auto ref = runSources (48000, 32, 2.0, 5120, 48128);
+        auto at1024 = [] (const Trace& t, bool env) { std::vector<float> o; for (size_t i = 0; i < t.at.size(); ++i) if (t.at[i] % 1024 == 0) o.push_back (env ? t.env[i] : t.lfo[i]); return o; };
+        const auto rl = at1024 (ref, false), re = at1024 (ref, true);
+        std::printf ("  A1. block sizes (48 kHz, against blocks of 32, at every 1024th sample):");
+        float worstL = 0, worstE = 0;
+        for (int n : { 64, 128, 256, 512, 1024 })
+        {
+            const auto t = runSources (48000, n, 2.0, 5120, 48128);
+            const auto l = at1024 (t, false), e = at1024 (t, true);
+            float dl = 0, de = 0;
+            for (size_t i = 0; i < std::min (l.size(), rl.size()); ++i) { dl = std::max (dl, std::abs (l[i] - rl[i])); de = std::max (de, std::abs (e[i] - re[i])); finite &= std::isfinite (l[i]) && std::isfinite (e[i]); }
+            worstL = std::max (worstL, dl); worstE = std::max (worstE, de);
+            std::printf (" %d: LFO %.1e ENV %.1e;", n, (double) dl, (double) de);
+        }
+        std::printf ("\n");
+        CHECK (finite && worstL < 0.05f && worstE < 0.05f);   // (safety: no partition far from the others - the figures are the measurement)
+    }
+    {
+        // A2. sample rates (blocks of 32): the LFO's rate from its rising zero crossings (between block ends, interpolated) and the ENV's attack -
+        //     the seconds from the note to 99 % of its peak
+        std::printf ("  A2. sample rates (blocks of 32):");
+        const double want = 0.02 * std::pow (1000.0, 0.7);
+        double hzMin = 1e9, hzMax = 0, atkMin = 1e9, atkMax = 0;
+        for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto t = runSources (sr, 32, 3.0, (int64_t) (0.1 * sr), (int64_t) (2.5 * sr));
+            std::vector<double> ups;
+            for (size_t i = 1; i < t.lfo.size(); ++i)
+                if (t.lfo[i - 1] < 0.0f && t.lfo[i] >= 0.0f)
+                {
+                    const double f = (double) t.lfo[i - 1] / (double) (t.lfo[i - 1] - t.lfo[i]);
+                    ups.push_back (((double) t.at[i - 1] + f * (double) (t.at[i] - t.at[i - 1])) / sr);
+                }
+            const double hz = ups.size() >= 2 ? (double) (ups.size() - 1) / (ups.back() - ups.front()) : 0.0;
+            float peak = 0; for (float e : t.env) peak = std::max (peak, e);
+            double atk = -1;
+            for (size_t i = 0; i < t.env.size() && atk < 0; ++i) if (t.env[i] >= 0.99f * peak && peak > 0.0f) atk = (double) t.at[i] / sr - 0.1;
+            hzMin = std::min (hzMin, hz); hzMax = std::max (hzMax, hz); atkMin = std::min (atkMin, atk); atkMax = std::max (atkMax, atk);
+            std::printf (" %.1f kHz: LFO %.4f Hz (set %.4f), ENV attack %.4f s;", sr / 1000.0, hz, want, atk);
+        }
+        std::printf ("\n       spread across rates: LFO %.3f %%, attack %.3f %%\n", 100.0 * (hzMax - hzMin) / std::max (1e-9, want), 100.0 * (atkMax - atkMin) / std::max (1e-9, atkMax));
+        CHECK (std::abs (hzMin - want) < 0.01 * want && std::abs (hzMax - want) < 0.01 * want && atkMin > 0.0 && (atkMax - atkMin) < 0.05 * atkMax);
+    }
+    // ---- B. clicks: SUB (a sine: SHAPE 0 %) as instrument 01, alone - a waveform with no steps of its own, so a step in its level shows; a
+    //      SQUARE LFO (2.52 Hz) at -0.5 on its VOL (its bank), or on the master's VOLUME (the mixer's)
+    {
+        auto squareOnly = [] { auto s = std::make_unique<Song> (makeSong()); for (auto& row : s->blocks[0].rows) for (auto& c : row) if (c.instr == 2) c = Cell {}; makeBuiltin (s->instruments[0], kSubKey); return s; };
+        auto lfoSquare = [&] (ModBank& b, int target, int param)
+        {
+            b = makeModBank(); b.src[0].p[0] = 0.8f; b.src[0].p[1] = 0.7f; b.src[0].p[2] = 0.0f; to (b.src[0], 0, target, param, -0.5f);
+        };
+        auto render = [] (Song& s, int n, std::vector<float>& L)
+        {
+            auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s);
+            p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+            p->synths().syncNow (s, 48000); p->mixer().syncEffectsNow (s.mixer); p->options.crunch8ch = false; p->playBlock (0);
+            std::vector<float> l ((size_t) n), r ((size_t) n); L.clear();
+            for (int done = 0; done < 49152; done += n) { p->render (l.data(), r.data(), n); L.insert (L.end(), l.begin(), l.end()); }
+        };
+        auto d2 = [] (const std::vector<float>& x, size_t from) { float m = 0; for (size_t i = from + 2; i < x.size(); ++i) m = std::max (m, std::abs (x[i] - 2.0f * x[i - 1] + x[i - 2])); return m; };
+        auto peak = [] (const std::vector<float>& x, size_t from) { float m = 0; for (size_t i = from; i < x.size(); ++i) m = std::max (m, std::abs (x[i])); return m; };
+        const size_t from = 4800;   // (after the first note's attack has settled into the steady tone)
+        std::vector<float> L0; { auto s0 = squareOnly(); render (*s0, 256, L0); }
+        const float steady = d2 (L0, from), lvl = peak (L0, from);
+        bool ok = true;
+        float worstApart = 0.0f;
+        for (int dest = 0; dest < 2; ++dest)
+        {
+            std::printf ("  B. %s (SQUARE LFO, -0.5):", dest == 0 ? "instrument 01's VOL" : "the master's VOLUME");
+            std::vector<float> ref;
+            for (int n : { 32, 256, 1024 })
+            {
+                auto s = squareOnly();
+                if (dest == 0) { s->instruments[0].bank.p = std::make_unique<ModBank>(); lfoSquare (*s->instruments[0].bank.p, kModInstStripBase + 0, 0); }
+                else { s->mixer.bank.p = std::make_unique<ModBank>(); lfoSquare (*s->mixer.bank.p, kModMasterStrip, 0); }
+                std::vector<float> L; render (*s, n, L);
+                const float c = d2 (L, from);
+                float apart = 0; if (! ref.empty()) for (size_t i = from; i < std::min (L.size(), ref.size()); ++i) apart = std::max (apart, std::abs (L[i] - ref[i]));
+                worstApart = std::max (worstApart, apart);
+                if (ref.empty()) ref = L;
+                for (float x : L) ok &= std::isfinite (x);
+                // an unramped -0.5 step on a sound at this level jumps by about half its level in one sample
+                const float hard = 0.5f * lvl;
+                char vs[64] = ""; if (n != 32) std::snprintf (vs, sizeof (vs), ", against 32: %.5f", (double) apart);
+                std::printf (" %d: largest second difference %.5f (steady %.5f, an unramped step ~%.4f)%s;", n, (double) c, (double) steady, (double) hard, vs);
+                ok &= c < hard;
+            }
+            std::printf ("\n");
+        }
+        std::printf ("     (the level %.3f; partitions apart by at most %.5f - the bank's values are per block, ramped across it)\n", (double) lvl, (double) worstApart);
+        CHECK (ok && lvl > 0.05f);
+    }
+}
+
 static void testModBanks()
 {
     std::printf ("\n== MOD-V4 A: modulation banks (LFO 1-5, ENV 1-4 per instrument and the mixer)\n");
@@ -17133,6 +17264,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbank") { testModBanks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modv4dsp") { testModV4Dsp(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 D)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modgolden") { testModGoldens(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modlinks") { testModLinks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "meterhistory") { testMeterHistory(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -17443,6 +17575,7 @@ int main()
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
     testModBanks();                    // (MOD-V4 A: the banks)
+    testModV4Dsp();                    // (MOD-V4 D: the banks measured by the DSP-Lab method)
     testModLinks();                    // (D8: modulators moving modulators)
     testModBuffers();                  // (CP12 review B: linked modulation whatever the block partition)
     testTrackOrder();                  // (Production Workflow item 9: track order in the engine)

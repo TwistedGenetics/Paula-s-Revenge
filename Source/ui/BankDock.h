@@ -52,6 +52,9 @@ private:
     int shownBank = -1, sel = 0;
     std::unique_ptr<PixButton> tabBtn[kBankSources];
     PixButton triggerBtn { "TRIGGER: ANY NOTE" };
+  public:
+    PixButton previewBtn { "PREVIEW", true };   // (MOD-V4 D, M-10: stopped, the bank's sources run for the markers only - BankPreview)
+  private:
     std::unique_ptr<ModGraph> graphView;
     struct Knob { std::unique_ptr<PixSlider> s; int param = -1; };
     std::vector<Knob> knobs;

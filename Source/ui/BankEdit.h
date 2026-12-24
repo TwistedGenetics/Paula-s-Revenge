@@ -29,6 +29,30 @@ const ModBank* bankOf (const Song&, int bank);
 struct BankReach { bool any = false; float lo = 0.0f, hi = 0.0f, now = 0.0f; };
 BankReach bankReach (const PaulaProcessor&, int target, int param);
 
+// (MOD-V4 D, M-10) PREVIEW: while the song is stopped, one bank's sources run on a private copy of the engine here (message thread), only so
+// the rings' markers and the dock's graph move - nothing reaches the sound, and nothing saved changes. Its envelopes are struck every two
+// beats (held one) at the song's tempo, as a note would. Playing, the song's own engine shows again; PREVIEW stays on for the next stop
+class BankPreview
+{
+public:
+    static BankPreview& get();                      // (one for the app)
+    void setOn (bool on);
+    bool on() const { return isOn; }
+    void tick (const PaulaProcessor&, int bank);   // (the dock's timer) runs the bank when on and stopped; otherwise nothing
+    bool live (const PaulaProcessor&, int bank) const;   // previewing this bank now (on, stopped, the bank it ran)
+    float out (int bank, int source) const;          // a source's output now (0 when not previewing that bank)
+    void stepForTests (const PaulaProcessor&, int bank, double seconds);   // (tests: time passes without waiting for it)
+    ~BankPreview();
+private:
+    BankPreview();
+    void run (const PaulaProcessor&, int bank, double seconds);
+    bool isOn = false;
+    int ranBank = -1;
+    double lastMs = 0.0, lastRunMs = 0.0, beats = 0.0;   // (lastRunMs: a preview not run lately - the dock hidden - shows nothing)
+    bool gateOn = false;
+    std::unique_ptr<BankEngine> eng;                 // (large: on the heap, never the stack)
+};
+
 // the edits (message thread). false + why when refused: no such bank or control, or the source already has 8 routes
 bool mapBankSource (PaulaProcessor&, int bank, int source, int target, int param, float amount, const juce::String& name, juce::String* said = nullptr);
 bool unmapBankSource (PaulaProcessor&, int bank, int source, int target, int param, juce::String* said = nullptr);
