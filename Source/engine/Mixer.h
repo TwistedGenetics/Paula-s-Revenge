@@ -160,6 +160,15 @@ public:
     std::unique_ptr<BankEngine> bankMods;
     const ModBank* bankOf[kAllBanks] {};                    // (PW.6: + every mixer channel's; numbered as MixerTypes.h says)
     bool anyBankLeft = false;
+    // (PW.6, MOD-01) the hosted plug-in effects' parameters modulation moved last block, and what automation last set on one: a parameter
+    // no longer moved goes back - to automation's value if it has one, else to the value its route swung from - as an instrument's does.
+    // Before, it stayed wherever the last block left it. (Room made in prepare: nothing allocated on the audio thread)
+    struct PlugMoved { int slot, param; float base; const void* fx; };
+    std::vector<PlugMoved> plugMoved, plugMovedNow;
+    struct PlugAuto { int slot = -1, param = -1; float v = 0.0f; };
+    static constexpr int kPlugAutoMax = 256;
+    PlugAuto plugAuto[kPlugAutoMax]; int plugAutoN = 0;
+    void settlePluginParams();
     const Modulator* bankView[kModBankSlots] {};           // (the block's view of the banks - kept here, off the audio thread's stack)
     int bankInstrOf[kModBankSlots] {}, bankLinkBase[kModBankSlots] {};   // (fixed: set in prepare)
     template <class F> void allMods (F&& f) { f (mods); if (bankMods) f (*bankMods); }   // (notes, keys, the transport: to both)

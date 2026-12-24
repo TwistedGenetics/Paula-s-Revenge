@@ -110,6 +110,8 @@ void MixerEngine::prepare (double sampleRate)
     bankMods->prepare (sr);
     mods.pluginSets.reserve (mods.pluginSets.capacity() + kModBankSlots * kModRoutes);   // (the banks' plug-in parameters join the pool's)
     mods.instSets.reserve (mods.instSets.capacity() + kModBankSlots * kModRoutes);
+    plugMoved.reserve (mods.pluginSets.capacity()); plugMovedNow.reserve (mods.pluginSets.capacity());
+    plugMoved.clear();
     for (int b = 0; b < kAllBanks; ++b)
         for (int k = 0; k < kBankSources; ++k)
         {
@@ -426,6 +428,7 @@ void MixerEngine::syncEffects (const MixerSettings& m, std::vector<std::unique_p
 
 void MixerEngine::releaseAutomation (int slot, int param)
 {
+    for (int k = 0; k < plugAutoN; ++k) if (plugAuto[k].slot == slot && plugAuto[k].param == param) { plugAuto[k] = plugAuto[--plugAutoN]; break; }
     if (slot >= 0 && slot < kTotalSlots && param >= 0 && param < kFxParams) autoParam[slot][param] = -1.0f;
 }
 
@@ -447,8 +450,31 @@ uint32_t MixerEngine::groupSendsMoved (const MixerSettings& m) const
     return bits;
 }
 
+void MixerEngine::settlePluginParams()
+{
+    plugMovedNow.clear();
+    for (const auto& ps : mods.pluginSets)
+        if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot] && plugMovedNow.size() < plugMovedNow.capacity())
+            plugMovedNow.push_back ({ ps.slot, ps.param, ps.base, fx[ps.slot].get() });
+    // (the same ones as last block, in the same order - nearly always: nothing to look for)
+    bool same = plugMoved.size() == plugMovedNow.size();
+    for (size_t k = 0; same && k < plugMoved.size(); ++k) same = plugMoved[k].slot == plugMovedNow[k].slot && plugMoved[k].param == plugMovedNow[k].param;
+    if (! same)
+        for (const auto& w : plugMoved)
+        {
+            bool still = false;
+            for (const auto& q : plugMovedNow) if (q.slot == w.slot && q.param == w.param) { still = true; break; }
+            if (still || fxType[w.slot] != FxType::Plugin || fx[w.slot] == nullptr || fx[w.slot].get() != w.fx) continue;   // (another plug-in there now: not its value)
+            float v = w.base;
+            for (int k = 0; k < plugAutoN; ++k) if (plugAuto[k].slot == w.slot && plugAuto[k].param == w.param) { v = plugAuto[k].v; break; }
+            fx[w.slot]->setParameter (w.param, std::clamp (v, 0.0f, 1.0f));
+        }
+    std::swap (plugMoved, plugMovedNow);
+}
+
 void MixerEngine::clearAutomation()
 {
+    plugAutoN = 0;
     for (auto& s : stripAuto) for (auto& a : s) a = -1.0f;
     for (auto& s : groupAuto) for (auto& a : s) a = -1.0f;
     for (auto& s : autoParam) for (auto& a : s) a = -1.0f;
@@ -467,7 +493,13 @@ void MixerEngine::setAutomation (int slot, int param, float v)
     if (slot < 0 || slot >= kTotalSlots || param < 0) return;
     v = std::clamp (v, 0.0f, 1.0f);
     if (param == kAutoOnOff) { autoOn[slot] = autoValueOn (v) ? 1 : 0; return; }
-    if (fxType[slot] == FxType::Plugin) { if (fx[slot]) fx[slot]->setParameter (param, v); }
+    if (fxType[slot] == FxType::Plugin)
+    {
+        if (fx[slot]) fx[slot]->setParameter (param, v);
+        int k = 0;
+        while (k < plugAutoN && ! (plugAuto[k].slot == slot && plugAuto[k].param == param)) ++k;
+        if (k < kPlugAutoMax) { plugAuto[k] = { slot, param, v }; plugAutoN = std::max (plugAutoN, k + 1); }
+    }
     else if (param < kFxParams) autoParam[slot][param] = v;
 }
 
@@ -1093,6 +1125,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         for (const auto& ps : mods.pluginSets)
             if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot])
                 fx[ps.slot]->setParameter (ps.param, ps.value);
+        settlePluginParams();   // (PW.6, MOD-01)
         anyModLeft = modsOn;
     }
 

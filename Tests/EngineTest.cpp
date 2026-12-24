@@ -14507,6 +14507,58 @@ static void testUnifiedModulation()
     }
 }
 
+// (PW.6, MOD-01) a hosted effect's parameter when a route is taken off it while the song plays: with another route on it, that one alone moves it;
+// with none, it goes back to the value it swung from - or to automation's - and nothing writes to it again. The pool's routes and a bank's
+static void testPluginRouteRemoval()
+{
+    std::printf ("\n== PW.6 MOD-01: a route taken off a hosted effect's parameter while playing\n");
+    struct Knobs : Effect
+    {
+        float v[4] { 0.3f, 0.3f, 0.3f, 0.3f }; int writes = 0;
+        void prepare (double) override {}
+        void reset() override {}
+        void process (float*, float*, int, const float*, double) override {}
+        void setParameter (int i, float x) override { if (i >= 0 && i < 4) { v[i] = x; ++writes; } }
+    };
+    auto run = [] (bool bank, bool second, bool automated, std::string& said)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        const int slot = trackSlot (0, 0);
+        { auto& sl = s->mixer.slot (slot); sl.type = FxType::Plugin; sl.pluginKey = "k"; sl.pluginName = "K"; }
+        auto route = [&] (float a) { ModRoute r; r.target = slot; r.param = 2; r.amount = a; r.base = 0.3f; return r; };
+        if (bank) s->mixer.chanBank[0].p = std::make_unique<ModBank> (makeModBank());
+        Modulator& one = bank ? s->mixer.chanBank[0].p->src[0] : s->mixer.mods.mod[0];
+        initModulator (one, ModSource::Lfo); one.p[1] = 0.8f; one.p[2] = 0.0f; one.route[0] = route (0.25f);
+        if (second) { auto& two = s->mixer.mods.mod[7]; initModulator (two, ModSource::Macro); two.p[0] = 1.0f; two.route[3] = route (0.1f); }
+        Knobs* k = nullptr;
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->mixer().pluginFactory = [&] (int, const FxSlot&, double) { auto e = std::make_unique<Knobs>(); k = e.get(); return e; };
+        p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
+        std::vector<float> l (256), r (256);
+        float lo = 1, hi = 0;
+        if (automated) p->mixer().setAutomation (slot, 2, 0.7f);
+        for (int i = 0; i < 400; ++i) { p->render (l.data(), r.data(), 256); if (k) { lo = std::min (lo, k->v[2]); hi = std::max (hi, k->v[2]); } }
+        one.route[0] = ModRoute {};
+        for (int i = 0; i < 4; ++i) p->render (l.data(), r.data(), 256);
+        const int w0 = k ? k->writes : 0; float lo2 = 1, hi2 = 0;
+        for (int i = 0; i < 400; ++i) { p->render (l.data(), r.data(), 256); if (k) { lo2 = std::min (lo2, k->v[2]); hi2 = std::max (hi2, k->v[2]); } }
+        const float want = second ? 0.4f : automated ? 0.7f : 0.3f;
+        // (two of the song's modulators on one plug-in parameter: only the last is heard, as always - so taking the other off changes nothing you
+        // hear, and the interface says what still moves it. A bank's route adds to the pool's)
+        const bool movedBefore = second && ! bank ? std::abs (hi - 0.4f) < 1e-5f && std::abs (lo - 0.4f) < 1e-5f : hi - lo > 0.3f;
+        const bool ok = k != nullptr && movedBefore && std::abs (lo2 - want) < 1e-5f && std::abs (hi2 - want) < 1e-5f && (second || k->writes == w0);
+        char b[160]; std::snprintf (b, sizeof b, "%.2f .. %.2f, then %.3f .. %.3f, %d writes", (double) lo, (double) hi, (double) lo2, (double) hi2, k ? k->writes - w0 : -1); said = b;
+        return ok;
+    };
+    for (int c = 0; c < 6; ++c)
+    {
+        std::string said; const bool bank = c >= 3; const int w = c % 3;
+        const bool ok = run (bank, w == 1, w == 2, said);
+        std::printf ("  %s, %s: moved %s %s\n", bank ? "a channel's bank" : "the song's modulators", w == 0 ? "the only route" : w == 1 ? "one of two" : "with automation", said.c_str(), ok ? "" : "WRONG");
+        CHECK (ok);
+    }
+}
+
 static void testModBanks()
 {
     std::printf ("\n== MOD-V4 A: modulation banks (LFO 1-5, ENV 1-4 per instrument and the mixer)\n");
@@ -17479,7 +17531,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
-    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "unimod") { testUnifiedModulation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (PW.6)
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "unimod") { testUnifiedModulation(); testPluginRouteRemoval(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (PW.6)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbank") { testModBanks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "notemute") { testNoteMute(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 24)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modv4dsp") { testModV4Dsp(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 D)
@@ -17793,6 +17845,7 @@ int main()
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
     testUnifiedModulation();           // (PW.6)
+    testPluginRouteRemoval();          // (PW.6, MOD-01)
     testModBanks();                    // (MOD-V4 A: the banks)
     testModV4Dsp();                    // (MOD-V4 D: the banks measured by the DSP-Lab method)
     testNoteMute();                    // (item 24: muted notes)

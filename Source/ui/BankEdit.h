@@ -23,6 +23,9 @@ struct BankRouteRef { int source = -1, route = -1; float amount = 0.0f; };
 // the bank's sources moving this control, in source order
 std::vector<BankRouteRef> bankRoutesOn (const Song&, int bank, int target, int param);
 const ModBank* bankOf (const Song&, int bank);
+// (PW.6, MOD-01) " - STILL MOVED BY MOD 3, ENV 1 OF MIXER": every source, the song's 32 and the banks', that moves this control now (empty: none) -
+// said whenever one is taken off it, so a control that goes on moving is never a mystery
+juce::String stillMovedBy (const Song&, int target, int param);
 
 // how far the control's bank moves it (its routes' reach, in its 0 .. 1 control, from its own setting) and where the sources are now (the
 // engine's last block): what a ring draws. any: something in its bank moves it

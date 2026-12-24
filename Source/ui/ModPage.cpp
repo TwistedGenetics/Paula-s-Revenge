@@ -280,12 +280,14 @@ void ModPage::removeRoute (int k)
 {
     if (! cur().route[k].valid()) return;
     const auto name = juce::String (cur().route[k].name);
+    const int target = cur().route[k].target, param = cur().route[k].param;
     edit ("MOD " + juce::String (sel + 1) + " REMOVE " + name, false, [k] (Modulator& md)
     {
         for (int j = k; j + 1 < kModRoutes; ++j) md.route[j] = md.route[j + 1];   // (the rest move up)
         md.route[kModRoutes - 1] = ModRoute {};
     });
     resized();
+    if (onStatus) onStatus ("MOD " + juce::String (sel + 1) + " NO LONGER MOVES " + name + stillMovedBy (proc.song, target, param));   // (PW.6, MOD-01)
 }
 
 void ModPage::setStep (int step, float v, bool merge)

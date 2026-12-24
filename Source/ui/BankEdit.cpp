@@ -33,6 +33,20 @@ int bankFor (int target)
     return -1;   // (a MACRO, a modulator's control, anything else: not a bank's)
 }
 
+juce::String stillMovedBy (const Song& s, int target, int param)
+{
+    juce::StringArray who;
+    auto moves = [&] (const Modulator& md) { if (! md.on() || md.x.bypass) return false; for (const auto& r : md.route) if (r.valid() && ! r.missing && r.target == target && r.param == param) return true; return false; };
+    for (int m = 0; m < kMods; ++m) if (moves (s.mixer.mods.mod[m])) who.add ("MOD " + juce::String (m + 1));
+    auto bank = [&] (const ModBank* b, const juce::String& name) { if (b != nullptr) for (int k = 0; k < kBankSources; ++k) if (moves (b->src[k])) who.add (bankSourceName (k) + " OF " + name); };
+    for (int i = 0; i < kMaxInstruments; ++i) bank (s.instruments[(size_t) i].bank.get(), bankName (s, i));
+    bank (s.mixer.bank.get(), "MIXER");
+    for (int c = 0; c < kChanBanks; ++c)
+        bank (s.mixer.chanBank[c].get(), c < kChanBankGroup ? "TRACK " + juce::String (c + 1) : c < kChanBankReturn ? "GROUP " + juce::String (c - kChanBankGroup + 1)
+                                         : c < kChanBankMaster ? "SEND " + juce::String::charToString ((juce::juce_wchar) ('A' + c - kChanBankReturn)) : juce::String ("MASTER"));
+    return who.isEmpty() ? juce::String() : " - STILL MOVED BY " + who.joinIntoString (", ");
+}
+
 bool bankTargetOk (int target, int param)
 {
     if (bankFor (target) < 0 || param < 0) return false;
@@ -234,7 +248,7 @@ bool unmapBankSource (PaulaProcessor& proc, int bank, int source, int target, in
         return any;
     });
     if (! ok) return refuse (said, "NOTHING TO REMOVE");
-    if (said) *said = bankSourceName (source) + " NO LONGER MOVES " + nm;
+    if (said) *said = bankSourceName (source) + " NO LONGER MOVES " + nm + stillMovedBy (proc.song, target, param);
     return true;
 }
 

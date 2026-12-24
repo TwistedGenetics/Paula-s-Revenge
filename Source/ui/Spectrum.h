@@ -76,5 +76,6 @@ private:
     PaulaProcessor& proc;
     float l = 0, r = 0, holdL = 0, holdR = 0;
     int holdCountL = 0, holdCountR = 0;
+    int64_t meterClock = 0;   // (how far the shared meters were shown here)
 };
 } // namespace prv::ui

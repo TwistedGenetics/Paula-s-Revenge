@@ -1,5 +1,6 @@
 // Paula's Revenge - spectrum strip under the pattern
 #include "Spectrum.h"
+#include "MeterScale.h"
 #include "MeterColours.h"
 #include "Analyser.h"
 #include "modern/ModernTheme.h"
@@ -270,19 +271,17 @@ void Spectrum::paint (juce::Graphics& g)
 
 void OutputMeter::tick()
 {
-    auto upd = [] (float in, float& v, float& hold, int& count)
-    {
-        v = std::max (in, v * 0.922f);
-        if (v >= hold) { hold = v; count = 40; } else if (--count < 0) hold = std::max (0.0f, hold - 0.01f);
-    };
-    upd (proc.player.uiOutL.load(), l, holdL, holdCountL);
-    upd (proc.player.uiOutR.load(), r, holdR, holdCountR);
+    // (PW.6, AUDIO-01) the same measurement as the mixer's MASTER strip: the output after the master, before MONITOR - every rendered chunk's
+    // peak since the last look, when it is heard (it was the last chunk's alone, on another scale, falling at another speed)
+    const auto hm = proc.heardMeters (meterClock);
+    meterFall (hm.outL, l, holdL, holdCountL);
+    meterFall (hm.outR, r, holdR, holdCountR);
     repaint();
 }
 
 void OutputMeter::paint (juce::Graphics& g)
 {
-    auto toFrac = [] (float v) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (v, -60.0f) + 48.0f) / 48.0f); };
+    auto toFrac = [] (float v) { return meterDbToPos (juce::Decibels::gainToDecibels (v, -60.0f)); };
     if (modern::appliesTo (*this))
     {
         // (UI-2) L and R: segmented, the accent (or the colour picked for the meters), amber and red at the top, a peak hold
@@ -324,7 +323,7 @@ void OutputMeter::paint (juce::Graphics& g)
         auto bar = cell.withTrimmedLeft (labelW).reduced (0, area.getHeight() * 0.22f);
         g.setColour (sk.bg);
         g.fillRect (bar);
-        g.setColour (toFrac (v) > 0.92f ? sk.hot : meters::vu (3));
+        g.setColour (toFrac (v) > 0.84f ? sk.hot : meters::vu (3));
         g.fillRect (bar.withWidth (bar.getWidth() * toFrac (v)));
         g.setColour (sk.text);
         g.fillRect (bar.getX() + bar.getWidth() * toFrac (hold) - 1.0f, bar.getY(), 2.0f, bar.getHeight());

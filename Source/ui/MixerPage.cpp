@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #include "MixerPage.h"
+#include "MeterScale.h"
 #include "EqPresets.h"
 #include "LfoShapeSelector.h"   // (Mac feedback MF-001)
 #include "Tooltips.h"
@@ -181,11 +182,9 @@ void MiniBar::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
 // ---------------------------------------------------------------------------
 float FaderMeter::dbToPos (float db)
 {
-    if (db <= -59.9f) return 0.0f;
-    if (db < -30.0f) return 0.25f * (db + 60.0f) / 30.0f;
-    return juce::jmin (1.0f, 0.25f + 0.75f * (db + 30.0f) / 36.0f);
+    // (the same scale as the top bar's L / R: MeterScale.h)
+    return meterDbToPos (db);
 }
-
 float FaderMeter::posToDb (float pos)
 {
     pos = juce::jlimit (0.0f, 1.0f, pos);
@@ -213,16 +212,9 @@ void FaderMeter::setDb (float d, bool notify)
 
 void FaderMeter::setLevels (float l, float r)
 {
-    auto step = [] (float in, float& lvl, float& hold, int& count)
-    {
-        lvl = std::max (in, lvl * 0.906f);                   // (60 frames a second: the same fall as before, smoother)
-        if (in >= hold) { hold = in; count = 80; }
-        else if (count > 0) --count;
-        else hold *= 0.949f;
-    };
     const float oldL = levelL, oldR = levelR, oldHL = holdL, oldHR = holdR;
-    step (l, levelL, holdL, holdCountL);
-    step (r, levelR, holdR, holdCountR);
+    meterFall (l, levelL, holdL, holdCountL);
+    meterFall (r, levelR, holdR, holdCountR);
     if (oldL != levelL || oldR != levelR || oldHL != holdL || oldHR != holdR) repaint();
 }
 
@@ -3146,6 +3138,7 @@ std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
                 {
                     for (auto& r : ms.mods.mod[m].route) if (r.valid() && r.target == slot && r.param == param) r = ModRoute {};
                 });
+                if (safe->onStatus) safe->onStatus ("MOD " + juce::String (m + 1) + " NO LONGER MOVES IT" + stillMovedBy (safe->proc.song, slot, param));   // (PW.6, MOD-01)
             } });
         else if (md.routes() < kModRoutes)
             items.push_back ({ who + " MOVES IT TOO", [safe, m, slot, param, name = deviceRouteName (slotOwner (slot).toStdString(), sl.type, param)]
@@ -3225,6 +3218,12 @@ void MixerPage::finishLearn (int param)
 
 void MixerPage::tickStripsNow() { for (auto& st : strips) if (st->isVisible()) st->tick(); }
 float MixerPage::stripMeterLevel (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->fader.levelNow() : 0.0f; }
+
+const FaderMeter* MixerPage::masterMeter() const
+{
+    for (const auto& s : strips) if (s->kind == MixStrip::Kind::Master) return &s->fader;
+    return nullptr;
+}
 
 void MixerPage::tickMeters()
 {

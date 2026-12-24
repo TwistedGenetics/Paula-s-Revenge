@@ -256,6 +256,28 @@ struct Ui2Test
         float sum = 0; for (float v : ed.spectrum.levels01()) sum += v;
         check (sum > 1.0f, "the spectrum shows the playing song (bands sum " + juce::String (sum, 2) + ")");
         check (ed.outMeter.l > 0.01f && ed.outMeter.r > 0.01f, "L / R meters show its level");
+        {
+            // (PW.6, AUDIO-01) the top bar's L / R and the mixer's MASTER strip: the same measurement, scale and fall - and MONITOR moves neither
+            using V = PaulaProcessor::EditorState::View;
+            const auto view0 = r.proc->editorState.view;
+            ed.setView (V::Mixer); ed.mixer.showStrips(); pump (3);
+            const auto* mf = ed.mixer.masterMeter();
+            float apart = 0, seen = 0, seenQuiet = 0;
+            const float mon = r.proc->monitor();
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                r.proc->setMonitor (pass == 0 ? mon : 0.1f);
+                for (int k = 0; k < 90; ++k)
+                {
+                    r.play (2); ed.outMeter.tick(); ed.mixer.tickMeters();
+                    if (k < 20 || mf == nullptr) continue;   // (from when both have been looking)
+                    apart = std::max (apart, std::abs (ed.outMeter.l - mf->levelNow())); (pass == 0 ? seen : seenQuiet) = std::max (pass == 0 ? seen : seenQuiet, mf->levelNow());
+                }
+            }
+            r.proc->setMonitor (mon); ed.setView (view0); pump (3);
+            check (mf != nullptr && seen > 0.01f && seenQuiet > 0.5f * seen && apart < 0.02f * seen,
+                   "AUDIO-01: the top bar and the MASTER strip read the same (peak " + juce::String (seen, 3) + ", at most " + juce::String (apart, 4) + " apart; MONITOR at 10 %: peak " + juce::String (seenQuiet, 3) + ")");
+        }
         float vu = 0; for (int t = 0; t < 8; ++t) vu = std::max (vu, ed.pattern.vu[t]);
         check (vu > 0.01f, "the pattern's VU meters show the tracks");
         check (ed.cpuPercent() >= 0, "CPU read-out: " + juce::String (ed.cpuPercent()) + "%");

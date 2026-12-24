@@ -338,6 +338,7 @@ public:
     juce::Rectangle<int> stripPanBounds (int i) const;     // (tests)
     juce::Rectangle<int> stripFaderBounds (int i) const;   // (tests)
     int  stripCount() const { return (int) strips.size(); }
+    const FaderMeter* masterMeter() const;   // (tests, AUDIO-01: the MASTER strip's)
 private:
     bool lowEndOn = false;
     bool duckOn = false;
