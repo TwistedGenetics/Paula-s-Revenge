@@ -14500,8 +14500,10 @@ static void testModBanks()
         CHECK (peakFrom (Lt, from) < 1e-4f * loud && trackRight < 1e-6f);
     }
     // 5. an instrument's own parameter (a built-in synth's, by its index): a MACRO at full in 01's bank, +0.25 on parameter 3 (own setting 0.4)
-    //    -> set to 0.65 before each block; parameter 5 (no own setting known: a hosted plug-in's) left alone; the route gone -> parameter 3 put
-    //    back (restoreParameter, once)
+    //    -> set to 0.65 before each block; the route gone -> parameter 3 put back (restoreParameter, once). Parameter 5 (no own setting known: a
+    //    hosted plug-in's) swings from the route's picked value (0.5 + 0.5 -> 1.0) and, its route gone, goes back to that value - not
+    //    restoreParameter. (PW.5: until the native check found it, parameter 5 was left alone - a mapped plug-in instrument parameter moved
+    //    nothing; the failing run: docs/engineering/evidence/pw5_build_2026-12-24/modbank_part5_before_hosted_instrument_fix.log)
     {
         auto s = std::make_unique<Song> (makeSong());
         auto& in = s->instruments[0]; in.plugin = true; in.pluginKey = "BUILTIN:CHOPPAGE"; in.pluginName = "CHOPPAGE";
@@ -14514,14 +14516,19 @@ static void testModBanks()
         p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (s->mixer); p->playBlock (0);
         std::vector<float> L (480), R (480);
         for (int i = 0; i < 30; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
-        int lastP3 = -1, setsP5 = 0, restores = 0;
-        for (const auto& e : log) { if (e.type == 'p' && e.a == 3) lastP3 = e.b; if (e.type == 'p' && e.a == 5) ++setsP5; }
+        int lastP3 = -1, lastP5 = -1, setsP5 = 0, restores = 0, backP5 = -1, restoresP5 = 0;
+        for (const auto& e : log) { if (e.type == 'p' && e.a == 3) lastP3 = e.b; if (e.type == 'p' && e.a == 5) { ++setsP5; lastP5 = e.b; } }
         md.route[0] = ModRoute {};   // (the route removed - as an edit under the lock would)
         for (int i = 0; i < 3; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
         for (const auto& e : log) if (e.type == 'r' && e.a == 3) ++restores;
-        std::printf ("  5. a synth's own parameter: parameter 3 at %.3f (0.400 + 0.25 x the MACRO), parameter 5 (own setting unknown) set %d times; route gone: put back %d time(s)\n",
-                     lastP3 / 1000.0, setsP5, restores);
-        CHECK (std::abs (lastP3 - 650) <= 1 && setsP5 == 0 && restores == 1);
+        const size_t mark = log.size();
+        md.route[1] = ModRoute {};   // (parameter 5's route removed)
+        for (int i = 0; i < 3; ++i) { p->render (L.data(), R.data(), 480); clock += 480; }
+        for (size_t k = mark; k < log.size(); ++k) { const auto& e = log[k]; if (e.type == 'p' && e.a == 5) backP5 = e.b; if (e.type == 'r' && e.a == 5) ++restoresP5; }
+        std::printf ("  5. a synth's own parameter: parameter 3 at %.3f (0.400 + 0.25 x the MACRO); route gone: put back %d time(s). Parameter 5 (own setting unknown: a hosted plug-in's) "
+                     "set %d times, at %.3f (0.500 picked + 0.5); its route gone: back to %.3f, restoreParameter %d times\n",
+                     lastP3 / 1000.0, restores, setsP5, lastP5 / 1000.0, backP5 / 1000.0, restoresP5);
+        CHECK (std::abs (lastP3 - 650) <= 1 && restores == 1 && setsP5 > 0 && std::abs (lastP5 - 1000) <= 1 && std::abs (backP5 - 500) <= 1 && restoresP5 == 0);
     }
     // 6. PURGE UNUSED INSTRUMENTS: the banks' routes and triggers follow their instruments' new numbers; a route keeps an instrument used
     {

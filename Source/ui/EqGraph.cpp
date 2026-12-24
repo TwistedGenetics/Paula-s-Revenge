@@ -262,11 +262,7 @@ void EqGraph::showPointMenu (int b)
                 items.push_back (std::move (m));
             }
         }
-        if (dockShowHook())
-        {
-            const bool shown = dockShownHook() && dockShownHook()();
-            items.push_back ({ shown ? "HIDE THE MODULATION DOCK" : "SHOW THE MODULATION DOCK", [shown] { if (dockShowHook()) dockShowHook() (! shown); } });
-        }
+        for (auto& d : dockMenuItems (bankFor (target))) items.push_back (std::move (d));   // (the dock's line: once)
     }
     showMenu ("EQ POINT " + juce::String (b + 1), items);
 }

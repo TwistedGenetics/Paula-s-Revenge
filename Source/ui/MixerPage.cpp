@@ -2672,6 +2672,44 @@ void MixerPage::setInsertsOpen (bool open)
     for (auto& st : strips) { st->resized(); st->refresh(); }
 }
 
+int MixerPage::songModulatorEffect (int mod) const
+{
+    if (mod < 0 || mod >= kMods) return -1;
+    const auto& md = proc.song.mixer.mods.mod[mod];
+    if (! md.on()) return -1;
+    for (const auto& r : md.route)
+    {
+        if (! r.valid() || r.target < 0 || r.target >= kTotalSlots) continue;
+        const auto& s = proc.song.mixer.slot (r.target);
+        if (s.type == FxType::None || s.type == FxType::Plugin || ! fxid::ofCurrent (proc.song.mixer, r.target, r.fxId)) continue;
+        if (isTrackSlot (r.target) && trackOfSlot (r.target) >= proc.song.numTracks) continue;
+        return r.target;
+    }
+    return -1;
+}
+
+void MixerPage::showSectionOnDemand (int slot)
+{
+    openEffect (slot);
+    sectionOnDemand = true; sectionSlot = fxSlot;
+    refresh();
+    if (onInstrumentPageChanged) onInstrumentPageChanged();   // (the section takes the dock's place: the window lays out again)
+}
+
+bool MixerPage::openSongModulatorSection (int mod)
+{
+    const int slot = songModulatorEffect (mod);
+    if (slot < 0) return false;
+    showSectionOnDemand (slot);
+    // its own tab when it is one of the effect's tab modulators; else MORE shows it (item 33's way)
+    bool onTab = false;
+    for (auto t : devMods->tabs()) if (deviceModulator (proc.song.mixer.mods, slot, t) == mod) { devMods->selectTab (t); onTab = true; break; }
+    if (! onTab) devMods->showOther (mod);
+    refresh();
+    if (onStatus) onStatus ("MOD " + juce::String (mod + 1) + ": ALL ITS SETTINGS ON " + slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + " - LEAVE THE PAGE TO FOLD THE SECTION AGAIN");
+    return devMods->isVisible() && devMods->modulator() == mod;
+}
+
 void MixerPage::openEffect (int slot)
 {
     if (juce::jlimit (0, kTotalSlots - 1, slot) != fxSlot) fxModsExpanded = false;   // (item 1: another effect opens with its knobs)
@@ -2762,9 +2800,11 @@ void MixerPage::updateVisibility()
     updateEditorArea();
     repaint();
     // (PG-021) the window lays out again when an instrument's own page comes up or goes (beside the panels or not)
-    if (const bool insPage = showsInstrumentPage(); insPage != lastInstrumentPage)
+    // (M-5) and between the EQ-only page (the panels beside it) and an effect's (the dock under it)
+    if (const bool insPage = showsInstrumentPage(), eqOnly = eqOnlyPage(); insPage != lastInstrumentPage || eqOnly != lastEqOnlyPage)
     {
         lastInstrumentPage = insPage;
+        lastEqOnlyPage = eqOnly;
         if (onInstrumentPageChanged) onInstrumentPageChanged();
     }
 }
@@ -2929,13 +2969,20 @@ void MixerPage::refreshEffect()
     {
         // (Test Build 6, WP8) a built-in effect under POLAR: its modulation section (tabs it supports) and the GATE's steps
         const bool dev = polarDevice();
+        // (M-5) the section opened from SONG MODULATORS stays open on that effect's page only: another page or effect folds it again
+        if (sectionOnDemand && (currentPage != Page::Effect || fxSlot != sectionSlot || ! dev)) { sectionOnDemand = false; sectionFolded = true; }
+        devMods->setOpenOnDemand (sectionOnDemand);
         if (dev) devMods->setSlot (fxSlot);
-        const bool showMods = dev && ! devMods->tabs().empty();
+        // (M-5, owner 24 Dec 2026) the V4 interface by default: the section is folded away - the bank's dock and right-click MAP MODULATION
+        // take its place, the song's 32 modulators stay on the MODULATION page (SONG MODULATORS); a TREMOLO's GATE steps are the effect's
+        // own, so its section still shows for them
+        const bool showMods = dev && (modV4Default() && ! sectionOnDemand ? devMods->gateTabShown() : ! devMods->tabs().empty());
         if (devMods->isVisible() != showMods) layoutChanged = true;
         devMods->setVisible (showMods);
     }
     if (layoutChanged) resized();
     if (expandedNow()) { hideForExpanded(); resized(); }   // (Checkpoint 13 review: the expanded view's fold, laid out)
+    if (sectionFolded) { sectionFolded = false; if (onInstrumentPageChanged) onInstrumentPageChanged(); }   // (M-5: the dock comes back - the window lays out again)
     updateEditorArea();   // (NEW-037: a plug-in just loaded, replaced or picked: its editor at once)
     repaint();
 }
@@ -3053,9 +3100,11 @@ std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
     const auto& sl = proc.song.mixer.slot (slot);
     juce::Component::SafePointer<MixerPage> safe (this);
     const bool free = mods.firstFree() >= 0;
+    const bool section = devMods->isVisible() && devMods->slot() == slot;   // (M-5: folded away, the section's tabs aren't offered)
     for (auto pair : { std::pair<DeviceTab, DeviceTab> { DeviceTab::Lfo1, DeviceTab::Lfo2 }, std::pair<DeviceTab, DeviceTab> { DeviceTab::Env1, DeviceTab::Env2 },
                        std::pair<DeviceTab, DeviceTab> { DeviceTab::Step, DeviceTab::Step } })
     {
+        if (! section && modV4Default()) break;
         DeviceTab tab = pair.first;
         if (deviceModulator (mods, slot, tab) >= 0) tab = pair.second;
         if (! free || deviceModulator (mods, slot, tab) >= 0) continue;
@@ -3079,7 +3128,7 @@ std::vector<MenuItem> MixerPage::modulationItems (int slot, int param)
             // MODULATION page on it (the overview of all 32)
             // (CP15 review s9) one no tab shows: in the section too, under MORE (the overflow tab) - the MODULATION page only for an effect
             // with no section
-            const int onTab = sectionPlaceOf (slot, m);
+            const int onTab = section || ! modV4Default() ? sectionPlaceOf (slot, m) : -1;   // (M-5: no section - the MODULATION page on it)
             items.push_back ({ "EDIT " + who + (onTab >= 0 ? " - ITS " + juce::String (deviceTabName ((DeviceTab) onTab)) + " TAB HERE" : onTab == -2 ? juce::String (" - ITS MORE TAB HERE") : juce::String (" - ON THE MODULATION PAGE")),
                                [safe, m, slot, onTab]
             {
@@ -4660,7 +4709,20 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
             const int need = rowsNow * (cellH + gap * 2) - gap * 2;
             // (the minimum is kept: the knobs shrink below it only when they can't fit the page itself; the modulation section
             // then has what is left under them, as before D1)
-            if (need > r.getHeight() && need > 0) { unit = px * std::max (0.5f, (float) r.getHeight() / (float) need); cellFor (unit, dial, cellW, cellH); }
+            // (M-5: the largest scale whose own rows fit - narrower cells take more columns, so fewer rows than at full size; the single
+            //  shrink by the full-size rows left rows of the page empty and the knobs smaller than needed)
+            if (need > r.getHeight() && need > 0 && ! fxDialFixed)
+            {
+                float s = 1.0f;
+                for (; s > 0.5f; s -= 0.01f)
+                {
+                    int w2 = 0, h2 = 0, wd2 = 0; cellFor (px * s, dial, w2, h2);
+                    if (rowsFor (w2, colsFor (w2), wd2) * (h2 + gap * 2) - gap * 2 <= r.getHeight()) break;
+                }
+                // (never smaller than the single shrink, which always fits: its rows are the full-size cells')
+                unit = px * std::max ({ 0.5f, s, (float) r.getHeight() / (float) need }); cellFor (unit, dial, cellW, cellH);
+            }
+            else if (need > r.getHeight() && need > 0) { unit = px * std::max (0.5f, (float) r.getHeight() / (float) need); cellFor (unit, dial, cellW, cellH); }
         }
         fxDialNow = dial * unit / px;
         devMods->setDialCap (std::max (DeviceModPanel::kModDialMin, fxDialNow));   // (D1: the section's knobs never larger than these)

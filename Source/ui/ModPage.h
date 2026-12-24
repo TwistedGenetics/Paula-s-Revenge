@@ -65,6 +65,10 @@ private:
     PixButton smoothBtn { "SMOOTH FX MOVES", true };   // (WP7 / D3: the song's switch, under the list)
     // (MOD-V4 B) OVERVIEW: the banks at a glance beside the list (the list: the SONG MODULATORS)
     PixButton overviewBtn { "OVERVIEW: THE BANKS", true };
+  public:
+    PixButton mixerModBtn { "MIXER MODULATION" };   // (M-5: the mixer's bank, its own page - spec s8)
+    PixButton allSettingsBtn { "ALL SETTINGS..." };  // (M-5: the selected one's TB6 settings, on the effect it moves)
+  private:
     std::unique_ptr<class ModOverview> overview;
 public:
     void showOverview (bool);

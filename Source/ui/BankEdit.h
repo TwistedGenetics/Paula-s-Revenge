@@ -63,8 +63,17 @@ bool editBankSource (PaulaProcessor&, int bank, int source, const juce::String& 
 
 // (MOD-V4 B, M-5) the dock is opened from a control's right-click until the owner retires the device tabs (M-5: only after the dock is proven
 // equivalent): the editor sets these - whether it shows, and showing / hiding it (an app preference)
-std::function<bool()>& dockShownHook();
-std::function<void (bool)>& dockShowHook();
+// (M-5, owner 24 Dec 2026) the V4 interface is POLAR's default: the dock is fixed on an instrument's EDIT and FX pages, the mixer's bank is
+// its own page (MIXER MODULATION, from the MODULATION page or a mixer control's right-click - never a permanent dock under the normal mixer),
+// the effects' TB6 device sections are folded away (the song's 32 modulators stay on the MODULATION page as SONG MODULATORS). false: the
+// earlier opt-in layout (kept for the historical test sections; the other skins never show the dock)
+inline bool& modV4Default() { static bool on = true; return on; }
+// the dock's hooks, per bank (the editor sets them): shown - the dock is on screen for that bank (V4: the mixer's - MIXER MODULATION open;
+// an instrument's - fixed); show - V4: opens / closes MIXER MODULATION (an instrument's dock can't be hidden); earlier layout: the dock's
+// SHOW / HIDE for every bank
+std::function<bool (int bank)>& dockShownHook();
+std::function<void (int bank, bool)>& dockShowHook();
+std::vector<MenuItem> dockMenuItems (int bank);   // the right-click's dock line for a control of that bank (none where the dock is fixed)
 std::function<int (int bank)>& dockSourceHook();
 std::function<void (int bank)>& openBankHook();     // go to a bank's dock: the instrument's EDIT (a built-in) or FX page, or the mixer   // the source picked in the dock while it shows this bank (-1: none)
 // (the ring) a drag on a control's ring: the dock's source for its bank - mapped (from 0) if it isn't on it - moved to its amount when the drag

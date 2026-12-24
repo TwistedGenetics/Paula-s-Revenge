@@ -192,7 +192,12 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
     // (MOD-V4 C) a hosted plug-in's parameter is named by its ID
     std::string pid;
-    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
+    float picked = 0.5f;   // (a hosted plug-in's parameter swings from its value when it was picked - as the MODULATION page's routes do)
+    if (auto* inst = proc.hostedInstanceFor (target))
+    {
+        pid = PluginHost::parameterId (*inst, param).toStdString();
+        if (param >= 0 && param < inst->getParameters().size()) picked = std::clamp (inst->getParameters()[param]->getValue(), 0.0f, 1.0f);
+    }
     bool full = false;
     const bool ok = commitBank (proc, bank, "MAP " + bankSourceName (source) + " > " + name, false, [&] (ModBank& b)
     {
@@ -202,7 +207,7 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
             if (! r.valid())
             {
                 r = ModRoute {};
-                r.target = target; r.param = param; r.amount = std::clamp (amount, -1.0f, 1.0f); r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
+                r.target = target; r.param = param; r.amount = std::clamp (amount, -1.0f, 1.0f); r.base = picked; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
                 return true;
             }
         full = true;
@@ -256,8 +261,24 @@ bool editBankSource (PaulaProcessor& proc, int bank, int source, const juce::Str
     return commitBank (proc, bank, bankSourceName (source) + " " + label, merge, [&] (ModBank& b) { fn (b.src[source]); return true; });
 }
 
-std::function<bool()>& dockShownHook() { static std::function<bool()> h; return h; }
-std::function<void (bool)>& dockShowHook() { static std::function<void (bool)> h; return h; }
+std::function<bool (int)>& dockShownHook() { static std::function<bool (int)> h; return h; }
+std::function<void (int, bool)>& dockShowHook() { static std::function<void (int, bool)> h; return h; }
+
+std::vector<MenuItem> dockMenuItems (int bank)
+{
+    std::vector<MenuItem> items;
+    if (! dockShowHook() || bank < 0) return items;
+    const bool shown = dockShownHook() && dockShownHook() (bank);
+    if (modV4Default())
+    {
+        // (M-5) an instrument's dock is fixed on its pages; the mixer's bank has its own page
+        if (bank == kMixerBank)
+            items.push_back ({ shown ? "CLOSE MIXER MODULATION" : "OPEN MIXER MODULATION (THE MIXER'S LFO 1-5 / ENV 1-4)", [shown] { if (dockShowHook()) dockShowHook() (kMixerBank, ! shown); } });
+        return items;
+    }
+    items.push_back ({ shown ? "HIDE THE MODULATION DOCK" : "SHOW THE MODULATION DOCK (THE PAGE FOCUSED, ITS BANK AT THE BOTTOM)", [shown, bank] { if (dockShowHook()) dockShowHook() (bank, ! shown); } });
+    return items;
+}
 std::function<int (int)>& dockSourceHook() { static std::function<int (int)> h; return h; }
 std::function<void (int)>& openBankHook() { static std::function<void (int)> h; return h; }
 
@@ -280,7 +301,12 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
     const float a = std::clamp (start + total, -1.0f, 1.0f);
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
     std::string pid;
-    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
+    float picked = 0.5f;   // (a hosted plug-in's parameter swings from its value when it was picked - as the MODULATION page's routes do)
+    if (auto* inst = proc.hostedInstanceFor (target))
+    {
+        pid = PluginHost::parameterId (*inst, param).toStdString();
+        if (param >= 0 && param < inst->getParameters().size()) picked = std::clamp (inst->getParameters()[param]->getValue(), 0.0f, 1.0f);
+    }
     bool full = false;
     // the whole drag one undo step (one label, merged): the source mapped on its first move if it wasn't on the control, then its depth
     const bool ok = commitBank (proc, bank, bankSourceName (src) + " DEPTH > " + name, ! first, [&] (ModBank& b)
@@ -291,7 +317,7 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
             if (! r.valid())
             {
                 r = ModRoute {};
-                r.target = target; r.param = param; r.amount = a; r.base = 0.5f; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
+                r.target = target; r.param = param; r.amount = a; r.base = picked; r.name = name.toStdString(); r.fxId = fx; r.paramId = pid;
                 return true;
             }
         full = true;
@@ -345,11 +371,7 @@ std::vector<MenuItem> bankMenuItems (PaulaProcessor& proc, int target, int param
             juce::String said; unmapBankSource (*pp, bank, src, target, param, &said); if (status) status (said);
         } });
     }
-    if (dockShowHook())
-    {
-        const bool shown = dockShownHook() && dockShownHook()();
-        items.push_back ({ shown ? "HIDE THE MODULATION DOCK" : "SHOW THE MODULATION DOCK (THE PAGE FOCUSED, ITS BANK AT THE BOTTOM)", [shown] { if (dockShowHook()) dockShowHook() (! shown); } });
-    }
+    for (auto& d : dockMenuItems (bank)) items.push_back (std::move (d));
     return items;
 }
 } // namespace prv::ui

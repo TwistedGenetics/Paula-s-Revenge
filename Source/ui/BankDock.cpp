@@ -44,6 +44,10 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
         say (BankPreview::get().on() ? juce::String ("PREVIEW ON: WHILE STOPPED, THE MARKERS MOVE AS THE SOURCES WOULD - NO SOUND") : juce::String ("PREVIEW OFF"));
     };
     addAndMakeVisible (previewBtn);
+    closeBtn.setClickingTogglesState (false);
+    closeBtn.textScale = 0.8f;
+    closeBtn.onClick = [this] { if (onClose) onClose(); };
+    addChildComponent (closeBtn);
     graphView = std::make_unique<ModGraph>();
     graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn)
     {
@@ -68,6 +72,7 @@ void BankDock::setBank (int b)
     if (b == shownBank) { refresh(); return; }
     shownBank = b;
     refresh();
+    resized();   // (M-5: the mixer's bank shows CLOSE)
 }
 
 void BankDock::selectSource (int k)
@@ -316,6 +321,8 @@ void BankDock::resized()
     {
         auto h = headArea;
         nameArea = h.removeFromLeft (std::min (h.getWidth() * 0.22f, px * 60.0f));
+        closeBtn.setVisible (shownBank == kMixerBank && modV4Default() && onClose != nullptr);
+        if (closeBtn.isVisible()) closeBtn.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.10f, px * 28.0f)).reduced (px * 0.5f).toNearestInt());
         previewBtn.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.12f, px * 34.0f)).reduced (px * 0.5f).toNearestInt());
         if (triggerBtn.isVisible()) triggerBtn.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.28f, px * 70.0f)).reduced (px * 0.5f).toNearestInt());
         const float w = h.getWidth() / (float) kBankSources;

@@ -139,6 +139,7 @@ public:
     std::function<void()> onOctave;      // [ ] changed the octave
 
     enum class Page { Strips, Channel, Effect, Mods };
+    bool stripsShown() const { return currentPage == Page::Strips; }   // (M-5: MIXER MODULATION sits under the strips alone)
     Page page() const { return currentPage; }
     void opened();          // shown: back to the strips, refreshed
     void refresh();         // controls follow the song (after undo, load, ...)
@@ -242,6 +243,13 @@ public:
     void showMods (int mod = -1);    // the MODULATION page (on that modulator)
     ModPage& modPageView() { return *modPage; }   // (tests)
     DeviceModPanel& deviceModPanel() { return *devMods; }      // (tests) WP8: the built-in effect's modulation section
+    // (M-5, owner 24 Dec 2026) SONG MODULATORS' ALL SETTINGS: under the V4 default the TB6 section is folded away; this opens the effect a song
+    // modulator moves with the section shown for it (its tab, or MORE's) - the settings the MODULATION page doesn't carry. Folded again when
+    // the page or the effect changes
+    int  songModulatorEffect (int mod) const;   // the first built-in effect it moves (-1: none - it is edited on the MODULATION page alone)
+    bool openSongModulatorSection (int mod);
+    void showSectionOnDemand (int slot);        // (its first half, and item 1's validation) that effect's page with the whole section shown
+    bool songModulatorSectionOpen() const { return sectionOnDemand; }
     std::vector<MenuItem> modulationItems (int slot, int param);   // (D8, item 33) an effect knob's right-click: modulation sources
     juce::String movedByText (int slot, int param) const;          // (item 33, priority 5) "\nMOVED BY MOD 1 (LFO, ITS LFO 1 TAB) +40%" - the knob's tooltip
     int sectionPlaceOf (int slot, int mod) const;   // (item 33) its tab in the effect's section, -2 MORE, -1 no section
@@ -275,6 +283,7 @@ private:
     std::map<int, int> heldKeys;   // key code -> note being played (the computer keyboard plays the instrument)
     Page currentPage = Page::Strips, effectReturn = Page::Strips;
     bool integratedPages = false, lastInstrumentPage = false;   // (PG-021)
+    bool lastEqOnlyPage = false;   // (M-5: the EQ-only page keeps the panels, the FX pages have the dock - the window lays out again between them)
     void showHeaderKeys();   // CLOSE / BACK: not on an instrument's own page in the page area (PG-021)
     int chTrack = 0, fxSlot = 0, chInstrument = -1;
     ChannelEq& curEq();
@@ -529,6 +538,9 @@ private:
     void updateVisibility();
     void refreshChannel();
     void refreshEffect();
+    bool sectionOnDemand = false;   // (M-5) the TB6 section opened from SONG MODULATORS, on sectionSlot's page
+    bool sectionFolded = false;     // (folded again just now: the window lays out again for the dock)
+    int  sectionSlot = -1;
     void setSlotType (int slot, FxType);
     juce::String pageTitle() const;
     juce::String delayText() const;

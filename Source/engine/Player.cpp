@@ -645,7 +645,9 @@ bool Player::switchBlock (int b)
 
 // (Modulation V4, MOD-V4 A) the instruments' own parameters (a built-in synth's) moved by modulation: last block's offsets - the pool's and the
 // banks' added - on the synth's own setting, before it plays this block; one no longer moved goes back to its own setting (restoreParameter,
-// as an envelope let go). A synth that can't say its own setting (a hosted plug-in: MOD-V4 C, by parameter ID) is left alone
+// as an envelope let go). A synth that can't say its own setting (a hosted plug-in: MOD-V4 C, by parameter ID) swings from the value the
+// parameter had when the route was picked (the route's base, as a plug-in effect's does) and goes back to it when no longer moved
+// (PW.5 native validation: before this, a route on a plug-in instrument's parameter moved nothing)
 void Player::applyInstrumentModulation()
 {
     ModHeld* now = modNow;   // (scratch kept in the player: off the audio thread's stack)
@@ -655,8 +657,8 @@ void Player::applyInstrumentModulation()
         if (is.ins < 0 || is.ins >= kMaxInstruments) continue;
         int k = 0;
         while (k < n && ! (now[k].ins == is.ins && now[k].param == is.param)) ++k;
-        if (k < n) { now[k].v += is.v; continue; }
-        if (n < kModHeldMax) now[n++] = { is.ins, is.param, is.v };
+        if (k < n) { now[k].v += is.v; if (now[k].base < 0.0f) now[k].base = is.base; continue; }
+        if (n < kModHeldMax) now[n++] = { is.ins, is.param, is.v, is.base };
     }
     for (int h = 0; h < modHeldN; ++h)
     {
@@ -667,6 +669,7 @@ void Player::applyInstrumentModulation()
         {
             // (no longer moved: back to what automation says, if it has the parameter, else to its own setting)
             if (const auto* ab = findAutoBase (modHeld[h].ins, modHeld[h].param)) s->setParameterAt (modHeld[h].param, ab->v, 0);
+            else if (s->parameterBase (modHeld[h].param) < 0.0f && modHeld[h].base >= 0.0f) s->setParameterAt (modHeld[h].param, modHeld[h].base, 0);   // (a hosted plug-in: its picked value)
             else s->restoreParameter (modHeld[h].param);
         }
     }
@@ -674,7 +677,9 @@ void Player::applyInstrumentModulation()
         if (auto* s = rack.at (now[k].ins))
         {
             const auto* ab = findAutoBase (now[k].ins, now[k].param);   // (automation's value is the base while it has the parameter)
-            if (const float base = ab != nullptr ? ab->v : s->parameterBase (now[k].param); base >= 0.0f) s->setParameterAt (now[k].param, std::clamp (base + now[k].v, 0.0f, 1.0f), 0);
+            float base = ab != nullptr ? ab->v : s->parameterBase (now[k].param);
+            if (base < 0.0f) base = std::min (now[k].base, 1.0f);   // (a hosted plug-in: the route's picked value; -1 when there is none)
+            if (base >= 0.0f) s->setParameterAt (now[k].param, std::clamp (base + now[k].v, 0.0f, 1.0f), 0);
         }
     std::copy (now, now + n, modHeld);
     modHeldN = n;

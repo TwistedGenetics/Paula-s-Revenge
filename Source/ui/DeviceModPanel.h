@@ -118,6 +118,13 @@ private:
     std::unique_ptr<GateStepEditor> gate;
     PixButton gateTabBtn { "GATE STEPS", true };
     bool gateShown = false, onGate = false, gateWasShown = false;
+    bool v4GateOnly = false;   // (M-5) the V4 default: only the effect's own GATE steps here, none of the song-modulator tabs
+    bool v4Open = false;       // (M-5) opened on demand from SONG MODULATORS (ALL ITS SETTINGS): the whole section, as in the earlier layout
+  public:
+    void setOpenOnDemand (bool on) { v4Open = on; }   // (M-5)
+    bool openOnDemand() const { return v4Open; }
+  private:
+    bool anyShown() const { return ! shownTabs.empty() || v4GateOnly; }
     float dialUnits = 12.0f;                 // (D1) the knobs' dial now (resized())
     bool graphOnTop = false, noRoom = false, compact = false;
     PixButton moreBtn { "EXPAND" };          // (item 1, option B) a short section: all of the modulator's controls on the whole FX page

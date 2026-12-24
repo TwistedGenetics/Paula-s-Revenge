@@ -54,6 +54,8 @@ private:
     PixButton triggerBtn { "TRIGGER: ANY NOTE" };
   public:
     PixButton previewBtn { "PREVIEW", true };   // (MOD-V4 D, M-10: stopped, the bank's sources run for the markers only - BankPreview)
+    PixButton closeBtn { "CLOSE" };             // (M-5) MIXER MODULATION's way back to the mixer as it was (the mixer's bank only)
+    std::function<void()> onClose;
   private:
     std::unique_ptr<ModGraph> graphView;
     struct Knob { std::unique_ptr<PixSlider> s; int param = -1; };

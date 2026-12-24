@@ -3634,6 +3634,53 @@ static int fileTests()
         base.deleteRecursively();
     }
 
+    // ---- COMPAT-031 (PW.5 + MOD-V4 build authorisation, owner 24 Dec 2026: "check that opening older projects preserves existing settings and
+    // playback behaviour"): real older projects - the beta fixtures (written by Beta 1 / 2 builds) and the frozen v37 file - read by this build
+    // and written again: the same version (earlier builds still open it), the same song data byte for byte, played the same after reopening,
+    // and no Modulation V4 data switched on (no instrument or mixer bank: new modulation is off for legacy songs)
+    std::printf ("== COMPAT-031 (PW.5): older projects - beta fixtures and the v37 golden file: same version, same data, played the same, no V4 banks\n");
+    {
+        auto files = juce::File (__FILE__).getParentDirectory().getChildFile ("data/beta_fixtures").findChildFiles (juce::File::findFiles, false, "*.prv");
+        files.sort();
+        files.add (goldenFile());
+        int checked = 0, sounding = 0;
+        // (played as the app plays them, built-in synths included - a plain Player makes none; plug-in instruments can't be hosted here)
+        auto renderAll = [] (const Song& s, int blocks)
+        {
+            Player p; p.setSampleRate (48000); p.setSong (&s);
+            p.synths().factory = [] (int, const Instrument& in, double sr) -> std::unique_ptr<PluginSynth> { return in.isBuiltin() ? createBuiltinSynth (in, sr) : nullptr; };
+            p.synths().syncNow (s, 48000); p.mixer().syncEffectsNow (s.mixer);
+            p.playSong();
+            std::vector<float> out; float L[512], R[512];
+            for (int b = 0; b < blocks; ++b) { p.render (L, R, 512); out.insert (out.end(), L, L + 512); out.insert (out.end(), R, R + 512); }
+            return out;
+        };
+        for (auto& f : files)
+        {
+            juce::MemoryBlock orig; f.loadFileAsData (orig);
+            Song s; juce::String err;
+            const bool read = readSong (orig.getData(), orig.getSize(), s, err);
+            const auto again = writeSong (s);
+            const int v0 = songFileVersion (orig.getData(), orig.getSize()), v1 = songFileVersion (again.getData(), again.getSize());
+            const bool sameBytes = unpack (orig) == unpack (again);
+            Song s2; juce::String err2;
+            const bool reread = readSong (again.getData(), again.getSize(), s2, err2);
+            bool noBanks = ! s.usesMixerBank();
+            for (const auto& in : s.instruments) noBanks = noBanks && ! (bool) in.bank;
+            const auto ra = renderAll (s, 400), rb = renderAll (s2, 400);
+            float peak = 0.0f; for (float x : ra) peak = std::max (peak, std::abs (x));
+            int plugins = 0; for (const auto& in : s.instruments) plugins += in.isPlugin() && ! in.isBuiltin() ? 1 : 0;
+            sounding += peak > 0.01f ? 1 : 0;
+            const bool samePlay = ra == rb;
+            std::printf ("  %s: v%d read %s, written again v%d, data %s, reopened %s, played %s (peak %.3f; %d plug-in instrument(s) not hosted here), V4 banks %s\n", f.getFileName().toRawUTF8(), v0,
+                         read ? "yes" : err.toRawUTF8(), v1, sameBytes ? "the same bytes" : "CHANGED", reread ? "yes" : err2.toRawUTF8(), samePlay ? "the same" : "DIFFERENTLY",
+                         (double) peak, plugins, noBanks ? "none" : "SWITCHED ON");
+            CHECK (read && reread && v1 == v0 && sameBytes && samePlay && noBanks);
+            ++checked;
+        }
+        CHECK (checked >= 5 && sounding >= 3);   // (a silent render proves nothing: most of them must sound)
+    }
+
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

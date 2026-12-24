@@ -1087,7 +1087,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 if (last >= 0) { auto& q = mods.pluginSets[(size_t) last]; q.off += off; q.value = std::clamp (q.base + q.off, 0.0f, 1.0f); continue; }
                 if (mods.pluginSets.size() < mods.pluginSets.capacity()) mods.pluginSets.push_back ({ ps.slot, ps.param, std::clamp (ps.base + off, 0.0f, 1.0f), ps.base, off });
             }
-            for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v });
+            for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v, is.base });
             anyBankLeft = banksOn;
         }
         for (const auto& ps : mods.pluginSets)

@@ -1012,7 +1012,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             }
             else if (r.target >= kAutoInstrumentBase && r.target < kAutoInstrumentBase + kMixInstruments && r.param >= 0 && r.param < (1 << 20))   // (MOD-V4: its own parameter)
             {
-                if (instSets.size() < instSets.capacity()) instSets.push_back ({ r.target - kAutoInstrumentBase, r.param, v });
+                if (instSets.size() < instSets.capacity()) instSets.push_back ({ r.target - kAutoInstrumentBase, r.param, v, r.base });
             }
             else if (isInstStripTarget (r.target) && r.target - kModInstStripBase < kMixInstruments && r.param >= 0 && r.param < kModInstStripParams)   // (MOD-V4, M-11)
             {

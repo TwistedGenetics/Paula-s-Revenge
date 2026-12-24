@@ -1870,22 +1870,31 @@ struct Ui2Test
                 // PARAMS' place: the same left, top and width; down to the spectrum strip's bottom too (EQ / FX have their own analysers)
                 auto inPlace = [&] { const auto b = mx.getBounds(); return b.getX() == paramsArea.getX() && b.getY() == paramsArea.getY() && b.getWidth() == paramsArea.getWidth()
                                                                            && b.getBottom() >= paramsArea.getBottom() && b.getBottom() <= ed.getHeight(); };
+                // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default) the panel's EQ/FX key opens the instrument's EQ page - in PARAMS'
+                // place beside the panels, as before (the approved plan's dock is on EDIT and FX); its inserts' pages are focused: from PARAMS'
+                // top across the window, above the fixed dock with the instrument's bank, the SEQUENCE, BLOCK and INSTRUMENTS panels hidden
+                auto focusedPlace = [&] { const auto b = mx.getBounds(); auto& dk = ed.bankDock;
+                                          return b.getY() == paramsArea.getY() && b.getX() <= paramsArea.getX() && b.getRight() >= paramsArea.getRight() && b.getX() >= 0 && b.getRight() <= ed.getWidth()
+                                                 && dk.isVisible() && dk.bank() == st.instrument && b.getBottom() <= dk.getY() && dk.getBottom() <= ed.getHeight(); };
+                auto panelsAway = [&] { return ! ed.sequence.isVisible() && ! ed.blockPanel.isVisible() && ! ed.instruments.isVisible(); };
                 ip.openEqFx(); pump (5);
                 juce::String what;
-                const bool beside = st.view == V::Mixer && mx.insetInWindow() && inPlace()
+                const bool beside = st.view == V::Mixer && mx.insetInWindow() && inPlace() && ! ed.bankDock.isVisible()
                                  && ed.sequence.isVisible() && ed.blockPanel.isVisible() && ed.instruments.isVisible();
                 const bool keys = ! keyShown (mx, "CLOSE") && ! keyShown (mx, "BACK") && ! ed.mixerBtn.getToggleState() && ! ed.spectrum.isVisible();
                 if (! (beside && keys))
                     what << " (view " << (int) st.view << " inset " << (int) mx.insetInWindow() << " params " << paramsArea.toString() << " panels " << (int) ed.sequence.isVisible()
                          << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << " CLOSE " << (int) keyShown (mx, "CLOSE") << " BACK " << (int) keyShown (mx, "BACK")
                          << " MIXER " << (int) ed.mixerBtn.getToggleState() << " spectrum " << (int) ed.spectrum.isVisible() << ")";
-                check (beside && keys && clean (mx, what), sz + "EQ/FX in PARAMS' place " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
-                       + " beside the SEQUENCE, BLOCK and INSTRUMENTS panels; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
+                check (beside && keys && clean (mx, what), sz + "EQ/FX (the instrument's EQ page) in PARAMS' place " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
+                       + " beside the SEQUENCE, BLOCK and INSTRUMENTS panels, no dock; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
                 mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);   // (as a click on its insert 1)
                 what.clear();
-                const bool fx = mx.insetInWindow() && inPlace() && ed.instruments.isVisible()
+                const bool fx = mx.insetInWindow() && focusedPlace() && panelsAway()
                              && ! keyShown (mx, "CLOSE") && ! keyShown (mx, "BACK") && keyShown (mx, "<") && keyShown (mx, ">");
-                check (fx && clean (mx, what), sz + "its insert 1's page (DELAY) in the same place; < > kept; no CLOSE / BACK; nothing overlapping or outside" + what);
+                if (! fx) what << " (page " << mx.getBounds().toString() << ", the dock " << ed.bankDock.getBounds().toString() << (ed.bankDock.isVisible() ? "" : " hidden") << ", panels "
+                               << (int) ed.sequence.isVisible() << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << ")";
+                check (fx && clean (mx, what), sz + "its insert 1's page (DELAY) focused - from PARAMS' top across the window above the dock (the instrument's bank), the panels hidden; < > kept; no CLOSE / BACK; nothing overlapping or outside" + what);
                 if (d[2] == 1) { ed.zoomOut.triggerClick(); pump (5); }
             }
             if (skin == 24) continue;
@@ -1893,12 +1902,12 @@ struct Ui2Test
             // ---- navigation: Tab, the instruments panel's keys, Esc, MIXER
             ip.openSampleEditor(); pump (5);
             ed.cycleInstrumentPages (1); pump (5);
-            const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ed.instruments.isVisible();
+            const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ed.instruments.isVisible() && ! ed.bankDock.isVisible();
             ed.cycleInstrumentPages (1); pump (5);
-            const bool tab2 = st.view == V::Params && ed.instruments.isVisible();
+            const bool tab2 = st.view == V::Params && ed.instruments.isVisible() && ! ed.bankDock.isVisible();
             ed.cycleInstrumentPages (-1); pump (5);
             const bool tab3 = st.view == V::Mixer && mx.insetInWindow();
-            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels, then PARAMS; Shift+Tab back to EQ/FX");
+            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels (the EQ page: no dock), then PARAMS; Shift+Tab back to EQ/FX");
             ip.openParams(); pump (5);
             const bool toParams = st.view == V::Params;
             ip.openEqFx(); pump (5);
@@ -2489,11 +2498,17 @@ struct Ui2Test
     static void fxDeviceStandard()
     {
         line ("TB11. BUILT-IN FX DEVICE STANDARD (WP4 / PG-027; Production Workflow D1 / PG-028): adaptive knobs within limits, rows, accents");
-        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 2560, 1440 } })
+        // (M-5, owner 24 Dec 2026) the V4 default: the focused FX page above the fixed dock, at every size; and the page beside the panels (the earlier
+        // layout, kept in the code) at 1440 x 940, where room is short enough for D1's "a complex one smaller where it must" to show
+        struct Case { juce::Point<int> size; bool beside; };
+        for (auto c : { Case { { 1024, 700 }, false }, Case { { 1440, 940 }, false }, Case { { 2560, 1440 }, false }, Case { { 1440, 940 }, true } })
         {
+            const auto size = c.size;
+            const juce::ScopedValueSetter<bool> layout (prv::ui::modV4Default(), ! c.beside);
             Rig r (22, size.x, size.y);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
-            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + (c.beside ? ", the page beside the panels)" : ", the focused page)");
+            bool aboveDock = true;
             float dial = -1.0f; int cellW = -1, cellH = -1;
             bool same = true, apart = true, inside = true, framed = true, limits = true, clearOfMods = true;
             int rowsVast = 0;
@@ -2523,6 +2538,7 @@ struct Ui2Test
                 }
                 for (size_t i = 0; i < boxes.size(); ++i) for (size_t j = i + 1; j < boxes.size(); ++j) apart = apart && ! boxes[i].intersects (boxes[j]);
                 framed = framed && ! mx.fxKnobGrid.isEmpty();
+                if (! c.beside) aboveDock = aboveDock && ed.bankDock.isVisible() && ed.bankDock.bank() == 0 && mx.getBounds().getBottom() <= ed.bankDock.getY() && ! ed.sequence.isVisible();
                 if (mx.devMods->isVisible()) clearOfMods = clearOfMods && ! mx.devMods->getBounds().intersects (mx.fxKnobGrid);
                 if (t == prv::FxType::Vast) rowsVast = (int) tops.size();
                 const float units = dial / prv::ui::Theme::px;
@@ -2535,7 +2551,8 @@ struct Ui2Test
                    + juce::String (prv::ui::MixerPage::kFxDialMax, 0) + " units: " + table + sz);
             check (unitsOf[prv::FxType::Dimension] >= unitsOf[prv::FxType::Filter] - 0.01f && unitsOf[prv::FxType::Filter] >= unitsOf[prv::FxType::Vast] - 0.01f,
                    "fewer controls, knobs never smaller (DIMENSION >= FILTER >= VAST): " + table + sz);
-            if (size.x == 1440) check (unitsOf[prv::FxType::Dimension] > unitsOf[prv::FxType::Vast] + 0.4f && unitsOf[prv::FxType::Dimension] > 12.0f,
+            if (! c.beside) check (aboveDock, "the effect's page above the fixed dock (instrument 01's bank), the panels hidden while it's open (M-5)" + sz);
+            if (c.beside) check (unitsOf[prv::FxType::Dimension] > unitsOf[prv::FxType::Vast] + 0.4f && unitsOf[prv::FxType::Dimension] > 12.0f,
                                        "at 1440 x 940 DIMENSION's 3 knobs are larger than VAST's 12 and than D4-B's old 12 units (D1): " + table + sz);
             check (apart && inside && framed && clearOfMods && rowsVast >= 1, "controls in rows (VAST on " + juce::String (rowsVast) + "), none overlapping, all inside the page, clear of the modulation section, a module round them" + sz);
             check (prv::ui::MixerPage::fxAccent (prv::FxType::Delay, juce::Colours::cyan) != prv::ui::MixerPage::fxAccent (prv::FxType::Reverb, juce::Colours::cyan)
@@ -2675,6 +2692,10 @@ struct Ui2Test
     static void deviceMods (const juce::File& out)
     {
         line ("TB14. DEVICE MODULATION PANELS AND THE GATE'S STEPS (Test Build 6, WP8): views of the song's modulators");
+        // (M-5, owner 24 Dec 2026) the TB6 section is folded away by POLAR's V4 default (below); its code is kept and checked here in the earlier
+        // layout, until the owner retires it - the song's modulators it showed stay on the MODULATION page (SONG MODULATORS, checked after)
+        {
+        const juce::ScopedValueSetter<bool> earlierLayout (prv::ui::modV4Default(), false);
         for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 } })
         {
             Rig r (22, size.x, size.y);
@@ -2833,6 +2854,88 @@ struct Ui2Test
                 auto img = ed.createComponentSnapshot (ed.getLocalBounds());
                 juce::FileOutputStream os (out.getChildFile ("tb14_gate_steps_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os);
             }
+        }
+        }
+        // ---- the V4 default (M-5): FILTER's page carries no TB6 section - its dock and right-click MAP take its place; a TREMOLO's GATE keeps its
+        //      steps alone (no LFO / ENV tab beside them); and every modulator that section showed is still reached and edited on the MODULATION page
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer(); auto& song = r.proc->song;
+            const int slot = prv::instrumentSlot (0, 0);
+            // a song from before V4: MOD 1 an LFO on this FILTER's CUTOFF, as the TB6 section's LFO 1 made it
+            r.proc->withLock ([&] {
+                prv::initFxSlot (song.mixer.slot (slot), prv::FxType::Filter);
+                prv::initModulator (song.mixer.mods.mod[0], prv::ModSource::Lfo);
+                song.mixer.mods.mod[0].route[0] = { slot, 1, 0.5f, 0.5f, "INSTRUMENT 01 FILTER: CUTOFF" };
+            });
+            r.proc->updateMixerEffects();
+            st.instrument = 0; ed.refreshAll();
+            ed.getInstruments().openEqFx(); pump (5);
+            mx.openEffect (slot); pump (5);
+            auto& dp = mx.deviceModPanel();
+            const bool folded = ! dp.isVisible() && dp.tabs().empty() && ed.bankDock.isVisible() && ed.bankDock.bank() == 0;
+            snapTo (ed, out, "m5_filter_page_v4_1440.png");
+            // the right-click: the song's modulators still offered (MOD 1 moves CUTOFF; on RESO it MOVES IT TOO), no A NEW ... MOVES IT (the TB6
+            // section's), and EDIT MOD 1 takes you to the MODULATION page with MOD 1 picked
+            juce::StringArray onCutoff, onReso;
+            for (const auto& it : mx.modulationItems (slot, 1)) onCutoff.add (it.name);
+            for (const auto& it : mx.modulationItems (slot, 2)) onReso.add (it.name);
+            bool noNew = true; for (const auto& s : onCutoff) noNew = noNew && ! s.startsWith ("A NEW "); for (const auto& s : onReso) noNew = noNew && ! s.startsWith ("A NEW ");
+            const bool songMods = onCutoff.contains ("MOD 1 (LFO) STOPS MOVING IT") && onReso.contains ("MOD 1 (LFO) MOVES IT TOO");
+            bool toPage = false;
+            for (const auto& it : mx.modulationItems (slot, 1)) if (it.name.startsWith ("EDIT MOD 1")) { it.action(); settle(); toPage = mx.page() == prv::ui::MixerPage::Page::Mods && mx.modPageView().selected() == 0; break; }
+            check (noNew && songMods && toPage, "M-5: a FILTER knob's right-click - no A NEW ... MOVES IT " + juce::String (noNew ? "yes" : "NO") + "; the song's MOD 1 offered (STOPS MOVING IT on CUTOFF, MOVES IT TOO on RESO) "
+                   + (songMods ? "yes" : "NO") + "; EDIT MOD 1: the MODULATION page, MOD 1 picked " + (toPage ? "yes" : "NO") + " - " + onCutoff.joinIntoString (" / "));
+            ed.getInstruments().openEqFx(); pump (5); mx.openEffect (slot); pump (5);
+            // the GATE: its steps alone
+            r.proc->withLock ([&] { auto& t = song.mixer.slot (prv::instrumentSlot (0, 1)); prv::initFxSlot (t, prv::FxType::Tremolo); t.p[prv::kGateMode] = 1.0f / 3.0f; song.mixer.gateOn = true; });
+            r.proc->updateMixerEffects(); ed.refreshAll();
+            mx.openEffect (prv::instrumentSlot (0, 1)); pump (5);
+            auto& ge = mx.gateStepEditor();
+            const bool gateAlone = dp.isVisible() && dp.gateTabShown() && dp.onGateTab() && dp.tabs().empty() && ge.isVisible() && ge.getParentComponent() == &dp
+                                   && ge.steps() == prv::gateStepCount (song.mixer.slot (prv::instrumentSlot (0, 1)).p) && mx.getBounds().getBottom() <= ed.bankDock.getY();
+            const uint32_t p0 = prv::gatePattern (song.mixer.slot (prv::instrumentSlot (0, 1)).p);
+            const auto u0 = r.proc->history.undoCount();
+            ge.setStepOpen (1, ((p0 >> 1) & 1u) == 0, false);
+            const bool stepWorks = prv::gatePattern (song.mixer.slot (prv::instrumentSlot (0, 1)).p) == (p0 ^ 2u) && r.proc->history.undoCount() == u0 + 1;
+            snapTo (ed, out, "m5_gate_steps_v4_1440.png");
+            check (folded && gateAlone && stepWorks, "M-5: FILTER's page - no TB6 section, the dock instead " + juce::String (folded ? "yes" : "NO") + "; a TREMOLO's GATE: its steps alone, no LFO / ENV tab, above the dock "
+                   + (gateAlone ? "yes" : "NO") + "; a step clicked, one undo step " + (stepWorks ? "yes" : "NO"));
+            // SONG MODULATORS: the MODULATION page lists MOD 1 with its route on CUTOFF and edits it - a second target added, BYPASS, its source -
+            // each an undo step, the route from before kept
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); mx.showMods(); mx.refresh(); pump (5);
+            auto& mp = mx.modPageView();
+            mp.select (0); mp.refresh(); pump (3);
+            const bool listed = mp.isVisible() && mp.selected() == 0 && mp.modButtonText (0).contains ("LFO") && mp.routeText (0).contains ("CUTOFF");
+            const int u1 = r.proc->history.undoCount();
+            mp.addRoute ({ slot, 2, 0.25f, 0.5f, "INSTRUMENT 01 FILTER: RESO" }); settle();
+            mp.setBypass (true); settle();
+            const bool bypassed = song.mixer.mods.mod[0].x.bypass;
+            mp.setBypass (false); settle();
+            mp.setSource (prv::ModSource::Env); settle();
+            const auto& m0 = song.mixer.mods.mod[0];
+            const bool edited = m0.routes() == 2 && m0.route[0].target == slot && m0.route[0].param == 1 && m0.route[1].param == 2 && bypassed && ! m0.x.bypass
+                                && m0.source == prv::ModSource::Env && r.proc->history.undoCount() >= u1 + 4;
+            snapTo (ed, out, "m5_song_modulators_1440.png");
+            check (listed && edited, "M-5: SONG MODULATORS - the MODULATION page lists the song's MOD 1 (LFO) with its route on the FILTER's CUTOFF " + juce::String (listed ? "yes" : "NO")
+                   + "; edited there - a target added, BYPASS on / off, its source changed, the old route kept, each an undo step " + (edited ? "yes" : "NO"));
+            // ALL SETTINGS: the settings the MODULATION page doesn't carry - the FILTER's page opens with the TB6 section showing MOD 1, in the
+            // dock's place; an ENV made an MSEG there (an undo step); another page and back: the section folded, the dock again
+            mp.refresh(); pump (2);
+            const bool keyShownNow = mp.allSettingsBtn.isVisible();
+            st.instrument = 0; ed.refreshAll(); ed.getInstruments().openEqFx(); pump (5);   // (from the instrument's own pages, as the inset)
+            ed.setView (PaulaProcessor::EditorState::View::Mixer); mx.showMods (0); mx.refresh(); pump (3);
+            mp.allSettingsBtn.triggerClick(); settle(); ed.resized(); pump (5);
+            const bool opened = mx.songModulatorSectionOpen() && dp.isVisible() && dp.modulator() == 0 && mx.effectSlot() == slot && ! ed.bankDock.isVisible();
+            snapTo (ed, out, "m5_all_settings_1440.png");
+            const int u2 = r.proc->history.undoCount();
+            dp.setEnvType (true); settle();
+            const bool tb6Edit = song.mixer.mods.mod[0].source == prv::ModSource::Mseg && r.proc->history.undoCount() == u2 + 1;
+            mx.openEffect (prv::instrumentSlot (0, 1)); mx.refresh(); pump (3);
+            mx.openEffect (slot); mx.refresh(); ed.resized(); pump (5);
+            const bool foldedAgain = ! mx.songModulatorSectionOpen() && ! dp.isVisible();
+            check (keyShownNow && opened && tb6Edit && foldedAgain, "M-5: SONG MODULATORS' ALL SETTINGS shown for MOD 1 " + juce::String (keyShownNow ? "yes" : "NO") + "; the FILTER's page with the TB6 section on MOD 1, in the dock's place "
+                   + (opened ? "yes" : "NO") + "; its ENV made an MSEG there, one undo step " + (tb6Edit ? "yes" : "NO") + "; another effect and back: folded again " + (foldedAgain ? "yes" : "NO"));
         }
     }
 
@@ -3464,6 +3567,7 @@ struct Ui2Test
         // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
         // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
         const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
+        const juce::ScopedValueSetter<bool> historicalLayout (prv::ui::modV4Default(), false);   // (M-5: and the layout it shipped with - no fixed dock)
         line ("TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen");
         using namespace prv_test;
         Rig r (22, 1440, 940);
@@ -3544,6 +3648,7 @@ struct Ui2Test
         // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
         // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
         const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
+        const juce::ScopedValueSetter<bool> historicalLayout (prv::ui::modV4Default(), false);   // (M-5: and the layout it shipped with - no fixed dock)
         line ("TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -3888,6 +3993,7 @@ struct Ui2Test
     {
         // (MOD-V4 C, M-9) the historical presentation (its editor in the page) - PW.4 and earlier builds, kept for traceability
         const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
+        const juce::ScopedValueSetter<bool> historicalLayout (prv::ui::modV4Default(), false);   // (M-5: and the layout it shipped with - no fixed dock)
         line ("TB8. INSTRUMENTS THAT LOAD IN THE BACKGROUND, AS AN AUV3 (NEW-039): the effects' path reused; replace, cancel, stale, fail, song, shutdown");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -4000,6 +4106,7 @@ struct Ui2Test
         // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
         // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
         const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
+        const juce::ScopedValueSetter<bool> historicalLayout (prv::ui::modV4Default(), false);   // (M-5: and the layout it shipped with - no fixed dock)
         line ("TB9. THE EXPANDED EDITOR VIEW (Checkpoint 13 review): more room for a plug-in's editor; every control reachable; the normal page unchanged");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -4122,13 +4229,10 @@ struct Ui2Test
     // plug-ins built with this tool, and on the Mac Apple's own Audio Units (AUDelay, DLSMusicDevice). Their editors are native
     // views; the checks read them as the platform has them (the Mac: the NSView in the app's window, the DETACHed window's
     // level, order, space and occlusion) and capture the windows as on the screen
-    static void nativeEditors (const juce::File& out)
+    // the real plug-ins the native sections host: the VST3 test plug-ins built with this build (every platform) and, on the Mac, Apple's
+    // AUDelay and DLS synth; each one missing says NOT RUN
+    static std::vector<juce::PluginDescription> realTestPlugins()
     {
-        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
-        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
-        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
-        line ("TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)");
-        using V = PaulaProcessor::EditorState::View;
         std::vector<juce::PluginDescription> found;
         // (UI2_VST3_ROOT: another build's VST3 test plug-ins - the sanitizer build can't link them, so it hosts the normal
         // build's. Never set by the workflow)
@@ -4161,6 +4265,184 @@ struct Ui2Test
             }
         }
        #endif
+        return found;
+    }
+    // (owner, 24 Dec 2026: "ensure the native validation covers the new floating VST/AU presentation, parameter learning and automation
+    // mapping, not just the historical embedded editor implementation") the product's own presentation (PluginEditorArea::floatingOnly) on the
+    // real plug-ins: each editor in a window of its own at its own size, in front of the app; closed and reopened, the same processor with its
+    // values; its parameters listed; LEARN from a control moved; MAP MODULATION by the parameter's ID, found again when renumbered, and the
+    // modulation reaching the plug-in while playing; AUTOMATE: a lane by the ID, played into the plug-in
+    static void nativeFloating (const juce::File& out)
+    {
+        line ("TB7F. REAL AU / VST3 PLUG-INS: THE FLOATING EDITOR (THE PRODUCT'S PRESENTATION), LEARN, MAPPING BY PARAMETER ID, AUTOMATION (M-9 / MOD-V4 C)");
+        using V = PaulaProcessor::EditorState::View;
+        if (! prv::ui::PluginEditorArea::floatingOnly) { check (false, "the product's presentation is floating only (PluginEditorArea::floatingOnly)"); return; }
+        std::vector<juce::PluginDescription> found = realTestPlugins();
+        if (found.empty()) { line ("  NOT RUN  no real AU / VST3 plug-in to host here"); return; }
+        Rig r (22, 1440, 940);
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowIsResizable);
+        r.ed->setVisible (true); prv_native::activateApp(); r.ed->toFront (true); pump (100);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.mixer; auto& sp = ed.synthPage;
+        for (auto& d : found) pr.pluginHost.known.addType (d);
+        auto tag = [] (const juce::PluginDescription& d) { return (d.pluginFormatName == "AudioUnit" ? juce::String ("AU ") : d.pluginFormatName + " ") + d.name; };
+        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why)
+        {
+            if (w == nullptr) { why = "no window"; return false; }
+            const auto ws = prv_native::pluginWindow (*w, ed);
+            why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", in front of the app " + juce::String ((int) ws.inFrontOfApp) + ", on the active space " + juce::String ((int) ws.onActiveSpace)
+                           : "showing " + juce::String ((int) ws.visible);
+            return ws.known ? ws.visible && ws.onActiveSpace && ws.inFrontOfApp : ws.visible;
+        };
+        auto capture = [&] (juce::Component& w, const juce::String& name)
+        {
+            if (out == juce::File()) return;
+            if (prv_native::captureWindow (w, out.getChildFile (name))) line ("        (captured " + name + ")");
+            else line ("        (" + name + ": not captured on this platform)");
+        };
+        int fxKey = 0, instrument = 2;
+        for (auto& d : found)
+        {
+            const juce::String t = tag (d) + (d.isInstrument ? " (INSTRUMENT)" : " (FX)");
+            const bool isFx = ! d.isInstrument;
+            const juce::String fileTag = (d.pluginFormatName == "AudioUnit" ? juce::String ("au") : d.pluginFormatName.toLowerCase()) + (isFx ? "_fx" : "_instrument");
+            juce::AudioPluginInstance* inst = nullptr;
+            int target = -1, bankOf = -1;
+            if (isFx)
+            {
+                st.instrument = 0; ed.setView (V::Pattern); ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4);
+                mx.fxTabBtn[fxKey].onClick(); pump (3);
+                chooseTestEffect (mx, d.name);
+                for (int n = 0; n < 40 && pr.pluginAt (mx.effectSlot()) == nullptr; ++n) pump (25);   // (an AUv3 loads in the background)
+                pump (60);
+                if (auto* pe = pr.pluginAt (mx.effectSlot())) inst = &pe->instance();
+                target = mx.effectSlot(); bankOf = 0; ++fxKey;
+            }
+            else
+            {
+                st.instrument = instrument++; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+                chooseTestInstrument (sp, d.name); pump (60);
+                if (auto* sy = pr.synthAt (st.instrument)) inst = &sy->instance();
+                target = prv::kAutoInstrumentBase + st.instrument; bankOf = st.instrument;
+            }
+            if (inst == nullptr) { check (false, t + ": loaded (" + pr.pluginHost.lastError (prv::PluginHost::keyFor (d)) + ")"); continue; }
+            auto& area = isFx ? mx.pluginEditorArea() : sp.pluginEditorArea();
+            auto& openKey = isFx ? mx.detachBtn : sp.detachBtn;
+            // 1. loaded: its editor in a window of its own at once - not in the page - at its own size, unscaled, in front of the app's window
+            juce::String why;
+            auto* w = pluginWindowFor (inst);
+            auto* e = w != nullptr ? dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()) : nullptr;
+            const bool known = d.name.startsWith ("PRV Test");
+            const int wantW = d.name.containsIgnoreCase ("SYNTH") ? 620 : 460, wantH = d.name.containsIgnoreCase ("SYNTH") ? 300 : 200;
+            const bool ownSize = e != nullptr && ! e->isTransformed() && w->getContentComponent()->getLocalBounds() == e->getLocalBounds()
+                                 && (! known || (e->getWidth() == wantW && e->getHeight() == wantH));
+            const auto v = e != nullptr ? prv_native::embeddedView (*e, ed) : prv_native::ViewState {};
+           #if JUCE_MAC || JUCE_WINDOWS
+            const bool nativeView = v.found && ! v.inAppWindow && v.shown;
+           #else
+            const bool nativeView = true;
+            line ("  NOT JUDGED  " + t + ": the native view in its window (only the Mac and Windows report it)");
+           #endif
+            const bool floats = windowOk (w, why) && area.editor() == nullptr && nativeView;
+            check (floats && ownSize, t + ": loaded - its editor at once in a window of its own, not in the page, in front of the app (" + why + ") " + juce::String (floats ? "yes" : "NO")
+                   + "; at its own size, unscaled (" + (e != nullptr ? juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + (e->isTransformed() ? ", transformed" : "") : juce::String ("no editor"))
+                   + (known ? ", asked " + juce::String (wantW) + " x " + juce::String (wantH) : juce::String()) + ") " + (ownSize ? "yes" : "NO"));
+            if (w != nullptr) capture (*w, "tb7f_" + fileTag + "_window.png");
+            capture (ed, "tb7f_" + fileTag + "_page.png");
+            // 2. closed by its own close key: the window gone, nothing in the page; reopened by OPEN PLUG-IN WINDOW: the same processor, its value kept
+            const auto& ps = inst->getParameters();
+            int k = -1;   // (the parameter used below: GAIN on the test plug-ins, else the last automatable one - not 0, so the index matters)
+            for (int i = 0; i < ps.size() && k < 0; ++i) if (prv::PluginHost::parameterName (*inst, i).containsIgnoreCase ("GAIN")) k = i;
+            for (int i = ps.size() - 1; i >= 0 && k < 0; --i) if (ps[i]->isAutomatable() && ! prv::PluginHost::parameterName (*inst, i).containsIgnoreCase ("BYPASS")) k = i;
+            if (k >= 0) ps[k]->setValueNotifyingHost (0.37f);
+            const float kept0 = k >= 0 ? ps[k]->getValue() : 0.0f;
+            if (w != nullptr) w->closeButtonPressed();
+            settle(); pump (60);
+            const bool closed = pluginWindowFor (inst) == nullptr && area.editor() == nullptr;
+            openKey.triggerClick(); settle(); pump (100);
+            auto* instNow = isFx ? (pr.pluginAt (target) != nullptr ? &pr.pluginAt (target)->instance() : nullptr)
+                                 : (pr.synthAt (st.instrument) != nullptr ? &pr.synthAt (st.instrument)->instance() : nullptr);
+            juce::String why2;
+            auto* w2 = pluginWindowFor (inst);
+            const bool reopened = windowOk (w2, why2) && area.editor() == nullptr;
+            const bool same = instNow == inst && (k < 0 || std::abs (ps[k]->getValue() - kept0) < 0.02f);
+            check (closed && reopened && same, t + ": closed with its close key - no window, nothing in the page " + juce::String (closed ? "yes" : "NO") + "; OPEN PLUG-IN WINDOW: back (" + why2 + ") "
+                   + (reopened ? "yes" : "NO") + "; the same processor, its value kept (" + (k >= 0 ? juce::String (ps[k]->getValue(), 3) + " / " + juce::String (kept0, 3) : juce::String ("no parameter")) + ") " + (same ? "yes" : "NO"));
+            if (k < 0) { line ("  NOT RUN  " + t + ": LEARN / MAP / AUTOMATE - the plug-in has no automatable parameter"); if (w2 != nullptr) { w2->closeButtonPressed(); settle(); } continue; }
+            const juce::String id = prv::PluginHost::parameterId (*inst, k), nm = prv::PluginHost::parameterName (*inst, k);
+            // 3. its parameters in the page; LEARN picks the control moved in its window
+            auto& pl = isFx ? mx.pluginParamList() : sp.pluginParamList();
+            pl.refresh(); pump (3);
+            const bool listed = pl.isVisible() && pl.target() == target && pl.shownNames().size() == ps.size() && pl.shownNames().contains (nm);
+            pl.setLearn (true); pl.tickLearn();
+            ps[k]->setValueNotifyingHost (ps[k]->getValue() > 0.5f ? 0.1f : 0.9f);   // (as a control turned in its window)
+            pl.tickLearn();
+            const juce::String learnSaid = ed.statusText;
+            const bool learned = pl.selectedParameter() == k && learnSaid.contains ("LEARNED: " + nm);
+            pl.setLearn (false);
+            // 4. MAP MODULATION from its right-click: LFO 1 of the instrument's bank, the route naming the parameter by its ID; renumbered, found again;
+            //    playing, the plug-in's parameter moves
+            const auto savedHook = prv::ui::menuHook();
+            juce::StringArray asked; std::function<void (int)> answer;
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked = names; answer = f; };
+            const int u0 = pr.history.undoCount();
+            for (auto& it : pl.rowMenuItems (k)) if (it.name.startsWith ("MAP MODULATION")) { it.action(); settle(); break; }
+            for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith ("LFO 1")) { if (answer) answer (i); settle(); break; }
+            prv::ui::menuHook() = savedHook;
+            prv::ModRoute* rt = nullptr;
+            if (auto* b = pr.song.instruments[(size_t) bankOf].bank.get())
+                for (auto& q : b->src[0].route) if (q.valid() && q.target == target && q.paramId == id.toStdString()) rt = &q;
+            const bool mapped = rt != nullptr && rt->param == k && ! rt->missing && pr.history.undoCount() == u0 + 1;
+            bool refound = false;
+            if (rt != nullptr)
+            {
+                pr.withLock ([&] { rt->param = k == 0 ? ps.size() + 3 : 0; });   // (as if the plug-in had renumbered its parameters)
+                pr.resolveHostedRoutes();
+                refound = rt->param == k && ! rt->missing;
+            }
+            float lo = 2.0f, hi = -1.0f;
+            pr.withLock ([&] { pr.player.playSong (0, 0); });
+            for (int b = 0; b < 200; ++b) { r.play (1); const float x = ps[k]->getValue(); lo = std::min (lo, x); hi = std::max (hi, x); }
+            pr.withLock ([&] { pr.player.stop(); });
+            const bool moves = mapped && hi - lo > 0.05f;
+            check (listed && learned && mapped && refound && moves, t + ": its " + juce::String (ps.size()) + " parameters listed in the page " + juce::String (listed ? "yes" : "NO") + "; LEARN picked " + nm
+                   + " moved in its window " + (learned ? "yes" : "NO (" + learnSaid + ")") + "; MAP MODULATION: LFO 1 by its ID \"" + id + "\", one undo step " + (mapped ? "yes" : "NO")
+                   + "; renumbered, found again by it " + (refound ? "yes" : "NO") + "; playing, the plug-in's " + nm + " moves (" + juce::String (lo, 3) + " - " + juce::String (hi, 3) + ") " + (moves ? "yes" : "NO"));
+            // 5. AUTOMATE: its lane by the parameter's ID, played into the plug-in (the route undone first, so the lane alone sets it)
+            pr.history.undo(); ed.refreshAll(); pump (2);
+            bool routeGone = true;
+            if (auto* b = pr.song.instruments[(size_t) bankOf].bank.get()) for (auto& q : b->src[0].route) if (q.valid() && q.target == target && q.paramId == id.toStdString()) routeGone = false;
+            bool offered = false;
+            for (auto& it : pl.rowMenuItems (k)) if (it.name.startsWith ("AUTOMATE")) { it.action(); settle(); offered = st.showAutomation && ed.statusText.startsWith ("AUTOMATION: "); break; }
+            pr.player.uiEnvBlock.store (0);
+            pr.player.uiEnvPos.store (0.0f); const bool rec1 = ed.getAutomation().recordPoint (target, k, 0.7f, nm);
+            pr.player.uiEnvPos.store (16.0f); const bool rec2 = ed.getAutomation().recordPoint (target, k, 0.7f, nm);
+            ed.getAutomation().endRecordPass();
+            pr.player.uiEnvBlock.store (-1); pr.player.uiEnvPos.store (-1.0f);
+            const prv::AutoLane* ln = nullptr;
+            for (auto& l : pr.song.blocks[0].lanes) if (l.target == target && l.param == k) ln = &l;
+            const bool laneById = rec1 && rec2 && ln != nullptr && ln->paramId == id.toStdString() && ! ln->missing;
+            ps[k]->setValueNotifyingHost (0.1f);
+            pr.withLock ([&] { pr.player.playSong (0, 0); });
+            r.play (30);
+            pr.withLock ([&] { pr.player.stop(); });
+            const float played = ps[k]->getValue();
+            const bool reaches = laneById && std::abs (played - 0.7f) < 0.02f;
+            check (routeGone && offered && laneById && reaches, t + ": AUTOMATE (the route undone first " + juce::String (routeGone ? "yes" : "NO") + ") opens its lane " + (offered ? "yes" : "NO")
+                   + "; the lane recorded on " + nm + " carries its ID " + (laneById ? "yes" : "NO") + "; playing, the plug-in's " + nm + " follows it (" + juce::String (played, 3) + " for 0.700) " + (reaches ? "yes" : "NO"));
+            if (auto* w3 = pluginWindowFor (inst)) { w3->closeButtonPressed(); settle(); }
+            pr.withLock ([&] { for (auto& b : pr.song.blocks) b.lanes.clear(); });
+            st.showAutomation = false; ed.refreshAll(); pump (3);
+        }
+    }
+    static void nativeEditors (const juce::File& out)
+    {
+        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
+        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
+        const juce::ScopedValueSetter<bool> historicalLayout (prv::ui::modV4Default(), false);   // (M-5: and the layout it shipped with - no fixed dock)
+        line ("TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)");
+        using V = PaulaProcessor::EditorState::View;
+        std::vector<juce::PluginDescription> found = realTestPlugins();
         if (found.empty()) { line ("  NOT RUN  no real AU / VST3 plug-in to host here"); return; }
         Rig r (22, 1440, 940);
         // (a window that can go full screen, as the app's)
@@ -5398,13 +5680,26 @@ struct Ui2Test
         line ("PW1. ITEM 1 LAYOUT VALIDATION (D1): every built-in effect x every modulation tab x 1024 / 1440 / 1728 / 2056 / 2560 wide");
         using DP = prv::ui::DeviceModPanel;
         auto charsW = [] (int chars, float scale) { const float px = prv::ui::Theme::px; return (int) (px * 5.2f * chars * scale + px * 4); };
-        for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 1728, 1117 }, juce::Point<int> { 2056, 1224 },
-                           juce::Point<int> { 2560, 1440 } })
+        // (M-5, owner 24 Dec 2026) three configurations: the V4 default (the focused page above the dock, no TB6 section - each effect's own
+        // controls); the section opened from SONG MODULATORS (ALL SETTINGS) on that page - every effect x every tab, as before; and the earlier
+        // layout (beside the panels) at 1440 x 940, kept for traceability
+        enum class Mode { V4Default, OnDemand, Earlier };
+        struct Case { Mode mode; juce::Point<int> size; };
+        std::vector<Case> cases;
+        for (auto m : { Mode::V4Default, Mode::OnDemand })
+            for (auto size : { juce::Point<int> { 1024, 700 }, juce::Point<int> { 1440, 940 }, juce::Point<int> { 1728, 1117 }, juce::Point<int> { 2056, 1224 },
+                               juce::Point<int> { 2560, 1440 } })
+                cases.push_back ({ m, size });
+        cases.push_back ({ Mode::Earlier, { 1440, 940 } });
+        for (const auto& cs : cases)
         {
+            const auto size = cs.size;
+            const juce::ScopedValueSetter<bool> layout (prv::ui::modV4Default(), cs.mode != Mode::Earlier);
             Rig r (22, size.x, size.y);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& mx = ed.getMixer();
             auto& dp = mx.deviceModPanel();
-            const juce::String sz = " (" + juce::String (size.x) + " x " + juce::String (size.y) + ")";
+            const juce::String sz = " (" + juce::String (size.x) + " x " + juce::String (size.y)
+                                  + (cs.mode == Mode::V4Default ? ", the V4 default)" : cs.mode == Mode::OnDemand ? ", the section from SONG MODULATORS)" : ", the earlier layout)");
             const int slot = prv::instrumentSlot (0, 0);
             int layouts = 0, withMods = 0, onTop = 0, fallback = 0, shrunk = 0, bare = 0, noRoomN = 0, compactN = 0, together = 0, expandedN = 0;
             float dMin = 99.0f, dMax = 0.0f, fxMin = 99.0f, fxMax = 0.0f;
@@ -5420,6 +5715,7 @@ struct Ui2Test
                 st.instrument = 0; ed.setView (PaulaProcessor::EditorState::View::Pattern); ed.refreshAll(); pump (2);
                 ed.getInstruments().fxOnlyBtn.onClick(); pump (3);
                 mx.openEffect (slot); pump (3);
+                if (cs.mode == Mode::OnDemand) { mx.showSectionOnDemand (slot); pump (3); }
                 const juce::String nm = prv::fxName (t);
                 auto checkLayout = [&] (const juce::String& state)
                 {
@@ -5548,7 +5844,7 @@ struct Ui2Test
                   + ", graph over the knobs in " + juce::String (onTop) + ", knobs without their graph in " + juce::String (bare) + ", one row + EXPAND in "
                   + juce::String (compactN) + ", no room for the knobs in " + juce::String (noRoomN) + "; whole together " + juce::String (together) + ", expanded (option B) "
                   + juce::String (expandedN));
-            check (bad.isEmpty() && layouts > 26, "item 1: every built-in effect, with each modulation tab, laid out whole - inside the page, nothing over anything, dials and graphs within D1's limits, header keys whole; where not all fits, EXPAND shows all of it (graph included) and '< ... CONTROLS' brings the knobs back, tab and values unchanged" + sz
+            check (bad.isEmpty() && (cs.mode == Mode::V4Default ? layouts >= 25 && withMods == 0 : layouts > 26), "item 1: every built-in effect, with each modulation tab, laid out whole - inside the page, nothing over anything, dials and graphs within D1's limits, header keys whole; where not all fits, EXPAND shows all of it (graph included) and '< ... CONTROLS' brings the knobs back, tab and values unchanged" + sz
                    + (bad.isEmpty() ? juce::String() : ": " + bad.joinIntoString ("; ")));
         }
     }
@@ -5751,20 +6047,24 @@ struct Ui2Test
                    + (mapped && first ? "yes" : "NO") + "; MODE (a choice) offers none " + (noChoice ? "yes" : "NO") + "; a ninth route on LFO 1 refused and said " + (refused ? "yes" : "NO")
                    + "; SHAPE's knob shows the reach (no live marker while stopped) " + (ring ? "yes" : "NO"));
         }
-        // 4. (M-1 / M-5) the dock, opened from the right-click: the page focused (the panels give it their room, back on leaving), the instrument's
-        //    bank along the bottom - its tabs (a source with routes lit), the source's knobs, the controls it moves with their amounts; each edit
-        //    one undo step; hidden again from the same menu (an app preference)
+        // 4. (M-1 / M-5, owner 24 Dec 2026: the V4 interface is POLAR's default) the dock, fixed: the instrument's FX page opens focused (the panels
+        //    give it their room, back on leaving), the instrument's bank along the bottom, the TB6 device section folded away - its tabs (a source
+        //    with routes lit), the source's knobs, the controls it moves with their amounts; each edit one undo step; the right-click offers no
+        //    SHOW / HIDE for an instrument's control (the dock can't be hidden)
         {
             const juce::String savedPref = prv::prefs().getValue ("modDock");
-            ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); pump (5);
-            snapTo (ed, out, "modv4_dock_before_1440.png");
+            ed.setView (V::Mixer); mx.openInstrumentFx (0, 0); mx.refresh(); ed.resized(); pump (5);
+            snapTo (ed, out, "modv4_dock_fixed_1440.png");
             asked.clear();
             if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
             settle();
-            const bool offered = pick ("SHOW THE MODULATION DOCK");
-            ed.resized(); pump (5);
             auto& dk = ed.bankDock;
-            const bool focused = ed.modDockWanted && dk.isVisible() && dk.bank() == 0 && ! ed.sequence.isVisible() && ! ed.instruments.isVisible()
+            auto anyStarts = [&] (const juce::String& w) { for (const auto& a : asked) if (a.startsWith (w)) return true; return false; };
+            const bool offered = dk.isVisible() && dk.bank() == 0 && ! anyStarts ("SHOW THE MODULATION DOCK") && ! anyStarts ("HIDE THE MODULATION DOCK") && ! anyStarts ("A NEW ")
+                                 && ! mx.deviceModPanel().isVisible();   // (fixed, no dock line; the TB6 section and its "A NEW LFO MOVES IT" folded away)
+            if (title.isNotEmpty() && answer) answer (-1);
+            ed.resized(); pump (5);
+            const bool focused = dk.isVisible() && dk.bank() == 0 && ! ed.sequence.isVisible() && ! ed.instruments.isVisible()
                                  && dk.getBottom() <= ed.getHeight() && dk.getWidth() > ed.getWidth() / 2 && mx.getBounds().getBottom() <= dk.getY();
             dk.selectSource (prv::kBankLfos); pump (3);   // (ENV 1: the DRIVE route from part 2)
             const bool tabs = dk.tabNames().size() == prv::kBankSources && dk.tabNames()[0] == "LFO 1" && dk.tabNames()[8] == "ENV 4" && dk.tabMarked (prv::kBankLfos) && ! dk.tabMarked (1);
@@ -5825,9 +6125,19 @@ struct Ui2Test
             asked.clear();
             if (auto* k = mx.fxParamKnob (0)) if (k->onRightClick) k->onRightClick();
             settle();
-            const bool hidden = pick ("HIDE THE MODULATION DOCK") && ! ed.modDockWanted && ! dk.isVisible() && ! prv::prefs().getBoolValue ("modDock", true);
+            const bool hidden = ! anyStarts ("HIDE THE MODULATION DOCK") && dk.isVisible() && dk.bank() == 0;   // (M-5: back on the page, the dock is there again - fixed)
+            // the normal mixer: no dock under it, the faders' travel as before; MIXER MODULATION opens from the MODULATION page's key
+            ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
+            const bool normalMixer = ! dk.isVisible() && ! ed.mixerModulationOpen();
+            mx.showMods(); mx.refresh(); pump (3);
+            mx.modPageView().mixerModBtn.triggerClick(); settle(); ed.resized(); pump (5);
+            const bool fromModPage = ed.mixerModulationOpen() && dk.isVisible() && dk.bank() == prv::ui::kMixerBank && mx.stripsShown() && dk.closeBtn.isVisible();
+            dk.closeBtn.triggerClick(); settle(); ed.resized(); pump (3);
+            const bool closedAgain = ! ed.mixerModulationOpen() && ! dk.isVisible();
+            check (normalMixer && fromModPage && closedAgain, "M-5: the normal mixer has no dock " + juce::String (normalMixer ? "yes" : "NO") + "; the MODULATION page's MIXER MODULATION opens the mixer's bank under the strips (CLOSE shown) "
+                   + (fromModPage ? "yes" : "NO") + "; CLOSE: the mixer as it was " + (closedAgain ? "yes" : "NO"));
             // MIXER MODULATION: the dock under the whole mixer holds the mixer's bank; a mixer ENV says and sets what triggers it
-            prv::ui::dockShowHook() (true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
+            prv::ui::dockShowHook() (prv::ui::kMixerBank, true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
             prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
             dk.selectSource (1); pump (3);
             const bool mixerDock = dk.isVisible() && dk.bank() == prv::ui::kMixerBank && dk.routeNames().contains ("TRACK 1: PAN") && mx.getBounds().getBottom() <= dk.getY();
@@ -5863,7 +6173,7 @@ struct Ui2Test
             snapTo (ed, out, "modv4_mixer_dock_1440.png");
             check (handleOk, "MOD-V4 B: a fader's modulation handle - track 2's dragged sets the dock's LFO 4 depth on its VOLUME (the fader untouched) and the reach is drawn beside it "
                    + juce::String (handleOk ? "yes" : "NO"));
-            prv::ui::dockShowHook() (false); ed.resized(); pump (3);
+            prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (3);
             check (mixerDock && trig0 && trigTrack && trigInst, "MOD-V4 B: MIXER MODULATION - the mixer's bank in the dock under the mixer, TRACK 1: PAN listed " + juce::String (mixerDock ? "yes" : "NO")
                    + "; a mixer ENV's trigger ANY NOTE -> TRACK 2 -> INSTRUMENT 01 " + (trig0 && trigTrack && trigInst ? "yes" : "NO"));
             // the overview on the MODULATION page: every bank moving something with its sources and targets; OPEN goes to its dock
@@ -5881,17 +6191,17 @@ struct Ui2Test
             check (listed && opened, "MOD-V4 B: the MODULATION page's OVERVIEW - the mixer's and instruments 01 / 02's banks with their sources and targets " + juce::String (listed ? "yes" : "NO")
                    + "; OPEN on 02 goes to its EDIT page with its bank in the dock " + (opened ? "yes" : "NO"));
             mpg.showOverview (false);
-            prv::ui::dockShowHook() (false); ed.resized(); pump (3);
+            prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (3);
             if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
             prv::prefs().saveIfNeeded();
             check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring maps the dock's LFO 3 and sets its depth (one undo step, the value untouched) "
                    + juce::String (ringMaps ? "yes" : "NO") + "; a drag on the dial's centre turns the value " + (centreTurns ? "yes" : "NO"));
             check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && keysOk && restored && hidden,
-                   "MOD-V4 B: the dock from the right-click " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
+                   "M-5: the dock fixed on instrument 01's FX page - no SHOW / HIDE line, the TB6 section and its A NEW ... MOVES IT folded away " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
                    + "; LFO 1-5 / ENV 1-4, ENV 1 lit " + (tabs ? "yes" : "NO") + "; ENV 1's knobs and its DRIVE route shown " + (routeShown ? "yes" : "NO") + "; its amount (-50%) "
                    + (amountOk ? "yes" : "NO") + " and ATTACK edited " + (knobOk ? "yes" : "NO") + " as undo steps " + (steps ? "yes" : "NO") + "; an LFO's SHAPE / SYNC / RETRIG keys work "
                    + (keysOk ? "yes" : "NO") + "; leaving the page brings the panels back "
-                   + (restored ? "yes" : "NO") + "; hidden again from the menu (the preference off) " + (hidden ? "yes" : "NO"));
+                   + (restored ? "yes" : "NO") + "; back on the page the dock is there again, no HIDE offered " + (hidden ? "yes" : "NO"));
         }
         // 5. every other eligible control: an EQ point (instrument 01's own EQ: its bank; track 1's: the mixer's), a track's fader with its
         //    automation lane, the instrument list's OUT, PARAMS' VOL / OUT / PAN
@@ -6243,7 +6553,7 @@ struct Ui2Test
             const bool panReach = pb != nullptr && std::abs (pb->modLo - (pb->value - 0.2f)) < 0.01f && std::abs (pb->modHi - (pb->value + 0.2f)) < 0.01f;
             const bool noHandle = sa != nullptr && ! sa->modHandle;   // (the dock not showing the mixer bank)
             // the handle: the dock on the mixer's bank, LFO 4 picked; a press on SEND A's foot dragged right maps LFO 4 there and sets its depth
-            prv::ui::dockShowHook() (true); ed.resized(); pump (3);
+            prv::ui::dockShowHook() (prv::ui::kMixerBank, true); ed.resized(); pump (3);
             dk.selectSource (3); mx.tickStripsNow(); pump (3);
             bool dragged = false; juce::String why;
             if (sa != nullptr)
@@ -6313,7 +6623,7 @@ struct Ui2Test
                    "MOD-V4 D, M-10: PREVIEW (the dock's key " + juce::String (previewKey && keyOn ? "yes" : "NO") + ") - stopped, LFO 1's marker moves " + juce::String (lfoLo, 2) + " .. " + juce::String (lfoHi, 2)
                    + " and ENV 1's up to " + juce::String (envHi, 2) + " " + (moved ? "yes" : "NO") + "; the song's engine silent " + (silent ? "yes" : "NO (" + juce::String (engineOut, 3) + ")")
                    + "; the bank unchanged " + (same ? "yes" : "NO") + "; playing: the song's engine again " + (playingOwn ? "yes" : "NO") + "; off " + (offAgain ? "yes" : "NO"));
-            prv::ui::dockShowHook() (false); ed.resized(); pump (2);
+            prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (2);
         }
     }
     // (MOD-V4 C, M-9) floating editors only: a plug-in loaded on the FX page opens its own window, never the page (no ATTACH / EXPAND); closed
@@ -6345,13 +6655,22 @@ struct Ui2Test
         }();
         snapTo (ed, out, "modv4_floating_fx_page_1440.png");
         juce::Point<int> placed;
-        if (w != nullptr) { w->setTopLeftPosition (w->getX() + 37, w->getY() + 23); placed = w->getPosition(); w->closeButtonPressed(); pump (10); }
+        // (the position read once the window manager has placed it - on X its frame lands after the move; NEW-043)
+        if (w != nullptr) { w->setTopLeftPosition (w->getX() + 97, w->getY() + 71); settle(); pump (10); placed = w->getPosition(); w->closeButtonPressed(); pump (10); }
         const bool closed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded() && mx.detachBtn.getButtonText() == "OPEN PLUG-IN WINDOW";
         ed.setView (V::Pattern); pump (3); ed.instruments.fxOnlyBtn.onClick(); pump (10);
         const bool stayed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded();
-        mx.detachBtn.triggerClick(); pump (10);
+        mx.detachBtn.triggerClick(); settle(); pump (10);   // (NEW-042: a click is a message - settled, then the window manager's placement)
         auto* w2 = pluginWindowFor (fx);
-        const bool back = w2 != nullptr && w2->isShowing() && w2->getPosition() == placed && ! mx.editorEmbedded();
+        // exact on the Mac and Windows; on X a window made again is offset by its window manager's frame when it maps (openbox: 1 x 20 px),
+        // so Linux allows that frame and no more - a restore that failed opens over the app's middle, 97 x 71 px away (NEW-043)
+       #if JUCE_LINUX
+        const auto near = [&] (juce::Point<int> p) { return std::abs (p.x - placed.x) <= 8 && std::abs (p.y - placed.y) <= 32; };
+       #else
+        const auto near = [&] (juce::Point<int> p) { return p == placed; };
+       #endif
+        const bool back = w2 != nullptr && w2->isShowing() && near (w2->getPosition()) && ! mx.editorEmbedded();
+        if (! back) line ("     (reopened at " + (w2 != nullptr ? w2->getPosition().toString() : juce::String ("no window")) + ", placed " + placed.toString() + ", showing " + juce::String ((int) (w2 != nullptr && w2->isShowing())) + ")");
         const bool sameFx = prv_test::TestPluginCounters::instancesMade.load() == made0 + 1 && pr.pluginAt (mx.effectSlot()) != nullptr && &pr.pluginAt (mx.effectSlot())->instance() == fx;
         check (opened && ownSize, "M-9: a plug-in loaded on the FX page opens its own window, not the page; OPEN PLUG-IN WINDOW's key says it's in front; no EXPAND " + juce::String (opened ? "yes" : "NO")
                + "; at its own size, unscaled (" + sizeSaid + ") " + (ownSize ? "yes" : "NO"));
@@ -6428,8 +6747,83 @@ struct Ui2Test
                 check (idKept && refound && missing && backOn, "MOD-V4 C: a lane on a plug-in parameter carries its ID (\"tone\") " + juce::String (idKept ? "yes" : "NO") + "; renumbered, found again by it "
                        + (refound ? "yes" : "NO") + "; an ID the plug-in hasn't got: kept, not played, said " + (missing ? "yes" : "NO") + "; the ID back: played again " + (backOn ? "yes" : "NO"));
             }
+            // (PW.5: the native check found MAP MODULATION on a plug-in instrument's parameter moving nothing) LFO 1 on its TONE: the route keeps
+            // the value TONE had when mapped; playing, TONE swings round it; unmapped (undone), TONE back to that value
+            {
+                pr.withLock ([&] { for (auto& b : pr.song.blocks) b.lanes.clear(); });
+                auto* tone = syn != nullptr && syn->getParameters().size() > 1 ? syn->getParameters()[1] : nullptr;
+                if (tone != nullptr) tone->setValueNotifyingHost (0.3f);
+                const auto saved2 = prv::ui::menuHook();
+                juce::StringArray asked3; std::function<void (int)> answer3;
+                prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked3 = names; answer3 = f; };
+                for (auto& it : pl.rowMenuItems (1)) if (it.name.startsWith ("MAP MODULATION")) { it.action(); settle(); break; }
+                for (int i = 0; i < asked3.size(); ++i) if (asked3[i].startsWith ("LFO 1")) { if (answer3) answer3 (i); settle(); break; }
+                prv::ui::menuHook() = saved2;
+                float base3 = -1.0f;
+                if (auto* b = pr.song.instruments[2].bank.get()) for (auto& q : b->src[0].route) if (q.valid() && q.target == prv::kAutoInstrumentBase + 2 && q.paramId == "tone") base3 = q.base;
+                float lo = 2.0f, hi = -1.0f;
+                pr.withLock ([&] { pr.player.playSong (0, 0); });
+                for (int b = 0; b < 200; ++b) { r.play (1); const float x = tone != nullptr ? tone->getValue() : 0.0f; lo = std::min (lo, x); hi = std::max (hi, x); }
+                pr.withLock ([&] { pr.player.stop(); });
+                const bool picked = std::abs (base3 - 0.3f) < 1e-3f;
+                const bool moves = hi - lo > 0.1f && lo < 0.3f && hi > 0.3f;
+                pr.history.undo(); ed.refreshAll(); pump (2);
+                pr.withLock ([&] { pr.player.playSong (0, 0); }); r.play (4); pr.withLock ([&] { pr.player.stop(); });
+                const bool back = tone != nullptr && std::abs (tone->getValue() - 0.3f) < 0.01f;
+                check (picked && moves && back, "MOD-V4 C: LFO 1 mapped on the plug-in instrument's TONE keeps its value when mapped (0.300: " + juce::String (base3, 3) + ") " + juce::String (picked ? "yes" : "NO")
+                       + "; playing, TONE swings round it (" + juce::String (lo, 3) + " - " + juce::String (hi, 3) + ") " + (moves ? "yes" : "NO") + "; unmapped, back to 0.300 ("
+                       + (tone != nullptr ? juce::String (tone->getValue(), 3) : juce::String ("-")) + ") " + (back ? "yes" : "NO"));
+            }
             if (auto* w4 = pluginWindowFor (syn)) { w4->closeButtonPressed(); pump (5); }
         }
+    }
+    // (M-5, owner 24 Dec 2026) the V4 interface as POLAR's default: the same pages before (the earlier layout) and after - the GUI-change
+    // screenshots - with the effect page's dial sizes printed for D1
+    static void m5Shots (const juce::File& out)
+    {
+        line ("M-5. THE V4 INTERFACE AS POLAR'S DEFAULT: BEFORE (THE EARLIER LAYOUT) AND AFTER - EDIT, FX, EQ / FX, THE MIXER, SONG MODULATORS");
+        using V = PaulaProcessor::EditorState::View;
+        bool asDesigned = true;
+        juce::String said;
+        for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 2056, 1224 } })
+            for (bool v4 : { false, true })
+            {
+                const juce::ScopedValueSetter<bool> layout (prv::ui::modV4Default(), v4);
+                Rig r (22, size.x, size.y);
+                auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer(); auto& st = pr.editorState;
+                const juce::String tag = juce::String (v4 ? "after_" : "before_"), sz = juce::String (size.x) + "x" + juce::String (size.y);
+                auto shot = [&] (const char* name) { ed.resized(); pump (5); snapTo (ed, out, "m5_" + tag + name + "_" + sz + ".png"); };
+                pr.withLock ([&] {
+                    prv::makeBuiltin (song.instruments[1], prv::kSubKey);
+                    prv::initFxSlot (song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Vast);
+                    prv::initFxSlot (song.mixer.slot (prv::instrumentSlot (0, 1)), prv::FxType::Dimension);
+                    prv::initModulator (song.mixer.mods.mod[0], prv::ModSource::Lfo);
+                    song.mixer.mods.mod[0].route[0] = { prv::instrumentSlot (0, 0), 1, 0.5f, 0.5f, "INSTRUMENT 01 VAST" };
+                });
+                pr.updateMixerEffects();
+                auto dockFor = [&] (int bank) { return ed.bankDock.isVisible() && ed.bankDock.bank() == bank; };
+                st.instrument = 1; ed.refreshAll(); ed.setView (V::Engine); pump (5); shot ("edit_sub");
+                const bool onEdit = dockFor (1) && ! ed.sequence.isVisible();
+                juce::String dials;
+                for (int ins : { 0, 1 })
+                {
+                    st.instrument = 0; ed.setView (V::Pattern); ed.refreshAll(); pump (2);
+                    ed.getInstruments().fxOnlyBtn.onClick(); pump (3);
+                    mx.openEffect (prv::instrumentSlot (0, ins)); pump (3);
+                    shot (ins == 0 ? "fx_page_vast" : "fx_page_dimension");
+                    if (ins == 0) asDesigned = asDesigned && (dockFor (0) == v4);
+                    dials << (ins == 0 ? "VAST " : "DIMENSION ") << juce::String (mx.fxDialNow, 1) << " units (page " << mx.getBounds().toString() << ")  ";
+                }
+                st.instrument = 0; ed.refreshAll(); ed.getInstruments().openEqFx(); pump (5); shot ("eq_fx_page");
+                ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); pump (3); shot ("mixer");
+                const bool mixerClear = ! ed.bankDock.isVisible();
+                mx.showMods (0); mx.refresh(); pump (3); shot ("song_modulators");
+                line ("     " + tag + sz + ": the FX page's dials - " + dials);
+                const bool ok = (onEdit == v4) && mixerClear;
+                if (! ok) said << " [" << tag << sz << ": EDIT dock " << (int) onEdit << ", mixer clear " << (int) mixerClear << "]";
+                asDesigned = asDesigned && ok;
+            }
+        check (asDesigned, "M-5: before - no dock unless asked for; after - the dock fixed on EDIT and FX, the panels hidden; the normal mixer clear in both (m5_before_* / m5_after_* shots)" + said);
     }
     static void c07to10 (const juce::File& out)
     {
@@ -7359,8 +7753,11 @@ struct Ui2Test
                        + "; off again, the mixer's SOLO back " + (soloOff && mixerAfter ? "yes" : "NO") + "; another song loaded - none carried over " + (cleared ? "yes" : "NO"));
             }
         // ---- item 32: note-triggered envelopes - a new ENV on an instrument's insert starts on AUTO (that instrument's notes, any track, the
-        // keys); WHOSE NOTES TRIGGER IT? offers AUTO there (not on a track's insert); each change one undo step; the key says which
+        // keys); WHOSE NOTES TRIGGER IT? offers AUTO there (not on a track's insert); each change one undo step; the key says which.
+        // (M-5: made from the TB6 section's right-click - the earlier layout. Under the V4 default an instrument's own ENV 1-4 follow its notes,
+        // and a song ENV's WHOSE NOTES is reached through SONG MODULATORS' ALL SETTINGS)
         {
+            const juce::ScopedValueSetter<bool> earlierLayout (prv::ui::modV4Default(), false);
             Rig r (22, 1440, 940);
             auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.getMixer(); auto& song = pr.song;
             const int slot = prv::instrumentSlot (0, 0);
@@ -10472,8 +10869,10 @@ struct Ui2Test
         }
         // (item 33, owner testing corrections 22 Dec 2026, priority 5) the contextual workflow: open an effect, right-click a control, a new LFO
         // moves it; its tooltip names the modulator and where to edit it; the menu's EDIT goes to its tab here; one not on a tab (made on the
-        // MODULATION page) - EDIT opens that page on it; all 32, links and lanes untouched
+        // MODULATION page) - EDIT opens that page on it; all 32, links and lanes untouched. (M-5, owner 24 Dec 2026: this is the TB6 contextual
+        // workflow, folded away by POLAR's V4 default - checked here in the earlier layout, kept in the code; the V4 right-click: TB14's M-5 checks)
         {
+            const juce::ScopedValueSetter<bool> earlierLayout (prv::ui::modV4Default(), false);
             Rig r (22, 1440, 940);
             auto& ed = *r.ed; auto& mx = ed.mixer; auto& song = r.proc->song;
             const int slot = prv::trackSlot (0, 0);
@@ -10779,8 +11178,10 @@ struct Ui2Test
                    + (undone ? " undone" : " NOT UNDONE") + (redone ? " redone" : " NOT REDONE") + (backLegacy ? " back" : " NOT BACK") + (keptLegacy ? " kept" : " CHANGED") + ")");
         }
         // (D8, item 33) modulators moving modulators, from a knob's right-click: offered only by a modulator it doesn't move (no circles),
-        // the M mark when linked, one undo step, undone and redone
+        // the M mark when linked, one undo step, undone and redone. (M-5: the TB6 section's workflow - the earlier layout; under the V4 default
+        // the same section opens from SONG MODULATORS' ALL SETTINGS, checked in TB14's M-5 part)
         {
+            const juce::ScopedValueSetter<bool> earlierLayout (prv::ui::modV4Default(), false);
             Rig r (22, 1440, 940);
             auto& ed = *r.ed; auto& mx = ed.mixer;
             auto& dp = mx.deviceModPanel();
@@ -11017,6 +11418,7 @@ int main (int argc, char** argv)
         if (s == "presetBrowsers") Ui2Test::presetBrowsers (out);   // (Test Build 6, WP9-11)
         if (s == "editorPresentation") Ui2Test::editorPresentation (out);
         if (s == "nativeEditors") Ui2Test::nativeEditors (out);
+        if (s == "nativeFloating") Ui2Test::nativeFloating (out);
         if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
         if (s == "expandedEditorView") Ui2Test::expandedEditorView (out);
         if (s == "eqFxPages") Ui2Test::eqFxPages (out);
@@ -11032,6 +11434,7 @@ int main (int argc, char** argv)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
+        if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
         if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)
         if (s == "keys21") Ui2Test::keys21 (out);                 // (Production Workflow item 21: K1-K10)
@@ -11043,6 +11446,7 @@ int main (int argc, char** argv)
         if (s == "songJumps") Ui2Test::songJumps (out);         // (PW-WP2, items 16 + 50)
         if (s == "shortcutInventory") Ui2Test::shortcutInventory (out);   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
         if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
+        if (s == "integratedEqFx") Ui2Test::integratedEqFx();             // (PG-021; M-5)
         if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
@@ -11080,6 +11484,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("editorReproduction"); Ui2Test::editorReproduction();
     prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
     prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
+    prv_test::runGuardSection ("nativeFloating"); Ui2Test::nativeFloating (out);   // (owner, 24 Dec 2026: the product's floating presentation on the real plug-ins)
     prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
     prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
     prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
@@ -11091,6 +11496,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
     prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
     prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
+    prv_test::runGuardSection ("m5Shots"); Ui2Test::m5Shots (out);                          // (M-5)
     prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)

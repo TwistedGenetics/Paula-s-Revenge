@@ -123,17 +123,25 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     enginePage.onOptions = [this] { setView (View::Synth); };
     addChildComponent (enginePage);
     bankDock.onStatus = [this] (const juce::String& m) { setStatus (m); };   // (MOD-V4 B)
+    bankDock.onClose = [this] { setMixerModulation (false); };                // (M-5: MIXER MODULATION's CLOSE)
     addChildComponent (bankDock);
-    modDockWanted = prv::prefs().getBoolValue ("modDock", false);
-    prv::ui::dockShownHook() = [this] { return modDockWanted; };
-    prv::ui::dockShowHook() = [this] (bool on) { setModDock (on); };
+    modDockWanted = prv::prefs().getBoolValue ("modDock", false);   // (the earlier opt-in layout's preference: M-5 makes the dock POLAR's default)
+    prv::ui::dockShownHook() = [this] (int bank)
+    {
+        if (! prv::ui::modV4Default()) return modDockWanted;
+        return bank == prv::ui::kMixerBank ? mixerModOpen : true;   // (M-5: an instrument's dock is fixed on its pages)
+    };
+    prv::ui::dockShowHook() = [this] (int bank, bool on)
+    {
+        if (! prv::ui::modV4Default()) { setModDock (on); return; }
+        if (bank == prv::ui::kMixerBank) setMixerModulation (on);
+    };
     prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
     prv::ui::openBankHook() = [this] (int bank)
     {
-        // (MOD-V4 B: the overview's OPEN) the bank's page, focused, with the dock
-        modDockWanted = true;
-        prv::prefs().setValue ("modDock", true);
-        if (bank == prv::ui::kMixerBank) { setView (View::Mixer); mixer.showStrips(); }
+        // (MOD-V4 B: the overview's OPEN) the bank's page, focused, with the dock - (M-5) the mixer's: MIXER MODULATION
+        if (! prv::ui::modV4Default()) { modDockWanted = true; prv::prefs().setValue ("modDock", true); }
+        if (bank == prv::ui::kMixerBank) { if (prv::ui::modV4Default()) setMixerModulation (true); else { setView (View::Mixer); mixer.showStrips(); } }
         else if (bank >= 0 && bank < prv::kMixInstruments)
         {
             proc.editorState.instrument = bank;
@@ -922,6 +930,7 @@ void PaulaEditor::setView (View v)
     // (Beta 3.1) the SONG VIEW page is consolidated into the ARRANGER: anything that still asks for it (a saved window
     // state, an old shortcut) gets the pattern with the ARRANGER over it
     if (v == View::Arrange) { v = View::Pattern; st.showLane = true; }
+    if (v != View::Mixer) mixerModOpen = false;   // (M-5: leaving the mixer closes MIXER MODULATION)
     if (notes.isOpen()) notes.close();
     {
         // (PF-018) BACK on a plug-in's page: the page it was opened from - remembered when the instrument's pages are entered
@@ -1521,6 +1530,18 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
     }
 }
 
+void PaulaEditor::setMixerModulation (bool on)
+{
+    // (M-5, spec s8) MIXER MODULATION: the mixer's bank on its own page - the strips with the bank's dock under them, only while it is open
+    // (the normal mixer keeps its whole layout and its faders' travel)
+    mixerModOpen = on;
+    if (on) { setView (View::Mixer); mixer.showStrips(); mixerModOpen = true; }
+    resized();
+    refreshAll();
+    setStatus (on ? juce::String ("MIXER MODULATION: THE MIXER'S LFO 1-5 / ENV 1-4 - RIGHT-CLICK A FADER, PAN OR SEND TO MAP IT, DRAG ITS M HANDLE OR ITS BAR'S FOOT FOR DEPTH; CLOSE TO LEAVE")
+                  : juce::String ("MIXER MODULATION CLOSED - THE MIXER AS IT WAS"));
+}
+
 void PaulaEditor::setModDock (bool on)
 {
     modDockWanted = on;
@@ -1534,13 +1555,19 @@ void PaulaEditor::setModDock (bool on)
 
 int PaulaEditor::modulationDockBank() const
 {
-    if (! polarR2 || ! modernUi || ! modDockWanted) return -1;   // (POLAR only, M-5: the other skins keep what they have; opened by the user)
+    if (! polarR2 || ! modernUi) return -1;   // (POLAR only: the other skins keep what they have)
+    const bool v4 = prv::ui::modV4Default();  // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default)
+    if (! v4 && ! modDockWanted) return -1;   // (the earlier layout: opened by the user)
     const auto& st = proc.editorState;
-    if (st.view == View::Mixer && ! mixer.insetInWindow()) return prv::ui::kMixerBank;   // (MIXER MODULATION: the mixer's bank)
+    if (st.view == View::Mixer && ! mixer.insetInWindow())   // (MIXER MODULATION: the mixer's bank - V4: its own page, under the strips alone)
+        return ! v4 ? prv::ui::kMixerBank : (mixerModOpen && mixer.stripsShown() ? prv::ui::kMixerBank : -1);
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
     if (st.view == View::Engine && prv::isBuiltinKey (proc.song.instruments[(size_t) i].pluginKey)) return i;
-    if (st.view == View::Mixer && mixer.insetInWindow() && mixer.channelInstrument() >= 0) return mixer.channelInstrument();
+    // (the instrument's FX page and its inserts' pages; the EQ-only page keeps the panels beside it - the approved plan names EDIT and FX;
+    //  its bands are still mapped from their right-click)
+    // (and the TB6 section opened from SONG MODULATORS takes the dock's place while it is open: one modulation editor on the page)
+    if (st.view == View::Mixer && mixer.insetInWindow() && mixer.channelInstrument() >= 0 && ! (v4 && (mixer.eqOnlyPage() || mixer.songModulatorSectionOpen()))) return mixer.channelInstrument();
     return -1;
 }
 

@@ -7,6 +7,7 @@
 #include "../engine/Modulation.h"
 #include "modern/ModernTheme.h"
 #include "ModOverview.h"   // (MOD-V4 B)
+#include "BankEdit.h"      // (M-5: MIXER MODULATION's hook)
 
 namespace prv::ui
 {
@@ -61,6 +62,14 @@ ModPage::ModPage (PaulaProcessor& p, MixerPage& m) : proc (p), mixer (m)
     overviewBtn.setClickingTogglesState (false);
     overviewBtn.onClick = [this] { showOverview (! overviewShown()); };
     addAndMakeVisible (overviewBtn);
+    mixerModBtn.setClickingTogglesState (false);
+    mixerModBtn.onClick = [] { if (openBankHook()) openBankHook() (kMixerBank); };   // (M-5: MIXER MODULATION - the mixer's LFO 1-5 / ENV 1-4)
+    mixerModBtn.setTooltip ("MIXER MODULATION: THE MIXER'S OWN LFO 1-5 / ENV 1-4 (TRACKS, GROUPS, RETURNS, THE MASTER) - THE STRIPS WITH THE BANK UNDER THEM");
+    addAndMakeVisible (mixerModBtn);
+    allSettingsBtn.setClickingTogglesState (false);
+    allSettingsBtn.onClick = [this] { mixer.openSongModulatorSection (sel); };
+    allSettingsBtn.setTooltip ("ALL ITS SETTINGS: THE EFFECT IT MOVES, OPENED WITH ITS FULL SECTION - PHASE, OFFSET, DELAY, FADE, SYNC, THE TRIGGER, UNIPOLAR, DRAWN WAVES, MSEG, WHOSE NOTES, LINKS");
+    addChildComponent (allSettingsBtn);
     macroA.onClick = [this] { setMacroKnob (0); };
     macroB.onClick = [this] { setMacroKnob (1); };
     for (auto* c : std::initializer_list<juce::Component*> { &sourceBtn, &clearBtn, &addBtn, &macroA, &macroB, &macroTrack }) addAndMakeVisible (c);
@@ -404,6 +413,7 @@ bool ModPage::overviewShown() const { return overview != nullptr && overview->is
 void ModPage::refresh()
 {
     if (overviewShown()) overview->refresh();
+    allSettingsBtn.setVisible (modV4Default() && polar() && mixer.songModulatorEffect (sel) >= 0);   // (M-5: the V4 default folds the TB6 section away)
     const auto& md = cur();
     const int bank = shownBank();
     for (int i = 0; i < kMods; ++i)
@@ -591,13 +601,16 @@ void ModPage::resized()
     smoothBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (WP7 / D3: the song's switch)
     list.removeFromTop (gap);
     overviewBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (MOD-V4 B)
+    list.removeFromTop (gap);
+    mixerModBtn.setBounds (list.removeFromTop (lh).withTrimmedRight (charsW (4) + gap));   // (M-5)
     r.removeFromLeft (gap * 6);
     overview->setBounds (r);   // (over the selected modulator's controls while shown)
     // the selected one: its source and what it's doing now
     auto top = r.removeFromTop (rowH);
     sourceBtn.setBounds (top.removeFromLeft (charsW (19))); top.removeFromLeft (gap);
     clearBtn.setBounds (top.removeFromLeft (charsW (6))); top.removeFromLeft (gap);
-    bypassBtn.setBounds (top.removeFromLeft (charsW (7))); top.removeFromLeft (gap * 4);
+    bypassBtn.setBounds (top.removeFromLeft (charsW (7))); top.removeFromLeft (gap);
+    allSettingsBtn.setBounds (top.removeFromLeft (charsW (15))); top.removeFromLeft (gap * 4);   // (M-5; shown only when there is an effect to open)
     infoArea = top.removeFromLeft (charsW (4)).toFloat();
     meterArea = top.withWidth (std::min (top.getWidth(), charsW (30))).toFloat();
     r.removeFromTop (gap * 3);

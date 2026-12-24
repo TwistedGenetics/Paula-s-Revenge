@@ -635,7 +635,7 @@ private:
     float modTrackPanNow[kMaxTracks] {}, modTrackPanWas[kMaxTracks] {};   // (MOD-V4) a track's PAN moved by modulation (last block's, ramped)
     // (MOD-V4) the instruments' own parameters modulation moved last block - put back to their own settings when no longer moved
     static constexpr int kModHeldMax = 512;
-    struct ModHeld { int ins, param; float v; };
+    struct ModHeld { int ins, param; float v; float base = -1.0f; };   // (base: the route's picked value - a hosted plug-in instrument's)
     ModHeld modHeld[kModHeldMax] {}, modNow[kModHeldMax] {};
     int modHeldN = 0;
     void applyInstrumentModulation();

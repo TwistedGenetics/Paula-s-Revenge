@@ -1,5 +1,6 @@
 // Paula's Revenge - (Test Build 6, WP8) a built-in effect's device modulation panel (see DeviceModPanel.h)
 #include "DeviceModPanel.h"
+#include "BankEdit.h"
 #include "MixerPage.h"
 #include "ChoiceBox.h"
 #include "modern/ModernTheme.h"
@@ -100,7 +101,7 @@ int DeviceModPanel::preferredHeight() const
 {
     const float px = Theme::px;
     const int head = (int) (px * 11);
-    if (shownTabs.empty()) return 0;
+    if (! anyShown()) return 0;
     return (int) (px * 4) + (folded ? head : head + (int) (px * 3) + (int) (px * (float) bodyUnits()));   // (+ the border's inset)
 }
 
@@ -803,6 +804,11 @@ void DeviceModPanel::refresh()
 {
     shownTabs.clear();
     if (fxSlot >= 0 && fxSlot < kTotalSlots) shownTabs = deviceTabs (proc.song.mixer.slot (fxSlot), fxSlot);
+    // (M-5, owner 24 Dec 2026) the V4 default: the song's modulators are reached from the MODULATION page (SONG MODULATORS) and the bank's
+    // dock, so none of their tabs here; what stays is the effect's own - a TREMOLO's GATE steps (D7)
+    const bool v4Folded = modV4Default() && ! v4Open;   // (opened from SONG MODULATORS: the whole section)
+    v4GateOnly = v4Folded && fxSlot >= 0 && fxSlot < kTotalSlots && tremoloGateOn (proc.song.mixer.slot (fxSlot));
+    if (v4Folded) { shownTabs.clear(); pinned = -1; }
     if (! shownTabs.empty() && std::find (shownTabs.begin(), shownTabs.end(), curTab) == shownTabs.end()) curTab = shownTabs.front();
     for (int i = 0; i < (int) DeviceTab::Count; ++i)
     {
@@ -821,15 +827,16 @@ void DeviceModPanel::refresh()
     // (D7) the GATE's steps: a tab of their own while the TREMOLO's GATE is on (chosen when it comes on)
     gateShown = fxSlot >= 0 && fxSlot < kTotalSlots && tremoloGateOn (proc.song.mixer.slot (fxSlot));
     if (gateShown && ! gateWasShown) onGate = true;
+    if (v4GateOnly) onGate = true;   // (no other tab to be on)
     if (! gateShown) onGate = false;
     gateWasShown = gateShown;
     gateTabBtn.setVisible (gateShown);
     gateTabBtn.setToggleState (gateShown && onGate, juce::dontSendNotification);
     if (gateShown && onGate) for (auto& b : tabBtn) b->setToggleState (false, juce::dontSendNotification);
-    foldBtn.setVisible (! shownTabs.empty());
+    foldBtn.setVisible (anyShown());
     foldBtn.setButtonText (folded ? "+" : "-");
     const int m = modulator();
-    const bool body = ! folded && ! shownTabs.empty();
+    const bool body = ! folded && anyShown();
     bypassBtn.setVisible (m >= 0);
     modBtn.setVisible (m >= 0);
     if (m >= 0)
@@ -929,7 +936,7 @@ void DeviceModPanel::resized()
     if (otherBtn.isVisible()) otherBtn.setBounds (head.removeFromLeft (std::min (head.getWidth(), charsW (otherBtn.getButtonText().length(), 0.8f))));   // (item 33)
     infoArea = {}; emptyArea = {}; gateInfo = {}; noRoom = false; compact = false; cramped = false;
     moreBtn.setVisible (false);
-    if (folded || shownTabs.empty()) return;
+    if (folded || ! anyShown()) return;
     r.removeFromTop ((int) (px * 3));
     // (D1, item 1) the body has all the height the page gave the section (at least bodyUnits(), the page's minimum)
     auto body = r;

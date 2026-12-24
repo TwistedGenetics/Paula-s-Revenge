@@ -468,7 +468,12 @@ private:
     // tracker's panels hidden while it shows (restored on leaving), the instrument's bank at the bottom. -1: no dock here
     prv::ui::BankDock bankDock { proc };
     int modulationDockBank() const;
-    bool modDockWanted = false;   // (M-5: opened from a control's right-click; an app preference, "modDock")
+    bool modDockWanted = false;   // (the earlier layout, M-5 off: opened from a control's right-click; an app preference, "modDock")
+    bool mixerModOpen = false;    // (M-5) MIXER MODULATION open: the mixer's bank under the strips (not saved)
+  public:
+    void setMixerModulation (bool on);
+    bool mixerModulationOpen() const { return mixerModOpen; }
+  private:
     inline static PaulaEditor* dockHookOwner = nullptr;
     void setModDock (bool on);
   private:
