@@ -256,6 +256,12 @@ Drag across the pattern to select notes and effects: the selection snaps to whol
 
 Each change is one undo step. With ordinary notes highlighted, the right-click menu ends with **CHANGE INSTRUMENT...** (the same list) and **TRANSPOSE...** (±1, ±5, ±7 or ±12 semitones), and `Cmd+↑ / ↓` transposes them. A transpose moves the notes alone, leaving their instruments, OFFs and effect columns as they were. A note that would go past `C-0` or `B-7` stops there, as a track transpose always has.
 
+**TRIPLETS...** (last in the same menu): highlight notes in one track and pick **3 IN 4 LINES** (eighth-note triplets on sixteenth-note lines), **3 IN 8** or **3 IN 16**.
+- The notes, in order from the top of the highlight, go onto the triplet points. Each lands on its nearest line, with an `Mxx` in a free effect column for the rest: `M2B` a third of a line late, `MAB` a third early.
+- A note that already has its own timing (`Mxx`, `EDx` or a slide) stays where it is. If both its effect columns are full, it goes on the nearest line only.
+- Nothing moves if the highlight spans two tracks, another note is in the way, or the block runs out of lines. One undo step. Songs stay readable by earlier versions (`Mxx` is an existing command).
+- A track with a triplet grid of its own is not available yet.
+
 **Effect columns (FX1 / FX2):** typing a command moves the cursor along it - type `C`, the cursor goes to the first digit; `4`, the second; `0`, and the command is done: the cursor goes back to the column's first place on the next line (your EDIT STEP), as a finished entry always did. With the cursor in FX1 or FX2, `Shift+↑ / ↓` marks that column alone, line by line (past the lines shown: the view follows); copy, cut, paste, `Delete` and FILL then touch only that column's entries - not the notes, the instrument numbers or the other column. **SELECT ALL MATCHING** (right-click an effect command; the button at the bottom of the command window) marks every entry of that command in the same column, track and block, whatever its value - every `Cxx`, say, out of sight too; the lines between aren't marked, and copy, cut, `Delete`, FILL and conditions leave them alone. Each change is one undo step.
 
 **Moving notes with the mouse:** hold **Alt** and drag a note - or the highlighted part, dragged from inside it - to another line or track; it lands where you let go, whole lines and whole tracks, kept inside the block (the highlight shows where while you drag). **Alt+Shift** and drag copies instead. A single note moves with its effects. One undo puts it all back.
@@ -677,6 +683,16 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+Alt+Right` / `Cmd+Alt+Left` | Double / halve the loop's length (from its first line) |
 | `Cmd+S` / `Cmd+Shift+S` | Save / save as |
 | `Cmd+2` / `Cmd+1` | Mixer / pattern |
+| `Cmd+Shift+2` | The MODULATION page |
+| `Cmd+0` | The ARRANGER over the pattern (again to close it) |
+| `Cmd+N` | NEW song (it asks first) |
+| `Cmd+L` | LOOP on / off (mark a loop first, or pick a paged view) |
+| `Cmd+Shift+D` | CLONE IN PLACE: the sequence position (or each highlighted / picked one) gets its own copy of its block |
+| `Cmd+I` | CHANGE INSTRUMENT... on the highlighted notes (or the highlighted instrument lane) |
+| `Cmd+Shift+F` | FILL...: the first note every n lines, or FADE / ALTERNATE an effect column |
+| `Cmd+J` | CONDITION... on the highlighted notes (which passes play) |
+| `Cmd+Shift+I` | SOLO the selected instrument (again: off) |
+| `Cmd+Shift+M` / `Cmd+Shift+O` | MUTE / SOLO the cursor's track (again: off) |
 | `Cmd+3` | CHORDS: the chord table (again to go back) |
 | `Cmd+4` | SAMPLE: record audio into the instrument (again to go back) |
 | `Cmd+5` | INTERNET RADIO (again to go back) |

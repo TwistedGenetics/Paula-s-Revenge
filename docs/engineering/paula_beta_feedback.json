@@ -4549,12 +4549,12 @@
       "release_priority": "P2",
       "related_finding": "PB-010",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Correction implemented",
+      "corrective_commit": "34402eb (pw/mod-v4)",
+      "regression_test": "ui2_test keys21 (2 checks: every key, and the planted controls Cmd+F / Cmd+2 kept)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 21.",
+      "notes": "PDF item 21. K1-K10 implemented on Linux as proposed (34402eb); README Keys table. F1 (Cmd+K showing on-screen buttons' keys) not in this package - still open in PW_WP1_SHORTCUT_AUDIT.md.",
       "history": [
         {
           "date": "2026-12-17",
@@ -4570,6 +4570,16 @@
           "date": "2026-12-23",
           "status": "Triaged",
           "note": "PW-WP1 item 21: audit done and keys K1-K10 proposed (docs/engineering/PW_WP1_SHORTCUT_AUDIT.md); waiting for the owner's choice of keys"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Owner, 23 Dec 2026 12:48 (docs/tasks/PW4_AUTH_MOD_V4_CONTINUATION_2026-12-23.md): 'Approve keyboard shortcuts K1-K10 as proposed.'"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "Correction implemented",
+          "note": "34402eb: K1-K10 (Linux ui2_test 1974 / 1974 with keys21); native NOT RUN; owner confirmation pending"
         }
       ]
     },
@@ -4794,12 +4804,12 @@
       "release_priority": "P3",
       "related_finding": "D7",
       "target_release": "Beta 4",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "In development",
+      "corrective_commit": "34402eb (pw/mod-v4)",
+      "regression_test": "ui2_test triplets27 (2 checks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "Production Workflow Programme; PDF item 27.",
+      "notes": "PDF item 27. Option 1 (selected-note TRIPLETS..., format-free) implemented on Linux (34402eb). OUTSTANDING: the D7 independent per-track triplet grid (option 2: Player architecture + format) - not started, needs ChatGPT's architecture review; this item is NOT complete.",
       "history": [
         {
           "date": "2026-12-17",
@@ -4815,6 +4825,16 @@
           "date": "2026-12-23",
           "status": "Triaged",
           "note": "PW-WP1: timing study done; option 1 (Mxx on a lane's highlight, format-free) / option 2 (per-lane grid, architecture) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md"
+        },
+        {
+          "date": "2026-12-23",
+          "status": "Approved for implementation",
+          "note": "Owner, 23 Dec 2026 12:48 (docs/tasks/PW4_AUTH_MOD_V4_CONTINUATION_2026-12-23.md): 'Item 27: Implement selected-note triplets first. Retain independent per-track grids as an outstanding D7 requirement; do not mark that part complete.'"
+        },
+        {
+          "date": "2026-12-24",
+          "status": "In development",
+          "note": "34402eb: option 1, selected-note triplets (Linux); the D7 per-track grid outstanding"
         }
       ]
     },
