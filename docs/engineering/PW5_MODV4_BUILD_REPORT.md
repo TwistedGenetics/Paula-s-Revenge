@@ -14,6 +14,7 @@ NEW-066, and every PW feature approved before it. It is not merged into a releas
 | Build branch / commit | `integration/pw5-mac` at `14e706f` (the label commit alone on top of the source; `[mac only]`) |
 | Run | [51568794160](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51568794160) (started 24 Dec 2026 10:47 UTC; macOS only - the Windows job skipped by `[mac only]`) |
 | Artifacts | **None.** The run failed its engine gate (s7), so the app was not signed, packaged or put in a disk image. PW.4 and PW.3 remain the builds you can test. |
+| **Replacement run** (owner-authorised after the NEW-069 review, s7A) | [51600291308](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51600291308), `integration/pw5-mac-r2` at `1032bd0` (the label commit alone on source `pw/mod-v4` `ffdf591`; the app's code as `055cbe6`, plus the test and workflow change `de05d0a`); started 24 Dec 2026 14:02 UTC; results in s7B |
 
 ## 2. M-5: the V4 interface is POLAR's default (done before the build, as the authorisation asked)
 
