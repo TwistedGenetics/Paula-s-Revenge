@@ -462,6 +462,7 @@ std::vector<MenuItem> dockMenuItems (int bank)
 }
 std::function<void (int)>& dockFollowHook() { static std::function<void (int)> h; return h; }
 std::function<void()>& openMatrixHook() { static std::function<void()> h; return h; }
+std::function<void (int, int)>& dockPickHook() { static std::function<void (int, int)> h; return h; }
 std::function<int (int)>& dockSourceHook() { static std::function<int (int)> h; return h; }
 std::function<void (int)>& openBankHook() { static std::function<void (int)> h; return h; }
 
@@ -470,7 +471,21 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
     static float start = 0.0f;
     const int bank = bankFor (target);
     if (first && isMixerBank (bank) && dockFollowHook()) dockFollowHook() (bank);
-    const int src = dockSourceHook() && bank >= 0 ? dockSourceHook() (bank) : -1;
+    // (PW.6, brief s13) the ring dragged is the one shown: the dock's source when it moves this control, else the source the control names - then
+    // picked in the dock, so both say the same. Nothing on it yet: the dock's source is mapped by the drag, as before
+    static int dragged = -1;
+    if (first)
+    {
+        dragged = dockSourceHook() && bank >= 0 ? dockSourceHook() (bank) : -1;
+        if (dragged >= 0)
+            if (const auto on = bankRoutesOn (proc.song, bank, target, param); ! on.empty()
+                && std::none_of (on.begin(), on.end(), [] (const BankRouteRef& o) { return o.source == dragged; }))
+            {
+                dragged = on.front().source;
+                if (dockPickHook()) dockPickHook() (bank, dragged);
+            }
+    }
+    const int src = dragged;
     if (src < 0 || ! bankTargetOk (target, param)) return {};
     if (target >= kAutoInstrumentBase && target < kAutoInstrumentBase + kMixInstruments)   // (a built-in's choice: never)
     {

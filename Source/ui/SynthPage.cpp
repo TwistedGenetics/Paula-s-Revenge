@@ -664,7 +664,9 @@ void SynthPage::paint (juce::Graphics& g)
                       : proc.pluginHost.lastError (in.pluginKey) == "LOADING..." ? juce::String ("LOADING IN THE BACKGROUND - IT PLAYS AS SOON AS IT IS IN; SETTINGS KEPT")   // (NEW-039)
                       : "MISSING: " + proc.pluginHost.lastError (in.pluginKey) + " - SILENT, SETTINGS KEPT");
     auto r = infoArea;
-    if (! infoArea.isEmpty())   // (folded in the expanded view)
+    if (infoBeside && ! infoArea.isEmpty())   // (PW.6: one line, beside the title)
+        modern::paint::text (g, lines.joinIntoString ("   "), infoArea, modern::live().label (px * 6.0f / modern::live().scale), modern::live().text.withAlpha (0.8f), juce::Justification::centredLeft);
+    else if (! infoArea.isEmpty())   // (folded in the expanded view)
         for (auto& l : lines) { auto row = r.removeFromTop (px * 11); PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, Theme::palFor (*this).ink); }
 
     if (! editorNote.isEmpty() && editorArea.editor() == nullptr && loaded)
@@ -727,6 +729,37 @@ void SynthPage::resized()
         return;
     }
     const bool ep = editorPage();
+    // (PW.6, the approved hosted page) the five dials are what this page is for: what it plays into beside its title, and the rows that aren't the
+    // dials' drawn together (everything still here) - the dials get their room on every window
+    const bool dialsFirst = ep && PluginEditorArea::floatingOnly && ! knobsShown && ! expandedNow();
+    infoBeside = dialsFirst;
+    if (dialsFirst)
+    {
+        const float tw = PixelFont::textWidth ("INSTRUMENT 00: PLUG-IN INSTRUMENT", px) + px * 8.0f;
+        infoArea = titleArea.withTrimmedLeft (std::min (titleArea.getWidth(), tw));
+        auto row = r.removeFromTop (rowH);
+        detachBtn.setBounds (row.removeFromRight (std::min (row.getWidth() / 3, charsW (16)))); row.removeFromRight (gap);
+        const int w = (row.getWidth() - gap * 3) / 4;
+        changeBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
+        knobsBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
+        sampleBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
+        chordsBtn.setBounds (row);
+        windowBtn.setBounds ({});
+        fxRow.setBounds (r.removeFromBottom (rowH)); r.removeFromBottom (gap);
+        auto ut = r.removeFromBottom (rowH);
+        utilLabel = ut.removeFromLeft (charsW (8)).toFloat(); utility.setBounds (ut);
+        r.removeFromBottom (gap);
+        auto o = r.removeFromBottom (rowH);
+        onBtn.setBounds (o.removeFromRight (charsW (4))); o.removeFromRight (gap);
+        outBox.setBounds (o.removeFromLeft (std::min (o.getWidth() / 3, outBox.preferredWidth (px) + charsW (2)))); o.removeFromLeft (gap * 2);
+        bendBox.setBounds (o.removeFromLeft (std::min (o.getWidth() / 3, bendBox.preferredWidth (px)))); o.removeFromLeft (gap * 2);
+        shapeBtn.setBounds (o.removeFromLeft (std::min (o.getWidth() * 2 / 3, charsW (20)))); o.removeFromLeft (gap * 2);
+        shapeInfo = o.toFloat();
+        r.removeFromBottom (gap); r.removeFromTop (gap);
+        editorArea.setBounds (r); paramList.setBounds (r); paramList.toFront (false);
+        editorNote = {}; for (auto& a : knobArea) a = {}; trackArea = {};
+        return;
+    }
     if (expandedNow()) infoArea = {};   // (Checkpoint 13 review: the expanded view folds the info lines too)
     else { infoArea = r.removeFromTop (rowH * 2).toFloat(); r.removeFromTop (gap); }
     {

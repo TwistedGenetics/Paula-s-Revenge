@@ -22,5 +22,6 @@ void keepPluginWindowInFront (void* pluginWindow, void* appWindow)
     juce::ignoreUnused (pluginWindow, appWindow);
    #endif
 }
+void onPluginWindowMinimise (void*, std::function<void()>) {}
 }
 #endif

@@ -121,6 +121,7 @@ private:
     ParamLearner learner;           // what: 0..3 instrument knobs, 10 + k track knobs
     std::map<int, int> heldKeys;
     juce::Rectangle<float> titleArea, infoArea, knobArea[kInstrumentKnobs], trackArea;
+    bool infoBeside = false;   // (PW.6: the info line beside the title - the plug-in page with its dials)
     juce::String lastScan;
 
     Instrument& inst();

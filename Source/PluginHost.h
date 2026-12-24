@@ -171,6 +171,8 @@ public:
     void openEditor (juce::AudioPluginInstance&, const juce::String& title);
     void closeEditor (juce::AudioPluginInstance&);
     bool isEditorOpen (juce::AudioPluginInstance&) const;
+    bool isPutAway (juce::AudioPluginInstance&) const;           // (PW.6, UI-01) minimised: hidden, still open
+    std::function<void (const juce::String& window)> onPutAway;  // ... said by the app
     void closeAllEditors();
     // (v1.01 II) a plug-in whose editor lives in the instrument's page, not a window (CHOPPAGE): its editor, made
     // once and kept here; onDockGone tells the page to let go of it just before it's deleted (the plug-in is going)
@@ -262,6 +264,7 @@ public:
     uint32_t staleAsyncLoads = 0;   // (diagnostics, tests) completions dropped as stale or late
 private:
     struct Window;
+    void putAway (Window&);
     std::map<juce::AudioPluginInstance*, std::unique_ptr<Window>> windows;
     std::vector<Presenter*> presenters;
     uint64_t nextPresenterId = 1;

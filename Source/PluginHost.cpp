@@ -611,12 +611,39 @@ struct PluginHost::Window : public juce::DocumentWindow
         editor->addKeyListener (&host.keyRouter);
         // in front of the app's window before it is first shown (the Mac: a child window of the app's, over its full-screen
         // window too; Windows: owned by the app's window)
+        bringBack();
         if (auto* peer = getPeer())
+            onPluginWindowMinimise (peer->getNativeHandle(), [safe = juce::Component::SafePointer<juce::Component> (this), h = &host, a = host.alive]
+            { if (a->load() && safe != nullptr) if (auto* w = dynamic_cast<Window*> (safe.getComponent())) w->minimiseButtonPressed(); });
+    }
+    // shown, in front of the app's window (again: a window ordered out is no longer the app window's child on the Mac)
+    void bringBack()
+    {
+        auto* app = host.appWindow != nullptr ? host.appWindow->getTopLevelComponent() : nullptr;
+        if (auto* peer = getPeer())
+        {
+            if (peer->isMinimised()) peer->setMinimised (false);
             if (auto* appPeer = app != nullptr ? app->getPeer() : nullptr)
                 keepPluginWindowInFront (peer->getNativeHandle(), appPeer->getNativeHandle());
+        }
+        const bool was = away;
+        away = false;
         setVisible (true);
+        if (was) setTopLeftPosition (awayAt);
         toFront (true);
     }
+    // (PW.6, UI-01, the owner's test 20: minimising a plug-in's window left a black screen) minimised, it is put away: hidden where it is, its
+    // editor and its plug-in untouched, the keyboard back with the app; its slot (or OPEN PLUG-IN WINDOW) brings it back exactly there
+    void minimiseButtonPressed() override
+    {
+        juce::MessageManager::callAsync ([h = &host, a = host.alive, w = juce::Component::SafePointer<juce::Component> (this)]
+        {
+            if (! a->load() || w == nullptr) return;
+            if (auto* me = dynamic_cast<Window*> (w.getComponent())) h->putAway (*me);
+        });
+    }
+    bool away = false;
+    juce::Point<int> awayAt;
     ~Window() override
     {
         if (auto* c = getContentComponent()) c->removeKeyListener (&host.keyRouter);
@@ -638,6 +665,24 @@ struct PluginHost::Window : public juce::DocumentWindow
     uint64_t ownerId = 0;   // the presenter that opened it (0: OPEN PLUG-IN WINDOW elsewhere)
     int place = -1;
 };
+
+void PluginHost::putAway (Window& w)
+{
+    if (w.away) return;
+    const bool hadKeys = w.getPeer() != nullptr && w.getPeer()->isFocused();
+    w.awayAt = w.getPosition();
+    w.away = true;
+    w.setVisible (false);
+    if (hadKeys && appWindow != nullptr)
+        if (auto* top = appWindow->getTopLevelComponent(); top != nullptr && top->isShowing()) top->toFront (true);
+    if (onPutAway) onPutAway (w.getName());
+}
+
+bool PluginHost::isPutAway (juce::AudioPluginInstance& fx) const
+{
+    auto it = windows.find (&fx);
+    return it != windows.end() && it->second->away;
+}
 
 bool PluginHost::docks (juce::AudioPluginInstance& fx) { return dynamic_cast<ChoppageProcessor*> (&fx) != nullptr; }
 
@@ -699,7 +744,7 @@ void PluginHost::openWindow (juce::AudioPluginInstance& fx, const juce::String& 
     if (auto it = windows.find (&fx); it != windows.end())
     {
         if (owner != nullptr) { it->second->ownerId = owner->presenterId; it->second->place = place; }
-        it->second->toFront (true);
+        it->second->bringBack();
         return;
     }
     const auto list = presenters;   // (an editor of it embedded in a page goes first: one editor at a time)
@@ -722,7 +767,7 @@ void PluginHost::destroyWindow (std::map<juce::AudioPluginInstance*, std::unique
     auto* fx = it->first;
     auto w = std::move (it->second);
     windows.erase (it);
-    windowPos[fx] = w->getPosition();   // (M-9: it opens there again)
+    windowPos[fx] = w->away ? w->awayAt : w->getPosition();   // (M-9: it opens there again)
     // (Checkpoint 13 review: focus) the window had the keyboard: it goes back to the app's window, not to whatever the
     // system picks next
     const bool hadKeys = w->getPeer() != nullptr && w->getPeer()->isFocused();

@@ -141,6 +141,7 @@ public:
     std::function<void (bool song)> onPlayStop;
     std::function<void()> onMeterColourMenu;   // right-click a meter
     std::function<void()> onBackFromInstrument;   // BACK on an instrument's own insert: its page
+    std::function<void()> onPageShown;             // (PW.6) another page or slot shown (the window docks its bank)
     std::function<void (bool open)> onModulation;   // (PW.6, POLAR) MODULATION: the channels' dock under the strips
     std::function<void()> onOctave;      // [ ] changed the octave
 

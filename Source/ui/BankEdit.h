@@ -113,6 +113,8 @@ std::function<bool (int bank)>& dockShownHook();
 std::function<void (int bank, bool)>& dockShowHook();
 std::vector<MenuItem> dockMenuItems (int bank);   // the right-click's dock line for a control of that bank (none where the dock is fixed)
 std::function<int (int bank)>& dockSourceHook();
+std::function<void (int bank, int source)>& dockPickHook();   // (PW.6) a control's ring dragged: the source it is of, picked in the dock
+//
 std::function<void (int bank)>& dockFollowHook();   // (PW.6) a mixer strip's control touched: the dock shows that channel's bank
 std::function<void()>& openMatrixHook();             // (PW.6) MATRIX: the project's modulation page
 std::function<void (int bank)>& openBankHook();     // go to a bank's dock: the instrument's EDIT (a built-in) or FX page, or the mixer   // the source picked in the dock while it shows this bank (-1: none)

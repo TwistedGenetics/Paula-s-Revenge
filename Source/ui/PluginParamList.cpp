@@ -1,5 +1,6 @@
 // Paula's Revenge - (Modulation V4, MOD-V4 C) a hosted plug-in's exposed parameters (PluginParamList.h)
 #include "PluginParamList.h"
+#include "DockField.h"
 #include "BankEdit.h"
 #include "modern/ModernTheme.h"
 
@@ -290,9 +291,11 @@ void PluginParamList::resized()
 {
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat().reduced (px);
-    headArea = r.removeFromTop (px * 10.0f);
+    // (its keys share the dials' title row while only the dials are shown: the height is the dials')
+    headArea = wide ? r.removeFromTop (px * 10.0f) : r.withHeight (px * 10.0f);
     auto h = headArea;
     allBtn.setBounds (h.removeFromRight (px * 52.0f).reduced (px * 0.5f).toNearestInt());
+    fitKeyText (allBtn);
     for (juce::Component* c : { (juce::Component*) &search, (juce::Component*) &learnBtn, (juce::Component*) &list }) c->setVisible (wide);
     if (wide)
     {
@@ -301,7 +304,7 @@ void PluginParamList::resized()
         search.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.6f, px * 130.0f)).reduced (0, px * 0.5f).toNearestInt());
         search.applyFontToAllText (modern::live().label (10.0f).withHeight (std::max (16.0f, px * 6.5f)));
     }
-    r.removeFromTop (px);
+    if (wide) r.removeFromTop (px);
     listArea = {};
     if (wide)
     {
@@ -314,13 +317,13 @@ void PluginParamList::resized()
     dialsArea = r;
     auto a = r.reduced (px * 2.0f);
     a.removeFromTop (px * 9.0f);   // (its title)
-    const float learnH = px * 9.0f, w = a.getWidth() / (float) kHostDials, hh = std::min (a.getHeight(), px * 78.0f);
+    const float learnH = px * 9.0f, w = a.getWidth() / (float) kHostDials, hh = std::min (a.getHeight(), px * 84.0f);
     for (int k = 0; k < kHostDials; ++k)
     {
         auto c = juce::Rectangle<float> (a.getX() + w * (float) k, a.getY(), w, hh).reduced (px, 0);
         dialLearn[k]->setBounds (c.removeFromBottom (learnH).withSizeKeepingCentre (std::min (c.getWidth(), px * 36.0f), learnH).toNearestInt());
         c.removeFromBottom (px);
-        dials[k]->dialPx = juce::jlimit (12.0f, 34.0f, std::min (c.getWidth() / px * 0.8f, c.getHeight() / px - 24.0f));
+        dials[k]->dialPx = juce::jlimit (12.0f, 34.0f, std::min (c.getWidth() / px * 0.8f, c.getHeight() / px - 19.0f));
         dials[k]->setBounds (c.toNearestInt());
     }
 }

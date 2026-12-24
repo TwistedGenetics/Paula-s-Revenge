@@ -39,7 +39,7 @@ void PluginEditorArea::stop()
 bool PluginEditorArea::hasWindow (int place) const
 {
     auto* fx = place >= 0 && instanceAt ? instanceAt (place) : nullptr;
-    return fx != nullptr && host.windowFor (*fx) != nullptr;
+    return fx != nullptr && host.windowFor (*fx) != nullptr && ! host.isPutAway (*fx);   // (minimised: its key opens it again)
 }
 
 void PluginEditorArea::refresh()

@@ -2403,6 +2403,7 @@ void MixerPage::showStrips()
     effectReturn = Page::Strips;
     updateVisibility();
     refresh();
+    if (onPageShown) onPageShown();
 }
 
 ChannelEq& MixerPage::curEq()
@@ -2812,6 +2813,7 @@ void MixerPage::openEffect (int slot)
     currentPage = Page::Effect;
     updateVisibility();
     refresh();
+    if (onPageShown) onPageShown();
 }
 
 void MixerPage::updateVisibility()

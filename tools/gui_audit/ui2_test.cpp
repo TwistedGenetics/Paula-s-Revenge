@@ -6137,7 +6137,18 @@ struct Ui2Test
                 const auto on = prv::ui::bankRoutesOn (song, 0, prv::instrumentSlot (0, 0), 0);
                 float a3 = 0; bool has3 = false;
                 for (const auto& o : on) if (o.source == 2) { a3 = o.amount; has3 = true; }
-                ringMaps = nRing > 0 && has3 && a3 > 0.15f && a3 < 0.30f && pr.history.undoCount() == uR + 1 && std::abs (song.mixer.slot (prv::instrumentSlot (0, 0)).p[0] - v0) < 1e-6f;
+                // (PW.6, brief s13: the coloured ring dragged is that ring's depth) ENV 1 is on DRIVE, LFO 3 picked in the dock: the drag is ENV 1's, and the
+                // dock then shows ENV 1; with nothing on the control the drag maps the source picked (below, TONE)
+                float a1 = 0; for (const auto& o : on) if (o.source == prv::kBankEnv0) a1 = o.amount;
+                ringMaps = nRing > 0 && ! has3 && a1 > -0.40f && a1 < -0.15f && dk.source() == prv::kBankEnv0 && pr.history.undoCount() == uR + 1 && std::abs (song.mixer.slot (prv::instrumentSlot (0, 0)).p[0] - v0) < 1e-6f;
+                if (auto* k2 = mx.fxParamKnob (1))
+                {
+                    dk.selectSource (2); pump (2);
+                    juce::String said = k2->onRingDrag ? k2->onRingDrag (0.2f, true) : juce::String(); settle();
+                    bool m3 = false; for (const auto& o : prv::ui::bankRoutesOn (song, 0, prv::instrumentSlot (0, 0), 1)) m3 = m3 || (o.source == 2 && std::abs (o.amount - 0.2f) < 1e-4f);
+                    ringMaps = ringMaps && m3;
+                    pr.history.undo(); ed.refreshAll(); pump (2);
+                }
                 drag (centre, prv::ui::Theme::px * 15.0f);
                 centreTurns = std::abs (song.mixer.slot (prv::instrumentSlot (0, 0)).p[0] - v0) > 0.05f;
             }
@@ -6218,7 +6229,7 @@ struct Ui2Test
             prv::ui::dockShowHook() (prv::ui::kMixerBank, false); ed.resized(); pump (3);
             if (savedPref.isEmpty()) prv::prefs().removeValue ("modDock"); else prv::prefs().setValue ("modDock", savedPref);
             prv::prefs().saveIfNeeded();
-            check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring maps the dock's LFO 3 and sets its depth (one undo step, the value untouched) "
+            check (ringMaps && centreTurns, "MOD-V4 B: the ring - a drag on DRIVE's ring turns ENV 1's depth, whose ring it is (one undo step, the value untouched, the dock on ENV 1); on a control nothing moves it maps the dock's source "
                    + juce::String (ringMaps ? "yes" : "NO") + "; a drag on the dial's centre turns the value " + (centreTurns ? "yes" : "NO"));
             check (offered && focused && tabs && routeShown && amountOk && knobOk && steps && keysOk && restored && hidden,
                    "M-5: the dock fixed on instrument 01's FX page - no SHOW / HIDE line, the TB6 section and its A NEW ... MOVES IT folded away " + juce::String (offered ? "yes" : "NO") + "; the page focused with instrument 01's bank along the bottom " + (focused ? "yes" : "NO")
@@ -6977,6 +6988,272 @@ struct Ui2Test
             juce::ignoreUnused (song);
         }
         check (c02, "PW6-C02: Cmd+I as a real key - on dragged notes, after clicks elsewhere, on the note under the cursor; an empty cell refused; Cmd+Shift+I still SOLO: " + (c02 ? juce::String ("yes") : "NO - " + c02why.joinIntoString ("; ")));
+    }
+
+    // (PW.6) the unified interface used as a hand uses it, in a real window: the corrections C03 / C04, UI-01, the navigation bar, a tab
+    // dragged onto a control, the ring, the matrix, OPEN, the hosted dials, AUTO marks, the mixer's dock - at the size given
+    static void pw6Interface (const juce::File& out, int W, int H)
+    {
+        const juce::String at = " (" + juce::String (W) + " x " + juce::String (H) + ")";
+        line ("PW.6: THE UNIFIED INTERFACE, AS A HAND USES IT" + at);
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
+        Rig r (22, W, H);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& mx = ed.getMixer(); auto& dk = ed.bankDock;
+        prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX B", false, 300, 160, false }, { "PRV SYNTH A", true, 560, 200, false } });
+        RealWindow w (r);
+        const auto savedHook = prv::ui::menuHook();
+        juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+        prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };
+        auto pick = [&] (const juce::String& startsWith) { for (int i = 0; i < asked.size(); ++i) if (asked[i].startsWith (startsWith)) { auto f = answer; if (f) f (i); settle(); return true; } return false; };
+        auto tick = [&] { for (int k = 0; k < 4; ++k) ed.timerCallback(); pump (3); };
+        auto undos = [&] { return pr.history.undoCount(); };
+        const int ins = prv::kAutoInstrumentBase + 1;
+        pr.withLock ([&] {
+            prv::makeBuiltin (song.instruments[1], prv::kSubKey);
+            prv::initFxSlot (song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+            prv::initFxSlot (song.mixer.slot (prv::returnSlot (0, 0)), prv::FxType::DubDelay);
+            prv::initFxSlot (song.mixer.slot (prv::masterSlot (0)), prv::FxType::Compressor);
+            prv::initFxSlot (song.mixer.slot (prv::groupSlot (0, 0)), prv::FxType::Chorus);
+        });
+        pr.updateMixerEffects(); ed.refreshAll(); pump (3);
+
+        // C04: PARAMS on a built-in synth is its filter and envelopes, and stays; its settings are EDIT's and BACK's
+        {
+            st.instrument = 1; ed.setView (V::Pattern); ed.refreshAll(); pump (3);
+            ed.instruments.openParams(); tick(); tick();
+            const bool params = st.view == V::Params;
+            const bool back = params && ed.params.onBackToPlugin != nullptr;
+            if (back) ed.params.onBackToPlugin();
+            tick();
+            const bool settings = st.view == V::Synth;
+            ed.instruments.openSampleEditor(); tick();
+            const bool edit = st.view == V::Engine;
+            check (params && settings && edit, "PW6-C04" + at + ": PARAMS on a built-in synth opens its filter and envelopes and stays there " + juce::String (params ? "yes" : "NO") + "; BACK TO THE PLUG-IN its settings "
+                   + (settings ? "yes" : "NO") + "; EDIT its panel " + (edit ? "yes" : "NO"));
+        }
+        // the navigation bar: there on every page, whole; each key its page; the instrument, the track and playing kept; what can't open says why
+        {
+            juce::StringArray bad;
+            st.instrument = 1; st.track = 2; ed.playSongBtn.triggerClick(); settle();
+            const struct { int go; V view; Pg page; prv::SlotOwner owner; int bank; } to[] = {
+                { N::Params, V::Params, Pg::Strips, prv::SlotOwner::None, 1 }, { N::Builtin, V::Engine, Pg::Strips, prv::SlotOwner::None, 1 }, { N::InstrFx, V::Mixer, Pg::Effect, prv::SlotOwner::Instrument, 1 },
+                { N::Groups, V::Mixer, Pg::Strips, prv::SlotOwner::None, -1 }, { N::TrackFx, V::Mixer, Pg::Effect, prv::SlotOwner::Track, prv::kChanBank0 + 2 }, { N::GroupFx, V::Mixer, Pg::Effect, prv::SlotOwner::Group, prv::kChanBank0 + prv::kChanBankGroup },
+                { N::SendAFx, V::Mixer, Pg::Effect, prv::SlotOwner::Return, prv::kChanBank0 + prv::kChanBankReturn }, { N::SendBFx, V::Mixer, Pg::Effect, prv::SlotOwner::Return, prv::kChanBank0 + prv::kChanBankReturn + 1 },
+                { N::MasterFx, V::Mixer, Pg::Effect, prv::SlotOwner::Master, prv::kChanBank0 + prv::kChanBankMaster } };
+            for (const auto& g : to)
+            {
+                w.click (w.at (ed.nav.key (g.go))); tick();
+                bool ok = st.view == g.view && ed.nav.isVisible() && ed.nav.key (g.go).getToggleState() && st.instrument == 1 && st.track == 2 && pr.player.isPlaying();
+                if (g.view == V::Mixer) ok = ok && mx.page() == g.page && (g.owner == prv::SlotOwner::None || prv::slotPlace (mx.effectSlot()).owner == g.owner);
+                ok = ok && (g.bank < 0 ? ! dk.isVisible() : dk.isVisible() && dk.bank() == g.bank && dk.getBottom() <= H && dk.getRight() <= W && dk.getY() > ed.nav.getBottom());
+                if (! ok) bad.add (juce::String (N::nameOf (g.go)) + " (view " + juce::String ((int) st.view) + ", dock " + (dk.isVisible() ? juce::String (dk.bank()) : juce::String ("none")) + ")");
+            }
+            mx.showGroupsView (false);
+            ed.stopBtn.triggerClick(); settle();
+            bool whole = true;
+            for (int k = 0; k < N::Count; ++k) whole = whole && ed.nav.getLocalBounds().contains (ed.nav.key (k).getBounds()) && (k == 0 || ed.nav.key (k).getX() >= ed.nav.key (k - 1).getRight());
+            const bool why = ! ed.nav.key (N::Hosted).isEnabled() && ed.nav.key (N::Hosted).getTooltip().contains ("BUILT-IN");
+            ed.nav.inst.triggerClick(); settle();
+            const bool listed = title == "INSTRUMENT" && pick ("01"); tick();
+            const bool followed = st.instrument == 0 && ! ed.nav.key (N::Builtin).isEnabled();
+            ed.pickNavInstrument (1); tick();
+            check (bad.isEmpty() && whole && why && listed && followed, "PW.6 navigation bar" + at + ": nine pages by real clicks while the song plays, the instrument and track kept, each page's own bank docked " + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; "))
+                   + "; every key whole and in its row " + (whole ? "yes" : "NO") + "; AU/VST EDIT greyed with its reason " + (why ? "yes" : "NO") + "; the instrument picked at the right " + (listed && followed ? "yes" : "NO"));
+        }
+        const auto& ps = prv::builtinParams (prv::kSubKey);
+        std::vector<int> cont; for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].kind != 3 && ps[(size_t) i].name != nullptr) cont.push_back (i);
+        // a tab dragged onto a control by the mouse: mapped at its first depth, one undo step; onto nothing: nothing; its ring dragged: the depth, not the value
+        {
+            ed.goNav (N::Builtin); tick();
+            prv::ui::PixSlider* k = nullptr; int param = -1;
+            for (int c : cont) if (auto* s = ed.getEnginePage().sliderFor (c); s != nullptr && s->isShowing() && s->rotary == false && s->knob) { k = s; param = c; break; }
+            if (k == nullptr) for (int c : cont) if (auto* s = ed.getEnginePage().sliderFor (c); s != nullptr && s->isShowing()) { k = s; param = c; break; }
+            const int u0 = undos();
+            const int src = prv::kBankDraw0 + 1;
+            auto tab = [&] (int n) { const auto b = dk.tabBounds (n); return ed.getLocalPoint (&dk, b.getCentre().toFloat()); };
+            if (k != nullptr) w.drag (tab (src), w.at (*k, 0.5f, 0.35f), 12);
+            settle(); tick();
+            const auto on = k != nullptr ? prv::ui::bankRoutesOn (song, 1, ins, param) : std::vector<prv::ui::BankRouteRef>();
+            const bool mapped = on.size() == 1 && on[0].source == src && undos() == u0 + 1;
+            const bool marked = k != nullptr && k->modTag.startsWith ("DRAW 2 +") && k->modLo >= 0.0f && dk.source() == src;
+            w.drag (tab (3), w.at (ed.getEnginePage(), 0.02f, 0.97f), 8); settle();
+            const bool nothing = undos() == u0 + 1;
+            // the ring
+            bool ring = false; float a0 = 0, a1 = 0;
+            if (k != nullptr && ! on.empty())
+            {
+                a0 = on[0].amount; const float v0 = k->value;
+                juce::Point<float> p; bool found = false;
+                for (float y = 1; y < (float) k->getHeight() && ! found; y += 1.0f) for (float x = 1; x < (float) k->getWidth() && ! found; x += 1.0f) if (k->inRing ({ x, y })) { p = { x + 1.0f, y + 1.0f }; found = k->inRing (p); }
+                const auto from = ed.getLocalPoint (k, p);
+                w.drag (from, from.translated (0.0f, prv::ui::Theme::px * 24.0f), 8); settle(); tick();
+                const auto on2 = prv::ui::bankRoutesOn (song, 1, ins, param);
+                a1 = on2.empty() ? 9.0f : on2[0].amount;
+                ring = found && a1 < a0 - 0.1f && std::abs (k->value - v0) < 1e-5f && undos() == u0 + 2;
+            }
+            pr.history.undo(); ed.refreshAll(); tick();
+            const auto back = prv::ui::bankRoutesOn (song, 1, ins, param);
+            const bool undone = back.size() == 1 && std::abs (back[0].amount - a0) < 1e-5f;
+            check (mapped && marked && nothing && ring && undone, "PW.6 drag and drop" + at + ": DRAW 2's tab dragged onto a knob with the mouse - mapped, one undo step " + juce::String (mapped ? "yes" : "NO") + ", the knob says so (" + (k != nullptr ? k->modTag : juce::String ("-")) + ") "
+                   + (marked ? "yes" : "NO") + "; let go on nothing: nothing " + (nothing ? "yes" : "NO") + "; its ring dragged: the depth " + juce::String (a0, 2) + " > " + juce::String (a1, 2) + ", the value kept " + (ring ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO"));
+            // several sources on one control: each its own depth, the one picked in the dock is the one the ring drags
+            prv::ui::mapBankSource (pr, 1, 0, ins, param, 0.4f, "SUB: X"); prv::ui::mapBankSource (pr, 1, prv::kBankEnv0 + 2, ins, param, -0.2f, "SUB: X");
+            dk.selectSource (prv::kBankEnv0 + 2); tick();
+            const bool first = k != nullptr && k->modTag.startsWith ("ENV 3 -20%") && k->modTag.contains ("MORE");
+            const auto all = prv::ui::bankRoutesOn (song, 1, ins, param);
+            check (first && all.size() == 3, "PW.6 several sources" + at + ": three on one knob, each its own signed depth; the dock's named first (" + (k != nullptr ? k->modTag : juce::String()) + ") " + (first ? "yes" : "NO"));
+            // an automation lane on it: said on the knob
+            pr.withLock ([&] { prv::AutoLane l; l.target = ins; l.param = param; l.name = "SUB: X"; l.points.push_back ({ 0, 0.5f }); song.blocks[0].lanes.push_back (l); });
+            juce::Thread::sleep (300); tick();
+            const bool autoOn = k != nullptr && k->automated;
+            pr.withLock ([&] { song.blocks[0].lanes.pop_back(); });
+            juce::Thread::sleep (300); tick();
+            check (autoOn && k != nullptr && ! k->automated, "PW.6 automation marks" + at + ": a knob an automation lane plays says AUTO, and stops saying it when the lane goes");
+        }
+        // the matrix: every route listed; its amount, polarity, trigger, on / off, source and removal are the same routes; OPEN goes to the control
+        {
+            prv::ui::mapBankSource (pr, prv::kChanBank0 + 2, 1, prv::kModStripBase + 2, prv::kModStripPan, 0.4f, "TRACK 3: PAN");
+            pr.withLock ([&] { prv::initModulator (song.mixer.mods.mod[0], prv::ModSource::Lfo); song.mixer.mods.mod[0].route[0] = { prv::trackSlot (0, 0), 1, 0.5f, 0.5f, "TRACK 1 FILTER: CUTOFF" }; });
+            w.click (w.at (ed.modBtn)); tick();
+            auto& mt = ed.matrix;
+            const bool shown = st.view == V::Matrix && mt.isVisible() && ed.nav.isVisible() && ! dk.isVisible();
+            const auto rows = mt.rowsShown();
+            int banks = 0; for (int b : mt.banksShown()) banks += b == 1 || b == prv::kChanBank0 + 2 || b == prv::ui::ModMatrix::kPool;
+            int at3 = -1, atEnv = -1, atPool = -1;
+            for (int i = 0; i < (int) rows.size(); ++i) { if (rows[(size_t) i].bank == prv::kChanBank0 + 2) at3 = i; if (rows[(size_t) i].bank == 1 && rows[(size_t) i].source == prv::kBankEnv0 + 2) atEnv = i; if (rows[(size_t) i].bank == prv::ui::ModMatrix::kPool) atPool = i; }
+            const bool listed = rows.size() == 5 && banks == 3 && at3 >= 0 && atEnv >= 0 && atPool >= 0;
+            snapTo (ed, out, "pw6_matrix_used_" + juce::String (W) + ".png");
+            bool amount = false, off = false, moved = false, removed = false, opened = false, legacy = false;
+            if (listed)
+            {
+                const auto rw = rows[(size_t) atEnv];
+                auto route = [&] () -> const prv::ModRoute& { return prv::ui::bankOf (song, 1)->src[rw.source].route[rw.route]; };
+                if (auto* a = dynamic_cast<prv::ui::PixSlider*> (mt.rowControl (atEnv, "AMOUNT"))) { a->setValue (0.8f, true); settle(); amount = std::abs (route().amount - 0.6f) < 1e-4f; }
+                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); mt.refresh(); off = route().off && prv::ui::bankReach (pr, ins, route().param).any; }
+                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); mt.refresh(); off = off && ! route().off; }
+                const int target = route().target, param = route().param;
+                if (auto* f = dynamic_cast<prv::ui::DockField*> (mt.rowControl (atEnv, "SOURCE"))) { f->triggerClick(); settle(); if (pick ("LFO 5")) { mt.refresh(); for (const auto& o : prv::ui::bankRoutesOn (song, 1, target, param)) moved = moved || (o.source == 4 && std::abs (o.amount - 0.6f) < 1e-4f); } }
+                const auto rows2 = mt.rowsShown(); int at5 = -1; for (int i = 0; i < (int) rows2.size(); ++i) if (rows2[(size_t) i].bank == 1 && rows2[(size_t) i].source == 4) at5 = i;
+                if (auto* b = at5 >= 0 ? dynamic_cast<prv::ui::PixButton*> (mt.rowControl (at5, "REMOVE")) : nullptr) { const int u = undos(); b->triggerClick(); settle(); mt.refresh(); removed = mt.rowsShown().size() == 4 && undos() == u + 1 && prv::ui::bankRoutesOn (song, 1, target, param).size() == 2; }
+                // the older modulator: found here, removable here, its page one key away
+                const auto rows3 = mt.rowsShown(); int atP = -1, atT = -1; for (int i = 0; i < (int) rows3.size(); ++i) { if (rows3[(size_t) i].bank == prv::ui::ModMatrix::kPool) atP = i; if (rows3[(size_t) i].bank == prv::kChanBank0 + 2) atT = i; }
+                if (auto* b = atT >= 0 ? dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atT, "OPEN")) : nullptr)
+                { b->triggerClick(); settle(); tick(); opened = st.view == V::Mixer && mx.stripsShown() && ed.mixerModulationOpen() && dk.isVisible() && dk.bank() == prv::kChanBank0 + 2 && dk.source() == 1; }
+                ed.openMatrix(); tick();
+                if (auto* b = atP >= 0 ? dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atP, "REMOVE")) : nullptr) { b->triggerClick(); settle(); mt.refresh(); legacy = ! song.mixer.mods.mod[0].route[0].valid(); }
+            }
+            mt.setSearch ("PAN"); pump (2); const bool search = mt.rowsShown().size() == 1; mt.setSearch (""); pump (2);
+            mt.setFilter (prv::ui::ModMatrix::Filter::Mixer); pump (2); const bool filter = mt.rowsShown().size() == 1; mt.setFilter (prv::ui::ModMatrix::Filter::All); pump (2);
+            check (shown && listed, "PW.6 matrix" + at + ": MODULATION beside MIXER opens it; instrument 02's, track 3's and the older modulators' routes grouped (" + juce::String ((int) rows.size()) + " rows) " + juce::String (shown && listed ? "yes" : "NO"));
+            check (amount && off && moved && removed && opened && legacy && search && filter, "PW.6 matrix" + at + ": amount " + juce::String (amount ? "yes" : "NO") + ", ON / OFF " + (off ? "yes" : "NO") + ", another source " + (moved ? "yes" : "NO") + ", REMOVE one route only " + (removed ? "yes" : "NO")
+                   + ", OPEN: the strip's page, its bank and source " + (opened ? "yes" : "NO") + ", an older modulator's route removed here " + (legacy ? "yes" : "NO") + ", search and filter " + (search && filter ? "yes" : "NO"));
+        }
+        // the mixer: its MODULATION opens the dock and closes it; the faders' whole travel back; touching a strip shows that channel's bank
+        {
+            ed.setView (V::Pattern); ed.setView (V::Mixer); mx.showStrips(); tick();
+            const float t0 = mx.stripFaderTravel (0);
+            const bool none = ! dk.isVisible();
+            ed.setMixerModulation (true); tick();
+            const float t1 = mx.stripFaderTravel (0);
+            auto* f4 = mx.stripFader (4);
+            w.click (w.at (*f4, 0.75f, 0.9f)); tick();
+            const bool follows = dk.isVisible() && dk.bank() == prv::kChanBank0 + 4;
+            snapTo (ed, out, "pw6_mixer_follow_" + juce::String (W) + ".png");
+            w.click (w.at (dk.closeBtn)); settle(); tick();
+            const float t2 = mx.stripFaderTravel (0);
+            check (none && follows && t1 > 20.0f && std::abs (t2 - t0) < 0.5f && ! dk.isVisible(), "PW.6 mixer" + at + ": no dock until asked for " + juce::String (none ? "yes" : "NO") + "; touching track 5's strip shows its own bank " + (follows ? "yes" : "NO")
+                   + "; the faders' travel " + juce::String (t0, 0) + " px, " + juce::String (t1, 0) + " with the dock, " + juce::String (t2, 0) + " after CLOSE");
+        }
+        // C03 and UI-01: the inserts by real clicks - a track's, a group's, a return's, the master's
+        {
+            juce::StringArray bad;
+            const struct { const char* who; int strip; prv::SlotOwner o; int index; } owners[] = { { "TRACK 1", 0, prv::SlotOwner::Track, 0 }, { "GROUP 1", prv::ui::MixerPage::kFirstGroupStrip, prv::SlotOwner::Group, 0 },
+                                                                                                   { "SEND A", prv::kMixTracks, prv::SlotOwner::Return, 0 }, { "MASTER", prv::kMixTracks + prv::kReturns, prv::SlotOwner::Master, 0 } };
+            for (const auto& o : owners)
+            {
+                const int slotB = prv::slotNumber (o.o, o.index, 0), slotP = prv::slotNumber (o.o, o.index, 1), slotE = prv::slotNumber (o.o, o.index, 2);
+                mx.openEffect (slotP); chooseTestEffect (mx, "PRV FX A"); pump (10);
+                auto* fx = pr.pluginAt (slotP) != nullptr ? &pr.pluginAt (slotP)->instance() : nullptr;
+                if (auto* pw = pluginWindowFor (fx)) { pw->closeButtonPressed(); pump (10); }
+                auto strips = [&] { ed.setView (V::Mixer); mx.showStrips(); mx.showGroupsView (o.o == prv::SlotOwner::Group); mx.refresh(); ed.resized(); pump (6); };
+                auto press = [&] (int slot, bool shift)
+                {
+                    strips();
+                    auto keys = mx.stripInsertKeys (o.strip);
+                    auto* key = keys[(size_t) prv::insertOfSlot (slot)];
+                    asked.clear(); title.clear();
+                    if (shift) { juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::shiftModifier); mx.clickInsert (slot, true); juce::ModifierKeys::currentModifiers = {}; pump (6); }   // (the key's own reading of SHIFT is below)
+                    else w.click (w.at (*key));
+                    settle(); pump (6);
+                };
+                const bool wasOn = ! song.mixer.slot (slotB).bypass;
+                press (slotE, false); const bool chooser = title.startsWith ("EFFECT FOR ") && asked.size() > 3; if (answer) { auto f = answer; f (-1); } pump (2);
+                press (slotB, false); const bool builtin = mx.page() == Pg::Effect && mx.effectSlot() == slotB && dk.isVisible();
+                press (slotP, false); auto* pw = pluginWindowFor (fx);
+                const bool window = fx != nullptr && pw != nullptr && pw->isVisible() && mx.page() == Pg::Strips;
+                // minimised: gone from the screen, the editor and the plug-in kept, the keyboard the app's; its slot brings it back where it was
+                bool mini = false, again = false;
+                if (pw != nullptr)
+                {
+                    pw->setTopLeftPosition (pw->getX() + 40, pw->getY() + 30); pump (10);
+                    const auto place = pw->getPosition(); auto* content = pw->getContentComponent();
+                    pw->minimiseButtonPressed(); settle(); pump (10);
+                    mini = ! pw->isVisible() && pr.pluginHost.isPutAway (*fx) && pluginWindowFor (fx) == pw && pw->getContentComponent() == content && ed.statusText.contains ("PUT AWAY");
+                    press (slotP, false);
+                    again = pluginWindowFor (fx) == pw && pw->isVisible() && ! pr.pluginHost.isPutAway (*fx) && std::abs (pw->getX() - place.x) <= 8 && std::abs (pw->getY() - place.y) <= 32;
+                    pw->minimiseButtonPressed(); settle(); pump (4); pw->closeButtonPressed(); settle(); pump (6);
+                    again = again && pluginWindowFor (fx) == nullptr;
+                }
+                press (slotP, true); const bool shift = mx.page() == Pg::Effect && mx.effectSlot() == slotP && mx.pluginParamList().isVisible() && ! mx.pluginParamList().listShown() && dk.isVisible() && pluginWindowFor (fx) == nullptr;
+                if (o.strip == 0) snapTo (ed, out, "pw6_hosted_insert_" + juce::String (W) + ".png");
+                const bool notBypassed = wasOn == ! song.mixer.slot (slotB).bypass && ! song.mixer.slot (slotP).bypass;
+                const auto items = mx.slotMenuItems (slotP);
+                bool bypassItem = false; for (const auto& it : items) bypassItem = bypassItem || it.name.contains ("BYPASS");
+                if (! (chooser && builtin && window && mini && again && shift && notBypassed && bypassItem))
+                    bad.add (juce::String (o.who) + " (empty: chooser " + juce::String ((int) chooser) + ", built-in " + juce::String ((int) builtin) + ", window " + juce::String ((int) window) + ", minimised " + juce::String ((int) mini) + ", back " + juce::String ((int) again)
+                             + ", SHIFT " + juce::String ((int) shift) + ", never bypassed " + juce::String ((int) notBypassed) + ", BYPASS in its menu " + juce::String ((int) bypassItem) + ")");
+            }
+            check (bad.isEmpty(), "PW6-C03 / UI-01" + at + ": track, group, send and master inserts - empty: the chooser; a built-in: its controls; a plug-in: its window, the mixer staying; minimised: put away and brought back in place; SHIFT: Paula's page; BYPASS on the right-click - "
+                   + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; ")));
+            mx.showGroupsView (false);
+        }
+        // the hosted page: five dials LEARNed one by one, turned, modulated round their own value, the list on demand
+        {
+            st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+            const bool chosen = chooseTestInstrument (ed.synthPage, "PRV SYNTH A"); pump (10); ed.synthPage.refresh(); tick();
+            auto& pl = ed.synthPage.pluginParamList(); const int tg = prv::kAutoInstrumentBase + 2;
+            auto* syn = pr.hostedInstanceFor (tg);
+            const bool sized = pl.dial (0).dialPx >= 16.0f && pl.dial (4).getHeight() > prv::ui::Theme::px * 30.0f && pl.getLocalBounds().contains (pl.dial (4).getBounds());   // (the dials whole and turnable at every size)
+            const bool hidden = chosen && syn != nullptr && sized && pl.isVisible() && ! pl.listShown() && dk.isVisible() && dk.bank() == 2 && ed.nav.key (N::Hosted).getToggleState();
+            int tone = -1; if (syn != nullptr) for (int i = 0; i < syn->getParameters().size(); ++i) if (syn->getParameters()[i]->getName (30).equalsIgnoreCase ("tone")) tone = i;
+            const int u0 = undos();
+            if (hidden && tone >= 0)
+            {
+                pl.learnDial (1); pl.tickLearn();
+                syn->getParameters()[tone]->setValueNotifyingHost (0.7f); pl.tickLearn(); pump (4);
+            }
+            const bool learned = tone >= 0 && pl.dialParameter (1) == tone && pl.dialParameter (0) == -1 && pl.learningDial() == -1 && undos() == u0 + 1 && pl.dial (1).getLabel() == "TONE";
+            if (! learned) line ("     (tone " + juce::String (tone) + ", dial 2 has " + juce::String (pl.dialParameter (1)) + ", dial 1 " + juce::String (pl.dialParameter (0)) + ", learning " + juce::String (pl.learningDial()) + ", undo steps " + juce::String (undos() - u0) + ", its label " + pl.dial (1).getLabel() + ")");
+            bool turned = false, moved = false, base = false, kept = false;
+            if (learned)
+            {
+                pl.dial (1).setValue (0.25f, true); turned = std::abs (syn->getParameters()[tone]->getValue() - 0.25f) < 0.01f;
+                dk.selectSource (0);
+                const auto to = prv::ui::modTargetAt (ed, w.at (pl.dial (1), 0.5f, 0.35f));
+                moved = to.target == tg && to.param == tone && dk.dropSource (0, to); settle(); pl.refresh(); tick();
+                const juce::String dropSaid = "target " + juce::String (to.target) + "/" + juce::String (to.param) + ", dock bank " + juce::String (dk.bank()) + ", " + ed.statusText;
+                pl.dial (1).setValue (0.6f, true); settle(); tick(); pump (120);   // (the dials look again 30 times a second)
+                base = std::abs (prv::ui::hostedBase (song, tg, tone) - 0.6f) < 1e-4f && std::abs (pl.dial (1).value - 0.6f) < 1e-3f && pl.dial (1).modTag.startsWith ("LFO 1");
+                if (! moved || ! base) line ("     (" + dropSaid + "; base " + juce::String (prv::ui::hostedBase (song, tg, tone), 4) + ", dial " + juce::String (pl.dial (1).value, 4) + ", tag " + pl.dial (1).modTag + ", routes " + juce::String ((int) prv::ui::allRoutesOn (song, tg, tone).size()) + ", dial at " + pl.dial (1).getBounds().toString() + ")");
+                snapTo (ed, out, "pw6_hosted_dials_" + juce::String (W) + ".png");
+                pl.setListShown (true); tick(); snapTo (ed, out, "pw6_hosted_all_parameters_" + juce::String (W) + ".png"); const bool wide = pl.listShown(); pl.setListShown (false);
+                pl.assignDial (1, -1); tick(); kept = wide && pl.dialParameter (1) == -1 && ! prv::ui::allRoutesOn (song, tg, tone).empty();
+            }
+            check (hidden && learned && turned && moved && base && kept, "PW.6 hosted dials" + at + ": the parameter list hidden, the instrument's bank docked " + juce::String (hidden ? "yes" : "NO") + "; PARAM 2 LEARNs TONE (one undo step) " + (learned ? "yes" : "NO") + ", turns it " + (turned ? "yes" : "NO")
+                   + ", LFO 1 dropped on it " + (moved ? "yes" : "NO") + ", its own value kept and turned while modulated " + (base ? "yes" : "NO") + "; cleared, its modulation stays " + (kept ? "yes" : "NO"));
+            if (syn != nullptr) if (auto* pw = pluginWindowFor (syn)) { pw->closeButtonPressed(); pump (5); }
+        }
+        prv::ui::menuHook() = savedHook;
     }
 
     // (PW.6) the unified modulation interface as built, for the review against the approved design: every page that has the dock, the mixer
@@ -11643,6 +11920,7 @@ int main (int argc, char** argv)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
         if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
+        if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)

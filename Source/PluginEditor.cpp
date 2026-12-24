@@ -140,6 +140,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         setMixerModulation (on);
     };
     prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
+    prv::ui::dockPickHook() = [this] (int bank, int source) { if (bankDock.isVisible() && bankDock.bank() == bank) bankDock.selectSource (source); };
     prv::ui::dockFollowHook() = [this] (int bank) { if (mixerModOpen && proc.editorState.view == View::Mixer && mixer.stripsShown()) followChannel (bank); };
     prv::ui::openMatrixHook() = [this] { openMatrix(); };
     prv::ui::openBankHook() = [this] (int bank)
@@ -185,6 +186,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (nav);
     dockHookOwner = this;
     synthPage.onOpenBuiltin = [this] { setView (View::Engine); };
+    proc.pluginHost.onPutAway = [this] (const juce::String& n) { setStatus (n.toUpperCase() + " PUT AWAY, STILL RUNNING - CLICK ITS SLOT OR OPEN PLUG-IN WINDOW TO BRING IT BACK"); refreshAll(); };
     proc.pluginHost.onShowDocked = [this] { setView (View::Synth); synthPage.openWindow(); };
     cvPage.onChanged = [this] { refreshAll(); };
     cvPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -616,6 +618,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onOpenGroups = [this] { openGroups(); };   // (mixer stage 5)
     mixer.onTrackNamesChanged = [this] { pattern.repaint(); repaint(); };   // (Production Workflow item 11: one name, both places)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
+    mixer.onPageShown = [this] { if (polarR2 && modulationDockBank() != (bankDock.isVisible() ? bankDock.bank() : -1)) resized(); };   // (PW.6: the page's bank docked at once, not at the next tick)
     mixer.onModulation = [this] (bool open) { setMixerModulation (open); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
@@ -793,10 +796,10 @@ bool PaulaEditor::keyStateChanged (bool down)
 
 PaulaEditor::~PaulaEditor()
 {
-    proc.pluginHost.onShowDocked = nullptr;
+    proc.pluginHost.onShowDocked = nullptr; proc.pluginHost.onPutAway = nullptr;
     proc.pluginHost.appWindow = nullptr;
     prv::ui::menuHook() = nullptr;
-    if (dockHookOwner == this) { prv::ui::dockFollowHook() = nullptr; prv::ui::openMatrixHook() = nullptr; prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; prv::ui::openBankHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
+    if (dockHookOwner == this) { prv::ui::dockFollowHook() = nullptr; prv::ui::dockPickHook() = nullptr; prv::ui::openMatrixHook() = nullptr; prv::ui::dockShownHook() = nullptr; prv::ui::dockShowHook() = nullptr; prv::ui::dockSourceHook() = nullptr; prv::ui::openBankHook() = nullptr; dockHookOwner = nullptr; }   // (MOD-V4 B)
     if (prv::ui::DragReadout::instance == &dragReadout) prv::ui::DragReadout::instance = nullptr;
     sequence.removeMouseListener (&titleClicks);
     blockPanel.removeMouseListener (&titleClicks);
