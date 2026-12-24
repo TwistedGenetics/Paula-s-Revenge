@@ -587,6 +587,7 @@ struct PluginHost::Window : public juce::DocumentWindow
         const auto over = app != nullptr && app->isOnDesktop() ? app->getScreenBounds() : juce::Rectangle<int>();
         if (! over.isEmpty()) setBounds (getBounds().withCentre (over.getCentre()));
         else centreWithSize (getWidth(), getHeight());
+        if (auto it = host.windowPos.find (&fx); it != host.windowPos.end()) setTopLeftPosition (it->second);   // (M-9: where it was; kept on the screen below)
         // (Beta 3.1, PF-018) a plug-in window larger than the screen. One the plug-in lets be resized is brought inside the
         // screen, as near its own shape as the plug-in's limits allow. One of a fixed size is left that size - scaling a
         // hosted view from outside blurs it or moves its click targets off what is drawn - and is placed with its title bar
@@ -721,6 +722,7 @@ void PluginHost::destroyWindow (std::map<juce::AudioPluginInstance*, std::unique
     auto* fx = it->first;
     auto w = std::move (it->second);
     windows.erase (it);
+    windowPos[fx] = w->getPosition();   // (M-9: it opens there again)
     // (Checkpoint 13 review: focus) the window had the keyboard: it goes back to the app's window, not to whatever the
     // system picks next
     const bool hadKeys = w->getPeer() != nullptr && w->getPeer()->isFocused();

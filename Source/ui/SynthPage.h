@@ -10,6 +10,7 @@
 #include "UtilityStrip.h"
 #include "PluginSearch.h"
 #include "PluginEditorArea.h"
+#include "PluginParamList.h"   // (MOD-V4 C)
 
 struct Ui2Test;
 
@@ -25,6 +26,8 @@ public:
     PixButton backBtn { "BACK" };
     std::function<void()> onClose, onChanged, onChords;   // onChords: CHORDS... (the chord table page)
     std::function<void (const juce::String&)> onStatus;
+    std::function<void (int target, int param)> onAutomate;   // (MOD-V4 C: a plug-in parameter's AUTOMATE)
+    PluginParamList& pluginParamList() { return paramList; }   // (tests)
     std::function<void (int slot)> onOpenFx;   // an instrument FX slot clicked: edit it (the mixer's effect page)
     std::function<void (int slot)> onReplaceFx, onPresetsFx;   // (items 5 + 36) its right-click's REPLACE... / PRESETS...
     std::function<void()> onOpenEqFx;          // EQ: the instrument's EQ AND EFFECTS page
@@ -81,6 +84,7 @@ private:
     PaulaProcessor& proc;
     std::unique_ptr<juce::Component> dockView;
     PluginEditorArea editorArea { proc.pluginHost };   // (TB4 owner feedback, PG-025) after proc: it uses its host
+    PluginParamList paramList { proc };   // (MOD-V4 C, M-9) the plug-in's parameters where its editor was (the editor floats)
     PixButton detachBtn { "DETACH" }, knobsBtn { "KNOBS AND AUTO", true };
     PixButton expandBtn { "EXPAND", true };   // (Checkpoint 13 review; lit while on)
     bool embedEditor = false, knobsShown = false, expanded = false;

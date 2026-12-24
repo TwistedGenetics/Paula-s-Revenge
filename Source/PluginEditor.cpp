@@ -613,6 +613,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     synthPage.onBack = [this] { setView (instrPageReturn); };   // (PF-018: where the plug-in's page was opened from)
     synthPage.onChanged = [this] { refreshAll(); };
     synthPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    synthPage.onAutomate = [this] (int target, int param) { automateControl (target, param); };   // (MOD-V4 C)
     addChildComponent (synthPage);
     params.onChanged = [this] { instruments.refresh(); };
     addChildComponent (params);

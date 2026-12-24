@@ -120,7 +120,8 @@ public:
     juce::AudioPluginInstance* hostedInstanceFor (int target) const;
     // the banks' routes on hosted parameters, found again by their IDs: each route's index brought up to date, or marked missing (kept, moving
     // nothing). Message thread; returns what is missing ("TRACK 3 PRV FX A: CUTOFF - NO PARAMETER cutoff-hz"), kept in hostedMissing too
-    std::vector<juce::String> resolveHostedRoutes();
+    std::vector<juce::String> resolveHostedRoutes();   // (and the lanes drawn on hosted parameters)
+    std::string hostedParamId (int target, int param) const;   // a hosted parameter's ID ("" when the target isn't a loaded hosted plug-in)
     std::vector<juce::String> hostedMissing;
     // force a plug-in slot to load again (DEFAULTS, or after a background load)
     void reloadMixerSlot (int slot);

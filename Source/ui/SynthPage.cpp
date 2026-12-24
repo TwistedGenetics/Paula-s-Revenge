@@ -108,13 +108,16 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     // (TB4 owner feedback, PG-025) POLAR: the plug-in's own editor in this page - the shared editor area, as on the FX page
     detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (as the FX page's: an outlined action)
     detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
-    detachBtn.onClick = [this] { setDetached (! editorArea.isDetached (proc.editorState.instrument)); };
+    detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! editorArea.isDetached (proc.editorState.instrument)); };   // (M-9: OPEN)
     knobsBtn.setClickingTogglesState (false);
     knobsBtn.setTooltip ("ITS KNOBS L Q H W AND THE TRACK'S AUTO A / B - SHOWN HERE IN PLACE OF ITS EDITOR");
     knobsBtn.onClick = [this] { setKnobsOpen (! knobsShown); };
     addChildComponent (detachBtn);
     addChildComponent (knobsBtn);
     addChildComponent (editorArea);
+    addChildComponent (paramList);
+    paramList.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
+    paramList.onAutomate = [this] (int target, int param) { if (onAutomate) onAutomate (target, param); };
     expandBtn.setClickingTogglesState (false);
     expandBtn.setTooltip ("MORE ROOM FOR THE PLUG-IN'S EDITOR: THE ROWS UNDER IT FOLD AWAY (ON MOVES BESIDE THIS KEY) - AGAIN: THE PAGE AS IT WAS");
     expandBtn.onClick = [this] { setEditorExpanded (! expanded); };
@@ -134,7 +137,8 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     };
     editorArea.onStateChanged = [this]
     {
-        detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
+        detachBtn.setButtonText (PluginEditorArea::floatingOnly ? (editorArea.hasWindow (proc.editorState.instrument) ? "PLUG-IN WINDOW: IN FRONT" : "OPEN PLUG-IN WINDOW")
+                                                                : editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
         resized(); repaint();
     };
     // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
@@ -277,7 +281,8 @@ void SynthPage::choose (int row)
         self.refresh();
         if (self.onChanged) self.onChanged();
         if (self.onStatus)
-            self.onStatus (self.proc.pluginLoadedInstrument (i) ? (said.isNotEmpty() ? said : juce::String (self.inst().pluginName) + (self.editorPage() ? " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)"
+            self.onStatus (self.proc.pluginLoadedInstrument (i) ? (said.isNotEmpty() ? said : juce::String (self.inst().pluginName) + (self.editorPage() ? (PluginEditorArea::floatingOnly ? " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS IN ITS OWN WINDOW, ITS PARAMETERS HERE"
+                                                                                                                                                                         : " LOADED - PLAY IT WITH THE KEYS; ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)")
                                                                                                                                                      : " LOADED - PLAY IT WITH THE KEYS, OR OPEN ITS WINDOW"))
                                                                 : juce::String (self.inst().pluginName) + ": " + self.proc.pluginHost.lastError (self.inst().pluginKey));
     };
@@ -406,9 +411,10 @@ void SynthPage::refresh()
     }
     const bool loadedHere = ep && proc.pluginLoadedInstrument (proc.editorState.instrument);
     detachBtn.setVisible (loadedHere);
-    detachBtn.setButtonText (editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
+    detachBtn.setButtonText (PluginEditorArea::floatingOnly ? (editorArea.hasWindow (proc.editorState.instrument) ? "PLUG-IN WINDOW: IN FRONT" : "OPEN PLUG-IN WINDOW")
+                                                            : editorArea.isDetached (proc.editorState.instrument) ? "ATTACH" : "DETACH");
     knobsBtn.setVisible (ep);
-    expandBtn.setVisible (ep);
+    expandBtn.setVisible (ep && ! PluginEditorArea::floatingOnly);   // (M-9: no EXPAND)
     expandBtn.setToggleState (expanded, juce::dontSendNotification);
     if (expandedNow())
         for (auto* c : std::initializer_list<juce::Component*> { &outBox, &bendBox, &shapeBtn, &utility, &fxRow, &sampleBtn, &chordsBtn })
@@ -416,6 +422,8 @@ void SynthPage::refresh()
     knobsBtn.setToggleState (knobsShown, juce::dontSendNotification);
     knobsBtn.setButtonText (knobsShown ? "KNOBS AND AUTO: HIDE" : "KNOBS AND AUTO");
     editorArea.setVisible (ep && ! knobsShown);
+    paramList.setVisible (ep && ! knobsShown && PluginEditorArea::floatingOnly && loadedHere);   // (MOD-V4 C)
+    if (paramList.isVisible()) paramList.setTarget (kAutoInstrumentBase + proc.editorState.instrument);
     closeBtn.setVisible (true);
     if (plug)
     {
@@ -724,7 +732,7 @@ void SynthPage::resized()
         if (ep)
         {
             // (POLAR, PG-025) CHANGE PLUG-IN, KNOBS AND AUTO; DETACH / ATTACH on the right, as on the FX page
-            detachBtn.setBounds (row.removeFromRight (charsW (8))); row.removeFromRight (gap);
+            detachBtn.setBounds (row.removeFromRight (charsW (PluginEditorArea::floatingOnly ? 16 : 8))); row.removeFromRight (gap);   // (M-9: its key whole)
             changeBtn.setBounds (row.removeFromLeft (charsW (17))); row.removeFromLeft (gap);
             knobsBtn.setBounds (row.removeFromLeft (std::min (row.getWidth(), charsW (20))));
             windowBtn.setBounds ({});
@@ -744,7 +752,8 @@ void SynthPage::resized()
         else
         {
             editorArea.setBounds (r);
-            editorNote = r.toFloat().withHeight ((float) rowH * 2);
+            paramList.setBounds (r);
+            editorNote = PluginEditorArea::floatingOnly ? juce::Rectangle<float>() : r.toFloat().withHeight ((float) rowH * 2);
             for (auto& a : knobArea) a = {};
             trackArea = {};
         }
@@ -781,9 +790,11 @@ void SynthPage::resized()
     r.removeFromTop (gap * 3);
     if (ep && ! knobsShown)
     {
-        // (POLAR, PG-025) the plug-in's own editor here, in the room the KNOBS AND AUTO rows had
+        // (POLAR, PG-025) the plug-in's own editor here, in the room the KNOBS AND AUTO rows had - (MOD-V4 C, M-9) its parameters, the editor floating
         editorArea.setBounds (r);
-        editorNote = r.toFloat().withHeight ((float) rowH * 2);
+        paramList.setBounds (r);
+        paramList.toFront (false);
+        editorNote = PluginEditorArea::floatingOnly ? juce::Rectangle<float>() : r.toFloat().withHeight ((float) rowH * 2);
         for (auto& a : knobArea) a = {};
         trackArea = {};
         return;
@@ -798,6 +809,7 @@ void SynthPage::layoutKnobRows (juce::Rectangle<int> r)
     const int gap = (int) std::max (2.0f, px * 1.5f);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     editorArea.setBounds ({});
+    paramList.setBounds ({});
     editorNote = {};
     for (int k = 0; k < kInstrumentKnobs; ++k)
     {

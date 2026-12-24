@@ -1667,7 +1667,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         fxTabBtn[k].onRightClick = [this, k] { if (chInstrument >= 0) slotMenu (instrumentSlot (chInstrument, k)); };   // (items 5 + 36)
         addChildComponent (fxTabBtn[k]);
     }
-    detachBtn.onClick = [this] { setDetached (! slotDetached (fxSlot)); };
+    detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! slotDetached (fxSlot)); };   // (M-9: OPEN - its window, where it was)
     detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (Feature Update 5: an outlined action, never "selected")
     detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
     sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
@@ -1691,9 +1691,12 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     {
         return slotOwner (slot) + " INSERT " + juce::String (insertOfSlot (slot) + 1) + ": " + juce::String (proc.song.mixer.slot (slot).pluginName);
     };
+    paramList.onAutomate = [this] (int target, int param) { if (onAutomate) onAutomate (target, param); };
+    paramList.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
+    addChildComponent (paramList);
     editorArea.onStateChanged = [this]
     {
-        detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
+        detachBtn.setButtonText (detachText());
         resized(); repaint();
     };
     // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
@@ -2393,6 +2396,8 @@ void MixerPage::updateEditorArea()
 {
     const bool show = fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin;
     editorArea.setVisible (show);
+    paramList.setVisible (show && PluginEditorArea::floatingOnly);   // (MOD-V4 C: its parameters in the page)
+    if (paramList.isVisible()) paramList.setTarget (fxSlot);
     refreshFxChrome();
     editorArea.refresh();
 }
@@ -2435,8 +2440,8 @@ void MixerPage::refreshFxChrome()
             fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
         }
     detachBtn.setVisible (fxPage && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
-    detachBtn.setButtonText (slotDetached (fxSlot) ? "ATTACH" : "DETACH");
-    expandBtn.setVisible (detachBtn.isVisible());
+    detachBtn.setButtonText (detachText());
+    expandBtn.setVisible (detachBtn.isVisible() && ! PluginEditorArea::floatingOnly);   // (M-9: no EXPAND - the editor is never in the page)
     hideForExpanded();
 }
 
@@ -2453,7 +2458,7 @@ void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
     if (detachBtn.isVisible())
     {
         auto row = r.removeFromTop (rowH);
-        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * 9 + px * 4))); row.removeFromRight (gap);
+        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * (PluginEditorArea::floatingOnly ? 16 : 9) + px * 4))); row.removeFromRight (gap);   // (M-9: OPEN PLUG-IN WINDOW / ...: IN FRONT whole)
         expandBtn.setBounds (row.removeFromRight ((int) (px * 6 * 8 + px * 4)));   // (Checkpoint 13 review: in the row's free room)
         if (expandedNow()) bypassBtn.setBounds (row.removeFromLeft ((int) (px * 6 * 8 + px * 4)));   // (expanded: BYPASS up here)
         r.removeFromTop (gap * 2);
@@ -2926,7 +2931,9 @@ void MixerPage::choosePlugin (int row)
     refreshEffect();
     if (onStatus)
     {
-        if (proc.pluginLoaded (fxSlot)) onStatus (juce::String (name) + (fxView() ? " LOADED - ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)" : " LOADED - OPEN PLUG-IN WINDOW TO EDIT IT"));
+        if (proc.pluginLoaded (fxSlot)) onStatus (juce::String (name) + (! fxView() ? " LOADED - OPEN PLUG-IN WINDOW TO EDIT IT"
+                                                              : PluginEditorArea::floatingOnly ? " LOADED - ITS EDITOR IS IN ITS OWN WINDOW; ITS PARAMETERS ARE HERE (RIGHT-CLICK: MAP MODULATION / AUTOMATE)"
+                                                                                               : " LOADED - ITS EDITOR IS ON THIS PAGE (DETACH: ITS OWN WINDOW)"));
         else onStatus (juce::String (name) + ": " + proc.pluginHost.lastError (key));
     }
 }
@@ -3211,6 +3218,12 @@ void MixerPage::tick()
             else param[i]->setMod (-1, -1, -1);
         }
     }
+}
+
+juce::String MixerPage::detachText() const
+{
+    if (PluginEditorArea::floatingOnly) return editorArea.hasWindow (fxSlot) ? "PLUG-IN WINDOW: IN FRONT" : "OPEN PLUG-IN WINDOW";   // (M-9)
+    return slotDetached (fxSlot) ? "ATTACH" : "DETACH";
 }
 
 bool MixerPage::keyPressed (const juce::KeyPress& k)
@@ -3676,7 +3689,8 @@ void MixerPage::paintModern (juce::Graphics& g)
     M::paint::well (g, fxInfoArea, T, true);
     {
         const juce::String info = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT")
-                                : s.type == FxType::Plugin && fxView() ? juce::String ("VST3 / AU PLUG-IN - ITS OWN EDITOR BELOW, OR IN ITS WINDOW (DETACH)")   // (TB4 owner feedback)
+                                : s.type == FxType::Plugin && fxView() ? juce::String (PluginEditorArea::floatingOnly ? "VST3 / AU PLUG-IN - ITS EDITOR IN ITS OWN WINDOW, ITS PARAMETERS BELOW"   // (M-9)
+                                                                                                                      : "VST3 / AU PLUG-IN - ITS OWN EDITOR BELOW, OR IN ITS WINDOW (DETACH)")   // (TB4 owner feedback)
                                 : effectInfo (s.type);
         M::paint::text (g, fits (T.caps (info), fxInfoArea.getWidth() - px * 4, body), fxInfoArea, body, T.text, juce::Justification::centred, T.letterSpacing);
     }
@@ -4444,6 +4458,15 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
         // (Test Build 4, PG-022) the plug-in's own editor here (ATTACH), or a note that it is in its window (DETACH)
         editPluginBtn.setBounds ({});
         editorArea.setBounds (r);
+        if (PluginEditorArea::floatingOnly)
+        {
+            // (MOD-V4 C, M-9) the editor floats: its parameters here - search, LEARN, right-click MAP MODULATION / AUTOMATE
+            paramList.setBounds (r);
+            paramList.setTarget (fxSlot);
+            paramList.toFront (false);
+            pluginInfoArea = {};
+            return;
+        }
         const bool note = slotDetached (fxSlot) || editorArea.tooBig() || proc.pluginAt (fxSlot) == nullptr;
         pluginInfoArea = note ? r.removeFromTop ((int) (px * 11) * 4).toFloat() : juce::Rectangle<float>();
         return;

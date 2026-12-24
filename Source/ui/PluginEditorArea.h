@@ -28,6 +28,11 @@ namespace prv::ui
 class PluginEditorArea : public juce::Component, public PluginHost::Presenter, private juce::ComponentListener
 {
 public:
+    // (Modulation V4, MOD-V4 C, M-9; owner 23 Dec 2026 - CLAUDE.md's revised rule) a hosted plug-in's editor opens in its own floating window,
+    // never in the page: a place shown with a loaded plug-in opens its window (once - closed by hand, it stays closed until OPEN), ATTACH /
+    // EXPAND are gone, the window comes back where it was. Its plug-in is never made again, reset or changed by any of this. Off only for
+    // the historical presentation tests (PW.4 and earlier builds: embed / DETACH / ATTACH / EXPAND), kept for traceability
+    inline static bool floatingOnly = true;
     explicit PluginEditorArea (PluginHost&);
     ~PluginEditorArea() override;
 
@@ -47,6 +52,7 @@ public:
     juce::AudioPluginInstance* embeddedInstance() const { return edFx; }
     juce::Point<int> naturalSize() const { return natural; }
     bool hasWindow (int place) const;        // its window is open
+    bool closedByHandAt (int place) const { return closedByHand.count (place) > 0; }   // (floating only; tests)
     void stop();                             // (the page going: the editor and the windows this area opened go; no more calls to the page)
     uint32_t editorsMade = 0;                // (tests: how many editors this area has made)
     uint32_t staleCallbacks = 0;             // (tests: posted moves dropped because things had changed meanwhile)
@@ -68,6 +74,7 @@ private:
     juce::AudioPluginInstance* edFx = nullptr;
     int edPlace = -1;
     std::set<int> detached;                                   // places whose editor is in its window
+    std::set<int> closedByHand;                               // (floating only) ... whose window the owner closed: not opened again unasked
     std::set<int> reopen;                                     // ... whose window went with its plug-in (open again for the new one)
     int tooBigPlace = -1;                                     // the place whose editor didn't fit (in its window instead)
     juce::AudioPluginInstance* tooBigFx = nullptr;            // ... and its plug-in

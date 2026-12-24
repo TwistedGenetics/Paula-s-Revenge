@@ -234,6 +234,8 @@ public:
     bool showWindows = true;   // (tests without a screen turn this off)
 
     std::map<juce::AudioPluginInstance*, std::unique_ptr<juce::AudioProcessorEditor>> docked;
+    // (Modulation V4, MOD-V4 C, M-9) where each plug-in's window was last (its window opens there again; per plug-in while the app runs)
+    std::map<const juce::AudioPluginInstance*, juce::Point<int>> windowPos;
     // keys typed while a plug-in's window is in front go on to the app (so the computer keyboard
     // keeps playing notes while you tweak a sound); text boxes inside the plug-in still get theirs
     std::function<bool (const juce::KeyPress&)> onWindowKey;

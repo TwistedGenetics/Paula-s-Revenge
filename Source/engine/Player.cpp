@@ -436,7 +436,7 @@ bool Player::applyEnvelopes()
         uiEnvPos.store ((float) pos, std::memory_order_relaxed);
         for (const auto& l : b.lanes)
         {
-            if (! l.valid() || l.bypass || l.points.empty() || count >= kMaxEnvTargets) continue;   // (Test Build 4, PF-025: a bypassed lane is kept, not played)
+            if (! l.valid() || l.bypass || l.missing || l.points.empty() || count >= kMaxEnvTargets) continue;   // (Test Build 4, PF-025: a bypassed lane is kept, not played; MOD-V4 C: nor one whose parameter ID is missing)
             if (l.target < kTotalSlots && ! fxid::live (song->mixer, l.target, l.fxId)) continue;   // (mixer stage 1: its effect gone - not redirected)
             const float v = l.valueAt (pos);
             if (l.target < kTotalSlots)

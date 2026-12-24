@@ -11,6 +11,7 @@
 #include "PluginSearch.h"
 #include "Spectrum.h"
 #include "PluginEditorArea.h"
+#include "PluginParamList.h"   // (MOD-V4 C)
 #include "ChoiceBox.h"   // (MenuItem: the FX-slot menu)
 
 namespace prv::ui
@@ -185,6 +186,7 @@ public:
     bool expandedNow() const;              // expanded, and a plug-in slot of the FX page is shown (not while picking one)
     bool editorEmbedded() const { return editorArea.editor() != nullptr; }
     bool slotDetached (int slot) const { return editorArea.isDetached (slot); }
+    juce::String detachText() const;       // (M-9) OPEN PLUG-IN WINDOW / ... IN FRONT (historical: DETACH / ATTACH)
     PluginEditorArea& pluginEditorArea() { return editorArea; }   // (tests)
     bool showsInstrument() const;    // (v0.79: that page is up - Tab goes on to PARAMS)
     // (PG-021, POLAR) an instrument's own pages - its EQ and effects, or one of its inserts' effect page - sit in the page
@@ -357,6 +359,10 @@ private:
     // (TB4 owner feedback, NEW-037 / NEW-038) the plug-in's own editor: the shared editor area (ui/PluginEditorArea), also
     // the instrument plug-in page's - the place is the FX slot; its DETACH is remembered per slot while the page is left
     PluginEditorArea editorArea { proc.pluginHost };
+    PluginParamList paramList { proc };   // (MOD-V4 C) the plug-in's parameters where its editor was (it floats)
+  public:
+    PluginParamList& pluginParamList() { return paramList; }   // (tests)
+  private:
     juce::Rectangle<float> sigPathArea;
     void updateEditorArea();   // shown or not (a plug-in slot of the FX page, not while picking one), its DETACH key; looks again
     void refreshFxChrome();    // the slots' names and DETACH / ATTACH

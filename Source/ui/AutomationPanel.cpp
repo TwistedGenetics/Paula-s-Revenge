@@ -351,9 +351,10 @@ AutoLane& AutomationPanel::laneForEdit (const juce::String& what, bool merge)
     auto& b = proc.song.blocks[(size_t) block()];
     const auto& tg = list[(size_t) selRow];
     if (auto* l = curLane (b, tg.target, tg.param)) return *l;
+    const std::string pid = proc.hostedParamId (tg.target, tg.param);   // (MOD-V4 C: a hosted parameter's lane knows its ID)
     proc.withLock ([&]
     {
-        AutoLane l; l.target = tg.target; l.param = tg.param; l.shape = newShape; l.name = tg.name.toStdString();
+        AutoLane l; l.target = tg.target; l.param = tg.param; l.shape = newShape; l.name = tg.name.toStdString(); l.paramId = pid;
         l.fxId = fxid::bindNow (proc.song, tg.target);   // (CP8 review B: bound to the effect chosen now - never passed on by a REPLACE)
         b.lanes.push_back (l);
     });
@@ -480,12 +481,13 @@ bool AutomationPanel::recordPoint (int target, int param, float value, const juc
     // (thinned: a point when the value moved, or a quarter of a line on)
     if (last != nullptr && last->pos <= pos && std::abs (last->value - value) < 0.004f && pos - last->pos < 0.25f) return true;
     auto& blk = proc.song.blocks[(size_t) b];
+    const std::string pid = curLane (blk, target, param) == nullptr ? proc.hostedParamId (target, param) : std::string();   // (MOD-V4 C)
     proc.withLock ([&]
     {
         auto* l = curLane (blk, target, param);
         if (l == nullptr)
         {
-            AutoLane nl; nl.target = target; nl.param = param; nl.shape = AutoShape::Lines; nl.name = name.toStdString();
+            AutoLane nl; nl.target = target; nl.param = param; nl.shape = AutoShape::Lines; nl.name = name.toStdString(); nl.paramId = pid;
             nl.fxId = fxid::bindNow (proc.song, target);   // (CP8 review B)
             blk.lanes.push_back (std::move (nl));
             l = &blk.lanes.back();

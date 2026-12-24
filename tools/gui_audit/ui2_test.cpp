@@ -3461,6 +3461,9 @@ struct Ui2Test
     }
     static void editorReproduction()
     {
+        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
+        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
         line ("TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen");
         using namespace prv_test;
         Rig r (22, 1440, 940);
@@ -3538,6 +3541,9 @@ struct Ui2Test
     }
     static void editorPresentation (const juce::File& out)
     {
+        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
+        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
         line ("TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -3617,7 +3623,7 @@ struct Ui2Test
             // ---- 6, 13, 17: DETACH / ATTACH ten times - the same processor, its settings, its sound, one editor at a time
             mx.fxTabBtn[0].onClick(); pump (2);
             if (auto* tp = asTest (fxA)) { tp->marker = 4242; *tp->gain = 0.8f; }
-            const int made0 = TestPluginCounters::instancesMade.load();
+            const int made0 = prv_test::TestPluginCounters::instancesMade.load();
             const int blocks0 = asTest (fxA) != nullptr ? asTest (fxA)->blocks.load() : 0;
             bool cycles = true, oneEditor = true;
             for (int n = 0; n < 10; ++n)
@@ -3632,7 +3638,7 @@ struct Ui2Test
             }
             check (cycles, "FX: DETACH / ATTACH ten times - its own window on the screen, then back in the page; the key says which (s6.6)");
             check (oneEditor, "FX: only ever one editor of the plug-in (never one in the page and one in a window)");
-            check (fxAt (sA) == fxA && TestPluginCounters::instancesMade.load() == made0 && asTest (fxA) != nullptr && asTest (fxA)->marker == 4242
+            check (fxAt (sA) == fxA && prv_test::TestPluginCounters::instancesMade.load() == made0 && asTest (fxA) != nullptr && asTest (fxA)->marker == 4242
                    && std::abs (asTest (fxA)->gain->get() - 0.8f) < 1e-6f,
                    "FX: the same processor throughout - never made again; its settings kept (s6.13)");
             check (asTest (fxA) != nullptr && asTest (fxA)->blocks.load() - blocks0 >= 40,
@@ -3880,6 +3886,8 @@ struct Ui2Test
     // another song, shutdown
     static void instrumentBackgroundLoad()
     {
+        // (MOD-V4 C, M-9) the historical presentation (its editor in the page) - PW.4 and earlier builds, kept for traceability
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
         line ("TB8. INSTRUMENTS THAT LOAD IN THE BACKGROUND, AS AN AUV3 (NEW-039): the effects' path reused; replace, cancel, stale, fail, song, shutdown");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -3918,13 +3926,13 @@ struct Ui2Test
             if (auto* tp = asTest (a)) { tp->marker = 99; *tp->gain = 0.3f; }
             r.proc->withLock ([&] { song.instruments[2].knobs[0] = prv::AutoTarget { prv::kAutoInstrumentBase + 2, 1, "PRV SYNTH ASYNC: TONE" }; });
             r.proc->capturePluginStates();
-            const auto made0 = TestPluginCounters::instancesMade.load();
+            const auto made0 = prv_test::TestPluginCounters::instancesMade.load();
             r.proc->reloadInstrumentPlugin (2);
             const bool reloading = synthAt (2) == nullptr;
             pump (40);
             auto* a2 = synthAt (2);
-            if (std::getenv ("UI2_DEBUG")) std::printf ("DBG reload %d a2 %p made %d/%d marker %d gain %f knob %d\n", (int) reloading, (void*) a2, TestPluginCounters::instancesMade.load(), made0, asTest (a2) ? asTest (a2)->marker : -1, asTest (a2) ? asTest (a2)->gain->get() : -1.0f, song.instruments[2].knobs[0].param);
-            check (reloading && a2 != nullptr && TestPluginCounters::instancesMade.load() == made0 + 1 && asTest (a2) != nullptr && asTest (a2)->marker == 99
+            if (std::getenv ("UI2_DEBUG")) std::printf ("DBG reload %d a2 %p made %d/%d marker %d gain %f knob %d\n", (int) reloading, (void*) a2, prv_test::TestPluginCounters::instancesMade.load(), made0, asTest (a2) ? asTest (a2)->marker : -1, asTest (a2) ? asTest (a2)->gain->get() : -1.0f, song.instruments[2].knobs[0].param);
+            check (reloading && a2 != nullptr && prv_test::TestPluginCounters::instancesMade.load() == made0 + 1 && asTest (a2) != nullptr && asTest (a2)->marker == 99
                    && std::abs (asTest (a2)->gain->get() - 0.3f) < 1e-6f && song.instruments[2].knobs[0].param == 1,
                    "loaded again in the background: its settings from the song, its knob mapping unchanged");
             // replaced while loading: the newer choice wins, the older completion is dropped
@@ -3950,11 +3958,11 @@ struct Ui2Test
                    "cancelled (BACK TO A SAMPLE while it loads): when it finishes it is let go at once - no instrument, no plug-in left alive");
             // a load that fails: said, silent, no retrying
             st.instrument = 5; ed.refreshAll(); ed.setView (V::Synth); pump (2);
-            const int made1 = TestPluginCounters::instancesMade.load();
+            const int made1 = prv_test::TestPluginCounters::instancesMade.load();
             sp.opened (true); pump (2);
             for (int i = 0; i < sp.choiceCount(); ++i) if (sp.rowText (i).containsIgnoreCase ("FAIL")) { sp.choose (i); break; }
             pump (60);
-            check (synthAt (5) == nullptr && host.lastError (key (5)).contains ("FAILED") && TestPluginCounters::instancesMade.load() == made1,
+            check (synthAt (5) == nullptr && host.lastError (key (5)).contains ("FAILED") && prv_test::TestPluginCounters::instancesMade.load() == made1,
                    "a background load that fails: the page says why (" + host.lastError (key (5)) + "); silent; not tried again and again");
             // another song while one loads: its completion is dropped
             st.instrument = 6; ed.refreshAll(); sp.tick(); pump (2);
@@ -3989,6 +3997,9 @@ struct Ui2Test
     }
     static void expandedEditorView (const juce::File& out)
     {
+        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
+        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
         line ("TB9. THE EXPANDED EDITOR VIEW (Checkpoint 13 review): more room for a plug-in's editor; every control reachable; the normal page unchanged");
         using namespace prv_test;
         using V = PaulaProcessor::EditorState::View;
@@ -4113,6 +4124,9 @@ struct Ui2Test
     // level, order, space and occlusion) and capture the windows as on the screen
     static void nativeEditors (const juce::File& out)
     {
+        // (MOD-V4 C, M-9) the historical presentation - embed / DETACH / ATTACH / EXPAND, PW.4 and earlier builds - kept for traceability: the
+        // product is floating only (PluginEditorArea::floatingOnly); these checks run the earlier path on purpose
+        const juce::ScopedValueSetter<bool> historicalPresentation (prv::ui::PluginEditorArea::floatingOnly, false);
         line ("TB7. REAL AU / VST3 PLUG-INS: NATIVE EDITORS EMBEDDED AND DETACHED (TB4 owner feedback, NEW-037 / NEW-038 / PG-025)");
         using V = PaulaProcessor::EditorState::View;
         std::vector<juce::PluginDescription> found;
@@ -5770,7 +5784,7 @@ struct Ui2Test
             keysOk = keysOk && lb != nullptr && std::abs (lb->src[0].p[0] - 0.8f) < 1e-5f && dk.keyNamed ("SHAPE")->getButtonText().startsWith ("SHAPE: ");
             const float sync0 = lb != nullptr ? lb->src[0].p[2] : -1.0f;
             if (auto* sk = dk.keyNamed ("SYNC")) { sk->triggerClick(); settle(); }
-            keysOk = keysOk && song.instruments[0].bank.get()->src[0].p[2] != sync0;
+            keysOk = keysOk && std::abs (song.instruments[0].bank.get()->src[0].p[2] - sync0) > 0.5f;
             dk.selectSource (prv::kBankLfos); pump (2);
             snapTo (ed, out, "modv4_dock_after_1440.png");
             // the ring: with LFO 3 picked in the dock, a press on DRIVE's ring dragged up maps LFO 3 and sets its depth (one undo step for the
@@ -5935,6 +5949,121 @@ struct Ui2Test
         }
         prv::ui::menuHook() = savedHook;
     }
+    // (MOD-V4 C, M-9) floating editors only: a plug-in loaded on the FX page opens its own window, never the page (no ATTACH / EXPAND); closed
+    // by hand it stays closed (leaving and coming back doesn't reopen it); OPEN PLUG-IN WINDOW brings it back where it was; the plug-in itself
+    // is never made again. The instrument plug-in page the same
+    static void modv4Floating (const juce::File& out)
+    {
+        line ("MOD-V4 C: FLOATING PLUG-IN EDITORS ONLY (M-9) (POLAR 1440 x 940)");
+        using V = PaulaProcessor::EditorState::View;
+        Rig r (22, 1440, 940);
+        r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (60);
+        prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV SYNTH A", true, 560, 200, false } });
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& mx = ed.mixer;
+        pr.editorState.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
+        ed.instruments.fxOnlyBtn.onClick(); pump (5);
+        const int made0 = prv_test::TestPluginCounters::instancesMade.load();
+        chooseTestEffect (mx, "PRV FX A"); pump (10);
+        auto* fx = pr.pluginAt (mx.effectSlot()) != nullptr ? &pr.pluginAt (mx.effectSlot())->instance() : nullptr;
+        auto* w = pluginWindowFor (fx);
+        const bool opened = fx != nullptr && w != nullptr && w->isShowing() && ! mx.editorEmbedded() && mx.detachBtn.getButtonText() == "PLUG-IN WINDOW: IN FRONT" && ! mx.expandBtn.isVisible();
+        // its own size, never stretched, cropped or scaled: the window's content is the editor at the size it asked for (480 x 220), untransformed
+        juce::String sizeSaid = "no window";
+        const bool ownSize = [&]
+        {
+            auto* e = w != nullptr ? dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()) : nullptr;
+            if (e == nullptr) return false;
+            sizeSaid = juce::String (e->getWidth()) + " x " + juce::String (e->getHeight()) + (e->isTransformed() ? " (transformed)" : "");
+            return e->getWidth() == 480 && e->getHeight() == 220 && ! e->isTransformed() && w->getContentComponent()->getLocalBounds() == juce::Rectangle<int> (480, 220);
+        }();
+        snapTo (ed, out, "modv4_floating_fx_page_1440.png");
+        juce::Point<int> placed;
+        if (w != nullptr) { w->setTopLeftPosition (w->getX() + 37, w->getY() + 23); placed = w->getPosition(); w->closeButtonPressed(); pump (10); }
+        const bool closed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded() && mx.detachBtn.getButtonText() == "OPEN PLUG-IN WINDOW";
+        ed.setView (V::Pattern); pump (3); ed.instruments.fxOnlyBtn.onClick(); pump (10);
+        const bool stayed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded();
+        mx.detachBtn.triggerClick(); pump (10);
+        auto* w2 = pluginWindowFor (fx);
+        const bool back = w2 != nullptr && w2->isShowing() && w2->getPosition() == placed && ! mx.editorEmbedded();
+        const bool sameFx = prv_test::TestPluginCounters::instancesMade.load() == made0 + 1 && pr.pluginAt (mx.effectSlot()) != nullptr && &pr.pluginAt (mx.effectSlot())->instance() == fx;
+        check (opened && ownSize, "M-9: a plug-in loaded on the FX page opens its own window, not the page; OPEN PLUG-IN WINDOW's key says it's in front; no EXPAND " + juce::String (opened ? "yes" : "NO")
+               + "; at its own size, unscaled (" + sizeSaid + ") " + (ownSize ? "yes" : "NO"));
+        // its parameters in the page: listed, searched, LEARNed from a control moved in its window, mapped by ID from the right-click
+        {
+            auto& pl = mx.pluginParamList();
+            pl.refresh(); pump (3);
+            const bool listed = pl.isVisible() && pl.shownNames().contains ("GAIN") && pl.shownNames().contains ("TONE");
+            pl.setSearch ("TO"); pump (2);
+            const bool searched = pl.shownNames().size() == 1 && pl.shownNames()[0] == "TONE";
+            pl.setSearch (""); pl.setLearn (true); pl.tickLearn();
+            if (fx != nullptr) fx->getParameters()[1]->setValueNotifyingHost (0.9f);   // (as a control turned in its window)
+            pl.tickLearn();
+            const juce::String learnSaid = ed.statusText;
+            pump (2);
+            const bool learned = pl.selectedParameter() == 1 && learnSaid.contains ("LEARNED: TONE");
+            pl.setLearn (false);
+            const juce::StringArray savedAsked = {};
+            juce::StringArray asked2; std::function<void (int)> answer2;
+            const auto savedHook = prv::ui::menuHook();
+            prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& names, std::function<void (int)> f) { asked2 = names; answer2 = f; };
+            auto items = pl.rowMenuItems (1);
+            bool mapped = false;
+            for (auto& it : items) if (it.name.startsWith ("MAP MODULATION... (INSTRUMENT 01")) { it.action(); settle(); break; }
+            for (int i = 0; i < asked2.size(); ++i) if (asked2[i].startsWith ("LFO 1")) { answer2 (i); settle(); break; }
+            prv::ui::menuHook() = savedHook;
+            if (auto* b = pr.song.instruments[0].bank.get()) for (const auto& rt : b->src[0].route) if (rt.valid() && rt.target == mx.effectSlot() && rt.param == 1 && rt.paramId == "tone") mapped = true;
+            const bool automate = [&] { for (const auto& it : items) if (it.name.startsWith ("AUTOMATE")) return true; return false; }();
+            snapTo (ed, out, "modv4_plugin_params_1440.png");
+            check (listed && searched && learned && mapped && automate, "MOD-V4 C: the plug-in's parameters in the page " + juce::String (listed ? "yes" : "NO") + ", searched (TO: TONE alone) "
+                   + (searched ? "yes" : "NO") + ", LEARNed from a control moved in its window " + (learned ? "yes" : "NO (picked " + juce::String (pl.selectedParameter()) + ", said: " + learnSaid + ")") + ", right-click MAP MODULATION (LFO 1, by its ID \"tone\") "
+                   + (mapped ? "yes" : "NO") + " and AUTOMATE offered " + (automate ? "yes" : "NO"));
+        }
+        check (closed && stayed && back && sameFx, "M-9: closed by hand it stays closed (nothing in the page; leaving and coming back doesn't reopen it) " + juce::String (closed && stayed ? "yes" : "NO")
+               + "; OPEN brings it back where it was " + (back ? "yes" : "NO") + "; the plug-in never made again " + (sameFx ? "yes" : "NO"));
+        if (auto* w3 = pluginWindowFor (fx)) { w3->closeButtonPressed(); pump (5); }
+        // a plug-in instrument: its window floats, its parameters are in the instrument page; AUTOMATE opens its lane by the parameter
+        {
+            pr.editorState.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+            const bool chosen = chooseTestInstrument (ed.synthPage, "PRV SYNTH A"); pump (10);
+            ed.synthPage.refresh(); pump (3);
+            auto& pl = ed.synthPage.pluginParamList();
+            pl.refresh(); pump (2);
+            auto* syn = pr.hostedInstanceFor (prv::kAutoInstrumentBase + 2);
+            const bool floats = syn != nullptr && pluginWindowFor (syn) != nullptr && ! ed.synthPage.editorEmbedded();
+            const bool listed = pl.isVisible() && ! pl.getBounds().isEmpty() && pl.target() == prv::kAutoInstrumentBase + 2 && pl.shownNames().contains ("TONE");
+            snapTo (ed, out, "modv4_instrument_params_1440.png");
+            auto items = pl.rowMenuItems (1);
+            for (auto& it : items) if (it.name.startsWith ("AUTOMATE")) { it.action(); settle(); break; }
+            const bool automated = pr.editorState.showAutomation && ed.statusText.startsWith ("AUTOMATION: ") && ed.statusText.contains ("TONE");
+            const bool mapOffered = [&] { for (const auto& it : items) if (it.name.startsWith ("MAP MODULATION")) return true; return false; }();
+            check (chosen && floats && listed && mapOffered && automated, "MOD-V4 C: a plug-in instrument floats in its own window " + juce::String (floats ? "yes" : "NO") + "; its parameters in the instrument page "
+                   + (listed ? "yes" : "NO") + "; right-click: MAP MODULATION " + (mapOffered ? "yes" : "NO") + ", AUTOMATE opens its lane (" + ed.statusText.substring (0, 60) + ") " + (automated ? "yes" : "NO"));
+            // its lane knows the parameter by its ID: drawn (recorded) on TONE it carries "tone"; renumbered, found again; an ID the plug-in hasn't
+            // got: kept, not played, listed with what is missing
+            {
+                const int tgt = prv::kAutoInstrumentBase + 2;
+                pr.player.uiEnvBlock.store (0); pr.player.uiEnvPos.store (2.0f);   // (as if playing block 000, line 2)
+                const bool recorded = ed.getAutomation().recordPoint (tgt, 1, 0.7f, "INSTRUMENT 03: TONE");
+                ed.getAutomation().endRecordPass();
+                pr.player.uiEnvBlock.store (-1); pr.player.uiEnvPos.store (-1.0f);
+                prv::AutoLane* ln = nullptr;
+                for (auto& l : pr.song.blocks[0].lanes) if (l.target == tgt) ln = &l;
+                const bool idKept = recorded && ln != nullptr && ln->paramId == "tone" && ln->param == 1;
+                if (ln != nullptr) pr.withLock ([&] { ln->param = 0; });   // (as if the plug-in had renumbered its parameters)
+                pr.resolveHostedRoutes();
+                const bool refound = ln != nullptr && ln->param == 1 && ! ln->missing;
+                if (ln != nullptr) pr.withLock ([&] { ln->paramId = "no-such-parameter"; });
+                const auto gone = pr.resolveHostedRoutes();
+                const bool missing = ln != nullptr && ln->missing && ln->points.size() == 1 && gone.size() == 1 && gone[0].contains ("LANE") && gone[0].contains ("NO PARAMETER no-such-parameter");
+                if (ln != nullptr) pr.withLock ([&] { ln->paramId = "tone"; });
+                pr.resolveHostedRoutes();
+                const bool backOn = ln != nullptr && ! ln->missing && ln->param == 1;
+                check (idKept && refound && missing && backOn, "MOD-V4 C: a lane on a plug-in parameter carries its ID (\"tone\") " + juce::String (idKept ? "yes" : "NO") + "; renumbered, found again by it "
+                       + (refound ? "yes" : "NO") + "; an ID the plug-in hasn't got: kept, not played, said " + (missing ? "yes" : "NO") + "; the ID back: played again " + (backOn ? "yes" : "NO"));
+            }
+            if (auto* w4 = pluginWindowFor (syn)) { w4->closeButtonPressed(); pump (5); }
+        }
+    }
     static void c07to10 (const juce::File& out)
     {
         line ("PW.4 C07-C10: CMD-CLICK CLONING, FX ENTRY, FX SHIFT SELECTION, SELECT ALL MATCHING FX COMMANDS (POLAR 1440 x 940)");
@@ -6092,7 +6221,7 @@ struct Ui2Test
         const bool occupied = song.instruments[0].hasData() && ! song.instruments[0].isPlugin();
         setUp (0);
         const auto before = song.instruments[0];
-        auto same = [&] (const prv::Instrument& a) { return a.data == before.data && a.name == before.name && a.volume == before.volume && a.outDb == before.outDb && a.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive; };
+        auto same = [&] (const prv::Instrument& a) { return a.data == before.data && a.name == before.name && a.volume == before.volume && std::abs (a.outDb - before.outDb) < 1e-6f && a.eq.band[0].used && song.mixer.inst[0][0].type == prv::FxType::Drive; };
         st.instrument = 0; ed.refreshAll();
         // asked, nothing changed while asking; CANCEL: as it was, no undo step
         int u = pr.history.undoCount();
@@ -10534,6 +10663,7 @@ int main (int argc, char** argv)
         if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
+        if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10587,6 +10717,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
     prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
     prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
+    prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

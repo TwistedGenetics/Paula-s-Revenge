@@ -2995,6 +2995,59 @@ static int fileTests()
         CHECK (at != std::string::npos && plainKept && back && olderRefused == 1 && refused == tried && tried == 6);
     }
 
+    // ---- COMPAT-029 (Modulation V4, MOD-V4 C): lanes on hosted plug-in parameters keep the parameter's ID in the optional chunk LPID (v43) -
+    // only when a lane has one; read back exactly and saved again byte for byte; an earlier reader passes it over (the lanes play by index, as
+    // before); damaged or unreadable: left out and said, never half-applied, the song still opens
+    std::printf ("== COMPAT-029 (MOD-V4 C): lanes' plug-in parameter IDs - LPID only when used; read back; passed over by an earlier reader; damaged left out\n");
+    {
+        auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
+        juce::String err;
+        auto plain = std::make_unique<Song> (goldenSong());
+        auto lane = [] (int target, int param, const char* id) { AutoLane l; l.target = target; l.param = param; l.name = "LANE"; l.paramId = id; l.points = { { 0.0f, 0.2f, 0.0f }, { 8.0f, 0.9f, 0.0f } }; return l; };
+        plain->blocks[0].lanes.push_back (lane (kAutoInstrumentBase + 1, 2, ""));   // (a lane with no ID: no LPID)
+        const auto fPlain = writeSong (*plain);
+        const bool plainKept = ! has (fPlain, "LPID");
+        auto song = std::make_unique<Song> (*plain);
+        song->blocks[0].lanes.push_back (lane (0, 1, "tone"));
+        song->blocks[0].lanes.push_back (lane (kAutoInstrumentBase + 2, 3, "1234567"));
+        const auto f = writeSong (*song);
+        auto rb = std::make_unique<Song>();
+        const bool read = readSong (f.getData(), f.getSize(), *rb, err);
+        auto idOf = [] (const Song& s, int target) { for (const auto& l : s.blocks[0].lanes) if (l.target == target) return l.paramId; return std::string ("(none)"); };
+        const bool back = has (f, "LPID") && songFileVersion (f.getData(), f.getSize()) == 43 && read && idOf (*rb, 0) == "tone" && idOf (*rb, kAutoInstrumentBase + 2) == "1234567"
+                          && idOf (*rb, kAutoInstrumentBase + 1).empty() && writeSong (*rb).matches (f.getData(), f.getSize());
+        const juce::MemoryBlock raw = unpack (f);
+        const auto* bytes = static_cast<const uint8_t*> (raw.getData());
+        size_t at = std::string::npos;
+        for (size_t k = raw.getSize() - 4; k-- > 0;) if (std::memcmp (bytes + k, "LPID", 4) == 0 && bytes[k + 4] == 0 && bytes[k + 13] == 1) { at = k; break; }   // (optional, layout 1)
+        auto readRaw = [&] (const juce::MemoryBlock& t, Song& own, juce::String& e) { const auto packed = pack (t.getData(), t.getSize()); return readSong (packed.getData(), packed.getSize(), own, e); };
+        bool passedOver = false, layoutLeft = false, crcLeft = false, cutLeft = false;
+        if (at != std::string::npos)
+        {
+            const uint32_t len = ((uint32_t) bytes[at + 5] << 24) | ((uint32_t) bytes[at + 6] << 16) | ((uint32_t) bytes[at + 7] << 8) | bytes[at + 8];
+            auto patch = [&] (juce::MemoryBlock& t, size_t idx, uint8_t v)
+            {
+                auto* b = static_cast<uint8_t*> (t.getData());
+                b[at + 13 + idx] = v;
+                const uint32_t crc = songChunkCrc (b + at + 13, len);
+                b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
+            };
+            auto idsGone = [&] (const Song& s) { for (const auto& l : s.blocks[0].lanes) if (! l.paramId.empty()) return false; return s.blocks[0].lanes.size() == song->blocks[0].lanes.size(); };
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; auto own = std::make_unique<Song>(); juce::String e;   // (a tag an earlier build doesn't know)
+              passedOver = readRaw (t, *own, e) && idsGone (*own) && own->loadNote.empty(); }
+            { juce::MemoryBlock t (raw); patch (t, 0, 2); auto own = std::make_unique<Song>(); juce::String e;   // layout 2 (unknown)
+              layoutLeft = readRaw (t, *own, e) && idsGone (*own) && juce::String (own->loadNote).contains ("PARAMETER IDS COULDN'T BE READ"); }
+            { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 20] ^= 0x5a; auto own = std::make_unique<Song>(); juce::String e;   // its checksum wrong
+              crcLeft = readRaw (t, *own, e) && idsGone (*own) && juce::String (own->loadNote).contains ("DAMAGED"); }
+            { juce::MemoryBlock t (raw); patch (t, 4, 9); auto own = std::make_unique<Song>(); juce::String e;   // claims 9 entries more than it holds
+              cutLeft = readRaw (t, *own, e) && idsGone (*own) && juce::String (own->loadNote).contains ("PARAMETER IDS COULDN'T BE READ"); }
+        }
+        std::printf ("  a lane with no ID: no LPID %s; IDs on a slot's and a plug-in instrument's lanes: v43, read back, saved again the same %s; an earlier reader passes it over %s; "
+                     "unknown layout / damaged / short: left out and said %s / %s / %s\n", plainKept ? "yes" : "NO", back ? "yes" : "NO", passedOver ? "yes" : "NO",
+                     layoutLeft ? "yes" : "NO", crcLeft ? "yes" : "NO", cutLeft ? "yes" : "NO");
+        CHECK (at != std::string::npos && plainKept && back && passedOver && layoutLeft && crcLeft && cutLeft);
+    }
+
     // ---- INST-057 (CP21, Production Workflow item 57): REPLACE - KEEP SETTINGS. A sample for a sample is exactly item 17's load; a sample
     // for a synth, a synth for a sample, a synth for another or the same synth keep every setting that isn't the source's own; learned
     // knobs, track knobs and lanes on the old source's own parameters: cleared / bypassed only when the parameters mean something else;

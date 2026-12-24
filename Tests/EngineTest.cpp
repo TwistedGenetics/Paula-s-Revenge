@@ -14711,6 +14711,26 @@ static void testModBanks()
         std::printf ("  13. built-in controls frozen: %zu synths' lists %s; bases are 0 .. 1 positions for %d controls, %d choices never moved, %d wrong %s\n",
                      lines.size(), differ == 0 ? "as frozen" : "CHANGED", checked, choices, wrong, ok ? "" : "FAILED");
         CHECK (ok);
+        // 14. (MOD-V4 C) a lane whose hosted parameter ID is missing is kept but plays nothing: SUB's SHAPE lane at 50% - played, the sound is
+        //     SHAPE 50% set by hand; marked missing, the sound is the lane-less song's, sample for sample; its ID alone changes nothing
+        {
+            auto laneSong = [&] (bool missing, const char* id)
+            {
+                auto sg = subSong (false, false);
+                AutoLane l; l.target = kAutoInstrumentBase + 0; l.param = shape; l.name = "SHAPE"; l.paramId = id; l.missing = missing;
+                l.points = { { 0.0f, 0.5f, 0.0f }, { 60.0f, 0.5f, 0.0f } };
+                sg->blocks[0].lanes.push_back (l);
+                return sg;
+            };
+            std::vector<float> a, b, c;
+            auto sa = laneSong (false, ""), sb = laneSong (true, "shape"), sc = laneSong (false, "shape");
+            hf (*sa, a); hf (*sb, b); hf (*sc, c);
+            float pk2 = 0, dv2 = 0; for (size_t i = 0; i < a.size() && i < o3.size(); ++i) { pk2 = std::max (pk2, std::abs (o3[i])); dv2 = std::max (dv2, std::abs (a[i] - o3[i])); }
+            const bool lanes = a.size() == o3.size() && dv2 < 1e-3f * pk2 && b == o0 && c == a && a != o0;
+            std::printf ("  14. a lane on SUB's SHAPE at 50%%: plays as SHAPE 50%% set by hand (to %.1e) %s; marked missing: the lane-less sound exactly %s; an ID alone changes nothing %s %s\n",
+                         (double) (dv2 / std::max (1e-9f, pk2)), dv2 < 1e-3f * pk2 ? "yes" : "NO", b == o0 ? "yes" : "NO", c == a ? "yes" : "NO", lanes ? "" : "FAILED");
+            CHECK (lanes);
+        }
     }
 }
 

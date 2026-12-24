@@ -67,6 +67,18 @@ void PluginEditorArea::refresh()
             }
             const int place = currentPlace ? currentPlace() : -1;
             auto* fx = place >= 0 && instanceAt ? instanceAt (place) : nullptr;
+            if (floatingOnly)
+            {
+                // (M-9) never in the page: the place's window - opened the first time it is shown with a loaded plug-in, and not again
+                // once the owner has closed it (OPEN does)
+                if (ed != nullptr) releaseEditor();
+                if (fx != nullptr && isShowing() && closedByHand.count (place) == 0 && host.windowFor (*fx) == nullptr)
+                {
+                    detached.insert (place);
+                    openWindowFor (place, *fx);
+                }
+                continue;
+            }
             if (tooBigPlace >= 0 && (instanceAt == nullptr || instanceAt (tooBigPlace) != tooBigFx))
                 clearTooBig();   // (that plug-in went: the next one is tried in the page)
             const bool declined = fx != nullptr && fx == declinedTooBig && place == tooBigPlace;
@@ -113,6 +125,16 @@ void PluginEditorArea::setDetached (int place, bool on)
 {
     if (place < 0) return;
     auto* fx = instanceAt ? instanceAt (place) : nullptr;
+    if (floatingOnly)
+    {
+        // (M-9) OPEN: its window (in front, where it was); there is no ATTACH
+        if (! on) return;
+        closedByHand.erase (place);
+        detached.insert (place);
+        if (fx != nullptr) openWindowFor (place, *fx);
+        changed();
+        return;
+    }
     if (on)
     {
         detached.insert (place);
@@ -342,6 +364,13 @@ void PluginEditorArea::releaseEditorFor (juce::AudioPluginInstance& fx)
 
 void PluginEditorArea::windowClosed (juce::AudioPluginInstance& fx, int place)
 {
+    if (floatingOnly)
+    {
+        // (M-9) closed by hand: closed - nothing comes into the page; OPEN brings it back where it was
+        closedByHand.insert (place);
+        changed();
+        return;
+    }
     // its window closed by hand: back in the page (or, too big for the page, the page says so and DETACH opens it again)
     detached.erase (place);
     reopen.erase (place);
@@ -365,7 +394,7 @@ void PluginEditorArea::instancesChanged (bool newSong)
     if (newSong)
     {
         // (another song: every place attached, the old song's windows gone with its plug-ins)
-        detached.clear(); reopen.clear();
+        detached.clear(); reopen.clear(); closedByHand.clear();
         clearTooBig();
         changed();
     }

@@ -750,6 +750,35 @@ namespace
         return ok;
     }
 
+    // (MOD-V4 C) LPID: the lanes' hosted parameter IDs. Optional: anything that doesn't read whole is left out (the lanes play by index, as
+    // before), never half-applied; an entry naming no lane of the song is passed over
+    bool applyLaneParamIds (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false);
+        if (r.getNumBytesRemaining() < 5 || r.readByte() != 1) return false;
+        const int64_t n = (int64_t) (uint32_t) r.readIntBigEndian();
+        if (n > r.getNumBytesRemaining() / 11) return false;   // (each at least 11 bytes)
+        std::vector<std::tuple<int, int, int, std::string>> got;
+        got.reserve ((size_t) n);
+        for (int64_t k = 0; k < n; ++k)
+        {
+            if (r.getNumBytesRemaining() < 11) return false;
+            const int b = (int) (uint16_t) r.readShortBigEndian();
+            const int t = r.readIntBigEndian(), pr = r.readIntBigEndian();
+            const int len = (int) (uint8_t) r.readByte();
+            if (len == 0 || len > r.getNumBytesRemaining()) return false;
+            std::string id ((size_t) len, ' ');
+            if (r.read (id.data(), len) != len) return false;
+            got.emplace_back (b, t, pr, std::move (id));
+        }
+        if (r.getNumBytesRemaining() != 0) return false;
+        for (auto& [b, t, pr, id] : got)
+            if (b < (int) s.blocks.size())
+                for (auto& l : s.blocks[(size_t) b].lanes)
+                    if (l.target == t && l.param == pr && (t < kTotalSlots || (t >= kAutoInstrumentBase && t < kAutoInstrumentBase + kMaxInstruments))) { l.paramId = id; break; }
+        return true;
+    }
+
     // (v43) SRCP: where samples came from. A chunk that doesn't read whole is left out (it is optional), never half-applied
     bool applySourcePaths (const juce::MemoryBlock& body, Song& s)
     {
@@ -1630,6 +1659,24 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (const auto& rt : song.mixer.ret) writeEqBands (q, rt.eq);
             writeEqBands (q, song.mixer.master.eq);
             chunks.push_back ({ "RMEQ", true, q.getMemoryBlock() });
+        }
+        // "LPID" (optional; Modulation V4, MOD-V4 C): the lanes on hosted plug-in parameters that know their parameter's ID - layout 1, how
+        // many, then each one's block, target, parameter index and ID (a short string). An earlier build passes it over and plays those lanes
+        // by their index, as it always did; this one finds the parameter again by its ID when the plug-in's list has moved
+        if (song.usesLaneParamIds())
+        {
+            juce::MemoryOutputStream c;
+            std::vector<std::tuple<int, const AutoLane*>> with;
+            for (int b = 0; b < (int) song.blocks.size() && b < 65536; ++b)
+                for (const auto& l : song.blocks[(size_t) b].lanes)
+                    if (! l.paramId.empty() && l.paramId.size() <= 255 && l.valid()) with.emplace_back (b, &l);
+            c.writeByte (1); c.writeIntBigEndian ((int) with.size());
+            for (const auto& [b, l] : with)
+            {
+                c.writeShortBigEndian ((short) b); c.writeIntBigEndian (l->target); c.writeIntBigEndian (l->param);
+                c.writeByte ((char) l->paramId.size()); c.write (l->paramId.data(), l->paramId.size());
+            }
+            chunks.push_back ({ "LPID", false, c.getMemoryBlock() });
         }
         if (srcp.getDataSize() > 2) chunks.push_back ({ "SRCP", false, srcp.getMemoryBlock() });
         writeSongChunks (raw, chunks);
@@ -2564,7 +2611,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "LPID" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
@@ -2582,6 +2629,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
+            if (ch.tag == "LPID" && ! applyLaneParamIds (ch.data, s)) note = "ITS LANES' PLUG-IN PARAMETER IDS COULDN'T BE READ (LEFT OUT - THOSE LANES PLAY BY THEIR PARAMETER'S POSITION)";
             if (ch.tag == "MODM")
             {
                 std::string why;

@@ -128,8 +128,10 @@ struct AutoLane
     std::string name;                   // "TRACK 1 TAPE ECHO: FEEDBACK"
     bool bypass = false;                // (Test Build 4, PF-025) kept but not played (a grey star); a song with one is saved as v40
     uint32_t fxId = 0;                  // (mixer stage 1) a slot target: the effect it was drawn for (0: not bound - whatever is there)
+    std::string paramId;                // (Modulation V4, MOD-V4 C) a hosted plug-in's parameter: its ID, which finds it again when its index moves
+    bool missing = false;               // (not saved) that ID isn't in the plug-in loaded now: kept, but not played
     bool valid() const { return target >= 0 && param >= 0; }
-    bool operator== (const AutoLane& o) const { return target == o.target && param == o.param && shape == o.shape && points == o.points && name == o.name && bypass == o.bypass; }
+    bool operator== (const AutoLane& o) const { return target == o.target && param == o.param && shape == o.shape && points == o.points && name == o.name && bypass == o.bypass && paramId == o.paramId; }
     // the value at a position (before the first point: the first's; after the last: the last's)
     float valueAt (double pos) const
     {
@@ -620,7 +622,9 @@ struct Song
                                    || (mixer.fxSmooth && movesSmoothedFx()) || usesNewFxControls(); }
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank(); }
+    // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
+    bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesLaneParamIds(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

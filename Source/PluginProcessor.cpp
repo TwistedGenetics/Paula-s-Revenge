@@ -164,8 +164,29 @@ std::vector<juce::String> PaulaProcessor::resolveHostedRoutes()
     };
     each (song.mixer.bank.get());
     for (auto& in : song.instruments) each (in.bank.get());
+    // the lanes drawn on hosted parameters, the same way (their index brought up to date, or kept and not played)
+    for (int b = 0; b < (int) song.blocks.size(); ++b)
+        for (auto& l : song.blocks[(size_t) b].lanes)
+        {
+            if (! l.valid() || l.paramId.empty()) continue;
+            auto* inst = hostedInstanceFor (l.target);
+            if (inst == nullptr) continue;
+            const int idx = prv::PluginHost::parameterIndexForId (*inst, juce::String (l.paramId));
+            const bool gone = idx < 0;
+            if (gone != l.missing || (! gone && idx != l.param))
+                withLock ([&] { l.missing = gone; if (! gone) l.param = idx; });
+            if (gone) missing.push_back ("BLOCK " + juce::String (b).paddedLeft ('0', 3) + " LANE " + juce::String (l.name).toUpperCase() + " - NO PARAMETER " + juce::String (l.paramId)
+                                         + " IN " + inst->getName().toUpperCase());
+        }
     hostedMissing = missing;
     return missing;
+}
+
+std::string PaulaProcessor::hostedParamId (int target, int param) const
+{
+    if (auto* inst = hostedInstanceFor (target))
+        if (param >= 0 && param < inst->getParameters().size()) return prv::PluginHost::parameterId (*inst, param).toStdString();
+    return {};
 }
 
 prv::PluginEffect* PaulaProcessor::pluginAt (int slot) const

@@ -302,6 +302,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/BankEdit.cpp
     Source/ui/BankDock.cpp
     Source/ui/ModOverview.cpp
+    Source/ui/PluginParamList.cpp
     Source/ui/ModGraph.cpp
     Source/ui/PresetBrowser.cpp
     Source/ui/DeviceModPanel.cpp
