@@ -428,9 +428,11 @@ void BankDock::tick()
 {
     if (shownBank < 0) return;
     auto& pv = BankPreview::get();
+    pv.watched = sel;
     pv.tick (proc, shownBank);   // (M-10: runs only when PREVIEW is on and the song is stopped)
     if (previewBtn.getToggleState() != pv.on()) previewBtn.setToggleState (pv.on(), juce::dontSendNotification);
-    const auto* eng = proc.player.mixer().bankMods.get();
+    auto* eng = proc.player.mixer().bankMods.get();
+    if (eng != nullptr) eng->uiWatch.store (modBankSlot (shownBank, sel), std::memory_order_relaxed);   // (its picture moves though it moves nothing yet)
     const bool preview = pv.live (proc, shownBank);
     const int slot = modBankSlot (shownBank, sel);
     const float out = preview ? pv.out (shownBank, sel) : eng != nullptr ? eng->uiOut[slot].load (std::memory_order_relaxed) : 0.0f;

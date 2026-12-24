@@ -134,6 +134,7 @@ public:
     // for the page (any thread): each modulator's output now
     std::atomic<float> uiOut[N] {};
     std::atomic<float> uiPos[N] {};                   // (PW.6) an LFO's place in its cycle, PHASE added (0 .. 1): the graph's marker
+    std::atomic<int> uiWatch { -1 };   // (the banks, PW.6) the source the dock shows: it runs for its picture though it moves nothing
     std::atomic<int>   uiStep[N] {};                  // a STEPPER's step now
     float output (int m) const { return out[m]; }
 

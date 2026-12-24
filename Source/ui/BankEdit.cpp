@@ -250,6 +250,7 @@ void BankPreview::run (const PaulaProcessor& proc, int bank, double secs)
         instrOf[(size_t) s] = bank < kMixInstruments ? bank : -1;
         linkBase[(size_t) s] = modBankSlot (bank, 0);
     }
+    eng->uiWatch.store (modBankSlot (bank, watched), std::memory_order_relaxed);
     lastRunMs = juce::Time::getMillisecondCounterHiRes();
     const double bpm = std::max (32, proc.song.tempo);
     int left = (int) std::lround (secs * sr);

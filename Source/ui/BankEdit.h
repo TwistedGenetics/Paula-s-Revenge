@@ -66,6 +66,7 @@ public:
     static BankPreview& get();                      // (one for the app)
     void setOn (bool on);
     bool on() const { return isOn; }
+    int watched = 0;   // (PW.6) the source the dock shows: it runs though it moves nothing
     void tick (const PaulaProcessor&, int bank);   // (the dock's timer) runs the bank when on and stopped; otherwise nothing
     bool live (const PaulaProcessor&, int bank) const;   // previewing this bank now (on, stopped, the bank it ran)
     float position (int bank, int source) const;     // (PW.6) where in its cycle or stages it is (-1 not previewing)

@@ -14536,6 +14536,20 @@ static void testUnifiedModulation()
         std::printf ("  11. a route off: %.2f, its neighbour %.2f; on: %.2f / %.2f\n", offR.first, offR.second, on.first, on.second);
         CHECK (on.first > 0.4f && offR.first == 0.0f && offR.second == on.second && back == on);
     }
+    {
+        // 12. what moves nothing doesn't run (brief s27) - but the source the dock shows, and PW.5's five LFOs of its own banks: they draw on the
+        // random numbers S&H shares, so an S&H's values are the same whether or not the newer sources are there
+        ModBank b = makeModBank(); to (b.src[0], 0, trackSlot (0, 0), 0, 0.5f); b.src[0].p[0] = 1.0f;   // (LFO 1: S&H)
+        auto sh = [&] (const ModBank& x) { Rig r (x, 4); std::vector<float> o; for (int k = 0; k < 2000; ++k) { r.block(); o.push_back (r.out (0)); } return o; };
+        auto moved = [&] (Rig& r, int k) { float lo = 9, hi = -9; for (int q = 0; q < 400; ++q) { r.block(); const float v = r.e->uiPos[modBankSlot (4, k)].load(); lo = std::min (lo, v); hi = std::max (hi, v); } return hi - lo > 0.3f; };
+        ModBank only = b; for (int k = 0; k < kBankSources; ++k) if (k >= kPw5BankLfos && k < kBankEnv0) only.src[k] = Modulator {};
+        const auto s1 = sh (b), s2 = sh (only);
+        Rig r (b, 4); const bool old = moved (r, 3), idle = ! moved (r, 6); r.e->uiWatch = modBankSlot (4, 6); const bool shown = moved (r, 6);
+        Rig c (b, kChanBank0 + 2); const bool chan = ! moved (c, 3);
+        std::printf ("  12. a source that moves nothing: idle %s, a channel's %s; PW.5's LFOs still run %s; the one the dock shows runs %s; S&H with and without the new sources %s\n",
+                     idle ? "yes" : "NO", chan ? "idle" : "RUNS", old ? "yes" : "NO", shown ? "yes" : "NO", s1 == s2 ? "the same bits" : "DIFFERENT");
+        CHECK (idle && chan && old && shown && s1 == s2);
+    }
 }
 
 // (PW.6, MOD-01) a hosted effect's parameter when a route is taken off it while the song plays: with another route on it, that one alone moves it;

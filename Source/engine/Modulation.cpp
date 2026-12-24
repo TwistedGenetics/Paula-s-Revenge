@@ -694,9 +694,20 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     bool links = false, autos = false;
     // (PW.6) only the modulators that are on; one just switched off is put at rest here
     numLive = 0;
+    // (PW.6, brief s27: unused modulators cost nothing) in the banks a source that moves nothing doesn't run at all - but the one the dock is
+    // showing, and PW.5's five LFOs, which always drew on the random numbers S&H shares: leaving those out would change its songs' S&H
+    const int watched = whole ? -1 : uiWatch.load (std::memory_order_relaxed);
+    auto runs = [&] (int m)
+    {
+        const auto& md = M (m);
+        if (! md.on()) return false;
+        if (whole || m == watched || (m < kChanBank0 * kBankSources && m % kBankSources < kPw5BankLfos)) return true;
+        for (const auto& r : md.route) if (r.valid()) return true;
+        return false;
+    };
     for (int m = 0; m < N; ++m)
     {
-        if (M (m).on())
+        if (runs (m))
         {
             live[numLive++] = m;
             if (! whole && lastSrc[m] == ModSource::Off) { std::memset (linkOff[m], 0, sizeof linkOff[m]); out[m] = 0; }   // (nothing left from when it was last on)
@@ -723,7 +734,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
         for (int i = 0; i < numLive; ++i)
             if (const int m = live[i]; ! M (m).x.bypass)
                 for (const auto& r : M (m).route)
-                    if (r.valid() && isLink (m, r.target) && linkTo (m, r.target) != m) ++indeg[linkTo (m, r.target)];
+                    if (r.valid() && isLink (m, r.target) && linkTo (m, r.target) != m) ++indeg[linkTo (m, r.target)];   // (one that doesn't run: its count is never read)
         int k = 0, first = 0;   // (first: every one before it is placed)
         while (k < numLive)
         {
@@ -1052,7 +1063,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             {
                 if (! r.valid() || r.off || ! isLink (m, r.target) || r.param < 0 || r.param >= kModModParams) continue;
                 const int t = linkTo (m, r.target);
-                if (! M (t).on()) continue;   // (nothing of it runs)
+                if (! M (t).on() || (! whole && ! runs (t))) continue;   // (nothing of it runs)
                 if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
                 linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos, nullptr, stepAt);
             }
