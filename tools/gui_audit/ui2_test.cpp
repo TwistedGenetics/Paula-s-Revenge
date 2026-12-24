@@ -6857,6 +6857,128 @@ struct Ui2Test
             }
         check (asDesigned, "M-5: before - no dock unless asked for; after - the dock fixed on EDIT and FX, the panels hidden; the normal mixer clear in both (m5_before_* / m5_after_* shots)" + said);
     }
+    // (PW6-C01 / C02) the keyboard as the window really gets it: the editor in a real window, every click and key delivered through its peer -
+    // the mouse where a hand would press, the key to whatever has the keyboard then
+    struct RealWindow
+    {
+        Rig& r; juce::ComponentPeer* peer = nullptr; inline static juce::int64 t = juce::Time::currentTimeMillis();   // (its own clock, only forwards: an event older than the last is ignored)
+        explicit RealWindow (Rig& rig) : r (rig) { r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60); peer = r.ed->getPeer(); if (peer) peer->grabFocus(); pump (30); }
+        ~RealWindow() { r.ed->removeFromDesktop(); }
+        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
+        void click (juce::Point<float> at, bool right = false)
+        {
+            const auto down = juce::ModifierKeys (right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
+            juce::ModifierKeys::currentModifiers = {};
+            t += 900;   // (never a double-click)
+            mouse (at, {}); juce::ModifierKeys::currentModifiers = down; mouse (at, down);
+            juce::ModifierKeys::currentModifiers = {}; mouse (at, {}); pump (4);
+        }
+        void drag (juce::Point<float> a, juce::Point<float> b, int steps = 6)
+        {
+            const juce::ModifierKeys down (juce::ModifierKeys::leftButtonModifier);
+            t += 900; juce::ModifierKeys::currentModifiers = {}; mouse (a, {});
+            juce::ModifierKeys::currentModifiers = down; mouse (a, down);
+            for (int k = 1; k <= steps; ++k) mouse (a + (b - a) * ((float) k / (float) steps), down);
+            juce::ModifierKeys::currentModifiers = {}; mouse (b, {}); pump (4);
+        }
+        juce::Point<float> at (juce::Component& c, float x = 0.5f, float y = 0.5f) { return r.ed->getLocalPoint (&c, juce::Point<float> ((float) c.getWidth() * x, (float) c.getHeight() * y)); }
+        bool key (int code, juce::ModifierKeys m = {}, juce::juce_wchar text = 0) { juce::ModifierKeys::currentModifiers = m; const bool u = peer->handleKeyPress (juce::KeyPress (code, m, text)); juce::ModifierKeys::currentModifiers = {}; pump (4); return u; }
+    };
+    static juce::String focusName()
+    {
+        auto* c = juce::Component::getCurrentlyFocusedComponent();
+        return c == nullptr ? juce::String ("nothing") : juce::String (typeid (*c).name()) + (c->getName().isNotEmpty() ? " '" + c->getName() + "'" : juce::String());
+    }
+    static void pw6Keys (const juce::File&)
+    {
+        line ("PW.6 C01 / C02: THE ARROWS AND CMD+I AS THE WINDOW GETS THEM (POLAR 1440 x 940, a real window)");
+        using K = juce::KeyPress; using V = PaulaProcessor::EditorState::View; using MK = juce::ModifierKeys;
+        const char* names[] = { "stopped", "SONG + FOLLOW", "SONG, no FOLLOW", "BLOCK play + FOLLOW" };
+        auto start = [&] (Rig& r, int playing)
+        {
+            auto& st = r.proc->editorState;
+            st.follow = playing == 1 || playing == 3;
+            r.ed->setView (V::Pattern); st.block = 1; st.line = 10; st.seqPos = 1; r.ed->refreshAll(); pump (4);
+            if (playing == 1 || playing == 2) r.ed->playSongBtn.triggerClick();
+            if (playing == 3) r.ed->playBlockBtn.triggerClick();
+            pump (8);
+        };
+        auto shortName = [] (juce::String n) { return n.replace ("N3prv2ui", "").replaceCharacters ("0123456789", "          ").trim().substring (0, 26); };
+        int tried = 0; juce::StringArray wrong;
+        for (int playing = 0; playing < 4; ++playing)
+            for (int spot = 0; spot < 40; ++spot)
+            {
+                Rig r (22, 1440, 940);
+                auto& ed = *r.ed; auto& st = r.proc->editorState;
+                std::vector<juce::Component*> kids; for (auto* c : ed.blockPanel.getChildren()) if (c->isVisible()) kids.push_back (c);
+                const int extra = 4;
+                if (spot >= (int) kids.size() + extra) break;
+                RealWindow w (r);
+                start (r, playing);
+                auto saved = prv::ui::menuHook(); prv::ui::menuHook() = [] (const juce::String&, const juce::StringArray&, std::function<void (int)>) {};
+                const juce::Point<float> at = spot == 0 ? w.at (ed.blockPanel, 0.02f, 0.5f) : spot == 1 ? w.at (ed.blockPanel, 0.5f, 0.985f) : spot == 2 ? w.at (ed.pattern, 0.4f, 0.5f) : spot == 3 ? w.at (ed.blockPanel, 0.5f, 0.05f) : w.at (*kids[(size_t) (spot - extra)]);
+                auto* c = spot >= extra ? kids[(size_t) (spot - extra)] : nullptr;
+                const juce::String nm = spot == 0 ? "BLOCK, its left edge" : spot == 1 ? "BLOCK, its foot" : spot == 2 ? "the pattern" : spot == 3 ? "BLOCK, its title" : dynamic_cast<juce::Button*> (c) ? "key " + dynamic_cast<juce::Button*> (c)->getButtonText() : shortName (typeid (*c).name()) + " " + c->getName();
+                w.click (at); if (ed.getChoice().isVisible()) ed.getChoice().choose (-1); pump (2);
+                for (int g = 0; g < 4 && juce::Component::getCurrentlyModalComponent() != nullptr; ++g) { juce::Component::getCurrentlyModalComponent()->exitModalState (0); pump (6); }   // (a question asked: answered no)
+                r.play (2); ed.timerCallback();
+                const int b0 = st.block, l0 = st.line, s0 = st.seqPos; const auto f0 = shortName (focusName()); const int fs = (int) st.focus;
+                w.key (K::downKey); r.play (1); ed.timerCallback(); pump (2);
+                const int b1 = st.block, l1 = st.line, s1 = st.seqPos;
+                w.key (K::upKey); r.play (1); ed.timerCallback(); pump (2);
+                // in a click's section the arrows do that section's job: BLOCK steps the block (where there is one), the pattern moves the cursor
+                const bool onPattern = spot == 2 || spot == 3;   // (its title folds BLOCK away: the keyboard is the pattern's again)
+                const int nb = (int) r.proc->song.blocks.size(), lines = r.proc->song.blocks[(size_t) st.block].lines;
+                const bool ok = onPattern ? fs == 0 && b1 == b0 && (((l1 - l0) % lines + lines) % lines) >= 1 && (((l1 - l0) % lines + lines) % lines) <= 3 && l1 != l0 && ! (st.follow && r.proc->player.isPlaying())
+                                          : fs == 3 && b1 == std::min (b0 + 1, nb - 1) && st.block == std::max (0, b1 - 1) && (b0 == nb - 1 || playing == 1 || playing == 2 || st.seqPos == s0);
+                tried++; if (! ok) wrong.add (juce::String (names[playing]) + " / " + nm);
+                if (! ok)
+                line ("   " + juce::String (names[playing]).paddedRight (' ', 20) + nm.paddedRight (' ', 30) + " kb " + f0.paddedRight (' ', 16) + " sec " + juce::String (fs) + " fold " + juce::String (st.sidebarFold) + " | block " + juce::String (b0) + ">" + juce::String (b1) + ">" + juce::String (st.block)
+                      + " line " + juce::String (l0) + ">" + juce::String (l1) + ">" + juce::String (st.line) + " pos " + juce::String (s0) + ">" + juce::String (s1) + ">" + juce::String (st.seqPos));
+                prv::ui::menuHook() = saved;
+            }
+        check (tried > 40 && wrong.isEmpty(), "PW6-C01: Up / Down after a real click on every part of the BLOCK section and on the pattern - stopped, SONG and BLOCK play, FOLLOW on and off: " + juce::String (tried) + " cases, "
+               + (wrong.isEmpty() ? juce::String ("each moved the block or the cursor, and back") : juce::String (wrong.size()) + " wrong: " + wrong.joinIntoString ("; ")));
+        bool c02 = true; juce::StringArray c02why;
+        for (int playing = 0; playing < 4; ++playing)   // stopped; SONG + FOLLOW; SONG, no FOLLOW; BLOCK play + FOLLOW
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song;
+            RealWindow w (r);
+            start (r, playing);
+            // C02: highlight by hand in the pattern (a drag), then Cmd+I; then after clicks elsewhere the highlight still stands; then the cursor alone
+            ed.setView (V::Pattern); pump (3);
+            auto opens = [&] { const bool o = ed.getChoice().isVisible() && ed.getChoice().getTitle().startsWith ("CHANGE THE HIGHLIGHTED NOTES' INSTRUMENT"); if (ed.getChoice().isVisible()) ed.getChoice().choose (-1); pump (2); return o; };
+            auto expect = [&] (bool ok, const juce::String& what) { if (! ok) { c02 = false; c02why.add (juce::String (names[playing]) + ": " + what + " (keyboard " + shortName (focusName()) + ", highlight " + juce::String ((int) ed.pattern.hasSelection()) + ", " + ed.statusText + ")"); } };
+            const auto cmdI = [&] { w.key ('i', MK (MK::commandModifier)); settle(); };
+            w.drag (w.at (ed.pattern, 0.25f, 0.35f), w.at (ed.pattern, 0.45f, 0.6f));
+            expect (ed.pattern.hasSelection(), "a drag highlights"); cmdI(); expect (opens(), "Cmd+I on dragged notes");
+            for (auto [pn, comp] : { std::pair<const char*, juce::Component*> { "the INSTRUMENTS list", &ed.instruments.listComponent() }, { "BLOCK", &ed.blockPanel } })
+            {
+                if (playing == 1) break;   // (the song moves on to another block: the highlight stays with its own, by design)
+                w.click (w.at (*comp, 0.02f, 0.5f));
+                if (ed.pattern.hasSelection()) { cmdI(); expect (opens(), "Cmd+I after a click in " + juce::String (pn)); }
+            }
+            if (playing == 0 || playing == 2)
+            {
+                // the cursor on one note, nothing highlighted: that note; on an empty cell: refused, said; an instrument number: its lane
+                int nl = -1, el = -1; const auto& bl = song.blocks[(size_t) st.block];
+                for (int l = 0; l < bl.lines; ++l) { const auto& c = bl.at (l, 0); if (nl < 0 && c.note > 0 && c.note <= prv::kNoteMax) nl = l; if (el < 0 && c.note == 0 && c.instr == 0) el = l; }
+                w.click (w.at (ed.pattern, 0.4f, 0.5f)); w.key (K::escapeKey); st.editMode = false;
+                ed.pattern.clearSelection(); st.track = 0; st.column = 0; st.line = nl; ed.refreshAll(); pump (2);
+                const uint8_t was = song.blocks[(size_t) st.block].at (nl, 0).instr;
+                cmdI(); expect (nl >= 0 && opens() && ed.pattern.hasSelection() && song.blocks[(size_t) st.block].at (nl, 0).instr == was, "Cmd+I with the cursor on a note");
+                ed.pattern.clearSelection(); st.line = el; ed.refreshAll(); pump (2);
+                cmdI(); expect (el >= 0 && ! opens() && ed.statusText.contains ("PUT THE CURSOR ON A NOTE"), "an empty cell refused");
+                w.key ('i', MK (MK::commandModifier | MK::shiftModifier)); settle();
+                expect (pr.player.instSolo.load() != 0, "Cmd+Shift+I still SOLO"); w.key ('i', MK (MK::commandModifier | MK::shiftModifier)); settle();
+            }
+            ed.stopBtn.triggerClick(); pump (5);
+            juce::ignoreUnused (song);
+        }
+        check (c02, "PW6-C02: Cmd+I as a real key - on dragged notes, after clicks elsewhere, on the note under the cursor; an empty cell refused; Cmd+Shift+I still SOLO: " + (c02 ? juce::String ("yes") : "NO - " + c02why.joinIntoString ("; ")));
+    }
+
     // (PW.6) the unified modulation interface as built, for the review against the approved design: every page that has the dock, the mixer
     // with and without it, the matrix - at the owner's size and two smaller ones
     static void pw6Shots (const juce::File& out)
@@ -11520,6 +11642,7 @@ int main (int argc, char** argv)
         if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
+        if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
         if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)

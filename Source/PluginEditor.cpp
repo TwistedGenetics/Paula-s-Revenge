@@ -1092,9 +1092,12 @@ void PaulaEditor::refreshAll()
         const bool songPlaying = proc.player.isPlaying() && proc.player.getMode() == prv::Player::Mode::Song;
         if (st.block != syncedBlock && st.seqPos == syncedPos && syncedBlock >= 0 && ! songPlaying && st.view != View::Live
             && song.safeBlock (song.sequence[(size_t) st.seqPos]) != st.block)
-            for (int k = 1; k < n; ++k)
+            // (PW6-C01) the nearest place that plays it, the one before first: stepping down a block and up again comes back to where it was
+            // (it took the next one after, so Up went further down the song)
+            for (int k = 1, from = st.seqPos; k < 2 * n; ++k)
             {
-                const int p = (st.seqPos + k) % n;
+                const int p = from + (k % 2 == 1 ? -(k + 1) / 2 : k / 2);
+                if (p < 0 || p >= n) continue;
                 if (song.safeBlock (song.sequence[(size_t) p]) == st.block) { st.seqPos = p; st.seqAnchor = st.seqSelCursor = -1; break; }
             }
         syncedBlock = st.block; syncedPos = st.seqPos;
@@ -2281,7 +2284,13 @@ void PaulaEditor::askTriplets()
 
 void PaulaEditor::askChangeInstrument()
 {
-    if (! pattern.hasSelection()) { setStatus ("HIGHLIGHT SOME NOTES (OR THE INSTRUMENT LANE) FIRST"); return; }
+    // (PW6-C02, the owner's failed test 44) nothing highlighted: the cell under the cursor, when it has a note or an instrument number, is what
+    // is meant - it is highlighted, so what will change is seen. An empty cell still changes nothing, and says why
+    if (! pattern.hasSelection())
+    {
+        if (! pattern.cursorHasNote()) { setStatus ("CHANGE INSTRUMENT: HIGHLIGHT SOME NOTES (OR THE INSTRUMENT LANE) FIRST, OR PUT THE CURSOR ON A NOTE"); return; }
+        pattern.highlightCursorCell();
+    }
     std::vector<int> pick;
     juce::StringArray names;
     for (int i = 0; i < prv::kMaxInstruments; ++i)
@@ -2953,7 +2962,12 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
                 return true;
             }
             if (shift && ch == 'd') { sequence.cloneInPlace(); refreshAll(); return true; }                // K3 CLONE IN PLACE
-            if (! shift && ch == 'i' && onPattern) { askChangeInstrument(); return true; }                // K4 CHANGE INSTRUMENT...
+            if (! shift && ch == 'i')
+            {
+                if (onPattern) askChangeInstrument();
+                else setStatus ("CHANGE INSTRUMENT (CMD+I) WORKS ON THE PATTERN'S NOTES: HOME FIRST");
+                return true;
+            }                // K4 CHANGE INSTRUMENT...
             if (shift && ch == 'f' && onPattern) { pattern.showFillMenu(); return true; }                 // K5 FILL...
             if (! shift && ch == 'j' && onPattern) { showConditionMenu(); return true; }                  // K6 CONDITION...
             if (shift && ch == 'u' && onPattern) { pattern.muteNotes(); refreshAll(); return true; }       // (item 24) MUTE / UNMUTE the notes
@@ -4001,6 +4015,9 @@ void PaulaEditor::foldPanel (int bit, bool folded)
     auto& st = proc.editorState;
     if (st.sidebarTabs) st.sidebarFold = folded ? st.sidebarFold : (7 & ~bit);   // TABS: this one open, the others folded
     else st.sidebarFold = folded ? (st.sidebarFold | bit) : (st.sidebarFold & ~bit);
+    using F = PaulaProcessor::FocusSection;
+    if (folded && ((bit == 2 && st.focus == F::Block && (st.sidebarFold & 2)) || (bit == 1 && st.focus == F::Sequence && (st.sidebarFold & 1)) || (bit == 4 && st.focus == F::Instruments && (st.sidebarFold & 4))))
+        setFocusSection (F::Page);   // (PW6-C01: the keyboard never stays with a section that is folded away)
     resized();
     repaint();
     const juce::String name = bit == 1 ? "SEQUENCE" : bit == 2 ? "BLOCK" : "INSTRUMENTS";

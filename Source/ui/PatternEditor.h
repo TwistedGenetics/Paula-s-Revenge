@@ -149,6 +149,9 @@ public:
     // mouse selection of notes / effects (also used by tests). Columns count in
     // groups across the tracks: note+instrument, FX1, FX2 (when shown).
     bool hasSelection() const;
+    bool cursorHasNote() const;      // (PW6-C02) the cell under the cursor has a note or an instrument number
+    void highlightCursorCell();      // ... and it alone highlighted
+    void letGoOfFollow();            // (PW6-C01)
     // BREAK TOOLS on the highlighted part (right-click it): 0 REVERSE, 1 STUTTER, 2 RATCHET, 3 RE-SEQUENCE SLICES
     juce::String breakTool (int tool);
     juce::String setCondition (uint8_t param);   // ?xy on the highlighted notes (0: take it off)

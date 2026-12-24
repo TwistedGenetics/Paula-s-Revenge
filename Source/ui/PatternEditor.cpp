@@ -2415,6 +2415,17 @@ void PatternEditor::applyDrag (juce::Point<float> pos)
 // ---------------------------------------------------------------- selection
 bool PatternEditor::hasSelection() const { return sel.block >= 0 && sel.block == proc.song.safeBlock (st.block); }
 
+bool PatternEditor::cursorHasNote() const
+{
+    const auto& c = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (st.line, st.track);
+    return c.instr != 0 || (c.note > 0 && c.note <= kNoteMax);
+}
+void PatternEditor::highlightCursorCell()
+{
+    if (st.column == 1 || st.column == 2) selectInstrumentRange (st.line, st.line, st.track, st.track);
+    else selectRange (st.line, st.line, st.track, 0, st.track, 0);
+}
+
 bool PatternEditor::selectionArea (int& block, int& line0, int& line1, int& track0, int& track1) const
 {
     if (! hasSelection()) return false;
@@ -3311,6 +3322,15 @@ int PatternEditor::noteForKey (const juce::KeyPress& k) const
     return -1;
 }
 
+// (PW6-C01) playing with FOLLOW on: the cursor taken from the line being played and FOLLOW switched off (the song plays on). Else nothing
+void PatternEditor::letGoOfFollow()
+{
+    if (! st.follow || ! proc.player.isPlaying()) return;
+    st.follow = false;
+    if (onStatus) onStatus ("FOLLOW OFF - THE CURSOR IS YOURS WHILE IT PLAYS ON (CMD+F OR FOLLOW TO FOLLOW AGAIN)");
+    changed();
+}
+
 bool PatternEditor::keyPressed (const juce::KeyPress& k)
 {
     // (PB-002, Beta 3.1 checkpoint 2) a second lock on the same door: while a side section has the keyboard, the pattern
@@ -3377,8 +3397,16 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
             return true;
         }
     }
-    if (code == juce::KeyPress::upKey && ! cmd)   { if (! (proc.player.isPlaying() && st.follow)) moveLine (shift ? -4 : -1); return true; }
-    if (code == juce::KeyPress::downKey && ! cmd) { if (! (proc.player.isPlaying() && st.follow)) moveLine (shift ? 4 : 1); return true; }
+    // (PW6-C01, the owner's failed tests 36 and 42: "Up/down arrows do not work on the BLOCK page") while anything played with FOLLOW on -
+    // and it is on unless switched off - these keys were taken and did nothing. They now let go of FOLLOW and move the cursor from the
+    // line being played, as the BLOCK section's arrows let go of it; playing goes on, Cmd+F or FOLLOW follows again
+    if ((code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) && ! cmd)
+    {
+        letGoOfFollow();
+        moveLine ((code == juce::KeyPress::upKey ? -1 : 1) * (shift ? 4 : 1));
+        return true;
+    }
+    if (((code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey) && ! pagedView()) || code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey) letGoOfFollow();   // (pages: they turn while it follows, as before)
     if (code == juce::KeyPress::leftKey)  { if (shift) moveTrack (-1); else moveColumn (-1); return true; }
     if (code == juce::KeyPress::rightKey) { if (shift) moveTrack (1);  else moveColumn (1);  return true; }
     if (code == juce::KeyPress::tabKey)   { st.column = 0; moveTrack (shift ? -1 : 1); return true; }

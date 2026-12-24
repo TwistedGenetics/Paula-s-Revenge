@@ -1487,6 +1487,7 @@ bool BlockPanel::keyPressed (const juce::KeyPress& k)
             changed();
             if (letGo && onStatus) onStatus ("BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " SHOWN - FOLLOW OFF WHILE THE SONG PLAYS ON (CMD+F OR FOLLOW TO FOLLOW AGAIN)");
         }
+        else if (onStatus) onStatus (d < 0 ? "BLOCK 000 IS THE FIRST" : "BLOCK " + juce::String (st.block).paddedLeft ('0', 3) + " IS THE LAST (NEW OR CLONE MAKES ANOTHER)");   // (PW6-C01: never silent)
         return true;
     }
     if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }
