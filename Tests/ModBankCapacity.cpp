@@ -33,12 +33,12 @@ namespace
 int failures = 0;
 #define STUDY_CHECK(c) do { if (! (c)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
 
-constexpr int kBanks = kMixInstruments + 1;   // 63 instruments' and the mixer's
+constexpr int kBanks = kAllBanks;   // 63 instruments', the mixer's of PW.5 and every mixer channel's (PW.6)
 
 // a source at its heaviest (or, typical, plain), with `routes` routes into its bank's own scope
 void fill (Modulator& m, int bank, int k, int routes, bool heavy)
 {
-    const bool lfo = k < kBankLfos;
+    const bool lfo = k < kBankEnv0;
     initModulator (m, lfo ? ModSource::Lfo : ModSource::Env);
     if (heavy && lfo)
     {
@@ -135,10 +135,10 @@ int main (int argc, char** argv)
     {
         for (int k = 0; k < kBankSources; ++k) fill (worst[(size_t) b].src[k], b, k, kModRoutes, true);
         fill (typical[(size_t) b].src[0], b, 0, 2, false);
-        fill (typical[(size_t) b].src[kBankLfos], b, kBankLfos, 2, false);
+        fill (typical[(size_t) b].src[kBankEnv0], b, kBankEnv0, 2, false);
     }
     (void) measure (worst, 48000, 256, 0.5);   // (a warm-up)
-    std::printf ("\n%-8s %-6s | %-34s | %-34s\n", "rate", "block", "TYPICAL (2 sources a bank, 2 routes)", "WORST (all 576 on, heaviest, 8 routes)");
+    std::printf ("\n%-8s %-6s | %-34s | %-34s\n", "rate", "block", "TYPICAL (2 sources a bank, 2 routes)", "WORST (all of them on, heaviest, 8 routes)");
     std::printf ("%-8s %-6s | %8s %8s %8s %7s | %8s %8s %8s %7s\n", "", "", "mean us", "p99 us", "max us", "CPU %", "mean us", "p99 us", "max us", "CPU %");
     long allocs = 0;
     bool ok = true;

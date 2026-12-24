@@ -363,6 +363,12 @@ inline bool isEqTarget (int target) { return target >= kModEqBase && target < kM
 inline bool isInstEqTarget (int target) { return target >= kModEqInstBase && target < kModEqBase + kModEqOwners; }
 static_assert (kModInstStripBase + kModInstStripCount <= kModEqBase && kModEqBase + kModEqOwners <= kModMacroBase, "EQ targets overlap");
 
+// (PW.6) the mixer channels' modulation banks, in this order: the tracks, the groups, the returns, the master
+constexpr int kChanBankGroup = kMixTracks, kChanBankReturn = kChanBankGroup + kGroups, kChanBankMaster = kChanBankReturn + kReturns;
+constexpr int kChanBanks = kChanBankMaster + 1;
+// every bank by number: 0 .. 62 an instrument's, kMixerWideBank PW.5's one bank for the whole mixer, then the channels'
+constexpr int kMixerWideBank = kMixInstruments, kChanBank0 = kMixerWideBank + 1, kAllBanks = kChanBank0 + kChanBanks;
+
 struct MixerSettings
 {
     ChannelStrip ch[kMixTracks];
@@ -397,7 +403,10 @@ struct MixerSettings
     AutoTarget   trackAuto[kMixTracks][kTrackKnobs];   // each track's AUTO A (V) and AUTO B (J)
     FxSlot       inst[kMixInstruments][kInstInserts];  // each instrument's own inserts (4 since stage 6)
     ModSettings  mods;                                  // MODULATION: 32 modulators (D8) and their routes
-    BankRef      bank;                                  // (Modulation V4) the mixer's own bank (LFO 1-5, ENV 1-4): MIXER MODULATION; REQUIRED chunk MBNK
+    BankRef      bank;                                  // (Modulation V4) PW.5's one bank for the whole mixer: kept as it was, played and edited (REQUIRED chunk MBNK)
+    BankRef      chanBank[kChanBanks];                  // (PW.6) every mixer channel's own: tracks, G1-G8, returns A / B, the master (REQUIRED chunk MCBK)
+    bool usesChanBanks() const { for (const auto& b : chanBank) if (b) return true; return false; }
+    template <class F> void eachMixerBank (F&& f) { if (auto* b = bank.get()) f (*b); for (auto& c : chanBank) if (auto* b = c.get()) f (*b); }
     InstMacro    instMacro[kMixInstruments][kInstMacros];   // each instrument's 4 MACRO knobs
     DuckSettings duck;                                  // (v0.96) the SIDECHAIN DUCK
     // (Test Build 6, D7) the song's TREMOLO GATEs work: on once one is switched on here, and in a v41 song that has one. A

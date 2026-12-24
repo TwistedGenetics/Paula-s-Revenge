@@ -89,7 +89,7 @@ void BankDock::refresh()
         tabBtn[k]->setToggleState (k == sel, juce::dontSendNotification);
         tabBtn[k]->setEnabled (shownBank >= 0);
     }
-    triggerBtn.setVisible (shownBank == kMixerBank && sel >= kBankLfos);   // (a mixer ENV: what triggers it)
+    triggerBtn.setVisible (shownBank == kMixerBank && sel >= kBankEnv0);   // (a mixer ENV: what triggers it)
     if (triggerBtn.isVisible()) triggerBtn.setButtonText ("TRIGGER: " + triggerText());
     // a bank not made yet is shown as a new one would be (its sources with their defaults): mapping a control makes it
     static const ModBank fresh = makeModBank();
@@ -259,7 +259,7 @@ juce::String BankDock::triggerText() const
 
 void BankDock::setMixerTrigger (int track, int instrument)
 {
-    if (shownBank != kMixerBank || sel < kBankLfos) return;
+    if (shownBank != kMixerBank || sel < kBankEnv0) return;
     const juce::String what = instrument >= 0 ? "INSTRUMENT " + juce::String::toHexString (instrument + 1).paddedLeft ('0', 2).toUpperCase() : track >= 0 ? "TRACK " + juce::String (track + 1) : juce::String ("ANY NOTE");
     editBankSource (proc, kMixerBank, sel, "TRIGGER " + what, false, [track, instrument] (Modulator& m)
     {

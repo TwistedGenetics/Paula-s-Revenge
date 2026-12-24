@@ -128,7 +128,7 @@ int ModGraph::addPoint (float t, float v)
     if (! editsPoints()) return -1;
     const auto& x = shape();
     const int n = x.numPts;
-    if (n >= kModPoints || n < 2) { if (onStatus && n >= kModPoints) onStatus ("16 POINTS ALREADY - REMOVE ONE FIRST"); return -1; }
+    if (n >= kModPointsPool || n < 2) { if (onStatus && n >= kModPointsPool) onStatus ("16 POINTS ALREADY - REMOVE ONE FIRST"); return -1; }
     if (snapping) { t = snapT (t); v = snapV (v); }
     v = juce::jlimit (0.0f, 1.0f, v);
     if (t <= x.pts[0].t || t >= x.pts[n - 1].t) return -1;
@@ -139,7 +139,7 @@ int ModGraph::addPoint (float t, float v)
     edit (msegLabel ? "MSEG POINT ADDED" : "LFO POINT ADDED", false, [at, t, v] (Modulator& m)
     {
         auto& s = m.x;
-        if (s.numPts >= kModPoints) return;
+        if (s.numPts >= kModPointsPool) return;
         for (int i = s.numPts; i > at; --i) s.pts[i] = s.pts[i - 1];
         s.pts[at] = { t, v, 0.0f };
         ++s.numPts;

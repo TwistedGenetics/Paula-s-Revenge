@@ -42,14 +42,14 @@ void heavy (Modulator& m, int i, int routes, bool plugins)
     initModulator (m, src);
     if (src == ModSource::Mseg)
     {
-        m.x.numPts = kModPoints;
-        for (int k = 0; k < kModPoints; ++k) m.x.pts[k] = { (float) k / (kModPoints - 1), (float) ((k * 5) % 7) / 6.0f, (k % 3 - 1) * 0.6f };
+        m.x.numPts = kModPointsPool;
+        for (int k = 0; k < kModPointsPool; ++k) m.x.pts[k] = { (float) k / (kModPointsPool - 1), (float) ((k * 5) % 7) / 6.0f, (k % 3 - 1) * 0.6f };
         m.p[2] = 1.0f; m.p[1] = 0.0f; m.p[0] = 0.3f;   // looping, free
     }
     if (src == ModSource::Lfo)
     {
-        m.x.drawn = true; m.x.numPts = kModPoints;
-        for (int k = 0; k < kModPoints; ++k) m.x.pts[k] = { (float) k / (kModPoints - 1), (float) ((k * 3) % 5) / 4.0f, 0.5f };
+        m.x.drawn = true; m.x.numPts = kModPointsPool;
+        for (int k = 0; k < kModPointsPool; ++k) m.x.pts[k] = { (float) k / (kModPointsPool - 1), (float) ((k * 3) % 5) / 4.0f, 0.5f };
         m.x.delay = 0.2f; m.x.fade = 0.4f; m.x.offset = 0.1f; m.x.unipolar = true; m.p[2] = 0.0f; m.p[1] = 0.7f;
     }
     if (src == ModSource::Stepper) { m.x.stepCount = kModStepsMax; m.x.swing = 0.6f; m.p[2] = 0.4f; m.p[3] = 1.0f; }
@@ -117,7 +117,7 @@ int main (int argc, char** argv)
                  kMods * kModRoutes, kModRoutes, kMods * kModRoutes + kMixInstruments * kInstMacros * kInstMacroRoutes);
     // the file: v25 record per modulator (source, 6 params, 16 steps, 8 routes without names) and the v41 record at its largest
     const int v25 = 1 + 1 + kModParams * 4 + kModSteps * 4 + 1 + kModRoutes * (4 + 4 + 4 + 4 + 4);
-    const int v41 = 1 + 2 + 3 * 4 + 1 + 1 + 4 + (kModStepsMax - kModSteps) * 4 + 1 + 1 + kModPoints * 12;
+    const int v41 = 1 + 2 + 3 * 4 + 1 + 1 + 4 + (kModStepsMax - kModSteps) * 4 + 1 + 1 + kModPointsPool * 12;
     std::printf ("file: up to %d bytes per modulator (v25 %d + v41 %d, before route names and compression); %d modulators: %d bytes\n",
                  v25 + v41, v25, v41, kMods, kMods * (v25 + v41));
     std::printf ("format: the modulator's number and the count are bytes (room for 255); a song from a %d-modulator build that\n"

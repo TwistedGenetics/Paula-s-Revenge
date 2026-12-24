@@ -19,13 +19,23 @@ namespace prv
 #endif
 constexpr int kMods = PRV_MOD_CAPACITY, kModRoutes = 8, kModSteps = 16, kModParams = 6;
 constexpr int kModsLegacy = 16;
-// (Modulation V4) every instrument's bank - and the mixer's - holds LFO 1-5 and ENV 1-4 (the spec's nine sources)
-constexpr int kBankLfos = 5, kBankEnvs = 4, kBankSources = kBankLfos + kBankEnvs;      // (D8) the modulators an earlier build holds (v25-v40 and v41 before D8)
+// (PW.6, unified modulation) every bank - an instrument's, a mixer channel's - holds LFO 1-8, DRAW 1-4 (LFOs with a wave you draw) and
+// ENV 1-8, in that order. Up to PW.5 a bank held LFO 1-5 and ENV 1-4: bankSourceFromPw5 says where each of those nine is now
+constexpr int kBankLfos = 8, kBankDraws = 4, kBankEnvs = 8, kBankSources = kBankLfos + kBankDraws + kBankEnvs;
+constexpr int kBankDraw0 = kBankLfos, kBankEnv0 = kBankLfos + kBankDraws;   // (DRAW 1's and ENV 1's places)
+constexpr int kPw5BankLfos = 5, kPw5BankSources = 9;
+constexpr int bankSourceFromPw5 (int k) { return k < kPw5BankLfos ? k : kBankEnv0 + (k - kPw5BankLfos); }
 // (Test Build 6, ModEngine extension: ENV an ADSR envelope, MSEG a multi-stage envelope you draw - both new sources, so a
 // song with one is saved as v41 (D2) and earlier builds refuse it)
 enum class ModSource : uint8_t { Off = 0, Lfo, Follower, Stepper, Random, Key, Velocity, Macro, Env, Mseg, Count };
 constexpr int kModStepsMax = 32;     // (Test Build 6) a STEPPER with its own step count: up to 32
-constexpr int kModPoints = 16;       // (Test Build 6) a drawn shape's points (MSEG, an LFO's DRAWN wave)
+constexpr int kModPoints = 64;       // a drawn shape's points (PW.6: a bank's DRAW 1-4, drawn freehand)
+constexpr int kModPointsPool = 16;   // (Test Build 6) ... of the song's 32 modulators (MSEG, an LFO's DRAWN wave): what v41 and the PW.5 banks hold
+// (PW.6) what starts a bank's LFO or ENV again. AsBefore: the source's own switches, exactly as up to PW.5 (an LFO: SYNC without RETRIG is
+// locked to the song's position, RETRIG follows NOTES FROM or the bank's instrument). FREE: never restarted - in Hz, or at a rate from the
+// song's tempo with its phase its own. SONG: its phase is the song's position. TRACK: the notes of NOTES FROM's track. INSTRUMENT: the notes
+// of notesInstr (none set: the bank's own instrument; a mixer channel's: nothing). MANUAL: the TRIGGER key only
+enum class ModTrig : uint8_t { AsBefore = 0, Free, Song, Track, Instrument, Manual, Count };
 
 // (Test Build 6) a point of a drawn shape: where (0 .. 1 of its length), how high (0 .. 1), and how the line from it to
 // the next one bends (-1 .. 1; 0 straight, + slow then fast, - fast then slow)
@@ -55,12 +65,19 @@ struct ModExt
     // and from the keys (MIDI or the computer keyboard) while it is the one played - in place of NOTES FROM (kept, used again when AUTO
     // goes). -1: NOTES FROM, as before. A song with one is saved with the REQUIRED chunk MNIN (v43)
     int   notesInstr = -1;
+    // (PW.6) banks only (IBNK / MBNK layout 3, MCBK); every default "as before"
+    ModTrig trig = ModTrig::AsBefore;             // LFO / ENV: what starts it again
+    bool  smooth = false;                         // DRAWN: a smooth line through its points (else straight, or as each point's curve bends it)
+    bool  fullDivs = false;                       // LFO, synced: RATE picks from the full list (1/32 T .. 8 BARS), not the twelve of up to PW.5
+    float envDelay = 0.0f, envHold = 0.0f;        // ENV: DELAY before its attack, HOLD at its top (as ATTACK: 0 none, else 1 ms .. 10 s)
+    bool usesPw6() const { return trig != ModTrig::AsBefore || smooth || fullDivs || envDelay != 0.0f || envHold != 0.0f || numPts > kModPointsPool; }
 
     bool operator== (const ModExt& o) const
     {
         if (offset != o.offset || delay != o.delay || fade != o.fade || unipolar != o.unipolar || oneShot != o.oneShot
             || drawn != o.drawn || stepCount != o.stepCount || swing != o.swing || numPts != o.numPts || sustainPt != o.sustainPt
-            || bypass != o.bypass || notesInstr != o.notesInstr) return false;
+            || bypass != o.bypass || notesInstr != o.notesInstr || trig != o.trig || smooth != o.smooth || fullDivs != o.fullDivs
+            || envDelay != o.envDelay || envHold != o.envHold) return false;
         for (int i = 0; i < kModStepsMax - kModSteps; ++i) if (steps2[i] != o.steps2[i]) return false;
         for (int i = 0; i < kModPoints; ++i) if (! (pts[i] == o.pts[i])) return false;
         return true;
@@ -180,12 +197,13 @@ struct ModSettings
         return false;
     }
 };
-// (Modulation V4, MOD-V4 A) an instrument's - or the mixer's - modulation bank: LFO 1-5 and ENV 1-4, shared by its EDIT page and all its
+// (Modulation V4, MOD-V4 A) an instrument's - or the mixer's - modulation bank: LFO 1-8, DRAW 1-4 and ENV 1-8, shared by its EDIT page and all its
 // FX slots (it follows the instrument's identity: reorder, duplicate, purge, REPLACE - KEEP SETTINGS). Each source's routes are its
 // destinations (the modulator's own 8, so D8 links, route-amount automation and the 32-sample grid apply unchanged); a bank holds at most
 // kBankRouteCap in all. A bank's link (kModModBase + k) means its own source k. Sources are made with their defaults by makeModBank
 // (Modulation.h); a bank with no routes moves nothing. A song with one is saved with the REQUIRED chunk IBNK / MBNK (v43)
-constexpr int kBankRouteCap = 64;
+constexpr int kPw5BankRouteCap = 64;                       // (what a PW.5 file's bank may hold)
+constexpr int kBankRouteCap = kBankSources * kModRoutes;   // (PW.6: every source's own eight)
 struct ModBank
 {
     Modulator src[kBankSources];

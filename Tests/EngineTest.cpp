@@ -14243,7 +14243,7 @@ static void testModV4Dsp()
     // ---- A. the sources alone: instrument 02's LFO 1 (SINE, free, 0.7 = 2.52 Hz) and ENV 1 (struck at 5120, let go at 48128)
     ModBank bk = makeModBank();
     bk.src[0].p[0] = 0.0f; bk.src[0].p[1] = 0.7f; bk.src[0].p[2] = 0.0f; to (bk.src[0], 0, kModInstStripBase + 1, 0, 0.5f);
-    bk.src[kBankLfos].p[0] = 0.25f; bk.src[kBankLfos].p[1] = 0.3f; bk.src[kBankLfos].p[2] = 0.6f; bk.src[kBankLfos].p[3] = 0.3f; to (bk.src[kBankLfos], 0, kModInstStripBase + 1, 1, 0.5f);
+    bk.src[kBankEnv0].p[0] = 0.25f; bk.src[kBankEnv0].p[1] = 0.3f; bk.src[kBankEnv0].p[2] = 0.6f; bk.src[kBankEnv0].p[3] = 0.3f; to (bk.src[kBankEnv0], 0, kModInstStripBase + 1, 1, 0.5f);
     std::vector<const Modulator*> v ((size_t) kModBankSlots, &off); std::vector<int> io ((size_t) kModBankSlots, -1), lb ((size_t) kModBankSlots, 0);
     for (int k = 0; k < kBankSources; ++k) { const int s = modBankSlot (1, k); v[(size_t) s] = &bk.src[k]; io[(size_t) s] = 1; lb[(size_t) s] = modBankSlot (1, 0); }
     // run `seconds` in blocks of n at sr; record each source's output at every block's end, with the sample count there
@@ -14259,7 +14259,7 @@ static void testModV4Dsp()
             be->setTransport ((double) pos / sr * 2.9, true);
             be->runView (v.data(), io.data(), lb.data(), n, 174.0, nullptr);
             pos += n;
-            t.at.push_back (pos); t.lfo.push_back (be->output (modBankSlot (1, 0))); t.env.push_back (be->output (modBankSlot (1, kBankLfos)));
+            t.at.push_back (pos); t.lfo.push_back (be->output (modBankSlot (1, 0))); t.env.push_back (be->output (modBankSlot (1, kBankEnv0)));
         }
         return t;
     };
@@ -14360,6 +14360,153 @@ static void testModV4Dsp()
     }
 }
 
+// (PW.6, unified modulation) TWENTY SOURCES A BANK, HOW EACH IS TRIGGERED, AND A BANK FOR EVERY MIXER CHANNEL (PRV_ONLY=unimod):
+// 1. a bank is LFO 1-8, DRAW 1-4, ENV 1-8 and every one of the twenty moves its destination; 2. FREE + SYNC + 1/4 runs at a quarter note, never
+// restarted by notes, a start or a seek (control: the same with TRIGGER: INSTRUMENT is); 3. FREE in Hz ignores the tempo; 4. SONG: the song's
+// position gives the phase - after a seek and a loop too, synced and in Hz; 5. TRACK and INSTRUMENT follow only what they name, several notes in
+// one block restart once, INSTRUMENT with none set on a mixer channel is still; 6. MANUAL: only its key, an ENV let go with it; 7. ENV's DELAY and
+// HOLD in seconds; 8. DRAW's smooth line; 9. every mixer channel's bank moves its own channel, independently, and is remapped with its track;
+// 10. no allocation in the engine is checked by profile.modbank
+static void testUnifiedModulation()
+{
+    std::printf ("\n== PW.6: unified modulation (LFO 1-8, DRAW 1-4, ENV 1-8; TRIGGER; a bank for every mixer channel)\n");
+    auto to = [] (Modulator& md, int k, int target, int param, float amt) { ModRoute r; r.target = target; r.param = param; r.amount = amt; md.route[k] = r; };
+    static const Modulator off {};
+    struct Rig
+    {
+        std::vector<const Modulator*> v; std::vector<int> io, lb; std::unique_ptr<BankEngine> e; double ppq = 0, bpm = 120, sr = 48000;
+        explicit Rig (const ModBank& b, int bank) : v ((size_t) kModBankSlots, &off), io ((size_t) kModBankSlots, -1), lb ((size_t) kModBankSlots, 0), e (std::make_unique<BankEngine>()), at (bank)
+        {
+            for (int k = 0; k < kBankSources; ++k) { const auto s = (size_t) modBankSlot (bank, k); v[s] = &b.src[k]; io[s] = bank < kMixInstruments ? bank : -1; lb[s] = modBankSlot (bank, 0); }
+            e->prepare (sr); e->reset();
+        }
+        void block (int n = 240, bool playing = true) { if (playing) ppq += n * bpm / 60.0 / sr; e->setTransport (ppq, playing); e->runView (v.data(), io.data(), lb.data(), n, bpm, nullptr); }
+        float out (int k) const { return e->output (modBankSlot (at, k)); }
+        int at;
+    };
+    const float quarter = 6.0f / 11.0f;   // (RATE's 1/4 among the twelve)
+    // 1.
+    {
+        ModBank b = makeModBank(); bool kinds = kBankSources == 20;
+        for (int k = 0; k < kBankSources; ++k)
+        {
+            kinds = kinds && b.src[k].source == (k < kBankEnv0 ? ModSource::Lfo : ModSource::Env) && b.src[k].x.drawn == (k >= kBankDraw0 && k < kBankEnv0);
+            to (b.src[k], 0, trackSlot (0, k / kFxParams), k % kFxParams, 0.5f);
+        }
+        Rig r (b, 4); std::vector<float> most ((size_t) kBankSources, 0.0f);
+        r.e->noteOn (2, 48, 1.0f, 4);
+        for (int i = 0; i < 400; ++i) { r.block(); for (int k = 0; k < kBankSources; ++k) most[(size_t) k] = std::max (most[(size_t) k], std::abs (r.e->slotOffset[trackSlot (0, k / kFxParams)][k % kFxParams])); }
+        int moved = 0; for (float m : most) moved += m > 0.2f;
+        std::printf ("  1. 8 LFO + 4 DRAW + 8 ENV %s; %d of 20 move what they are sent to\n", kinds ? "yes" : "NO", moved);
+        CHECK (kinds && moved == 20);
+    }
+    // 2.-5. a saw's output is its phase: v = 2 ph - 1
+    auto saw = [&] (ModTrig t, bool sync, float rate) { ModBank b = makeModBank(); auto& l = b.src[0]; l.p[0] = 2.0f / 5.0f; l.p[1] = rate; l.p[2] = sync ? 1.0f : 0.0f; l.x.trig = t; to (l, 0, kModStripBase, 0, 0.5f); return b; };
+    auto ph = [] (float v) { return (v + 1.0f) * 0.5f; };
+    auto apart = [] (double a, double b) { double d = std::abs (a - b); d -= std::floor (d); return std::min (d, 1.0 - d); };
+    {
+        auto run = [&] (ModTrig t)
+        {
+            const ModBank b = saw (t, true, quarter); Rig r (b, 4); double worst = 0;
+            for (int i = 1; i <= 2000; ++i)
+            {
+                if (i % 37 == 0) r.e->noteOn (2, 40 + i % 12, 1.0f, 4);
+                if (i == 700) r.ppq += 3.37;                         // (a seek)
+                if (i == 1100 || i == 1101) r.block (240, false); else r.block();   // (stopped, started)
+                worst = std::max (worst, apart (ph (r.out (0)), i * 240 * 2.0 / 48000.0));   // (120 BPM: two quarters a second)
+            }
+            return worst;
+        };
+        const double freeW = run (ModTrig::Free), instW = run (ModTrig::Instrument);
+        std::printf ("  2. SYNC + FREE + 1/4 over notes, a seek, a stop and a start: at most %.1e of a cycle from a steady quarter note (control, TRIGGER: INSTRUMENT: %.2f)\n", freeW, instW);
+        CHECK (freeW < 1e-3 && instW > 0.2);
+    }
+    {
+        double worst = 0; const ModBank b = saw (ModTrig::Free, false, 0.5f); Rig r (b, 4); const double hz = 0.02 * std::sqrt (1000.0);
+        for (int i = 1; i <= 2000; ++i) { r.bpm = i < 900 ? 120 : 174; r.block(); worst = std::max (worst, apart (ph (r.out (0)), i * 240 * hz / 48000.0)); }
+        std::printf ("  3. FREE in HZ across a tempo change: at most %.1e of a cycle off\n", worst);
+        CHECK (worst < 1e-3);
+    }
+    {
+        double ws = 0, wh = 0; const double hz = 0.02 * std::pow (1000.0, 0.6);
+        const ModBank a = saw (ModTrig::Song, true, quarter), h = saw (ModTrig::Song, false, 0.6f); Rig ra (a, 4), rh (h, 4);
+        for (int i = 1; i <= 1500; ++i)
+        {
+            if (i == 400) { ra.ppq = rh.ppq = 17.3; }                 // (a seek)
+            if (i > 600 && i % 200 == 0) { ra.ppq -= 4.0; rh.ppq -= 4.0; }   // (a loop of a bar)
+            if (i % 50 == 0) { ra.e->noteOn (1, 40, 1.0f, 4); rh.e->noteOn (1, 40, 1.0f, 4); }
+            ra.block(); rh.block();
+            ws = std::max (ws, apart (ph (ra.out (0)), ra.ppq)); wh = std::max (wh, apart (ph (rh.out (0)), rh.ppq / 2.0 * hz));
+        }
+        std::printf ("  4. SONG through a seek and loops: synced %.1e, in HZ %.1e of a cycle from the song's position\n", ws, wh);
+        CHECK (ws < 1e-3 && wh < 1e-3);
+    }
+    {
+        // a mixer channel's bank (G3's): TRACK 6, then INSTRUMENT 09, then INSTRUMENT with none
+        auto restarts = [&] (ModTrig t, int track, int instr)
+        {
+            ModBank b = saw (t, false, 0.2f); auto& l = b.src[0];
+            const auto& ps = modParams (ModSource::Lfo); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "NOTES FROM") l.p[i] = (float) (track + 1) / (float) kMixTracks;
+            l.x.notesInstr = instr;
+            Rig r (b, kChanBank0 + kChanBankGroup + 2); int n = 0; std::string who; float last = 0;
+            r.block(); last = r.out (0);
+            struct Hit { int track, instr; char c; };
+            for (auto hit : { Hit { 5, 3, 'a' }, Hit { 7, 8, 'b' }, Hit { 5, 8, 'c' }, Hit { 1, 2, 'd' } })
+            {
+                for (int i = 0; i < 40; ++i) { r.block(); last = r.out (0); }
+                r.e->noteOn (hit.track, 40, 1.0f, hit.instr); r.e->noteOn (hit.track, 43, 1.0f, hit.instr);   // (two at once)
+                r.block(); if (r.out (0) < last - 0.01f) { ++n; who += hit.c; }
+                last = r.out (0); r.block(); if (r.out (0) < last) ++n;   // (never a second restart)
+            }
+            return who + std::to_string (n);
+        };
+        const auto tr = restarts (ModTrig::Track, 5, -1), in = restarts (ModTrig::Instrument, -1, 8), none = restarts (ModTrig::Instrument, -1, -1);
+        std::printf ("  5. a group's LFO: TRACK 6 -> %s, INSTRUMENT 09 -> %s, INSTRUMENT with none set -> %s\n", tr.c_str(), in.c_str(), none.c_str());
+        CHECK (tr == "ac2" && in == "bc2" && none == "0");
+    }
+    {
+        // 6. MANUAL, and 7. DELAY / HOLD
+        ModBank b = makeModBank(); auto& e = b.src[kBankEnv0 + 7]; e.x.trig = ModTrig::Manual; e.p[0] = 0; e.p[1] = 0; e.p[2] = 1.0f; e.p[3] = 0; to (e, 0, kModStripBase, 0, 0.5f);
+        Rig r (b, 4); const int slot = modBankSlot (4, kBankEnv0 + 7);
+        r.e->noteOn (2, 40, 1.0f, 4); for (int i = 0; i < 20; ++i) r.block();
+        const bool still = r.out (kBankEnv0 + 7) == 0.0f;
+        r.e->manualTrigger (slot, true); r.block(); r.block(); const bool up = r.out (kBankEnv0 + 7) == 1.0f;
+        for (int i = 0; i < 50; ++i) r.block(); const bool held = r.out (kBankEnv0 + 7) == 1.0f;
+        r.e->manualTrigger (slot, false); r.block(); r.block(); const bool down = r.out (kBankEnv0 + 7) == 0.0f;
+        ModBank d = makeModBank(); auto& q = d.src[kBankEnv0]; q.p[0] = 0; q.p[1] = 0.3f; q.p[2] = 0; q.x.envDelay = 0.6f; q.x.envHold = 0.7f; to (q, 0, kModStripBase, 0, 0.5f);
+        Rig s (d, 4); s.e->noteOn (2, 40, 1.0f, 4); double rise = -1, fall = -1;
+        for (int i = 1; i < 40000 && fall < 0; ++i) { s.block (24); const float v = s.out (kBankEnv0); if (rise < 0 && v >= 0.999f) rise = i * 24 / 48000.0; if (rise >= 0 && v < 0.999f) fall = i * 24 / 48000.0; }
+        const double wd = modEnvSeconds (0.6f), wh = modEnvSeconds (0.7f);
+        std::printf ("  6. MANUAL: a note leaves it still %s, its key starts it %s, held %s, let go %s. 7. DELAY %.3f s (%.3f), HOLD %.3f s (%.3f)\n", still ? "yes" : "NO", up ? "yes" : "NO", held ? "yes" : "NO", down ? "yes" : "NO", rise, wd, fall - rise, wh);
+        CHECK (still && up && held && down && std::abs (rise - wd) < 0.002 && std::abs (fall - rise - wh) < 0.002);
+    }
+    {
+        ModExt x; x.numPts = 3; x.pts[0] = { 0, 0, 0 }; x.pts[1] = { 0.5f, 1, 0 }; x.pts[2] = { 1, 0, 0 };
+        const double lin = modShapeAt (x, 0.125); x.smooth = true; const double sm = modShapeAt (x, 0.125), mid = modShapeAt (x, 0.5); double hi = 0; for (int i = 0; i <= 1000; ++i) hi = std::max (hi, modShapeAt (x, i / 1000.0));
+        std::printf ("  8. DRAW: straight %.3f, smooth %.3f a quarter of the way up; its point kept %.3f, never past it %.3f\n", lin, sm, mid, hi);
+        CHECK (std::abs (lin - 0.25) < 1e-6 && std::abs (sm - 0.15625) < 1e-6 && mid == 1.0 && hi <= 1.0);
+    }
+    {
+        // 9. through the whole player: one channel's bank turns the master down; another's, its own rate - each heard, both add up; the track's moves with it
+        auto song = [&] (bool a, bool m)
+        {
+            auto s = std::make_unique<Song> (makeSong());
+            auto dc = [&] (BankRef& r, int target, float amt) { r.p = std::make_unique<ModBank> (makeModBank()); auto& e = r.p->src[0]; initModulator (e, ModSource::Macro); e.p[0] = 1.0f; to (e, 0, target, 0, amt); };
+            if (a) for (int t = 0; t < kMaxTracks && t < kMixTracks; ++t) dc (s->mixer.chanBank[t], kModStripBase + t, -0.5f);
+            if (m) dc (s->mixer.chanBank[kChanBankMaster], kModMasterStrip, -0.5f);
+            return s;
+        };
+        auto level = [] (Song& s) { auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->setSong (&s); p->mixer().syncEffectsNow (s.mixer); p->playBlock (0); std::vector<float> l (512), r (512); double e = 0; for (int i = 0; i < 100; ++i) { p->render (l.data(), r.data(), 512); if (i > 5) for (float x : l) e += (double) x * x; } return std::sqrt (e); };
+        auto s0 = song (false, false), sa = song (true, false), sm = song (false, true), sb = song (true, true);
+        const double l0 = level (*s0), la = level (*sa) / l0, lm = level (*sm) / l0, lb = level (*sb) / l0;
+        auto s = song (true, false); s->mixer.chanBank[0].p->src[3].p[1] = 0.123f;
+        TrackPerm perm; for (int t = 0; t < kMaxTracks; ++t) perm[(size_t) t] = t; perm[0] = 1; perm[1] = 0;
+        const bool moved = applyTrackOrder (*s, perm) && s->mixer.chanBank[1].p->src[3].p[1] == 0.123f && s->mixer.chanBank[1].p->src[0].route[0].target == kModStripBase + 1 && s->mixer.chanBank[0].p->src[0].route[0].target == kModStripBase;
+        std::printf ("  9. the tracks' banks at -50 %%: x%.3f, the master's: x%.3f, both: x%.3f; a track moved takes its bank %s\n", la, lm, lb, moved ? "yes" : "NO");
+        CHECK (l0 > 0.1 && std::abs (la - 0.5) < 0.01 && std::abs (lm - 0.5) < 0.01 && std::abs (lb - 0.25) < 0.01 && moved);
+    }
+}
+
 static void testModBanks()
 {
     std::printf ("\n== MOD-V4 A: modulation banks (LFO 1-5, ENV 1-4 per instrument and the mixer)\n");
@@ -14381,8 +14528,8 @@ static void testModBanks()
     {
         ModBank bk = makeModBank();
         bk.src[1].p[1] = 0.42f; to (bk.src[1], 0, slot, 0, 0.7f);
-        bk.src[6].p[0] = 0.1f; bk.src[6].p[1] = 0.3f; bk.src[6].p[2] = 0.5f; bk.src[6].p[3] = 0.2f; to (bk.src[6], 0, slot, 1, 0.8f);
-        ModSettings s; s.mod[4] = bk.src[1]; s.mod[9] = bk.src[6]; s.mod[9].x.notesInstr = 3;
+        bk.src[kBankEnv0 + 1].p[0] = 0.1f; bk.src[kBankEnv0 + 1].p[1] = 0.3f; bk.src[kBankEnv0 + 1].p[2] = 0.5f; bk.src[kBankEnv0 + 1].p[3] = 0.2f; to (bk.src[kBankEnv0 + 1], 0, slot, 1, 0.8f);
+        ModSettings s; s.mod[4] = bk.src[1]; s.mod[9] = bk.src[kBankEnv0 + 1]; s.mod[9].x.notesInstr = 3;
         const ModBank* banks[kMixInstruments + 1] {}; banks[3] = &bk;
         std::vector<const Modulator*> v; std::vector<int> io, lb; view (v, io, lb, banks);
         auto pe = std::make_unique<ModEngine>(); pe->prepare (48000); pe->reset();
@@ -14398,8 +14545,8 @@ static void testModBanks()
             pe->setTransport (k * 0.01, true); be->setTransport (k * 0.01, true);
             pe->run (s, 256, 120.0); be->runView (v.data(), io.data(), lb.data(), 256, 120.0);
             worstL = std::max (worstL, std::abs (pe->output (4) - be->output (modBankSlot (3, 1))));
-            worstE = std::max (worstE, std::abs (pe->output (9) - be->output (modBankSlot (3, 6))));
-            envPeak = std::max (envPeak, be->output (modBankSlot (3, 6)));
+            worstE = std::max (worstE, std::abs (pe->output (9) - be->output (modBankSlot (3, kBankEnv0 + 1))));
+            envPeak = std::max (envPeak, be->output (modBankSlot (3, kBankEnv0 + 1)));
         }
         std::printf ("  1. bank LFO 2 vs the pool's: %.1e; bank 03's ENV 2 vs the pool's ENV on AUTO 03: %.1e (peak %.3f)\n", (double) worstL, (double) worstE, (double) envPeak);
         CHECK (worstL == 0.0f && worstE == 0.0f && envPeak > 0.3f);
@@ -14541,7 +14688,7 @@ static void testModBanks()
         s->instruments[4].bank.p = std::make_unique<ModBank> (makeModBank());
         to (s->instruments[4].bank.p->src[0], 0, kModInstStripBase + 4, 0, 0.3f);   // (its own VOL)
         s->mixer.bank.p = std::make_unique<ModBank> (makeModBank());
-        auto& mb = s->mixer.bank.p->src[kBankLfos];   // (ENV 1)
+        auto& mb = s->mixer.bank.p->src[kBankEnv0];   // (ENV 1)
         to (mb, 0, kModInstStripBase + 6, 1, 0.5f);   // (instrument 07's OUT)
         mb.x.notesInstr = 4;                           // (triggered by instrument 05's notes)
         const auto plan = planInstrumentPurge (*s);
@@ -14550,11 +14697,11 @@ static void testModBanks()
         const int n5 = plan.newIndex[4], n7 = plan.newIndex[6];
         const auto* ib = s->instruments[(size_t) n5].bank.get();
         const bool ok = ok7Used && applied && n5 == 0 && n7 == 1 && ib != nullptr && ib->src[0].route[0].target == kModInstStripBase + n5
-                     && s->mixer.bank.p->src[kBankLfos].route[0].target == kModInstStripBase + n7 && s->mixer.bank.p->src[kBankLfos].x.notesInstr == n5
+                     && s->mixer.bank.p->src[kBankEnv0].route[0].target == kModInstStripBase + n7 && s->mixer.bank.p->src[kBankEnv0].x.notesInstr == n5
                      && checkInstrumentReferences (*s).empty();
         CHECK (ok);
         std::printf ("  6. purge: 05 -> %02d with its bank's route on its own VOL, 07 (named only by the mixer bank) kept -> %02d, 03 purged; "
-                     "the mixer bank's ENV follows 05's notes as %02d; references clean %s\n", n5 + 1, n7 + 1, s->mixer.bank.p->src[kBankLfos].x.notesInstr + 1, ok ? "" : "FAILED");
+                     "the mixer bank's ENV follows 05's notes as %02d; references clean %s\n", n5 + 1, n7 + 1, s->mixer.bank.p->src[kBankEnv0].x.notesInstr + 1, ok ? "" : "FAILED");
     }
     // 7. the new destinations - a return's VOLUME / BALANCE, the master's VOLUME, EQ points (a track's, an instrument's, the master's). The SQUARE
     //    (01, track 1) alone, every track sending to return A (its reverb); a MACRO at full in the mixer bank (it glides there - from block 20 within
@@ -14689,13 +14836,13 @@ static void testModBanks()
         { ModRoute r; r.target = kModEqBase + 2; r.param = 1; r.amount = 0.3f; r.name = "TRACK 3 EQ: POINT 1 GAIN"; lfo.route[0] = r; }
         { ModRoute r; r.target = kModStripBase + 2; r.param = kModStripPan; r.amount = 0.3f; r.name = "TRACK 3: PAN"; lfo.route[1] = r; }
         { ModRoute r; r.target = kModEqBase + kEqChannelMaster; r.param = 0; r.amount = 0.3f; r.name = "MASTER EQ: POINT 1 FREQ"; lfo.route[2] = r; }
-        auto& env = s->mixer.bank.p->src[kBankLfos];
+        auto& env = s->mixer.bank.p->src[kBankEnv0];
         int nf = -1;
         { const auto& ps = modParams (env.source); for (int i = 0; i < (int) ps.size() && i < kModParams; ++i) if (ps[(size_t) i].name == "NOTES FROM") nf = i; }
         if (nf >= 0) env.p[nf] = notesFromValue (2);
         const bool moved = applyTrackOrder (*s, trackMovePerm (2, 0, s->numTracks));
         const auto& l2 = s->mixer.bank.p->src[0];
-        const int envTrack = nf >= 0 ? (int) std::lround (s->mixer.bank.p->src[kBankLfos].p[nf] * kMixTracks) - 1 : -2;
+        const int envTrack = nf >= 0 ? (int) std::lround (s->mixer.bank.p->src[kBankEnv0].p[nf] * kMixTracks) - 1 : -2;
         const bool okOrder = moved && l2.route[0].target == kModEqBase + 0 && l2.route[0].name == "TRACK 1 EQ: POINT 1 GAIN" && l2.route[1].target == kModStripBase + 0
                           && l2.route[1].name == "TRACK 1: PAN" && l2.route[2].target == kModEqBase + kEqChannelMaster && envTrack == 0;
         // the purge
@@ -17332,6 +17479,7 @@ int main()
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "bouncelive") { testBounceLive(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "trackorder") { testTrackOrder(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbuffers") { testModBuffers(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "unimod") { testUnifiedModulation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (PW.6)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modbank") { testModBanks(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 A)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "notemute") { testNoteMute(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (item 24)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "modv4dsp") { testModV4Dsp(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (MOD-V4 D)
@@ -17644,6 +17792,7 @@ int main()
     testTransitionStress();            // (CP12 review A: rapid changes, transition capacity)
     testMeterHistory();                // (CP11 review B: the meters while delays change)
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
+    testUnifiedModulation();           // (PW.6)
     testModBanks();                    // (MOD-V4 A: the banks)
     testModV4Dsp();                    // (MOD-V4 D: the banks measured by the DSP-Lab method)
     testNoteMute();                    // (item 24: muted notes)

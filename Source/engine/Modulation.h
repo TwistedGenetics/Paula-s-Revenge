@@ -19,8 +19,8 @@ bool modLinkable (ModSource, int param);                 // (D8, CP12 review D3)
 std::string modLinkParamName (const ModSettings&, int mod, int param);   // "RATE", "ROUTE 2 AMOUNT"
 std::string modParamText (ModSource, int i, const float* p);
 void initModulator (Modulator&, ModSource);               // the source with its defaults (routes kept)
-ModBank makeModBank();                                    // (MOD-V4) a new bank: LFO 1-5 and ENV 1-4 with their defaults, no routes
-// (MOD-V4) where bank b's sources run in the BankEngine (b = an instrument, or kMixInstruments for the mixer's bank)
+ModBank makeModBank();                                    // (MOD-V4) a new bank: every source with its defaults, no routes
+// (MOD-V4) where bank b's sources run in the BankEngine (b: MixerTypes.h - an instrument, kMixerWideBank, kChanBank0 + a channel)
 constexpr int modBankSlot (int bank, int source) { return bank * kBankSources + source; }
 bool modBipolar (ModSource);                              // swings both ways (LFO, RANDOM)
 bool modBipolar (const Modulator&);                       // (Test Build 6) the same, with an LFO's UNIPOLAR
@@ -56,6 +56,11 @@ int  modNoteSource (const Modulator&);
 bool modFollowsNotes (ModSource);                         // (it has NOTES FROM: AUTO can stand in for it)
 std::string modSummary (const Modulator&);               // "LFO SINE 1/4", "FOLLOWER TRACK 1" ...
 double modBeats (float v);                                // a synced rate's length in beats (1/32 .. 4 BARS)
+// (PW.6) the full list (ModExt::fullDivs): 1/32 T .. 8 BARS, dotted and triplet
+int    modFullDivisions();
+double modFullBeats (float v);
+std::string modFullDivisionName (float v);
+float  modFullDivisionAt (double beats);                   // where the length nearest to `beats` is on RATE
 std::string modDivisionName (float v);
 
 // (Modulation V4, MOD-V4 A) the engine is one class for any number of modulators: ModEngine runs the song's pool (N, exactly as
@@ -81,6 +86,8 @@ public:
     void setParamAuto (int mod, int param, float v01);
     std::atomic<int> uiLinksIgnored { 0 };                 // (D8) links in a circle, ignored this block (a damaged file; never by editing)
     float paramAutomation (int mod, int param) const { return mod >= 0 && mod < N && param >= 0 && param < kModModParams ? paramAuto[mod][param] : -1.0f; }   // (tests)
+    // (PW.6) a MANUAL source's TRIGGER key: down starts it, up lets its ENV go (any thread; heard at the next block)
+    void manualTrigger (int m, bool down) { if (m >= 0 && m < N) { if (down) manualReq[m].fetch_add (1, std::memory_order_relaxed); manualDown[m].store (down, std::memory_order_relaxed); } }
     // ---- from the mixer: each track's sound this block (before its EQ), then run
     void listen (int track, const float* L, const float* R, int n);
     void run (const ModSettings&, int n, double bpm, const InstMacro (*instMacros)[kInstMacros] = nullptr);   // (the pool: N == kMods)
@@ -183,6 +190,14 @@ private:
     float outPrev[N] {}, linkPrev[N][kModModParams] {};   // (CP12 review B) the step before the last one computed: what the routes
                                                                // apply is between the two, at the block's own last sample
     int   order[N] {}, orderPos[N] {};
+    // (PW.6) the modulators that are on, in order: everything per modulator runs over these only (1820 bank slots, most of them never on)
+    int   live[N] {}, numLive = 0, indeg[N] {};
+    bool  placed[N] {};
+    bool  autoEver = false;                                // (a modulator's control was ever automated: else nothing to look for)
+    std::atomic<uint32_t> manualReq[N] {};
+    std::atomic<bool> manualDown[N] {};
+    uint32_t manualSeen[N] {};
+    double lastPpq = 0;                                    // (SONG in Hz: where the song was, to know a jump)
     float instMacroAuto[kMixInstruments][kInstMacros];
     // (Test Build 6, ModEngine extension) ENV / MSEG / one-shots / LFO DELAY and FADE
     double trigAge[N] {}, stageAge[N] {}, msegPos[N] {};
@@ -204,7 +219,7 @@ private:
     uint32_t rng = 0x2545F491u;
     float random01() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) * (1.0f / 16777216.0f); }
 };
-constexpr int kModBankSlots = (kMixInstruments + 1) * kBankSources;   // (MOD-V4 A) every instrument's bank and the mixer's, 9 sources each
+constexpr int kModBankSlots = kAllBanks * kBankSources;   // (MOD-V4 A, PW.6) every instrument's bank, PW.5's mixer bank and every mixer channel's
 extern template class ModEngineT<kMods>;
 extern template class ModEngineT<kModBankSlots>;
 using ModEngine = ModEngineT<kMods>;

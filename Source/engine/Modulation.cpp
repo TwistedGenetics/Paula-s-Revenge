@@ -25,6 +25,24 @@ namespace
     int noteOf (float v) { return 1 + (int) std::lround (v * (kNoteMax - 1)); }
 }
 
+namespace
+{
+    const Div kFullDivs[] = { { "1/32 T", 1.0 / 12.0 }, { "1/32", 0.125 }, { "1/16 T", 1.0 / 6.0 }, { "1/32 D", 0.1875 }, { "1/16", 0.25 }, { "1/8 T", 1.0 / 3.0 },
+                              { "1/16 D", 0.375 }, { "1/8", 0.5 }, { "1/4 T", 2.0 / 3.0 }, { "1/8 D", 0.75 }, { "1/4", 1.0 }, { "1/2 T", 4.0 / 3.0 },
+                              { "1/4 D", 1.5 }, { "1/2", 2.0 }, { "1 BAR T", 8.0 / 3.0 }, { "1/2 D", 3.0 }, { "1 BAR", 4.0 }, { "1 BAR D", 6.0 },
+                              { "2 BARS", 8.0 }, { "3 BARS", 12.0 }, { "4 BARS", 16.0 }, { "8 BARS", 32.0 } };
+    constexpr int kNumFullDivs = (int) (sizeof kFullDivs / sizeof kFullDivs[0]);
+}
+int modFullDivisions() { return kNumFullDivs; }
+double modFullBeats (float v) { return kFullDivs[choice (v, kNumFullDivs)].beats; }
+std::string modFullDivisionName (float v) { return kFullDivs[choice (v, kNumFullDivs)].name; }
+float modFullDivisionAt (double beats)
+{
+    int best = 0;
+    for (int i = 1; i < kNumFullDivs; ++i) if (std::abs (kFullDivs[i].beats - beats) < std::abs (kFullDivs[best].beats - beats)) best = i;
+    return (float) best / (float) (kNumFullDivs - 1);
+}
+
 double modBeats (float v) { return kDivs[choice (v, kNumDivs)].beats; }
 std::string modDivisionName (float v) { return kDivs[choice (v, kNumDivs)].name; }
 
@@ -193,7 +211,8 @@ void initModulator (Modulator& m, ModSource s)
 ModBank makeModBank()
 {
     ModBank b;
-    for (int i = 0; i < kBankSources; ++i) initModulator (b.src[i], i < kBankLfos ? ModSource::Lfo : ModSource::Env);
+    for (int i = 0; i < kBankSources; ++i) initModulator (b.src[i], i < kBankEnv0 ? ModSource::Lfo : ModSource::Env);
+    for (int i = kBankDraw0; i < kBankEnv0; ++i) { b.src[i].x.drawn = true; modDefaultShape (b.src[i].x, ModSource::Lfo); }
     return b;
 }
 
@@ -302,6 +321,7 @@ double modShapeAt (const ModExt& x, double pos)
     double f = (pos - a.t) / span;
     const double c = std::clamp ((double) a.curve, -1.0, 1.0);
     if (std::abs (c) > 1e-4) { const double k = 6.0 * c; f = (std::exp (k * f) - 1.0) / (std::exp (k) - 1.0); }
+    if (x.smooth) f = f * f * (3.0 - 2.0 * f);   // (PW.6: flat at each point - never past them)
     return (double) a.v + ((double) b.v - (double) a.v) * f;
 }
 
@@ -428,6 +448,8 @@ void ModEngineT<N>::reset()
     notePos = 0;
     for (auto& in : instMacroAuto) for (auto& v : in) v = -1.0f;
     for (auto& l : level) l = 0;
+    autoEver = false; numLive = 0; lastPpq = 0;
+    for (int m = 0; m < N; ++m) manualSeen[m] = manualReq[m].load (std::memory_order_relaxed);
     std::memset (slotModded, 0, sizeof slotModded);
     std::memset (slotOffset, 0, sizeof slotOffset);
     for (auto& s : stripMul) for (auto& v : s) v = 1.0f;
@@ -609,6 +631,7 @@ void ModEngineT<N>::setParamAuto (int m, int param, float v)
         if (paramAt[m][param] != now) paramPrev[m][param] = paramAuto[m][param];
         paramAt[m][param] = now;
         paramAuto[m][param] = v < 0 ? -1.0f : std::clamp (v, 0.0f, 1.0f);
+        autoEver = autoEver || v >= 0;
     }
 }
 
@@ -634,6 +657,7 @@ void ModEngineT<N>::run (const ModSettings& s, int n, double bpm, const InstMacr
 template <int N>
 void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, const int* linkBase, int n, double bpm, const InstMacro (*instMacros)[kInstMacros])
 {
+    constexpr bool whole = N <= 64;   // (the song's pool: its rows cleared and copied whole, exactly as before)
     auto M = [mods] (int m) -> const Modulator& { return *mods[m]; };
     auto linkTo = [linkBase] (int m, int target) { return target - kModModBase + (linkBase != nullptr ? linkBase[m] : 0); };
     auto isLink = [linkBase] (int m, int target) { return isModModTarget (target) && target - kModModBase + (linkBase != nullptr ? linkBase[m] : 0) < N; };
@@ -649,10 +673,21 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     // (D8) modulator links: every modulator runs after the ones moving it (index order otherwise - a song with no links runs exactly as
     // before); its controls move by what those added this block (and by their automation). A link into a circle is ignored
     bool links = false, autos = false;
-    for (int m = 0; m < N && ! links; ++m)
-        if (M (m).on()) for (const auto& r : M (m).route) if (r.valid() && isLink (m, r.target)) { links = true; break; }
-    for (int m = 0; m < N && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
-    for (int m = 0; m < N; ++m) order[m] = m;
+    // (PW.6) only the modulators that are on; one just switched off is put at rest here
+    numLive = 0;
+    for (int m = 0; m < N; ++m)
+    {
+        if (M (m).on())
+        {
+            live[numLive++] = m;
+            if (! whole && lastSrc[m] == ModSource::Off) { std::memset (linkOff[m], 0, sizeof linkOff[m]); out[m] = 0; }   // (nothing left from when it was last on)
+        }
+        else if (lastSrc[m] != ModSource::Off || out[m] != 0) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); }
+    }
+    for (int li = 0; li < numLive && ! links; ++li)
+        if (const int m = live[li]; true) for (const auto& r : M (m).route) if (r.valid() && isLink (m, r.target)) { links = true; break; }
+    if (autoEver) for (int m = 0; m < N && ! autos; ++m) for (float a : paramAuto[m]) if (a >= 0.0f) { autos = true; break; }
+    for (int i = 0; i < numLive; ++i) order[i] = live[i];
     int ignored = 0;
     bool stepped = false;
     // (D8; CP5 / CP6 and CP12 review B) with links, the modulators work in whole steps of kLinkStep samples on one fixed grid of the
@@ -665,26 +700,26 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     const int stepLen = grid ? kLinkStep : n;
     if (links)
     {
-        int indeg[N] {};
-        for (int m = 0; m < N; ++m)
-            if (M (m).on() && ! M (m).x.bypass)
+        for (int i = 0; i < numLive; ++i) { indeg[live[i]] = 0; placed[live[i]] = false; }
+        for (int i = 0; i < numLive; ++i)
+            if (const int m = live[i]; ! M (m).x.bypass)
                 for (const auto& r : M (m).route)
                     if (r.valid() && isLink (m, r.target) && linkTo (m, r.target) != m) ++indeg[linkTo (m, r.target)];
-        bool placed[N] {};
-        int k = 0;
-        while (k < N)
+        int k = 0, first = 0;   // (first: every one before it is placed)
+        while (k < numLive)
         {
             int pick = -1;
-            for (int m = 0; m < N && pick < 0; ++m) if (! placed[m] && indeg[m] == 0) pick = m;
+            while (first < numLive && placed[live[first]]) ++first;
+            for (int i = first; i < numLive && pick < 0; ++i) if (! placed[live[i]] && indeg[live[i]] == 0) pick = live[i];
             if (pick < 0) break;   // (what is left is in a circle)
             placed[pick] = true; order[k++] = pick;
-            if (M (pick).on() && ! M (pick).x.bypass)
+            if (! M (pick).x.bypass)
                 for (const auto& r : M (pick).route)
                     if (r.valid() && isLink (pick, r.target) && linkTo (pick, r.target) != pick) --indeg[linkTo (pick, r.target)];
         }
-        for (int m = 0; m < N; ++m) if (! placed[m]) order[k++] = m;
+        for (int i = 0; i < numLive; ++i) if (! placed[live[i]]) order[k++] = live[i];
     }
-    for (int i = 0; i < N; ++i) orderPos[order[i]] = i;
+    for (int i = 0; i < numLive; ++i) orderPos[order[i]] = i;
     // (no grid: once a block - over what the grid hadn't already run ahead into, when links were just removed)
     const int64_t blockFrom = std::max (gridDone, modClock - n);
     bool firstStep = true;
@@ -697,16 +732,27 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     const double ppqNow = grid ? songPpq + (double) (gridDone + kLinkStep - modClock) * std::max (0.0, bpm) / 60.0 / sr : songPpq;
     started = startPending; startPending = false;   // (a start counts once, at the first step computed after it)
     // (what the links add is a step's own: cleared for each step computed, and kept as it was by a block that computes none)
-    if (grid) { std::memcpy (outPrev, out, sizeof out); std::memcpy (linkPrev, linkOff, sizeof linkOff); }
-    if (links || autos) std::memset (linkOff, 0, sizeof linkOff);
+    if constexpr (whole)
+    {
+        if (grid) { std::memcpy (outPrev, out, sizeof out); std::memcpy (linkPrev, linkOff, sizeof linkOff); }
+        if (links || autos) std::memset (linkOff, 0, sizeof linkOff);
+    }
+    else
+        for (int i = 0; i < numLive; ++i)   // (the banks: the rows in use, not all 1820)
+        {
+            const int m = live[i];
+            if (grid) { outPrev[m] = out[m]; std::memcpy (linkPrev[m], linkOff[m], sizeof linkOff[m]); }
+            if (links || autos) std::memset (linkOff[m], 0, sizeof linkOff[m]);
+        }
+    const bool songJumped = started || std::abs (ppqNow - (lastPpq + dt * bps)) > 0.1;   // (PW.6: a start, a seek, a loop - for SONG in Hz)
+    lastPpq = ppqNow;
     ignored = 0;
     firstStep = false; stepped = true;
     if (grid) gridDone += kLinkStep;
-    for (int oi = 0; oi < N; ++oi)
+    for (int oi = 0; oi < numLive; ++oi)
     {
         const int m = order[oi];
         const auto& md = M (m);
-        if (! md.on()) { out[m] = 0; lastSrc[m] = ModSource::Off; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }
         if (md.x.bypass) { out[m] = 0; uiOut[m].store (0.0f, std::memory_order_relaxed); continue; }   // (WP8: BYPASS - nothing moved, routes kept)
         // (Test Build 6) an ENV / MSEG just switched on starts idle: only a note in this block is its trigger, not one
         // played before it was on (the legacy sources keep their first-block behaviour)
@@ -726,11 +772,19 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             }
             p = pe;
         }
-        const int nt = instrOf != nullptr && instrOf[m] >= 0 && instrOf[m] < kMixInstruments && modFollowsNotes (md.source)
-                           ? kNoteInstrBase + instrOf[m] : modNoteSource (md);   // (item 32: AUTO - an instrument's notes; MOD-V4: a bank's owner)
+        const int owner = instrOf != nullptr && instrOf[m] >= 0 && instrOf[m] < kMixInstruments ? instrOf[m] : -1;
+        const ModTrig tm = md.x.trig;
+        const int byInstr = md.x.notesInstr >= 0 && md.x.notesInstr < kMixInstruments ? md.x.notesInstr : owner;
+        const int nt = tm == ModTrig::Track ? (modNotesFrom (md) < 0 ? (int) kMixTracks : modNotesFrom (md))
+                     : tm == ModTrig::Instrument ? (byInstr >= 0 ? kNoteInstrBase + byInstr : (int) kMixTracks)
+                     : owner >= 0 && modFollowsNotes (md.source) ? kNoteInstrBase + owner : modNoteSource (md);   // (item 32: AUTO - an instrument's notes; MOD-V4: a bank's owner)
+        // (PW.6) no notes start it: FREE, SONG, MANUAL, or INSTRUMENT with none to follow (its instrument deleted: never "any note" instead)
+        const bool noNotes = tm == ModTrig::Free || tm == ModTrig::Song || tm == ModTrig::Manual || (tm == ModTrig::Instrument && byInstr < 0);
+        bool byHand = false;
+        if (const uint32_t rq = manualReq[m].load (std::memory_order_relaxed); rq != manualSeen[m]) { manualSeen[m] = rq; byHand = tm == ModTrig::Manual; }
         const int from = nt == kMixTracks ? -1 : nt;
         const bool due = noteAt[nt] <= stepAt;   // (without the grid always: as before)
-        const bool gotNote = due && (freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m]);
+        const bool gotNote = byHand || (! noNotes && due && (freshNew ? noteSerial[nt] != prevSerial[nt] : noteSerial[nt] != seenSerial[m]));
         if (due) seenSerial[m] = noteSerial[nt];
         float v = 0;
         switch (md.source)
@@ -739,10 +793,11 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             {
                 const auto& x = md.x;
                 const bool sync = p[2] > 0.5f, retrig = p[3] > 0.5f;
-                const double beats = modBeats (p[1]);
+                const double beats = x.fullDivs ? modFullBeats (p[1]) : modBeats (p[1]);
                 const double hz = sync ? bps / beats : freeHz (p[1]);
                 bool wrapped = false;
-                const bool trig = retrig ? gotNote : started;   // (Test Build 6: what DELAY / FADE and ONE-SHOT count from)
+                const bool struck = tm == ModTrig::Track || tm == ModTrig::Instrument || tm == ModTrig::Manual;   // (PW.6)
+                const bool trig = tm == ModTrig::AsBefore ? (retrig ? gotNote : started) : struck ? gotNote : started;   // (Test Build 6: what DELAY / FADE and ONE-SHOT count from)
                 if (x.oneShot)
                 {
                     // (Test Build 6) one cycle from its trigger, then it holds where the cycle ended
@@ -750,7 +805,21 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     else if (! shotDone[m]) { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] = 1.0; shotDone[m] = true; } }
                     else phase[m] = 1.0;
                 }
-                else if (sync && isPlaying && ! retrig)
+                else if (tm != ModTrig::AsBefore && tm != ModTrig::Song)
+                {
+                    // (PW.6) FREE: round and round at its rate (Hz, or the tempo's), whatever the song or the notes do; TRACK, INSTRUMENT and
+                    // MANUAL the same, from the start again at each trigger (several notes in one block: one restart)
+                    if (struck && gotNote) { phase[m] = 0; wrapped = true; }
+                    else { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] -= std::floor (phase[m]); wrapped = true; } }
+                }
+                else if (tm == ModTrig::Song && ! sync)
+                {
+                    // (PW.6) SONG in Hz: the phase the song's position gives (its beats at the tempo now) at a start, a seek or a loop, then on
+                    // at its rate - so a tempo change bends nothing already running
+                    if (isPlaying && songJumped) { const double c = ppqNow / bps * hz; phase[m] = c - std::floor (c); wrapped = true; }
+                    else { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] -= std::floor (phase[m]); wrapped = true; } }
+                }
+                else if (sync && isPlaying && (! retrig || tm == ModTrig::Song))
                 {
                     // locked to the song position
                     const double cyc = ppqNow / beats;
@@ -760,10 +829,10 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 }
                 else
                 {
-                    if (retrig && gotNote) { phase[m] = 0; wrapped = true; }
+                    if (retrig && gotNote && tm == ModTrig::AsBefore) { phase[m] = 0; wrapped = true; }
                     else { phase[m] += hz * dt; if (phase[m] >= 1.0) { phase[m] -= std::floor (phase[m]); wrapped = true; } }
                 }
-                if (wrapped || started) sh[m] = random01();
+                if (wrapped || (started && (tm == ModTrig::AsBefore || tm == ModTrig::Song))) sh[m] = random01();
                 double ph = phase[m] + p[4];
                 if (x.oneShot) { if (ph > 1.0) ph -= 1.0; }   // (the end of its one cycle is 1, not 0)
                 else ph -= std::floor (ph);
@@ -869,13 +938,15 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                 // (Test Build 6) ADSR: attack (a straight rise from where it is, so a retrigger never jumps), decay and
                 // release exponential (each done in its time), sustain while the note is held (GATE) - ONE-SHOT goes on to
                 // its release after the decay. A note that ends during the attack finishes the attack first.
-                const bool oneShot = p[5] > 0.5f, gate = gateOpenAt (from, stepAt);
+                const bool oneShot = p[5] > 0.5f;
+                const bool gate = tm == ModTrig::Manual ? manualDown[m].load (std::memory_order_relaxed) : ! noNotes && gateOpenAt (from, stepAt);
                 if (freshNew) { envStage[m] = 0; envVal[m] = 0.0f; stageAge[m] = 0; relPending[m] = false; }
-                if (gotNote) { envStage[m] = 1; stageAge[m] = 0; relPending[m] = false; }
+                // (PW.6) DELAY (stage 5: where it is, until its time) and HOLD (stage 6: at its top); let go in DELAY or ATTACK, the attack ends first
+                if (gotNote) { envStage[m] = md.x.envDelay > 0.0f ? 5 : 1; stageAge[m] = 0; relPending[m] = false; }
                 if (! oneShot && ! gate)
                 {
-                    if (envStage[m] == 1) relPending[m] = true;
-                    else if (envStage[m] == 2 || envStage[m] == 3) { envStage[m] = 4; stageAge[m] = 0; }
+                    if (envStage[m] == 1 || envStage[m] == 5) relPending[m] = true;
+                    else if (envStage[m] == 2 || envStage[m] == 3 || envStage[m] == 6) { envStage[m] = 4; stageAge[m] = 0; }
                 }
                 const float sus = std::clamp (p[2], 0.0f, 1.0f);
                 double t = dt;
@@ -885,7 +956,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                     {
                         const double a = modEnvSeconds (p[0]);
                         const double need = a <= 0.0 ? 0.0 : (1.0 - envVal[m]) * a;
-                        if (need <= t) { t -= need; envVal[m] = 1.0f; envStage[m] = relPending[m] ? 4 : 2; relPending[m] = false; stageAge[m] = 0; }
+                        if (need <= t) { t -= need; envVal[m] = 1.0f; envStage[m] = relPending[m] ? 4 : md.x.envHold > 0.0f ? 6 : 2; relPending[m] = false; stageAge[m] = 0; }
                         else { envVal[m] += (float) (t / a); t = 0; }
                     }
                     else if (envStage[m] == 2)
@@ -895,6 +966,13 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
                         if (d > 0.0) envVal[m] = sus + (envVal[m] - sus) * (float) std::exp (-7.0 * step / d);
                         stageAge[m] += step; t -= step;
                         if (stageAge[m] >= d) { envVal[m] = sus; envStage[m] = oneShot || ! gate ? 4 : 3; stageAge[m] = 0; }
+                    }
+                    else if (envStage[m] == 5 || envStage[m] == 6)
+                    {
+                        const double d = modEnvSeconds (envStage[m] == 5 ? md.x.envDelay : md.x.envHold);
+                        const double step = std::min (t, std::max (0.0, d - stageAge[m]));
+                        stageAge[m] += step; t -= step;
+                        if (stageAge[m] >= d) { envStage[m] = envStage[m] == 5 ? 1 : 2; stageAge[m] = 0; }
                     }
                     else if (envStage[m] == 3) { envVal[m] = sus; t = 0; }
                     else if (envStage[m] == 4)
@@ -945,6 +1023,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             {
                 if (! r.valid() || ! isLink (m, r.target) || r.param < 0 || r.param >= kModModParams) continue;
                 const int t = linkTo (m, r.target);
+                if (! M (t).on()) continue;   // (nothing of it runs)
                 if (orderPos[t] <= orderPos[m]) { ++ignored; continue; }
                 linkOff[t][r.param] += v * effAmount (m, (int) (&r - md.route), r.amount, links || autos, nullptr, stepAt);
             }
@@ -975,10 +1054,11 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     groupSendRouted = 0;
     pluginSets.clear();
     instSets.clear();
-    for (int m = 0; m < N; ++m)
+    for (int li = 0; li < numLive; ++li)
     {
+        const int m = live[li];
         const auto& md = M (m);
-        if (! md.on() || md.x.bypass) continue;
+        if (md.x.bypass) continue;
         for (const auto& r : md.route)
         {
             if (! r.valid() || r.missing) continue;   // (MOD-V4 C: a hosted parameter not found by its ID moves nothing)

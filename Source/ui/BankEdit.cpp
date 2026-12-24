@@ -8,7 +8,8 @@ namespace prv::ui
 juce::String bankSourceName (int k)
 {
     if (k >= 0 && k < kBankLfos) return "LFO " + juce::String (k + 1);
-    if (k >= kBankLfos && k < kBankSources) return "ENV " + juce::String (k - kBankLfos + 1);
+    if (k >= kBankDraw0 && k < kBankEnv0) return "DRAW " + juce::String (k - kBankDraw0 + 1);   // (PW.6)
+    if (k >= kBankEnv0 && k < kBankSources) return "ENV " + juce::String (k - kBankEnv0 + 1);
     return "-";
 }
 
@@ -217,7 +218,7 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
     if (said)
     {
         *said = bankSourceName (source) + " OF " + bankName (proc.song, bank) + " NOW MOVES " + name + " (" + pct (amount) + ")";
-        if (bank == kMixerBank && source >= kBankLfos) *said += " - SET WHAT TRIGGERS IT ON MIXER MODULATION";   // (a mixer ENV needs its trigger)
+        if (bank == kMixerBank && source >= kBankEnv0) *said += " - SET WHAT TRIGGERS IT ON MIXER MODULATION";   // (a mixer ENV needs its trigger)
     }
     return true;
 }

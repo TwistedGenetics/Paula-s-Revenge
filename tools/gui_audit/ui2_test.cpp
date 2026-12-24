@@ -6007,8 +6007,8 @@ struct Ui2Test
             const bool scope = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (INSTRUMENT 01");
             const bool mapped = pick ("MAP MODULATION") && pick ("ENV 1");
             const auto* ib = song.instruments[0].bank.get();
-            const bool ok = mapped && ib != nullptr && ib->src[prv::kBankLfos].route[0].target == sl && ib->src[prv::kBankLfos].route[0].param == 0
-                            && ib->src[prv::kBankLfos].route[0].fxId == song.mixer.slot (sl).fxId && ! song.mixer.bank && pr.history.undoCount() == u0 + 1;
+            const bool ok = mapped && ib != nullptr && ib->src[prv::kBankEnv0].route[0].target == sl && ib->src[prv::kBankEnv0].route[0].param == 0
+                            && ib->src[prv::kBankEnv0].route[0].fxId == song.mixer.slot (sl).fxId && ! song.mixer.bank && pr.history.undoCount() == u0 + 1;
             mx.tick(); pump (3);
             auto* k0 = mx.fxParamKnob (0);
             const bool ring = k0 != nullptr && k0->modLo >= 0.0f && k0->modHi > k0->modLo;   // (ENV 1: unipolar, +50% from its setting)
@@ -6066,15 +6066,15 @@ struct Ui2Test
             ed.resized(); pump (5);
             const bool focused = dk.isVisible() && dk.bank() == 0 && ! ed.sequence.isVisible() && ! ed.instruments.isVisible()
                                  && dk.getBottom() <= ed.getHeight() && dk.getWidth() > ed.getWidth() / 2 && mx.getBounds().getBottom() <= dk.getY();
-            dk.selectSource (prv::kBankLfos); pump (3);   // (ENV 1: the DRIVE route from part 2)
-            const bool tabs = dk.tabNames().size() == prv::kBankSources && dk.tabNames()[0] == "LFO 1" && dk.tabNames()[8] == "ENV 4" && dk.tabMarked (prv::kBankLfos) && ! dk.tabMarked (1);
+            dk.selectSource (prv::kBankEnv0); pump (3);   // (ENV 1: the DRIVE route from part 2)
+            const bool tabs = dk.tabNames().size() == prv::kBankSources && dk.tabNames()[0] == "LFO 1" && dk.tabNames()[prv::kBankDraw0] == "DRAW 1" && dk.tabNames()[prv::kBankSources - 1] == "ENV 8" && dk.tabMarked (prv::kBankEnv0) && ! dk.tabMarked (1);
             const bool routeShown = dk.routeNames().size() == 1 && dk.routeNames()[0].contains ("DRIVE") && dk.knobNames().contains ("ATTACK");
             const int u0 = pr.history.undoCount();
             bool amountOk = false, knobOk = false;
-            if (auto* a = dk.routeAmount (0)) { a->setValue (0.25f, true); settle(); amountOk = std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].route[0].amount + 0.5f) < 1e-4f; }
+            if (auto* a = dk.routeAmount (0)) { a->setValue (0.25f, true); settle(); amountOk = std::abs (song.instruments[0].bank.get()->src[prv::kBankEnv0].route[0].amount + 0.5f) < 1e-4f; }
             int attackIdx = -1;
-            { const auto& ps = prv::modParams (song.instruments[0].bank.get()->src[prv::kBankLfos].source); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "ATTACK") attackIdx = i; }
-            if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankLfos].p[attackIdx] - 0.7f) < 1e-4f; }
+            { const auto& ps = prv::modParams (song.instruments[0].bank.get()->src[prv::kBankEnv0].source); for (int i = 0; i < (int) ps.size(); ++i) if (ps[(size_t) i].name == "ATTACK") attackIdx = i; }
+            if (auto* at = dk.knobNamed ("ATTACK")) { at->setValue (0.7f, true); settle(); knobOk = attackIdx >= 0 && std::abs (song.instruments[0].bank.get()->src[prv::kBankEnv0].p[attackIdx] - 0.7f) < 1e-4f; }
             const bool steps = pr.history.undoCount() >= u0 + 2;
             // an LFO's switches and SHAPE are keys: SHAPE picked from its menu, SYNC flipped
             dk.selectSource (0); pump (2);
@@ -6085,7 +6085,7 @@ struct Ui2Test
             const float sync0 = lb != nullptr ? lb->src[0].p[2] : -1.0f;
             if (auto* sk = dk.keyNamed ("SYNC")) { sk->triggerClick(); settle(); }
             keysOk = keysOk && std::abs (song.instruments[0].bank.get()->src[0].p[2] - sync0) > 0.5f;
-            dk.selectSource (prv::kBankLfos); pump (2);
+            dk.selectSource (prv::kBankEnv0); pump (2);
             snapTo (ed, out, "modv4_dock_after_1440.png");
             // the ring: with LFO 3 picked in the dock, a press on DRIVE's ring dragged up maps LFO 3 and sets its depth (one undo step for the
             // drag); a press on the dial's centre turns the value as before
@@ -6141,12 +6141,12 @@ struct Ui2Test
             prv::ui::mapBankSource (pr, prv::ui::kMixerBank, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
             dk.selectSource (1); pump (3);
             const bool mixerDock = dk.isVisible() && dk.bank() == prv::ui::kMixerBank && dk.routeNames().contains ("TRACK 1: PAN") && mx.getBounds().getBottom() <= dk.getY();
-            dk.selectSource (prv::kBankLfos); pump (3);
+            dk.selectSource (prv::kBankEnv0); pump (3);
             const bool trig0 = dk.triggerText() == "ANY NOTE";
             dk.setMixerTrigger (1, -1); pump (2);
             const bool trigTrack = dk.triggerText() == "TRACK 2'S NOTES";
             dk.setMixerTrigger (-1, 0); pump (2);
-            const bool trigInst = dk.triggerText() == "INSTRUMENT 01'S NOTES" && song.mixer.bank.get()->src[prv::kBankLfos].x.notesInstr == 0;
+            const bool trigInst = dk.triggerText() == "INSTRUMENT 01'S NOTES" && song.mixer.bank.get()->src[prv::kBankEnv0].x.notesInstr == 0;
             // a fader's modulation handle: with LFO 4 picked, a press on track 2's handle dragged up sets LFO 4's depth on its VOLUME; the reach is
             // then drawn beside the fader
             dk.selectSource (3); mx.tickStripsNow(); pump (3);
@@ -6223,7 +6223,7 @@ struct Ui2Test
             const bool listOut = asked.size() > 0 && asked[0].startsWith ("MAP MODULATION... (INSTRUMENT 01");
             auto& us = ed.getParams().utilityStrip();
             asked.clear(); if (us.vol.onRightClick) us.vol.onRightClick(); settle();
-            const bool volMap = pick ("MAP MODULATION") && pick ("ENV 2") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[prv::kBankLfos + 1].route) if (rt.valid() && rt.target == prv::kModInstStripBase + 0 && rt.param == 0) return true; return false; }();
+            const bool volMap = pick ("MAP MODULATION") && pick ("ENV 2") && [&] { for (const auto& rt : song.instruments[0].bank.get()->src[prv::kBankEnv0 + 1].route) if (rt.valid() && rt.target == prv::kModInstStripBase + 0 && rt.param == 0) return true; return false; }();
             check (trackEq && instEq && faderLane && listOut && volMap, "MOD-V4 B: an EQ point's GAIN (track 1, the mixer's bank) " + juce::String (trackEq ? "yes" : "NO") + " and FREQ (instrument 01's own EQ, its bank) "
                    + (instEq ? "yes" : "NO") + "; a track fader: MAP MODULATION and AUTOMATE " + (faderLane ? "yes" : "NO") + "; the list's OUT " + (listOut ? "yes" : "NO") + "; PARAMS' VOL (ENV 2 mapped) " + (volMap ? "yes" : "NO"));
         }
@@ -6584,7 +6584,7 @@ struct Ui2Test
         //    silent, the bank unchanged; playing: the song's engine's values again
         {
             auto& pv = prv::ui::BankPreview::get();
-            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, prv::kBankLfos, prv::kModStripBase + 1, prv::kModStripPan, 0.5f, "TRACK 2: PAN");
+            prv::ui::mapBankSource (pr, prv::ui::kMixerBank, prv::kBankEnv0, prv::kModStripBase + 1, prv::kModStripPan, 0.5f, "TRACK 2: PAN");
             dk.selectSource (0); pump (2);
             const auto bank0 = *song.mixer.bank.get();
             const auto reach = [&] (int t) { return prv::ui::bankReach (pr, prv::kModStripBase + t, prv::kModStripPan); };

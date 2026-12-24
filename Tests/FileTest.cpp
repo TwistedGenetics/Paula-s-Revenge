@@ -2925,7 +2925,7 @@ static int fileTests()
 
     // ---- COMPAT-028 (Modulation V4, MOD-V4 A): the instruments' banks and the mixer's in the REQUIRED chunks IBNK / MBNK (v43) - only when
     // used; read back exactly and saved again byte for byte; an older reader refuses; damaged refused (layout, an instrument twice, a link
-    // outside its bank, a circle, more than 64 routes)
+    // outside its bank, a circle, an unknown TRIGGER)
     std::printf ("== COMPAT-028 (MOD-V4 A): modulation banks - IBNK / MBNK only when used; read back; older reader refuses; damaged refused\n");
     {
         auto has = [] (const juce::MemoryBlock& packed, const char* tag) { const auto raw = unpack (packed); for (size_t k = 0; k + 4 <= raw.getSize(); ++k) if (std::memcmp (static_cast<const uint8_t*> (raw.getData()) + k, tag, 4) == 0) return true; return false; };
@@ -2939,18 +2939,18 @@ static int fileTests()
             auto b = std::make_unique<ModBank> (makeModBank());
             b->src[0].p[1] = rate;
             { ModRoute r; r.target = trackSlot (0, 0); r.param = 2; r.amount = -0.35f; r.base = 0.25f; r.name = "TRACK 1 DRIVE: DRIVE"; r.fxId = 77; b->src[0].route[3] = r; }
-            { ModRoute r; r.target = kModStripBase + 1; r.param = 0; r.amount = 0.5f; r.name = "TRACK 2 VOLUME"; b->src[6].route[0] = r; }
-            { ModRoute r; r.target = kModModBase + 6; r.param = kModParams + 0; r.amount = 0.2f; r.name = "ENV 2: ROUTE 1 AMOUNT"; b->src[1].route[1] = r; }   // (a link inside)
+            { ModRoute r; r.target = kModStripBase + 1; r.param = 0; r.amount = 0.5f; r.name = "TRACK 2 VOLUME"; b->src[kBankEnv0 + 1].route[0] = r; }
+            { ModRoute r; r.target = kModModBase + kBankEnv0 + 1; r.param = kModParams + 0; r.amount = 0.2f; r.name = "ENV 2: ROUTE 1 AMOUNT"; b->src[1].route[1] = r; }   // (a link inside)
             // (MOD-V4 A4) the newer destinations: a return's BALANCE, the master's VOLUME, EQ points (a track's, the master's, an instrument's)
             { ModRoute r; r.target = kModReturnStripBase + 1; r.param = 1; r.amount = 0.4f; r.name = "SEND B RETURN: BALANCE"; b->src[3].route[0] = r; }
             { ModRoute r; r.target = kModMasterStrip; r.param = 0; r.amount = -0.25f; r.name = "MASTER: VOLUME"; b->src[3].route[1] = r; }
             { ModRoute r; r.target = kModEqBase + 1; r.param = 2 * kModEqPointParams + 0; r.amount = 0.15f; r.name = "TRACK 2 EQ: POINT 3 FREQ"; b->src[4].route[0] = r; }
             { ModRoute r; r.target = kModEqBase + kEqChannelMaster; r.param = 1; r.amount = -0.3f; r.name = "MASTER EQ: POINT 1 GAIN"; b->src[4].route[5] = r; }
-            { ModRoute r; r.target = kModEqInstBase + 5; r.param = 2; r.amount = 0.6f; r.name = "06 EQ: POINT 1 Q"; b->src[8].route[2] = r; }
+            { ModRoute r; r.target = kModEqInstBase + 5; r.param = 2; r.amount = 0.6f; r.name = "06 EQ: POINT 1 Q"; b->src[kBankEnv0 + 3].route[2] = r; }
             // (MOD-V4 C, layout 2) a hosted plug-in parameter named by its ID (the index kept as where it was last found)
             { ModRoute r; r.target = trackSlot (2, 1); r.param = 7; r.amount = 0.3f; r.base = 0.4f; r.name = "TRACK 3 VST: CUTOFF"; r.paramId = "cutoff-hz"; r.fxId = 91; b->src[2].route[4] = r; }
             b->src[2].x.drawn = true; b->src[2].x.numPts = 3; b->src[2].x.pts[1] = { 0.4f, 0.9f, 0.3f }; b->src[2].x.pts[2] = { 1.0f, 0.0f, 0.0f };
-            b->src[7].x.bypass = true; b->src[7].x.notesInstr = 4;
+            b->src[kBankEnv0 + 2].x.bypass = true; b->src[kBankEnv0 + 2].x.notesInstr = 4;
             return b;
         };
         song->instruments[0].bank.p = mkBank (0.3f);
@@ -2979,17 +2979,17 @@ static int fileTests()
                 b[at + 9] = (uint8_t) (crc >> 24); b[at + 10] = (uint8_t) (crc >> 16); b[at + 11] = (uint8_t) (crc >> 8); b[at + 12] = (uint8_t) crc;
             };
             { juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 3] = 'X'; juce::String e; if (! readRaw (t, e) && e.contains ("newer version")) ++olderRefused; }
-            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 3); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // layout 3 (unknown)
+            { ++tried; juce::MemoryBlock t (raw); patch (t, 0, 4); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // layout 4 (unknown)
             { ++tried; juce::MemoryBlock t (raw); patch (t, 2, 63); juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }  // instrument 64
             { ++tried; juce::MemoryBlock t (raw); static_cast<uint8_t*> (t.getData())[at + 4] = 0; juce::String e; if (! readRaw (t, e) && e.contains ("damaged")) ++refused; }   // optional
         }
-        // written as a damaged file might hold them: a link outside the bank, a circle inside it, 72 routes
+        // written as a damaged file might hold them: a link outside the bank, a circle inside it, an unknown TRIGGER
         auto damaged = [&] (std::function<void (ModBank&)> f2) { auto s = std::make_unique<Song> (*song); f2 (*s->instruments[0].bank.get()); const auto bad = writeSong (*s); juce::String e; auto own = std::make_unique<Song>(); return ! readSong (bad.getData(), bad.getSize(), *own, e) && e.contains ("damaged"); };
         tried += 3;
-        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + 9; r.param = 0; r.amount = 0.1f; b.src[0].route[0] = r; });
-        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + 1; r.param = 0; r.amount = 0.1f; b.src[6].route[1] = r;
-                                               ModRoute q; q.target = kModModBase + 6; q.param = 0; q.amount = 0.1f; b.src[1].route[2] = q; });
-        refused += damaged ([] (ModBank& b) { for (auto& m : b.src) for (auto& r : m.route) if (! r.valid()) { r.target = kModStripBase; r.param = 0; r.amount = 0.1f; } });
+        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + kBankSources; r.param = 0; r.amount = 0.1f; b.src[0].route[0] = r; });
+        refused += damaged ([] (ModBank& b) { ModRoute r; r.target = kModModBase + 1; r.param = 0; r.amount = 0.1f; b.src[kBankEnv0 + 1].route[1] = r;
+                                               ModRoute q; q.target = kModModBase + kBankEnv0 + 1; q.param = 0; q.amount = 0.1f; b.src[1].route[2] = q; });
+        refused += damaged ([] (ModBank& b) { b.src[0].x.trig = ModTrig::Count; });   // (PW.6: a TRIGGER it doesn't know)
         std::printf ("  no bank: no IBNK / MBNK %s; banks on 01, 06 and the mixer: v43, read back, saved again the same %s; an older reader refuses %s; damaged refused %d / %d\n",
                      plainKept ? "yes" : "NO", back ? "yes" : "NO", olderRefused == 1 ? "yes" : "NO", refused, tried);
         CHECK (at != std::string::npos && plainKept && back && olderRefused == 1 && refused == tried && tried == 6);
@@ -3679,6 +3679,41 @@ static int fileTests()
             ++checked;
         }
         CHECK (checked >= 5 && sounding >= 3);   // (a silent render proves nothing: most of them must sound)
+    }
+
+    // ---- COMPAT-032 (PW.6): a song with modulation banks written by PW.5's own code (Tests/data/pw5_banks.prv, made at a5906de): its nine
+    // sources in their places in the twenty, links between them kept, written again byte for byte the same (PW.5 still opens it) and played the
+    // same reopened. Then what PW.5 didn't have: layout 3 and MCBK, read back exactly, only when used
+    std::printf ("== COMPAT-032 (PW.6): PW.5's banks read into the twenty-source banks and written back unchanged; the new ones only when used\n");
+    {
+        juce::MemoryBlock orig; juce::File (__FILE__).getParentDirectory().getChildFile ("data/pw5_banks.prv").loadFileAsData (orig);
+        auto s = std::make_unique<Song>(); juce::String err;
+        const bool read = orig.getSize() > 0 && readSong (orig.getData(), orig.getSize(), *s, err);
+        const auto* b = read ? s->instruments[0].bank.get() : nullptr;
+        const bool placed = b != nullptr && b->src[0].route[0].valid() && b->src[4].routes() > 0 && b->src[kBankEnv0].source == ModSource::Env && b->src[kBankEnv0].routes() > 0
+                            && b->src[1].route[1].target == kModModBase + kBankEnv0 && b->src[5].routes() == 0 && b->src[kBankDraw0].x.drawn && s->mixer.bank && ! s->mixer.usesChanBanks();
+        const auto again = writeSong (*s);
+        const bool sameBytes = read && unpack (orig) == unpack (again);
+        // what PW.5 didn't have
+        auto n = std::make_unique<Song> (*s);
+        auto& nb = *n->instruments[0].bank.get();
+        auto to = [] (Modulator& md, int k, int target, int param, float amt) { ModRoute r; r.target = target; r.param = param; r.amount = amt; r.name = "X"; md.route[k] = r; };
+        to (nb.src[7], 0, kModInstStripBase, 1, 0.3f); nb.src[7].x.trig = ModTrig::Free; nb.src[7].x.fullDivs = true;
+        { auto& d = nb.src[kBankDraw0 + 3]; to (d, 7, kModInstStripBase, 2, -0.3f); d.x.smooth = true; d.x.numPts = kModPoints; for (int k = 0; k < kModPoints; ++k) d.x.pts[k] = { (float) k / (kModPoints - 1), (float) (k % 5) / 4.0f, 0.0f }; }
+        { auto& e = nb.src[kBankSources - 1]; to (e, 2, kModModBase + kBankDraw0 + 3, 1, 0.2f); e.x.trig = ModTrig::Manual; e.x.envDelay = 0.2f; e.x.envHold = 0.4f; }
+        for (int c : { 0, kMixTracks - 1, kChanBankGroup + 7, kChanBankReturn + 1, kChanBankMaster })
+        {
+            n->mixer.chanBank[c].p = std::make_unique<ModBank> (makeModBank());
+            auto& e = n->mixer.chanBank[c].p->src[kBankEnv0 + 5]; to (e, 0, kModMasterStrip, 0, -0.1f - 0.01f * (float) c); e.x.trig = ModTrig::Instrument; e.x.notesInstr = 2;
+        }
+        const auto f1 = writeSong (*n);
+        auto rb = std::make_unique<Song>(); juce::String err2;
+        bool back = readSong (f1.getData(), f1.getSize(), *rb, err2) && rb->instruments[0].bank == n->instruments[0].bank && rb->mixer.bank == n->mixer.bank;
+        for (int c = 0; c < kChanBanks; ++c) back = back && rb->mixer.chanBank[c] == n->mixer.chanBank[c];
+        back = back && writeSong (*rb).matches (f1.getData(), f1.getSize());
+        std::printf ("  PW.5's file: read %s, each source in its place %s, written again %s; new sources and channel banks read back %s\n",
+                     read ? "yes" : ("NO " + err).toRawUTF8(), placed ? "yes" : "NO", sameBytes ? "the same bytes" : "CHANGED", back ? "yes" : ("NO " + err2).toRawUTF8());
+        CHECK (read && placed && sameBytes && back);
     }
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);

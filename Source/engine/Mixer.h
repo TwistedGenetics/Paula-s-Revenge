@@ -158,7 +158,7 @@ public:
     // (Modulation V4, MOD-V4 A) the banks: every instrument's and the mixer's, run by the same code after the pool, their offsets added to the
     // pool's (made in prepare). bankOf is set by the player before each block: each instrument's bank (null: none), then the mixer's
     std::unique_ptr<BankEngine> bankMods;
-    const ModBank* bankOf[kMixInstruments + 1] {};
+    const ModBank* bankOf[kAllBanks] {};                    // (PW.6: + every mixer channel's; numbered as MixerTypes.h says)
     bool anyBankLeft = false;
     const Modulator* bankView[kModBankSlots] {};           // (the block's view of the banks - kept here, off the audio thread's stack)
     int bankInstrOf[kModBankSlots] {}, bankLinkBase[kModBankSlots] {};   // (fixed: set in prepare)

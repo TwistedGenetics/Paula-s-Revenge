@@ -3545,7 +3545,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             }
         }
         for (int b = 0; b < kMixInstruments; ++b) mixerEngine.bankOf[b] = b < kMaxInstruments ? song->instruments[(size_t) b].bank.get() : nullptr;   // (MOD-V4)
-        mixerEngine.bankOf[kMixInstruments] = song->mixer.bank.get();
+        mixerEngine.bankOf[kMixerWideBank] = song->mixer.bank.get();
+        for (int c = 0; c < kChanBanks; ++c) mixerEngine.bankOf[kChanBank0 + c] = song->mixer.chanBank[c].get();   // (PW.6)
         {
             // (PW.4 C01) the player's own compensation lines' latency changes, for the DIAGNOSTIC page with the mixer's
             int pz = 0, sk = 0; int64_t pzs = 0, sks = 0;

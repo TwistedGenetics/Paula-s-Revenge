@@ -110,7 +110,7 @@ void MixerEngine::prepare (double sampleRate)
     bankMods->prepare (sr);
     mods.pluginSets.reserve (mods.pluginSets.capacity() + kModBankSlots * kModRoutes);   // (the banks' plug-in parameters join the pool's)
     mods.instSets.reserve (mods.instSets.capacity() + kModBankSlots * kModRoutes);
-    for (int b = 0; b <= kMixInstruments; ++b)
+    for (int b = 0; b < kAllBanks; ++b)
         for (int k = 0; k < kBankSources; ++k)
         {
             bankInstrOf[modBankSlot (b, k)] = b < kMixInstruments ? b : -1;   // (an instrument's notes trigger its bank; the mixer's: its own NOTES FROM / AUTO)
@@ -1042,7 +1042,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             // (MOD-V4 A) the banks, through the same code: each instrument's sources triggered by its notes (AUTO), each bank's links inside it;
             // what they add joins the pool's - offsets add, multipliers multiply, as two routes of the pool would
             static const Modulator off {};
-            for (int b = 0; b <= kMixInstruments; ++b)
+            for (int b = 0; b < kAllBanks; ++b)
             {
                 const auto* bk = bankOf[b];
                 const bool live = bk != nullptr && bk->any();

@@ -207,10 +207,11 @@ struct ReplaceKeep
     std::vector<std::pair<int, int>> trackKnobs;    // (track, knob) on them: cleared
     std::vector<AutoTarget> spare;                  // (empty targets to swap in: nothing is freed under the lock)
     int knobsCleared = 0;                           // its own knobs learned on the old source's parameters
-    // (Modulation V4) modulation routes on the old source's own parameters: its own bank's (cleared in `merged`), the mixer bank's (source,
-    // route: cleared by apply, swapped with spareRoutes - nothing freed under the lock)
+    // (Modulation V4) modulation routes on the old source's own parameters: its own bank's (cleared in `merged`), the mixer's banks' (bank - 0
+    // PW.5's, 1 + c channel c's - source, route: cleared by apply, swapped with spareRoutes - nothing freed under the lock)
     int bankRoutesCleared = 0;
-    std::vector<std::pair<int, int>> mixerBankRoutes;
+    struct MixerBankRoute { int bank, source, route; };
+    std::vector<MixerBankRoute> mixerBankRoutes;
     std::vector<ModRoute> spareRoutes;
     std::string from, to, cleared;                  // "A SAMPLE", "THE TG 101"; what didn't carry over (for the message)
 };

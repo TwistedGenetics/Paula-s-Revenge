@@ -162,7 +162,7 @@ std::vector<juce::String> PaulaProcessor::resolveHostedRoutes()
                 if (gone) missing.push_back (juce::String (r.name).toUpperCase() + " - NO PARAMETER " + juce::String (r.paramId) + " IN " + inst->getName().toUpperCase());
             }
     };
-    each (song.mixer.bank.get());
+    song.mixer.eachMixerBank ([&] (prv::ModBank& b) { each (&b); });
     for (auto& in : song.instruments) each (in.bank.get());
     // the lanes drawn on hosted parameters, the same way (their index brought up to date, or kept and not played)
     for (int b = 0; b < (int) song.blocks.size(); ++b)

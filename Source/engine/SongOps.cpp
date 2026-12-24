@@ -433,7 +433,7 @@ namespace
         for (int i = 0; i < kMaxInstruments; ++i) for (auto& k : song.instruments[(size_t) i].knobs) fn (k.target, i);
         // (Modulation V4) the banks' routes: the mixer's (about anything), each instrument's (about itself). A link inside a bank
         // (kModModBase + source) names a source of that bank, not an instrument
-        if (auto* b = song.mixer.bank.get()) for (auto& m : b->src) for (auto& r : m.route) fn (r.target, -1);
+        song.mixer.eachMixerBank ([&] (ModBank& b) { for (auto& m : b.src) for (auto& r : m.route) fn (r.target, -1); });
         for (int i = 0; i < kMaxInstruments; ++i) if (auto* b = song.instruments[(size_t) i].bank.get()) for (auto& m : b->src) for (auto& r : m.route) fn (r.target, i);
     }
 }
@@ -517,9 +517,13 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
     // (item 32) the modulators an instrument's notes trigger (AUTO): its new number; an instrument gone - back to NOTES FROM
     for (auto& md : song.mixer.mods.mod)
         if (md.x.notesInstr >= 0) md.x.notesInstr = md.x.notesInstr < kMaxInstruments ? to[(size_t) md.x.notesInstr] : -1;
-    if (auto* b = song.mixer.bank.get())   // (Modulation V4: the mixer bank's ENVs triggered by an instrument, the same)
-        for (auto& md : b->src)
+    auto moveBankTriggers = [&] (ModBank& b)   // (Modulation V4: the banks' sources triggered by an instrument, the same)
+    {
+        for (auto& md : b.src)
             if (md.x.notesInstr >= 0) md.x.notesInstr = md.x.notesInstr < kMaxInstruments ? to[(size_t) md.x.notesInstr] : -1;
+    };
+    song.mixer.eachMixerBank (moveBankTriggers);
+    for (auto& in : song.instruments) if (auto* b = in.bank.get()) moveBankTriggers (*b);   // (PW.6: TRIGGER: INSTRUMENT)
     // 4: the instruments, their inserts and MACROs, to their new places; the places left are empty
     std::array<Instrument, kMaxInstruments> ins;
     std::vector<std::array<FxSlot, kInstInserts>> fx ((size_t) kMixInstruments);
@@ -801,10 +805,11 @@ bool planReplaceKeep (const Song& song, int i, const Instrument& made, ReplaceKe
             for (auto& md : b->src)
                 for (auto& r : md.route)
                     if (r.valid() && r.target == me) { r = ModRoute {}; ++out.bankRoutesCleared; }
-        if (const auto* mb = song.mixer.bank.get())
-            for (int sIdx = 0; sIdx < kBankSources; ++sIdx)
-                for (int k = 0; k < kModRoutes; ++k)
-                    if (const auto& r = mb->src[sIdx].route[k]; r.valid() && r.target == me) out.mixerBankRoutes.push_back ({ sIdx, k });
+        for (int n = 0; n <= kChanBanks; ++n)
+            if (const auto* mb = n == 0 ? song.mixer.bank.get() : song.mixer.chanBank[n - 1].get())
+                for (int sIdx = 0; sIdx < kBankSources; ++sIdx)
+                    for (int k = 0; k < kModRoutes; ++k)
+                        if (const auto& r = mb->src[sIdx].route[k]; r.valid() && r.target == me) out.mixerBankRoutes.push_back ({ n, sIdx, k });
         out.spareRoutes.resize (out.mixerBankRoutes.size());
         if (const int nb = out.bankRoutesCleared + (int) out.mixerBankRoutes.size(); nb > 0)
             say (std::to_string (nb) + " MODULATION " + (nb == 1 ? "ROUTE" : "ROUTES") + " ON ITS CONTROLS (ITS BANK, THE MIXER BANK)");
@@ -825,11 +830,11 @@ void applyReplaceKeep (Song& song, int i, ReplaceKeep& r)
         if (b >= 0 && b < (int) song.blocks.size() && l >= 0 && l < (int) song.blocks[(size_t) b].lanes.size()) song.blocks[(size_t) b].lanes[(size_t) l].bypass = true;
     for (size_t n = 0; n < r.trackKnobs.size() && n < r.spare.size(); ++n)
         std::swap (song.mixer.trackAuto[r.trackKnobs[n].first][r.trackKnobs[n].second], r.spare[n]);
-    if (auto* mb = song.mixer.bank.get())
-        for (size_t n = 0; n < r.mixerBankRoutes.size() && n < r.spareRoutes.size(); ++n)
+    for (size_t n = 0; n < r.mixerBankRoutes.size() && n < r.spareRoutes.size(); ++n)
         {
-            const auto [sIdx, k] = r.mixerBankRoutes[n];
-            if (sIdx >= 0 && sIdx < kBankSources && k >= 0 && k < kModRoutes) std::swap (mb->src[sIdx].route[k], r.spareRoutes[n]);
+            const auto [bk, sIdx, k] = r.mixerBankRoutes[n];
+            auto* mb = bk == 0 ? song.mixer.bank.get() : bk > 0 && bk <= kChanBanks ? song.mixer.chanBank[bk - 1].get() : nullptr;
+            if (mb != nullptr && sIdx >= 0 && sIdx < kBankSources && k >= 0 && k < kModRoutes) std::swap (mb->src[sIdx].route[k], r.spareRoutes[n]);
         }
 }
 
@@ -1074,6 +1079,13 @@ bool applyTrackOrder (Song& song, const TrackPerm& perm)
     moveArray (m.ch);
     moveArray (m.trackDest);
     moveArray (m.trackAuto);
+    {
+        // (PW.6) each track's modulation bank goes with it (the groups', the returns' and the master's stay)
+        static_assert (kMaxTracks <= kMixTracks);
+        BankRef was[kMaxTracks];
+        for (int t = 0; t < kMaxTracks; ++t) was[t] = std::move (m.chanBank[t]);
+        for (int t = 0; t < kMaxTracks; ++t) m.chanBank[perm[(size_t) t]] = std::move (was[t]);
+    }
     // 4. every target aimed at a track, and its label
     for (auto& tr : m.trackAuto) for (auto& a : tr) retarget (a, perm);
     for (auto& b : song.blocks) for (auto& l : b.lanes) retarget (l, perm);
@@ -1082,7 +1094,7 @@ bool applyTrackOrder (Song& song, const TrackPerm& perm)
     // (Modulation V4) the banks' routes too - the mixer bank's reach the tracks' strips, PAN and EQ
     auto eachBankSource = [&] (auto&& fn)
     {
-        if (auto* b = m.bank.get()) for (auto& md : b->src) fn (md);
+        m.eachMixerBank ([&] (ModBank& b) { for (auto& md : b.src) fn (md); });
         for (auto& in : song.instruments) if (auto* b = in.bank.get()) for (auto& md : b->src) fn (md);
     };
     eachBankSource ([&] (Modulator& md) { for (auto& r : md.route) retarget (r, perm); });
