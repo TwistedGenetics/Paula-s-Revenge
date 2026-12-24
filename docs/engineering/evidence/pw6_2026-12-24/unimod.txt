@@ -1,0 +1,20 @@
+
+== PW.6: unified modulation (LFO 1-8, DRAW 1-4, ENV 1-8; TRIGGER; a bank for every mixer channel)
+  1. 8 LFO + 4 DRAW + 8 ENV yes; 20 of 20 move what they are sent to
+  2. SYNC + FREE + 1/4 over notes, a seek, a stop and a start: at most 4.3e-08 of a cycle from a steady quarter note (control, TRIGGER: INSTRUMENT: 0.50)
+  3. FREE in HZ across a tempo change: at most 4.5e-08 of a cycle off
+  4. SONG through a seek and loops: synced 4.3e-08, in HZ 2.2e-06 of a cycle from the song's position
+  5. a group's LFO: TRACK 6 -> ac2, INSTRUMENT 09 -> bc2, INSTRUMENT with none set -> 0
+  6. MANUAL: a note leaves it still yes, its key starts it yes, held yes, let go yes. 7. DELAY 0.252 s (0.251), HOLD 0.631 s (0.631)
+  8. DRAW: straight 0.250, smooth 0.156 a quarter of the way up; its point kept 1.000, never past it 1.000
+  9. the tracks' banks at -50 %: x0.500, the master's: x0.500, both: x0.250; a track moved takes its bank yes
+
+== PW.6 MOD-01: a route taken off a hosted effect's parameter while playing
+  the song's modulators, the only route: moved 0.05 .. 0.55, then 0.300 .. 0.300, 0 writes 
+  the song's modulators, one of two: moved 0.40 .. 0.40, then 0.400 .. 0.400, 400 writes 
+  the song's modulators, with automation: moved 0.05 .. 0.55, then 0.700 .. 0.700, 0 writes 
+  a channel's bank, the only route: moved 0.05 .. 0.55, then 0.300 .. 0.300, 0 writes 
+  a channel's bank, one of two: moved 0.15 .. 0.65, then 0.400 .. 0.400, 400 writes 
+  a channel's bank, with automation: moved 0.05 .. 0.55, then 0.700 .. 0.700, 0 writes 
+
+0 checks failed
