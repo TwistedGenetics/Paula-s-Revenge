@@ -10,9 +10,9 @@ NEW-066, and every PW feature approved before it. It is not merged into a releas
 | | |
 |---|---|
 | Version | `1.01.0-beta.3.1-pw.5` (label `beta.3.1-pw.5`) |
-| Source | `pw/mod-v4` at `@SOURCE@` (pinned) |
-| Build branch / commit | `integration/pw5-mac` at `@LABEL@` (the label commit alone on top of the source; `[mac only]`) |
-| Run | @RUN@ |
+| Source | `pw/mod-v4` at `fb2bc12` (pinned; code `055cbe6`) |
+| Build branch / commit | `integration/pw5-mac` at `14e706f` (the label commit alone on top of the source; `[mac only]`) |
+| Run | [51568794160](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51568794160) (started 24 Dec 2026 10:47 UTC; macOS only - the Windows job skipped by `[mac only]`) |
 | Artifacts | @ARTIFACTS@ |
 
 ## 2. M-5: the V4 interface is POLAR's default (done before the build, as the authorisation asked)
