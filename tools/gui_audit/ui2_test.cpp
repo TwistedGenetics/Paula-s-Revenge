@@ -1534,8 +1534,8 @@ struct Ui2Test
                 check (np.showingFeedback() && np.box.getText().isEmpty() && np.bugBtn.isVisible() && np.exportBtn.isVisible(), "FEEDBACK tab: its own notepad, empty at first" + sk);
                 np.addFeedbackEntry ("BUG"); np.box.insertTextAtCaret ("Delete in the block list removed a note"); pump (3);
                 const auto fb = prv::ui::NotesPanel::feedbackFile().loadFileAsString();
-                check (fb.contains ("[BUG]") && fb.contains ("Twisted Tracker") && fb.contains ("Delete in the block list removed a note") && song.notes == "drop at bar 33\nfix the hats",
-                       "+ BUG, typed: a dated entry in the feedback file; the song's notes untouched" + sk);
+                check (fb.contains ("=== SESSION ") && fb.contains ("BUG 001") && fb.contains ("Twisted Tracker") && fb.contains ("Delete in the block list removed a note") && song.notes == "drop at bar 33\nfix the hats",
+                       "+ BUG, typed: a numbered entry under a dated session line in the feedback file (item 45); the song's notes untouched" + sk);
                 const auto exported = np.exportFeedback (tmp);
                 check (exported.existsAsFile() && exported.loadFileAsString() == fb && exported.getFileName().startsWith ("Twisted Tracker feedback"), "EXPORT: a copy to send (" + exported.getFileName() + ")" + sk);
                 np.copyBtn.onClick(); pump (1);
@@ -5948,6 +5948,112 @@ struct Ui2Test
                    + "; listed in the overview " + (listed ? "yes" : "NO"));
         }
         prv::ui::menuHook() = savedHook;
+    }
+    // (Production Workflow item 45, PW12) BUGS & REQUESTS: the tab renamed; what was written before kept as it is; numbered entries across
+    // kinds under one session line; images (a file, a drop, a capture) attached to the cursor's entry as files beside the notebook, shown and
+    // enlarged, removed (the file kept in Removed); malformed, oversized and WebP files refused, nothing attached; thumbnails bounded; EXPORT
+    // FEEDBACK ZIP read back - the text, the metadata and every image under its entry's name, byte for byte
+    static void item45 (const juce::File& out)
+    {
+        line ("ITEM 45: BUGS & REQUESTS - NUMBERED ENTRIES, IMAGES, ZIP EXPORT (POLAR 1440 x 940)");
+        Rig r (22);
+        auto& ed = *r.ed; auto& np = ed.getNotes();
+        const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_ui2_item45");
+        tmp.deleteRecursively(); tmp.createDirectory();
+        prv::ui::NotesPanel::feedbackFileOverride() = tmp.getChildFile ("Feedback Notes.txt");
+        const juce::String before = "[BUG]  20 Dec 2026 10:00  -  an old note\nthe fader jumped\n";
+        prv::ui::NotesPanel::feedbackFileOverride().replaceWithText (before);
+        auto png = [] (int w, int h, juce::Colour c)
+        {
+            juce::Image im (juce::Image::RGB, w, h, true); juce::Graphics g (im); g.fillAll (c); g.setColour (juce::Colours::white); g.drawLine (0, 0, (float) w, (float) h, 3.0f);
+            juce::MemoryBlock mb; { juce::MemoryOutputStream mo (mb, false); juce::PNGImageFormat().writeImageToStream (im, mo); } return mb;
+        };
+        auto jpg = [] (int w, int h)
+        {
+            juce::Image im (juce::Image::RGB, w, h, true); juce::Graphics g (im); g.fillAll (juce::Colours::orange);
+            juce::MemoryBlock mb; { juce::MemoryOutputStream mo (mb, false); juce::JPEGImageFormat().writeImageToStream (im, mo); } return mb;
+        };
+        const auto fA = tmp.getChildFile ("mixer shot.png"); { const auto d = png (320, 200, juce::Colours::darkblue); fA.replaceWithData (d.getData(), d.getSize()); }
+        const auto fJ = tmp.getChildFile ("photo.jpg"); { const auto d = jpg (240, 160); fJ.replaceWithData (d.getData(), d.getSize()); }
+        const auto fBad = tmp.getChildFile ("broken.png"); fBad.replaceWithText ("not an image at all");
+        const auto fWebp = tmp.getChildFile ("shot.webp"); { juce::MemoryBlock w; w.append ("RIFF\x10\0\0\0WEBPVP8 ", 16); fWebp.replaceWithData (w.getData(), w.getSize()); }
+        const auto fHuge = tmp.getChildFile ("huge.png");
+        {
+            auto d = png (8, 8, juce::Colours::red);   // (a PNG claiming 50000 x 50000 in its header: refused before anything is decoded)
+            auto* b = static_cast<uint8_t*> (d.getData());
+            for (int k : { 16, 20 }) { b[k] = 0; b[k + 1] = 0; b[k + 2] = 0xC3; b[k + 3] = 0x50; }
+            fHuge.replaceWithData (d.getData(), d.getSize());
+        }
+        // 1. the tab, the old text, numbered entries, one session line
+        ed.openNotes (true); pump (3);
+        const bool tab = np.feedbackTabText() == "BUGS & REQUESTS" && np.showingFeedback() && np.box.getText().startsWith ("[BUG]  20 Dec 2026");
+        np.addFeedbackEntry ("BUG"); np.box.insertTextAtCaret ("Mixer"); pump (2);
+        np.addFeedbackEntry ("FEATURE"); np.box.insertTextAtCaret ("Bigger meters"); pump (2);
+        np.addFeedbackEntry ("GUI"); np.box.insertTextAtCaret ("PARAMS"); pump (2);
+        np.keep();
+        const auto text1 = prv::ui::NotesPanel::feedbackFile().loadFileAsString().removeCharacters ("\r");
+        const auto es = prv::ui::feedback::parse (text1);
+        const bool numbered = es.size() == 3 && es[0].id() == "BUG_001" && es[0].title == "Mixer" && es[1].id() == "FEATURE_002" && es[1].title == "Bigger meters"
+                              && es[2].id() == "GUI_003" && es[2].title == "PARAMS" && text1.startsWith (before.trimEnd())
+                              && text1.indexOf ("=== SESSION ") == text1.lastIndexOf ("=== SESSION ") && text1.contains ("STEPS TO MAKE IT HAPPEN:") && text1.contains ("skin POLAR");
+        check (tab && numbered, "ITEM 45: the tab BUGS & REQUESTS, the earlier text kept as it was " + juce::String (tab ? "yes" : "NO") + "; BUG 001 / FEATURE 002 / GUI 003 numbered across kinds under one session line (build, computer, skin, song), a BUG asking for steps, expected and actual "
+               + (numbered ? "yes" : "NO (" + juce::String ((int) es.size()) + " entries)"));
+        // 2. images: on BUG 001 (the cursor there) a PNG file and a dropped JPEG; a capture on GUI 003; refused: broken, WebP, too big
+        np.box.setCaretPosition (np.box.getText().indexOf ("BUG 001") + 4); pump (2);
+        const bool a1 = np.attachImageFile (fA);
+        np.filesDropped ({ fJ.getFullPathName() }, 10, 10); pump (2);
+        const auto bugImgs = np.currentImages();
+        const auto saidBad = [&] (const juce::File& f, const juce::String& word) { const bool no = ! np.attachImageFile (f); return no && ed.statusText.contains ("NOT ATTACHED") && ed.statusText.contains (word); };
+        const bool refused = saidBad (fBad, "NOT A PNG OR JPEG") && saidBad (fWebp, "WEBP") && saidBad (fHuge, "AT MOST");
+        const bool unchangedByRefusals = np.currentImages() == bugImgs;
+        np.box.setCaretPosition (np.box.getText().indexOf ("GUI 003") + 4); pump (2);
+        const bool cap = np.capture(); pump (2);
+        const auto guiImgs = np.currentImages();
+        const auto folder = prv::ui::feedback::imagesFolder (prv::ui::NotesPanel::feedbackFile());
+        const bool stored = a1 && bugImgs.size() == 2 && bugImgs[0] == "BUG_001_1.png" && bugImgs[1] == "BUG_001_2.jpg" && folder.getChildFile ("BUG_001_1.png").loadFileAsString().length() > 0
+                            && cap && guiImgs.size() == 1 && guiImgs[0] == "GUI_003_1.png" && folder.getChildFile ("GUI_003_1.png").existsAsFile();
+        // the capture is this window
+        juce::Image capImg; { juce::FileInputStream in (folder.getChildFile ("GUI_003_1.png")); capImg = juce::PNGImageFormat().decodeImage (in); }
+        const bool capSize = capImg.getWidth() == ed.getWidth() && capImg.getHeight() == ed.getHeight();
+        check (stored && refused && unchangedByRefusals && capSize, "ITEM 45: images - a PNG file and a dropped JPEG on BUG 001 (BUG_001_1.png, BUG_001_2.jpg) and a CAPTURE of this window on GUI 003 (" + juce::String (capImg.getWidth()) + " x "
+               + juce::String (capImg.getHeight()) + ") " + juce::String (stored && capSize ? "yes" : "NO") + "; a broken file, WebP and a 50000 x 50000 header refused and said, nothing attached " + (refused && unchangedByRefusals ? "yes" : "NO"));
+        // 3. shown at the right, enlarged, removed (its file kept in Removed); thumbnails bounded
+        np.box.setCaretPosition (np.box.getText().indexOf ("BUG 001") + 4); np.currentImages(); np.repaint(); pump (4);   // (the timer follows the cursor; asked at once here)
+        snapTo (ed, out, "item45_bugs_requests_1440.png");
+        const bool shown = np.rows.size() == 2 && np.rows[0].stored == "BUG_001_1.png";
+        if (! shown) line ("     (rows " + juce::String ((int) np.rows.size()) + ", strip " + np.stripArea.toString() + ", images " + np.currentImages().joinIntoString (",") + ")");
+        np.viewImage ("BUG_001_1.png"); pump (2);
+        const bool enlarged = np.viewingImage();
+        snapTo (ed, out, "item45_view_1440.png");
+        np.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (2);
+        const bool viewClosed = ! np.viewingImage() && np.isOpen();
+        const bool removed = np.removeImage ("BUG_001_2.jpg") && np.currentImages() == juce::StringArray { "BUG_001_1.png" } && ! folder.getChildFile ("BUG_001_2.jpg").existsAsFile()
+                             && folder.getChildFile ("Removed").getChildFile ("BUG_001_2.jpg").existsAsFile();
+        for (int k = 0; k < 40; ++k) prv::ui::feedback::thumbnail (prv::ui::NotesPanel::feedbackFile(), "BUG_001_1.png", 40 + k);
+        const bool bounded = prv::ui::feedback::thumbnailsCached() <= prv::ui::feedback::kThumbCache;
+        check (shown && enlarged && viewClosed && removed && bounded, "ITEM 45: the cursor's entry's images at the right " + juce::String (shown ? "yes" : "NO") + ", VIEW enlarges and Esc closes it " + (enlarged && viewClosed ? "yes" : "NO")
+               + ", REMOVE takes it out of the entry and keeps its file in Removed " + (removed ? "yes" : "NO") + ", thumbnails bounded (" + juce::String (prv::ui::feedback::thumbnailsCached()) + ") " + (bounded ? "yes" : "NO"));
+        // 4. EXPORT FEEDBACK ZIP: read back - Feedback.txt (images named where the ZIP has them), the metadata, every image byte for byte
+        const auto zip = np.exportZip (tmp);
+        bool zipOk = false; juce::String zipSaid;
+        if (zip.existsAsFile())
+        {
+            juce::ZipFile z (zip);
+            auto read = [&] (const juce::String& n) { juce::MemoryBlock mb; const int i = z.getIndexOfFileName (n); std::unique_ptr<juce::InputStream> s (i >= 0 ? z.createStreamForEntry (i) : nullptr); if (s) s->readIntoMemoryBlock (mb); return mb; };
+            const auto txt = read ("Feedback.txt").toString(), js = read ("Report_Metadata.json").toString();
+            juce::MemoryBlock orig; folder.getChildFile ("BUG_001_1.png").loadFileAsData (orig);
+            juce::MemoryBlock capOrig; folder.getChildFile ("GUI_003_1.png").loadFileAsData (capOrig);
+            const auto meta = juce::JSON::parse (js);
+            zipOk = z.getNumEntries() == 4 && txt.contains ("IMAGE: Images/BUG_001_Mixer.png (BUG_001_1.png)") && txt.contains ("[BUG]  20 Dec 2026") && read ("Images/BUG_001_Mixer.png") == orig
+                    && read ("Images/GUI_003_PARAMS.png") == capOrig && meta["entries"].size() == 3 && meta["entries"][0]["id"].toString() == "BUG_001"
+                    && meta["entries"][0]["images"][0]["file"].toString() == "Images/BUG_001_Mixer.png" && ed.statusText.startsWith ("EXPORTED AND CHECKED");
+            zipSaid = juce::String (z.getNumEntries()) + " files";
+        }
+        check (zipOk, "ITEM 45: EXPORT FEEDBACK ZIP (" + zip.getFileName() + ", " + zipSaid + ") - Feedback.txt with each image named where it is, Report_Metadata.json (3 entries), Images/BUG_001_Mixer.png and GUI_003_PARAMS.png byte for byte; read back before it said so "
+               + juce::String (zipOk ? "yes" : "NO"));
+        np.close(); pump (2);
+        prv::ui::NotesPanel::feedbackFileOverride() = juce::File();
+        tmp.deleteRecursively();
     }
     // (MOD-V4 D) B's outstanding interface items: the mixer bars' modulation (the SENDS' and PAN's reach along the bar's foot, the marker,
     // the handle dragging the dock source's depth - the bar's value untouched, one undo step) and M-10 PREVIEW (stopped: the bank's sources
@@ -10759,6 +10865,7 @@ int main (int argc, char** argv)
         if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
+        if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)
         if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
         if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
         if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
@@ -10814,6 +10921,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
     prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
     prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
+    prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
     prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
     prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)

@@ -2,9 +2,37 @@
 #include "PixelFont.h"
 #include "modern/ModernTheme.h"
 #include "../Diagnostics.h"
+#include "../ClipboardImage.h"
 
 namespace prv::ui
 {
+// (item 45) an image full size over the notebook: a click anywhere or Esc closes it
+class NotesPanel::Viewer : public juce::Component
+{
+public:
+    juce::Image img;
+    juce::String caption;
+    std::function<void()> onClose;
+    Viewer() { setWantsKeyboardFocus (true); }
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::black.withAlpha (0.92f));
+        auto r = getLocalBounds().toFloat().reduced (16.0f);
+        auto cap = r.removeFromBottom (34.0f);
+        if (img.isValid())
+        {
+            const float k = std::min ({ 1.0f, r.getWidth() / (float) img.getWidth(), r.getHeight() / (float) img.getHeight() });
+            const auto box = juce::Rectangle<float> ((float) img.getWidth() * k, (float) img.getHeight() * k).withCentre (r.getCentre());
+            g.drawImage (img, box, juce::RectanglePlacement::stretchToFit);
+        }
+        g.setColour (juce::Colours::white);
+        g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
+        g.drawFittedText (caption, cap.toNearestInt(), juce::Justification::centred, 1);
+    }
+    void mouseDown (const juce::MouseEvent&) override { if (onClose) onClose(); }
+    bool keyPressed (const juce::KeyPress& k) override { if (k.getKeyCode() == juce::KeyPress::escapeKey) { if (onClose) onClose(); return true; } return true; }
+};
+
 NotesPanel::NotesPanel (PaulaProcessor& p) : proc (p)
 {
     setWantsKeyboardFocus (true);
@@ -16,7 +44,8 @@ NotesPanel::NotesPanel (PaulaProcessor& p) : proc (p)
     box.onTextChange = [this] { if (! loading) keep(); };
     box.onEscapeKey = [this] { close(); };
     addAndMakeVisible (box);
-    for (auto* b : { &songTab, &feedbackTab, &closeBtn, &bugBtn, &featureBtn, &guiBtn, &copyBtn, &exportBtn })
+    box.addKeyListener (this);
+    for (auto* b : { &songTab, &feedbackTab, &closeBtn, &bugBtn, &featureBtn, &guiBtn, &copyBtn, &exportBtn, &imageBtn, &captureBtn, &zipBtn })
     {
         b->setWantsKeyboardFocus (false); b->setMouseClickGrabsKeyboardFocus (false);
         addAndMakeVisible (b);
@@ -35,10 +64,22 @@ NotesPanel::NotesPanel (PaulaProcessor& p) : proc (p)
         status (box.getText().trim().isEmpty() ? juce::String ("NOTHING TO COPY YET") : juce::String (feedback ? "FEEDBACK" : "SONG NOTES") + " COPIED: PASTE IT INTO A MESSAGE");
     };
     exportBtn.onClick = [this] { exportFeedback(); };
+    zipBtn.onClick = [this] { exportZip(); };
+    captureBtn.onClick = [this] { capture(); };
+    imageBtn.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Attach an image (PNG or JPEG)", juce::File::getSpecialLocation (juce::File::userDesktopDirectory), "*.png;*.jpg;*.jpeg;*.webp");
+        juce::Component::SafePointer<NotesPanel> safe (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                              [safe] (const juce::FileChooser& fc) { if (safe) for (const auto& f : fc.getResults()) safe->attachImageFile (f); });
+    };
+    imageBtn.setTooltip ("ATTACH A PNG OR JPEG TO THE ENTRY THE CURSOR IS IN - OR DROP ONE ON THE NOTEBOOK, OR PASTE A SCREENSHOT (CMD / CTRL+V)");
+    captureBtn.setTooltip ("A PICTURE OF THIS WINDOW (BEHIND THE NOTEBOOK), ATTACHED TO THE ENTRY THE CURSOR IS IN");
+    zipBtn.setTooltip ("ONE ZIP ON THE DESKTOP: FEEDBACK.TXT, REPORT_METADATA.JSON AND THE IMAGES, NAMED BY THEIR ENTRIES. NOTHING IS SENT ANYWHERE");
     setVisible (false);
 }
 
-NotesPanel::~NotesPanel() { if (isVisible()) keep(); }
+NotesPanel::~NotesPanel() { stopTimer(); box.removeKeyListener (this); if (isVisible()) keep(); }
 
 juce::File NotesPanel::feedbackFile()
 {
@@ -58,7 +99,10 @@ void NotesPanel::open (bool fb)
 void NotesPanel::close()
 {
     if (! isVisible()) return;
+    if (viewingImage()) viewer->setVisible (false);
     keep();
+    stopTimer();
+    feedback::clearThumbnails();   // (the images' memory goes with the page)
     setVisible (false);
     if (onClose) onClose();
 }
@@ -69,7 +113,8 @@ void NotesPanel::show (bool fb)
     feedback = fb;
     songTab.setToggleState (! fb, juce::dontSendNotification);
     feedbackTab.setToggleState (fb, juce::dontSendNotification);
-    for (auto* b : { &bugBtn, &featureBtn, &guiBtn, &exportBtn }) b->setVisible (fb);
+    for (auto* b : { &bugBtn, &featureBtn, &guiBtn, &exportBtn, &imageBtn, &captureBtn, &zipBtn }) b->setVisible (fb);
+    if (fb) startTimerHz (5); else stopTimer();   // (the images follow the cursor's entry)
     loading = true;
     box.setText (fb ? feedbackFile().loadFileAsString() : juce::String::fromUTF8 (proc.song.notes.c_str()), false);
     box.setInputRestrictions (fb ? 0 : kMaxSongNotes);
@@ -78,7 +123,8 @@ void NotesPanel::show (bool fb)
     box.grabKeyboardFocus();
     box.moveCaretToEnd();
     repaint();
-    status (fb ? "FEEDBACK NOTES: FOR BUGS, REQUESTS AND SUGGESTIONS. KEPT ON THIS COMPUTER FOR EVERY SONG - COPY ALL OR EXPORT TO SEND THEM"
+    caretLine = -1; reparse();
+    status (fb ? "BUGS & REQUESTS: + BUG / + FEATURE / + GUI FOR A NUMBERED ENTRY, IMAGES BY ADD IMAGE, DROPPING, PASTING OR CAPTURE - KEPT ON THIS COMPUTER FOR EVERY SONG"
                : "SONG NOTES: KEPT IN THIS SONG AND SAVED WITH IT");
 }
 
@@ -106,21 +152,228 @@ void NotesPanel::keep()
     }
 }
 
+feedback::Session NotesPanel::sessionNow() const
+{
+    feedback::Session s;
+    s.when = juce::Time::getCurrentTime().formatted ("%d %b %Y %H:%M");
+    s.build = juce::String ("Twisted Tracker ") + JucePlugin_VersionString + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel());
+    s.platform = juce::SystemStats::getOperatingSystemName();
+    s.skin = Theme::skinName (Theme::skin.id);
+    s.song = juce::String (proc.song.name);
+    return s;
+}
+
 void NotesPanel::addFeedbackEntry (const juce::String& kind)
 {
     if (! feedback) show (true);
-    const auto now = juce::Time::getCurrentTime();
-    juce::String head;
     const auto text = box.getText();
-    if (text.isNotEmpty()) head << (text.endsWithChar ('\n') ? "\n" : "\n\n");
-    head << "[" << kind << "]  " << now.formatted ("%d %b %Y %H:%M") << "  -  Twisted Tracker " << JucePlugin_VersionString
-         << (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel())
-         << "  -  skin " << Theme::skinName (Theme::skin.id) << "  -  song \"" << juce::String (proc.song.name) << "\"\n";
+    const int n = feedback::nextNumber (text);
+    const auto add = feedback::newEntryText (text, kind, n, sessionNow());
     box.moveCaretToEnd();
-    box.insertTextAtCaret (head);
+    box.insertTextAtCaret (add);
+    // the cursor at the title, after the heading's dash
+    const juce::String head = kind + " " + juce::String (n).paddedLeft ('0', 3);
+    const int at = box.getText().lastIndexOf (head);
+    if (at >= 0) box.setCaretPosition (box.getText().indexOf (at, "\n"));
     box.grabKeyboardFocus();
     keep();
-    status ("A NEW " + kind + " NOTE: TYPE WHAT HAPPENED, WHAT YOU EXPECTED, AND HOW TO MAKE IT HAPPEN AGAIN");
+    reparse();
+    status (head + ": TYPE ITS TITLE, THEN FILL IN ITS LINES - IMAGES GO WITH THE ENTRY THE CURSOR IS IN");
+}
+
+void NotesPanel::reparse()
+{
+    const auto t = box.getText();
+    const int line = box.getText().substring (0, box.getCaretPosition()).retainCharacters ("\n").length();
+    if (t == parsedText && line == caretLine) return;
+    parsedText = t; caretLine = line;
+    entries = feedback::parse (t);
+    layoutStrip();
+    repaint();
+}
+
+void NotesPanel::timerCallback() { if (feedback && isVisible()) reparse(); }
+
+const feedback::Entry* NotesPanel::currentEntry()
+{
+    reparse();
+    if (const auto* e = feedback::entryAtLine (entries, caretLine)) return e;
+    return entries.empty() ? nullptr : &entries.back();
+}
+
+juce::StringArray NotesPanel::currentImages() { const auto* e = currentEntry(); return e != nullptr ? e->images : juce::StringArray(); }
+
+const feedback::Entry* NotesPanel::ensureEntry()
+{
+    if (const auto* e = currentEntry()) return e;
+    addFeedbackEntry ("BUG");   // (an image with no entry yet: a new BUG for it - change its heading if it's a FEATURE or GUI)
+    return currentEntry();
+}
+
+bool NotesPanel::insertImageLine (const feedback::Entry& e, const juce::String& stored)
+{
+    auto lines = juce::StringArray::fromLines (box.getText());
+    int at = std::min (e.lastLine, lines.size() - 1);
+    while (at > e.firstLine && lines[at].trim().isEmpty()) --at;   // (after its last written line)
+    lines.insert (at + 1, "IMAGE: " + stored);
+    const auto text = lines.joinIntoString ("\n");
+    box.setText (text, false);
+    int pos = 0; for (int i = 0; i <= at + 1 && i < lines.size(); ++i) pos += lines[i].length() + 1;
+    box.setCaretPosition (std::max (0, pos - 1));
+    keep();
+    reparse();
+    return true;
+}
+
+bool NotesPanel::attachImageData (const juce::MemoryBlock& data, const juce::String& what)
+{
+    if (! feedback) show (true);
+    const auto* e = ensureEntry();
+    if (e == nullptr) return false;
+    const auto entry = *e;
+    const auto a = feedback::addImageData (feedbackFile(), data, {}, entry);
+    if (! a.ok) { status ("NOT ATTACHED: " + a.why + (what.isNotEmpty() ? " (" + what.toUpperCase() + ")" : juce::String())); return false; }
+    insertImageLine (entry, a.stored);
+    status (entry.id().replace ("_", " ") + ": " + a.stored + " ATTACHED (" + juce::String (a.width) + " x " + juce::String (a.height) + ")");
+    return true;
+}
+
+bool NotesPanel::attachImageFile (const juce::File& f)
+{
+    if (! feedback) show (true);
+    const auto* e = ensureEntry();
+    if (e == nullptr) return false;
+    const auto entry = *e;
+    const auto a = feedback::addImageFile (feedbackFile(), f, entry);
+    if (! a.ok) { status ("NOT ATTACHED: " + a.why + " (" + f.getFileName().toUpperCase() + ")"); return false; }
+    insertImageLine (entry, a.stored);
+    status (entry.id().replace ("_", " ") + ": " + f.getFileName().toUpperCase() + " ATTACHED AS " + a.stored + " (" + juce::String (a.width) + " x " + juce::String (a.height) + ")");
+    return true;
+}
+
+bool NotesPanel::pasteImage()
+{
+    const auto bytes = prv::clipboardImagePng();
+    const juce::MemoryBlock png (bytes.data(), bytes.size());
+    if (png.isEmpty())
+    {
+        status (prv::clipboardImageSupported() ? juce::String ("NO IMAGE ON THE CLIPBOARD") : juce::String ("PASTING AN IMAGE ISN'T POSSIBLE ON THIS COMPUTER: USE ADD IMAGE OR DROP THE FILE"));
+        return false;
+    }
+    return attachImageData (png, "pasted");
+}
+
+bool NotesPanel::capture()
+{
+    auto* top = getParentComponent();
+    if (top == nullptr) { status ("NOTHING TO CAPTURE"); return false; }
+    // the window as it is behind the notebook (the notebook out of the picture for the moment it is taken)
+    setVisible (false);
+    const auto img = top->createComponentSnapshot (top->getLocalBounds(), true, 1.0f);
+    setVisible (true);
+    juce::MemoryBlock png;
+    { juce::MemoryOutputStream mo (png, false); juce::PNGImageFormat().writeImageToStream (img, mo); }
+    const bool ok = attachImageData (png, "capture");
+    box.grabKeyboardFocus();
+    return ok;
+}
+
+bool NotesPanel::removeImage (const juce::String& storedRef)
+{
+    const juce::String stored = storedRef;   // (a copy: the caller's may be a row the reparse below rebuilds)
+    const juce::String owner = [this] { const auto* e = currentEntry(); return e != nullptr ? e->id().replace ("_", " ") : juce::String ("ITS ENTRY"); }();
+    auto lines = juce::StringArray::fromLines (box.getText());
+    int found = -1;
+    for (int i = 0; i < lines.size() && found < 0; ++i)
+        if (lines[i].trim().startsWith ("IMAGE:") && lines[i].fromFirstOccurrenceOf (":", false, false).trim().upToFirstOccurrenceOf (" ", false, false) == stored) found = i;
+    if (found < 0) { status ("NO SUCH IMAGE IN THE NOTEBOOK"); return false; }
+    lines.remove (found);
+    box.setText (lines.joinIntoString ("\n"), false);
+    keep();
+    const bool moved = feedback::retireImage (feedbackFile(), stored);
+    reparse();
+    status (stored + " REMOVED FROM " + owner + (moved ? " (ITS FILE KEPT IN FEEDBACK IMAGES/REMOVED)" : " - ITS FILE COULDN'T BE MOVED"));
+    return true;
+}
+
+bool NotesPanel::viewingImage() const { return viewer != nullptr && viewer->isVisible(); }
+
+void NotesPanel::viewImage (const juce::String& stored)
+{
+    const auto f = feedback::imagesFolder (feedbackFile()).getChildFile (stored);
+    juce::Image img;
+    if (f.existsAsFile() && f.getSize() <= feedback::kMaxBytes) img = feedback::thumbnail (feedbackFile(), stored, 4096);   // (the screen's size at most)
+    if (! img.isValid()) { status ("CAN'T SHOW " + stored + ": THE FILE IS MISSING OR DAMAGED"); return; }
+    if (viewer == nullptr)
+    {
+        viewer = std::make_unique<Viewer>();
+        viewer->onClose = [this] { viewer->setVisible (false); viewer->img = {}; box.grabKeyboardFocus(); };
+        addChildComponent (*viewer);
+    }
+    viewer->img = img;
+    viewer->caption = stored + "  -  CLICK OR ESC TO CLOSE";
+    viewer->setBounds (getLocalBounds());
+    viewer->setVisible (true);
+    viewer->toFront (true);
+    viewer->grabKeyboardFocus();
+}
+
+bool NotesPanel::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    if (! feedback) return false;
+    for (const auto& f : files) if (juce::File (f).hasFileExtension ("png;jpg;jpeg;webp")) return true;
+    return false;
+}
+
+void NotesPanel::filesDropped (const juce::StringArray& files, int, int)
+{
+    dragOver = false;
+    for (const auto& f : files) attachImageFile (juce::File (f));
+    repaint();
+}
+
+bool NotesPanel::keyPressed (const juce::KeyPress& k, juce::Component*)
+{
+    // Cmd / Ctrl+V with an image on the clipboard and no text there: the image, attached (text pastes as before)
+    if (feedback && k.getModifiers().isCommandDown() && (k.getKeyCode() == 'V' || k.getKeyCode() == 'v')
+        && juce::SystemClipboard::getTextFromClipboard().isEmpty() && prv::clipboardImageSupported())
+        return pasteImage();
+    return false;
+}
+
+void NotesPanel::mouseDown (const juce::MouseEvent& e)
+{
+    const auto p = e.getPosition();
+    for (const auto& r : rows)
+    {
+        const juce::String s = r.stored;   // (the rows are rebuilt by what follows)
+        if (r.remove.contains (p)) { removeImage (s); return; }
+        if (r.view.contains (p) || r.thumb.contains (p)) { viewImage (s); return; }
+    }
+}
+
+void NotesPanel::layoutStrip()
+{
+    rows.clear();
+    if (! feedback || stripArea.isEmpty()) return;
+    const auto* e = feedback::entryAtLine (entries, caretLine);
+    if (e == nullptr && ! entries.empty()) e = &entries.back();
+    if (e == nullptr) return;
+    const int rowH = std::max (64, stripArea.getWidth() / 3);
+    auto r = stripArea.withTrimmedTop (44);
+    for (const auto& s : e->images)
+    {
+        if (r.getHeight() < rowH) break;
+        auto row = r.removeFromTop (rowH).reduced (4);
+        Row rw; rw.stored = s;
+        rw.thumb = row.removeFromLeft (rowH - 8);
+        row.removeFromLeft (8);
+        auto keys = row.removeFromBottom (32);
+        rw.view = keys.removeFromLeft (keys.getWidth() / 2).reduced (2);
+        rw.remove = keys.reduced (2);
+        rows.push_back (rw);
+        r.removeFromTop (4);
+    }
 }
 
 juce::File NotesPanel::exportFeedback (juce::File folder)
@@ -135,16 +388,29 @@ juce::File NotesPanel::exportFeedback (juce::File folder)
     return f;
 }
 
+juce::File NotesPanel::exportZip (juce::File folder)
+{
+    if (! feedback) show (true);
+    keep();
+    if (folder == juce::File()) folder = juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
+    juce::String why;
+    const auto z = feedback::exportZip (box.getText(), feedbackFile(), folder, sessionNow(), why);
+    if (z == juce::File()) { status ("NO ZIP: " + why); return {}; }
+    int images = 0; for (const auto& e : feedback::parse (box.getText())) images += e.images.size();
+    status ("EXPORTED AND CHECKED: " + z.getFileName().toUpperCase() + " IN " + folder.getFullPathName().toUpperCase() + " (" + juce::String (images) + " IMAGES) - NOTHING WAS SENT: IT'S YOURS TO PASS ON");
+    return z;
+}
+
 // two lines, so neither is cut off (Beta 3.1 checkpoint 3: one long line was clipped at every window size)
 juce::String NotesPanel::hint() const
 {
-    return feedback ? "ONE FILE FOR EVERY SONG, ON THIS COMPUTER:\n" + feedbackFile().getFullPathName().toUpperCase()
+    return feedback ? "FOR EVERY SONG - IMAGES BESIDE IT:\n" + feedbackFile().getFullPathName().toUpperCase()
                     : juce::String ("SAVED IN THE SONG. ESC CLOSES.\nWITH NOTES, IT WON'T OPEN IN BETA 1 TO 3.");
 }
 
 bool NotesPanel::keyPressed (const juce::KeyPress& k)
 {
-    if (k.getKeyCode() == juce::KeyPress::escapeKey) { close(); return true; }
+    if (k.getKeyCode() == juce::KeyPress::escapeKey) { if (viewingImage()) { viewer->onClose(); return true; } close(); return true; }
     // (PB-010, Test Build 4) the rest stays here (Tab from the text, Delete, the arrows, note keys): it used to reach the pattern
     // behind the panel or the side section last clicked. The window's shortcuts (Cmd / Ctrl, the function keys) still go on
     const auto m = k.getModifiers();
@@ -169,9 +435,17 @@ void NotesPanel::resized()
     if (feedback)
     {
         top = r.removeFromTop (mod ? u * 36 : px * 13);
-        key (bugBtn, 5); key (featureBtn, 9); key (guiBtn, 5); key (copyBtn, 8); key (exportBtn, 17);
+        key (bugBtn, 5); key (featureBtn, 9); key (guiBtn, 5); key (imageBtn, 9); key (captureBtn, 7);
         r.removeFromTop (gap);
         copyBtn.setVisible (true);
+        // (item 45) along the bottom: COPY ALL, EXPORT TEXT and EXPORT FEEDBACK ZIP; above them the notebook's place; the entry's images at the right
+        top = r.removeFromBottom (mod ? u * 40 : px * 14);
+        key (copyBtn, 8); key (exportBtn, 11);
+        zipBtn.setBounds (top.toNearestInt());
+        r.removeFromBottom (gap);
+        hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
+        stripArea = r.removeFromRight (std::max (220.0f, r.getWidth() * 0.26f)).toNearestInt();
+        r.removeFromRight (gap);
     }
     else
     {
@@ -179,8 +453,10 @@ void NotesPanel::resized()
         key (copyBtn, 8);
         r.removeFromTop (gap);
     }
-    hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
+    if (! feedback) { stripArea = {}; hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt(); }
     box.setBounds (r.toNearestInt());
+    layoutStrip();
+    if (viewer != nullptr) viewer->setBounds (getLocalBounds());
     // large, plain text in the skin's own colours
     const auto& sk = Theme::skin;
     box.setFont (mod ? modern::live().mono (18.0f) : juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (15.0f, px * 9.0f), juce::Font::plain)));
@@ -217,6 +493,47 @@ void NotesPanel::paint (juce::Graphics& g)
         const auto row = area.removeFromTop (rowH);
         if (mod) modern::paint::text (g, t, row, font, modern::live().muted, juce::Justification::centredLeft);
         else PixelFont::draw (g, t, row.getX(), row.getY() + Theme::px * 2, Theme::px, sk.dim);
+    }
+    if (! feedback || stripArea.isEmpty()) return;
+    // (item 45) the images of the entry the cursor is in: a thumbnail, its name, VIEW and REMOVE - large, plain text
+    const auto sa = stripArea.toFloat();
+    g.setColour (sk.text.withAlpha (0.06f));
+    g.fillRoundedRectangle (sa, 6.0f);
+    g.setColour (dragOver ? sk.hot : sk.rule);
+    g.drawRoundedRectangle (sa.reduced (0.5f), 6.0f, dragOver ? 3.0f : 1.0f);
+    const auto* e = feedback::entryAtLine (entries, caretLine);
+    if (e == nullptr && ! entries.empty()) e = &entries.back();
+    const juce::Font big (juce::FontOptions (19.0f, juce::Font::bold)), small (juce::FontOptions (17.0f, juce::Font::bold));
+    g.setColour (sk.text);
+    g.setFont (big);
+    g.drawFittedText (e != nullptr ? e->id().replace ("_", " ") + " - IMAGES" : juce::String ("IMAGES"), stripArea.withHeight (40).reduced (10, 4), juce::Justification::centredLeft, 1);
+    if (e == nullptr || e->images.isEmpty())
+    {
+        g.setFont (small);
+        g.setColour (sk.text.withAlpha (0.8f));
+        g.drawFittedText (dragOver ? juce::String ("DROP IT HERE") : e == nullptr ? juce::String ("NO ENTRY YET: + BUG, + FEATURE OR + GUI - OR ADD AN IMAGE TO START A BUG")
+                                                                                 : juce::String ("NO IMAGES: ADD IMAGE, DROP A FILE HERE, PASTE A SCREENSHOT OR CAPTURE"),
+                          stripArea.withTrimmedTop (44).reduced (12), juce::Justification::centredTop, 4);
+        return;
+    }
+    for (const auto& r : rows)
+    {
+        const auto thumb = feedback::thumbnail (feedbackFile(), r.stored, std::max (r.thumb.getWidth(), r.thumb.getHeight()));
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillRoundedRectangle (r.thumb.toFloat(), 4.0f);
+        if (thumb.isValid()) g.drawImageWithin (thumb, r.thumb.getX(), r.thumb.getY(), r.thumb.getWidth(), r.thumb.getHeight(), juce::RectanglePlacement::centred);
+        else { g.setColour (sk.text); g.setFont (small); g.drawFittedText ("MISSING", r.thumb, juce::Justification::centred, 1); }
+        g.setColour (sk.text);
+        g.setFont (small);
+        g.drawFittedText (r.stored, juce::Rectangle<int> (r.thumb.getRight() + 8, r.thumb.getY(), stripArea.getRight() - r.thumb.getRight() - 14, r.thumb.getHeight() - 36), juce::Justification::topLeft, 2);
+        for (const auto& [keyArea, word] : { std::pair<juce::Rectangle<int>, const char*> { r.view, "VIEW" }, { r.remove, "REMOVE" } })
+        {
+            g.setColour (sk.hot.withAlpha (0.25f));
+            g.fillRoundedRectangle (keyArea.toFloat(), 4.0f);
+            g.setColour (sk.text);
+            g.setFont (small);
+            g.drawFittedText (word, keyArea, juce::Justification::centred, 1);
+        }
     }
 }
 } // namespace prv::ui

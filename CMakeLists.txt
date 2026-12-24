@@ -303,6 +303,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/BankDock.cpp
     Source/ui/ModOverview.cpp
     Source/ui/PluginParamList.cpp
+    Source/ui/FeedbackStore.cpp
     Source/ui/ModGraph.cpp
     Source/ui/PresetBrowser.cpp
     Source/ui/DeviceModPanel.cpp
@@ -333,6 +334,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/OutputFollower.cpp
     Source/PluginHost.cpp
     Source/PluginWindowFront.cpp
+    Source/ClipboardImage.cpp
     Source/ui/PluginEditorArea.cpp
     Source/MidiOutHost.cpp
     Source/StandaloneApp.cpp
@@ -356,7 +358,7 @@ string(JSON PRV_CHOPPAGE_VERSION GET "${PRV_INSTRUMENTS_JSON}" choppage version)
 target_compile_definitions(PaulasRevenge PRIVATE PRV_EMBED_CHOPPAGE=1 PRV_CHOPPAGE_VERSION="${PRV_CHOPPAGE_VERSION}")
 
 if(APPLE)
-    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp Source/mac/PluginWindowFront.mm)
+    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp Source/mac/PluginWindowFront.mm Source/mac/ClipboardImage.mm)
 elseif(WIN32)
     target_sources(PaulasRevenge PRIVATE Source/win/DefaultOutput.cpp)
     target_link_libraries(PaulasRevenge PRIVATE ole32)

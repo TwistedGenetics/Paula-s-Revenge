@@ -542,7 +542,7 @@ public:
         else if (id == cmdDiagnostics)  info.setInfo ("Save Diagnostics Report...", "A text file on the desktop: dropouts, the audio device, the log - to send in", "Help", 0);
         else if (id == cmdLogFolder)    info.setInfo ("Show the Log Folder", "Where the diagnostics log is kept", "Help", 0);
         else if (id == cmdSongNotes)    info.setInfo ("Song Notes...", "Notes about this song, saved with it", "File", 0);
-        else if (id == cmdFeedbackNotes) info.setInfo ("Feedback Notes (Bugs, Requests)...", "Notes for the developers, kept for every song; copy or export them", "Help", 0);
+        else if (id == cmdFeedbackNotes) info.setInfo ("Bugs & Requests...", "Numbered bugs, requests and GUI notes with images, kept for every song; copy, or export as text or a ZIP", "Help", 0);
         else if (id == cmdAutosave)
         {
             info.setInfo ("Autosave", "A copy of the song every 2 minutes while it changes, offered back after a crash", "File", 0);
