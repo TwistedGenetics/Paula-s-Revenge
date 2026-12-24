@@ -28,7 +28,7 @@ Date: 24 Dec 2026 · Branch `pw/mod-v4` (code `30ebd67`) · Plan: `MODULATION_V4
 
   A song made before MOD-V4 saves byte for byte as before and plays as before.
 - **ui2_test 1968 / 1968** (evidence `ui2_full_linux.log`). The real VST3 test plug-ins and the AU checks (TB7) are kept, and none are disabled. The new `modv4D` section has 2 checks:
-  - the bars' reach, handle and refusal;
+  - the bars' reach and their handle (the looping group send's refusal reuses the menu's check, which has its own tests from CP16; it has no separate ui2 check);
   - PREVIEW: markers move, the song's engine stays silent, the bank is unchanged, and the song's engine shows again while playing.
 - **Native:** NOT RUN. A Linux result is never native validation.
 
