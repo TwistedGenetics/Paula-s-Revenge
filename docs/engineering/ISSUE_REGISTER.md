@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **66**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **68**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 105 |
+| CONFIRMED | 107 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 6 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **66**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 17 |
+| CORRECTED | 19 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
@@ -211,6 +211,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-067](#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | G2 | CORRECTED |
+| [NEW-068](#new-068) | A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-066](#new-066) | On the Mac, an instrument's OUT at 0 dB reads "-0.0 DB" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR) | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-065](#new-065) | A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed | M | CONFIRMED | G2 | OPEN |
 | [NEW-064](#new-064) | The native lock / block profile of the CP13 Mac build shows missed deadlines at 96 and 192 kHz in every block size, where Mac R3's showed them only at 192 kHz with 32-sample blocks | M | OBSERVED | G2 | OPEN |
@@ -1761,6 +1763,24 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-067
+
+**MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `docs/engineering/evidence/pw5_build_2026-12-24/modbank_part5_before_hosted_instrument_fix.log; ui2_test nativeFloating (the real VST3 PRV Test SYNTH) and modv4Floating; EngineTest modbank part 5`
+- **Evidence:** The VST3 test synth's GAIN mapped to LFO 1 stayed at 0.900 for 200 blocks of playback, while the same mapping on the VST3 test effect moved its GAIN 0.0 - 1.0. Cause: Player::applyInstrumentModulation sets base + offset, and a hosted synth cannot report its own setting (parameterBase -1), so it was skipped by design (MOD-V4 A's 'left alone'); MOD-V4 C then offered MAP MODULATION on those parameters. EngineTest modbank part 5 asserted the skip.
+- **Plan:** Corrected on pw/mod-v4: an instrument's modulation offset carries its route's picked value (InstSet / ModHeld base); a synth that can't report its own setting swings from it and goes back to it when no longer moved (not restoreParameter). Built-in synths unchanged (their own setting is still used; modgolden and heritage unchanged). modbank part 5 now asserts the values (1.000 while mapped, 0.500 after); ui2 checks on the in-process and the real VST3 synth. Native confirmation in the PW.5 build.
+- **Fix:** pw/mod-v4 M-5 commit
+
+## NEW-068
+
+**A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/BankEdit.cpp (mapToBank, the ring drag); ui2_test modv4Floating (the instrument TONE check: picked 0.300)`
+- **Evidence:** Found while correcting NEW-067: a plug-in parameter set to 0.9 and then mapped would swing round 0.5 once playing. The MODULATION page's routes record the real value (ModRoute::base: 'a plug-in parameter's value when it was picked').
+- **Plan:** Corrected on pw/mod-v4: both bank paths record the hosted parameter's value when the route is made. Only routes made from now on; no saved song can hold a bank route from a released build.
+- **Fix:** pw/mod-v4 M-5 commit
 
 ## NEW-066
 

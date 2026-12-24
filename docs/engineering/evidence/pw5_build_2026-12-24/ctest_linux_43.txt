@@ -1,0 +1,15 @@
+41/43 Test #41: engine.studio ....................   Passed   28.31 sec
+      Start 42: engine.audit
+42/43 Test #42: engine.audit .....................   Passed    1.56 sec
+      Start 43: engine.modext
+43/43 Test #43: engine.modext ....................   Passed  112.32 sec
+
+100% tests passed, 0 tests failed out of 43
+
+Label Time Summary:
+engine     = 634.46 sec*proc (20 tests)
+lab        =   9.79 sec*proc (3 tests)
+profile    = 165.10 sec*proc (14 tests)
+quick      = 447.19 sec*proc (24 tests)
+
+Total Test time (real) = 1132.06 sec

@@ -558,6 +558,20 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (PW.5 preflight, 24 Dec 2026) NEW-067 / NEW-068: found by the new native floating-presentation check (ui2_test nativeFloating) run on Linux
+I('NEW-067', "MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter", 'H',
+  'docs/engineering/evidence/pw5_build_2026-12-24/modbank_part5_before_hosted_instrument_fix.log; ui2_test nativeFloating (the real VST3 PRV Test SYNTH) and modv4Floating; EngineTest modbank part 5',
+  'CONFIRMED',
+  "The VST3 test synth's GAIN mapped to LFO 1 stayed at 0.900 for 200 blocks of playback, while the same mapping on the VST3 test effect moved its GAIN 0.0 - 1.0. Cause: Player::applyInstrumentModulation sets base + offset, and a hosted synth cannot report its own setting (parameterBase -1), so it was skipped by design (MOD-V4 A's 'left alone'); MOD-V4 C then offered MAP MODULATION on those parameters. EngineTest modbank part 5 asserted the skip.",
+  "Corrected on pw/mod-v4: an instrument's modulation offset carries its route's picked value (InstSet / ModHeld base); a synth that can't report its own setting swings from it and goes back to it when no longer moved (not restoreParameter). Built-in synths unchanged (their own setting is still used; modgolden and heritage unchanged). modbank part 5 now asserts the values (1.000 while mapped, 0.500 after); ui2 checks on the in-process and the real VST3 synth. Native confirmation in the PW.5 build.",
+  'G2', status='CORRECTED', fix='pw/mod-v4 M-5 commit'),
+I('NEW-068', "A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked", 'M',
+  'Source/ui/BankEdit.cpp (mapToBank, the ring drag); ui2_test modv4Floating (the instrument TONE check: picked 0.300)',
+  'CONFIRMED',
+  "Found while correcting NEW-067: a plug-in parameter set to 0.9 and then mapped would swing round 0.5 once playing. The MODULATION page's routes record the real value (ModRoute::base: 'a plug-in parameter's value when it was picked').",
+  "Corrected on pw/mod-v4: both bank paths record the hosted parameter's value when the route is made. Only routes made from now on; no saved song can hold a bank route from a released build.",
+  'G2', status='CORRECTED', fix='pw/mod-v4 M-5 commit'),
+
 # (PW.4 native run, 23 Dec 2026) NEW-066: the item 29 OUT knob read "-0.0 DB" at unity on the Mac
 I('NEW-066', "On the Mac, an instrument's OUT at 0 dB reads \"-0.0 DB\" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR)", 'L',
   'docs/engineering/evidence/pw4_2026-12-23/pw4_run51349989728_native_gui_failures.txt; ui2_test instrumentWorkflow (item 29)',
@@ -733,6 +747,8 @@ CLASS_OVERRIDE = {
  "NEW-061":    ("CORRECTED", "CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending."),
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
+ "NEW-067":    ("CORRECTED", "PW.5 preflight (24 Dec 2026): a mapped plug-in instrument parameter moved nothing - found by the new native floating check on Linux; corrected on pw/mod-v4; native confirmation in the PW.5 build and owner confirmation pending."),
+ "NEW-068":    ("CORRECTED", "PW.5 preflight (24 Dec 2026): bank routes on plug-in parameters swung from 0.5, not the picked value; corrected on pw/mod-v4; owner confirmation pending."),
  "NEW-065":    ("DECISION", "PW.4 preparation (23 Dec 2026): found by the C21-1 engine check; pre-existing; cause found on pw/mod-v4 the same day - 8CH GRIT's shared Paula-channel error on the partner track (heritage); options (a) keep / (b) / (c) opt-in for the owner and ChatGPT's DSP review."),
  "NEW-064":    ("OBSERVED", "PW Checkpoint 14 (22 Dec 2026): diagnostic, from the CP13 Mac validation build's profile; to repeat on the next native build and the owner's Mac before any conclusion."),
  "NEW-063":    ("CORRECTED", "Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending."),

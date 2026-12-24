@@ -1,6 +1,7 @@
 # Paula's Revenge (Twisted Tracker) — Modulation V4: owner walkthrough and checklist
 
-For the MOD-V4 Mac candidate. It is made only on the owner's build authorisation and is not made yet. The list covers only what is new or changed since PW.4. Previously accepted functionality is not tested again. The walkthrough follows the specification's s12 order where the implementation allows. Use the POLAR skin.
+For the MOD-V4 Mac candidate. **Superseded for the PW.5 build by PW5_MODV4_BUILD_REPORT.md s9** (24 Dec 2026: M-5 made the dock
+POLAR's default - no SHOW THE MODULATION DOCK; the EQ page keeps the panels; SONG MODULATORS' ALL SETTINGS). Kept as written for traceability. The list covers only what is new or changed since PW.4. Previously accepted functionality is not tested again. The walkthrough follows the specification's s12 order where the implementation allows. Use the POLAR skin.
 
 ## What's new
 
