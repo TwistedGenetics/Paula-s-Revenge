@@ -1747,7 +1747,7 @@ void PaulaEditor::setModDock (bool on)
     prv::prefs().setValue ("modDock", on);
     prv::prefs().saveIfNeeded();
     resized();
-    setStatus (on ? (modulationDockBank() >= 0 ? juce::String ("THE MODULATION DOCK: THIS INSTRUMENT'S LFO 1-5 / ENV 1-4 (THE PANELS COME BACK WHEN YOU LEAVE THE PAGE)")
+    setStatus (on ? (modulationDockBank() >= 0 ? juce::String ("THE MODULATION DOCK: THIS INSTRUMENT'S LFO 1-8 / DRAW 1-4 / ENV 1-8 (THE PANELS COME BACK WHEN YOU LEAVE THE PAGE)")
                                                : juce::String ("THE MODULATION DOCK SHOWS ON AN INSTRUMENT'S EDIT AND EQ / FX PAGES (POLAR)"))
                   : juce::String ("THE MODULATION DOCK IS HIDDEN"));
 }

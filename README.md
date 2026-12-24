@@ -145,6 +145,8 @@ Stopped, it says **PLAY THE SONG**. It's a guide, not a rule: a sub-heavy roller
 * Under the graph, the selected point's controls: its type, ON, REMOVE POINT, and FREQ, GAIN and Q bars (they follow the point, and the point follows them). **EQ FLAT** removes every point. **BYPASS**: the EQ heard flat, its points kept. **A** | **B**: each EQ keeps two sets of points - the lit one is heard; **A / B** copies one to the other (COPY A TO B, COPY B TO A) or RESETs both. **PRESETS**: save the points heard under a name (for any EQ page - an instrument's, a track's, a group's, a return's, the master's - in any song), LOAD one into this EQ, DELETE one. The graph says which set is heard (SET A / SET B) and BYPASSED. Every change is an undo step, and the song keeps them With 8 points a double-click does nothing and the status line says `EQ FULL: 8 POINTS`.
 * A new channel starts with no points (flat). Songs from before v0.25 keep the bands they had switched on, where they were, and sound the same. On the right: the track's three inserts, the two sends with PRE (pre-fader) switches, and the fader - with the POLAR skin, the page is the EQ alone, across the window: the inserts, sends and fader are on the track's strip. `<` `>` (or ← →) step through the tracks.
 
+**Clicking an insert slot** (tracks, groups, sends, master): an empty one opens the effect chooser, a built-in effect its controls, a VST3 / AU its own window. **Shift-click** opens the effect's page in the app - for a plug-in, its dials and modulation. BYPASS, COPY, PASTE and CLEAR are on the right-click.
+
 **Effect page** — **EFFECT: …** at the top opens the menu of effects in groups: **REVERB** (VAST, SPACE, ROOMS, SPRING, REVERB), **DELAY** (TAPE ECHO, DUB DELAY, BBD DELAY, MULTI-TAP, GRAIN DELAY, DELAY), **MODULATION** (ENSEMBLE, DIMENSION, FLANGER, PHASER, ROTARY, TREMOLO, FREQ SHIFTER, CHORUS), **DRIVE & CRUSH** (PHAT CRUSHER, DRIVE), **FILTER & DYNAMICS** (FILTER, AUTO-FILTER, COMP), **PLUG-IN (VST3 / AU)** and **EMPTY**. Pick a group, then the effect. **PRESETS...** opens the preset browser over the page: 512 factory presets for the built-in effects (every preset they had before among them), in styles - DARK DNB, REESE, JUNGLE BREAKS, DUB, SAMPLER, BASS MOD, SPEED GARAGE, UK GARAGE, TECH HOUSE, DEEP HOUSE, ATMOSPHERIC, STEREO, SATURATION, RHYTHMIC, ECHOES, SPACES, FILTERS, DYNAMICS, SPECIAL FX - and yours under **MINE**. It lists the slot's effect's first; **ALL EFFECTS** shows every effect's (loading one of another effect changes the slot's effect). Type to search (every word in the name, the style or what it does); under the list is what the highlighted preset does and the modulators it brings ("+1 MODULATOR (LFO)"). **AUDITION** (or Space) sets it in place so you hear it - with no undo step and without its modulators; **CLOSE** (Esc) puts the slot back as it was. **LOAD** (Enter, or a double-click) keeps it: one undo step, and its modulators go into free ones on the MODULATION page (never one in use) - if too few are free it loads the settings without the movement, says so, and leaves your modulators as they were. A preset that ducks or gates (a FOLLOWER or a STEPPER) listens to track 1 until you set its TRACK. **SAVE AS MINE...** keeps the current settings under a name on this computer, for any slot in any song, and **DELETE MINE** removes one of yours. A right-click on **PRESETS...** still opens the quick menu of the effect's own factory presets and yours. Every page has BYPASS and DEFAULTS; an effect with more than 6 controls shows them in two columns. `<` `>` step through all the slots.
 
 The effects:
@@ -693,7 +695,7 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+N` | NEW song (it asks first) |
 | `Cmd+L` | LOOP on / off (mark a loop first, or pick a paged view) |
 | `Cmd+Shift+D` | CLONE IN PLACE: the sequence position (or each highlighted / picked one) gets its own copy of its block |
-| `Cmd+I` | CHANGE INSTRUMENT... on the highlighted notes (or the highlighted instrument lane) |
+| `Cmd+I` | CHANGE INSTRUMENT... on the highlighted notes or instrument lane (nothing highlighted: the note under the cursor) |
 | `Cmd+Shift+F` | FILL...: the first note every n lines, or FADE / ALTERNATE an effect column |
 | `Cmd+J` | CONDITION... on the highlighted notes (which passes play) |
 | `Cmd+Shift+I` | SOLO the selected instrument (again: off) |
@@ -886,7 +888,7 @@ Every insert slot in the mixer (tracks, SEND A / B and the master) can hold one 
 
 * On a slot's effect page press **PLUG-IN...**. The first time, it looks for the plug-ins on your computer in the background (only effects are listed here; instruments are chosen with LOAD → VST / AU); **RESCAN** looks again after you install more.
 * **Finding one**: just type — the list narrows to plug-ins with every word in their name, maker or format (`VALHALLA`, `U-HE ZEB`, `AU`); Backspace takes a letter off, Esc clears it. **Favourites**: right-click a plug-in (or highlight it and press **FAVOURITE**) to star it — starred ones are marked `*` and listed first, and **FAVOURITES ONLY** shows just those. The same goes for the instrument list (PLUG-IN / MIDI OUT... → VST3 / AU), and the stars are remembered on this computer. Each plug-in is looked at in a separate, hidden copy of the app, so one that crashes or hangs while being looked at can't take Paula's Revenge down — it's just listed as skipped (RESCAN gives it another try).
-* Double-click a plug-in to load it. **OPEN PLUG-IN WINDOW** shows its own controls. BYPASS works as for the built-in effects; DEFAULTS starts the plug-in from its own default settings.
+* Double-click a plug-in to load it. **OPEN PLUG-IN WINDOW** shows its own controls. Minimising that window puts it away with the plug-in still running; its slot, or OPEN PLUG-IN WINDOW, brings it back where it was. BYPASS works as for the built-in effects; DEFAULTS starts the plug-in from its own default settings.
 * The plug-in's settings are saved in the song (and in undo steps when you change the slot), and RENDER WAV includes it. Plug-ins get the song's tempo and whether it's playing, so synced delays follow the song.
 * The mixer strip shows the plug-in's name. If a song uses a plug-in this computer doesn't have, the slot shows `!NAME` and MISSING, the audio passes through untouched, and the plug-in's settings stay in the song for when it's back.
 * Changes made inside a plug-in's own window aren't separate undo steps. Plug-in latency is compensated (see Mixer).
@@ -922,44 +924,29 @@ Adding targets: **ADD TARGET...** lists a track's VOLUME and SENDS and every eff
 
 A modulated control shows an orange band on its slider for the range it moves in and a line where it is right now. The sliders keep the value you set; modulation moves the sound around it. The list on the left shows each modulator's source and how many targets it has, with a live meter, and **NOW** shows the selected one. Everything is saved in the song (songs with modulation need v0.36 or later) and is undoable; VOLUME and SENDS glide smoothly, and switches (SYNC, PING and the like) flip when they're pushed past the middle.
 
-### Modulation banks: each instrument's LFOs and envelopes, and the mixer's
+### Modulation banks: every instrument's and every mixer channel's own (POLAR)
 
-Every instrument has its own **bank**: **LFO 1** to **LFO 5** and **ENV 1** to **ENV 4**. The mixer has one bank too, called **MIXER**. Each source can move up to 8 controls, each by its own amount (−100% to +100%). A bank belongs to whatever owns the control:
-- an instrument's own controls use its bank: its synth's controls, its **VOL** / **OUT** / **PAN**, its EQ and its insert effects;
-- the mixer's controls use the MIXER bank: the tracks', groups', returns' and master's VOLUME, SENDS, PAN / BALANCE and EQ, and the mixer's insert effects.
+Every **instrument** and every **mixer channel** - tracks, groups, SEND A / B and the master - has a bank of its own: **LFO 1-8**, **DRAW 1-4** (LFOs you draw) and **ENV 1-8**. An instrument's bank is shared by its EDIT, PARAMS and FX pages; a channel's by its strip and its inserts. Banks never mix: a source moves controls of its own instrument or channel only. The song's 32 modulators above work as before.
 
-An instrument's envelopes are played by that instrument's notes. These banks are separate from the song's 32 modulators above, which work as before.
+* **The dock** sits along the bottom of those pages. On the mixer, press **MODULATION**: the dock opens under the strips and follows the strip you touch; **CLOSE** gives the faders their full travel back.
+* **Mapping:** drag a source's tab onto a control, or right-click the control → **MAP MODULATION...**. A source moves up to 8 controls, each by its own amount, positive or negative. Several sources can move one control.
+* **The ring:** a thick ring round a knob, in its source's colour, shows how far the knob moves, with a marker where it is now and the source and amount under it ("LFO 1 +42%"). Drag the ring for the amount; drag the knob for its value. On the mixer the same is drawn beside the fader and along the SEND and PAN bars.
+* **RATE MODE:** **SYNC** takes the rate from the song's tempo (1/32 T to 8 BARS), **HZ** is a rate of its own.
+* **TRIGGER:** **FREE** runs on and is never restarted - also in SYNC; **SONG** follows the song's position; **TRACK** and **INSTRUMENT** start again on that track's or instrument's notes (**FROM** picks which); **MANUAL** starts from its **TRIGGER NOW** key.
+* **DRAW:** drag the points, double-click to add one, right-click one to delete it, or **EDIT MODE: FREEHAND** to draw the line. **CURVE** is LINEAR or SMOOTH; **RESET CURVE** starts again.
+* **ENV:** DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE, a **CURVE** for the attack, decay and release, and **ONE-SHOT**.
+* **PREVIEW** (stopped): the sources run for the pictures only; nothing sounds different.
+* **AUTO** on a control says an automation lane plays it.
 
-* **Right-click a control → MAP MODULATION...** and pick a source to map it. A new mapping starts at +50%. This works on:
-  * any built-in effect's knob;
-  * a built-in synth's continuous controls (a mode or switch is never offered);
-  * a mixer strip's fader, SEND A / SEND B and PAN / BALANCE;
-  * an EQ point (**MAP FREQ MODULATION...**, **MAP GAIN MODULATION...**, **MAP Q MODULATION...**);
-  * the instrument list's OUT, and PARAMS' VOL / OUT / PAN;
-  * a plug-in's parameter (below).
+**The modulation matrix.** **MODULATION** beside MIXER in the transport row lists every route in the song, grouped by instrument and channel, with the song's older modulators under **SONG MODULATORS (LEGACY)**. Change a route's source, destination, amount, polarity or trigger, switch it off, or **REMOVE** just that route; **OPEN** goes to the page the control is on. **SONG MODULATORS** opens the older modulators' own page.
 
-  The same menu shows which sources already move the control (**ON IT: +50%**), with **INVERT** and **REMOVE** for each. Every change is one undo step.
-* **The ring.** A control a bank moves shows the range it moves in. Drag the ring around a knob, not its centre, to set the depth of the source picked in the dock. If that source isn't on the control yet, the drag maps it, starting from 0. The centre still turns the value.
-* **The dock.** **SHOW THE MODULATION DOCK** (in any control's right-click menu; it is remembered) puts the bank along the bottom of the instrument's EDIT / EQ / FX page. The page gets the room and the panels come back when you leave. The dock has:
-  * a tab per source, lit when the source moves something;
-  * the source's graph (edit it there) and its knobs (SHAPE, SYNC, RETRIG, ONE-SHOT);
-  * the controls the source moves, each with its amount (right-click: **INVERT** / **REMOVE**).
+**The navigation bar** under the transport row goes straight to PARAMS, BUILT-IN EDIT, AU/VST EDIT, INSTR FX, GROUPS, TRACK FX, GROUP FX, SEND A / B FX and MASTER FX, for the instrument picked at its right. A greyed key's tip says why it can't open.
 
-  On the mixer, the MIXER bank's dock sits under the whole mixer. A mixer ENV has a **TRIGGER** key: **ANY NOTE**, a **TRACK**'s notes or an **INSTRUMENT**'s notes.
-* **The mixer's handles.** While the dock shows the MIXER bank, an **M** handle on a fader's edge drags the dock source's depth on that VOLUME. The fader itself doesn't move. A SEND or PAN bar shows the range it moves in along its foot. Drag that foot to set the dock source's depth there. A group's send that would make a loop is refused, as in its menu.
-* **PREVIEW** (in the dock): while the song is stopped, the bank's LFOs and envelopes run (the envelopes are struck every two beats) so the rings' markers move. It makes no sound and changes nothing saved. While playing, the markers show the song itself.
-* **OVERVIEW: THE BANKS** (on the MODULATION page) lists every bank that moves something, with its sources, the controls they move and the amounts. **OPEN** goes to that bank's page with its dock. It also lists any plug-in parameter that can't be found (below).
+**Plug-ins: five dials.** On a VST3 / AU's page, press **LEARN** under a dial and move a control in the plug-in's window: the dial is now that parameter, kept in the song. Drop a tab on it to modulate it. **ALL PARAMETERS** opens the whole list, with a search; right-click a parameter to map or automate it. A mapping remembers the parameter itself; one the plug-in no longer has is kept and marked missing.
 
-**Plug-in parameters.** A plug-in's own window always opens on its own, at its own size. **OPEN PLUG-IN WINDOW** opens it, and the key reads **PLUG-IN WINDOW: IN FRONT** while it is open. A window you close stays closed until you open it again, and it comes back where you left it. Opening, closing or moving the window never restarts the plug-in.
+A song using what is new in the banks is saved in a newer song format, which earlier versions refuse rather than play with its modulation missing. A song that doesn't is saved as before.
 
-The page where the editor used to be lists the plug-in's parameters with their values. This works on the effect page and on a plug-in instrument's page:
-- type in **SEARCH** to narrow the list;
-- **LEARN** picks the parameter you move in the plug-in's window;
-- right-click a parameter for **MAP MODULATION** (its owner's bank) or **AUTOMATE**, which opens its envelope in AUTOMATION.
-
-A mapping or envelope on a plug-in's parameter remembers the parameter itself, not its place in the list, so it still finds the parameter after a plug-in update reorders them. If the parameter is gone, the mapping or envelope is kept but does nothing, and the OVERVIEW says which.
-
-A song using the banks is saved in the newer song format, which earlier versions refuse rather than play with its modulation missing. Envelopes on plug-in parameters are saved as before. An earlier version simply plays them by their place in the list.
+**Not in the banks:** choices and switches, and the sample engine's FILTER and envelope knobs on PARAMS (its VOL, OUT and PAN are).
 
 ## Automation (V, J and Y)
 

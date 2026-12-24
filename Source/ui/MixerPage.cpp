@@ -716,7 +716,7 @@ public:
             setTip (&muteBtn, who + " MUTE");
             setTip (&soloBtn, who + " SOLO\nClick: the tracks reaching this group alone (again: no solo). CMD / CTRL-click: add it to the soloed ones");
             for (int k2 = 0; k2 < kChannelInserts; ++k2)
-                setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
+                setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: empty - choose an effect; a built-in - its controls; a plug-in - its own window.\nSHIFT-click: its page here - its dials and modulation.\nRight-click: open, BYPASS, copy / paste, replace, clear");
             setTip (&fader, who + " LEVEL (dB)\nDrag the fader");
             setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again");
             setTip (&eqBtn, who + " EQ\nClick: open its EQ page (lit: its EQ is heard)");   // (CP15 review s4)
@@ -728,7 +728,7 @@ public:
         setTip (&eqBtn, who + (kind == Kind::Track ? " EQ\nClick: open the channel and its EQ curve (drawn faintly here when not flat)" : " EQ\nClick: open its EQ page (its curve drawn faintly here when not flat)"));
         setTip (&moreBtn, who + " - MORE INSERTS\nClick: show all 8 inserts in every strip (the faders get shorter); LESS folds them again.\nLit: an effect is in one of this strip's hidden ones");
         for (int k2 = 0; k2 < kChannelInserts; ++k2)
-            setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: choose or edit its effect.  SHIFT-click: bypass.\nRight-click: open, copy / paste, bypass, clear");
+            setTip (&slotBtn[k2], who + " INSERT " + juce::String (k2 + 1) + "\nClick: empty - choose an effect; a built-in - its controls; a plug-in - its own window.\nSHIFT-click: its page here - its dials and modulation.\nRight-click: open, BYPASS, copy / paste, replace, clear");
         for (int s2 = 0; s2 < kSends; ++s2)
             setTip (&send[s2], who + juce::String (" SEND ") + (char) ('A' + s2) + "\nHow much goes to the SEND " + (char) ('A' + s2) + " bus.  Drag to change, double-click: off");
         setTip (&pan, who + " PAN\nDrag to place it." + (kind == Kind::Track ? juce::String ("  AUTO: the song's own panning (the Amiga channel layout and its commands).  Double-click: AUTO") : juce::String()));
