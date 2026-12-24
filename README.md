@@ -885,6 +885,45 @@ Adding targets: **ADD TARGET...** lists a track's VOLUME and SENDS and every eff
 
 A modulated control shows an orange band on its slider for the range it moves in and a line where it is right now. The sliders keep the value you set; modulation moves the sound around it. The list on the left shows each modulator's source and how many targets it has, with a live meter, and **NOW** shows the selected one. Everything is saved in the song (songs with modulation need v0.36 or later) and is undoable; VOLUME and SENDS glide smoothly, and switches (SYNC, PING and the like) flip when they're pushed past the middle.
 
+### Modulation banks: each instrument's LFOs and envelopes, and the mixer's
+
+Every instrument has its own **bank**: **LFO 1** to **LFO 5** and **ENV 1** to **ENV 4**. The mixer has one bank too, called **MIXER**. Each source can move up to 8 controls, each by its own amount (−100% to +100%). A bank belongs to whatever owns the control:
+- an instrument's own controls use its bank: its synth's controls, its **VOL** / **OUT** / **PAN**, its EQ and its insert effects;
+- the mixer's controls use the MIXER bank: the tracks', groups', returns' and master's VOLUME, SENDS, PAN / BALANCE and EQ, and the mixer's insert effects.
+
+An instrument's envelopes are played by that instrument's notes. These banks are separate from the song's 32 modulators above, which work as before.
+
+* **Right-click a control → MAP MODULATION...** and pick a source to map it. A new mapping starts at +50%. This works on:
+  * any built-in effect's knob;
+  * a built-in synth's continuous controls (a mode or switch is never offered);
+  * a mixer strip's fader, SEND A / SEND B and PAN / BALANCE;
+  * an EQ point (**MAP FREQ MODULATION...**, **MAP GAIN MODULATION...**, **MAP Q MODULATION...**);
+  * the instrument list's OUT, and PARAMS' VOL / OUT / PAN;
+  * a plug-in's parameter (below).
+
+  The same menu shows which sources already move the control (**ON IT: +50%**), with **INVERT** and **REMOVE** for each. Every change is one undo step.
+* **The ring.** A control a bank moves shows the range it moves in. Drag the ring around a knob, not its centre, to set the depth of the source picked in the dock. If that source isn't on the control yet, the drag maps it, starting from 0. The centre still turns the value.
+* **The dock.** **SHOW THE MODULATION DOCK** (in any control's right-click menu; it is remembered) puts the bank along the bottom of the instrument's EDIT / EQ / FX page. The page gets the room and the panels come back when you leave. The dock has:
+  * a tab per source, lit when the source moves something;
+  * the source's graph (edit it there) and its knobs (SHAPE, SYNC, RETRIG, ONE-SHOT);
+  * the controls the source moves, each with its amount (right-click: **INVERT** / **REMOVE**).
+
+  On the mixer, the MIXER bank's dock sits under the whole mixer. A mixer ENV has a **TRIGGER** key: **ANY NOTE**, a **TRACK**'s notes or an **INSTRUMENT**'s notes.
+* **The mixer's handles.** While the dock shows the MIXER bank, an **M** handle on a fader's edge drags the dock source's depth on that VOLUME. The fader itself doesn't move. A SEND or PAN bar shows the range it moves in along its foot. Drag that foot to set the dock source's depth there. A group's send that would make a loop is refused, as in its menu.
+* **PREVIEW** (in the dock): while the song is stopped, the bank's LFOs and envelopes run (the envelopes are struck every two beats) so the rings' markers move. It makes no sound and changes nothing saved. While playing, the markers show the song itself.
+* **OVERVIEW: THE BANKS** (on the MODULATION page) lists every bank that moves something, with its sources, the controls they move and the amounts. **OPEN** goes to that bank's page with its dock. It also lists any plug-in parameter that can't be found (below).
+
+**Plug-in parameters.** A plug-in's own window always opens on its own, at its own size. **OPEN PLUG-IN WINDOW** opens it, and the key reads **PLUG-IN WINDOW: IN FRONT** while it is open. A window you close stays closed until you open it again, and it comes back where you left it. Opening, closing or moving the window never restarts the plug-in.
+
+The page where the editor used to be lists the plug-in's parameters with their values. This works on the effect page and on a plug-in instrument's page:
+- type in **SEARCH** to narrow the list;
+- **LEARN** picks the parameter you move in the plug-in's window;
+- right-click a parameter for **MAP MODULATION** (its owner's bank) or **AUTOMATE**, which opens its envelope in AUTOMATION.
+
+A mapping or envelope on a plug-in's parameter remembers the parameter itself, not its place in the list, so it still finds the parameter after a plug-in update reorders them. If the parameter is gone, the mapping or envelope is kept but does nothing, and the OVERVIEW says which.
+
+A song using the banks is saved in the newer song format, which earlier versions refuse rather than play with its modulation missing. Envelopes on plug-in parameters are saved as before. An earlier version simply plays them by their place in the list.
+
 ## Automation (V, J and Y)
 
 Each track has two automation knobs, **AUTO A** and **AUTO B**. Point one at any control of an insert effect and the pattern can move it:

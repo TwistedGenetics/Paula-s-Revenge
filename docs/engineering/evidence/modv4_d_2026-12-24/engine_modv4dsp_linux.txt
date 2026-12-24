@@ -1,0 +1,10 @@
+
+== MOD-V4 D: the banks measured by the DSP-Lab method (sources by block size and rate; clicks on the new destinations)
+  A1. block sizes (48 kHz, against blocks of 32, at every 1024th sample): 64: LFO 0.0e+00 ENV 6.0e-08; 128: LFO 0.0e+00 ENV 6.0e-08; 256: LFO 0.0e+00 ENV 6.0e-08; 512: LFO 0.0e+00 ENV 6.0e-08; 1024: LFO 0.0e+00 ENV 6.0e-08;
+  A2. sample rates (blocks of 32): 44.1 kHz: LFO 2.5179 Hz (set 2.5179), ENV attack 0.0096 s; 48.0 kHz: LFO 2.5179 Hz (set 2.5179), ENV attack 0.0100 s; 96.0 kHz: LFO 2.5179 Hz (set 2.5179), ENV attack 0.0100 s;
+       spread across rates: LFO 0.000 %, attack 4.308 %
+  B. instrument 01's VOL (SQUARE LFO, -0.5): 32: largest second difference 0.00401 (steady 0.00040, an unramped step ~0.1800); 256: largest second difference 0.00084 (steady 0.00040, an unramped step ~0.1800), against 32: 0.35916; 1024: largest second difference 0.00054 (steady 0.00040, an unramped step ~0.1800), against 32: 0.37071;
+  B. the master's VOLUME (SQUARE LFO, -0.5): 32: largest second difference 0.00381 (steady 0.00040, an unramped step ~0.1800); 256: largest second difference 0.00066 (steady 0.00040, an unramped step ~0.1800), against 32: 0.28935; 1024: largest second difference 0.00060 (steady 0.00040, an unramped step ~0.1800), against 32: 0.30039;
+     (the level 0.360; partitions apart by at most 0.37071 - the bank's values are per block, ramped across it)
+
+0 checks failed

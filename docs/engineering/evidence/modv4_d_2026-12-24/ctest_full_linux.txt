@@ -1,0 +1,98 @@
+Test project /home/claude/build
+      Start  1: lab.smoke
+ 1/43 Test  #1: lab.smoke ........................   Passed    0.00 sec
+      Start  2: lab.calibrate
+ 2/43 Test  #2: lab.calibrate ....................   Passed    1.46 sec
+      Start  3: lab.gate
+ 3/43 Test  #3: lab.gate .........................   Passed    9.23 sec
+      Start  4: files.robustness
+ 4/43 Test  #4: files.robustness .................   Passed   40.95 sec
+      Start  5: app.processor
+ 5/43 Test  #5: app.processor ....................   Passed   41.30 sec
+      Start  6: app.pb002
+ 6/43 Test  #6: app.pb002 ........................   Passed    0.12 sec
+      Start  7: app.pb004
+ 7/43 Test  #7: app.pb004 ........................   Passed    0.10 sec
+      Start  8: app.new022
+ 8/43 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 9/43 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+10/43 Test #10: app.new030lifetime ...............   Passed    0.44 sec
+      Start 11: app.tablepreview
+11/43 Test #11: app.tablepreview .................   Passed    0.07 sec
+      Start 12: app.stack512
+12/43 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+13/43 Test #13: app.tablepublish .................   Passed    0.58 sec
+      Start 14: app.tb6browse
+14/43 Test #14: app.tb6browse ....................   Passed    0.53 sec
+      Start 15: app.monitor
+15/43 Test #15: app.monitor ......................   Passed    0.33 sec
+      Start 16: app.mf007taps
+16/43 Test #16: app.mf007taps ....................   Passed    0.12 sec
+      Start 17: app.mftelemetry
+17/43 Test #17: app.mftelemetry ..................   Passed    0.38 sec
+      Start 18: profile.new030holds
+18/43 Test #18: profile.new030holds ..............   Passed    0.74 sec
+      Start 19: study.pb008sr
+19/43 Test #19: study.pb008sr ....................   Passed    0.88 sec
+      Start 20: study.new029
+20/43 Test #20: study.new029 .....................   Passed    0.47 sec
+      Start 21: profile.lockholds
+21/43 Test #21: profile.lockholds ................   Passed    2.00 sec
+      Start 22: profile.aud018
+22/43 Test #22: profile.aud018 ...................   Passed   23.05 sec
+      Start 23: profile.activetail
+23/43 Test #23: profile.activetail ...............   Passed   13.61 sec
+      Start 24: profile.endguard
+24/43 Test #24: profile.endguard .................   Passed   11.19 sec
+      Start 25: profile.audition
+25/43 Test #25: profile.audition .................   Passed   21.14 sec
+      Start 26: profile.fxcost
+26/43 Test #26: profile.fxcost ...................   Passed   46.07 sec
+      Start 27: profile.new027
+27/43 Test #27: profile.new027 ...................   Passed    3.89 sec
+      Start 28: profile.matrix
+28/43 Test #28: profile.matrix ...................   Passed   40.65 sec
+      Start 29: profile.modcap16
+29/43 Test #29: profile.modcap16 .................   Passed    0.71 sec
+      Start 30: profile.modcap32
+30/43 Test #30: profile.modcap32 .................   Passed    0.99 sec
+      Start 31: profile.modcap64
+31/43 Test #31: profile.modcap64 .................   Passed    1.52 sec
+      Start 32: profile.modbank
+32/43 Test #32: profile.modbank ..................   Passed    3.60 sec
+      Start 33: instruments.integration
+33/43 Test #33: instruments.integration ..........   Passed    6.29 sec
+      Start 34: beta.journeys
+34/43 Test #34: beta.journeys ....................   Passed   72.05 sec
+      Start 35: drums.rehit
+35/43 Test #35: drums.rehit ......................   Passed   23.27 sec
+      Start 36: heritage.baseline
+36/43 Test #36: heritage.baseline ................   Passed    2.31 sec
+      Start 37: engine.all
+37/43 Test #37: engine.all .......................   Passed  465.89 sec
+      Start 38: engine.helix
+38/43 Test #38: engine.helix .....................   Passed   53.79 sec
+      Start 39: engine.tg101
+39/43 Test #39: engine.tg101 .....................   Passed    0.62 sec
+      Start 40: engine.ring
+40/43 Test #40: engine.ring ......................   Passed  126.45 sec
+      Start 41: engine.studio
+41/43 Test #41: engine.studio ....................   Passed   27.36 sec
+      Start 42: engine.audit
+42/43 Test #42: engine.audit .....................   Passed    1.61 sec
+      Start 43: engine.modext
+43/43 Test #43: engine.modext ....................   Passed  114.68 sec
+
+100% tests passed, 0 tests failed out of 43
+
+Label Time Summary:
+engine     = 655.65 sec*proc (20 tests)
+lab        =  10.70 sec*proc (3 tests)
+profile    = 169.64 sec*proc (14 tests)
+quick      = 450.59 sec*proc (24 tests)
+
+Total Test time (real) = 1160.53 sec
+EXIT 0

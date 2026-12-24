@@ -38,9 +38,11 @@ Status: **AUTHORISED (owner, 23 Dec 2026: A-D, no intermediate modulation build)
   LEARN, MAP MODULATION by ID, AUTOMATE); lanes by parameter ID (optional LPID, v43 gated); ui2_test 1966 / 1966. The historical editor
   sections run their historical presentation (floatingOnly = false for their run; real VST3 / AU checks kept) instead of the planned rewrite
   of their ~97 references - for the review (report s3).
-- **Exact checkpoint (24 Dec 2026): A, B and C done.** Next: D - full regression (ctest, ui2, heritage, file tests, compatibility corpus),
-  DSP-Lab package, CPU / memory at 63 x 9, README / walkthrough, the M-5 owner decision, MiniBar rings, M-10 PREVIEW, one consolidated
-  report; a Mac candidate only on the owner's build authorisation.
+- **MOD-V4 D complete on Linux (24 Dec, `30ebd67`)** - `MOD_V4_D_PACKAGE_REPORT.md` (the consolidated report): the mixer bars' modulation,
+  M-10 PREVIEW, profile.modbank, DSP_LAB_SUBMISSION_MOD_V4.md (modv4dsp), README, MOD_V4_OWNER_WALKTHROUGH.md; ctest 43 / 43 (heritage
+  152 / 152), file tests passed, ui2_test 1968 / 1968; native NOT RUN.
+- **Exact checkpoint (24 Dec 2026): A-D done on Linux.** Waiting on the owner: the build authorisation (one consolidated Mac candidate,
+  PW.5 + MOD-V4, ~55-60 min) and M-5; for the review: partition-independent modulation timing, the historical editor sections (D report s4).
 
 Earlier status: PROPOSAL - nothing was implemented; MOD-V4 A started on the owner's authorisation (the CP21 review's gate). Revision 2 replaces
 revision 1 (same file, kept in git at f2cf3b9). Inputs:
