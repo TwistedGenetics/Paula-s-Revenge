@@ -14505,6 +14505,37 @@ static void testUnifiedModulation()
         std::printf ("  9. the tracks' banks at -50 %%: x%.3f, the master's: x%.3f, both: x%.3f; a track moved takes its bank %s\n", la, lm, lb, moved ? "yes" : "NO");
         CHECK (l0 > 0.1 && std::abs (la - 0.5) < 0.01 && std::abs (lm - 0.5) < 0.01 && std::abs (lb - 0.25) < 0.01 && moved);
     }
+    {
+        // 10. ENV's A / D / R CURVE: 0 bit for bit the envelope it was; bent, the same times, the same ends, one way all along, + and - either side of 0
+        auto run = [&] (float a, float d, float rl, bool plain = false)
+        {
+            ModBank b = makeModBank(); auto& m = b.src[kBankEnv0]; m.p[0] = 0.5f; m.p[1] = 0.5f; m.p[2] = 0.0f; m.p[3] = 0.5f; m.p[5] = 1.0f; to (m, 0, trackSlot (0, 0), 0, 0.5f);
+            if (! plain) { m.x.envCurve[0] = a; m.x.envCurve[1] = d; m.x.envCurve[2] = rl; }
+            Rig r (b, 4); r.e->noteOn (2, 48, 1.0f, 4);
+            std::vector<float> o; for (int k = 0; k < 6000; ++k) { r.block (48); o.push_back (r.out (kBankEnv0)); }
+            return o;
+        };
+        const auto was = run (0, 0, 0, true), flat = run (0, 0, 0), up = run (0.8f, 0.8f, 0.8f), down = run (-0.8f, -0.8f, -0.8f);
+        const bool same = was == flat;
+        auto top = [] (const std::vector<float>& o) { return (int) (std::max_element (o.begin(), o.end()) - o.begin()); };
+        const int t0 = top (was), tu = top (up), td = top (down);
+        bool oneWay = true;
+        for (const auto* o : { &up, &down }) { const int t = top (*o); for (int k = 1; k < (int) o->size(); ++k) oneWay = oneWay && (k <= t ? (*o)[(size_t) k] >= (*o)[(size_t) k - 1] - 1e-6f : (*o)[(size_t) k] <= (*o)[(size_t) k - 1] + 1e-6f); }
+        const size_t half = (size_t) t0 / 2, fall = (size_t) (t0 + t0 / 3);
+        const bool sides = up[half] < was[half] - 0.1f && down[half] > was[half] + 0.1f && up[fall] > was[fall] + 0.05f && down[fall] < was[fall];
+        const bool ends = std::abs (tu - t0) <= 1 && std::abs (td - t0) <= 1 && up[(size_t) tu] > 0.98f && down[(size_t) td] > 0.98f && up.back() == 0.0f && down.back() == 0.0f;
+        std::printf ("  10. ENV curves: at 0 %s; bent +/-0.8 the peak at %d / %d ms (%d straight), half way up %.2f / %.2f (%.2f), one way all along %s, back to 0 %s\n",
+                     same ? "the same bits" : "CHANGED", tu, td, t0, up[half], down[half], was[half], oneWay ? "yes" : "NO", ends ? "yes" : "NO");
+        CHECK (same && oneWay && sides && ends);
+    }
+    {
+        // 11. a route switched off moves nothing, its neighbour goes on; on again it moves as before
+        ModBank b = makeModBank(); auto& m = b.src[0]; to (m, 0, trackSlot (0, 0), 0, 0.5f); to (m, 1, trackSlot (0, 0), 1, 0.5f);
+        auto most = [&] (bool offIs) { m.route[0].off = offIs; Rig r (b, 4); float a = 0, n = 0; for (int k = 0; k < 400; ++k) { r.block(); a = std::max (a, std::abs (r.e->slotOffset[trackSlot (0, 0)][0])); n = std::max (n, std::abs (r.e->slotOffset[trackSlot (0, 0)][1])); } return std::pair<float, float> (a, n); };
+        const auto on = most (false), offR = most (true), back = most (false);
+        std::printf ("  11. a route off: %.2f, its neighbour %.2f; on: %.2f / %.2f\n", offR.first, offR.second, on.first, on.second);
+        CHECK (on.first > 0.4f && offR.first == 0.0f && offR.second == on.second && back == on);
+    }
 }
 
 // (PW.6, MOD-01) a hosted effect's parameter when a route is taken off it while the song plays: with another route on it, that one alone moves it;

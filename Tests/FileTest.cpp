@@ -3706,10 +3706,15 @@ static int fileTests()
             n->mixer.chanBank[c].p = std::make_unique<ModBank> (makeModBank());
             auto& e = n->mixer.chanBank[c].p->src[kBankEnv0 + 5]; to (e, 0, kModMasterStrip, 0, -0.1f - 0.01f * (float) c); e.x.trig = ModTrig::Instrument; e.x.notesInstr = 2;
         }
+        // (package B) an envelope's bends, a route switched off, the hosted plug-ins' five dials (HDIA)
+        { auto& e = nb.src[kBankEnv0 + 3]; to (e, 0, kModInstStripBase, 0, 0.25f); e.x.envCurve[0] = 0.5f; e.x.envCurve[1] = -0.75f; e.x.envCurve[2] = 1.0f; to (e, 1, kModInstStripBase, 2, 0.5f); e.route[1].off = true; }
+        n->instruments[3].dials.resize ((size_t) kHostDials); n->instruments[3].dials[1] = { "cutoff", 7 };
+        n->mixer.slot (masterSlot (4)).dials.resize ((size_t) kHostDials); n->mixer.slot (masterSlot (4)).dials[4] = { "", 12 };
         const auto f1 = writeSong (*n);
         auto rb = std::make_unique<Song>(); juce::String err2;
         bool back = readSong (f1.getData(), f1.getSize(), *rb, err2) && rb->instruments[0].bank == n->instruments[0].bank && rb->mixer.bank == n->mixer.bank;
         for (int c = 0; c < kChanBanks; ++c) back = back && rb->mixer.chanBank[c] == n->mixer.chanBank[c];
+        back = back && rb->instruments[0].bank.get()->src[kBankEnv0 + 3].route[1].off && rb->instruments[3].dials == n->instruments[3].dials && rb->mixer.slot (masterSlot (4)).dials == n->mixer.slot (masterSlot (4)).dials;
         back = back && writeSong (*rb).matches (f1.getData(), f1.getSize());
         std::printf ("  PW.5's file: read %s, each source in its place %s, written again %s; new sources and channel banks read back %s\n",
                      read ? "yes" : ("NO " + err).toRawUTF8(), placed ? "yes" : "NO", sameBytes ? "the same bytes" : "CHANGED", back ? "yes" : ("NO " + err2).toRawUTF8());

@@ -11856,8 +11856,25 @@ struct Ui2Test
     }
 };
 
+#if JUCE_LINUX
+#include <dlfcn.h>
+// (PW.6) Linux only: a plug-in window closed while the window manager is still reparenting it - JUCE's next question about it (XQueryTree) names a
+// window that has gone, and Xlib's own answer to that is to end the process (seen once in a full run, half way through a section). Such an error is
+// printed and counted, and the run goes on: every check still has to pass, and a run that stops early is still INCOMPLETE
+static int xErrors = 0;
+static int sayXError (void*, void* e) { auto* c = (unsigned char*) e; ++xErrors; std::printf ("        [X] error %d, request %d: a window already gone (said, not fatal; Linux harness only)\n", (int) c[32], (int) c[33]); std::fflush (stdout); return 0; }
+static void catchXErrors()
+{
+    if (auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL))
+        if (auto* set = (void* (*) (int (*) (void*, void*))) dlsym (lib, "XSetErrorHandler")) set (sayXError);
+}
+#endif
+
 int main (int argc, char** argv)
 {
+   #if JUCE_LINUX
+    catchXErrors();
+   #endif
     // (Test Build 3, NEW-031) every line reaches the log at once: on Windows the run stopped early and its buffered output
     // was cut off mid-line, so the last check before the stop could not be seen. Unbuffered, the log ends at the last line
     // actually reached
