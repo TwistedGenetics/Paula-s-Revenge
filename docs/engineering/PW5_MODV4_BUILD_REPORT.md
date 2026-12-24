@@ -184,6 +184,36 @@ Signing, packaging, the DMG and the job's failure status are unchanged. A run wi
 
 **Permanent requirement:** Clang / FMA preflight for audio-engine changes (GOVERNANCE permanent policy 9; CLAUDE.md standing rules).
 
+## 7B. The replacement run's native results (run 51600291308)
+
+**The macOS engine and profile gates passed, and the DMG was made. The native GUI gate failed on one check (2024 / 2025), so this
+is not a validated candidate.** Evidence: evidence/pw5_build_2026-12-24/native_run51600291308/.
+
+| Step | Result |
+|---|---|
+| Build (macOS universal) | passed |
+| Engine tests (`ctest -L engine`) | **20 / 20 passed** - NEW-069's corrected check included |
+| Lock profile (`ctest -L profile`) | **14 / 14 passed**; full output kept (lock_profile_full.txt) |
+| Sign (and notarise) / check the app starts | passed |
+| Package / disk image | passed: **TwistedTracker-macOS** (56.8 MB) and **TwistedTracker-macOS-DMG** (60.3 MB), kept until 24 Mar 2027 |
+| Native GUI checks (ui2_test) | **FAILED: 2024 / 2025** - the `N / N PASSED` summary printed, exit status 1 |
+| Windows | skipped by `[mac only]` |
+
+- **The one failure is NEW-070** (modv4Floating, M-9, with the in-process test plug-in): "OPEN brings it back where it was NO".
+  "Closed by hand it stays closed" and "the plug-in never made again" both passed.
+  - The positions it printed are in the native-gui-macos artifact's ui2_test.txt, which this session can't download (the proxy
+    refuses artifact downloads). It doesn't fail on Linux at 2600 x 1600, 1920 x 1080 or 1280 x 800.
+  - **Explanation 1, a fixture fault:** the test moves the window itself, and the host keeps a reopened window inside the
+    display's usable area.
+  - **Explanation 2, a product drift:** the window reopens offset by the macOS title bar.
+  - **Neither is confirmed.** The check now puts the positions and the display area in its own line, so a future log carries them.
+- **No other check failed**, so no TB7F check on the real VST3 / AU plug-ins failed. The floating editor, close and reopen with the
+  processor kept, the parameter list, LEARN, MAP by ID and AUTOMATE were all checked. The artifact's ui2_test.txt holds the line-by-line
+  list, including any NOT RUN lines (e.g. a plug-in with no automatable parameter).
+- **Links:** [the run](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51600291308) · artifacts on the run page
+  (TwistedTracker-macOS-DMG, TwistedTracker-macOS, engine-tests-macos, native-gui-macos). No artifact was downloaded or opened in
+  this session.
+
 ## 8. C01 / C02 and NEW-065
 
 - **C01 (dropouts, double hits): still open.** It isn't reproduced, and the diagnostic (DELAY CHANGES WHILE PLAYING) is in this build. Owner confirmation is needed.
@@ -257,4 +287,5 @@ Signing, packaging, the DMG and the job's failure status are unchanged. A run wi
 - The D7 per-track triplet grid (item 27): OUTSTANDING. Also item 21 F1, item 48's random / preview, PW-WP3 (Beta 6), item 25.
 - The focused FX page's knob size for complex effects with the dock (s2): for owner testing, with no change proposed until then.
 - Retiring the TB6 section's code (kept behind SONG MODULATORS' ALL SETTINGS and the earlier layout) is the owner's later call.
-- NEW-067 / NEW-068 / NEW-069: corrected, awaiting native confirmation (the replacement build) and the owner's.
+- NEW-067 / NEW-068: corrected, awaiting the owner's confirmation; NEW-069 corrected and confirmed by the Mac engine gate (20 / 20).
+- NEW-070: the reopen position on the Mac - classification open (s7B).

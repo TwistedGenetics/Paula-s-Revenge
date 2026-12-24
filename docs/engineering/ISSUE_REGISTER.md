@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **69**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **70**.
 
 | Disposition | Count |
 |---|---|
@@ -10,7 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **69**.
 | CONFIRMED | 108 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 6 |
+| OBSERVED | 7 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **69**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 99 |
+| OPEN | 100 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-070](#new-070) | On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025) | M | OBSERVED | G2 | OPEN |
 | [NEW-069](#new-069) | On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-067](#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-068](#new-068) | A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked | M | CONFIRMED | G2 | CORRECTED |
@@ -1764,6 +1765,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-070
+
+**On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025)** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `docs/engineering/evidence/pw5_build_2026-12-24/native_run51600291308/native_gui_step_text.txt; the full ui2_test.txt (with the printed positions) is in the run's native-gui-macos artifact, which this session cannot download`
+- **Evidence:** Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.
+- **Plan:** Not changed. The check now prints the positions and the display area in its own line, so the next native log shows them. To classify now: the line '(reopened at ..., placed ...)' in native-gui-macos / ui2_test.txt, or the owner's checklist item 12 (move, close, reopen: the same place?).
 
 ## NEW-069
 
