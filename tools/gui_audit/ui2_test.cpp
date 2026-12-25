@@ -5932,6 +5932,9 @@ struct Ui2Test
                 if ((st.seqPos != p0 || st.block != b0) && ! (v == V::Live && code == '1')) what << "the song position (" << p0 << " -> " << st.seqPos << ", block " << b0 << " -> " << st.block << ") ";
                 if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
                 if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++leaks; }
+                // (NEW-075, Mac run 51800112596) LIVE's 1 has launched its block: it plays, and FOLLOW takes the cursor to line 0 at the screen's next
+                // tick, whichever key comes then. Stopped and settled here, the cursor put back - so the next key answers for itself only
+                if (v == V::Live && code == '1') { ed.stopBtn.triggerClick(); settle(); ed.timerCallback(); st.seqPos = p0; st.block = b0; st.line = l0; st.track = t0; st.column = c0; }
                 if (st.view != v) { ed.setView (v); ed.refreshAll(); pump (2); }
             }
             check (moved.isEmpty(), "item 38 sweep, " + juce::String (name) + ": " + (moved.isEmpty() ? juce::String ("no key reached the sequencer or the pattern") : "LEAK - " + moved.joinIntoString ("; ")));
