@@ -4400,7 +4400,7 @@ struct Ui2Test
             pl.refresh(); pump (3);
             const bool listed = pl.isVisible() && pl.target() == target && pl.shownNames().size() == ps.size() && pl.shownNames().contains (nm);
             pl.setLearn (true); pl.tickLearn();
-            ps[k]->setValueNotifyingHost (ps[k]->getValue() > 0.5f ? 0.1f : 0.9f);   // (as a control turned in its window)
+            ps[k]->beginChangeGesture(); ps[k]->setValueNotifyingHost (ps[k]->getValue() > 0.5f ? 0.1f : 0.9f); ps[k]->endChangeGesture();   // (as a control turned in its window)
             pl.tickLearn();
             const juce::String learnSaid = ed.statusText;
             const bool learned = pl.selectedParameter() == k && learnSaid.contains ("LEARNED: " + nm);
@@ -6736,7 +6736,7 @@ struct Ui2Test
             pl.setSearch ("TO"); pump (2);
             const bool searched = pl.shownNames().size() == 1 && pl.shownNames()[0] == "TONE";
             pl.setSearch (""); pl.setLearn (true); pl.tickLearn();
-            if (fx != nullptr) fx->getParameters()[1]->setValueNotifyingHost (0.9f);   // (as a control turned in its window)
+            if (fx != nullptr) { auto* q = fx->getParameters()[1]; q->beginChangeGesture(); q->setValueNotifyingHost (0.9f); q->endChangeGesture(); }   // (as a control turned in its window)
             pl.tickLearn();
             const juce::String learnSaid = ed.statusText;
             pump (2);
@@ -7241,7 +7241,7 @@ struct Ui2Test
             if (hidden && tone >= 0)
             {
                 pl.learnDial (1); pl.tickLearn();
-                syn->getParameters()[tone]->setValueNotifyingHost (0.7f); pl.tickLearn(); pump (4);
+                auto* tp = syn->getParameters()[tone]; tp->beginChangeGesture(); tp->setValueNotifyingHost (0.7f); tp->endChangeGesture(); pl.tickLearn(); pump (4);   // (as its window does)
             }
             const bool learned = tone >= 0 && pl.dialParameter (1) == tone && pl.dialParameter (0) == -1 && pl.learningDial() == -1 && undos() == u0 + 1 && pl.dial (1).getLabel() == "TONE";
             if (! learned) line ("     (tone " + juce::String (tone) + ", dial 2 has " + juce::String (pl.dialParameter (1)) + ", dial 1 " + juce::String (pl.dialParameter (0)) + ", learning " + juce::String (pl.learningDial()) + ", undo steps " + juce::String (undos() - u0) + ", its label " + pl.dial (1).getLabel() + ")");
@@ -7269,6 +7269,179 @@ struct Ui2Test
 
     // (PW.6, brief s12, s27; the thread sanitizer's target) the song playing on a thread of its own while the interface maps, turns, switches off,
     // removes, undoes, learns and clears - every edit one the owner can make - and the dock, the rings and the matrix read the engine
+    // (PW.6 final corrections) R01: PARAMS' filter, envelope and WIDTH knobs mapped, drawn, listed, undone, saved and removed as any other
+    // control; R02: a legacy route seen and removed in the matrix, the rest left alone; R03: LEARN takes the control the hand moved
+    static void pw6Corrections (const juce::File& out)
+    {
+        line ("PW.6 FINAL CORRECTIONS: PARAMS' KNOBS MODULATED, LEGACY ROUTES IN THE MATRIX, LEARN");
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav;
+        for (const bool builtin : { false, true })
+        {
+            Rig r (22, 1440, 940);
+            RealWindow w0 (r);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& st = pr.editorState; auto& dk = ed.bankDock; auto& pg = ed.params;
+            const int ins = builtin ? 1 : 0, strip = prv::kModInstStripBase + ins;
+            pr.withLock ([&] { if (builtin) prv::makeBuiltin (song.instruments[1], prv::kSubKey); auto& in = song.instruments[(size_t) ins]; in.filter = prv::FilterType::LowPass; in.cutoff = 900.0f; in.volEnv.on = true; in.volEnv.sustain = 0.6f; });
+            st.instrument = ins; ed.refreshAll(); ed.goNav (N::Params); pump (6); ed.timerCallback(); pg.refresh();
+            const juce::String who = builtin ? "a built-in synth" : "a sample";
+            // every knob: a tab dropped on it where the mouse lands, its ring, its depth words, the ring dragged, its right-click, undo and redo
+            auto knobs = pg.shapeKnobs(); knobs.push_back ({ &pg.utilityStrip().width, prv::kShapeWidth });
+            juce::StringArray bad; int done = 0;
+            const auto savedMenu = prv::ui::menuHook();
+            for (const auto& kp : knobs)
+            {
+                auto& k = *kp.first; const int p = kp.second;
+                const juce::String nm = prv::ui::instStripParamName (p);
+                pr.withLock ([&] { song.instruments[(size_t) ins].filterModel = p == prv::kShapeChar ? 18 : p == prv::kShapeDrive || p == prv::kShapeMix ? 4 : 0; }); pg.refresh();
+                dk.selectSource (done % prv::kBankSources);
+                const auto to = prv::ui::modTargetAt (ed, ed.getLocalPoint (&k, k.getLocalBounds().toFloat().getCentre()));
+                const bool dropped = to.target == strip && to.param == p && dk.dropSource (done % prv::kBankSources, to); settle();
+                auto routes = prv::ui::allRoutesOn (song, strip, p);
+                ed.timerCallback(); pg.tick();
+                const bool shown = routes.size() == 1 && k.modLo >= 0.0f && k.modHi > k.modLo && k.modTag.startsWith (prv::ui::bankSourceName (done % prv::kBankSources));
+                const float a0 = routes.empty() ? 0.0f : routes[0].amount, v0 = k.value;
+                k.onRingDrag (-0.9f, true); settle(); routes = prv::ui::allRoutesOn (song, strip, p);
+                const bool dragged = routes.size() == 1 && routes[0].amount < 0.0f && a0 > 0.0f && k.value == v0;
+                { ed.undoBtn.onClick(); settle(); } const auto back = prv::ui::allRoutesOn (song, strip, p); { ed.redoBtn.onClick(); settle(); } const auto again = prv::ui::allRoutesOn (song, strip, p);
+                const bool undone = back.size() == 1 && std::abs (back[0].amount - a0) < 1e-5f && again.size() == 1 && std::abs (again[0].amount - routes[0].amount) < 1e-5f;
+                juce::StringArray asked; prv::ui::menuHook() = [&] (const juce::String&, const juce::StringArray& i, std::function<void (int)>) { asked = i; };
+                k.onRightClick(); prv::ui::menuHook() = savedMenu;
+                const bool menu = asked.joinIntoString ("|").contains ("MAP MODULATION") && asked.joinIntoString ("|").contains ("REMOVE ");
+                if (! (dropped && shown && dragged && undone && menu)) bad.add (nm + " (at " + k.getBounds().toString() + ", found " + juce::String (to.target) + "/" + juce::String (to.param) + ", bank " + juce::String (dk.bank()) + ", " + ed.statusText + "; dropped " + juce::String ((int) dropped) + ", ring " + juce::String ((int) shown) + " '" + k.modTag + "', dragged " + juce::String ((int) dragged) + ", undo " + juce::String ((int) undone) + ", menu " + juce::String ((int) menu) + ")");
+                ++done;
+            }
+            check (bad.isEmpty() && done == 16, "R01 on " + who + ": all " + juce::String (done) + " knobs (filter, both envelopes, WIDTH) take a dropped tab, show ring and depth, the ring turns the depth only, undo and redo, right-click: "
+                   + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; ")));
+            // the marker moves while it plays
+            {
+                pr.withLock ([&] { song.instruments[(size_t) ins].filterModel = 0; }); pg.refresh();
+                ed.playSongBtn.triggerClick(); settle(); st.instrument = ins; ed.goNav (N::Params); pump (4); float lo = 9, hi = -9;
+                for (int i = 0; i < 60; ++i) { r.play (4); pg.tick(); const float m = knobs[0].first->modNow; if (m >= -1.0f) { lo = std::min (lo, m); hi = std::max (hi, m); } }
+                if (! builtin) snapTo (ed, out, "pw6c_params_1440.png");
+                ed.stopBtn.triggerClick(); settle();
+                check (hi - lo > 0.02f, "R01 on " + who + ": CUTOFF's live marker moves while the song plays (" + juce::String (lo, 3) + " .. " + juce::String (hi, 3) + ")");
+            }
+            // saved and reopened: every route there, by its own name in the matrix; one removed there: only that one
+            {
+                const auto f = juce::File::createTempFile (".prv"); const auto data = prv::writeSong (song); f.replaceWithData (data.getData(), data.getSize());
+                auto back = std::make_unique<prv::Song>(); juce::String err; juce::StringArray notes;
+                const bool read = prv::loadSongFile (f, *back, err, notes); f.deleteFile();
+                const bool same = read && back->instruments[(size_t) ins].bank == song.instruments[(size_t) ins].bank;
+                ed.openMatrix(); ed.matrix.setAllOpen (true); ed.matrix.refresh (true); pump (4);
+                int listed = 0, at = -1; const auto rows = ed.matrix.rowsShown();
+                for (int i = 0; i < (int) rows.size(); ++i) { const auto& rt = prv::ui::bankOf (song, rows[(size_t) i].bank)->src[rows[(size_t) i].source].route[rows[(size_t) i].route]; if (rt.target == strip && rt.param >= prv::kShapeCutoff) { ++listed; if (rt.param == prv::kShapeCutoff) at = i; } }
+                const int n0 = prv::ui::bankOf (song, ins)->routes();
+                if (at >= 0) { dynamic_cast<juce::Button*> (ed.matrix.rowControl (at, "OPEN"))->onClick(); settle(); }
+                const bool opened = st.view == V::Params && st.instrument == ins;
+                ed.openMatrix(); ed.matrix.refresh (true); pump (4);
+                if (at >= 0) { dynamic_cast<juce::Button*> (ed.matrix.rowControl (at, "REMOVE"))->onClick(); settle(); }
+                const bool gone = prv::ui::allRoutesOn (song, strip, prv::kShapeCutoff).empty() && prv::ui::bankOf (song, ins)->routes() == n0 - 1;
+                check (same && listed == 16 && opened && gone, "R01 on " + who + ": saved and reopened the same " + juce::String (same ? "yes" : "NO " + err) + "; " + juce::String (listed) + " of 16 in the matrix; OPEN shows PARAMS "
+                       + juce::String (opened ? "yes" : "NO") + "; REMOVE takes that one only " + juce::String (gone ? "yes" : "NO"));
+            }
+            // a knob that does nothing with this filter is refused, and says why
+            {
+                pr.withLock ([&] { song.instruments[(size_t) ins].filterModel = 0; song.instruments[(size_t) ins].bank = prv::BankRef {}; });
+                juce::String d, c, f; const bool r1 = prv::ui::mapBankSource (pr, ins, 0, strip, prv::kShapeDrive, 0.3f, "D", &d), r2 = prv::ui::mapBankSource (pr, ins, 0, strip, prv::kShapeChar, 0.3f, "C", &c);
+                pr.withLock ([&] { song.instruments[(size_t) ins].filter = prv::FilterType::Off; });
+                const bool r3 = prv::ui::mapBankSource (pr, ins, 0, strip, prv::kShapeCutoff, 0.3f, "CUT", &f);
+                check (! r1 && ! r2 && r3 && d.contains ("MODEL") && c.contains ("MODEL") && f.contains ("SWITCH THE FILTER ON"), "R01: DRIVE and CHARACTER refused on Paula's own filter with the reason; CUTOFF with the filter off is mapped and says so");
+            }
+        }
+        // R02: the older modulators
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song;
+            const int sl = prv::trackSlot (0, 0);
+            pr.withLock ([&] {
+                prv::initFxSlot (song.mixer.slot (sl), prv::FxType::Filter);
+                for (int m = 0; m < 2; ++m) { prv::initModulator (song.mixer.mods.mod[m], prv::ModSource::Macro); song.mixer.mods.mod[m].p[0] = 1.0f; }
+                song.mixer.mods.mod[0].route[0] = { sl, 1, 0.3f, 0.5f, "TRACK 1 FILTER: CUTOFF" };
+                song.mixer.mods.mod[0].route[1] = { sl, 2, 0.2f, 0.5f, "TRACK 1 FILTER: RESO" };
+                song.mixer.mods.mod[1].route[0] = { sl, 3, -0.2f, 0.5f, "TRACK 1 FILTER: MIX" };
+            });
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, sl, 1, 0.1f, "TRACK 1 FILTER: CUTOFF");
+            prv::AutoLane ln; ln.target = sl; ln.param = 2; ln.name = "TRACK 1 FILTER: RESO"; pr.withLock ([&] { song.blocks[0].lanes.push_back (ln); });
+            pr.updateMixerEffects(); ed.playSongBtn.triggerClick(); settle(); r.play (20);
+            const auto& md = pr.player.mixer().mods;
+            const auto pool0 = song.mixer.mods; const auto bank0 = song.mixer.chanBank[0]; const auto lanes0 = song.blocks[0].lanes.size();
+            const float reso0 = md.slotOffset[sl][2], mix0 = md.slotOffset[sl][3], cut0 = md.slotOffset[sl][1];
+            ed.openMatrix(); ed.matrix.setAllOpen (true); ed.matrix.refresh (true); pump (4);
+            int at = -1, pool = 0; const auto rows = ed.matrix.rowsShown();
+            for (int i = 0; i < (int) rows.size(); ++i) if (rows[(size_t) i].bank == prv::ui::ModMatrix::kPool) { ++pool; if (rows[(size_t) i].source == 0 && rows[(size_t) i].route == 0) at = i; }
+            if (at >= 0) { dynamic_cast<juce::Button*> (ed.matrix.rowControl (at, "REMOVE"))->onClick(); settle(); }
+            r.play (20);
+            auto want = pool0; want.mod[0].route[0] = prv::ModRoute {};
+            const float cut1 = md.slotOffset[sl][1];
+            const bool only = song.mixer.mods == want && song.mixer.chanBank[0] == bank0 && song.blocks[0].lanes.size() == lanes0;
+            const bool stopped = cut0 > 0.19f && std::abs (cut1) <= 0.1001f && md.slotOffset[sl][2] == reso0 && md.slotOffset[sl][3] == mix0;
+            { ed.undoBtn.onClick(); settle(); } const bool undone = song.mixer.mods == pool0;
+            check (pool == 3 && only && stopped && undone, "R02: 3 older routes listed (" + juce::String (pool) + "); one removed while playing: it stops at once (" + juce::String (cut0, 2) + " to at most the bank's 0.10: " + juce::String (cut1, 2)
+                   + "), the other two, the bank's route and the automation untouched " + juce::String (only && stopped ? "yes" : "NO") + "; undone " + juce::String (undone ? "yes" : "NO"));
+            ed.stopBtn.triggerClick(); settle();
+        }
+        // R03: LEARN, stopped and playing, with another parameter moved by modulation, by automation or by itself
+        {
+            Rig r (22, 1440, 940);
+            auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& st = pr.editorState;
+            prv_test::addTestPlugins (pr.pluginHost, { { "PRV SYNTH A", true, 560, 200, false } });
+            st.instrument = 2; ed.refreshAll(); ed.setView (V::Synth); pump (4);
+            const bool chosen = chooseTestInstrument (ed.synthPage, "PRV SYNTH A"); pump (10); ed.synthPage.refresh(); ed.timerCallback();
+            auto& pl = ed.synthPage.pluginParamList(); const int tg = prv::kAutoInstrumentBase + 2;
+            auto* syn = pr.hostedInstanceFor (tg);
+            if (! chosen || syn == nullptr || syn->getParameters().size() < 2) { check (false, "R03: the test plug-in loads"); return; }
+            const auto& ps = syn->getParameters();
+            auto look = [&] (int n) { for (int i = 0; i < n; ++i) pl.tickLearn(); };
+            auto grab = [&] (int p, float v) { ps[p]->beginChangeGesture(); ps[p]->setValueNotifyingHost (v); ps[p]->endChangeGesture(); };
+            juce::StringArray bad;
+            for (const bool playing : { false, true })
+            {
+                if (playing) { ed.playSongBtn.triggerClick(); settle(); r.play (4); st.instrument = 2; ed.setView (V::Synth); pump (4); }   // (PLAY goes to the pattern)
+                const juce::String w = playing ? " playing" : " stopped";
+                auto fresh = [&] { pl.cancelLearn(); for (int k = 0; k < prv::kHostDials; ++k) if (pl.dialParameter (k) != -1) pl.assignDial (k, -1); };
+                // by its gesture, while another parameter runs further on its own (as a modulated one does)
+                fresh(); pl.learnDial (2); look (1);
+                const bool armed = pl.learningDial() == 2 && pl.learning();
+                for (int i = 0; i < 20; ++i) { ps[0]->setValueNotifyingHost ((float) (i % 10) / 10.0f); look (1); }
+                const bool waited = pl.learningDial() == 2;
+                ps[0]->setValueNotifyingHost (0.95f); grab (1, ps[1]->getValue() > 0.5f ? 0.45f : 0.55f); look (1);
+                if (! (armed && waited && pl.dialParameter (2) == 1 && ! pl.learning() && pl.learningDial() == -1)) bad.add ("a gesture beside a parameter moving further" + w + " (view " + juce::String ((int) st.view) + ", instrument " + juce::String (st.instrument) + ", target " + juce::String (pl.target()) + ", armed " + juce::String ((int) armed) + ", waited " + juce::String ((int) waited) + ", dial " + juce::String (pl.dialParameter (2)) + ")");
+                // grabbed and not moved: nothing yet; cancelled: nothing learned after
+                fresh(); pl.learnDial (0); look (1); ps[1]->beginChangeGesture(); ps[1]->endChangeGesture(); look (12);
+                const bool still = pl.learningDial() == 0; const bool cancelled = pl.cancelLearn() && ! pl.learning(); grab (1, 0.2f); look (12);
+                if (! (still && cancelled && pl.dialParameter (0) == -1)) bad.add ("cancel" + w);
+                // no gestures at all: the one that moved - never the one the song moves
+                fresh(); prv::ui::mapBankSource (pr, 2, 0, tg, 0, 0.5f, "GAIN"); settle(); pl.learnDial (1); look (14);
+                ps[0]->setValueNotifyingHost (0.05f); look (10);
+                const bool notRouted = pl.learningDial() == 1;
+                ps[0]->setValueNotifyingHost (0.9f); ps[1]->setValueNotifyingHost (0.33f); look (10);
+                if (! (notRouted && pl.dialParameter (1) == 1 && ! pl.learning())) bad.add ("no gesture, another modulated" + w + " (" + juce::String ((int) notRouted) + ", dial " + juce::String (pl.dialParameter (1)) + ")");
+                prv::ui::unmapBankSource (pr, 2, 0, tg, 0);
+                // automated instead
+                fresh(); { prv::AutoLane ln; ln.target = tg; ln.param = 0; ln.name = "GAIN"; pr.withLock ([&] { song.blocks[0].lanes.push_back (ln); }); }
+                juce::Thread::sleep (300); pl.learnDial (1); look (14); ps[0]->setValueNotifyingHost (0.1f); look (10);
+                const bool notAuto = pl.learningDial() == 1; ps[1]->setValueNotifyingHost (0.77f); look (10);
+                if (! (notAuto && pl.dialParameter (1) == 1)) bad.add ("no gesture, another automated" + w);
+                pr.withLock ([&] { song.blocks[0].lanes.clear(); }); juce::Thread::sleep (300);
+                // two at once, no telling which: neither, and it says so; still listening
+                fresh(); pl.learnDial (3); look (14); ps[0]->setValueNotifyingHost (0.5f); ps[1]->setValueNotifyingHost (0.2f); look (10);
+                if (! (pl.learningDial() == 3 && ed.statusText.contains ("SEVERAL"))) bad.add ("two at once" + w);
+                // picked from the list by hand
+                pl.pickForDial (3); const bool list = pl.listShown() && pl.learningDial() == 3;
+                bool put = false; for (auto& it : pl.listMenuItems (0)) if (it.name == "PUT IT ON DIAL 5") { it.action(); put = true; }
+                pl.cancelLearn(); pl.setListShown (false);
+                if (! (list && put && pl.dialParameter (4) == 0)) bad.add ("picked from the list" + w);
+                if (playing) { ed.stopBtn.triggerClick(); settle(); }
+            }
+            // the armed state, seen; another page: disarmed; saved by the parameter's ID
+            pl.learnDial (0); look (1); ed.resized(); pump (4); snapTo (ed, out, "pw6c_learn_armed_1440.png");
+            ed.setView (V::Pattern); pump (4); look (1); if (pl.learning()) bad.add ("left armed on another page");
+            ed.setView (V::Synth); pump (4); pl.assignDial (0, 1);
+            const auto& d = song.instruments[2].dials; if (d.empty() || d[0].id != prv::PluginHost::parameterId (*syn, 1).toStdString()) bad.add ("its ID");
+            check (bad.isEmpty(), "R03: LEARN, stopped and playing - the control grabbed is taken though another moves further; without gestures the one that moved, never a modulated or automated one; two at once: neither, and it says so; cancelled, left, picked by hand; by ID: "
+                   + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; ")));
+        }
+    }
     static void pw6Threads()
     {
         line ("PW.6: MODULATION EDITED WHILE THE AUDIO THREAD PLAYS");
@@ -11996,6 +12169,7 @@ int main (int argc, char** argv)
         if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Threads") Ui2Test::pw6Threads();
+        if (s == "pw6Corrections") Ui2Test::pw6Corrections (out);   // (PW.6 final corrections)
         if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
@@ -12064,6 +12238,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("pw6Keys"); Ui2Test::pw6Keys (out);                          // (PW6-C01 / C02)
     prv_test::runGuardSection ("pw6Interface"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);   // (PW.6)
     prv_test::runGuardSection ("pw6Threads"); Ui2Test::pw6Threads();
+    prv_test::runGuardSection ("pw6Corrections"); Ui2Test::pw6Corrections (out);
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)

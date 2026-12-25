@@ -182,6 +182,12 @@ private:
     juce::Rectangle<float> tuneBoxP, scopeBox;   // (POLAR: PITCH AND TIME; the filter display band, empty when not shown)
     juce::Rectangle<float> typeLabelP, bottomBarP;   // (POLAR: FILTER's TYPE label; the plate behind the bottom keys)
     std::vector<PixSlider*> pageSliders();
+    // (PW.6 corrections, R01) the knobs its instrument's bank moves, each with its place on the instrument's strip (ModInstShape)
+    std::vector<std::pair<PixSlider*, int>> shapeKnobs()
+    {
+        return { { &cutoff, kShapeCutoff }, { &reso, kShapeReso }, { &envAmt, kShapeEnvAmt }, { &keyTrk, kShapeKeyTrack }, { &fDrive, kShapeDrive }, { &fMix, kShapeMix }, { &fChar, kShapeChar },
+                 { &fAtk, kShapeFltA }, { &fDec, kShapeFltD }, { &fSus, kShapeFltS }, { &fRel, kShapeFltR }, { &atk, kShapeVolA }, { &dec, kShapeVolD }, { &sus, kShapeVolS }, { &rel, kShapeVolR } };
+    }
 public:
     bool polarLayout() const { return polarShown; }   // (tests)
     juce::Rectangle<float> moduleArea (int i) const   // (tests: 0 VOL ENVELOPE, 1 FILTER, 2 FILTER ENVELOPE, 3 PITCH AND TIME, 4 VOLUME, 5 the display)

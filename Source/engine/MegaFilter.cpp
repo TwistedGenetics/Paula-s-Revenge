@@ -102,17 +102,18 @@ MegaFilter::~MegaFilter() = default;
 
 void MegaFilter::reset() { unit->reset(); key = -1; }
 
-void MegaFilter::setup (const Instrument& in, FilterType type, double sampleRate)
+void MegaFilter::setup (const Instrument& in, FilterType type, double sampleRate, float driveDb, float mix, float character)
 {
     sr = sampleRate > 0 ? sampleRate : 48000.0;
     const int k = std::clamp (in.filterModel, 0, 63) | ((int) type << 6) | (std::clamp (in.filterSlope, 0, 3) << 9);
-    if (k != key) { configureUnit (*unit, in, type, key < 0); key = k; }
-    else
+    if (k != key)
     {
-        unit->setCharacter (in.filterChar);
-        unit->setDrive (driveK (in.filterDrive));
-        unit->setMix (in.filterMix);
+        configureUnit (*unit, in, type, key < 0); key = k;
+        if (driveDb == in.filterDrive && mix == in.filterMix && character == in.filterChar) return;
     }
+    unit->setCharacter (character);
+    unit->setDrive (driveK (driveDb));
+    unit->setMix (mix);
 }
 
 void MegaFilter::setCutoff (float hz, float res) { unit->update (hz, qOf (res), sr); }

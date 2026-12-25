@@ -210,6 +210,22 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
         return { kModInstStripBase + i, 2, bankName (proc.song, i) + ": PAN", {} };
     });
 
+    for (const auto& kp : shapeKnobs())   // (R01: the filter's and the envelopes' knobs - right-click, a tab dropped, the ring dragged)
+    {
+        PixSlider* const s = kp.first; const int p = kp.second;
+        auto name = [this, p] { return bankName (proc.song, proc.editorState.instrument) + ": " + instStripParamName (p); };
+        auto here = [this] { const int i = proc.editorState.instrument; return i >= 0 && i < kMixInstruments; };
+        s->onRightClick = [this, p, name, here]
+        {
+            if (! here()) return;
+            if (const auto why = whyNotMoved (proc.song, kModInstStripBase + proc.editorState.instrument, p); why.isNotEmpty()) { if (onStatus) onStatus (why); return; }
+            juce::Component::SafePointer<ParamsPage> safe (this);
+            showMenu (instStripParamName (p), bankMenuItems (proc, kModInstStripBase + proc.editorState.instrument, p, name(), [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); }));
+        };
+        s->onRingDrag = [this, p, name, here] (float total, bool first) { return here() ? ringDragBank (proc, kModInstStripBase + proc.editorState.instrument, p, name(), total, first) : juce::String(); };
+        setModTarget (*s, [this, p, name, here] (juce::Point<float>) { return here() ? ModTargetRef { kModInstStripBase + proc.editorState.instrument, p, name(), {} } : ModTargetRef {}; });
+    }
+
     playBtn.onStateChange = [this]
     {
         const bool down = playBtn.isDown();
@@ -599,6 +615,8 @@ void ParamsPage::tick()
         if (br.any) pan.setMod (at (br.lo), at (br.hi), live ? at (br.now) : -2.0f); else pan.setMod (-1, -1, -1);
         dressModKnob (proc, pan, kModInstStripBase + i, 2);
     }
+    if (const int i = proc.editorState.instrument; i >= 0 && i < kMixInstruments)   // (R01)
+        for (const auto& kp : shapeKnobs()) if (kp.first->isVisible()) ringRoundValue (proc, *kp.first, kModInstStripBase + i, kp.second);
     // the ON button follows V / J switching while the song plays
     if (shownInstrument == proc.editorState.instrument && (onBtn.getToggleState() != proc.player.instrumentIsOn (proc.editorState.instrument))) refresh();
 }

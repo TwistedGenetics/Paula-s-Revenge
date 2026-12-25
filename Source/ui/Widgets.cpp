@@ -1371,9 +1371,16 @@ void PixSlider::paint (juce::Graphics& g)
         M::paint::text (g, vt, valRow, fitText (vt, T.mono (th * 0.94f), valRow.getWidth()), on ? T.text.withAlpha (0.9f) : T.disabledText, juce::Justification::centred);
 
         const bool tagged = modTag.isNotEmpty() || automated;
-        const float d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) - (modLo >= 0.0f ? px * 1.5f : 0.0f)));
+        float d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) - (modLo >= 0.0f ? px * 1.5f : 0.0f))), down = 0.0f;
+        if (modLo >= 0.0f)
+        {
+            // (R01) the thick ring and its marker whole at the top, on a small knob too: a little lower (the ring is open at the foot), then smaller
+            auto over = [&] (float dd) { return dd * 0.5f + std::max (4.0f, std::min (px * 1.9f, dd * 0.1f)) * 1.1f - a.getHeight() * 0.5f; };
+            down = juce::jlimit (0.0f, px * 1.5f, over (d));
+            while (d > 12.0f && over (d) > down) d -= 0.5f;
+        }
         if (tagged) paintModTag (g, juce::Rectangle<float> (a.getX(), a.getCentreY() + d * 0.5f - px * 2.0f, a.getWidth(), px * 5.0f));
-        const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre());
+        const auto knobR = juce::Rectangle<float> (d, d).withCentre (a.getCentre().translated (0, down));
         const float cx = knobR.getCentreX(), cy = knobR.getCentreY();
         const float pi = juce::MathConstants<float>::pi, start = pi * 0.75f, span = pi * 1.5f;
         const float ang = -start + span * juce::jlimit (0.0f, 1.0f, value);

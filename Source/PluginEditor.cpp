@@ -1630,6 +1630,7 @@ void PaulaEditor::openRoute (int bank, int source, int route)
         if (t < prv::kTotalSlots) { fxReturn = st.view == View::Mixer ? View::Params : st.view; setView (View::Mixer); mixer.openInstrumentFx (owner, prv::insertOfSlot (t)); }
         else if (t == prv::kAutoInstrumentBase + owner) setView (in.isBuiltin() ? View::Engine : View::Synth);
         else if (prv::isInstEqTarget (t)) { fxReturn = st.view == View::Mixer ? View::Params : st.view; setView (View::Mixer); mixer.openInstrumentEq (owner); }
+        else if (prv::isInstStripTarget (t) && r.param >= prv::kShapeCutoff && r.param <= prv::kShapeVolR) setView (View::Params);   // (R01: its filter and envelopes)
         else setView (in.isPlugin() && ! in.isBuiltin() ? View::Synth : View::Params);   // (its VOLUME / OUT / PAN)
         if (in.isPlugin() && ! in.isBuiltin() && st.view == View::Params) paramsForPlugin = owner;
     }

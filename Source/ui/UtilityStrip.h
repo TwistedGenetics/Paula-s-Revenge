@@ -33,29 +33,29 @@ public:
         for (auto* s : { &width, &mono, &vol, &out }) addAndMakeVisible (s);
         addAndMakeVisible (steepBtn);
         // (MOD-V4 B, M-11) VOL and OUT are modulation destinations: right-click MAP MODULATION (the instrument's bank), the ring drags the dock's source
-        for (int c = 0; c < 2; ++c)
+        for (int c : { 0, 1, (int) kShapeWidth })   // (R01: WIDTH too)
         {
-            auto& s = c == 0 ? vol : out;
+            auto& s = c == 0 ? vol : c == 1 ? out : width;
             s.onRightClick = [this, c]
             {
                 const int i = proc.editorState.instrument;
                 if (i < 0 || i >= kMixInstruments) return;
                 juce::Component::SafePointer<UtilityStrip> safe (this);
-                auto items = bankMenuItems (proc, kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"),
+                auto items = bankMenuItems (proc, kModInstStripBase + i, c, bankName (proc.song, i) + ": " + instStripParamName (c),
                                             [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); });
-                showMenu (c == 0 ? "VOL" : "OUT", std::move (items));
+                showMenu (instStripParamName (c), std::move (items));
             };
             setModTarget (s, [this, c] (juce::Point<float>) -> ModTargetRef   // (PW.6: a dock tab dropped on it)
             {
                 const int i = proc.editorState.instrument;
                 if (i < 0 || i >= kMixInstruments) return {};
-                return { kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"), {} };
+                return { kModInstStripBase + i, c, bankName (proc.song, i) + ": " + instStripParamName (c), {} };
             });
             s.onRingDrag = [this, c] (float total, bool first) -> juce::String
             {
                 const int i = proc.editorState.instrument;
                 if (i < 0 || i >= kMixInstruments) return {};
-                return ringDragBank (proc, kModInstStripBase + i, c, bankName (proc.song, i) + (c == 0 ? ": VOL" : ": OUT"), total, first);
+                return ringDragBank (proc, kModInstStripBase + i, c, bankName (proc.song, i) + ": " + instStripParamName (c), total, first);
             };
         }
         setTip (&out, "OUT\nThe level leaving the instrument, after its EQ and effects. VOL sets how hard its sound goes into them (drive, "
@@ -82,6 +82,7 @@ public:
             else s.setMod (-1, -1, -1);
             if (i >= 0 && i < kMixInstruments) dressModKnob (proc, s, kModInstStripBase + i, c);
         }
+        if (i >= 0 && i < kMixInstruments) ringRoundValue (proc, width, kModInstStripBase + i, kShapeWidth);   // (R01)
     }
 
     // (tests use these too)

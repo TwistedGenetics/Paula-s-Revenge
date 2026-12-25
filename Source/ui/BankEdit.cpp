@@ -2,6 +2,7 @@
 #include "BankEdit.h"
 #include "../engine/Modulation.h"
 #include "../engine/BuiltinSynths.h"
+#include "../engine/MegaFilter.h"
 #include <set>
 #include <algorithm>
 
@@ -107,6 +108,24 @@ int bankFor (int target)
     if (isReturnStripTarget (target)) return kChanBank0 + kChanBankReturn + target - kModReturnStripBase;
     if (target == kModMasterStrip) return kChanBank0 + kChanBankMaster;
     return -1;   // (a MACRO, a modulator's control, anything else: not a bank's)
+}
+
+juce::String instStripParamName (int p)
+{
+    static const char* n[] = { "VOL", "OUT", "PAN", "FILTER CUTOFF", "FILTER RESONANCE", "FILTER ENV AMOUNT", "FILTER KEY TRACK", "FILTER DRIVE", "FILTER MIX", "FILTER CHARACTER",
+                               "FILTER ENV ATTACK", "FILTER ENV DECAY", "FILTER ENV SUSTAIN", "FILTER ENV RELEASE", "VOL ENV ATTACK", "VOL ENV DECAY", "VOL ENV SUSTAIN", "VOL ENV RELEASE", "WIDTH" };
+    static_assert (std::size (n) == kModInstStripParams);
+    return p >= 0 && p < kModInstStripParams ? n[p] : "";
+}
+
+juce::String whyNotMoved (const Song& s, int target, int param)
+{
+    // (DRIVE, MIX and CHARACTER belong to the filter MODELs: Paula's own filter has none of them)
+    if (! isInstStripTarget (target) || target - kModInstStripBase >= kMixInstruments) return {};
+    const auto& in = s.instruments[(size_t) (target - kModInstStripBase)];
+    if ((param == kShapeDrive || param == kShapeMix) && in.filterModel == 0 && in.filter < FilterType::Notch) return "PAULA'S OWN FILTER HAS NO DRIVE OR MIX: PICK ANOTHER MODEL FIRST";
+    if (param == kShapeChar && ! filterIsCharModel (in.filterModel)) return "ONLY THE CHARACTER FILTER MODELS HAVE THIS KNOB: PICK ONE FIRST";
+    return {};
 }
 
 juce::String stillMovedBy (const Song& s, int target, int param)
@@ -306,6 +325,7 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
         const auto& ps = builtinParams (proc.song.instruments[(size_t) (target - kAutoInstrumentBase)].pluginKey);
         if (param < (int) ps.size() && ps[(size_t) param].kind == 3) return refuse (said, "A CHOICE (A MODE, A SWITCH) ISN'T MODULATED");
     }
+    if (const auto why = whyNotMoved (proc.song, target, param); why.isNotEmpty()) return refuse (said, why);   // (R01)
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
     // (MOD-V4 C) a hosted plug-in's parameter is named by its ID
     std::string pid;
@@ -335,6 +355,12 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
     if (said)
     {
         *said = bankSourceName (source) + " OF " + bankName (proc.song, bank) + " NOW MOVES " + name + " (" + pct (amount) + ")";
+        if (isInstStripTarget (target))   // (R01: mapped, and heard once its module is on)
+        {
+            const auto& in = proc.song.instruments[(size_t) (target - kModInstStripBase)];
+            if (param >= kShapeCutoff && param <= kShapeFltR && in.filter == FilterType::Off) *said += " - SWITCH THE FILTER ON TO HEAR IT";
+            if (param >= kShapeVolA && param <= kShapeVolR && ! in.volEnv.on) *said += " - SWITCH VOL ENVELOPE ON TO HEAR IT";
+        }
         if (isMixerBank (bank) && source >= kBankEnv0) *said += " - CHOOSE WHAT TRIGGERS IT IN THE DOCK";   // (a mixer ENV needs its trigger)
     }
     return true;
@@ -412,6 +438,7 @@ bool moveBankRoute (PaulaProcessor& proc, int bank, int source, int route, int t
     if (toSource == source && sameTarget) return true;
     if (! sameTarget && (bankFor (toTarget) != bank || ! bankTargetOk (toTarget, toParam))) return refuse (said, "NOT A CONTROL THIS BANK MOVES");
     for (const auto& r : b->src[toSource].route) if (r.valid() && r.target == toTarget && r.param == toParam) return refuse (said, "THAT SOURCE / DESTINATION PAIR ALREADY EXISTS");
+    if (! sameTarget) if (const auto why = whyNotMoved (proc.song, toTarget, toParam); why.isNotEmpty()) return refuse (said, why);
     if (toSource != source && isModModTarget (was.target) && b->linkWouldCycle (toSource, was.target - kModModBase)) return refuse (said, "THAT WOULD MAKE A CIRCLE OF MODULATORS");
     ModRoute next = was;
     if (! sameTarget)
@@ -577,6 +604,15 @@ void dressModKnob (PaulaProcessor& proc, PixSlider& k, int target, int param)
         if (const auto& md = proc.song.mixer.mods.mod[m]; md.on())
             for (const auto& r : md.route) if (r.valid() && r.target == target && r.param == param) { t.add ("MOD " + juce::String (m + 1) + " " + pct (r.amount) + (md.x.bypass ? " OFF" : "")); if (c.isTransparent()) c = juce::Colour (0xffc9b9a1); }
     k.setModSource (c, t.size() > 2 ? t[0] + " +" + juce::String (t.size() - 1) + " MORE" : t.joinIntoString ("  "), automatedNow (proc, target, param), neg);
+}
+
+void ringRoundValue (PaulaProcessor& proc, PixSlider& k, int target, int param)
+{
+    const auto br = bankReach (proc, target, param);
+    auto at = [&k] (float v) { return juce::jlimit (0.0f, 1.0f, k.value + v); };
+    const bool live = proc.player.isPlaying() || BankPreview::get().live (proc, bankFor (target));
+    if (br.any) k.setMod (at (br.lo), at (br.hi), live ? at (br.now) : -2.0f); else k.setMod (-1, -1, -1);
+    dressModKnob (proc, k, target, param);
 }
 
 float hostedBase (const Song& s, int target, int param)

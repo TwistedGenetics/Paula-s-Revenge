@@ -117,6 +117,10 @@ public:
     float instMul[kMixInstruments][2] {};                  // (MOD-V4, M-11) each instrument's VOL and OUT multipliers
     float instPan[kMixInstruments] {};                     //   ... and its PAN (added)
     bool  instModded[kMixInstruments] {};                  //   ... any of them routed this block
+    // (PW.6 corrections, R01) its PARAMS knobs (kShapeCutoff up): which are routed this block (bit = param - kModInstStripGains) and what they
+    // move by (a part of the knob's travel; a row is only meaningful where its bit is set)
+    uint32_t instShapeOn[kMixInstruments] {};
+    float instShape[kMixInstruments][kModInstShapes] {};
     static_assert (kReturns == 2, "retMul starts at unity");
     float retMul[kReturns] { 1.0f, 1.0f };                 // (MOD-V4) each return's VOLUME multiplier
     float retBal[kReturns] {};                             //   ... and its BALANCE (added)

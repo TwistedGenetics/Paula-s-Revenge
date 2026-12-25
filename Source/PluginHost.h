@@ -123,9 +123,15 @@ public:
         void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 1 }); }
         void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 2 }); }
         void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        // (PW.6 corrections, R03) LEARN: the controls grabbed and let go by hand in this plug-in's window (gestures only: a value alone can be
+        // the player's own modulation come back - an Audio Unit tells of every change, whoever made it). Compared, never followed
+        const juce::AudioProcessor* learnFrom = nullptr;
+        std::vector<ParamEvent> grabs;
         void add (const ParamEvent& e)
         {
-            if (! juce::MessageManager::existsAndIsCurrentThread() || events.size() >= 4096) return;
+            if (! juce::MessageManager::existsAndIsCurrentThread()) return;
+            if (e.kind != 0 && learnFrom != nullptr && e.plugin == learnFrom && grabs.size() < 1024) grabs.push_back (e);
+            if (events.size() >= 4096) return;
             events.push_back (e);
         }
     } paramWatch;

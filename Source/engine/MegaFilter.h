@@ -35,7 +35,9 @@ public:
     ~MegaFilter();
     void reset();
     // its settings (type: the instrument's, or a pattern command's); a change crossfades (no click)
-    void setup (const Instrument& in, FilterType type, double sampleRate);
+    void setup (const Instrument& in, FilterType type, double sampleRate) { setup (in, type, sampleRate, in.filterDrive, in.filterMix, in.filterChar); }
+    // (PW.6 corrections, R01) ... with DRIVE (dB), MIX and CHARACTER as modulation has them now
+    void setup (const Instrument& in, FilterType type, double sampleRate, float driveDb, float mix, float character);
     void setCutoff (float hz, float res);
     void process (float& l, float& r);
 private:

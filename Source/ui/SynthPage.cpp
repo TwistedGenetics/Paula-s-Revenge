@@ -556,6 +556,7 @@ bool SynthPage::keyPressed (const juce::KeyPress& k)
     {
         if (browsing && search.query.isNotEmpty()) { search.setQuery ({}); return true; }
         if (learner.armed) { learner.cancel(); refresh(); return true; }
+        if (paramList.cancelLearn()) return true;   // (R03: Esc: LEARN off, the page stays)
         if (browsing && inst().isPlugin()) { setBrowsing (false); return true; }
         if (onClose) onClose();
         return true;

@@ -1708,8 +1708,64 @@ void Player::releaseVoice (Voice& v)
         e.stage = 4;
         e.relStep = e.level / (float) std::max (1.0, (double) std::max (0.001f, seconds) * sr);
     };
-    rel (v.ampEnv, in.volEnv.release);
-    rel (v.fltEnv, in.filterEnv.release);
+    const auto* sm = shapeNow (v.instr, chunkPos);   // (PW.6 corrections, R01: RELEASE as it is when the note is let go)
+    rel (v.ampEnv, sm != nullptr ? sm->vol.release : in.volEnv.release);
+    rel (v.fltEnv, sm != nullptr ? sm->flt.release : in.filterEnv.release);
+}
+
+// (PW.6 corrections, R01) the instrument's PARAMS knobs moved by modulation
+void Player::beginShapeMod (int ins, bool live, int n)
+{
+    auto& s = shapeMod[ins];
+    const auto& md = mixerEngine.mods;
+    const uint32_t now = live && ins < kMixInstruments ? md.instShapeOn[ins] : 0u;
+    shapeLen = std::max (1, n);
+    s.step = -1;
+    if ((now | s.on) == 0) return;
+    uint32_t on = now;
+    for (int k = 0; k < kModInstShapes; ++k)
+    {
+        s.was[k] = s.now[k];
+        s.now[k] = (now >> k & 1u) != 0 ? md.instShape[ins][k] : 0.0f;
+        if (s.was[k] != 0.0f) on |= 1u << k;   // (let go: back to its knob across this block)
+    }
+    s.on = on;
+}
+
+const Player::ShapeMod* Player::shapeNow (int ins, int i)
+{
+    if (ins < 0 || ins >= kMaxInstruments || shapeMod[ins].on == 0) return nullptr;
+    auto& s = shapeMod[ins];
+    const auto& in = song->instruments[(size_t) ins];
+    // VOL ENVELOPE's SUSTAIN is a level: moved every sample. Everything else every 16 (as the filter's own settings are)
+    if (s.moves (kShapeVolS)) s.vol.sustain = std::clamp (in.volEnv.sustain + s.at (kShapeVolS, std::min (1.0f, (float) (i + 1) / (float) shapeLen)), 0.0f, 1.0f);
+    const int step = i >> 4;
+    if (step == s.step) return &s;
+    s.step = step;
+    const float f = std::min (1.0f, (float) (i + 16) / (float) shapeLen);
+    auto time = [&] (int p, float set) { return s.moves (p) ? std::clamp (set * std::pow (10000.0f, s.at (p, f)), 0.001f, 10.0f) : set; };   // (the knob: 1 ms .. 10 s, by ratio)
+    auto unit = [&] (int p, float set) { return s.moves (p) ? std::clamp (set + s.at (p, f), 0.0f, 1.0f) : set; };
+    const float volS = s.vol.sustain;
+    s.vol = in.volEnv; s.flt = in.filterEnv;
+    if (s.moves (kShapeVolS)) s.vol.sustain = volS;
+    s.vol.attack = time (kShapeVolA, in.volEnv.attack); s.vol.decay = time (kShapeVolD, in.volEnv.decay); s.vol.release = time (kShapeVolR, in.volEnv.release);
+    s.flt.attack = time (kShapeFltA, in.filterEnv.attack); s.flt.decay = time (kShapeFltD, in.filterEnv.decay); s.flt.release = time (kShapeFltR, in.filterEnv.release);
+    s.flt.sustain = unit (kShapeFltS, in.filterEnv.sustain);
+    s.cutMul = s.moves (kShapeCutoff) ? std::pow (1000.0f, s.at (kShapeCutoff, f)) : 1.0f;   // (the knob: 20 Hz .. 20 kHz)
+    s.res = s.moves (kShapeReso) ? s.at (kShapeReso, f) : 0.0f;                               // (added: a pattern command's RES moves too)
+    s.amt = s.moves (kShapeEnvAmt) ? std::clamp (in.filterEnvAmount + 16.0f * s.at (kShapeEnvAmt, f), -8.0f, 8.0f) : in.filterEnvAmount;
+    s.key = unit (kShapeKeyTrack, in.keyTrack);
+    s.drive = s.moves (kShapeDrive) ? std::clamp (in.filterDrive + 24.0f * s.at (kShapeDrive, f), 0.0f, 24.0f) : in.filterDrive;
+    s.mix = unit (kShapeMix, in.filterMix);
+    s.chr = unit (kShapeChar, in.filterChar);
+    return &s;
+}
+
+namespace
+{
+    // a filter's CUTOFF (Hz) and RES with what moves them; exactly as set when nothing does
+    float movedCutoff (float hz, float mul) { return mul == 1.0f ? hz : std::clamp (hz * mul, 20.0f, 20000.0f); }
+    float movedReso (float res, float by) { return by == 0.0f ? res : std::clamp (res + by, 0.0f, 1.0f); }
 }
 
 void Player::shapeSynth (int ins, float* L, float* R, int n)
@@ -1729,40 +1785,45 @@ void Player::shapeSynth (int ins, float* L, float* R, int n)
     {
         const uint8_t ev = shapeEvt[ins][i];
         shapeEvt[ins][i] = 0;
+        const auto* sm = shapeNow (ins, i);   // (PW.6 corrections, R01; null - nothing moves it - is every setting as before)
+        const Envelope& ve = sm != nullptr ? sm->vol : in.volEnv;
+        const Envelope& fe = sm != nullptr ? sm->flt : in.filterEnv;
         if (ev & 2) { sh.amp.stage = 1; sh.flt.stage = 1; }
-        else if (! (ev & 1)) { release (sh.amp, in.volEnv.release); release (sh.flt, in.filterEnv.release); }
+        else if (! (ev & 1)) { release (sh.amp, ve.release); release (sh.flt, fe.release); }
         float l = L[i], r = R[i];
         if (in.volEnv.on)
         {
-            stepEnv (sh.amp.stage, sh.amp.level, sh.amp.relStep, in.volEnv, sr);
+            stepEnv (sh.amp.stage, sh.amp.level, sh.amp.relStep, ve, sr);
             l *= sh.amp.level; r *= sh.amp.level;
         }
         if (usesMegaFilter (in, in.filter))
         {
             // (v0.96) a Mega Synth filter
-            stepEnv (sh.flt.stage, sh.flt.level, sh.flt.relStep, in.filterEnv, sr);
+            stepEnv (sh.flt.stage, sh.flt.level, sh.flt.relStep, fe, sr);
             auto& mf = megaShape[(size_t) ins];
             auto& f = sh.svf;
             if (f.count-- <= 0)
             {
                 f.count = 15;
-                const double oct = in.filterEnvAmount * sh.flt.level + in.keyTrack * (sh.note - 37) / 12.0;
-                mf.setup (in, in.filter, sr);
-                mf.setCutoff ((float) std::clamp ((double) in.cutoff * std::pow (2.0, oct), 20.0, sr * 0.45), in.resonance);
+                const float cut = sm != nullptr ? movedCutoff (in.cutoff, sm->cutMul) : in.cutoff, res = sm != nullptr ? movedReso (in.resonance, sm->res) : in.resonance;
+                const double oct = (sm != nullptr ? sm->amt : in.filterEnvAmount) * sh.flt.level + (sm != nullptr ? sm->key : in.keyTrack) * (sh.note - 37) / 12.0;
+                if (sm != nullptr) mf.setup (in, in.filter, sr, sm->drive, sm->mix, sm->chr); else mf.setup (in, in.filter, sr);
+                mf.setCutoff ((float) std::clamp ((double) cut * std::pow (2.0, oct), 20.0, sr * 0.45), res);
             }
             mf.process (l, r);
         }
         else if (in.filter != FilterType::Off)
         {
-            stepEnv (sh.flt.stage, sh.flt.level, sh.flt.relStep, in.filterEnv, sr);
+            stepEnv (sh.flt.stage, sh.flt.level, sh.flt.relStep, fe, sr);
             auto& f = sh.svf;
             if (f.count-- <= 0)
             {
                 f.count = 15;
-                const double oct = in.filterEnvAmount * sh.flt.level + in.keyTrack * (sh.note - 37) / 12.0;
-                const double fc = std::clamp ((double) in.cutoff * std::pow (2.0, oct), 20.0, sr * 0.45);
+                const float cut = sm != nullptr ? movedCutoff (in.cutoff, sm->cutMul) : in.cutoff, res = sm != nullptr ? movedReso (in.resonance, sm->res) : in.resonance;
+                const double oct = (sm != nullptr ? sm->amt : in.filterEnvAmount) * sh.flt.level + (sm != nullptr ? sm->key : in.keyTrack) * (sh.note - 37) / 12.0;
+                const double fc = std::clamp ((double) cut * std::pow (2.0, oct), 20.0, sr * 0.45);
                 const double g = std::tan (kPi * fc / sr);
-                f.k = (float) (2.0 - 1.94 * std::clamp ((double) in.resonance, 0.0, 1.0));
+                f.k = (float) (2.0 - 1.94 * std::clamp ((double) res, 0.0, 1.0));
                 f.a1 = (float) (1.0 / (1.0 + g * (g + f.k)));
                 f.a2 = (float) (g * f.a1);
                 f.a3 = (float) (g * f.a2);
@@ -1792,9 +1853,12 @@ void Player::shapeSynth (int ins, float* L, float* R, int n)
 void Player::shapeVoice (Voice& v, float& l, float& r)
 {
     const auto& in = song->instruments[(size_t) v.instr];
+    const auto* sm = shapeNow (v.instr, chunkPos);   // (PW.6 corrections, R01; null - nothing moves it - is every setting as before)
+    const Envelope& ve = sm != nullptr ? sm->vol : in.volEnv;
+    const Envelope& fe = sm != nullptr ? sm->flt : in.filterEnv;
     if (in.volEnv.on)
     {
-        if (! stepEnv (v.ampEnv.stage, v.ampEnv.level, v.ampEnv.relStep, in.volEnv, sampleRate))
+        if (! stepEnv (v.ampEnv.stage, v.ampEnv.level, v.ampEnv.relStep, ve, sampleRate))
             v.active = false;
         l *= v.ampEnv.level; r *= v.ampEnv.level;
     }
@@ -1804,30 +1868,30 @@ void Player::shapeVoice (Voice& v, float& l, float& r)
     if (usesMegaFilter (in, type) && ! isTail)
     {
         // (v0.96) a Mega Synth filter
-        stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, in.filterEnv, sampleRate);
+        stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, fe, sampleRate);
         auto& mf = megaVoice[(size_t) std::clamp ((int) (&v - voices), 0, kVoices - 1)];
         auto& f = v.svf;
         if (f.count-- <= 0)
         {
             f.count = 15;
-            const float baseCut = v.fltType >= 0 ? v.fltCutoff : in.cutoff;
-            const float res = v.fltRes >= 0.0f ? v.fltRes : in.resonance;
-            const double oct = in.filterEnvAmount * v.fltEnv.level + in.keyTrack * (v.note - 37) / 12.0;
-            mf.setup (in, type, sampleRate);
+            const float setCut = v.fltType >= 0 ? v.fltCutoff : in.cutoff, baseCut = sm != nullptr ? movedCutoff (setCut, sm->cutMul) : setCut;
+            const float setRes = v.fltRes >= 0.0f ? v.fltRes : in.resonance, res = sm != nullptr ? movedReso (setRes, sm->res) : setRes;
+            const double oct = (sm != nullptr ? sm->amt : in.filterEnvAmount) * v.fltEnv.level + (sm != nullptr ? sm->key : in.keyTrack) * (v.note - 37) / 12.0;
+            if (sm != nullptr) mf.setup (in, type, sampleRate, sm->drive, sm->mix, sm->chr); else mf.setup (in, type, sampleRate);
             mf.setCutoff ((float) std::clamp ((double) baseCut * std::pow (2.0, oct), 20.0, sampleRate * 0.45), res);
         }
         mf.process (l, r);
     }
     else if (type != FilterType::Off)
     {
-        stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, in.filterEnv, sampleRate);
+        stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, fe, sampleRate);
         auto& f = v.svf;
         if (f.count-- <= 0)
         {
             f.count = 15;
-            const float baseCut = v.fltType >= 0 ? v.fltCutoff : in.cutoff;
-            const float res = v.fltRes >= 0.0f ? v.fltRes : in.resonance;
-            const double oct = in.filterEnvAmount * v.fltEnv.level + in.keyTrack * (v.note - 37) / 12.0;
+            const float setCut = v.fltType >= 0 ? v.fltCutoff : in.cutoff, baseCut = sm != nullptr ? movedCutoff (setCut, sm->cutMul) : setCut;
+            const float setRes = v.fltRes >= 0.0f ? v.fltRes : in.resonance, res = sm != nullptr ? movedReso (setRes, sm->res) : setRes;
+            const double oct = (sm != nullptr ? sm->amt : in.filterEnvAmount) * v.fltEnv.level + (sm != nullptr ? sm->key : in.keyTrack) * (v.note - 37) / 12.0;
             const double fc = std::clamp ((double) baseCut * std::pow (2.0, oct), 20.0, sampleRate * 0.45);
             const double g = std::tan (kPi * fc / sampleRate);
             f.k = (float) (2.0 - 1.94 * std::clamp ((double) res, 0.0, 1.0));
@@ -3085,7 +3149,9 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             modPanNow[ins] = moved ? std::clamp (md.instPan[ins], -1.0f, 1.0f) : 0.0f;
             modStrip[ins] = moved || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
         }
-        instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq() || modStrip[ins]);
+        beginShapeMod (ins, mixActive, numSamples);   // (PW.6 corrections, R01: its filter, envelopes and WIDTH, the same way)
+        const bool widthMoves = shapeMod[ins].moves (kShapeWidth) && ! cin.isMidiOut() && ! cin.isCvOut();
+        instChain[ins] = mixActive && ((! skipInstrumentFx && song->mixer.instrumentChain (ins)) || cin.hasUtility() || cin.hasEq() || modStrip[ins] || widthMoves);
         if (! instChain[ins]) continue;
         anyChain = true;
         std::fill (instL[ins], instL[ins] + numSamples, 0.0f);
@@ -3476,7 +3542,14 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 for (int i = 0; i < numSamples; ++i) { const float g = a + step * (float) (i + 1); L[i] *= g; R[i] *= g; }
             };
             if (modStrip[ins]) ramp (instL[ins], instR[ins], modVolWas[ins], modVolNow[ins]);   // (MOD-V4: VOL - into its effects)
-            if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
+            if (shapeMod[ins].moves (kShapeWidth) && ! in.isMidiOut() && ! in.isCvOut())   // (PW.6 corrections, R01: WIDTH moved - 16 samples at a time)
+                for (int i = 0; i < numSamples; i += 16)
+                {
+                    const int m = std::min (16, numSamples - i);
+                    const float w = std::clamp (in.utilWidth + 2.0f * shapeMod[ins].at (kShapeWidth, (float) (i + m) / (float) numSamples), 0.0f, 2.0f);
+                    util[ins].process (instL[ins] + i, instR[ins] + i, m, w, in.utilMonoHz, in.utilSteep);
+                }
+            else if (in.hasUtility()) util[ins].process (instL[ins], instR[ins], numSamples, in.utilWidth, in.utilMonoHz, in.utilSteep);
             if (in.hasEq())
             {
                 // (MOD-V4) its EQ as set - exactly as before - or with its points moved by modulation, gliding (and back once let go)

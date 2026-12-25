@@ -49,9 +49,10 @@ PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
             if (inst == nullptr || p < 0 || p >= inst->getParameters().size()) return;
             // (something moves it: the value it swings from; else the plug-in's own control, as its window would set it)
             if (! setHostedBase (proc, tgt, p, v, true)) inst->getParameters()[p]->setValueNotifyingHost (v);
+            if (learn) restartLearn();   // (turned here, not in its window: never what LEARN takes)
         };
         d.onDoubleClick = [this, k] { const int p = dialParameter (k); if (auto* inst = instance(); inst != nullptr && p >= 0 && p < inst->getParameters().size()) dials[k]->setValue (inst->getParameters()[p]->getDefaultValue(), true); };
-        d.onRightClick = [this, k] { if (dialParameter (k) == -1) learnDial (k); else showMenu (dials[k]->getName() + ": " + dials[k]->getLabel(), dialMenuItems (k)); };
+        d.onRightClick = [this, k] { showMenu (dials[k]->getName() + ": " + dials[k]->getLabel(), dialMenuItems (k)); };
         d.onRingDrag = [this, k] (float total, bool first) { const int p = dialParameter (k); return p >= 0 ? ringDragBank (proc, tgt, p, fullName (p), total, first) : juce::String(); };
         setModTarget (d, [this, k] (juce::Point<float>) { const int p = dialParameter (k); return p >= 0 ? ModTargetRef { tgt, p, fullName (p), {} } : ModTargetRef {}; });
         addAndMakeVisible (d);
@@ -70,12 +71,13 @@ PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
     startTimerHz (30);
 }
 
-PluginParamList::~PluginParamList() { stopTimer(); list.setModel (nullptr); }
+PluginParamList::~PluginParamList() { stopTimer(); learn = false; if (proc.pluginHost.paramWatch.learnFrom != nullptr) proc.pluginHost.paramWatch.learnFrom = nullptr; list.setModel (nullptr); }
 
 void PluginParamList::setTarget (int t)
 {
     if (t == tgt) { refresh(); return; }
-    tgt = t; picked = -1; lastValues.clear(); learnFor = -1;
+    cancelLearn();   // (another plug-in: never learned into this one's dial)
+    tgt = t; picked = -1;
     refresh();
 }
 
@@ -125,10 +127,27 @@ juce::String PluginParamList::fullName (int p) const { auto* inst = instance(); 
 void PluginParamList::learnDial (int k)
 {
     learnFor = learnFor == k ? -1 : k;
-    if (learn != (learnFor >= 0)) setLearn (learnFor >= 0); else lastValues.clear();
+    if (learn != (learnFor >= 0)) setLearn (learnFor >= 0); else restartLearn();
     if (learnFor >= 0 && onOpenWindow) onOpenWindow();
-    if (onStatus) onStatus (learnFor >= 0 ? "LEARN PARAM " + juce::String (k + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW" : juce::String ("LEARN OFF"));
+    if (onStatus) onStatus (learnFor >= 0 ? "LEARN PARAM " + juce::String (k + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW (ESC OR ITS KEY AGAIN: CANCEL)" : juce::String ("LEARN OFF"));
     syncDials();
+    repaint();
+}
+
+bool PluginParamList::cancelLearn()
+{
+    if (! learn && learnFor < 0) return false;
+    setLearn (false);
+    syncDials();
+    repaint();
+    return true;
+}
+
+void PluginParamList::pickForDial (int k)
+{
+    setListShown (true);
+    if (learnFor != k) learnDial (k);
+    if (onStatus) onStatus ("PARAM " + juce::String (k + 1) + ": CLICK A PARAMETER IN THE LIST, OR MOVE A CONTROL IN THE PLUG-IN'S WINDOW");
 }
 
 void PluginParamList::assignDial (int k, int p)
@@ -154,6 +173,7 @@ std::vector<MenuItem> PluginParamList::dialMenuItems (int k)
     const int p = dialParameter (k);
     if (p >= 0) v = rowMenuItems (p);
     v.push_back ({ "LEARN ANOTHER PARAMETER", [safe, k] { if (safe) safe->learnDial (k); } });
+    v.push_back ({ "PICK IT FROM THE LIST...", [safe, k] { if (safe) safe->pickForDial (k); } });
     v.push_back ({ "CLEAR THIS DIAL (ITS MODULATION IS KEPT)", [safe, k] { if (safe) safe->assignDial (k, -1); } });
     return v;
 }
@@ -196,9 +216,98 @@ void PluginParamList::setLearn (bool on)
 {
     learn = on;
     learnBtn.setToggleState (on, juce::dontSendNotification);
-    lastValues.clear();
+    restartLearn();
+    auto& w = proc.pluginHost.paramWatch;
+    w.learnFrom = on ? instance() : nullptr;
     if (! on) learnFor = -1;
     if (onStatus) onStatus (on ? juce::String ("LEARN: MOVE A CONTROL IN THE PLUG-IN'S WINDOW") : juce::String ("LEARN OFF"));
+}
+
+void PluginParamList::restartLearn()
+{
+    lastValues.clear(); heldFrom.clear(); restless.clear(); grabbed.clear();
+    proc.pluginHost.paramWatch.grabs.clear();
+    settle = 0; grace = 0;
+}
+
+bool PluginParamList::movedBySong (const PaulaProcessor& pr, int target, int param)
+{
+    if (! allRoutesOn (pr.song, target, param).empty() || automatedNow (pr, target, param)) return true;
+    for (const auto& m : pr.song.mixer.mods.mod) if (m.on()) for (const auto& r : m.route) if (r.valid() && r.target == target && r.param == param) return true;
+    for (const auto& ins : pr.song.mixer.instMacro) for (const auto& m : ins) for (const auto& r : m.route) if (r.valid() && r.target == target && r.param == param) return true;
+    for (const auto& in : pr.song.instruments) for (const auto& k : in.knobs) if (k.target == target && k.param == param) return true;
+    return false;
+}
+
+// the parameter moved by hand since LEARN was pressed: its index; -1 none yet; -2 several, no telling which
+int PluginParamList::handMoved (juce::AudioPluginInstance& inst)
+{
+    const auto& ps = inst.getParameters();
+    const int n = ps.size();
+    auto& w = proc.pluginHost.paramWatch;
+    if (w.learnFrom != &inst) { restartLearn(); w.learnFrom = &inst; }   // (it was loaded again)
+    if (const bool pl = proc.player.isPlaying(); pl != wasPlaying) { wasPlaying = pl; settle = 0; }   // (started, stopped: what moves by itself changes)
+    if ((int) lastValues.size() != n)
+    {
+        lastValues.resize ((size_t) n);
+        for (int i = 0; i < n; ++i) lastValues[(size_t) i] = ps[i]->getValue();
+        heldFrom = lastValues; restless.assign ((size_t) n, 0);
+    }
+    const auto before = lastValues;
+    for (int i = 0; i < n; ++i) lastValues[(size_t) i] = ps[i]->getValue();
+
+    // 1. what the plug-in says was grabbed, once it has moved
+    for (const auto& e : w.grabs)
+        if (e.kind == 1 && e.index >= 0 && e.index < n && std::find (grabbed.begin(), grabbed.end(), e.index) == grabbed.end())
+        {
+            grabbed.push_back (e.index);
+            heldFrom[(size_t) e.index] = before[(size_t) e.index];
+        }
+    w.grabs.clear();
+    if (! grabbed.empty())
+    {
+        int best = -1, moved = 0; float most = 0.0005f;
+        for (int i : grabbed)
+        {
+            const float d = std::abs (lastValues[(size_t) i] - heldFrom[(size_t) i]);
+            if (d > 0.0005f) ++moved;
+            if (d > most) { most = d; best = i; }
+        }
+        return moved > 3 ? -2 : best;   // (one control can move a pair - an X / Y pad: the one that went further; a preset moves them all)
+    }
+
+    // 2. a plug-in that never says: the one that moved, of those nothing else moves
+    constexpr int kSettle = 10, kStill = 45, kGrace = 6;   // (a third of a second; a second and a half; a fifth)
+    if (settle < kSettle) ++settle;
+    int best = -1, moved = 0; float most = 0.0f, second = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto k = (size_t) i;
+        const bool stirred = std::abs (lastValues[k] - before[k]) > 1e-6f;
+        if (stirred && (settle < kSettle || restless[k] > 0)) restless[k] = kStill;
+        else if (restless[k] > 0) --restless[k];
+        if (restless[k] > 0 || settle < kSettle) { heldFrom[k] = lastValues[k]; continue; }
+        const float d = std::abs (lastValues[k] - heldFrom[k]);
+        if (d <= 0.002f) continue;
+        const bool meter = ((int) ps[i]->getCategory() >> 16) == 2;
+        if (meter || ! ps[i]->isAutomatable() || movedBySong (proc, tgt, i)) { heldFrom[k] = lastValues[k]; continue; }
+        ++moved;
+        if (d > most) { second = most; most = d; best = i; } else second = std::max (second, d);
+    }
+    if (moved == 0) { grace = 0; return -1; }
+    if (++grace < kGrace) return -1;   // (its gesture may still be on its way)
+    return moved == 1 || most > second * 4.0f ? best : -2;
+}
+
+void PluginParamList::learned (int p)
+{
+    const int k = learnFor;
+    picked = p;
+    setLearn (false);
+    if (k >= 0) assignDial (k, p);
+    if (search.getText().isNotEmpty() && std::find (rows.begin(), rows.end(), p) == rows.end()) search.setText ({}, juce::dontSendNotification);
+    refresh();
+    if (k < 0 && onStatus) onStatus ("LEARNED: " + nameOf (p) + " - RIGHT-CLICK IT: MAP MODULATION OR AUTOMATE");
 }
 
 void PluginParamList::tickLearn()
@@ -207,33 +316,15 @@ void PluginParamList::tickLearn()
     if (inst == nullptr) { if (! rows.empty()) refresh(); return; }
     const auto& ps = inst->getParameters();
     if ((int) rows.size() == 0 && ps.size() > 0 && search.getText().isEmpty()) refresh();   // (it finished loading)
+    if (learn) for (auto* c = getParentComponent(); c != nullptr && c->getParentComponent() != nullptr; c = c->getParentComponent()) if (! c->isVisible()) { cancelLearn(); break; }   // (its page left: never armed out of sight)
     if (learn)
     {
-        // the parameter that moved most since the last look (a control turned in its window) is picked
-        if ((int) lastValues.size() != ps.size()) { lastValues.assign ((size_t) ps.size(), 0.0f); for (int i = 0; i < ps.size(); ++i) lastValues[(size_t) i] = ps[i]->getValue(); }
-        else
+        const int p = handMoved (*inst);
+        if (p >= 0) learned (p);
+        else if (p == -2)
         {
-            int best = -1; float most = 0.0005f;
-            for (int i = 0; i < ps.size(); ++i)
-            {
-                const float v = ps[i]->getValue(), d = std::abs (v - lastValues[(size_t) i]);
-                lastValues[(size_t) i] = v;
-                if (d > most) { most = d; best = i; }
-            }
-            if (best >= 0 && learnFor >= 0)
-            {
-                const int k = learnFor;
-                picked = best; setLearn (false);
-                assignDial (k, best);
-                refresh();
-            }
-            else if (best >= 0 && best != picked)
-            {
-                picked = best;
-                if (search.getText().isNotEmpty() && std::find (rows.begin(), rows.end(), best) == rows.end()) search.setText ({}, juce::dontSendNotification);
-                refresh();
-                if (onStatus) onStatus ("LEARNED: " + nameOf (best) + " - RIGHT-CLICK IT: MAP MODULATION OR AUTOMATE");
-            }
+            restartLearn();   // (still listening)
+            if (onStatus) onStatus ("SEVERAL PARAMETERS MOVED AT ONCE: MOVE ONE CONTROL, OR PICK IT IN ALL PARAMETERS");
         }
     }
     syncDials();
@@ -245,6 +336,16 @@ juce::StringArray PluginParamList::shownNames() const
     juce::StringArray s;
     if (auto* inst = instance()) for (int i : rows) s.add (PluginHost::parameterName (*inst, i));
     return s;
+}
+
+std::vector<MenuItem> PluginParamList::listMenuItems (int idx)   // (R03: chosen by hand, without LEARN)
+{
+    auto items = rowMenuItems (idx);
+    juce::Component::SafePointer<PluginParamList> safe (this);
+    if (dialList() != nullptr)
+        for (int k = 0; k < kHostDials; ++k)
+            if (dialParameter (k) != idx) items.push_back ({ "PUT IT ON DIAL " + juce::String (k + 1), [safe, k, idx] { if (safe) safe->assignDial (k, idx); } });
+    return items;
 }
 
 std::vector<MenuItem> PluginParamList::rowMenuItems (int idx)
@@ -264,7 +365,8 @@ void PluginParamList::listBoxItemClicked (int row, const juce::MouseEvent& e)
 {
     if (row < 0 || row >= (int) rows.size()) return;
     picked = rows[(size_t) row];
-    if (e.mods.isPopupMenu()) showMenu (nameOf (picked), rowMenuItems (picked));
+    if (e.mods.isPopupMenu()) showMenu (nameOf (picked), listMenuItems (picked));
+    else if (learnFor >= 0) learned (picked);   // (R03: a dial waiting takes the row clicked)
 }
 
 void PluginParamList::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
@@ -337,7 +439,7 @@ void PluginParamList::paint (juce::Graphics& g)
     const float px = Theme::px;
     g.setColour (juce::Colour (0xff222932)); g.fillRoundedRectangle (dialsArea, px * 1.5f);
     g.setColour (juce::Colour (0xff42606c)); g.drawRoundedRectangle (dialsArea, px * 1.5f, 1.0f);
-    M::paint::text (g, "ASSIGNABLE PLUG-IN DIALS", dialsArea.withHeight (px * 10.0f), T.label (px * 6.6f / T.scale), T.text, juce::Justification::centred);
+    M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW - ESC CANCELS" : juce::String ("ASSIGNABLE PLUG-IN DIALS"), dialsArea.withHeight (px * 10.0f), T.label (px * 6.6f / T.scale), T.text, juce::Justification::centred);
     if (instance() == nullptr)
     {
         g.setColour (T.text.withAlpha (0.6f));

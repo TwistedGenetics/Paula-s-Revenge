@@ -541,6 +541,7 @@ namespace
         {
             if (old[k] ? b.src[k].x.usesPw6() : ! (b.src[k] == fresh.src[k])) return true;
             for (const auto& r : b.src[k].route) if (r.valid() && r.off) return true;
+            for (const auto& r : b.src[k].route) if (r.valid() && isInstStripTarget (r.target) && r.param >= kModInstStripGains) return true;   // (its filter, envelopes, WIDTH: PW.6 corrections, R01)
             for (const auto& r : b.src[k].route) if (r.valid() && isModModTarget (r.target) && ! (r.target - kModModBase < kBankSources && old[r.target - kModModBase])) return true;
         }
         return false;

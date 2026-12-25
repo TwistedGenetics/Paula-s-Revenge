@@ -479,6 +479,7 @@ void ModEngineT<N>::reset()
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
+    for (auto& f : instShapeOn) f = 0;
     for (int r = 0; r < kReturns; ++r) { retMul[r] = 1.0f; retBal[r] = 0.0f; }
     masterMul = 1.0f;
     std::memset (eqModded, 0, sizeof eqModded);
@@ -1088,6 +1089,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     for (auto& im : instMul) im[0] = im[1] = 1.0f;
     for (auto& ip : instPan) ip = 0.0f;
     for (auto& f : instModded) f = false;
+    for (auto& f : instShapeOn) f = 0;
     for (int r = 0; r < kReturns; ++r) { retMul[r] = 1.0f; retBal[r] = 0.0f; }
     masterMul = 1.0f;
     std::memset (eqModded, 0, sizeof eqModded);
@@ -1137,6 +1139,13 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
             else if (isInstStripTarget (r.target) && r.target - kModInstStripBase < kMixInstruments && r.param >= 0 && r.param < kModInstStripParams)   // (MOD-V4, M-11)
             {
                 const int i = r.target - kModInstStripBase;
+                if (r.param >= kModInstStripGains)   // (PW.6 corrections, R01: its filter, envelopes, WIDTH)
+                {
+                    const int k = r.param - kModInstStripGains;
+                    if ((instShapeOn[i] >> k & 1u) == 0) { instShape[i][k] = 0.0f; instShapeOn[i] |= 1u << k; }
+                    instShape[i][k] += v;
+                    continue;
+                }
                 if (r.param < 2) instMul[i][r.param] *= std::max (0.0f, 1.0f + v);
                 else instPan[i] += v;
                 instModded[i] = true;

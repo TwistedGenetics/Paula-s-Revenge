@@ -36,8 +36,15 @@ public:
     bool learning() const { return learn; }
     int  selectedParameter() const { return picked; }   // its index in the plug-in (-1: none)
     juce::StringArray shownNames() const;    // (tests) the rows' names, in order
+    std::vector<MenuItem> listMenuItems (int paramIndex);  // (R03) ... and PUT IT ON DIAL 1 .. 5
     std::vector<MenuItem> rowMenuItems (int paramIndex);   // (tests) a parameter's right-click
     void tickLearn();                        // (tests: the timer's work, now)
+    // (PW.6 corrections, R03) LEARN goes by the hand: the control the plug-in says was grabbed, once it moves. A plug-in that says nothing of
+    // the kind: the one parameter that moved - never one the song moves (a route, an envelope, a knob command, a MACRO), one that was moving
+    // by itself, or a meter - and when several did, none is taken: it says so and goes on listening
+    bool cancelLearn();                      // Esc, LEARN again, another plug-in, the page left (false: nothing was armed)
+    void pickForDial (int k);                // LEARN with the whole list open: a row clicked is taken as well
+    static bool movedBySong (const PaulaProcessor&, int target, int param);
     std::function<void (int target, int param)> onAutomate;
     std::function<void()> onOpenWindow;       // (LEARN: its window, in front)
     std::function<void (const juce::String&)> onStatus;
@@ -62,7 +69,15 @@ private:
     void syncDials();
     juce::String fullName (int paramIndex) const;
     std::vector<int> rows;                   // the parameter indices shown
-    std::vector<float> lastValues;           // (LEARN) each parameter's value at the last look
+    std::vector<float> lastValues, heldFrom; // (LEARN) each parameter's value at the last look, and where it was at rest
+    std::vector<int> restless;               //   ... looks left before one that moved by itself counts again
+    std::vector<int> grabbed;                //   ... grabbed by hand since LEARN was pressed
+    int settle = 0, grace = 0;               //   ... looks spent finding what moves by itself; looks to wait for a gesture
+    bool wasPlaying = false;
+    void restartLearn();
+    void learned (int paramIndex);
+    int  handMoved (juce::AudioPluginInstance&);
+    void visibilityChanged() override { if (! isVisible()) cancelLearn(); }
     juce::Rectangle<float> headArea;
     juce::AudioPluginInstance* instance() const { return proc.hostedInstanceFor (tgt); }
     juce::String nameOf (int index) const;

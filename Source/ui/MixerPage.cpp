@@ -3465,6 +3465,7 @@ bool MixerPage::keyPressed (const juce::KeyPress& k)
     }
     if (k == juce::KeyPress::escapeKey)
     {
+        if (paramList.isVisible() && paramList.cancelLearn()) return true;   // (R03: Esc: LEARN off, the page stays)
         if (currentPage == Page::Strips) { if (onClose) onClose(); }
         else backBtn.onClick();
         return true;

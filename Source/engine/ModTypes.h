@@ -100,7 +100,14 @@ constexpr int kModGroupStripParams = 4;
 // (Modulation V4, M-11) an instrument's own strip: target = kModInstStripBase + instrument; param 0 VOL (x0 .. x2, as a track's VOLUME:
 // how hard it goes into its effects), 1 OUT (x0 .. x2, after its EQ and effects), 2 PAN (added: -1 .. 1, a balance after OUT). A modulated
 // one runs through its instrument bus (as an instrument with inserts does), its gains ramped across each block from the last block's values
-constexpr int kModInstStripBase = 2400, kModInstStripParams = 3, kModInstStripCount = 64;
+// (PW.6 corrections, R01) params 3 up: the instrument's own PARAMS knobs - its filter, its two envelopes and WIDTH. What moves one is a part of
+// that knob's whole travel (so CUTOFF and the times move by ratio, as the knobs do), added to where the knob - or a pattern command - has it,
+// clamped to the knob's range, ramped across each block, and heard one block after the sources (as VOL / OUT / PAN). A song with a route on
+// one is written at layout 3 (bankNeedsPw6): PW.5 refuses it rather than play it still
+constexpr int kModInstStripBase = 2400, kModInstStripGains = 3, kModInstStripCount = 64;
+enum ModInstShape { kShapeCutoff = 3, kShapeReso, kShapeEnvAmt, kShapeKeyTrack, kShapeDrive, kShapeMix, kShapeChar,
+                    kShapeFltA, kShapeFltD, kShapeFltS, kShapeFltR, kShapeVolA, kShapeVolD, kShapeVolS, kShapeVolR, kShapeWidth, kShapeEnd };
+constexpr int kModInstStripParams = kShapeEnd, kModInstShapes = kShapeEnd - kModInstStripGains;
 inline bool isInstStripTarget (int target) { return target >= kModInstStripBase && target < kModInstStripBase + kModInstStripCount; }
 // an automation knob (V / J) can turn a MACRO: AutoTarget { kModMacroBase + mod, 0 }
 constexpr int kModMacroBase = 3000;

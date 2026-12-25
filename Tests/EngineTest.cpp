@@ -14552,6 +14552,125 @@ static void testUnifiedModulation()
     }
 }
 
+// (PW.6 corrections, R01) THE INSTRUMENT'S OWN PARAMS KNOBS MOVED BY ITS BANK (PRV_ONLY=shapemod): for every knob, on a sample's voice and on a
+// plug-in instrument's output, a route holding it at +a sounds as the knob set there does - the DSP moves, not only the picture; a route taken off
+// goes back to the knob exactly; a moving LFO is smooth and the same whatever the buffer; nothing allocates
+static void testShapeModulation()
+{
+    std::printf ("\n== PW.6 corrections, R01: filter, envelopes and WIDTH moved by an instrument's bank\n");
+    struct Saw : PluginSynth   // (wide and bright, one note at a time)
+    {
+        double ph = 0, f = 0;
+        void prepare (double, int) override {}
+        void noteOn (int note, int, int) override { f = 55.0 * std::pow (2.0, (note - 45) / 12.0) / 48000.0; }
+        void noteOff (int, int) override { }
+        void allNotesOff (int) override {}
+        void pitchBend (int, int) override {}
+        void controller (int, int, int) override {}
+        void setParameter (int, float) override {}
+        void render (float* l, float* r, int n) override
+        { for (int i = 0; i < n; ++i) { ph += f; ph -= std::floor (ph); const float v = f > 0 ? (float) (2.0 * ph - 1.0) * 0.4f : 0.0f; l[i] = v; r[i] = ph < 0.5 ? v : -v * 0.5f; } }
+    };
+    struct Knob { int param; const char* name; int model; float a; void (*set) (Instrument&, float); };
+    auto timeUp = [] (float t, float a) { return std::clamp (t * std::pow (10000.0f, a), 0.001f, 10.0f); };
+    static auto tu = timeUp;
+    const Knob knobs[] = {
+        { kShapeCutoff,  "CUTOFF",      0,  0.2f, [] (Instrument& i, float a) { i.cutoff = i.cutoff * std::pow (1000.0f, a); } },
+        { kShapeCutoff,  "CUTOFF (a classic model)", 4, -0.15f, [] (Instrument& i, float a) { i.cutoff = i.cutoff * std::pow (1000.0f, a); } },
+        { kShapeReso,    "RESONANCE",   0,  0.5f, [] (Instrument& i, float a) { i.resonance += a; } },
+        { kShapeEnvAmt,  "ENV AMOUNT",  0,  0.2f, [] (Instrument& i, float a) { i.filterEnvAmount += 16.0f * a; } },
+        { kShapeKeyTrack,"KEY TRACK",   0,  0.8f, [] (Instrument& i, float a) { i.keyTrack += a; } },
+        { kShapeDrive,   "DRIVE",       4,  0.6f, [] (Instrument& i, float a) { i.filterDrive += 24.0f * a; } },
+        { kShapeMix,     "MIX",         4, -0.6f, [] (Instrument& i, float a) { i.filterMix += a; } },
+        { kShapeChar,    "CHARACTER",   18, 0.4f, [] (Instrument& i, float a) { i.filterChar += a; } },
+        { kShapeFltA,    "FILTER ATTACK",  0, 0.3f, [] (Instrument& i, float a) { i.filterEnv.attack = tu (i.filterEnv.attack, a); } },
+        { kShapeFltD,    "FILTER DECAY",   0, 0.3f, [] (Instrument& i, float a) { i.filterEnv.decay = tu (i.filterEnv.decay, a); } },
+        { kShapeFltS,    "FILTER SUSTAIN", 0, 0.5f, [] (Instrument& i, float a) { i.filterEnv.sustain += a; } },
+        { kShapeFltR,    "FILTER RELEASE", 0, 0.3f, [] (Instrument& i, float a) { i.filterEnv.release = tu (i.filterEnv.release, a); } },
+        { kShapeVolA,    "VOLUME ATTACK",  0, 0.3f, [] (Instrument& i, float a) { i.volEnv.attack = tu (i.volEnv.attack, a); } },
+        { kShapeVolD,    "VOLUME DECAY",   0, 0.3f, [] (Instrument& i, float a) { i.volEnv.decay = tu (i.volEnv.decay, a); } },
+        { kShapeVolS,    "VOLUME SUSTAIN", 0, -0.4f, [] (Instrument& i, float a) { i.volEnv.sustain += a; } },
+        { kShapeVolR,    "VOLUME RELEASE", 0, 0.2f, [] (Instrument& i, float a) { i.volEnv.release = tu (i.volEnv.release, a); } },
+        { kShapeWidth,   "WIDTH",       0, -0.4f, [] (Instrument& i, float a) { i.utilWidth += 2.0f * a; } } };
+    enum How { Base, Set, Routed, Removed, Lfo };
+    auto play = [&] (const Knob& k, bool synth, How how, int block, long* allocs = nullptr)
+    {
+        auto s = std::make_unique<Song> (makeSong());
+        auto& in = s->instruments[0];
+        in = Instrument {};
+        if (synth) { in.plugin = true; in.pluginKey = "saw"; in.pluginName = "SAW"; }
+        else
+        {
+            in.data.resize (4096); in.dataR.resize (4096);
+            for (int i = 0; i < 4096; ++i) { const int c = i % 128; in.data[(size_t) i] = (int16_t) ((c - 64) * 180); in.dataR[(size_t) i] = (int16_t) (c < 64 ? 9000 : -4000); }
+            in.loopLength = 4096;
+        }
+        in.amigaPan = false; in.pan = 128;
+        in.volEnv = { true, 0.01f, 0.05f, 0.7f, 0.05f };
+        in.filter = FilterType::LowPass; in.cutoff = 900.0f; in.resonance = 0.2f; in.filterEnv = { true, 0.01f, 0.05f, 0.3f, 0.05f }; in.filterEnvAmount = 2.0f; in.keyTrack = 0.1f;
+        in.filterModel = k.model;
+        in.bank.p = std::make_unique<ModBank> (makeModBank());
+        auto& md = in.bank.get()->src[0];
+        if (how == Lfo) { md.p[1] = 0.55f; md.p[2] = 0.0f; md.x.trig = ModTrig::Free; }
+        else { initModulator (md, ModSource::Macro); md.p[0] = 1.0f; }
+        ModRoute r; r.target = kModInstStripBase; r.param = k.param; r.amount = how == Routed || how == Removed || how == Lfo ? k.a : 0.0f; md.route[0] = r;
+        if (how == Set) k.set (in, k.a);
+        auto p = std::make_unique<Player>(); p->setSampleRate (48000);
+        p->synths().factory = [] (int, const Instrument&, double) { return std::make_unique<Saw>(); };
+        p->setSong (s.get()); p->synths().syncNow (*s, 48000);
+        std::vector<float> l ((size_t) block), rr ((size_t) block), o; o.reserve (120000);
+        auto go = [&] (int n) { for (int i = 0; i < n; i += block) { p->render (l.data(), rr.data(), block); for (int j = 0; j < block; ++j) { o.push_back (l[(size_t) j]); o.push_back (rr[(size_t) j]); } } };
+        go (2048);
+        if (how == Removed) { md.route[0].amount = 0.0f; go (2048); o.clear(); }
+        else o.clear();
+        // (each run's clock at the same place: a note, held, let go)
+        if (allocs != nullptr) { gTestAllocs = 0; tAllocCount = true; }
+        p->jamNoteOn (44, 0); go (9600); p->jamNoteOff (44); go (6400);
+        if (allocs != nullptr) { tAllocCount = false; *allocs = gTestAllocs; }
+        return o;
+    };
+    auto rms = [] (const std::vector<float>& a, const std::vector<float>* b) { double e = 0; const size_t n = b ? std::min (a.size(), b->size()) : a.size(); for (size_t i = 0; i < n; ++i) { const double d = a[i] - (b ? (*b)[i] : 0.0f); e += d * d; } return std::sqrt (e / (double) std::max<size_t> (1, n)); };
+    for (const bool synth : { false, true })
+    {
+        int right = 0, all = 0;
+        for (const auto& k : knobs)
+        {
+            const auto base = play (k, synth, Base, 256), set = play (k, synth, Set, 256), got = play (k, synth, Routed, 256);
+            const double level = rms (base, nullptr), moved = rms (got, &base), off = rms (got, &set);
+            const bool ok = level > 1e-3 && moved > level * 0.01 && off < moved * 0.02;
+            std::printf ("  %s %-26s moves the sound by %.4f; %.1e from the knob set there%s\n", synth ? "plug-in" : "sample ", k.name, moved, off, ok ? "" : "   <-- WRONG");
+            right += ok; ++all;
+        }
+        CHECK (right == all);
+    }
+    {
+        // let go: the knob's own sound again, to the bit
+        int same = 0, all = 0;
+        for (const bool synth : { false, true }) for (const auto& k : knobs)
+        {
+            auto b = play (k, synth, Base, 256), g = play (k, synth, Removed, 256);
+            const double d = rms (g, &b); same += d < 2e-3 * std::max (1e-3, rms (b, nullptr)); ++all;
+            if (! (d < 2e-3 * std::max (1e-3, rms (b, nullptr)))) std::printf ("  %s %s: %.2e left after its route went\n", synth ? "plug-in" : "sample", k.name, d);
+        }
+        std::printf ("  a route taken off: %d of %d back at the knob's own sound\n", same, all);
+        CHECK (same == all);
+    }
+    {
+        long worst = 0; int smooth = 0, all = 0;
+        for (const bool synth : { false, true }) for (const auto& k : knobs)
+        {
+            long n = 0; auto a = play (k, synth, Lfo, 256, &n), still = play (k, synth, Base, 256); worst = std::max (worst, n);
+            // (no jump a moving knob makes that the still sound hasn't: the biggest step between two samples)
+            auto step = [] (const std::vector<float>& v) { float m = 0; for (size_t i = 2; i < v.size(); ++i) m = std::max (m, std::abs (v[i] - v[i - 2])); return m; };
+            const bool ok = step (a) < std::max (step (still) * 3.0f, 0.25f) && std::all_of (a.begin(), a.end(), [] (float x) { return std::isfinite (x) && std::abs (x) < 4.0f; });
+            if (! ok) std::printf ("  %s %s: a step of %.3f (still %.3f)\n", synth ? "plug-in" : "sample", k.name, step (a), step (still));
+            smooth += ok; ++all;
+        }
+        std::printf ("  an LFO on each: %d of %d without a jump; most allocations while playing %ld\n", smooth, all, worst);
+        CHECK (smooth == all && worst == 0);
+    }
+}
+
 // (PW.6, MOD-01) a hosted effect's parameter when a route is taken off it while the song plays: with another route on it, that one alone moves it;
 // with none, it goes back to the value it swung from - or to automation's - and nothing writes to it again. The pool's routes and a bank's
 static void testPluginRouteRemoval()
@@ -17555,6 +17674,7 @@ static void testGroupStrips()
 
 int main()
 {
+    if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "shapemod") { testShapeModulation(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }   // (PW.6 corrections, R01)
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "timeline") { testSongTimeline(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "activity") { testInstrumentActivity(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
     if (const char* only = std::getenv ("PRV_ONLY"); only && std::string (only) == "transitions") { testRoutingTransitions(); std::printf ("\n%d checks failed\n", failures); return failures == 0 ? 0 : 1; }
@@ -17891,6 +18011,7 @@ int main()
     testModGoldens();                  // (MOD-V4 A: the pool unchanged)
     testUnifiedModulation();           // (PW.6)
     testPluginRouteRemoval();          // (PW.6, MOD-01)
+    testShapeModulation();             // (PW.6 corrections, R01)
     testModBanks();                    // (MOD-V4 A: the banks)
     testModV4Dsp();                    // (MOD-V4 D: the banks measured by the DSP-Lab method)
     testNoteMute();                    // (item 24: muted notes)

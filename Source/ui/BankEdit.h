@@ -33,6 +33,8 @@ void preparedBankSource (Modulator&, int source, int bank);                // ..
 // (PW.6) TRIGGER as it works now: an explicit one, or what an older source's own switches amount to
 ModTrig effectiveTrigger (const Modulator&, int bank);
 juce::String triggerName (ModTrig);
+juce::String instStripParamName (int param);       // (R01) an instrument's own knobs: "VOL", "FILTER CUTOFF", "VOL ENV ATTACK", "WIDTH"
+juce::String whyNotMoved (const Song&, int target, int param);   // (R01) a control that is there but does nothing now, in words ("": it can be mapped)
 juce::String bankName (const Song&, int bank);  // "INSTRUMENT 03 BASS", "TRACK 2 BASS", "GROUP 1", "MASTER"
 int  bankFor (int target);                      // the bank a control belongs to (see above); -1: none moves it (a routing switch, a modulator)
 bool bankTargetOk (int target, int param);      // a control a bank may move (continuous: never a switch, a choice or a modulator's own)
@@ -43,6 +45,7 @@ std::vector<BankRouteRef> allRoutesOn (const Song&, int target, int param);
 // (PW.6) an automation lane (not bypassed) plays this control somewhere in the song - looked up from a list made anew four times a second
 bool automatedNow (const PaulaProcessor&, int target, int param);
 // a knob's ring dressed: its first source's colour, its tag, AUTO. chosen: the source whose depth the ring drags (the dock's), named first
+void ringRoundValue (PaulaProcessor&, PixSlider&, int target, int param);   // (R01) a knob whose modulation is a part of its travel: its reach, live marker and words
 void dressModKnob (PaulaProcessor&, PixSlider&, int target, int param);
 juce::String routeTagText (const Song&, int target, int param);   // (under a control) "LFO 1 +42% · ENV 2 -10%"; empty: none
 // the bank's sources moving this control, in source order

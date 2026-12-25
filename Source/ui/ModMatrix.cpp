@@ -51,8 +51,7 @@ std::vector<ModTargetRef> bankTargets (PaulaProcessor& proc, int bank)
             for (int p = 0; p < (int) ps.size(); ++p) if (ps[(size_t) p].kind != 3) add (kAutoInstrumentBase + bank, p, juce::String (in.pluginName) + ": " + juce::String (ps[(size_t) p].name));
         }
         else if (in.isPlugin()) hosted (kAutoInstrumentBase + bank, in.dials, juce::String (in.pluginName).toUpperCase());
-        static const char* w[] = { "VOL", "OUT", "PAN" };
-        for (int p = 0; p < kModInstStripParams; ++p) add (kModInstStripBase + bank, p, who + ": " + w[p]);
+        for (int p = 0; p < kModInstStripParams; ++p) if (whyNotMoved (s, kModInstStripBase + bank, p).isEmpty()) add (kModInstStripBase + bank, p, who + ": " + instStripParamName (p));
         eqPoints (in.eq, kModEqInstBase + bank, who);
         slots (kInstInserts, [bank] (int k) { return instrumentSlot (bank, k); });
     }

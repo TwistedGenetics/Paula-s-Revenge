@@ -3,6 +3,7 @@
 #include "Mixer.h"
 #include "MixRouting.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace prv
@@ -1094,6 +1095,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             {
                 mods.instMul[i][0] *= bm.instMul[i][0]; mods.instMul[i][1] *= bm.instMul[i][1]; mods.instPan[i] += bm.instPan[i];
                 mods.instModded[i] = mods.instModded[i] || bm.instModded[i];
+                for (uint32_t w = bm.instShapeOn[i]; w != 0; w &= w - 1)   // (PW.6 corrections, R01)
+                {
+                    const int k = std::countr_zero (w);
+                    mods.instShape[i][k] = bm.instShape[i][k] + ((mods.instShapeOn[i] >> k & 1u) != 0 ? mods.instShape[i][k] : 0.0f);
+                }
+                mods.instShapeOn[i] |= bm.instShapeOn[i];
             }
             for (int r = 0; r < kReturns; ++r) { mods.retMul[r] *= bm.retMul[r]; mods.retBal[r] += bm.retBal[r]; }
             mods.masterMul *= bm.masterMul;

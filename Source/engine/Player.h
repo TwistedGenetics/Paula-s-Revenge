@@ -629,6 +629,22 @@ private:
     float outSoloAt (int ins, int i) const { const float w = outSoloWas[ins], n = outSoloNow[ins]; return outGl[ins].at (i) * (w == n ? n : w + (n - w) * (float) (i + 1) * outRampInv); }
     bool  outSoloMoves (int ins) const { return outGl[ins].moving() || outSoloWas[ins] != outSoloNow[ins]; }
     // (Modulation V4, M-11) an instrument's VOL / OUT / PAN as modulation moves them (the last block's values, ramped across this one)
+    // (PW.6 corrections, R01) an instrument's PARAMS knobs moved by modulation: last block's offsets and this one's, and the settings at the
+    // 16-sample step being played (worked out only for an instrument something moves; every other one reads its own settings, as before)
+    struct ShapeMod
+    {
+        uint32_t on = 0;                                     // the knobs moved now, or coming back this block
+        float was[kModInstShapes] {}, now[kModInstShapes] {};
+        int step = -1;                                       // the step the settings below are for
+        Envelope vol, flt;
+        float cutMul = 1.0f, res = 0.0f, amt = 0.0f, key = 0.0f, drive = 0.0f, mix = 1.0f, chr = 0.5f;
+        float at (int param, float frac) const { const int k = param - kModInstStripGains; return was[k] + (now[k] - was[k]) * frac; }
+        bool moves (int param) const { return (on >> (param - kModInstStripGains) & 1u) != 0; }
+    };
+    ShapeMod shapeMod[kMaxInstruments];
+    int shapeLen = 1;                                        // (the block being played: the ramps' length)
+    void beginShapeMod (int ins, bool live, int n);          // a block starts
+    const ShapeMod* shapeNow (int ins, int i);               // its settings at sample i of the block; null: nothing moves it
     float modVolNow[kMaxInstruments], modVolWas[kMaxInstruments], modOutNow[kMaxInstruments], modOutWas[kMaxInstruments];
     float modPanNow[kMaxInstruments] {}, modPanWas[kMaxInstruments] {};
     bool  modStrip[kMaxInstruments] {};
