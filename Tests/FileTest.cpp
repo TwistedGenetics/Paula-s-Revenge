@@ -3719,6 +3719,29 @@ static int fileTests()
         std::printf ("  PW.5's file: read %s, each source in its place %s, written again %s; new sources and channel banks read back %s\n",
                      read ? "yes" : ("NO " + err).toRawUTF8(), placed ? "yes" : "NO", sameBytes ? "the same bytes" : "CHANGED", back ? "yes" : ("NO " + err2).toRawUTF8());
         CHECK (read && placed && sameBytes && back);
+        // (PW.6 corrections, R01) a route on a knob PW.5 couldn't move - CUTOFF .. WIDTH - from a source it had: layout 3, which PW.5 refuses (it would
+        // play the filter still); on VOL / OUT / PAN: layout 2, as PW.5 wrote it. Read back exactly
+        int three = 0, kept = 0;
+        auto packed = [&] (int param)
+        {
+            auto one = std::make_unique<Song>(); one->instruments[0].bank.p = std::make_unique<ModBank> (makeModBank());
+            to (one->instruments[0].bank.get()->src[0], 0, kModInstStripBase, param, 0.3f);
+            const auto f = writeSong (*one);
+            auto r = std::make_unique<Song>(); juce::String e; if (readSong (f.getData(), f.getSize(), *r, e) && r->instruments[0].bank == one->instruments[0].bank) ++kept;
+            return unpack (f);
+        };
+        const auto vol = packed (0); int first = -1;
+        for (int p = 1; p < kModInstStripParams; ++p)
+        {
+            const auto x = packed (p); size_t at = 0;
+            while (at < std::min (vol.getSize(), x.getSize()) && static_cast<const uint8_t*> (vol.getData())[at] == static_cast<const uint8_t*> (x.getData())[at]) ++at;
+            // (the chunk's length differs too, before the layout: so the layout byte is looked for by its place after the tag)
+            auto layoutOf = [] (const juce::MemoryBlock& m) { const auto* d = static_cast<const uint8_t*> (m.getData()); for (size_t i = 0; i + 16 < m.getSize(); ++i) if (std::memcmp (d + i, "IBNK", 4) == 0) for (size_t k = i + 4; k < i + 16; ++k) if ((d[k] == 2 || d[k] == 3) && d[k + 1] == 1 && d[k + 2] == 0) return (int) d[k]; return -1; };
+            if (first < 0) first = layoutOf (vol);
+            if (layoutOf (x) == (p < kModInstStripGains ? 2 : 3)) ++three;
+        }
+        std::printf ("  its filter, envelopes and WIDTH: written at the layout PW.5 refuses, VOL / OUT / PAN at PW.5's: %d of %d; read back exactly %d of %d\n", three, kModInstStripParams - 1, kept, (int) kModInstStripParams);
+        CHECK (first == 2 && three == kModInstStripParams - 1 && kept == kModInstStripParams);
     }
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\n%d FAILED\n", failures);

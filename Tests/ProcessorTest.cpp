@@ -122,11 +122,16 @@ extern "C" void  __libc_free (void*);
 static std::atomic<bool> heapWindow { false };
 struct WindowAlloc { size_t size; bool audited; int depth; void* frames[14]; };
 static WindowAlloc windowAllocs[24]; static std::atomic<int> windowAllocCount { 0 }, windowFreesElsewhere { 0 };
+// (PW.6 corrections, R04) what the other threads asked for while the window was open: the most the heap can have grown by because of them
+static std::atomic<long> windowElsewhere { 0 }, windowElsewhereBytes { 0 };
 static thread_local bool noting = false;
 [[maybe_unused]] static void noteWindowAlloc (size_t n)
 {
+    static thread_local bool met = false;   // (a thread's first call also makes glibc's cache for it: 640 bytes and a header)
+    const bool first = ! met; met = true;
     if (! heapWindow.load (std::memory_order_relaxed) || noting) return;
     noting = true;
+    if (! tracking) { windowElsewhere.fetch_add (1); windowElsewhereBytes.fetch_add ((long) ((n + 8 + 15) / 16 * 16 + 32) + (first ? 656 : 0)); }   // (glibc's own rounding, and a chunk's remainder)
     if (const int k = windowAllocCount.fetch_add (1); k < 24)
     {
         windowAllocs[k].size = n; windowAllocs[k].audited = tracking;
@@ -140,6 +145,10 @@ static thread_local bool noting = false;
 extern "C" void* malloc (size_t n)            { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_malloc (n); }
 extern "C" void* calloc (size_t n, size_t m)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n * m); return __libc_calloc (n, m); }
 extern "C" void* realloc (void* p, size_t n)  { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n); return __libc_realloc (p, n); }
+extern "C" void* __libc_memalign (size_t, size_t);
+extern "C" void* memalign (size_t a, size_t n)      { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n + a); return __libc_memalign (a, n); }
+extern "C" void* aligned_alloc (size_t a, size_t n) { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n + a); return __libc_memalign (a, n); }
+extern "C" int   posix_memalign (void** out, size_t a, size_t n) { if (tracking) cAllocs.fetch_add (1); noteWindowAlloc (n + a); *out = __libc_memalign (a, n); return *out != nullptr ? 0 : 12; }
 extern "C" void  free (void* p)               { if (tracking && p != nullptr) cFrees.fetch_add (1); if (p != nullptr && ! tracking && heapWindow.load (std::memory_order_relaxed)) windowFreesElsewhere.fetch_add (1); __libc_free (p); }
  #define PRV_COUNT_LOCKS 1
 #endif
@@ -2276,40 +2285,79 @@ int main (int argc, char** argv)
         std::vector<float> L (512), R (512);
         syn.render (L.data(), R.data(), 512);   // (warm)
         // 1500 note-ons and their note-offs in one block: more than the queue holds
-#if defined(__GLIBC__)
-        windowAllocCount = 0; windowFreesElsewhere = 0;
-        const long cBefore = cAllocs.load();
-        const auto heapBefore = mallinfo2().uordblks;
-        heapWindow = true;
-#endif
-        tracking = true; const long before = allocations.load();
-        for (int i = 0; i < 1500; ++i) syn.noteOn (24 + i % 72, 100, 10);
-        for (int i = 0; i < 1500; ++i) syn.noteOff (24 + i % 72, 20);
-        syn.render (L.data(), R.data(), 512);
-        const long made = allocations.load() - before; tracking = false;
-#if defined(__GLIBC__)
-        const long grew = (long) mallinfo2().uordblks - (long) heapBefore;
-        heapWindow = false;
-        std::printf ("     heap grew %ld bytes\n", grew);
+        // (PW.6 corrections, R04) the audio path's own thread: not one call to the allocator, balanced or not. The whole process's heap is still
+        // watched: it may only have grown by what other threads are seen asking for (JUCE's timer thread, now and then) - anything else fails
+        struct Seen { long made = 0, calls = 0, frees = 0, grew = 0, elsewhere = 0, elsewhereBytes = 0; bool audioClean() const { return made == 0 && calls == 0 && frees == 0; }
+                      bool heapExplained() const { return grew <= elsewhereBytes; } };
+        auto watch = [] (const std::function<void()>& audioPath, const std::function<void()>& meanwhile = {})
         {
-            // who allocated while the window was open (the check itself is as it was)
-            const int n = std::min (24, windowAllocCount.load());
-            int onAudited = 0; for (int k = 0; k < n; ++k) onAudited += windowAllocs[k].audited ? 1 : 0;
-            std::printf ("     in the window: %d malloc-family calls in the whole process - %d on the audited (audio-path) thread, %d on other threads; %d frees on other threads; malloc calls counted on the audited thread: %ld\n",
-                         windowAllocCount.load(), onAudited, n - onAudited, windowFreesElsewhere.load(), cAllocs.load() - cBefore);
-            if (grew > 0 || n > 0)
-                for (int k = 0; k < n; ++k)
+            Seen r;
+#if defined(__GLIBC__)
+            windowAllocCount = 0; windowFreesElsewhere = 0; windowElsewhere = 0; windowElsewhereBytes = 0;
+            const long c0 = cAllocs.load(), f0 = cFrees.load();
+            const auto heapBefore = mallinfo2().uordblks;
+            heapWindow = true;
+#endif
+            const long n0 = allocations.load();
+            tracking = true; audioPath(); tracking = false;
+            r.made = allocations.load() - n0;
+            if (meanwhile) meanwhile();
+#if defined(__GLIBC__)
+            heapWindow = false;
+            r.grew = (long) mallinfo2().uordblks - (long) heapBefore;
+            r.calls = cAllocs.load() - c0; r.frees = cFrees.load() - f0;
+            r.elsewhere = windowElsewhere.load(); r.elsewhereBytes = windowElsewhereBytes.load();
+#endif
+            return r;
+        };
+        auto say = [] (const char* what, const Seen& r)
+        {
+            std::printf ("     %s: the audio path made %ld allocations (operator new %ld, malloc family %ld) and %ld frees; the process's heap grew %ld bytes, other threads asked for at most %ld in %ld calls\n",
+                         what, r.made + r.calls, r.made, r.calls, r.frees, r.grew, r.elsewhereBytes, r.elsewhere);
+#if defined(__GLIBC__)
+            if (! r.audioClean() || ! r.heapExplained() || r.elsewhere > 0)
+                for (int k = 0; k < std::min (24, windowAllocCount.load()); ++k)
                 {
                     std::printf ("       #%d  %zu bytes  %s\n", k, windowAllocs[k].size, windowAllocs[k].audited ? "AUDITED THREAD" : "another thread");
                     std::fflush (stdout);
                     backtrace_symbols_fd (windowAllocs[k].frames, windowAllocs[k].depth, 1);
                 }
-        }
-        CHECK (grew <= 0);
 #endif
-        CHECK (made == 0);
+        };
+        const auto seen = watch ([&]
+        {
+            for (int i = 0; i < 1500; ++i) syn.noteOn (24 + i % 72, 100, 10);
+            for (int i = 0; i < 1500; ++i) syn.noteOff (24 + i % 72, 20);
+            syn.render (L.data(), R.data(), 512);
+        });
+        say ("1500 notes on and off", seen);
+        CHECK (seen.audioClean());
+        CHECK (seen.heapExplained());
+        const int delivered = mock->lastBlockEvents;
+#if defined(PRV_COUNT_LOCKS)
+        {
+            // planted: one kept on the audio path; one made and given back there (the heap can look the same after, so the heap alone would miss it);
+            // one kept by another thread meanwhile (the false failure); and growth nobody is seen asking for
+            static void* volatile kept = nullptr; static void* volatile other = nullptr;
+            std::atomic<int> go { 0 };
+            std::thread t ([&] { while (go.load() == 0) std::this_thread::yield(); other = std::malloc (4096); go = 2; while (go.load() != 3) std::this_thread::yield(); });
+            const auto leak = watch ([&] { kept = std::malloc (128); });
+            const auto balanced = watch ([&] { void* volatile p = std::malloc (128); std::free (p); });
+            const auto timer = watch ([&] { syn.render (L.data(), R.data(), 512); }, [&] { go = 1; while (go.load() != 2) std::this_thread::yield(); });
+            void* volatile hidden = nullptr;
+            const auto unseen = watch ([] {}, [&] { hidden = __libc_malloc (8192); });
+            go = 3; t.join();
+            std::printf ("     planted: kept on the audio path %s; made and given back there %s; another thread's %ld bytes not blamed on it %s; growth nobody asked for %s\n",
+                         leak.audioClean() ? "MISSED" : "caught", balanced.audioClean() ? "MISSED" : "caught", timer.grew, timer.audioClean() && timer.heapExplained() && timer.grew >= 4096 ? "right" : "WRONG",
+                         unseen.heapExplained() ? "MISSED" : "caught");
+            CHECK (! leak.audioClean() && ! balanced.audioClean());
+            CHECK (timer.audioClean() && timer.heapExplained() && timer.grew >= 4096);
+            CHECK (! unseen.heapExplained());
+            std::free (kept); std::free (other); __libc_free (hidden);
+        }
+#endif
         int stuck = 0; for (int k = 0; k < 128; ++k) if (mock->on[k] > mock->off[k]) ++stuck;
-        std::printf ("     %d events delivered, %u dropped, %d notes left on\n", mock->lastBlockEvents, syn.droppedMidi(), stuck);
+        std::printf ("     %d events delivered, %u dropped, %d notes left on\n", delivered, syn.droppedMidi(), stuck);
         CHECK (stuck == 0);
         CHECK (syn.droppedMidi() > 0);
         // an event past this block arrives in the next one, at the right place (PR-AUD-014's contract)
