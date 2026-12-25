@@ -21,6 +21,25 @@
 
 namespace prv
 {
+// ---- (PW-WP3, R02) a project's own copies of a song's wavetables
+static std::atomic<uint32_t>& tableMapSerial() { static std::atomic<uint32_t> n { 0 }; return n; }
+struct TableMap { std::mutex m; std::map<std::string, std::string> to; };
+static TableMap& tableMap() { static TableMap* t = new TableMap(); return *t; }   // (HELIX's own thread outlives static destruction)
+void setHelixTableMap (std::map<std::string, std::string> to)
+{
+    auto& t = tableMap();
+    { std::lock_guard<std::mutex> l (t.m); if (t.to == to) return; t.to.swap (to); }
+    tableMapSerial().fetch_add (1, std::memory_order_release);
+}
+std::string helixTableFor (const std::string& id)
+{
+    if (id.empty()) return id;
+    auto& t = tableMap();
+    std::lock_guard<std::mutex> l (t.m);
+    const auto it = t.to.find (id);
+    return it != t.to.end() ? it->second : id;
+}
+
 namespace
 {
     // the page: HELIX's own parameters (by id), in boxes on tabs, with the names they have here
@@ -236,7 +255,7 @@ struct HelixSynth::Impl
     std::atomic<uint32_t> boxSerial { 0 };
     bool boxPending = false;                      // (audio thread: the settings couldn't be posted yet)
     // ---- the dispatcher's own
-    uint32_t boxSeen = 0;
+    uint32_t boxSeen = 0, mapSeen = 0;
     std::vector<uint8_t> boxCopy;
     std::string userWant[2], userAsked[2];
     int indexAsked[2] { std::numeric_limits<int>::min(), std::numeric_limits<int>::min() };
@@ -259,12 +278,13 @@ struct HelixSynth::Impl
     // (dispatcher thread) pass on what the audio thread asked for
     void service()
     {
-        const uint32_t serial = boxSerial.load (std::memory_order_acquire);
-        if (serial != boxSeen)
+        const uint32_t serial = boxSerial.load (std::memory_order_acquire), maps = tableMapSerial().load (std::memory_order_acquire);
+        if (serial != boxSeen || maps != mapSeen)
         {
+            mapSeen = maps;   // (PW-WP3: a project's own copies - what each oscillator asks for is worked out again below)
             { std::lock_guard<std::mutex> l (boxLock); boxCopy = box; }
             boxSeen = serial;
-            for (int s = 0; s < 2; ++s) userWant[s] = builtinTextFrom (boxCopy, s == 0 ? kHelixTableA : kHelixTableB);
+            for (int s = 0; s < 2; ++s) userWant[s] = helixTableFor (builtinTextFrom (boxCopy, s == 0 ? kHelixTableA : kHelixTableB));
         }
         for (int s = 0; s < 2; ++s)
         {
@@ -441,8 +461,9 @@ void HelixSynth::waitTables()
 
 namespace prv
 {
-HelixTablePreview helixTablePreview (const std::string& id, int maxFrames, int points)
+HelixTablePreview helixTablePreview (const std::string& idInSong, int maxFrames, int points)
 {
+    const auto id = helixTableFor (idInSong);   // (PW-WP3: a project's own copy)
     HelixTablePreview out;
     helix::WavetablePtr t;
     try

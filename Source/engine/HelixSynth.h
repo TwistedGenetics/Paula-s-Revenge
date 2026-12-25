@@ -5,6 +5,7 @@
 #pragma once
 
 #include "PluginSynth.h"
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -27,6 +28,10 @@ std::vector<float> helixPreset (int i);              // that factory preset, as 
 // across it, each points samples long. Empty when it can't be read. Slow (it builds the table): not on the audio thread.
 struct HelixTablePreview { int totalFrames = 0; std::vector<std::vector<float>> frames; };
 HelixTablePreview helixTablePreview (const std::string& id, int maxFrames, int points);
+// (PW-WP3, R02) a project's own copies of a song's wavetables: id -> the id to load instead. Every HELIX looks its tables up again when
+// the map changes. Not on the audio thread (the tables are loaded by HELIX's own thread, as before)
+void setHelixTableMap (std::map<std::string, std::string>);
+std::string helixTableFor (const std::string& id);
 const std::vector<std::string>& helixBuiltinTables();   // the built-in tables' names, as TABLE lists them
 
 class HelixSynth : public PluginSynth

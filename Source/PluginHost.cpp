@@ -1,5 +1,6 @@
 // Paula's Revenge - hosting VST3 / AU effects in the mixer's insert slots
 #include "PluginHost.h"
+#include "project/ProjectAssets.h"
 #include "Diagnostics.h"
 #include "Prefs.h"
 #include "engine/Numeric.h"
@@ -171,7 +172,8 @@ std::vector<uint8_t> PluginSynthImpl::state()
     juce::MemoryBlock mb;
     plugin->getStateInformation (mb);
     const auto* p = static_cast<const uint8_t*> (mb.getData());
-    return std::vector<uint8_t> (p, p + mb.getSize());
+    std::vector<uint8_t> st (p, p + mb.getSize());
+    return dynamic_cast<ChoppageProcessor*> (plugin.get()) != nullptr ? choppagePaths (st, false) : st;
 }
 
 std::vector<uint8_t> PluginEffect::state()
@@ -388,7 +390,11 @@ std::unique_ptr<PluginSynth> PluginHost::createSynth (int instrument, const Inst
     // (another format of it - an AU's settings don't fit a VST3: it starts from its own)
     if (! same) Diagnostics::get().log ("PLUG-IN " + desc.name + ": USING THE " + desc.pluginFormatName + " - THE SONG'S SETTINGS FOR IT ARE FOR ANOTHER FORMAT");
     if (same && ! in.pluginState.empty())
-        synth->instance().setStateInformation (in.pluginState.data(), (int) in.pluginState.size());
+    {
+        // (PW-WP3, R02) CHOPPAGE's breaks are files: a project's own copies are looked up here (and put back as the song names them in state())
+        const auto st = key == kChoppageKey ? choppagePaths (in.pluginState, true) : in.pluginState;
+        synth->instance().setStateInformation (st.data(), (int) st.size());
+    }
     return synth;
 }
 

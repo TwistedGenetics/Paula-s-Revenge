@@ -344,6 +344,13 @@ target_sources(PaulasRevenge PRIVATE
     third_party/choppage/desktop/ChoppageEditor.cpp
     third_party/choppage/desktop/ChopUI/Widgets.cpp
     third_party/choppage/desktop/ChopUI/Tabs.cpp)
+# (PW-WP3) projects, archives, notes files, storage: plain files and JUCE, used by the app and tested by prv_project_test
+set(PRV_PROJECT_SOURCES Source/project/FileSafe.cpp Source/project/ZipStream.cpp Source/project/NotesSync.cpp Source/project/ProjectAssets.cpp
+    Source/project/ProjectFolder.cpp Source/project/ProjectArchive.cpp Source/project/Installer.cpp Source/project/StorageLocations.cpp)
+add_library(prv_miniz STATIC third_party/miniz/miniz.c)
+target_include_directories(prv_miniz PUBLIC third_party/miniz)
+target_compile_definitions(prv_miniz PUBLIC MINIZ_NO_ZLIB_COMPATIBLE_NAMES MINIZ_NO_STDIO)
+target_sources(PaulasRevenge PRIVATE ${PRV_PROJECT_SOURCES})
 target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
@@ -458,6 +465,7 @@ juce_add_binary_data(PaulasRevengeFonts
 target_link_libraries(PaulasRevenge
     PRIVATE
         prv_engine
+        prv_miniz
         choppage_core
         PaulasRevengeDocs
         PaulasRevengeFonts
@@ -514,6 +522,17 @@ if(PRV_BUILD_TESTS)
         target_link_options(prv_file_test PRIVATE /STACK:8388608)
     endif()
     add_test(NAME files.robustness COMMAND prv_file_test)
+    # (PW-WP3) projects, Song Notes.md, assets, archives, installers, storage places: made, moved, damaged and interrupted on purpose
+    juce_add_console_app(prv_project_test PRODUCT_NAME "prv_project_test")
+    juce_generate_juce_header(prv_project_test)
+    target_sources(prv_project_test PRIVATE Tests/ProjectTest.cpp Source/SongFile.cpp ${PRV_PROJECT_SOURCES})
+    target_compile_definitions(prv_project_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 PRV_PROJECT_TEST=1)
+    target_link_libraries(prv_project_test PRIVATE prv_engine prv_miniz juce::juce_core juce::juce_data_structures juce::juce_cryptography juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+    if(MSVC)
+        target_link_options(prv_project_test PRIVATE /STACK:8388608)
+    endif()
+    add_test(NAME files.project COMMAND prv_project_test)
+    set_tests_properties(files.project PROPERTIES LABELS "quick;engine" TIMEOUT 600)
     set_tests_properties(files.robustness PROPERTIES LABELS "quick;engine" TIMEOUT 300)
 
     # (PR-AUD-002 / -016) the audio processor itself, headless: oversized blocks, saving without the audio lock
@@ -678,7 +697,7 @@ if(PRV_BUILD_TESTS)
 
     if (MSVC)
         # (as prv_engine_test: Songs and Players on the stack; Windows gives 1 MB by default - the file test crashed there)
-        foreach(t prv_file_test prv_processor_test prv_dsp_lab prv_instrument_test prv_journey_test prv_heritage_test prv_drum_click_test
+        foreach(t prv_file_test prv_project_test prv_processor_test prv_dsp_lab prv_instrument_test prv_journey_test prv_heritage_test prv_drum_click_test
                   prv_active_tail_study prv_end_guard_study prv_audition_study)
             target_link_options(${t} PRIVATE /STACK:16777216)
         endforeach()
