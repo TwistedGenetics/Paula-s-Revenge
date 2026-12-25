@@ -7426,6 +7426,22 @@ struct Ui2Test
                 // two at once, no telling which: neither, and it says so; still listening
                 fresh(); pl.learnDial (3); look (14); ps[0]->setValueNotifyingHost (0.5f); ps[1]->setValueNotifyingHost (0.2f); look (10);
                 if (! (pl.learningDial() == 3 && ed.statusText.contains ("SEVERAL"))) bad.add ("two at once" + w);
+                // ... however different how far they went, whichever way round, with gestures or without; then one alone is taken, LEARN never left
+                for (const bool gestures : { false, true })
+                    for (const int far : { 0, 1 })
+                    {
+                        ps[0]->setValueNotifyingHost (0.1f); ps[1]->setValueNotifyingHost (0.1f);
+                        fresh(); pl.learnDial (0); look (14); ed.statusText.clear();
+                        const float v0 = far == 0 ? 0.95f : 0.11f, v1 = far == 1 ? 0.95f : 0.11f;   // (85 times as far)
+                        if (gestures) { ps[0]->beginChangeGesture(); ps[1]->beginChangeGesture(); }
+                        ps[0]->setValueNotifyingHost (v0); ps[1]->setValueNotifyingHost (v1);
+                        if (gestures) { ps[0]->endChangeGesture(); ps[1]->endChangeGesture(); }
+                        look (10);
+                        const bool neither = pl.dialParameter (0) == -1 && pl.learning() && pl.learningDial() == 0 && ed.statusText.contains ("SEVERAL");
+                        look (60); if (gestures) grab (far, 0.4f); else ps[far]->setValueNotifyingHost (0.4f);
+                        look (10);
+                        if (! (neither && pl.dialParameter (0) == far && ! pl.learning())) bad.add ("two at once, one 85 times as far" + juce::String (gestures ? ", gestures" : "") + w + " (neither " + juce::String ((int) neither) + ", then dial " + juce::String (pl.dialParameter (0)) + " of " + juce::String (far) + ")");
+                    }
                 // picked from the list by hand
                 pl.pickForDial (3); const bool list = pl.listShown() && pl.learningDial() == 3;
                 bool put = false; for (auto& it : pl.listMenuItems (0)) if (it.name == "PUT IT ON DIAL 5") { it.action(); put = true; }
@@ -7438,7 +7454,7 @@ struct Ui2Test
             ed.setView (V::Pattern); pump (4); look (1); if (pl.learning()) bad.add ("left armed on another page");
             ed.setView (V::Synth); pump (4); pl.assignDial (0, 1);
             const auto& d = song.instruments[2].dials; if (d.empty() || d[0].id != prv::PluginHost::parameterId (*syn, 1).toStdString()) bad.add ("its ID");
-            check (bad.isEmpty(), "R03: LEARN, stopped and playing - the control grabbed is taken though another moves further; without gestures the one that moved, never a modulated or automated one; two at once: neither, and it says so; cancelled, left, picked by hand; by ID: "
+            check (bad.isEmpty(), "R03: LEARN, stopped and playing - the control grabbed is taken though another moves further; without gestures the one that moved, never a modulated or automated one; two at once, even one 85 times as far: neither, it says so and goes on listening; cancelled, left, picked by hand; by ID: "
                    + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; ")));
         }
     }

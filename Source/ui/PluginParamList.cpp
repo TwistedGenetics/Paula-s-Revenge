@@ -273,13 +273,13 @@ int PluginParamList::handMoved (juce::AudioPluginInstance& inst)
             if (d > 0.0005f) ++moved;
             if (d > most) { most = d; best = i; }
         }
-        return moved > 3 ? -2 : best;   // (one control can move a pair - an X / Y pad: the one that went further; a preset moves them all)
+        return moved > 1 ? -2 : best;   // (an X / Y pad moves a pair, a preset many: never a guess which was meant)
     }
 
     // 2. a plug-in that never says: the one that moved, of those nothing else moves
     constexpr int kSettle = 10, kStill = 45, kGrace = 6;   // (a third of a second; a second and a half; a fifth)
     if (settle < kSettle) ++settle;
-    int best = -1, moved = 0; float most = 0.0f, second = 0.0f;
+    int best = -1, moved = 0;
     for (int i = 0; i < n; ++i)
     {
         const auto k = (size_t) i;
@@ -291,12 +291,11 @@ int PluginParamList::handMoved (juce::AudioPluginInstance& inst)
         if (d <= 0.002f) continue;
         const bool meter = ((int) ps[i]->getCategory() >> 16) == 2;
         if (meter || ! ps[i]->isAutomatable() || movedBySong (proc, tgt, i)) { heldFrom[k] = lastValues[k]; continue; }
-        ++moved;
-        if (d > most) { second = most; most = d; best = i; } else second = std::max (second, d);
+        ++moved; best = i;
     }
     if (moved == 0) { grace = 0; return -1; }
     if (++grace < kGrace) return -1;   // (its gesture may still be on its way)
-    return moved == 1 || most > second * 4.0f ? best : -2;
+    return moved == 1 ? best : -2;   // (several, however far each went: never a guess)
 }
 
 void PluginParamList::learned (int p)
