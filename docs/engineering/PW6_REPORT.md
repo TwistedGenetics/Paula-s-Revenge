@@ -216,6 +216,7 @@ The runner's display is 1024 x 681 usable. The new PW.6 checks click through rea
 **These checks are therefore not validated on the Mac:** at one size or more, the navigation bar's far keys, drag and drop, the matrix, CLOSE in the mixer's dock, and inserts on SEND A and the master.
 
 ### What the Mac did confirm (diagnostic only, because an earlier gate failed)
+Read from the log, which prints only failures and the total (2138: 19 more than Linux, the Mac's own checks). A check that said NOT RUN would show only in `ui2_test.txt`, inside the native-gui-macos artifact, which can't be downloaded here.
 - BLOCK navigation and Cmd+I by real keys (C01 / C02); LEARN and every R01-R03 check; the plug-in window checks with the VST3 test plug-ins and Apple's AUs, NEW-070 apart; the master meters' agreement.
 - Putting a plug-in window away and bringing it back in place, on tracks, groups and SEND A (at 1280 x 800). This was done by the test's call: **the yellow button itself was not pressed.**
 - The studio song at 48 kHz / 256 on the runner: 0.85 ms a block without modulation, 1.00 ms with it (18.8 % of a core), no late block, no allocation. At 96 kHz / 256: 35.5 %, 3 late blocks. The M2 Max itself is not measured.
