@@ -1,0 +1,4 @@
+PW.6, Linux, clang 18. Taken BEFORE the last layout-only GUI corrections (MixerPage / ParamsPage / BankDock / ModMatrix key sizes and rows, a PAN name); not repeated after them.
+ASan + UBSan, no findings: GUI pw6Interface 30/30, modv4Map 11/11, modv4D 2/2, modv4Floating 6/6, deviceMods 68/68, focusSweep 19/19, pw6Keys 2/2, pw6Shots; engine unimod, modbank, modlinks, modv4dsp, modgolden 0 failed; file tests all passed.
+TSan, 0 warnings: pw6Threads (120 rounds of edits against a playing audio thread, 59,818 blocks).
+NOT RUN under sanitizers: the full GUI suite; the real VST3 test plug-ins (they can't be linked with the sanitizers here).

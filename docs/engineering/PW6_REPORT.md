@@ -55,7 +55,28 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md. Package A (the engine) 
   is listed in the matrix as MIXER (PW.5); nothing new is mapped into it.
 - Shift-click on an insert no longer bypasses. BYPASS is on the right-click and on the effect's page.
 
-@@RESULTS@@
+## 4. Results (Linux)
+
+| Check | Result |
+|---|---|
+| Full GUI suite (`ui2_test`), final code | **2109 / 2109** |
+| `ctest -L engine`, GCC (heritage renders, robustness, processor included) | **20 / 20** |
+| The other ctest entries (lab, profile, engine.*) | **23 / 23** |
+| Clang / FMA preflight (`-mfma -ffp-contract=on`) | **20 / 20** |
+| ASan + UBSan: the PW.6 GUI sections, the modulation engine, the file tests | no findings |
+| TSan: 120 rounds of edits against a playing audio thread (59,818 blocks) | 0 warnings |
+| macOS and Windows | **NOT RUN** |
+
+- `ctest -L engine`, the Clang preflight and the sanitizers ran before the last GUI layout corrections; the engine code has not changed since. The full GUI suite was not
+  run under the sanitizers, and the real VST3 test plug-ins can't be.
+- The last look at the screenshots found four layout faults the suite does not check, all corrected: tiny knobs on an instrument's FX page, OPEN / REMOVE cut off at
+  1024, a note over PITCH on PARAMS, and MODULATION not turning into CLOSE MODULATION.
+- During the work 29 checks failed. Some were layout faults, corrected; the others expected the earlier layout and were changed to the approved one. Those changed
+  expectations are worth a reviewer's look: `git diff 9bcd625 -- tools/gui_audit/ui2_test.cpp`.
+- **Screenshots of the app:** evidence/pw6_2026-12-24/shots. The approved page at the same sizes: docs/design/unified-modulation-pw6/reference. Before:
+  evidence/pw5_build_2026-12-24/shots.
+- **Files changed:** `Source/ui` (dock, matrix, navigation, parameter list, pages), `Source/engine` (Modulation, ModTypes, MixerTypes, Song), `Source/SongFile.cpp`,
+  `Source/PluginHost.*`, `Source/PluginWindowFront.*`, `Source/mac/PluginWindowFront.mm`, tests, README.md.
 
 ## 5. Remaining limitations
 - **Native NOT RUN.** To check on the Mac: UI-01 (`Source/mac/PluginWindowFront.mm` changed and has not been compiled), real plug-ins' LEARN, C01 / C02 with a Mac
