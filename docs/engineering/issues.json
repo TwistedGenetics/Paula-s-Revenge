@@ -2561,7 +2561,7 @@
    "status": "CORRECTED",
    "fix": "pw/mod-v4 after 4d69fcb",
    "class": "CORRECTED",
-   "class_note": "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test, native NOT RUN since."
+   "class_note": "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test. Diagnosis and correction accepted by the independent review (25 Dec 2026, 16:45); native confirmation OUTSTANDING until the next authorised Mac build; run 51800112596 stays FAILED 2137 / 2138."
   },
   {
    "id": "NEW-073",

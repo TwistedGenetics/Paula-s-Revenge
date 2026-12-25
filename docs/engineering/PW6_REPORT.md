@@ -91,6 +91,8 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md; the final corrections (
 - Everything open in PW5_MODV4_BUILD_REPORT.md s10 carries over.
 
 ## 6. Owner acceptance checklist (for the build, once authorised)
+**For studio testing use the walkthrough in section 10**: it covers these 28 steps and the review's additions, and it is where results are recorded. This table is kept as the engineering reference.
+
 **What's new:** one modulation dock everywhere, a bank for every mixer channel, the matrix, the navigation bar, five dials for each plug-in, and corrections to tests 20, 23, 28, 42 and 44.
 
 | # | Do this | Expected |
@@ -260,3 +262,22 @@ Corrected after the build: the sweep stops the block it launched before pressing
 **The studio song, on the runner:** 48 kHz / 256: 0.69 ms a block without modulation, 0.79 ms with it (**14.8 % of a core**); 48 kHz / 128: 15.4 %; 96 kHz / 256: 28.8 %. No late block, no allocation. The M2 Max is still to be measured by ear and by the CPU figure (checklist 28).
 
 **Still only the owner can check:** the yellow button itself, LEARN with real plug-ins, and everything in section 6.
+
+## 10. Independent review: accepted for owner studio testing (25 Dec 2026, 16:45)
+docs/tasks/PW6_INDEPENDENT_REVIEW_2026-12-25.md. Run 51800112596's DMG (`a1446fc`) is accepted as **an owner-testing candidate, not a fully validated production release**.
+
+- **The run's result does not change:** native GUI FAILED, 2137 / 2138. NEW-075's diagnosis and test-only correction are accepted; its **native confirmation is outstanding** until the next authorised Mac build, which must include the test.
+- **No further paid build, merge, release or redesign is authorised.** A later build consolidates corrections from owner testing. The PW.5 DMG stays the fallback.
+- **Walkthrough:** [PW.6 studio walkthrough and acceptance checklist](https://claude.ai/artifact/FdQucLP9MVcPTxDTbfTKb4) (the owner's private document; 40 tests, every result NOT TESTED at issue).
+
+| Group | Section 6 steps | Added by the review's list |
+|---|---|---|
+| A1-A10 What the owner reported in PW.5 | 1-8, 20 | BLOCK arrows stopped; groups, sends and master inserts |
+| B1-B9 Instrument modulation | 9-14 | Right-click MAP / INVERT / REMOVE; SONG and MANUAL triggers; two instruments' banks |
+| C1-C4 Filter and envelopes | 22-24 | |
+| D1-D5 LEARN and automation | 16, 17, 25, 26 | |
+| E1-E4 Mixer banks and navigation | 15 | Group, send and master banks; the navigation bar |
+| F1-F3 Modulation list | 18 | Search; + ADD ROUTE |
+| G1-G5 Older songs, saving, stability | 19, 21, 27, 28 | 10 minutes' playback on the M2 Max |
+
+PW.5's owner passes (15, 19-23, 27-41, 43, 45-52) carry forward. **Every owner-reported item stays open until the owner's results are in.**
