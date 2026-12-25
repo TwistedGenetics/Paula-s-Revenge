@@ -198,7 +198,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
         for (auto& p : files)
         {
             const juce::File f (p);
-            item (recent, f.getFileName() + "   -   " + f.getParentDirectory().getFullPathName(), [safe, f] { if (safe) safe->loadSongFrom (f); });
+            item (recent, f.getFileName() + "   -   " + f.getParentDirectory().getFullPathName(), [safe, f] { if (safe) safe->openSong (f); });
         }
         if (files.isEmpty()) item (recent, "(no songs opened or saved yet)", nullptr, false, false);
         m.addSubMenu ("Recent Projects", recent);
@@ -206,6 +206,10 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "Save", [safe] { if (safe) safe->saveSong(); }, false, true, cmd + "S");
     item (m, "Save As...", [safe] { if (safe) safe->saveSongAs(); }, false, true, juce::String::fromUTF8 ("\xe2\x87\xa7") + cmd + "S");
     item (m, "Song Notes", [safe] { if (safe) safe->openNotes (false); });
+    item (m, "Project Folder...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Project); });
+    item (m, "Collect All & Save...", [safe] { if (safe) safe->projects.askCollect(); });
+    item (m, "Open Project Archive...", [safe] { if (safe) safe->projects.openArchiveAsk(); });
+    item (m, "Storage Locations...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Locations); });
     item (m, "Autosave", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); }, autosaveOn());
 
     m.addSeparator();

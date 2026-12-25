@@ -17,7 +17,7 @@ void CommandPalette::open (juce::Component& parent, std::vector<PaletteItem> all
     {
         auto same = std::find_if (unique.begin(), unique.end(), [&] (const PaletteItem& u) { return u.name == it.name; });
         if (same == unique.end()) unique.push_back (it);
-        else if (same->keys.isEmpty() && it.keys.isNotEmpty()) *same = it;
+        else { if (same->keys.isEmpty() && it.keys.isNotEmpty()) { const auto also = same->also; *same = it; same->also << also; } }
     }
     items = std::move (unique);
     std::stable_sort (items.begin(), items.end(), [] (const PaletteItem& a, const PaletteItem& b) { return a.name < b.name; });
@@ -58,12 +58,70 @@ int CommandPalette::score (const juce::String& name, const juce::String& q)
     return std::max (1, 300 - gaps * 4 - n.length());
 }
 
+juce::String CommandPalette::keyText (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    juce::String t;
+   #if JUCE_MAC
+    if (m.isCtrlDown()) t << "CTRL+";
+    if (m.isCommandDown()) t << "CMD+";
+   #else
+    if (m.isCommandDown()) t << "CTRL+";
+   #endif
+    if (m.isAltDown()) t << "ALT+";
+    if (m.isShiftDown()) t << "SHIFT+";
+    auto n = juce::KeyPress (k.getKeyCode()).getTextDescription().toUpperCase();
+    if (n.startsWith ("CURSOR ")) n = n.substring (7);
+    if (n == "SPACEBAR") n = "SPACE"; else if (n == "ESCAPE") n = "ESC";
+    return t + n;
+}
+
+int CommandPalette::keyScore (const juce::String& keys, const juce::String& query)
+{
+    if (keys.isEmpty()) return 0;
+    auto words = [] (juce::String s)
+    {
+        s = s.toUpperCase().replace (juce::String::fromUTF8 ("\xe2\x8c\x98"), "CMD ").replace (juce::String::fromUTF8 ("\xe2\x87\xa7"), "SHIFT ").replace (juce::String::fromUTF8 ("\xe2\x8c\xa5"), "ALT ");
+        juce::StringArray a; a.addTokens (s, " +", {}); a.removeEmptyStrings();
+        for (auto& w : a)
+        {
+            if (w == "COMMAND" || w == "CONTROL" || w == "CTL") w = w == "COMMAND" ? "CMD" : "CTRL";
+            if (w == "OPTION" || w == "OPT") w = "ALT";
+            if (w == "ENTER") w = "RETURN"; if (w == "ESCAPE") w = "ESC";
+           #if ! JUCE_MAC
+            if (w == "CMD") w = "CTRL";
+           #endif
+        }
+        return a;
+    };
+    auto isMod = [] (const juce::String& w) { return w == "CMD" || w == "CTRL" || w == "ALT" || w == "SHIFT"; };
+    const auto k = words (keys), q = words (query);
+    if (q.isEmpty() || k.isEmpty()) return 0;
+    juce::StringArray km, qm; juce::String kk = k[k.size() - 1], qk;
+    for (int i = 0; i + 1 < k.size(); ++i) km.add (k[i]);
+    for (const auto& w : q) { if (isMod (w)) qm.addIfNotAlreadyThere (w); else if (qk.isEmpty()) qk = w; else return 0; }   // (two other words: a name)
+    if (qm.isEmpty())
+    {
+        // (a letter on its own is the start of a name; a key with a name of its own - F4, SPACE, ESC - is looked for)
+        return qk.length() >= 2 && qk == kk ? 2000 - 100 * km.size() : 0;
+    }
+    for (const auto& w : qm) if (! km.contains (w)) return 0;
+    if (qk.isEmpty()) return 700 - 50 * (km.size() - qm.size());            // "cmd shift": every key with both
+    if (qk != kk) return 0;
+    return km.size() == qm.size() ? 3000 : 1500 - 50 * (km.size() - qm.size());
+}
+
 void CommandPalette::refilter()
 {
     matches.clear();
     std::vector<std::pair<int, int>> scored;
     for (int i = 0; i < (int) items.size(); ++i)
-        if (const int s = score (items[(size_t) i].name, query); s > 0) scored.push_back ({ s, i });
+    {
+        const auto& it = items[(size_t) i];
+        int s = std::max (score (it.name, query), keyScore (it.keys, query));
+        if (it.also.isNotEmpty()) s = std::max (s, score (it.also, query) / 2);   // (a name it also goes by: found, after the ones that are called so)
+        if (s > 0) scored.push_back ({ s, i });
+    }
     std::stable_sort (scored.begin(), scored.end(), [] (auto& a, auto& b) { return a.first > b.first; });
     for (auto& s : scored) matches.push_back (s.second);
     selected = 0; scroll = 0;
@@ -157,7 +215,7 @@ void CommandPalette::paint (juce::Graphics& g)
     PixButton::drawIcon (g, PixButton::Icon::Search, field.getX() + px * 2, std::round (field.getCentreY() - 3.5f * px), px, P.ink);
     const float tx = field.getX() + px * 12;
     const float ty = std::round (field.getCentreY() - 3.5f * px);
-    if (query.isEmpty()) PixelFont::draw (g, "TYPE A COMMAND", tx, ty, px, P.faint);
+    if (query.isEmpty()) PixelFont::draw (g, "TYPE A COMMAND OR A SHORTCUT", tx, ty, px, P.faint);
     else PixelFont::draw (g, query, tx, ty, px, P.ink);
     g.setColour (P.ink);
     g.fillRect (tx + (query.isEmpty() ? 0.0f : PixelFont::textWidth (query, px)), ty - px, px, px * 9);

@@ -54,7 +54,8 @@ public:
     float parameterBase (int index) const override;   // (MOD-V4)
     void setValues (const std::vector<float>& v);   // (tests)
     int  activeVoices() const;                       // (tests)
-    void waitTables();                               // (tests: the tables loaded)
+    void waitTables();                               // (renders and tests: the tables loaded)
+    void readyForRender (const Instrument& in) override { update (in); waitTables(); }   // (NEW-077: its tables come from a thread of their own)
 
     struct Impl;   // (public only so the table-request dispatcher in HelixSynth.cpp can name it)
 private:

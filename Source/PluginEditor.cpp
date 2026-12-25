@@ -166,6 +166,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     bankDock.onOpenRoute = matrix.onOpenRoute = [this] (int bank, int source, int route) { openRoute (bank, source, route); };
     matrix.onStatus = [this] (const juce::String& m) { setStatus (m); };
     matrix.onClose = [this] { setView (matrixReturn); };
+    projects.page.onClose = [this] { setView (storageReturn); };
+    addChildComponent (projects.page);
     matrix.onSongModulators = [this] { setView (View::Mixer); mixer.showMods(); mixer.refresh(); resized(); };
     matrix.editPool = [this] (const juce::String& label, bool merge, std::function<void (prv::MixerSettings&)> fn) { mixer.editMixer (label, merge, std::move (fn)); };
     addChildComponent (matrix);
@@ -885,6 +887,7 @@ juce::Component* PaulaEditor::pageComponent()
         case View::Live: return &livePage;
         case View::Visuals: return &visualsPage;
         case View::Matrix: return &matrix;
+        case View::Storage: return &projects.page;
         case View::Pattern: return &pattern;
     }
     return &pattern;
@@ -984,7 +987,8 @@ void PaulaEditor::setView (View v)
     if (st.view == View::CvOut && v != View::CvOut) proc.withLock ([&] { proc.player.jamAllOff(); });
     if (st.view == View::Engine && v != View::Engine) proc.withLock ([&] { proc.player.jamAllOff(); });   // (v0.79)
     if (v == View::Matrix && st.view != View::Matrix) matrixReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
-    auto wide = [] (View w) { return w == View::Matrix || w == View::Params || w == View::Synth || w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
+    if (v == View::Storage && st.view != View::Storage) storageReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
+    auto wide = [] (View w) { return w == View::Storage || w == View::Matrix || w == View::Params || w == View::Synth || w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
     const bool layoutChange = wide (st.view) != wide (v)
                            || (modernUi && (st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
@@ -1012,6 +1016,7 @@ void PaulaEditor::setView (View v)
     livePage.setVisible (v == View::Live);
     visualsPage.setVisible (v == View::Visuals);
     matrix.setVisible (v == View::Matrix);
+    projects.page.setVisible (v == View::Storage);
     modBtn.setToggleState (v == View::Matrix, juce::dontSendNotification);
     if (v == View::Visuals) visualsPage.toFront (false);
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
@@ -1039,6 +1044,7 @@ void PaulaEditor::setView (View v)
     else if (v == View::Live) livePage.opened();
     else if (v == View::Visuals) visualsPage.opened();
     else if (v == View::Matrix) { matrix.refresh (true); matrix.grabKeyboardFocus(); }
+    else if (v == View::Storage) { projects.page.refresh(); projects.page.grabKeyboardFocus(); }
     else pattern.grabKeyboardFocus();
     refreshAll();
 }
@@ -1191,6 +1197,7 @@ void PaulaEditor::timerCallback()
 {
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
+    if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
     // (mixer stage 9) while anything is soloed, what it reaches follows the song's routing as it is now (an UNDO, a load, a destination
@@ -1964,8 +1971,10 @@ void PaulaEditor::resized()
     tablePage.setBounds (main);
     livePage.setBounds (main);
     matrix.setBounds (main);
+    projects.page.setBounds (main);
+    if (projects.sheet.isVisible()) projects.sheet.setBounds (getLocalBounds());
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
-    const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Matrix || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
+    const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Storage || st.view == View::Matrix || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
@@ -3073,6 +3082,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         case View::Live:       return livePage.keyPressed (k);
         case View::Visuals:    return visualsPage.keyPressed (k);
         case View::Matrix:     return matrix.keyPressed (k);
+        case View::Storage:    return projects.page.keyPressed (k);
         default:               return pattern.keyPressed (k);
     }
 }
@@ -3098,7 +3108,9 @@ void PaulaEditor::clearToNewSong()
     proc.replaceSong (std::move (s));
     auto& st = proc.editorState;
     st.block = 0; st.line = 0; st.seqPos = 0; st.track = 0; st.instrument = 0;
-    st.currentFile = {};
+    st.currentFile = {}; knownFileTime = {}; knownFileSha = {};
+    ++openToken;
+    projects.closed();
     setStatus ("NEW SONG - A BLANK CANVAS");
     refreshAll();
     repaint();
@@ -3120,25 +3132,93 @@ void PaulaEditor::loadSong()
         if (safe == nullptr) return;
         const auto file = fc.getResult();
         if (! file.existsAsFile()) return;
-        safe->loadSongFrom (file);
+        safe->openSong (file);
     });
 }
 
-bool PaulaEditor::loadSongFrom (const juce::File& file)
+// (PW-WP3) reading a song - the file, its SHA-256, its project, the files it needs, its notes file - and putting it in are two steps: the
+// menus read it on a worker (a cloud folder or a slow drive never holds the window), and anything that must have it now does both here
+std::shared_ptr<PaulaEditor::ReadSong> PaulaEditor::readSongFile (const juce::File& file, const juce::File& from)
 {
-    waitForSave();
+    auto r = std::make_shared<ReadSong>();
+    r->file = file;
+    r->song = std::make_unique<prv::Song>();   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
+    r->time = file.getLastModificationTime();
+    r->bytes = file.getSize();
+    r->ok = prv::loadSongFile (file, *r->song, r->err, r->notes);
+    if (! r->ok) return r;
+    const auto& home = from != juce::File() ? from : file;
+    if (home.hasFileExtension ("prv") && home.existsAsFile())
+    {
+        r->sha = prv::sha256Of (home);
+        r->opened = prv::ui::ProjectControl::readWith (home, *r->song, from != juce::File());
+    }
+    return r;
+}
+
+bool PaulaEditor::loadSongFrom (const juce::File& file, const juce::File& recovered)
+{
+    waitForSave(); finishPendingSave();
+    ++openToken;
     prv::Diagnostics::get().activity ("LOADING " + file.getFileName().toUpperCase());
+    const auto r = readSongFile (file, recovered);
+    return putIn (*r);
+}
+
+void PaulaEditor::openSong (const juce::File& file)
+{
+    waitForSave(); finishPendingSave();
+    prv::Diagnostics::get().activity ("LOADING " + file.getFileName().toUpperCase());
+    setStatus ("OPENING " + file.getFileName().toUpperCase() + "...");
+    const int token = ++openToken;
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    // (its own thread, let go: a file that never comes - a drive or a cloud service not answering - keeps nothing else waiting)
+    struct Reader : juce::Thread
+    {
+        Reader() : juce::Thread ("PRV OPEN", 8 << 20) {}
+        std::function<void()> fn;
+        void run() override { fn(); juce::MessageManager::callAsync ([this] { waitForThreadToExit (-1); delete this; }); }
+    };
+    auto* t = new Reader();
+    t->fn = [safe, file, token]
+    {
+        auto r = readSongFile (file, {});
+        juce::MessageManager::callAsync ([safe, r, token]
+        {
+            if (safe == nullptr || token != safe->openToken) return;   // (STOP WAITING, or something else was opened)
+            if (safe->projects.sheet.isShowing ("OPENING")) safe->projects.sheet.close();
+            safe->waitForSave(); safe->finishPendingSave();
+            safe->putIn (*r);
+        });
+    };
+    t->startThread();
+    juce::Timer::callAfterDelay (500, [safe, file, token]
+    {
+        if (safe == nullptr || token != safe->openToken || ! safe->opening (token)) return;
+        prv::ui::Sheet::Content c;
+        c.title = "OPENING";
+        c.lines.push_back ({ file.getFileName(), 22 });
+        c.lines.push_back ({ "The song you have open plays on, and stays until this one is ready. A large song, or one still coming down from a cloud folder, takes a while.", 19 });
+        c.keys.push_back ({ "STOP WAITING", [safe] { if (safe != nullptr) { ++safe->openToken; safe->projects.sheet.close(); safe->setStatus ("NOT OPENED: THE SONG THAT WAS OPEN IS STILL HERE"); } }, false, true });
+        c.onEscape = c.keys[0].fn;
+        safe->projects.sheet.show (*safe, std::move (c));
+    });
+}
+
+bool PaulaEditor::putIn (ReadSong& r)
+{
+    openDone = openToken;
+    const auto& file = r.file;
+    auto& s = *r.song;
+    auto& notes = r.notes;
     prv::rememberFolder (proc.editorState.lastFolder, "songFolder", file.getParentDirectory());
-    auto sHeld = std::make_unique<prv::Song>(); auto& s = *sHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
-    juce::String err;
-    juce::StringArray notes;
-    if (! prv::loadSongFile (file, s, err, notes))
+    if (! r.ok)
     {
         // (a shared folder may still be bringing it over from the other computer)
         const auto shared = sharedFolder();
         const bool syncing = shared != juce::File() && file.isAChildOf (shared);
-        prv::Diagnostics::get().log ("LOAD FAILED: " + file.getFullPathName() + ": " + err);
-        setStatus ("ERROR: " + err + (syncing ? " - IF IT WAS JUST SAVED ON THE OTHER COMPUTER, IT MAY STILL BE SYNCING: TRY AGAIN IN A MOMENT" : juce::String()));
+        prv::Diagnostics::get().log ("LOAD FAILED: " + file.getFullPathName() + ": " + r.err);
+        setStatus ("ERROR: " + r.err + (syncing ? " - IF IT WAS JUST SAVED ON THE OTHER COMPUTER, IT MAY STILL BE SYNCING: TRY AGAIN IN A MOMENT" : juce::String()));
         return false;
     }
     if (s.chordsLegacy || s.chordsSaved) notes.add (proc.chordReport (s));
@@ -3146,12 +3226,15 @@ bool PaulaEditor::loadSongFrom (const juce::File& file)
     if (file.hasFileExtension ("prv")) s.name = songNameFor (file).toStdString();   // (a MOD keeps its own name)
     const bool incomplete = s.incompleteFile;   // (NEW-020: opened as an unsaved song - SAVE asks for a name)
     if (incomplete) prv::Diagnostics::get().log ("LOADED AN INCOMPLETE FILE (ENDS EARLY), OPEN AS UNSAVED: " + file.getFullPathName());
+    if (incomplete) r.opened = nullptr;
+    projects.goingIn (r.opened);   // (before the song: the files it needs are looked up as its instruments are made)
     proc.replaceSong (std::move (s));
     auto& st2 = proc.editorState;
     st2.block = proc.song.safeBlock (proc.song.sequence[0]); st2.line = 0; st2.seqPos = 0; st2.track = 0;
     st2.currentFile = prv::fileToBindAfterOpen (file, proc.song);
-    knownFileTime = file.getLastModificationTime();
-    prv::Diagnostics::get().log ("LOADED " + file.getFullPathName() + " (" + juce::String (file.getSize() / 1048576.0, 1) + " MB)");
+    knownFileTime = r.time; knownFileSha = r.sha;
+    notes.addArray (projects.isIn (r.opened));
+    prv::Diagnostics::get().log ("LOADED " + file.getFullPathName() + " (" + juce::String (r.bytes / 1048576.0, 1) + " MB)");
     rememberRecent (file);   // (Recent Projects)
     setStatus ("LOADED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));
     refreshAll();
@@ -3214,7 +3297,7 @@ bool PaulaEditor::recoverAutosave (int which)
     const auto all = autosave != nullptr ? autosave->candidates() : std::vector<prv::RecoveryCandidate> {};
     if (which < 0 || which >= (int) all.size()) { setStatus ("NO AUTOSAVE TO RECOVER"); if (autosave != nullptr) autosave->hold = false; return false; }
     const auto c = all[(size_t) which];
-    if (! loadSongFrom (c.file))
+    if (! loadSongFrom (c.file, juce::File::isAbsolutePath (c.from) ? juce::File (c.from) : juce::File()))
     {
         // (NEW-012) the newest didn't load: offer the one before it, if there is one
         if (which + 1 < (int) all.size())
@@ -3236,6 +3319,7 @@ bool PaulaEditor::recoverAutosave (int which)
     auto& st = proc.editorState;
     st.currentFile = prv::fileToBindAfterRecovery (c.from, proc.song);   // (NEW-020: a cut-short autosave stays unsaved)
     proc.withLock ([&] { proc.song.name = c.from.isNotEmpty() ? songNameFor (juce::File (c.from)).toStdString() : std::string(); });
+    if (juce::File::isAbsolutePath (c.from)) knownFileTime = juce::File (c.from).getLastModificationTime();
     proc.history.markChanged();
     autosave->hold = false;
     autosave->tick (true);   // (and that's the new autosave)
@@ -3248,27 +3332,24 @@ bool PaulaEditor::recoverAutosave (int which)
 
 bool PaulaEditor::writeSongTo (const juce::File& file, bool checkChanged)
 {
-    // changed by another computer (a shared folder) since this app last read or wrote it?
+    // changed by something else (another computer, a shared folder) since this app last read or wrote it? Looked at as it is saved, by what it
+    // holds (PW-WP3, R01: a date alone neither proves a change nor rules one out)
     const bool ours = proc.editorState.currentFile == file.getFullPathName();
-    if (checkChanged && file.existsAsFile() && (! ours || knownFileTime == juce::Time()
-                                                 || file.getLastModificationTime() > knownFileTime + juce::RelativeTime::seconds (2)))
-    {
-        if (ours)
-        {
-            juce::Component::SafePointer<PaulaEditor> safe (this);
-            const auto copy = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (" + juce::SystemStats::getComputerName() + ")", ".prv", false);
-            choice.show (*this, file.getFileName().toUpperCase() + " WAS CHANGED SINCE YOU OPENED IT (ON ANOTHER COMPUTER?)",
-                         { "SAVE A COPY: " + copy.getFileName().toUpperCase(), "REPLACE IT WITH THIS ONE" },
-                         [safe, file, copy] (int a)
-                         {
-                             if (safe == nullptr || a < 0) return;
-                             safe->startSaving (a == 0 ? copy : file);
-                         });
-            return true;
-        }
-    }
-    startSaving (file);
+    startSaving (file, checkChanged && ours ? Changed::Ask : Changed::Ignore);
     return true;
+}
+
+void PaulaEditor::askChanged (const juce::File& file)
+{
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    const auto copy = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (" + juce::File::createLegalFileName (juce::SystemStats::getComputerName()) + ")", ".prv", false);
+    choice.show (*this, file.getFileName().toUpperCase() + " WAS CHANGED SINCE YOU OPENED IT (ON ANOTHER COMPUTER?) - NOTHING IS SAVED YET",
+                 { "SAVE MINE AS A COPY: " + copy.getFileName().toUpperCase(), "SAVE MINE HERE, AND KEEP THE OTHER ONE AS A COPY" },
+                 [safe, file, copy] (int a)
+                 {
+                     if (safe == nullptr || a < 0) return;
+                     if (a == 0) safe->startSaving (copy); else safe->startSaving (file, Changed::KeepBoth);
+                 });
 }
 
 bool PaulaEditor::sameBytes (const juce::File& a, const juce::File& b)
@@ -3287,9 +3368,9 @@ bool PaulaEditor::sameBytes (const juce::File& a, const juce::File& b)
     }
 }
 
-void PaulaEditor::startSaving (const juce::File& file)
+void PaulaEditor::startSaving (const juce::File& file, Changed changed)
 {
-    waitForSave();
+    waitForSave(); finishPendingSave();
     // (Beta 3) a song with track names is written as file version 38, which Beta 1 and Beta 2 refuse. The first time such a
     // save would replace a file those betas can open, that file is kept beside it, untouched, under another name.
     // (Beta 3.1) the same for a song with notes: file version 39, which Beta 3 refuses too.
@@ -3350,23 +3431,56 @@ void PaulaEditor::startSaving (const juce::File& file)
     auto copy = std::make_shared<prv::Song> (proc.song);
     proc.prepareSampleSources (*copy, file);   // (item 30: each sample's origin, also from the song's folder)
     const auto id = proc.history.changeId();
+    auto extras = projects.extrasFor (file);   // (PW-WP3: its project, its notes file, BACKUPS)
+    const auto known = knownFileSha; const auto knownTime = knownFileTime;
     saving = true;
     lastSaveOk = false;
     prv::Diagnostics::get().activity ("SAVING " + file.getFileName().toUpperCase());
     setStatus ("SAVING " + file.getFileName().toUpperCase() + "...");
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    saveThread = std::thread ([copy, file, safe, id, t0]
+    saveThread = std::thread ([copy, file, safe, id, t0, extras, changed, known, knownTime]
     {
         // (NEW-019) written next to it, read back, then put in its place in one rename: never half a song, and a failed
         // save never deletes the song it was replacing (prv::saveSongFile, AutosaveFile.h)
-        juce::String why;
-        const bool ok = prv::saveSongFile (*copy, file, why);
-        const size_t size = ok ? (size_t) file.getSize() : 0;
-        const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        SaveResult r { false, file, id, 0.0, 0, {} };
+        r.extras = extras;
+        // (PW-WP3, R01) is the file still the one this app read or wrote? By its SHA-256; when what it held isn't known, by its date
+        auto isKnown = [&] { return ! file.exists() || (known.isNotEmpty() ? prv::sha256Of (file) == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2)); };
+        bool go = true;
+        juce::String held;       // what the file held when it was looked at here
+        if (changed == Changed::Ask && ! isKnown()) { r.changed = true; go = false; }
+        if (go && changed == Changed::KeepBoth && file.existsAsFile())
+        {
+            const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + " (the other copy " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M") + ")", ".prv", false);
+            if (prv::filesafe::copyNew (file, keep, r.why, {}, &held)) r.keptOther = keep.getFileName();
+            else { r.why = "THE OTHER COPY COULDN'T BE KEPT FIRST (" + r.why + "): NOTHING WAS SAVED"; go = false; }
+        }
+        if (go)
+        {
+            prv::beforeSongSave (*extras);
+            // looked at once more just before it is put in place: packing and checking a large song takes a while
+            const auto size = file.getSize(); const auto time = file.getLastModificationTime(); const bool was = file.existsAsFile();
+            auto lastLook = [&]() -> juce::String
+            {
+                if (changed == Changed::Ignore) return {};
+                if (file.existsAsFile() == was && file.getSize() == size && file.getLastModificationTime() == time) return {};
+                if (held.isNotEmpty() ? prv::sha256Of (file) == held : isKnown()) return {};
+                r.changed = true;
+                return "IT WAS CHANGED WHILE IT WAS BEING SAVED";
+            };
+            r.ok = prv::saveSongFile (*copy, file, r.why, nullptr, lastLook);
+        }
+        if (r.ok)
+        {
+            r.bytes = (size_t) file.getSize();
+            r.sha = prv::sha256Of (file);
+            prv::afterSongSave (*extras, *copy, file);
+        }
+        r.ms = juce::Time::getMillisecondCounterHiRes() - t0;
         if (auto* ed = safe.getComponent())   // (the window joins this thread before it goes)
         {
             std::lock_guard<std::mutex> l (ed->saveMutex);
-            ed->pendingSave = SaveResult { ok, file, id, ms, size, why };
+            ed->pendingSave = std::move (r);
         }
         juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->finishPendingSave(); });
     });
@@ -3379,7 +3493,7 @@ void PaulaEditor::finishPendingSave()
         std::lock_guard<std::mutex> l (saveMutex);
         r.swap (pendingSave);
     }
-    if (r) saveFinished (r->ok, r->file, r->id, r->ms, r->bytes, r->why);
+    if (r) saveFinished (*r);
 }
 
 void PaulaEditor::waitForSave()
@@ -3387,10 +3501,18 @@ void PaulaEditor::waitForSave()
     if (saveThread.joinable()) saveThread.join();
 }
 
-void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t changeId, double ms, size_t bytes, const juce::String& why)
+void PaulaEditor::saveFinished (const SaveResult& r)
 {
+    const bool ok = r.ok; const auto& file = r.file; const auto changeId = r.id; const double ms = r.ms; const size_t bytes = r.bytes; const auto& why = r.why;
     saving = false;
     lastSaveOk = ok;
+    if (r.changed)
+    {
+        prv::Diagnostics::get().log ("NOT SAVED: " + file.getFullPathName() + " WAS CHANGED BY SOMETHING ELSE - ASKED");
+        setStatus ("NOT SAVED YET: " + file.getFileName().toUpperCase() + " WAS CHANGED SINCE YOU OPENED IT");
+        askChanged (file);
+        return;
+    }
     prv::Diagnostics::get().log ((ok ? "SAVED " : "SAVE FAILED: ") + file.getFullPathName() + " (" + juce::String (bytes / 1048576.0, 1) + " MB, "
                                   + juce::String (juce::roundToInt (ms)) + " MS)" + (ok ? juce::String() : ": " + why));
     if (! ok)
@@ -3400,13 +3522,15 @@ void PaulaEditor::saveFinished (bool ok, const juce::File& file, uint64_t change
     }
     auto& st = proc.editorState;
     st.currentFile = file.getFullPathName();
-    knownFileTime = file.getLastModificationTime();
+    knownFileTime = file.getLastModificationTime(); knownFileSha = r.sha;
     prv::rememberFolder (st.lastFolder, "songFolder", file.getParentDirectory());
     proc.history.markSavedAt (changeId);
+    const auto more = projects.saved (file, r.extras);
     rememberRecent (file);   // (Recent Projects)
     if (proc.song.name != songNameFor (file).toStdString()) proc.withLock ([&] { proc.song.name = songNameFor (file).toStdString(); });
     const auto shared = sharedSongsFolder();
-    setStatus ("SAVED " + file.getFileName() + (shared != juce::File() && file.isAChildOf (shared) ? " IN THE SHARED FOLDER" : " IN " + file.getParentDirectory().getFullPathName()) + newerFormatNote);
+    setStatus ("SAVED " + file.getFileName() + (shared != juce::File() && file.isAChildOf (shared) ? " IN THE SHARED FOLDER" : " IN " + file.getParentDirectory().getFullPathName())
+               + (r.keptOther.isNotEmpty() ? " - THE OTHER ONE IS KEPT AS " + r.keptOther.toUpperCase() : juce::String()) + (more.isNotEmpty() ? " - " + more : juce::String()) + newerFormatNote);
     refreshAll();
     repaint();
 }
@@ -3416,8 +3540,25 @@ bool PaulaEditor::saveSongDirect()
     const auto& path = proc.editorState.currentFile;
     if (path.isEmpty() || ! juce::File::isAbsolutePath (path)) return false;
     const juce::File file (path);
-    if (! file.getParentDirectory().isDirectory()) return false;
+    // (PW-WP3, D-item 6) its drive or folder isn't there: said and asked - never saved somewhere else instead
+    if (projects.notThere (file).isNotEmpty()) { projects.askNotThere (file); return true; }
     return writeSongTo (file);
+}
+
+// (PW-WP3 item 6) where a file window starts: the place the user set, when it is there; else as it always did
+juce::File PaulaEditor::placeOr (prv::storage::Place p, const juce::File& usual) { return prv::storage::isSet (p) && prv::storage::chosen (p).isDirectory() ? prv::storage::chosen (p) : usual; }
+juce::File PaulaEditor::exportsFolder (const juce::File& usual)
+{
+    if (prv::storage::isSet (prv::storage::Place::Exports)) return placeOr (prv::storage::Place::Exports, usual);
+    if (projects.isProject()) { const auto e = projects.current().folder.getChildFile ("Exports"); if (e.isDirectory()) return e; }
+    return usual;
+}
+
+void PaulaEditor::openStorage (prv::ui::StoragePage::Tab t)
+{
+    setView (View::Storage);
+    projects.page.open (t);
+    setStatus ("STORAGE: WHERE FILES GO, THIS SONG'S PROJECT FOLDER, AND ITS ARCHIVE - ESC OR CLOSE GOES BACK");
 }
 
 void PaulaEditor::saveSong()
@@ -3536,7 +3677,7 @@ void PaulaEditor::openShared()
     juce::Component::SafePointer<PaulaEditor> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc)
     {
-        if (safe != nullptr && fc.getResult().existsAsFile()) safe->loadSongFrom (fc.getResult());
+        if (safe != nullptr && fc.getResult().existsAsFile()) safe->openSong (fc.getResult());
     });
 }
 
@@ -3745,7 +3886,7 @@ void PaulaEditor::saveSongAs (const juce::String& newName)
     juce::File start = current != juce::File() && newName.isNotEmpty() ? current.getSiblingFile (juce::File::createLegalFileName (newName.toLowerCase()) + ".prv")
                      : current != juce::File() ? current
                      : sharedSongsFolder().isDirectory() ? sharedSongsFolder().getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".prv")
-                     : prv::startFolder (st.lastFolder, "songFolder")
+                     : placeOr (prv::storage::Place::Songs, prv::startFolder (st.lastFolder, "songFolder"))
                            .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".prv");
     chooser = std::make_unique<juce::FileChooser> ("Save song as", start, "*.prv");
     juce::Component::SafePointer<PaulaEditor> safe (this);
@@ -3806,7 +3947,7 @@ void PaulaEditor::askRangeExport()
         l0 = 0; l1 = proc.song.blocks[(size_t) block].lines - 1; t0 = 0; t1 = std::clamp (proc.song.numTracks, 1, prv::kMaxTracks) - 1;
     }
     auto& st = proc.editorState;
-    const auto base = prv::startFolder (st.lastFolder, "songFolder")
+    const auto base = exportsFolder (prv::startFolder (st.lastFolder, "songFolder"))
                           .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase() + " range") + ".wav");
     rangePanel.onClose = [this] { rangePanel.setVisible (false); grabKeyboardFocus(); };
     rangePanel.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -3827,7 +3968,7 @@ void PaulaEditor::askRangeExport()
 void PaulaEditor::exportWav (bool stems)
 {
     auto& st = proc.editorState;
-    juce::File start = prv::startFolder (st.lastFolder, "songFolder")
+    juce::File start = exportsFolder (prv::startFolder (st.lastFolder, "songFolder"))
                            .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".wav");
     chooser = std::make_unique<juce::FileChooser> (stems ? "Render stems (a folder is made next to this name)" : "Render song to WAV", start, "*.wav");
     juce::Component::SafePointer<PaulaEditor> safe (this);
@@ -4106,7 +4247,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
                 if (t.length() >= 2 && word)
                 {
                     juce::Component::SafePointer<prv::ui::PixButton> sb (b);
-                    out.push_back ({ t.toUpperCase(), {}, "BUTTON", [sb] { if (sb != nullptr) sb->triggerClick(); } });
+                    out.push_back ({ t.toUpperCase(), {}, "BUTTON", [sb] { if (sb != nullptr) sb->triggerClick(); }, {}, b });
                 }
             }
             walk (*ch);
@@ -4115,25 +4256,14 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     walk (*this);
     // the pages
     using V = View;
-    const std::pair<const char*, V> pages[] = { { "PAGE: PATTERN", V::Pattern }, { "PAGE: MIXER", V::Mixer }, { "PAGE: CHORDS", V::Chords }, { "PAGE: RADIO", V::Radio }, { "PAGE: INSTRUMENT PARAMS", V::Params },
-                                                { "PAGE: SAMPLE EDITOR", V::SampleEdit }, { "PAGE: SAMPLE (RECORD)", V::Sample } };
+    const std::pair<const char*, V> pages[] = { { "PAGE: INSTRUMENT PARAMS", V::Params },
+                                                { "PAGE: SAMPLE EDITOR", V::SampleEdit } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
-    out.push_back ({ "PAGE: HELP", "F1", "PAGE", [safe] { if (safe) safe->toggleHelp(); } });
-    out.push_back ({ "PAGE: BREAK", "CMD+6", "PAGE", [safe] { if (safe) safe->openBreak(); } });
-    out.push_back ({ "PAGE: TABLE (THE INSTRUMENT'S)", "CMD+9", "PAGE", [safe] { if (safe) safe->openTable(); } });
-    out.push_back ({ "FILL: LATCH ON / OFF", "SHIFT+F2", "PLAY", [safe] { if (safe) safe->setFillLatch (! safe->fillLatched); } });
-    out.push_back ({ "HOLD KEYS: ON / OFF (NOTES STAY ON)", "F4", "PLAY", [safe] { if (safe) { bool on = false; safe->proc.withLock ([&] { on = safe->proc.player.isHoldKeys(); }); safe->setHoldKeys (! on); } } });
-    out.push_back ({ "CONDITION ON THE HIGHLIGHTED NOTES...", {}, "EDIT", [safe] { if (safe) safe->showConditionMenu(); } });
-    out.push_back ({ "LOOP: MOVE IT DOWN BY ITS LENGTH", "CMD+ALT+DOWN", "PLAY", [safe] { if (safe) safe->pattern.moveLoop (1); } });
-    out.push_back ({ "LOOP: MOVE IT UP BY ITS LENGTH", "CMD+ALT+UP", "PLAY", [safe] { if (safe) safe->pattern.moveLoop (-1); } });
-    out.push_back ({ "LOOP: DOUBLE ITS LENGTH", "CMD+ALT+RIGHT", "PLAY", [safe] { if (safe) safe->pattern.resizeLoop (true); } });
-    out.push_back ({ "LOOP: HALVE ITS LENGTH", "CMD+ALT+LEFT", "PLAY", [safe] { if (safe) safe->pattern.resizeLoop (false); } });
     // the look and the layout
     for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
         out.push_back ({ "SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), {}, "VIEW", [safe, i] { if (safe) safe->setSkin (i); } });
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });
-    out.push_back ({ "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setLane (! safe->laneOn()); } });
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
         out.push_back ({ name, {}, "VIEW", [safe, d = d] { if (safe) safe->pattern.setBlockView (d); } });
     out.push_back ({ "PURGE UNUSED INSTRUMENTS...", {}, "INSTRUMENT", [safe] { if (safe) safe->instruments.purgeUnusedInstruments(); } });
@@ -4154,14 +4284,104 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         const juce::String n = b == 1 ? "SEQUENCE" : b == 2 ? "BLOCK" : "INSTRUMENTS";
         out.push_back ({ "SIDEBAR: FOLD / OPEN " + n, {}, "VIEW", [safe, b] { if (safe) safe->foldPanel (b, (safe->sidebarFold() & b) == 0); } });
     }
+    using SP = prv::ui::StoragePage::Tab;
+    out.push_back ({ "COLLECT ALL & SAVE... (THE SONG AND EVERYTHING IT NEEDS IN ONE FILE)", {}, "SONG", [safe] { if (safe) safe->projects.askCollect(); }, "ARCHIVE BACKUP ZIP" });
+    out.push_back ({ "OPEN PROJECT ARCHIVE...", {}, "SONG", [safe] { if (safe) safe->projects.openArchiveAsk(); }, "ZIP" });
+    out.push_back ({ "PROJECT FOLDER... (THE SONG, ITS NOTES AND WHAT BELONGS WITH IT)", {}, "SONG", [safe] { if (safe) safe->openStorage (SP::Project); }, "CLOUD ICLOUD DROPBOX ONEDRIVE" });
+    out.push_back ({ "STORAGE LOCATIONS... (WHERE NEW FILES GO)", {}, "APP", [safe] { if (safe) safe->openStorage (SP::Locations); }, "FOLDERS DRIVE" });
     if (addAppCommands) addAppCommands (out);
+    // (PW-WP3, item 21 F1) the window's own shortcuts, each against the one action it does. What a line does is press its key here - the very
+    // code the key runs, so the two can't differ. The button, page or menu command that does the same goes into that line instead of standing
+    // beside it; the menu commands' keys come from the app's own command list (the registry), which wins where it has one
+    struct Row { juce::KeyPress key; const char* name; const char* where; bool pattern; const prv::ui::PixButton* button; juce::StringArray same; };
+    using KP = juce::KeyPress; using MK = juce::ModifierKeys;
+    const int c = MK::commandModifier, sh = MK::shiftModifier, al = MK::altModifier;
+    const Row rows[] = {
+        { KP ('n', c, 0), "NEW SONG... (IT ASKS FIRST)", "SONG", false, &newBtn, { "NEW" } },
+        { KP ('o', c, 0), "LOAD A SONG...", "SONG", false, &loadBtn, { "LOAD..." } },
+        { KP ('s', c, 0), "SAVE", "SONG", false, &saveBtn, {} },
+        { KP ('s', c | sh, 0), "SAVE AS...", "SONG", false, &saveAsBtn, {} },
+        { KP ('z', c, 0), "UNDO", "EDIT", false, &undoBtn, {} },
+        { KP ('z', c | sh, 0), "REDO", "EDIT", false, &redoBtn, {} },
+        { KP ('1', c, 0), "PAGE: PATTERN", "PAGE", false, &homeBtn, {} },
+        { KP ('2', c, 0), "PAGE: MIXER", "PAGE", false, &mixerBtn, {} },
+        { KP ('2', c | sh, 0), "PAGE: MODULATION", "PAGE", false, nullptr, {} },
+        { KP ('3', c, 0), "PAGE: CHORDS", "PAGE", false, nullptr, {} },
+        { KP ('4', c, 0), "PAGE: SAMPLE (RECORD)", "PAGE", false, nullptr, { "SAMPLE AUDIO..." } },
+        { KP ('5', c, 0), "PAGE: RADIO", "PAGE", false, &radioBtn, {} },
+        { KP ('6', c, 0), "PAGE: BREAK", "PAGE", false, nullptr, {} },
+        { KP ('7', c, 0), "PAGE: LIVE MODE", "PAGE", false, &liveBtn, {} },
+        { KP ('8', c, 0), "PAGE: VISUALS", "PAGE", false, nullptr, {} },
+        { KP ('9', c, 0), "PAGE: TABLE (THE INSTRUMENT'S)", "PAGE", false, &tableNavBtn, {} },
+        { KP ('0', c, 0), "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", "VIEW", false, &sequence.arrangerBtn, { "ARRANGER" } },
+        { KP (KP::F1Key), "PAGE: HELP", "PAGE", false, &helpBtn, {} },
+        { KP ('f', c, 0), "FOLLOW PLAYBACK ON / OFF", "VIEW", false, &followBtn, {} },
+        { KP ('l', c, 0), "LOOP ON / OFF", "PLAY", false, &loopBtn, {} },
+        { KP ('r', c, 0), "CAPTURE WHAT I PLAYED", "PLAY", false, &captureBtn, {} },
+        { KP (KP::F2Key, sh, 0), "FILL: LATCH ON / OFF", "PLAY", false, nullptr, {} },
+        { KP (KP::F4Key), "HOLD KEYS: ON / OFF (NOTES STAY ON)", "PLAY", false, nullptr, {} },
+        { KP (KP::spaceKey), "PLAY / STOP THE BLOCK", "PLAY", true, nullptr, {} },
+        { KP (KP::spaceKey, sh, 0), "PLAY / STOP THE SONG", "PLAY", true, nullptr, {} },
+        { KP (KP::returnKey), "PLAY AND RECORD THE BLOCK", "PLAY", true, nullptr, {} },
+        { KP (KP::returnKey, c, 0), "PLAY THE BLOCK FROM THE CURSOR", "PLAY", true, nullptr, {} },
+        { KP (KP::escapeKey), "EDIT MODE ON / OFF", "EDIT", true, &editBtn, {} },
+        { KP ('i', c, 0), "CHANGE INSTRUMENT... (THE HIGHLIGHTED NOTES')", "EDIT", true, nullptr, {} },
+        { KP ('f', c | sh, 0), "FILL... (THE NOTE EVERY n LINES; FADE, ALTERNATE, RANDOM VALUES)", "EDIT", true, nullptr, {} },
+        { KP ('j', c, 0), "CONDITION ON THE HIGHLIGHTED NOTES...", "EDIT", true, nullptr, {} },
+        { KP ('u', c | sh, 0), "MUTE / UNMUTE THE HIGHLIGHTED NOTES", "EDIT", true, nullptr, {} },
+        { KP ('c', c, 0), "COPY (THE HIGHLIGHT, OR THE TRACK)", "EDIT", true, nullptr, {} },
+        { KP ('x', c, 0), "CUT (THE HIGHLIGHT, OR THE TRACK)", "EDIT", true, nullptr, {} },
+        { KP ('v', c, 0), "PASTE", "EDIT", true, nullptr, {} },
+        { KP ('c', c | sh, 0), "COPY THE WHOLE BLOCK", "EDIT", true, nullptr, {} },
+        { KP ('x', c | sh, 0), "CUT THE WHOLE BLOCK", "EDIT", true, nullptr, {} },
+        { KP ('v', c | sh, 0), "PASTE THE WHOLE BLOCK", "EDIT", true, nullptr, {} },
+        { KP ('a', c, 0), "HIGHLIGHT THE WHOLE BLOCK", "EDIT", true, nullptr, {} },
+        { KP ('b', c, 0), "BOUNCE THE HIGHLIGHTED NOTES...", "EDIT", true, nullptr, {} },
+        { KP ('b', c | sh, 0), "RESAMPLE THE HIGHLIGHT (OR THE BLOCK)...", "EDIT", true, nullptr, {} },
+        { KP (KP::upKey, c, 0), "TRANSPOSE UP A SEMITONE", "EDIT", true, nullptr, {} },
+        { KP (KP::downKey, c, 0), "TRANSPOSE DOWN A SEMITONE", "EDIT", true, nullptr, {} },
+        { KP (KP::upKey, c | sh, 0), "TRANSPOSE UP AN OCTAVE", "EDIT", true, nullptr, {} },
+        { KP (KP::downKey, c | sh, 0), "TRANSPOSE DOWN AN OCTAVE", "EDIT", true, nullptr, {} },
+        { KP ('[', c, 0), "LOOP: START AT THE CURSOR", "PLAY", true, nullptr, {} },
+        { KP (']', c, 0), "LOOP: END AT THE CURSOR", "PLAY", true, nullptr, {} },
+        { KP (KP::downKey, c | al, 0), "LOOP: MOVE IT DOWN BY ITS LENGTH", "PLAY", true, nullptr, {} },
+        { KP (KP::upKey, c | al, 0), "LOOP: MOVE IT UP BY ITS LENGTH", "PLAY", true, nullptr, {} },
+        { KP (KP::rightKey, c | al, 0), "LOOP: DOUBLE ITS LENGTH", "PLAY", true, nullptr, {} },
+        { KP (KP::leftKey, c | al, 0), "LOOP: HALVE ITS LENGTH", "PLAY", true, nullptr, {} },
+        { KP ('d', c | sh, 0), "CLONE IN PLACE (THE SEQUENCE POSITION GETS ITS OWN COPY)", "BLOCK", false, nullptr, {} },
+        { KP ('i', c | sh, 0), "SOLO THE SELECTED INSTRUMENT", "INSTRUMENT", false, nullptr, {} },
+        { KP ('m', c | sh, 0), "MUTE THE CURSOR'S TRACK", "MIXER", false, nullptr, {} },
+        { KP ('o', c | sh, 0), "SOLO THE CURSOR'S TRACK", "MIXER", false, nullptr, {} },
+        { KP ('a', c | al, 0), "AUTOMATION FOR THE LAST CONTROL MOVED...", "EDIT", false, nullptr, {} } };
+    for (const auto& r : rows)
+    {
+        prv::ui::PaletteItem it { r.name, prv::ui::CommandPalette::keyText (r.key), r.where, {}, {} };
+        const auto k = r.key; const bool onPattern = r.pattern;
+        it.action = [safe, k, onPattern]
+        {
+            if (safe == nullptr) return;
+            if (onPattern && safe->proc.editorState.view != View::Pattern) safe->setView (View::Pattern);
+            safe->proc.editorState.focus = PaulaProcessor::FocusSection::Page;   // (the palette was in front: no side section takes the key)
+            if (onPattern) { if (! safe->keyPressed (k)) safe->pattern.keyPressed (k); }
+            else safe->keyPressed (k);
+        };
+        for (auto i = out.begin(); i != out.end();)
+        {
+            const bool same = i->name == it.name || r.same.contains (i->name) || (r.button != nullptr && i->from == r.button);
+            if (! same) { ++i; continue; }
+            if (i->name != it.name) it.also << " " << i->name;
+            if (i->where == "MENU" && i->keys.isNotEmpty()) it.keys = i->keys;
+            i = out.erase (i);
+        }
+        out.push_back (std::move (it));
+    }
     return out;
 }
 
 void PaulaEditor::showPalette()
 {
     palette.open (*this, paletteItems());
-    setStatus ("COMMANDS: TYPE A FEW LETTERS, ENTER DOES IT");
+    setStatus ("COMMANDS: TYPE A FEW LETTERS - OR A SHORTCUT (E.G. CMD S) - AND ENTER DOES IT");
 }
 
 // ---- CONDITIONS: ?xy on the highlighted notes
@@ -4531,7 +4751,7 @@ void PaulaEditor::exportSamples()
 {
     auto& st = proc.editorState;
     juce::File start = prv::startFolder (st.lastFolder, "songFolder");
-    chooser = std::make_unique<juce::FileChooser> ("Choose a folder for the samples", start);
+    chooser = std::make_unique<juce::FileChooser> ("Choose a folder for the samples", exportsFolder (start));
     juce::Component::SafePointer<PaulaEditor> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [safe] (const juce::FileChooser& fc)
     {

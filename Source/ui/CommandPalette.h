@@ -14,6 +14,8 @@ struct PaletteItem
     juce::String keys;          // "CMD+S" (empty = none)
     juce::String where;         // "BUTTON", "VIEW", "MENU"...
     std::function<void()> action;
+    juce::String also;          // (PW-WP3, item 21 F1) other names it is found by: what the button says, the menu's name
+    const void* from = nullptr; // (the button it came from)
 };
 
 class CommandPalette : public juce::Component
@@ -33,6 +35,10 @@ public:
     int  selectedRow() const { return selected; }
     void runSelected();
     static int score (const juce::String& name, const juce::String& query);   // 0 = no match; higher = better
+    // (item 21 F1) a key as it is written here ("CMD+SHIFT+S"; Windows and Linux: CTRL), and how well what is typed names it: "cmd s",
+    // "shift+cmd+s", "ctrl k", "f4". 0 = it doesn't
+    static juce::String keyText (const juce::KeyPress&);
+    static int keyScore (const juce::String& keys, const juce::String& query);
 
     void paint (juce::Graphics&) override;
     void resized() override;

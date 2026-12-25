@@ -230,8 +230,11 @@ void afterSongSave (SaveExtras& x, const Song& song, const juce::File& saved, co
             const bool have = a.asset.file.isNotEmpty() && a.local.isAChildOf (p.folder);
             if (have) continue;
             Asset got;
-            if (a.local != juce::File() && collectAsset (a.need, a.local, p.folder, got, why, stop))
+            const auto pick = x.chosen.find (a.need.id);
+            const auto from = a.local == juce::File() && pick != x.chosen.end() ? pick->second : a.local;
+            if (from != juce::File() && collectAsset (a.need, from, p.folder, got, why, stop))
             {
+                got.replaced = a.local == juce::File();
                 bool known = false;
                 for (auto& b : p.assets) if (b.id == got.id) { b = got; known = true; }
                 if (! known) p.assets.push_back (got);

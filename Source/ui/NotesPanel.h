@@ -13,6 +13,7 @@
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 #include "FeedbackStore.h"
+#include "Board.h"
 
 struct Ui2Test;
 
@@ -35,7 +36,19 @@ public:
     // the feedback notes' file: one for the whole app, in the app's data folder (tests point it elsewhere)
     static juce::File feedbackFile();
     static juce::File& feedbackFileOverride() { static juce::File f; return f; }
-    static constexpr int kMaxSongNotes = 20000;
+    static constexpr int kMaxSongNotes = 20000;          // (bytes of UTF-8: what the song file holds - PW-WP3; it was counted in letters, and a
+                                                         // longer text with accents or symbols lost its end when it was saved)
+    // (PW-WP3 item 47) a project's Song Notes.md: how the notes here and the file stand (the window works it out; "" text: an ordinary song)
+    struct Link { juce::String text, detail; bool warn = false; juce::String key1, key2; std::function<void()> fn1, fn2; bool main1 = false; bool operator== (const Link& o) const { return text == o.text && detail == o.detail && warn == o.warn && key1 == o.key1 && key2 == o.key2; } };
+    void setLink (const Link&);
+    const Link& shownLink() const { return link; }
+    // both copies side by side, the lines only one of them has marked; join / here / outside: what the keys do
+    struct Compare { juce::String here, outside, base, note; std::function<void()> join, useHere, useOutside; bool canJoin = true; };
+    void setCompare (std::shared_ptr<Compare>);
+    bool comparing() const { return compare != nullptr; }
+    void songNotesReplaced();                             // the song's notes were changed by the window: shown again
+    juce::TextEditor& textBox() { return box; }            // (tests)
+    const Board& linkBoard() const { return board; }      // (tests)
     void addFeedbackEntry (const juce::String& kind);   // "BUG", "FEATURE", "GUI": a numbered entry at the end, the cursor at its title
     juce::File exportFeedback (juce::File folder = {});  // the text: a copy on the Desktop (or `folder`); the file written
     juce::File exportZip (juce::File folder = {});       // EXPORT FEEDBACK ZIP (Desktop, or `folder`); the ZIP, read back - or none, said why
@@ -63,6 +76,10 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
+    Board board { *this };
+    Link link;
+    std::shared_ptr<Compare> compare;
+    juce::TextEditor cmpBox[2];
     PaulaProcessor& proc;
     bool feedback = false, loading = false, undoTaken = false, warned = false;
     juce::TextEditor box;

@@ -82,15 +82,17 @@ double RenderJob::secondsSinceStopAsked() const
 
 double RenderJob::stuckSeconds() const
 {
-    if (finished() || held.watch.inside.load() < 0) return 0.0;
-    return std::max (0.0, (juce::Time::getMillisecondCounterHiRes() - held.watch.since.load()) / 1000.0);
+    const auto& h = held.watch.inside.load() < 0 ? held2 : held;
+    if (finished() || h.watch.inside.load() < 0) return 0.0;
+    return std::max (0.0, (juce::Time::getMillisecondCounterHiRes() - h.watch.since.load()) / 1000.0);
 }
 
 juce::String RenderJob::stuckIn() const
 {
-    const int id = held.watch.inside.load();
-    const auto it = held.names.find (id);
-    return it != held.names.end() && it->second.isNotEmpty() ? it->second : juce::String ("A PLUG-IN");
+    const auto& h = held.watch.inside.load() < 0 ? held2 : held;
+    const int id = h.watch.inside.load();
+    const auto it = h.names.find (id);
+    return it != h.names.end() && it->second.isNotEmpty() ? it->second : juce::String ("A PLUG-IN");
 }
 
 static juce::String nothingFrom (const juce::String& noun) { return noun == "EXPORT" ? "NOTHING WILL BE LEFT WRITTEN" : "NOTHING WILL BE MADE"; }

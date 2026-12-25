@@ -64,6 +64,7 @@ struct SaveExtras
     notes::State notesState = notes::State::InStep;   // what was done with Song Notes.md - for the status line and the NOTES page
     juce::StringArray said;                        // short sentences for the status line
     juce::File backupFolder;                       // BACKUPS (none: off)
+    std::map<juce::String, juce::File> chosen;     // files the user picked for assets that couldn't be found
 };
 void beforeSongSave (SaveExtras&);                 // the journal
 void afterSongSave (SaveExtras&, const Song&, const juce::File& savedFile, const StopFn& stop = {});   // assets, notes, Project.json, Versions, BACKUPS

@@ -115,6 +115,7 @@ void PatternEditor::resized()
     if (picker != nullptr && picker->isVisible()) placePicker (*picker);
     if (chordPicker != nullptr && chordPicker->isVisible()) placePicker (*chordPicker);
     placeArrows();
+    placeFillBar();
 }
 
 float PatternEditor::halfTabW() const
@@ -324,8 +325,9 @@ void PatternEditor::fillEvery (int n)
     changed();
 }
 
-int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
+PatternEditor::FillPlan PatternEditor::planFill (FillKind kind, int fx, bool notesOnly) const
 {
+    FillPlan plan;
     const int blk = proc.song.safeBlock (st.block);
     const auto& b = proc.song.blocks[(size_t) blk];
     int l0 = st.line, l1 = b.lines - 1, t0 = st.track, t1 = st.track;
@@ -343,23 +345,42 @@ int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
     auto present = [&] (const Cell& c) { const auto [cm, pa] = cmdOf (c); return cm != 0 || pa != 0; };
     auto isNote = [] (const Cell& c) { return c.note > 0 && c.note <= kNoteMax; };
     auto text = [] (std::pair<uint8_t, uint8_t> v) { return juce::String::charToString ((juce::juce_wchar) commandChar (v.first)) + juce::String::toHexString ((int) v.second).toUpperCase().paddedLeft ('0', 2); };
-    struct Write { int line, track; uint8_t cmd, param; };
-    std::vector<Write> writes;
-    juce::String said;
-    int tracksDone = 0;
+    auto& writes = plan.writes;
+    auto& said = plan.said;
     for (int t = t0; t <= t1; ++t)
     {
         int la = -1;
         for (int l = l0; l <= l1 && la < 0; ++l) if (onLine (l) && present (b.at (l, t))) la = l;
         if (la < 0) continue;
         const auto va = cmdOf (b.at (la, t));
-        if (! alternate)
+        if (kind != FillKind::Alternate)
         {
             // FADE: to the last line with the same command; the lines between (or their notes) take the value in proportion
             int lb = -1;
             for (int l = l1; l > la && lb < 0; --l) if (onLine (l) && present (b.at (l, t)) && cmdOf (b.at (l, t)).first == va.first) lb = l;
             if (lb < 0) continue;
             const auto vb = cmdOf (b.at (lb, t));
+            if (kind == FillKind::Random)
+            {
+                std::string no;
+                const auto values = valuesBetween (va.first, va.second, vb.second, instrumentAt (la, t) >= 0 && proc.song.instruments[(size_t) instrumentAt (la, t)].isChoppage(), no);
+                if (values.empty()) { if (plan.why.isEmpty()) plan.why = text (va) + " TO " + text (vb) + ": " + juce::String (no); continue; }
+                int mine = 0;
+                for (int l = la + 1; l < lb; ++l)
+                {
+                    if ((notesOnly && ! isNote (b.at (l, t))) || ! onLine (l)) continue;
+                    // (another command on the way is another command's business: left as it is, and counted)
+                    if (present (b.at (l, t)) && cmdOf (b.at (l, t)).first != va.first) { ++plan.kept; continue; }
+                    writes.push_back ({ l, t, va.first, values.front() });
+                    plan.pool.push_back ((int) plan.from.size());
+                    ++mine;
+                }
+                if (mine == 0) { if (plan.why.isEmpty()) plan.why = notesOnly ? "NO NOTES BETWEEN THE TWO VALUES" : "NO LINES BETWEEN THE TWO VALUES"; continue; }
+                plan.from.push_back (values);
+                if (said.isEmpty()) said = "RANDOM " + colName + " " + text (va) + " TO " + text (vb) + ", LINES " + juce::String (la) + "-" + juce::String (lb);
+                ++plan.tracks;
+                continue;
+            }
             for (int l = la + 1; l < lb; ++l)
             {
                 if (notesOnly && ! isNote (b.at (l, t))) continue;
@@ -386,28 +407,128 @@ int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
             }
             if (said.isEmpty()) said = "ALTERNATED " + colName + " " + text (v[0]) + " / " + text (v[1]) + ", LINES " + juce::String (la) + "-" + juce::String (l1);
         }
-        ++tracksDone;
+        ++plan.tracks;
     }
-    if (tracksDone == 0)
-    {
-        if (onStatus) onStatus (alternate ? "ALTERNATE: PUT TWO VALUES IN " + colName + " AT THE TOP FIRST (E.G. C40 ON THE FIRST HIT, C20 ON THE NEXT)"
-                                          : "FADE: PUT THE FIRST VALUE IN " + colName + " AT THE TOP AND THE LAST ONE (THE SAME COMMAND) LOWER DOWN (E.G. C10 ... C40)");
-        return 0;
-    }
-    pushUndo (blk, (alternate ? "ALTERNATE " : "FADE ") + colName);
+    return plan;
+}
+
+int PatternEditor::fillCommand (int fx, bool alternate, bool notesOnly)
+{
+    const auto kind = alternate ? FillKind::Alternate : FillKind::Fade;
+    return writeFill (planFill (kind, fx, notesOnly), kind, fx, notesOnly);
+}
+
+static juce::String fillHow (PatternEditor::FillKind k, const juce::String& col)
+{
+    return k == PatternEditor::FillKind::Alternate ? "ALTERNATE: PUT TWO VALUES IN " + col + " AT THE TOP FIRST (E.G. C40 ON THE FIRST HIT, C20 ON THE NEXT)"
+         : k == PatternEditor::FillKind::Fade ? "FADE: PUT THE FIRST VALUE IN " + col + " AT THE TOP AND THE LAST ONE (THE SAME COMMAND) LOWER DOWN (E.G. C10 ... C40)"
+                                              : "RANDOM: PUT ONE LIMIT IN " + col + " AT THE TOP AND THE OTHER (THE SAME COMMAND) LOWER DOWN (E.G. C10 ... C40)";
+}
+
+int PatternEditor::writeFill (const FillPlan& plan, FillKind kind, int fx, bool notesOnly)
+{
+    const int blk = proc.song.safeBlock (st.block);
+    const juce::String colName = fx == 0 ? "FX1" : "FX2";
+    if (plan.tracks == 0) { if (onStatus) onStatus (plan.why.isNotEmpty() ? "NOTHING TO FILL: " + plan.why : fillHow (kind, colName)); return 0; }
+    pushUndo (blk, (kind == FillKind::Alternate ? "ALTERNATE " : kind == FillKind::Fade ? "FADE " : "RANDOM ") + colName);
     proc.withLock ([&]
     {
         auto& bb = proc.song.blocks[(size_t) blk];
-        for (const auto& w : writes)
+        for (const auto& w : plan.writes)
         {
             auto& c = bb.at (w.line, w.track);
             if (fx == 0) { c.cmd = w.cmd; c.param = w.param; } else { c.cmd2 = w.cmd; c.param2 = w.param; }
         }
     });
-    if (onStatus) onStatus (said + (notesOnly ? " (ON THE NOTES)" : " (EVERY LINE)") + (tracksDone > 1 ? " ON " + juce::String (tracksDone) + " TRACKS" : juce::String())
-                            + " - " + juce::String ((int) writes.size()) + (writes.size() == 1 ? " LINE" : " LINES") + " WRITTEN (UNDO PUTS THEM BACK)");
+    if (onStatus) onStatus (plan.said + (notesOnly ? " (ON THE NOTES)" : " (EVERY LINE)") + (plan.tracks > 1 ? " ON " + juce::String (plan.tracks) + " TRACKS" : juce::String())
+                            + " - " + juce::String ((int) plan.writes.size()) + (plan.writes.size() == 1 ? " LINE" : " LINES") + " WRITTEN (UNDO PUTS THEM BACK)"
+                            + (plan.kept > 0 ? " - " + juce::String (plan.kept) + " WITH ANOTHER COMMAND LEFT AS THEY ARE" : juce::String()));
     changed();
-    return (int) writes.size();
+    return (int) plan.writes.size();
+}
+
+// ---- (PW-WP3, item 48) the preview: what the fill would write, drawn in place of the cells it would change. The song isn't touched
+void PatternEditor::rollPlan (FillPlan& p) { for (size_t i = 0; i < p.pool.size(); ++i) { const auto& v = p.from[(size_t) p.pool[i]]; p.writes[i].param = v[(size_t) fillRandom.nextInt ((int) v.size())]; } }
+
+bool PatternEditor::previewFill (FillKind kind, int fx, bool notesOnly)
+{
+    cancelFill();
+    auto s = std::make_unique<FillShown>();
+    s->plan = planFill (kind, fx, notesOnly); s->kind = kind; s->fx = fx; s->notesOnly = notesOnly; s->block = proc.song.safeBlock (st.block); s->change = proc.history.changeId();
+    if (s->plan.tracks == 0) { if (onStatus) onStatus (s->plan.why.isNotEmpty() ? "NOTHING TO FILL: " + s->plan.why : fillHow (kind, fx == 0 ? "FX1" : "FX2")); return false; }
+    if (kind == FillKind::Random) rollPlan (s->plan);
+    for (const auto& w : s->plan.writes) s->at[w.line * kMaxTracks + w.track] = w;
+    fillShown = std::move (s);
+    placeFillBar();
+    if (onStatus) onStatus (fillShown->plan.said + ": A PREVIEW - THE SONG IS UNCHANGED UNTIL YOU APPLY IT");
+    grabKeyboardFocus();
+    repaint();
+    return true;
+}
+bool PatternEditor::rollFill()
+{
+    if (fillShown == nullptr || fillShown->kind != FillKind::Random || ! fillStillFits()) return false;
+    rollPlan (fillShown->plan);
+    for (const auto& w : fillShown->plan.writes) fillShown->at[w.line * kMaxTracks + w.track] = w;
+    if (onStatus) onStatus ("ROLLED AGAIN - NOTHING IS WRITTEN YET");
+    repaint();
+    return true;
+}
+int PatternEditor::applyFill()
+{
+    if (fillShown == nullptr || ! fillStillFits()) return 0;
+    const auto s = std::move (fillShown);
+    fillBar.setVisible (false);
+    return writeFill (s->plan, s->kind, s->fx, s->notesOnly);
+}
+void PatternEditor::cancelFill (const juce::String& why)
+{
+    if (fillShown == nullptr) return;
+    fillShown.reset();
+    fillBar.setVisible (false);
+    if (onStatus) onStatus (why.isNotEmpty() ? why : juce::String ("CANCELLED: NOTHING WAS CHANGED"));
+    repaint();
+}
+bool PatternEditor::fillStillFits()
+{
+    if (fillShown == nullptr) return false;
+    // (worked out for the block and the song as they were: anything changed since, and it goes)
+    if (fillShown->block == proc.song.safeBlock (st.block) && fillShown->change == proc.history.changeId()) return true;
+    cancelFill ("THE PREVIEW IS GONE: THE SONG OR THE BLOCK CHANGED - NOTHING WAS WRITTEN");
+    return false;
+}
+juce::String PatternEditor::fillPreviewAt (int line, int track) const
+{
+    if (fillShown == nullptr) return {};
+    const auto it = fillShown->at.find (line * kMaxTracks + track);
+    return it == fillShown->at.end() ? juce::String() : juce::String::charToString ((juce::juce_wchar) commandChar (it->second.cmd)) + juce::String::toHexString ((int) it->second.param).toUpperCase().paddedLeft ('0', 2);
+}
+void PatternEditor::placeFillBar()
+{
+    if (fillShown == nullptr) return;
+    auto& bd = fillBar.board;
+    if (fillBar.getParentComponent() == nullptr) { fillBar.getProperties().set ("prvModern", true); addChildComponent (fillBar); }
+    const float h = bd.S (52);
+    // (over the end of the rows the highlight is furthest from)
+    int lo = 1 << 20, hi = -1; for (const auto& w : fillShown->plan.writes) { lo = std::min (lo, w.line); hi = std::max (hi, w.line); }
+    const bool top = (float) (lo + hi) * 0.5f - viewTop > rowsArea() / std::max (1.0f, rowH()) * 0.5f;
+    fillBar.setBounds (juce::Rectangle<float> (0, top ? headerH() : headerH() + rowsArea() - h, (float) getWidth() - arrowsW(), h).toNearestInt());
+    fillBar.setVisible (true); fillBar.toFront (false);
+    bd.clear();
+    auto r = fillBar.getLocalBounds().toFloat();
+    bd.plate (r, {}, {}, true);
+    r = r.reduced (bd.S (10), bd.S (6));
+    juce::Component::SafePointer<PatternEditor> safe (this);
+    const float kh = bd.S (40);
+    const bool narrow = r.getWidth() < bd.keyWidth ("CANCEL (ESC)", kh) + bd.keyWidth ("ROLL AGAIN (R)", kh) + bd.keyWidth ("APPLY (ENTER)", kh) + bd.S (420);   // (the short form: the status line has the whole of it)
+    auto key = [&] (const juce::String& t, std::function<void()> fn, bool main) { const float w = bd.keyWidth (t, kh); bd.key (t, r.removeFromRight (w).withSizeKeepingCentre (w, kh), std::move (fn), main ? Board::Look::Main : Board::Look::Normal); r.removeFromRight (bd.S (8)); };
+    key ("CANCEL (ESC)", [safe] { if (safe != nullptr) safe->cancelFill(); }, false);
+    if (fillShown->kind == FillKind::Random) key ("ROLL AGAIN (R)", [safe] { if (safe != nullptr) safe->rollFill(); }, false);
+    key ("APPLY (ENTER)", [safe] { if (safe != nullptr) safe->applyFill(); }, true);
+    const auto& p = fillShown->plan;
+    bd.text (narrow ? p.said.upToFirstOccurrenceOf (",", false, false) : p.said + (fillShown->notesOnly ? ", ON THE NOTES" : ", EVERY LINE"), r.removeFromTop (r.getHeight() * 0.52f), 18, boardcol::amber);
+    bd.text (juce::String ((int) p.writes.size()) + (p.writes.size() == 1 ? " line" : " lines") + (p.kept > 0 ? ", " + juce::String (p.kept) + " with another command left alone" : juce::String()) + (narrow ? "" : ". Not in the song yet"), r, 16);
+    fillBar.repaint();
 }
 
 void PatternEditor::showFillMenu()
@@ -420,10 +541,12 @@ void PatternEditor::showFillMenu()
     for (int fx = 0; fx < (st.showFx2 ? 2 : 1); ++fx)
     {
         const juce::String c = fx == 0 ? "FX1" : "FX2";
-        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, false, false); } });
-        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, false, true); } });
-        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, true, true); } });
-        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->fillCommand (fx, true, false); } });
+        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Fade, fx, false); } });
+        items.push_back ({ c + ": FADE ITS FIRST VALUE TO ITS LAST - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Fade, fx, true); } });
+        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Alternate, fx, true); } });
+        items.push_back ({ c + ": ALTERNATE ITS FIRST TWO VALUES - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Alternate, fx, false); } });
+        items.push_back ({ c + ": RANDOM BETWEEN TWO VALUES (ITS FIRST AND LAST) - ON THE NOTES", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Random, fx, true); } });
+        items.push_back ({ c + ": RANDOM BETWEEN TWO VALUES (ITS FIRST AND LAST) - EVERY LINE", [safe, fx] { if (safe != nullptr) safe->previewFill (FillKind::Random, fx, false); } });
     }
     showMenu (hasSelection() ? "FILL THE HIGHLIGHT: ITS FIRST NOTE EVERY..., OR AN EFFECT COLUMN" : "FILL DOWN FROM THE CURSOR: ITS NOTE EVERY..., OR AN EFFECT COLUMN", std::move (items));
 }
@@ -1268,7 +1391,9 @@ void PatternEditor::paint (juce::Graphics& g)
         playBlock = proc.song.safeBlock (st.block);
     }
 
-    PixelFont::TextList text, dimText;
+    PixelFont::TextList text, dimText, fillText;    // (fillText: a fill's preview, item 48)
+    if (fillShown != nullptr && ! (fillShown->block == proc.song.safeBlock (st.block) && fillShown->change == proc.history.changeId())) { juce::Component::SafePointer<PatternEditor> safe (this); juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->fillStillFits(); }); }
+    const bool fillHere = fillShown != nullptr && onlyTrack < 0 && fillShown->block == proc.song.safeBlock (st.block);
     PixelFont::TextList chordText[kChordColours];   // #xy drawn in its slot's group colour
     PixelFont::TextList onBar;                      // (note bars: the note and instrument, dark on the bar's colour)
     PixelFont::TextList trackText[8], trackFx[8];   // (coloured notes: each track's notes, and its effects a lighter shade)
@@ -1399,6 +1524,15 @@ void PatternEditor::paint (juce::Graphics& g)
                     if (const int col = proc.song.chords[(size_t) pa].colour; col >= 1 && col <= kChordColours) return chordText[col - 1];
                 return (sk.colourNotes || mod) ? trackFx[t % 8] : text;
             };
+            const FillWrite* pre = nullptr;
+            if (fillHere) if (const auto it = fillShown->at.find (l * kMaxTracks + t); it != fillShown->at.end()) pre = &it->second;
+            if (compact && pre != nullptr)
+            {
+                const float dr = std::max (2.0f, std::min (tk.s (3.5f), gutter() * 0.48f));
+                g.setColour (boardcol::amber);
+                g.fillEllipse (x - std::max (gutter() * 0.5f, tk.s (2)) - dr, y + rh * 0.5f - dr, dr * 2, dr * 2);
+                continue;
+            }
             if (compact)
             {
                 // (ALL 16) the effect columns folded away: a dot in the track's colour, in the gutter before the note, where the line
@@ -1411,8 +1545,14 @@ void PatternEditor::paint (juce::Graphics& g)
                 }
                 continue;
             }
-            PixelFont::addText (fxList (c.cmd, c.param, c.fx1Empty()), fx (c.cmd, c.param), x + 7 * cw, ty, px);
-            if (st.showFx2) PixelFont::addText (fxList (c.cmd2, c.param2, c.fx2Empty()), fx (c.cmd2, c.param2), x + 11 * cw, ty, px);
+            if (pre != nullptr && (fillShown->fx == 0 || st.showFx2))
+            {
+                const float fxX = x + (fillShown->fx == 0 ? 7 : 11) * cw;
+                g.setColour (juce::Colour (0xff4a3510)); g.fillRect (juce::Rectangle<float> (fxX - px * 0.8f, y + 1.0f, 3 * cw + px * 0.8f, rh - 2.0f));
+                PixelFont::addText (fillText, fx (pre->cmd, pre->param), fxX, ty, px);
+            }
+            if (pre == nullptr || fillShown->fx != 0) PixelFont::addText (fxList (c.cmd, c.param, c.fx1Empty()), fx (c.cmd, c.param), x + 7 * cw, ty, px);
+            if (st.showFx2 && (pre == nullptr || fillShown->fx != 1)) PixelFont::addText (fxList (c.cmd2, c.param2, c.fx2Empty()), fx (c.cmd2, c.param2), x + 11 * cw, ty, px);
             if (c.muted())
             {
                 // (item 24) struck through: the note, its number and its commands play nothing
@@ -1511,6 +1651,7 @@ void PatternEditor::paint (juce::Graphics& g)
     dimText.fill (g);
     g.setColour (mod ? tk.text : sk.text);
     text.fill (g);
+    if (! fillText.isEmpty()) { g.setColour (juce::Colour (0xffffd58d)); fillText.fill (g); }
     if (! lnAccent.isEmpty()) { g.setColour (tk.accent); lnAccent.fill (g); }
     if (! lnMuted.isEmpty())  { g.setColour (tk.muted); lnMuted.fill (g); }
     for (int k = 0; k < kChordColours; ++k)
@@ -3341,6 +3482,17 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     const bool cmd = mods.isCommandDown();
     const bool shift = mods.isShiftDown();
     wantMargin = true;
+
+    // (PW-WP3, item 48) a fill's preview is up: Enter writes it, R rolls again, Esc leaves it. Playing, moving about and the window's own
+    // keys go on; a key that would type into the pattern does nothing until it is answered
+    if (fillShown != nullptr && fillStillFits())
+    {
+        if (code == juce::KeyPress::escapeKey) { cancelFill(); return true; }
+        if (code == juce::KeyPress::returnKey && ! cmd && ! shift) { applyFill(); return true; }
+        if ((code == 'R' || code == 'r') && ! cmd) { if (! rollFill() && onStatus) onStatus ("ENTER WRITES IT, ESC LEAVES IT"); return true; }
+        const bool moves = code == juce::KeyPress::upKey || code == juce::KeyPress::downKey || code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey || code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey || code == juce::KeyPress::spaceKey;
+        if (! cmd && ! mods.isAltDown() && ! moves) return true;
+    }
 
     // --- the line loop: Cmd+Alt+Down / Up moves it on by its length, Right / Left doubles / halves it
     if (mods.isAltDown() && cmd)

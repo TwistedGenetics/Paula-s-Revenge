@@ -183,6 +183,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
     };
     p.synths().syncNow (s, sampleRate);
     p.synths().prepare (sampleRate, MixerEngine::kMaxBlock);
+    p.synths().readyForRender (s);
     p.setSong (&s);
     p.forceMixPath = true;
     p.stemsBeforeMixer = ! r.withFx;

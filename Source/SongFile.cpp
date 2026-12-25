@@ -3228,7 +3228,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
                       const juce::File& file, juce::String& error,
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory,
                       std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory,
-                      bool stems, juce::StringArray* leftOut, juce::StringArray* cvFiles, const RangeExport* range)
+                      bool stems, juce::StringArray* leftOut, juce::StringArray* cvFiles, const RangeExport* range, const std::function<bool (double)>* progress)
 {
     if (range != nullptr) stems = true;
     auto heldPlayer = std::make_unique<Player>();   // (on the heap: a Player is ~470 KB)
@@ -3249,6 +3249,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     };
     p.synths().syncNow (song, sampleRate);
     p.synths().prepare (sampleRate, MixerEngine::kMaxBlock);
+    p.synths().readyForRender (song);
     p.setSong (&song);
     p.mixer().syncEffectsNow (song.mixer);   // the song's mixer is part of the render
     if (stems) p.forceMixPath = true;         // (each track through its own strip)
@@ -3364,7 +3365,9 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     const auto maxSamples = (juce::int64) (sampleRate * 60.0 * 20.0); // stop after 20 minutes
     juce::int64 done = 0;
     // (CP17 review s9) the range's progress: the lines (90 %), then the tail; false cancels - nothing is written (the temporaries go)
-    auto goOn = [&] (double f) { return range == nullptr || ! range->progress || range->progress (std::clamp (f, 0.0, 1.0)); };
+    // (PW-WP3) a whole song's: against one pass of it, worked out from its timing
+    const double expected = range != nullptr ? range->expectedSamples : progress != nullptr ? std::max (1.0, songTimeline (song).total * sampleRate) : 1.0;
+    auto goOn = [&] (double f) { return progress != nullptr ? (*progress) (std::clamp (f, 0.0, 1.0)) : range == nullptr || ! range->progress || range->progress (std::clamp (f, 0.0, 1.0)); };
     auto cancelled = [&]   // (the temporaries go, then the range's new folder if nothing else is in it - also when the app quits mid-render)
     {
         p.stemTap = nullptr;
@@ -3377,7 +3380,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     {
         renderBlock();
         done += block;
-        if (range != nullptr && ! goOn (0.9 * std::min (1.0, (double) done / std::max (1.0, range->expectedSamples)))) return cancelled();
+        if ((range != nullptr || progress != nullptr) && ! goOn (0.9 * std::min (1.0, (double) done / std::max (1.0, expected)))) return cancelled();
     }
     // the tail: until everything has been quiet (below -90 dB) for a second, at most 20 s
     p.stop();
@@ -3387,7 +3390,7 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     {
         silent = renderBlock() < quiet ? silent + block : 0;
         tail += block;
-        if (range != nullptr && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) return cancelled();
+        if ((range != nullptr || progress != nullptr) && ! goOn (0.9 + 0.1 * std::max ((double) silent / sampleRate, (double) tail / (sampleRate * 20.0)))) return cancelled();
     }
     p.stemTap = nullptr;
     if (broken) { cancelled(); error = "BROKEN AUDIO (NOT A NUMBER) - A PLUG-IN FAILED WHILE IT PLAYED; NOTHING WRITTEN"; return false; }   // (CP18 review s7)

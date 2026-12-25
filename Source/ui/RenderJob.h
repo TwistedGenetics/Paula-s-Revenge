@@ -33,6 +33,7 @@ struct RenderJob : private juce::Thread
     juce::String stuckIn() const;        // that plug-in's name
     juce::String what;
 
+    HeldPlugins held2;                   // (PW-WP3: a second render of the same job - the stems after the mixdown - with instances of its own)
     HeldPlugins held;                    // the hosted instances it plays: made and prepared on the message thread, destroyed with the job
     std::shared_ptr<std::atomic<bool>> gate;   // (tests: while set, the thread waits at its start)
     std::atomic<double> prog { 0.0 };

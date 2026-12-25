@@ -1,4 +1,5 @@
 // Paula's Revenge - a built-in synth's page
+#include "../project/StorageLocations.h"
 #include "EnginePage.h"
 #include "Tooltips.h"
 #include "HelixTables.h"
@@ -668,7 +669,7 @@ void EnginePage::showPresets()
     items.push_back ({ "EXPORT THESE SETTINGS AS A PRESET FILE...", [safe]
     {
         if (safe == nullptr) return;
-        auto fc = std::make_shared<juce::FileChooser> ("Export preset", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::String (safe->inst().name).toUpperCase() + synthpresets::kPresetExt), juce::String ("*") + synthpresets::kPresetExt);
+        auto fc = std::make_shared<juce::FileChooser> ("Export preset", (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)).getChildFile (juce::String (safe->inst().name).toUpperCase() + synthpresets::kPresetExt), juce::String ("*") + synthpresets::kPresetExt);
         fc->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe, fc] (const juce::FileChooser& c)
         {
             if (safe == nullptr || c.getResult() == juce::File()) return;
@@ -678,7 +679,7 @@ void EnginePage::showPresets()
     items.push_back ({ "IMPORT A PRESET FILE...", [safe]
     {
         if (safe == nullptr) return;
-        auto fc = std::make_shared<juce::FileChooser> ("Import preset", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), juce::String ("*") + synthpresets::kPresetExt);
+        auto fc = std::make_shared<juce::FileChooser> ("Import preset", (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), juce::String ("*") + synthpresets::kPresetExt);
         fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, fc] (const juce::FileChooser& c)
         {
             if (safe != nullptr && c.getResult().existsAsFile()) safe->importPreset (c.getResult());

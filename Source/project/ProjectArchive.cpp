@@ -99,7 +99,7 @@ ArchiveResult makeArchive (const ArchiveJob& j)
         if (from == juce::File() || ! describeAsset (from, a.need.kind, got, [&] { return ! go (1, 0.3); }))
         {
             if (stopped) return fail ("STOPPED");
-            r.missing.add (a.need.name() + " (" + a.need.usedBy + ")" + (a.note.isNotEmpty() ? ": " + a.note.toLowerCase() : juce::String()));
+            r.missing.add (a.need.name() + " (" + a.need.usedBy + ")" + (a.note.isNotEmpty() ? ": " + a.note.upToFirstOccurrenceOf ("/", false, false).toLowerCase() + (a.note.containsChar ('/') ? "/" + a.note.fromFirstOccurrenceOf ("/", false, false) : juce::String()) : juce::String()));
             continue;
         }
         got.id = a.need.id; got.replaced = pick != j.chosen.end() || a.asset.replaced;

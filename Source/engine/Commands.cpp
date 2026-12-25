@@ -410,6 +410,45 @@ const std::vector<CommandInfo>& commandList()
     return list;
 }
 
+// ---------------------------------------------------------------- (PW-WP3, item 48) RANDOM BETWEEN TWO VALUES
+std::vector<uint8_t> valuesBetween (int c, uint8_t a, uint8_t b, bool choppage, std::string& why)
+{
+    const auto is = [c] (char ch) { return c == cmdLetter (ch); };
+    const int xa = a >> 4, xb = b >> 4, ya = a & 15, yb = b & 15;
+    if (c == 0xB || c == 0xD || (c == 0xE && (xa == 6 || xa == 0xE))) { why = "IT MOVES THE SONG"; return {}; }
+    if (c == kCmdCond) { why = "IT IS A CONDITION, NOT AN AMOUNT"; return {}; }
+    if (c == kCmdChord || c == kCmdPhrase || c == kCmdTable || c == kCmdBank) { why = "ITS VALUE NAMES SOMETHING, IT ISN'T AN AMOUNT"; return {}; }
+    if ((c == 0xE || is ('X')) && xa != xb) { why = "THE FIRST DIGIT SAYS WHAT IT DOES: IT MUST BE THE SAME IN BOTH"; return {}; }
+    if (c == 0xF && ((a < 0x20) != (b < 0x20))) { why = "ONE IS A SPEED AND THE OTHER A TEMPO"; return {}; }
+    const bool digits = c == 0x0 || (c >= 0x4 && c <= 0x7) || c == 0xA || c == 0xE || c == kCmdDub || is ('R') || is ('X') || (choppage && is ('U'));
+    auto legal = [&] (int v)
+    {
+        const int x = v >> 4, y = v & 15;
+        if (c == 0x0) return v != 0;                                    // (000: no command)
+        if (c == 0x5 || c == 0x6 || c == 0xA) return x == 0 || y == 0;  // (up or down, never both)
+        if (c == 0xC) return v <= 0x40;
+        if (c == 0xF) return v != 0;                                    // (F00 stops)
+        if (c == 0xE && (x == 0x4 || x == 0x7)) return y <= 2;
+        if (c == 0xE && x == 0x0) return y <= 1;
+        if (is ('M')) return v != 0x80;
+        if (is ('Z')) return v >= 1 && v <= 0x0F;
+        if (is ('U') && ! choppage) return v <= 1;
+        if (is ('R')) return x != 0;
+        return true;
+    };
+    if (! legal (a) || ! legal (b)) { why = "ONE OF THE TWO ISN'T A VALUE IT CAN TAKE"; return {}; }
+    std::vector<uint8_t> out;
+    for (int v = 0; v < 256; ++v)
+    {
+        const int x = v >> 4, y = v & 15;
+        const bool in = digits ? x >= std::min (xa, xb) && x <= std::max (xa, xb) && y >= std::min (ya, yb) && y <= std::max (ya, yb)
+                               : v >= std::min (a, b) && v <= std::max (a, b);
+        if (in && legal (v)) out.push_back ((uint8_t) v);
+    }
+    if (out.size() < 2) { why = "THE TWO VALUES ARE THE SAME"; return {}; }
+    return out;
+}
+
 // ---------------------------------------------------------------- (Test Build 6, WP1 / WP2) commands in a TABLE row
 bool tableSupports (int c, uint8_t p, bool newCommands)
 {

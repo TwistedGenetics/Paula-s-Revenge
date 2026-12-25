@@ -273,7 +273,8 @@ inline juce::String recoveryLabel (const RecoveryCandidate& c)
 enum class SaveStep { None = 0, Pack, WriteTemp, VerifyTemp, Replace };
 inline std::function<bool (SaveStep)>& saveFaultHook() { static std::function<bool (SaveStep)> f; return f; }
 inline juce::File saveTempFor (const juce::File& file) { return file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".saving"); }
-inline bool saveSongFile (const Song& song, const juce::File& file, juce::String& error, SaveStep* failedAt = nullptr)
+// lastLook (PW-WP3, R01): asked just before the file is put in place; anything but "" and nothing is - the reason it gives is the error
+inline bool saveSongFile (const Song& song, const juce::File& file, juce::String& error, SaveStep* failedAt = nullptr, const std::function<juce::String()>& lastLook = {})
 {
     auto fail = [&] (SaveStep s, const juce::String& why) { if (failedAt) *failedAt = s; error = why; return false; };
     auto injected = [] (SaveStep s) { auto& f = saveFaultHook(); return f && f (s); };
@@ -292,6 +293,8 @@ inline bool saveSongFile (const Song& song, const juce::File& file, juce::String
         tmp.deleteFile();
         return fail (SaveStep::VerifyTemp, "THE FILE WRITTEN DIDN'T READ BACK" + (why.isNotEmpty() ? ": " + why : juce::String()));
     }
+    if (lastLook)
+        if (const auto no = lastLook(); no.isNotEmpty()) { tmp.deleteFile(); return fail (SaveStep::Replace, no); }
     if (injected (SaveStep::Replace) || ! autosave_detail::replaceAtomically (tmp, file))
         return fail (SaveStep::Replace, "COULDN'T PUT THE NEW FILE IN PLACE: " + file.getFileName() + " IS AS IT WAS; THIS SAVE IS IN " + tmp.getFileName());
     return true;

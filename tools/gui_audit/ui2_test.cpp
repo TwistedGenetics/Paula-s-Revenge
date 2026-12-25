@@ -7033,6 +7033,7 @@ struct Ui2Test
 
     // (PW.6) the unified interface used as a hand uses it, in a real window: the corrections C03 / C04, UI-01, the navigation bar, a tab
     // dragged onto a control, the ring, the matrix, OPEN, the hosted dials, AUTO marks, the mixer's dock - at the size given
+    #include "wp3_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12219,6 +12220,11 @@ int main (int argc, char** argv)
         if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Threads") Ui2Test::pw6Threads();
+        if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
+        if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
+        if (s == "wp3Audio") Ui2Test::wp3Audio (out);   // (R05: a timing study, on its own; never part of the acceptance run)
+        if (s == "wp3Keys") Ui2Test::wp3Keys();
+        if (s == "wp3Fill") Ui2Test::wp3Fill (out);
         if (s == "pw6Corrections") Ui2Test::pw6Corrections (out);   // (PW.6 final corrections)
         if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
@@ -12290,6 +12296,10 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("pw6Threads"); Ui2Test::pw6Threads();
     prv_test::runGuardSection ("pw6Corrections"); Ui2Test::pw6Corrections (out);
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
+    prv_test::runGuardSection ("wp3Pages"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);   // (PW-WP3)
+    prv_test::runGuardSection ("wp3Journeys"); Ui2Test::wp3Journeys (out);
+    prv_test::runGuardSection ("wp3Keys"); Ui2Test::wp3Keys();                              // (item 21 F1)
+    prv_test::runGuardSection ("wp3Fill"); Ui2Test::wp3Fill (out);                          // (item 48)
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)
     prv_test::runGuardSection ("triplets27"); Ui2Test::triplets27 (out);                    // (Production Workflow item 27)

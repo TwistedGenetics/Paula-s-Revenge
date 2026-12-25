@@ -7,6 +7,8 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "Widgets.h"
 #include "CommandPicker.h"
 #include "ChordPicker.h"
+#include "Board.h"
+#include <map>
 
 namespace prv::ui
 {
@@ -59,6 +61,16 @@ public:
     // of the block): FADE from its first value to the last one with the same command, or ALTERNATE its first two values; on every
     // line or on the notes only. Each highlighted track on its own; one undo step. How many lines were written
     int  fillCommand (int fx, bool alternate, bool notesOnly);
+    // (PW-WP3, item 48) the same, and RANDOM between the first and last values, shown in the pattern first: nothing is written, and the song
+    // plays as it was, until APPLY (Enter; one undo step). R rolls again, Esc cancels. Once applied the values are ordinary, fixed ones
+    enum class FillKind { Fade, Alternate, Random };
+    bool previewFill (FillKind, int fx, bool notesOnly);
+    bool rollFill();
+    int  applyFill();                                  // how many lines were written
+    void cancelFill (const juce::String& why = {});
+    bool fillPreviewing() const { return fillShown != nullptr; }
+    juce::String fillPreviewAt (int line, int track) const;   // (tests) "C2A", or ""
+    const Board& fillBoard() const { return fillBar.board; }
     std::function<void()> onTracksChanged;   // playing: -1 = above the view, +1 = below, 0 = on it (or not playing)
     float viewTopLine() const { return viewTop; }
     void mouseDown (const juce::MouseEvent&) override;
@@ -254,6 +266,18 @@ public:
     bool cellAt (juce::Point<float>, int& line, int& track, int& column) const;   // (tests use it too)
 private:
     template <typename Fn> void forEachSelected (Fn&& fn) const;   // fn (line, track, group)
+    struct FillWrite { int line, track; uint8_t cmd, param; };
+    // what a fill would write, worked out from the song as it is; kept: lines left alone because they hold another command
+    struct FillPlan { std::vector<FillWrite> writes; std::vector<std::vector<uint8_t>> from; std::vector<int> pool; juce::String said, why; int tracks = 0, kept = 0; };
+    FillPlan planFill (FillKind, int fx, bool notesOnly) const;
+    int  writeFill (const FillPlan&, FillKind, int fx, bool notesOnly);
+    void rollPlan (FillPlan&);
+    struct FillShown { FillPlan plan; FillKind kind; int fx, block; bool notesOnly; uint64_t change; std::map<int, FillWrite> at; };
+    std::unique_ptr<FillShown> fillShown;
+    juce::Random fillRandom;
+    struct FillBar : juce::Component { Board board { *this }; void paint (juce::Graphics& g) override { board.paint (g); } } fillBar;
+    void placeFillBar();
+    bool fillStillFits();
     juce::Rectangle<float> cornerRect() const;
     void askBlockNumber();
     int lineAtY (float y) const;

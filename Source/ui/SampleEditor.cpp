@@ -1,4 +1,5 @@
 // Paula's Revenge - sample (instrument waveform) editor
+#include "../project/StorageLocations.h"
 #include "modern/ModernTheme.h"
 #include "SampleEditor.h"
 #include "Tooltips.h"
@@ -1843,7 +1844,7 @@ void SampleEditor::saveSample()
     if (! in.hasData()) { if (onStatus) onStatus ("THIS INSTRUMENT HAS NO SAMPLE"); return; }
     auto& st = proc.editorState;
     const juce::String name = juce::File::createLegalFileName (in.name.empty() ? juce::String ("SAMPLE") : juce::String (in.name)) + ".wav";
-    const juce::File start = prv::startFolder (st.lastFolder, "sampleSaveFolder").getChildFile (name);
+    const juce::File start = (storage::isSet (storage::Place::Bounces) && storage::chosen (storage::Place::Bounces).isDirectory() ? storage::chosen (storage::Place::Bounces) : prv::startFolder (st.lastFolder, "sampleSaveFolder")).getChildFile (name);
     chooser = std::make_unique<juce::FileChooser> ("Save the sample as a WAV", start, "*.wav");
     juce::Component::SafePointer<SampleEditor> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc)

@@ -275,6 +275,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/PluginEditor.cpp
     Source/EditorModern.cpp
     Source/EditorPolarR2.cpp
+    Source/EditorProject.cpp
     Source/SongFile.cpp
     Source/TableBankFile.cpp
     Source/ui/PixelFont.cpp
@@ -320,6 +321,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/ChordPicker.cpp
     Source/ui/CommandPalette.cpp
     Source/ui/NotesPanel.cpp
+    Source/ui/StoragePage.cpp
     Source/ui/BreakPage.cpp
     Source/ui/TablePage.cpp
     Source/ui/SamplePage.cpp

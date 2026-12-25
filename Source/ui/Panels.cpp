@@ -1,4 +1,5 @@
 // Paula's Revenge - side panels
+#include "../project/StorageLocations.h"
 #include "Panels.h"
 #include "BankEdit.h"   // (MOD-V4 B)
 #include "InlineEdit.h"
@@ -2450,6 +2451,7 @@ bool InstrumentPanel::saveInstrument (int r, const juce::String& name)
     const auto& in = proc.song.instruments[(size_t) r];
     if (! in.hasData() && ! in.isPlugin()) { status ("NOTHING IN THIS INSTRUMENT TO SAVE"); return false; }
     const auto file = instrumentFolder().getChildFile (fileNameFor (name));
+    if (storage::isSet (storage::Place::Instruments) && ! instrumentFolder().isDirectory()) { status ("NOT SAVED: THE INSTRUMENTS' FOLDER ISN'T THERE (" + instrumentFolder().getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return false; }
     const bool had = file.existsAsFile();
     juce::String err;
     if (! saveInstrumentFile (proc.song, r, file, err)) { status ("COULDN'T SAVE IT: " + err); return false; }

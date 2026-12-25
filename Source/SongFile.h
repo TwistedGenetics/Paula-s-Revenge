@@ -98,7 +98,8 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
                       const juce::File& file, juce::String& error,
                       std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> pluginFactory = nullptr,
                       std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> synthFactory = nullptr,
-                      bool stems = false, juce::StringArray* leftOut = nullptr, juce::StringArray* cvFiles = nullptr, const RangeExport* range = nullptr);
+                      bool stems = false, juce::StringArray* leftOut = nullptr, juce::StringArray* cvFiles = nullptr, const RangeExport* range = nullptr,
+                      const std::function<bool (double)>* progress = nullptr);   // (PW-WP3) a whole song's progress, 0..1; false stops it: nothing is written
 // (NEW-025) how every WAV the app writes (RENDER WAV, stems, CV files, an instrument's sample) reaches the disk: into a hidden
 // ".<name>.rendering.wav" beside it, every write checked, read back (channels, rate, length) and only then put over the file in
 // one rename. A failure leaves any existing file as it was, removes the temporary and returns false with the reason.

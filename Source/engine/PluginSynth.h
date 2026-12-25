@@ -30,6 +30,9 @@ public:
     virtual void restoreParameter (int /*index*/) {}                // (v0.86) an envelope let go: back to its own setting
     virtual float parameterBase (int /*index*/) const { return -1.0f; }   // (Modulation V4) its own setting (0 .. 1) - what modulation swings
                                                                          // from; -1: not known here (a hosted plug-in's: by parameter ID, MOD-V4 C)
+    // (NEW-077) a render is about to start (never the audio thread): anything loaded in the background is waited for here, so the first
+    // notes have it and the same song renders the same every time
+    virtual void readyForRender (const Instrument&) {}
     virtual void lineVolume (int /*cxx*/) {}                       // (v0.86) the next notes: 1 their line has a Cxx, 0 it hasn't, -1 played live
     virtual void updateSong (const Song&) {}                       // the song it plays in (each block, after update)
     // the audio input (GRANULAR's live recording; each block, before render)
@@ -53,6 +56,7 @@ public:
     std::vector<Pending> plan (const Song&, double sampleRate, bool reloadAll = false) const;
     void apply (std::vector<Pending>&, std::vector<std::unique_ptr<PluginSynth>>& old);
     void syncNow (const Song& s, double sr) { std::vector<std::unique_ptr<PluginSynth>> old; auto p = plan (s, sr); apply (p, old); }
+    void readyForRender (const Song& s) { for (int i = 0; i < kMaxInstruments; ++i) if (synths[i]) synths[i]->readyForRender (s.instruments[(size_t) i]); }   // (NEW-077)
     void invalidate (int i) { if (i >= 0 && i < kMaxInstruments) keys[i] = "\x01"; }
 
     void feedInput (const float* l, const float* r, int n) { for (auto& s : synths) if (s) s->liveInput (l, r, n); }

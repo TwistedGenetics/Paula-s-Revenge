@@ -38,6 +38,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/RadioPage.h"
 #include "ui/CommandPalette.h"
 #include "ui/NotesPanel.h"
+#include "ui/ProjectControl.h"
 #include "ui/TimingPanel.h"
 #include "ui/GroupsPanel.h"
 #include "ui/BreakPage.h"
@@ -48,6 +49,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 
 class PaulaEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    friend class prv::ui::ProjectControl;
     friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
 public:
     explicit PaulaEditor (PaulaProcessor&);
@@ -177,7 +179,8 @@ public:
     void setNoteOffs (bool on);                       // NOTE-OFFS: recording writes OFFs at all
     bool fullVelocityOn() const { return proc.fullVelocity.load(); }
     bool writeSongTo (const juce::File&, bool checkChanged = true);   // SAVE to that file (the song takes the file's name), in the background
-    bool loadSongFrom (const juce::File&);            // LOAD from that file
+    bool loadSongFrom (const juce::File&, const juce::File& recovered = {});   // LOAD from that file, now (recovered: the song an autosave is of)
+    void openSong (const juce::File&);                // LOAD as the menus do it: read in the background, then put in
     // autosave (the standalone app): every couple of minutes when something changed; after a
     // crash it offers the autosave back
     void startAutosave();
@@ -221,12 +224,20 @@ private:
     std::thread saveThread;
     bool saving = false, lastSaveOk = false;
     juce::Time knownFileTime;                         // the song's file as this app last wrote / read it
-    void saveFinished (bool ok, const juce::File&, uint64_t changeId, double ms, size_t bytes, const juce::String& why = {});
-    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; };
+    juce::String knownFileSha;                        // ... and what it held (PW-WP3, R01: contents decide, not dates)
+    // (PW-WP3) a song read from the disk, on any thread, and put in on this one
+    struct ReadSong { juce::File file; std::unique_ptr<prv::Song> song; juce::String err, sha; juce::StringArray notes; juce::Time time; juce::int64 bytes = 0; bool ok = false; std::shared_ptr<prv::ui::ProjectControl::Opened> opened; };
+    static std::shared_ptr<ReadSong> readSongFile (const juce::File&, const juce::File& from);
+    bool putIn (ReadSong&);
+    int openToken = 0;
+    enum class Changed { Ask, KeepBoth, Ignore };     // the song's file was changed by something else: ask; keep that one under its own name first; (a new name)
+    void askChanged (const juce::File&);
+    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; bool changed = false; juce::String sha, keptOther; std::shared_ptr<prv::SaveExtras> extras; };
+    void saveFinished (const SaveResult&);
     std::mutex saveMutex;
     std::optional<SaveResult> pendingSave;
     void finishPendingSave();
-    void startSaving (const juce::File&);
+    void startSaving (const juce::File&, Changed = Changed::Ignore);
     prv::StemsJob stemJob;
     struct StemsPanel : juce::Component
     {
@@ -398,6 +409,13 @@ public:
     void openNotes (bool feedback);
     bool keyFromPluginWindow = false;   // (PB-010) a key from a plug-in's window is being handled: no side section takes it
     prv::ui::NotesPanel& getNotes() { return notes; }
+    prv::ui::ProjectControl projects { *this, proc };   // (PW-WP3: storage places, the song's project, its notes file, archives)
+    void openStorage (prv::ui::StoragePage::Tab);
+    static juce::File placeOr (prv::storage::Place, const juce::File& usual);
+    juce::File exportsFolder (const juce::File& usual);
+    int openDone = 0;                                   // (the last song asked for that came in, or couldn't be)
+    bool opening (int token) const { return openDone < token; }
+    PaulaProcessor::EditorState::View storageReturn = PaulaProcessor::EditorState::View::Pattern;
     prv::ui::TimingPanel& getTiming() { return timing; }
     prv::ui::GroupsPanel groups { proc };               // (mixer stage 5: the GROUPS page)
     prv::ui::GroupsPanel& getGroups() { return groups; }

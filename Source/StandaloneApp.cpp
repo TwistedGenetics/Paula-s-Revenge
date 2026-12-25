@@ -246,7 +246,7 @@ public:
         window = std::make_unique<MainWindow> ("Twisted Tracker", *holder->processor, appProperties.getUserSettings());   // (PF-010: the name shown; the application, its folders and identifiers keep theirs)
         window->addKeyListener (commands.getKeyMappings());
         if (auto* ed = editor()) ed->openAudioSettings = [this] { if (holder != nullptr) holder->showAudioSettingsDialog(); };
-        if (auto* ed = editor()) ed->startAutosave();   // (and, after a crash, the offer to recover)
+        if (auto* ed = editor()) { ed->startAutosave(); ed->projects.startUp(); }   // (and, after a crash, the offer to recover)
         if (auto* ed = editor())
             ed->addAppCommands = [this] (std::vector<prv::ui::PaletteItem>& out)
             {
@@ -261,7 +261,7 @@ public:
                     if (ci == nullptr || ci->shortName.isEmpty()) continue;
                     juce::String keys;
                     const auto kp = commands.getKeyMappings()->getKeyPressesAssignedToCommand (id);
-                    if (! kp.isEmpty()) keys = kp[0].getTextDescriptionWithIcons().toUpperCase().replace ("COMMAND", "CMD");
+                    if (! kp.isEmpty()) keys = prv::ui::CommandPalette::keyText (kp[0]);
                     out.push_back ({ ci->shortName.toUpperCase(), keys, "MENU", [this, id] { commands.invokeDirectly (id, true); } });
                 }
             };

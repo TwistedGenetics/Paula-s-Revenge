@@ -58,6 +58,11 @@ bool tableSupports (int cmd, uint8_t param, bool newCommands = false);
 const std::vector<CommandInfo>& tableCommandList (bool newCommands = false);
 std::string describeTableCommand (int cmd, uint8_t param, bool newCommands = false);
 
+// (PW-WP3, item 48) RANDOM BETWEEN TWO VALUES: every value this command may take between a and b, both included. A value made of two digits
+// (4xy, Axy, Rxy ...) goes digit by digit; a value the command has no meaning for is never in the list. Empty, with why: the command isn't
+// one to randomise (it moves the song, or its value is a name: a chord, a table) or the two limits don't go together
+std::vector<uint8_t> valuesBetween (int cmd, uint8_t a, uint8_t b, bool choppage, std::string& why);
+
 // true if the command can be stored in a .MOD (0-F)
 inline bool isProTrackerCommand (int cmd) { return cmd >= 0 && cmd < 16; }
 } // namespace prv

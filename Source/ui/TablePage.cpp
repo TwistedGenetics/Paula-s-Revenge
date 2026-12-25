@@ -1,4 +1,5 @@
 // Paula's Revenge - the TABLE page (see TablePage.h)
+#include "../project/StorageLocations.h"
 #include "TablePage.h"
 #include "ChoiceBox.h"
 #include "CommandPicker.h"
@@ -892,7 +893,7 @@ void TablePage::moveInList (int by)
 
 void TablePage::chooseFile (bool save, const juce::String& title, const juce::String& pattern, std::function<void (const juce::File&)> then)
 {
-    const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    const auto start = (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
     chooser = std::make_unique<juce::FileChooser> (title, start, pattern);
     const int flags = (save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting : juce::FileBrowserComponent::openMode)
                     | juce::FileBrowserComponent::canSelectFiles;

@@ -285,7 +285,7 @@ public:
         // being edited (0-254). The view never changes the instrument's TABLE ON, the song or what plays.
         bool tableBankView = false;
         int  bankSlot = 0;
-        enum class View { Pattern, SampleEdit, Browser, Params, Arrange, Mixer, Synth, MidiOut, Help, Chords, Sample, CvOut, CvSources, Radio, Break, Engine, Live, Visuals, Table, Matrix } view = View::Pattern;
+        enum class View { Pattern, SampleEdit, Browser, Params, Arrange, Mixer, Synth, MidiOut, Help, Chords, Sample, CvOut, CvSources, Radio, Break, Engine, Live, Visuals, Table, Matrix, Storage } view = View::Pattern;
         bool recAuto = false;         // REC AUTO: moving a learned control while EDIT + playing writes its command
         bool recNoteOffs = false;     // step entry (stopped): a released key writes OFF too (playing: always, for plug-ins)
         bool showSpectrum = true;

@@ -1,4 +1,6 @@
 #include "NotesPanel.h"
+#include "../project/NotesSync.h"
+#include "../project/StorageLocations.h"
 #include "PixelFont.h"
 #include "modern/ModernTheme.h"
 #include "../Diagnostics.h"
@@ -36,6 +38,7 @@ public:
 NotesPanel::NotesPanel (PaulaProcessor& p) : proc (p)
 {
     setWantsKeyboardFocus (true);
+    for (auto& b : cmpBox) { b.setMultiLine (true, true); b.setReadOnly (true); b.setScrollbarsShown (true); b.setCaretVisible (false); addChildComponent (b); }
     box.setMultiLine (true, true);
     box.setReturnKeyStartsNewLine (true);
     box.setScrollbarsShown (true);
@@ -117,7 +120,17 @@ void NotesPanel::show (bool fb)
     if (fb) startTimerHz (5); else stopTimer();   // (the images follow the cursor's entry)
     loading = true;
     box.setText (fb ? feedbackFile().loadFileAsString() : juce::String::fromUTF8 (proc.song.notes.c_str()), false);
-    box.setInputRestrictions (fb ? 0 : kMaxSongNotes);
+    // (PW-WP3) as many letters as the song's bytes hold - never one that would be cut when it is saved
+    struct Limit : juce::TextEditor::InputFilter
+    {
+        juce::String filterNewText (juce::TextEditor& ed, const juce::String& in) override
+        {
+            const auto room = kMaxSongNotes - (int) (ed.getText().getNumBytesAsUTF8() - ed.getHighlightedText().getNumBytesAsUTF8());
+            return prv::notes::cut (in, std::max (0, room));
+        }
+    };
+    box.setInputFilter (fb ? nullptr : new Limit(), true);
+    if (fb) compare = nullptr;
     loading = false;
     resized();
     box.grabKeyboardFocus();
@@ -139,7 +152,7 @@ void NotesPanel::keep()
         if (f.loadFileAsString().removeCharacters ("\r") != box.getText() && ! f.replaceWithText (box.getText())) status ("COULDN'T WRITE THE FEEDBACK NOTES TO " + f.getFullPathName());
         return;
     }
-    const std::string now = box.getText().substring (0, kMaxSongNotes).toStdString();
+    const std::string now = prv::notes::cut (box.getText()).toStdString();
     if (now == proc.song.notes) return;
     const bool first = proc.song.notes.empty();
     if (! undoTaken) { proc.history.settings ("SONG NOTES"); undoTaken = true; }   // (one undo step for the visit)
@@ -381,7 +394,8 @@ juce::File NotesPanel::exportFeedback (juce::File folder)
     if (! feedback) show (true);
     keep();
     if (box.getText().trim().isEmpty()) { status ("NOTHING TO EXPORT YET"); return {}; }
-    if (folder == juce::File()) folder = juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
+    if (folder == juce::File()) folder = prv::storage::folder (prv::storage::Place::Feedback);   // (item 6: the Desktop unless the user chose a place)
+    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return {}; }
     const auto f = folder.getNonexistentChildFile ("Twisted Tracker feedback " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d"), ".txt", false);
     if (! f.replaceWithText (box.getText())) { status ("COULDN'T WRITE " + f.getFullPathName()); return {}; }
     status ("FEEDBACK EXPORTED: " + f.getFileName().toUpperCase() + " IN " + folder.getFullPathName().toUpperCase() + " - SEND IT OVER (YOUR NOTES STAY HERE TOO)");
@@ -392,7 +406,8 @@ juce::File NotesPanel::exportZip (juce::File folder)
 {
     if (! feedback) show (true);
     keep();
-    if (folder == juce::File()) folder = juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
+    if (folder == juce::File()) folder = prv::storage::folder (prv::storage::Place::Feedback);   // (item 6: the Desktop unless the user chose a place)
+    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return {}; }
     juce::String why;
     const auto z = feedback::exportZip (box.getText(), feedbackFile(), folder, sessionNow(), why);
     if (z == juce::File()) { status ("NO ZIP: " + why); return {}; }
@@ -408,8 +423,34 @@ juce::String NotesPanel::hint() const
                     : juce::String ("SAVED IN THE SONG. ESC CLOSES.\nWITH NOTES, IT WON'T OPEN IN BETA 1 TO 3.");
 }
 
+void NotesPanel::setLink (const Link& l)
+{
+    const bool same = l == link;
+    link = l;   // (its keys do what they do now, even when it says the same)
+    if (same || ! isVisible() || feedback) return;
+    const auto caret = box.getCaretPosition();
+    resized(); repaint();
+    box.setCaretPosition (caret);
+}
+void NotesPanel::setCompare (std::shared_ptr<Compare> c)
+{
+    if (c != nullptr) keep();
+    compare = std::move (c);
+    if (isVisible() && ! feedback) { resized(); repaint(); if (compare == nullptr) box.grabKeyboardFocus(); }
+}
+void NotesPanel::songNotesReplaced()
+{
+    if (! isVisible() || feedback) return;
+    loading = true;
+    box.setText (juce::String::fromUTF8 (proc.song.notes.c_str()), false);
+    loading = false;
+    box.moveCaretToEnd();
+    repaint();
+}
+
 bool NotesPanel::keyPressed (const juce::KeyPress& k)
 {
+    if (compare != nullptr && k.getKeyCode() == juce::KeyPress::escapeKey) { setCompare (nullptr); return true; }
     if (k.getKeyCode() == juce::KeyPress::escapeKey) { if (viewingImage()) { viewer->onClose(); return true; } close(); return true; }
     // (PB-010, Test Build 4) the rest stays here (Tab from the text, Delete, the arrows, note keys): it used to reach the pattern
     // behind the panel or the side section last clicked. The window's shortcuts (Cmd / Ctrl, the function keys) still go on
@@ -453,7 +494,57 @@ void NotesPanel::resized()
         key (copyBtn, 8);
         r.removeFromTop (gap);
     }
-    if (! feedback) { stripArea = {}; hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt(); }
+    board.clear();
+    copyBtn.setVisible (compare == nullptr);
+    box.setVisible (compare == nullptr);
+    for (auto& b : cmpBox) b.setVisible (false);
+    if (! feedback)
+    {
+        stripArea = {};
+        const float k = board.S (1);
+        if (compare != nullptr)
+        {
+            hintArea = {};
+            auto s = r.removeFromTop (k * 58); r.removeFromTop (gap);
+            board.plate (s, {}, {}, true);
+            s = s.reduced (k * 12, k * 4);
+            board.text ("THE NOTES WERE CHANGED IN BOTH PLACES.", s.removeFromTop (s.getHeight() * 0.5f), 19, boardcol::amber);
+            board.text ("Nothing is lost whichever you pick: the other copy goes into Versions.", s, 17);
+            auto keys = r.removeFromBottom (k * 42); r.removeFromBottom (gap);
+            auto put = [&] (const juce::String& t, std::function<void()> fn, bool main, bool right, bool on = true) { const float w = board.keyWidth (t, k * 40); board.key (t, right ? keys.removeFromRight (w) : keys.removeFromLeft (w), std::move (fn), main ? Board::Look::Main : Board::Look::Normal, on); if (right) keys.removeFromRight (gap); else keys.removeFromLeft (gap); };
+            put ("JOIN THEM", compare->join, true, false, compare->canJoin); put ("USE THIS ONE", compare->useHere, false, false); put ("USE THE OUTSIDE ONE", compare->useOutside, false, true);
+            board.text (compare->note, keys, 17, boardcol::soft, 2);
+            const float w = (r.getWidth() - gap) * 0.5f;
+            const auto base = juce::StringArray::fromLines (prv::notes::norm (compare->base));
+            for (int i = 0; i < 2; ++i)
+            {
+                auto half = i == 0 ? r.removeFromLeft (w) : r.removeFromRight (w);
+                board.plate (half, i == 0 ? "HERE, IN THE APP" : "SONG NOTES.MD", i == 0 ? juce::String() : juce::String ("changed outside"));
+                half.removeFromTop (k * Board::kTitleH);
+                auto& b = cmpBox[i];
+                b.setVisible (true); b.setBounds (half.reduced (k * 6).toNearestInt());
+                b.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff0f141a)); b.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff37434f)); b.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour (0xff37434f));
+                b.setFont (modern::live().mono (18.0f));
+                b.clear();
+                for (const auto& l : juce::StringArray::fromLines (i == 0 ? compare->here : compare->outside)) { b.setColour (juce::TextEditor::textColourId, base.contains (l) ? boardcol::text : juce::Colour (0xff8ff0bf)); b.insertTextAtCaret ((base.contains (l) || l.isEmpty() ? juce::String ("  ") : juce::String ("+ ")) + l + "\n"); }
+                b.setCaretPosition (0);
+            }
+        }
+        else
+        {
+            hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
+            if (link.text.isNotEmpty())
+            {
+                auto s = r.removeFromTop (k * 64); r.removeFromTop (gap);
+                board.plate (s, {}, {}, link.warn);
+                s = s.reduced (k * 12, k * 6);
+                auto put = [&] (const juce::String& t, std::function<void()> fn, bool main) { if (t.isEmpty()) return; const float w = board.keyWidth (t, k * 38); board.key (t, s.removeFromRight (w).withSizeKeepingCentre (w, k * 38), std::move (fn), main ? Board::Look::Main : Board::Look::Normal); s.removeFromRight (gap); };
+                put (link.key2, link.fn2, false); put (link.key1, link.fn1, link.main1);
+                board.text (link.text, s.removeFromTop (s.getHeight() * 0.52f), 19, link.warn ? boardcol::amber : boardcol::green);
+                board.text (link.detail, s, 17, boardcol::text, 1);
+            }
+        }
+    }
     box.setBounds (r.toNearestInt());
     layoutStrip();
     if (viewer != nullptr) viewer->setBounds (getLocalBounds());
@@ -477,6 +568,8 @@ void NotesPanel::paint (juce::Graphics& g)
     g.fillAll (sk.bg);
     g.setColour (sk.rule);
     g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.5f));
+    if (! feedback) board.paint (g);
+    if (compare != nullptr) return;
     const auto lines = juce::StringArray::fromLines (hint());
     const bool mod = modern::appliesTo (*this);
     const auto font = modern::live().labelLight (14);
