@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 12 |
+| PB | Correction implemented | 13 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -34,7 +34,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 12 |
+| PF | Correction implemented | 13 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
 | PF | Triaged | 9 |
@@ -44,7 +44,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 3 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **137** |
+| **All** | | **139** |
 
 ## Bugs (PB)
 
@@ -78,6 +78,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-026 | 2026-12-24 | MOD-02: hidden legacy assignments: every active assignment must be discoverable, identifiable and removable | The matrix lists the song's older modulators and PW.5's mixer bank beside the new banks, each route editable and removable; a control's tag names them too | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation matrix | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (matrix) | Pending | Pending |
 | PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
 | PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
+| PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | Pending |
 
 ### PB-001
 
@@ -303,6 +304,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** unknown
 - **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
 
+### PB-029
+
+- **Reproduction:** LEARN while another parameter is modulated
+- **Expected:** The control moved by hand is learned
+- **Actual:** Another parameter could be
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending)
+
 ## Feature requests (PF)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -373,6 +382,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-064 | 2026-12-24 | PW6-C03: faster access to mixer inserts: empty = chooser, built-in = its controls, AU / VST = its floating editor, Shift-click = Paula's settings and modulation | One rule (MixerPage::clickInsert) for tracks, groups, sends and the master, on the strips and the channel page. Shift-click no longer bypasses: BYPASS is on the right-click and the effect's page | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Mixer inserts | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface (C03 / UI-01) | Pending | Pending |
 | PF-065 | 2026-12-24 | MOD-04 / UI-02: hosted parameters hard to modulate or automate; the huge parameter list unwanted | Five dials per hosted plug-in with LEARN, kept in the song by parameter ID (chunk HDIA), mapped by drop or right-click, AUTOMATE on the right-click; the list only with ALL PARAMETERS | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface (hosted dials); files.robustness COMPAT-032 | Pending | Pending |
 | PF-066 | 2026-12-24 | UI-03: PW.5 test 23: automation works, but nothing shows which parameter is automated | AUTO on knobs, dials, faders, bars and the parameter list while an automation lane or a recorded move plays that control | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Automation marks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (automation marks) | Pending | Pending |
+| PF-067 | 2026-12-25 | R01: modulate an instrument's filter and envelope knobs on PARAMS | The instrument strip target's params 3-18 (ModInstShape): filter, both envelopes, WIDTH, in the voice and in a plug-in instrument's shaping; ramped, 16-sample settings; bank layout 3 | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | PARAMS / modulation banks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | EngineTest shapemod; ui2_test pw6Corrections; files.robustness COMPAT-032 | Pending | Pending |
 
 ### PF-001
 
@@ -901,6 +911,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** None
 - **Notes:** unknown
 - **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-067
+
+- **Reproduction:** Drop LFO 1 on CUT
+- **Expected:** The filter moves
+- **Actual:** Refused
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending)
 
 ## GUI and usability (PG)
 

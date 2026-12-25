@@ -1,0 +1,53 @@
+Test project /home/claude/clang
+      Start  4: files.robustness
+ 1/20 Test  #4: files.robustness .................   Passed   59.15 sec
+      Start  5: app.processor
+ 2/20 Test  #5: app.processor ....................   Passed   46.67 sec
+      Start  6: app.pb002
+ 3/20 Test  #6: app.pb002 ........................   Passed    0.36 sec
+      Start  7: app.pb004
+ 4/20 Test  #7: app.pb004 ........................   Passed    0.11 sec
+      Start  8: app.new022
+ 5/20 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 6/20 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+ 7/20 Test #10: app.new030lifetime ...............   Passed    0.59 sec
+      Start 11: app.tablepreview
+ 8/20 Test #11: app.tablepreview .................   Passed    0.08 sec
+      Start 12: app.stack512
+ 9/20 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+10/20 Test #13: app.tablepublish .................   Passed    0.61 sec
+      Start 14: app.tb6browse
+11/20 Test #14: app.tb6browse ....................   Passed    0.62 sec
+      Start 15: app.monitor
+12/20 Test #15: app.monitor ......................   Passed    0.37 sec
+      Start 16: app.mf007taps
+13/20 Test #16: app.mf007taps ....................   Passed    0.13 sec
+      Start 17: app.mftelemetry
+14/20 Test #17: app.mftelemetry ..................   Passed    0.41 sec
+      Start 19: study.pb008sr
+15/20 Test #19: study.pb008sr ....................   Passed    0.95 sec
+      Start 34: instruments.integration
+16/20 Test #34: instruments.integration ..........   Passed    9.16 sec
+      Start 35: beta.journeys
+17/20 Test #35: beta.journeys ....................   Passed   97.00 sec
+      Start 36: drums.rehit
+18/20 Test #36: drums.rehit ......................   Passed   30.62 sec
+      Start 37: heritage.baseline
+19/20 Test #37: heritage.baseline ................   Passed    1.93 sec
+      Start 38: engine.all
+
+--- the environment restarted during engine.all: that test run again, whole ---
+Test project /home/claude/clang
+    Start 38: engine.all
+1/1 Test #38: engine.all .......................   Passed  605.72 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+engine    = 605.72 sec*proc (1 test)
+
+Total Test time (real) = 605.73 sec
+EXIT 0

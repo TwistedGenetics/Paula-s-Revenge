@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **72**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 21 |
+| CORRECTED | 22 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 101 |
+| OPEN | 100 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -212,7 +212,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
 | [NEW-071](#new-071) | A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present | M | CONFIRMED | G2 | CORRECTED |
-| [NEW-072](#new-072) | app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window | L | CONFIRMED | G2 | OPEN |
+| [NEW-072](#new-072) | app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-070](#new-070) | On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025) | M | OBSERVED | G2 | OPEN |
 | [NEW-069](#new-069) | On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-067](#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | G2 | CORRECTED |
@@ -1779,11 +1779,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-072
 
-**app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window** · priority L · CONFIRMED · gate G2 · **OPEN**
+**app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `docs/engineering/PW6_REPORT.md s2; docs/engineering/evidence/pw6_2026-12-24/`
 - **Evidence:** The check reads the whole process's heap. Failed 1 run in 9 on PW.5's code and 2 in 5 once on PW.6's; each time the one allocation was JUCE's timer thread posting a message, 0 on the audited (audio-path) thread. Eight further runs passed with no allocation on any thread.
-- **Plan:** Not changed. Proposed for the review: when another thread allocated during the window, measure again; an allocation on the audited thread still fails at once.
+- **Plan:** CORRECTED (PW.6 final corrections R04, 25 Dec 2026): judged by the audited thread's own calls - no malloc-family call, operator new or free at all, balanced or not (stricter than before) - and the process's heap may only grow by what other threads are seen asking for. Four planted controls; 12 of 12 runs passed. malloc counts on Linux only.
+- **Fix:** pw/mod-v4 PW.6 final corrections
 
 ## NEW-070
 

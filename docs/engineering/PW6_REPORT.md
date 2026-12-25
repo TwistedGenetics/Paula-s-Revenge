@@ -1,7 +1,7 @@
 # PW.6 — Unified modulation, POLAR navigation and the owner's studio corrections (24 Dec 2026)
 
 **For the independent engineering and visual review.** Branch `pw/mod-v4`. Briefs: docs/tasks/PW6_UNIFIED_MODULATION_BRIEF_2026-12-24.md and
-docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md. Package A (the engine) has its own report: PW6_A_ENGINE_REPORT.md.
+docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md; the final corrections (section 7): docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md. Package A (the engine) has its own report: PW6_A_ENGINE_REPORT.md.
 **Linux only: native NOT RUN.** No Mac build, merge to main or release was made. The PW.5 DMG is untouched.
 
 ## 1. What is implemented
@@ -44,7 +44,7 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md. Package A (the engine) 
 
   The last row is a fixed cost per block: about 4.5 % at the owner's 256 samples, and more than a core at 192 kHz / 32. Nothing was done about it: running the
   sources less often would change how songs sound.
-- **PR-AUD-009.** Intermittent before PW.6 too. It measures the whole process's heap, so a message from JUCE's timer thread inside that instant fails it. The
+- **PR-AUD-009** (as it stood at `6dc5c53`; corrected since: section 7, R04). Intermittent before PW.6 too. It measures the whole process's heap, so a message from JUCE's timer thread inside that instant fails it. The
   audio path itself allocated nothing in any run. Eight more runs: 8 passed, no allocation on any thread. **The check is unchanged.** Proposal for the review:
   repeat the window when another thread allocated in it, and keep failing at once on any allocation by the audio path.
 
@@ -81,8 +81,7 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md. Package A (the engine) 
 ## 5. Remaining limitations
 - **Native NOT RUN.** To check on the Mac: UI-01 (`Source/mac/PluginWindowFront.mm` changed and has not been compiled), real plug-ins' LEARN, C01 / C02 with a Mac
   keyboard, and NEW-070 (carried over).
-- **PARAMS' FILTER and envelope knobs can't be modulated.** The sample engine has no modulation input for them; VOL, OUT and PAN can. Adding it is an engine change, for
-  the review to decide.
+- PARAMS' FILTER and envelope knobs: modulated since the final corrections (section 7, R01).
 - **PARAMS' layout.** The approved page shows one arrangement for samples; the existing modules were kept and arranged side by side above the dock, with the knobs at the
   size the owner approved before (MF-006).
 - **The mixer's bank.** The HTML shows one bank for the whole mixer; the brief (s2, s5) asks for one per channel and takes precedence. Built per channel.
@@ -117,3 +116,70 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md. Package A (the engine) 
 | 19 | An older song with a modulated Pro-L 2 parameter: remove that route in the matrix while playing | The control stops at its own value |
 | 20 | Play and watch the mixer's master meter and the top bar's; move MONITOR | They agree; MONITOR changes neither |
 | 21 | Save and reopen a song using all of this (test 26) | Everything as it was |
+| 22 | A sample with a bassline or break, filter on LOW: drop LFO 1 on CUT, ENV 1 on RES, then play | You hear the filter move; the marker on the ring follows it |
+| 23 | Drop LFO 2 on VOL ENVELOPE's DEC and on the filter's ATK; then the same on a built-in synth and on a plug-in synth (FILTER AND ENVELOPES...) | The notes get shorter and longer; the attack softens and sharpens |
+| 24 | PAULA SVF: right-click DRV. Then pick another MODEL and map it | Refused, with the reason; then it works |
+| 25 | While a song plays with LFO 1 on one of a plug-in's parameters: LEARN under another dial, move a different control in the plug-in's window | The control you moved is learned, never the modulated one. Try it with Pro-L 2 and two or three of your usual plug-ins |
+| 26 | LEARN, then Esc. LEARN, then PICK IT FROM THE LIST... on a dial's right-click | Cancelled; then the parameter you click is taken |
+| 27 | Your one finished song with older modulation: play it, open MODULATION, REMOVE one older route while it plays | It sounds as before; that movement stops, everything else goes on |
+| 28 | A full project at 48 kHz / 256 with plenty of modulation | No crackles; note the CPU figure at the top right |
+
+## 7. Final corrections (25 Dec 2026)
+Brief: docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md (PW.6 provisionally accepted; R01-R05). The interface was not redesigned.
+
+### R01 - an instrument's filter and envelopes modulated
+- **What can be moved:** CUT, RES, AMT, KEY, DRV, MIX, the character knob, both envelopes' ATK / DEC / SUS / REL, and WIDTH. On samples, built-in synths and hosted plug-in instruments.
+- **How:** new parameters of the instrument's strip target (2400 + instrument, params 3-18), so the bank, dock, rings, matrix, undo, duplicate and reorder treat them as any other control.
+  An amount is a part of the knob's travel (CUT and the times move by ratio). Offsets are ramped across the block; settings are taken every 16 samples, as the filter already did, and the volume SUSTAIN every sample.
+- **Nothing else changed:** an instrument with none of these routes runs the code it ran before (the heritage renders check it). PATTERN filter commands still win, and are moved from where they set the filter.
+- **File:** a song with such a route is written at bank layout 3, which PW.5 refuses. Every other song is written as before.
+- **Heard one block after the source,** as VOL, OUT and PAN already are. REL is read when the note is let go.
+- **Not modulated, and why:** **MONO** (its lowest step is a switch, and moving it redesigns the crossover's filters while they run); **PITCH** (whole semitones, read at the note), **FINE**, SEMI and LINES (number boxes with no ring in the approved design);
+  **DRV / MIX** on PAULA SVF and **CHAR** on the non-character models (that filter has no such stage: refused, with the reason).
+
+### R02 - older modulation, as the reduced scope
+No change was needed. Older routes are listed in the matrix and removed one at a time; a removed one stops at once, the rest, the bank's routes and the automation stay. New assignments go into the banks. Nothing is converted.
+
+### R03 - LEARN
+- It takes the control the plug-in says was **grabbed** in its window, once it moves. The value alone can't tell: an Audio Unit reports Paula's own modulation as a change too.
+- A plug-in that sends no such notice: the one parameter that moved, never one the song moves (route, automation, knob command, MACRO), one already moving by itself, or a meter. If several moved, none is taken and the status line says so.
+- Armed: the key is lit (MOVE IT...) and the title says what to do. It ends after learning, and on Esc, the key again, another plug-in or leaving the page.
+- By hand: PICK IT FROM THE LIST..., or PUT IT ON DIAL 1-5 in ALL PARAMETERS. The parameter is kept by its ID, as before.
+- The older LEARN keys (KNOBS AND AUTO, LEARN AUTO A / B) are unchanged.
+
+### R04 - PR-AUD-009
+The check now judges the audio path by that thread's own calls: no allocation and no free at all, even balanced ones, which the old check could miss. The process's heap is still watched: it may only grow by what other threads are seen asking for. Four planted controls prove both sides:
+a block kept on the audio path and one made and given back there are caught, another thread's isn't blamed on it, and growth nobody asked for is caught. 12 of 12 runs passed. **Linux only for the malloc counts;** macOS and Windows count `operator new` as before.
+
+### R05 - performance
+The unused-source optimisation is kept, and the engine wasn't redesigned. New `profile.studio`: a whole song - 16 tracks, 16 instruments, four subgroups, 39 built-in and 4 stand-in hosted effects, 18 automation lanes - with and without 28 banks and 174 routes.
+
+| Rate / block | Without modulation | With it | The modulation |
+|---|---|---|---|
+| **48 kHz / 256** | 1.52 ms (28.6 %) | 1.80 ms (33.7 %) | 5.1 % of a core |
+| 48 kHz / 128 | 0.79 ms (29.5 %) | 0.95 ms (35.6 %) | 6.1 % |
+| 48 kHz / 512 | 2.95 ms (27.7 %) | 3.44 ms (32.3 %) | 4.6 % |
+| 96 kHz / 256 | 1.49 ms (55.7 %) | 1.76 ms (66.1 %) | 10.4 % |
+
+Mean time a block and the share of one core; no late block in this run, no allocation in any. Four later runs, when the shared machine was busier, spread widely (48 kHz / 256: 27-34 % with modulation, 2 late blocks in one run; at 96 kHz some late blocks
+both with and without modulation). All are in evidence/pw6_final_2026-12-25/studio_load_linux.txt. They say the load is ordinary; they don't settle the Mac.
+
+Measured on this Linux machine, **not** on the M2 Max; it runs in the native profile step at the next build. Hosted plug-ins are stand-ins. The known extreme (every source of all 91 banks on, 14,560 routes) is unchanged: section 2.
+
+### Results of the final corrections (Linux)
+
+| Check | Result |
+|---|---|
+| Full GUI suite (`ui2_test`) | **2119 / 2119** |
+| Every ctest entry, GCC (engine, heritage, files, processor, lab, profiles) | **44 / 44** |
+| Clang / FMA preflight, engine label | **20 / 20** (engine.all run again whole after the environment restarted during it) |
+| `shapemod`: each knob routed against the knob set there, on samples and plug-in instruments | 34 / 34 identical; back exactly when the route goes; no jump; 0 allocations |
+| ASan + UBSan: the engine's modulation, the file tests, the PW.6 GUI sections | no findings |
+| TSan: edits, the new destinations included, against a playing audio thread | 0 warnings |
+| macOS and Windows | **NOT RUN** |
+
+- Three existing LEARN checks now send the gesture a plug-in's window sends; before, they only changed the value. The PR-AUD-009 check was replaced as described in R04.
+- A screenshot showed the new rings cut off at the top of small knobs: corrected (`Widgets.cpp`).
+- Evidence and screenshots: evidence/pw6_final_2026-12-25.
+
+**Needs the Mac:** LEARN with real AU and VST3 plug-ins (their gestures), the load on the M2 Max, UI-01's window code (never compiled), C01 / C02 on a Mac keyboard, and NEW-070.

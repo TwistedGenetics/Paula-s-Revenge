@@ -2570,12 +2570,12 @@
    "location": "docs/engineering/PW6_REPORT.md s2; docs/engineering/evidence/pw6_2026-12-24/",
    "disposition": "CONFIRMED",
    "evidence": "The check reads the whole process's heap. Failed 1 run in 9 on PW.5's code and 2 in 5 once on PW.6's; each time the one allocation was JUCE's timer thread posting a message, 0 on the audited (audio-path) thread. Eight further runs passed with no allocation on any thread.",
-   "plan": "Not changed. Proposed for the review: when another thread allocated during the window, measure again; an allocation on the audited thread still fails at once.",
+   "plan": "CORRECTED (PW.6 final corrections R04, 25 Dec 2026): judged by the audited thread's own calls - no malloc-family call, operator new or free at all, balanced or not (stricter than before) - and the process's heap may only grow by what other threads are seen asking for. Four planted controls; 12 of 12 runs passed. malloc counts on Linux only.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": "",
-   "class": "DECISION",
-   "class_note": "PW.6 (24 Dec 2026): a test measuring another thread's allocation; the audio path allocated nothing. Check unchanged; correction proposed for the review."
+   "status": "CORRECTED",
+   "fix": "pw/mod-v4 PW.6 final corrections",
+   "class": "CORRECTED",
+   "class_note": "PW.6 final corrections R04 (25 Dec 2026): the check judges the audio path by its own allocator calls (stricter), and explains any heap growth by other threads' calls; planted controls."
   },
   {
    "id": "NEW-070",

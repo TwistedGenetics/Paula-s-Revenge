@@ -6852,6 +6852,86 @@
           "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PF-067",
+      "date_reported": "2026-12-25",
+      "owner_description": "R01: modulate an instrument's filter and envelope knobs on PARAMS",
+      "technical_description": "The instrument strip target's params 3-18 (ModInstShape): filter, both envelopes, WIDTH, in the voice and in a plug-in instrument's shaping; ramped, 16-sample settings; bank layout 3",
+      "category": "Feature",
+      "app_version": "pw/mod-v4 6dc5c53 (reviewed checkpoint)",
+      "os": "macOS (owner)",
+      "component": "PARAMS / modulation banks",
+      "reproduction": "Drop LFO 1 on CUT",
+      "expected": "The filter moves",
+      "actual": "Refused",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "b659c7a",
+      "regression_test": "EngineTest shapemod; ui2_test pw6Corrections; files.robustness COMPAT-032",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "the same brief"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-029",
+      "date_reported": "2026-12-25",
+      "owner_description": "R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved",
+      "technical_description": "LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand",
+      "category": "Bug",
+      "app_version": "pw/mod-v4 6dc5c53 (reviewed checkpoint)",
+      "os": "macOS (owner)",
+      "component": "Hosted plug-in page",
+      "reproduction": "LEARN while another parameter is modulated",
+      "expected": "The control moved by hand is learned",
+      "actual": "Another parameter could be",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.6)",
+      "status": "Correction implemented",
+      "corrective_commit": "b659c7a",
+      "regression_test": "ui2_test pw6Corrections (R03)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "the same brief"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,4 @@
+PW.6 final corrections, Linux, clang 18, the final code (594aefa).
+ASan + UBSan, no findings: engine shapemod, unimod, modbank, modlinks, modgolden (0 checks failed each); the file tests (all passed); GUI pw6Corrections 10/10, pw6Interface 30/30, modv4Map 11/11, modv4D 2/2, modv4Floating 6/6.
+TSan, 0 warnings: pw6Threads (120 rounds of edits, the new destinations included, against a playing audio thread; 56,965 blocks).
+NOT RUN under sanitizers: the full GUI suite; the real VST3 test plug-ins (they can't be linked with the sanitizers here).
