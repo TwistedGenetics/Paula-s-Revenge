@@ -1,0 +1,6 @@
+The Mac run's one failing line: "item 38 sweep, LIVE: LEAK - Insert: the pattern's cursor (line 10 -> 0, track 2 -> 2)"
+On Linux (live_sweep_race_experiment.patch, never committed), before the correction:
+  after z, after Delete: not playing; one tick of the screen's timer, no key: line 10 -> 10
+  after 1 (LIVE launches its block): playing, FOLLOW on; one tick, no key: line 10 -> 0
+  60 ms given at Insert: the same failing line as the Mac's, 3 of 3 runs; as committed: 25 of 25 runs passed (the race is rare here)
+After the correction: with the same 60 ms, 19 / 19 in 3 of 3 runs; as committed, 19 / 19 in 3 of 3.

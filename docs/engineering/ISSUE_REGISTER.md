@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **74**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **75**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 112 |
+| CONFIRMED | 113 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 7 |
@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **74**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 22 |
+| CORRECTED | 25 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 102 |
+| OPEN | 100 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,8 +211,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
-| [NEW-073](#new-073) | ui2_test's real-window checks (pw6Interface) fail on a display smaller than their windows: 16 of the PW.6 Mac run's 17 GUI failures | M | CONFIRMED | G2 | OPEN |
-| [NEW-074](#new-074) | The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy | M | CONFIRMED | G2 | OPEN |
+| [NEW-075](#new-075) | ui2_test's keyboard sweep now and then blames the key after 1 on the LIVE page for the cursor moving (the second PW.6 Mac run's only GUI failure, 2137 / 2138) | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-073](#new-073) | ui2_test's real-window checks (pw6Interface) fail on a display smaller than their windows: 16 of the PW.6 Mac run's 17 GUI failures | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-074](#new-074) | The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-071](#new-071) | A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-072](#new-072) | app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-070](#new-070) | On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025) | M | OBSERVED | G2 | OPEN |
@@ -1770,21 +1771,32 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
+## NEW-075
+
+**ui2_test's keyboard sweep now and then blames the key after 1 on the LIVE page for the cursor moving (the second PW.6 Mac run's only GUI failure, 2137 / 2138)** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `docs/engineering/PW6_REPORT.md s9; docs/engineering/evidence/pw6_build_r2_2026-12-25/live_sweep_race_result.txt`
+- **Evidence:** LIVE's 1 launches its block, by design; FOLLOW then moves the cursor to line 0 at the screen's next tick. If the tick falls while the next key (Insert) is pressed, the sweep reports Insert. One tick with no key does the same; a 60 ms wait at Insert gives the Mac's line every time.
+- **Plan:** CORRECTED: the sweep stops the block it launched and settles before the next key. Linux only; native NOT RUN since.
+- **Fix:** pw/mod-v4 after 4d69fcb
+
 ## NEW-073
 
-**ui2_test's real-window checks (pw6Interface) fail on a display smaller than their windows: 16 of the PW.6 Mac run's 17 GUI failures** · priority M · CONFIRMED · gate G2 · **OPEN**
+**ui2_test's real-window checks (pw6Interface) fail on a display smaller than their windows: 16 of the PW.6 Mac run's 17 GUI failures** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `docs/engineering/PW6_REPORT.md s8; docs/engineering/evidence/pw6_build_2026-12-25/`
 - **Evidence:** The runner's display is 1024 x 681 usable; the checks click through windows up to 1440 x 940. JUCE's Mac peer drops a click where the window isn't on the screen, and the Mac enforces POLAR's 1280 x 800 minimum on the 1024 x 700 case. Both limits imposed on Linux give the same 16 failing lines, word for word.
-- **Plan:** Not changed. Those checks are not validated on the Mac. Proposed: bring the point clicked onto the display, use POLAR's real minimum, and a switch that imposes the Mac's limits in the Linux run.
+- **Plan:** CORRECTED (4d69fcb): shown at half size, whole on the display, by JUCE's scale factor, with real clicks; UI2_MAC_DISPLAY imposes the Mac's rules on Linux. Native run 51800112596: all 16 pass.
+- **Fix:** 4d69fcb
 
 ## NEW-074
 
-**The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy** · priority M · CONFIRMED · gate G2 · **OPEN**
+**The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `docs/engineering/PW6_REPORT.md s8; docs/engineering/evidence/pw6_build_2026-12-25/native_sign_package_gui_steps.txt`
 - **Evidence:** The runner's disk image service was busy (its helper was still running at the end of the job). The signed app's zip had been made and uploaded; the same step worked in PW.5.
-- **Plan:** Not changed. Proposed: up to four tries, 15 s apart (the diff is in the report).
+- **Plan:** CORRECTED (4d69fcb): up to four tries, 15 s apart. Native run 51800112596 made the DMG, verified VALID.
+- **Fix:** 4d69fcb
 
 ## NEW-071
 
@@ -1810,7 +1822,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 - **Location (verified):** `docs/engineering/evidence/pw5_build_2026-12-24/native_run51600291308/native_gui_step_text.txt; the full ui2_test.txt (with the printed positions) is in the run's native-gui-macos artifact, which this session cannot download`
 - **Evidence:** Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.
-- **Plan:** CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Proposed: place it inside the display (PW6_REPORT.md s8). The owner's own check of move, close, reopen still stands.
+- **Plan:** CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Corrected (4d69fcb): placed inside the display; passes natively in run 51800112596. The owner's own check of move, close, reopen still stands.
 
 ## NEW-069
 

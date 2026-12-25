@@ -1,0 +1,26 @@
+diff --git a/tools/gui_audit/ui2_test.cpp b/tools/gui_audit/ui2_test.cpp
+index 9432efc..4d55734 100644
+--- a/tools/gui_audit/ui2_test.cpp
++++ b/tools/gui_audit/ui2_test.cpp
+@@ -5924,7 +5924,7 @@ struct Ui2Test
+                 auto* from = page;
+                 if (auto* fc = juce::Component::getCurrentlyFocusedComponent(); fc != nullptr && (fc == page || page->isParentOf (fc))) from = fc;
+                 route (*from, K (code));
+-                pump (1);
++                pump (std::getenv ("EXP_WAIT") != nullptr && v == V::Live && code == K::insertKey ? 60 : 1);
+                 juce::String what;
+                 if (song.sequence != sq) what << "the SEQUENCE (" << (int) sq.size() << " -> " << (int) song.sequence.size() << " positions) ";
+                 if (cells() != ce) what << "the pattern's notes ";
+@@ -5932,6 +5932,12 @@ struct Ui2Test
+                 if ((st.seqPos != p0 || st.block != b0) && ! (v == V::Live && code == '1')) what << "the song position (" << p0 << " -> " << st.seqPos << ", block " << b0 << " -> " << st.block << ") ";
+                 if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
+                 if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++leaks; }
++                if (const char* x = std::getenv ("EXP_TICK"); x != nullptr && v == V::Live && juce::String (kname) == juce::String (x))
++                {
++                    const int l1 = st.line; const bool pl = r.proc->player.isPlaying(), fo = st.follow;
++                    ed.timerCallback(); line ("   EXP after " + juce::String (kname) + ": playing " + juce::String ((int) pl) + ", follow " + juce::String ((int) fo) + "; one tick of the screen's timer, no key: line " + juce::String (l1) + " -> " + juce::String (st.line));
++                    st.line = l1;
++                }
+                 if (st.view != v) { ed.setView (v); ed.refreshAll(); pump (2); }
+             }
+             check (moved.isEmpty(), "item 38 sweep, " + juce::String (name) + ": " + (moved.isEmpty() ? juce::String ("no key reached the sequencer or the pattern") : "LEAK - " + moved.joinIntoString ("; ")));

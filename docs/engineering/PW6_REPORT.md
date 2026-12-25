@@ -232,3 +232,31 @@ Read from the log, which prints only failures and the total (2138: 19 more than 
 +          done
 ```
 A second run would take about 70 minutes and needs the owner's authorisation.
+
+## 9. The second Mac build (25 Dec 2026): a DMG, and one GUI check failed
+Authorised by the owner at 14:20, before ChatGPT reviewed section 8's corrections. **An owner-testing build, not a reviewed one.**
+
+| | |
+|---|---|
+| Run | [51800112596](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51800112596), macOS only |
+| Commit | `a1446fc2bdeb1915d3eb3c3b05457c2c7ed344a0` on `integration/pw6-mac-r2` (code `4d69fcb`; **the app's own code is the first build's**, `2a8e352`) |
+| DMG | [TwistedTracker-macOS-DMG](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51800112596/artifacts/17855928442); `hdiutil verify`: VALID |
+| DMG SHA-256 | `72a5a45dd4b64b5d078a2c0086532b4994db6dcf441eb1959edd4cfdee05e292` (printed by the run; not downloaded or opened here) |
+| Signing | Ad-hoc, not notarised (no Developer ID secrets, as before) |
+
+| Gate | Result |
+|---|---|
+| Native engine tests | **20 / 20** |
+| Native profiles | 15 / 15 |
+| Disk image | Made (NEW-074 did not come back) |
+| **Native GUI checks** | **FAILED: 2137 / 2138.** All 17 of the first run's failures pass, NEW-070 included |
+
+**The one failure is in the test (NEW-075), not found in the app.** The keyboard sweep reported that Insert, on the LIVE page, moved the pattern's cursor to line 0. The key before it, `1`, launches a block there, as it should. The song then plays, and FOLLOW moves the cursor at the
+screen's next tick. On the Mac that tick fell just as Insert was pressed. On Linux one tick moves the cursor with no key pressed at all, and 60 ms of waiting gives the Mac's line word for word. The check passed in the first Mac run with the same app.
+Corrected after the build: the sweep stops the block it launched before pressing the next key. Proven with the same 60 ms wait. **The gate still counts as failed; no further build was started.**
+
+**What changed since section 8's proposal.** The large test windows are shown at half size, whole on the display, instead of being moved: macOS may refuse to move a title bar off the top. `UI2_MAC_DISPLAY=1` imposes the Mac's display rules on a Linux run.
+
+**The studio song, on the runner:** 48 kHz / 256: 0.69 ms a block without modulation, 0.79 ms with it (**14.8 % of a core**); 48 kHz / 128: 15.4 %; 96 kHz / 256: 28.8 %. No late block, no allocation. The M2 Max is still to be measured by ear and by the CPU figure (checklist 28).
+
+**Still only the owner can check:** the yellow button itself, LEARN with real plug-ins, and everything in section 6.

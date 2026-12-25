@@ -1,0 +1,53 @@
+shell: /bin/bash -e {0}
+##[endgroup]
+##[group]Run PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+[36;1mPRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml[0m
+shell: /bin/bash -e {0}
+##[endgroup]
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+      Start  4: files.robustness
+ 1/20 Test  #4: files.robustness .................   Passed   44.79 sec
+      Start  5: app.processor
+ 2/20 Test  #5: app.processor ....................   Passed   42.53 sec
+      Start  6: app.pb002
+ 3/20 Test  #6: app.pb002 ........................   Passed    0.30 sec
+      Start  7: app.pb004
+ 4/20 Test  #7: app.pb004 ........................   Passed    0.14 sec
+      Start  8: app.new022
+ 5/20 Test  #8: app.new022 .......................   Passed    0.04 sec
+      Start  9: app.new030
+ 6/20 Test  #9: app.new030 .......................   Passed    0.04 sec
+      Start 10: app.new030lifetime
+ 7/20 Test #10: app.new030lifetime ...............   Passed    0.56 sec
+      Start 11: app.tablepreview
+ 8/20 Test #11: app.tablepreview .................   Passed    0.43 sec
+      Start 12: app.stack512
+ 9/20 Test #12: app.stack512 .....................   Passed    0.04 sec
+      Start 13: app.tablepublish
+10/20 Test #13: app.tablepublish .................   Passed    5.87 sec
+      Start 14: app.tb6browse
+11/20 Test #14: app.tb6browse ....................   Passed    3.76 sec
+      Start 15: app.monitor
+12/20 Test #15: app.monitor ......................   Passed    0.29 sec
+      Start 16: app.mf007taps
+13/20 Test #16: app.mf007taps ....................   Passed    0.12 sec
+      Start 17: app.mftelemetry
+14/20 Test #17: app.mftelemetry ..................   Passed    3.34 sec
+      Start 19: study.pb008sr
+15/20 Test #19: study.pb008sr ....................   Passed    1.10 sec
+      Start 34: instruments.integration
+16/20 Test #34: instruments.integration ..........   Passed    8.48 sec
+      Start 35: beta.journeys
+17/20 Test #35: beta.journeys ....................   Passed   70.40 sec
+      Start 36: drums.rehit
+18/20 Test #36: drums.rehit ......................   Passed   20.32 sec
+      Start 37: heritage.baseline
+19/20 Test #37: heritage.baseline ................   Passed    2.09 sec
+      Start 38: engine.all
+20/20 Test #38: engine.all .......................   Passed  305.22 sec
+
+100% tests passed out of 20
+
+Label Time Summary:
+engine    = 509.88 sec*proc (20 tests)
+quick     = 133.15 sec*proc (17 tests)

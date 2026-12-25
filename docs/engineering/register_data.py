@@ -558,19 +558,26 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   "Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).",
   'G3', status='OPEN', fix='')
 
+# (PW.6 second Mac run 51800112596, 25 Dec 2026)
+I('NEW-075', "ui2_test's keyboard sweep now and then blames the key after 1 on the LIVE page for the cursor moving (the second PW.6 Mac run's only GUI failure, 2137 / 2138)", 'L',
+  'docs/engineering/PW6_REPORT.md s9; docs/engineering/evidence/pw6_build_r2_2026-12-25/live_sweep_race_result.txt',
+  'CONFIRMED',
+  "LIVE's 1 launches its block, by design; FOLLOW then moves the cursor to line 0 at the screen's next tick. If the tick falls while the next key (Insert) is pressed, the sweep reports Insert. One tick with no key does the same; a 60 ms wait at Insert gives the Mac's line every time.",
+  "CORRECTED: the sweep stops the block it launched and settles before the next key. Linux only; native NOT RUN since.",
+  'G2', status='CORRECTED', fix='pw/mod-v4 after 4d69fcb'),
 # (PW.6 Mac run 51788505661, 25 Dec 2026)
 I('NEW-073', "ui2_test's real-window checks (pw6Interface) fail on a display smaller than their windows: 16 of the PW.6 Mac run's 17 GUI failures", 'M',
   'docs/engineering/PW6_REPORT.md s8; docs/engineering/evidence/pw6_build_2026-12-25/',
   'CONFIRMED',
   "The runner's display is 1024 x 681 usable; the checks click through windows up to 1440 x 940. JUCE's Mac peer drops a click where the window isn't on the screen, and the Mac enforces POLAR's 1280 x 800 minimum on the 1024 x 700 case. Both limits imposed on Linux give the same 16 failing lines, word for word.",
-  "Not changed. Those checks are not validated on the Mac. Proposed: bring the point clicked onto the display, use POLAR's real minimum, and a switch that imposes the Mac's limits in the Linux run.",
-  'G2', status='OPEN', fix=''),
+  "CORRECTED (4d69fcb): shown at half size, whole on the display, by JUCE's scale factor, with real clicks; UI2_MAC_DISPLAY imposes the Mac's rules on Linux. Native run 51800112596: all 16 pass.",
+  'G2', status='CORRECTED', fix='4d69fcb'),
 I('NEW-074', "The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy", 'M',
   'docs/engineering/PW6_REPORT.md s8; docs/engineering/evidence/pw6_build_2026-12-25/native_sign_package_gui_steps.txt',
   'CONFIRMED',
   "The runner's disk image service was busy (its helper was still running at the end of the job). The signed app's zip had been made and uploaded; the same step worked in PW.5.",
-  "Not changed. Proposed: up to four tries, 15 s apart (the diff is in the report).",
-  'G2', status='OPEN', fix=''),
+  "CORRECTED (4d69fcb): up to four tries, 15 s apart. Native run 51800112596 made the DMG, verified VALID.",
+  'G2', status='CORRECTED', fix='4d69fcb'),
 # (PW.6, 24 Dec 2026) NEW-071 / NEW-072: the two investigations of the PW.6 continuation authorisation
 I('NEW-071', "A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present", 'M',
   'docs/engineering/PW6_REPORT.md s2; Tests/ModBankCapacity.cpp; EngineTest unimod part 12',
@@ -590,7 +597,7 @@ I('NEW-070', "On the Mac, a plug-in window closed by hand and reopened with OPEN
   'docs/engineering/evidence/pw5_build_2026-12-24/native_run51600291308/native_gui_step_text.txt; the full ui2_test.txt (with the printed positions) is in the run\'s native-gui-macos artifact, which this session cannot download',
   'OBSERVED',
   "Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.",
-  "CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Proposed: place it inside the display (PW6_REPORT.md s8). The owner's own check of move, close, reopen still stands.",
+  "CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Corrected (4d69fcb): placed inside the display; passes natively in run 51800112596. The owner's own check of move, close, reopen still stands.",
   'G2', status='OPEN', fix=''),
 
 # (PW.5 native run 51568794160, 24 Dec 2026) NEW-069: C03's "OUT to -INF: silent once settled" failed on the Mac
@@ -791,8 +798,9 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
- "NEW-074":    ("INVESTIGATE", "PW.6 Mac run 51788505661 (25 Dec 2026): hdiutil Resource busy, no DMG; a retry proposed, for the review."),
- "NEW-073":    ("INVESTIGATE", "PW.6 Mac run 51788505661 (25 Dec 2026): a fixture fault (windows larger than the runner's display), reproduced on Linux word for word; correction proposed, for the review."),
+ "NEW-075":    ("CORRECTED", "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test, native NOT RUN since."),
+ "NEW-074":    ("CORRECTED", "PW.6 (25 Dec 2026): the disk image step retries; run 51800112596 made the DMG."),
+ "NEW-073":    ("CORRECTED", "PW.6 (25 Dec 2026): the test windows fit the display; all 16 pass natively in run 51800112596."),
  "NEW-072":    ("CORRECTED", "PW.6 final corrections R04 (25 Dec 2026): the check judges the audio path by its own allocator calls (stricter), and explains any heap growth by other threads' calls; planted controls."),
  "NEW-070":    ("INVESTIGATE", "PW.5 replacement run 51600291308 (24 Dec 2026): the only native GUI failure (2024 / 2025) - a reopened plug-in window not exactly where it was closed on the Mac; fixture (screen constraint) or product (title-bar drift) to be told apart from the artifact's printed positions or the owner's checklist item 12."),
  "NEW-069":    ("CORRECTED", "PW.5 native run 51568794160 (24 Dec 2026): -156 dBFS left on a sample voice after OUT -> -INF on the Mac (FMA rounding in the band-limited steps; the C03 VOL 0 residue class). Option A (test only) approved and applied; GCC and Clang / FMA preflight passed; native confirmation in the replacement build."),
