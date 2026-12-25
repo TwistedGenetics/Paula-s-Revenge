@@ -1,0 +1,24 @@
+The Mac runner's limits imposed on Linux (small_display_experiment.patch, never committed to the source): clicks outside a 1024 x 681 display dropped, as JUCE's macOS peer does; the 1024 x 700 case at 1280 x 772 (POLAR's 1280 x 800 minimum, less a 28 px title bar).
+16 failing lines, word for word the native run's 16 (diff: none):
+
+  FAIL  PW.6 navigation bar (1440 x 940): nine pages by real clicks while the song plays, the instrument and track kept, each page's own bank docked NO: MASTER FX (view 5, dock 89); every key whole and in its row yes; AU/VST EDIT greyed with its reason yes; the instrument picked at the right yes
+  FAIL  PW.6 drag and drop (1440 x 940): DRAW 2's tab dragged onto a knob with the mouse - mapped, one undo step NO, the knob says so () NO; let go on nothing: nothing NO; its ring dragged: the depth 0.00 > 0.00, the value kept NO; undone NO
+  FAIL  PW.6 several sources (1440 x 940): three on one knob, each its own signed depth; the dock's named first (ENV 3 -20%  LFO 1 +40%) NO
+  FAIL  PW.6 matrix (1440 x 940): MODULATION beside MIXER opens it; instrument 02's, track 3's and the older modulators' routes grouped (0 rows) NO
+  FAIL  PW.6 matrix (1440 x 940): amount NO, ON / OFF NO, another source NO, REMOVE one route only NO, OPEN: the strip's page, its bank and source NO, an older modulator's route removed here NO, search and filter yes
+  FAIL  PW.6 mixer (1440 x 940): no dock until asked for yes; touching track 5's strip shows its own bank yes; the faders' travel 229 px, 124 with the dock, 124 after CLOSE
+  FAIL  PW6-C03 / UI-01 (1440 x 940): track, group, send and master inserts - empty: the chooser; a built-in: its controls; a plug-in: its window, the mixer staying; minimised: put away and brought back in place; SHIFT: Paula's page; BYPASS on the right-click - NO: SEND A (empty: chooser 0, built-in 0, window 0, minimised 0, back 0, SHIFT 1, never bypassed 1, BYPASS in its menu 1); MASTER (empty: chooser 0, built-in 0, window 0, minimised 0, back 0, SHIFT 1, never bypassed 1, BYPASS in its menu 1)
+  FAIL  PW.6 matrix (1280 x 800): MODULATION beside MIXER opens it; instrument 02's, track 3's and the older modulators' routes grouped (0 rows) NO
+  FAIL  PW.6 matrix (1280 x 800): amount NO, ON / OFF NO, another source NO, REMOVE one route only NO, OPEN: the strip's page, its bank and source NO, an older modulator's route removed here NO, search and filter yes
+  FAIL  PW.6 mixer (1280 x 800): no dock until asked for yes; touching track 5's strip shows its own bank yes; the faders' travel 195 px, 100 with the dock, 100 after CLOSE
+  FAIL  PW6-C03 / UI-01 (1280 x 800): track, group, send and master inserts - empty: the chooser; a built-in: its controls; a plug-in: its window, the mixer staying; minimised: put away and brought back in place; SHIFT: Paula's page; BYPASS on the right-click - NO: MASTER (empty: chooser 0, built-in 0, window 0, minimised 0, back 0, SHIFT 1, never bypassed 1, BYPASS in its menu 1)
+  FAIL  PW.6 navigation bar (1024 x 700): nine pages by real clicks while the song plays, the instrument and track kept, each page's own bank docked NO: PARAMS (view 3, dock 1); BUILT-IN EDIT (view 15, dock 1); INSTR FX (view 5, dock 1); TRACK FX (view 5, dock 66); GROUP FX (view 5, dock 80); SEND A FX (view 5, dock 88); SEND B FX (view 5, dock 89); MASTER FX (view 5, dock 90); every key whole and in its row yes; AU/VST EDIT greyed with its reason yes; the instrument picked at the right yes
+  FAIL  PW.6 matrix (1024 x 700): MODULATION beside MIXER opens it; instrument 02's, track 3's and the older modulators' routes grouped (0 rows) NO
+  FAIL  PW.6 matrix (1024 x 700): amount NO, ON / OFF NO, another source NO, REMOVE one route only NO, OPEN: the strip's page, its bank and source NO, an older modulator's route removed here NO, search and filter yes
+  FAIL  PW.6 mixer (1024 x 700): no dock until asked for yes; touching track 5's strip shows its own bank yes; the faders' travel 167 px, 72 with the dock, 72 after CLOSE
+  FAIL  PW6-C03 / UI-01 (1024 x 700): track, group, send and master inserts - empty: the chooser; a built-in: its controls; a plug-in: its window, the mixer staying; minimised: put away and brought back in place; SHIFT: Paula's page; BYPASS on the right-click - NO: MASTER (empty: chooser 0, built-in 0, window 0, minimised 0, back 0, SHIFT 1, never bypassed 1, BYPASS in its menu 1)
+14 / 30 PASSED (UI2_ONLY=pw6Interface) - 16 FAILED
+
+modv4Floating on a 1024 x 706 display (NEW-070):
+  FAIL  M-9: closed by hand it stays closed (nothing in the page; leaving and coming back doesn't reopen it) yes; OPEN brings it back where it was NO [reopened at 537, 471 (screen 537 471 480 220), placed 578, 451, showing 1, display area 0 0 1024 706]; the plug-in never made again yes
+5 / 6 PASSED (UI2_ONLY=modv4Floating) - 1 FAILED

@@ -1,0 +1,22 @@
+diff --git a/tools/gui_audit/ui2_test.cpp b/tools/gui_audit/ui2_test.cpp
+index 3fa102e..23d901c 100644
+--- a/tools/gui_audit/ui2_test.cpp
++++ b/tools/gui_audit/ui2_test.cpp
+@@ -6886,7 +6886,7 @@ struct Ui2Test
+         Rig& r; juce::ComponentPeer* peer = nullptr; inline static juce::int64 t = juce::Time::currentTimeMillis();   // (its own clock, only forwards: an event older than the last is ignored)
+         explicit RealWindow (Rig& rig) : r (rig) { r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60); peer = r.ed->getPeer(); if (peer) peer->grabFocus(); pump (30); }
+         ~RealWindow() { r.ed->removeFromDesktop(); }
+-        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
++        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; if (std::getenv ("EXP_SMALL") != nullptr) { const auto g = peer->localToGlobal (at); if (! juce::Rectangle<float> (0, 25, 1024, 681).contains (g)) return; } peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
+         void click (juce::Point<float> at, bool right = false)
+         {
+             const auto down = juce::ModifierKeys (right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
+@@ -7011,7 +7011,7 @@ struct Ui2Test
+         Rig r (22, W, H);
+         auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& mx = ed.getMixer(); auto& dk = ed.bankDock;
+         prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX B", false, 300, 160, false }, { "PRV SYNTH A", true, 560, 200, false } });
+-        RealWindow w (r);
++        RealWindow w (r); if (W == 1024) if (const char* z = std::getenv ("EXP_W")) { ed.setSize (std::atoi (z), std::atoi (std::getenv ("EXP_H"))); pump (10); }
+         const auto savedHook = prv::ui::menuHook();
+         juce::StringArray asked; juce::String title; std::function<void (int)> answer;
+         prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };

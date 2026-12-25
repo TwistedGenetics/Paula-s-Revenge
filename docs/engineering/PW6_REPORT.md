@@ -183,3 +183,51 @@ Measured on this Linux machine, **not** on the M2 Max; it runs in the native pro
 - Evidence and screenshots: evidence/pw6_final_2026-12-25.
 
 **Needs the Mac:** LEARN with real AU and VST3 plug-ins (their gestures), the load on the M2 Max, UI-01's window code (never compiled), C01 / C02 on a Mac keyboard, and NEW-070.
+
+## 8. The Mac build `1.01.0-beta.3.1-pw.6` (25 Dec 2026): two gates failed, no DMG
+Authorised: docs/tasks/PW6_MAC_BUILD_AUTHORISATION_2026-12-25.md. **One run was made. It was not repeated, and no test was changed.**
+
+| | |
+|---|---|
+| Run | [51788505661](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51788505661), 12:56-14:04 UTC, macOS only |
+| Commit | `6a492fc295bf5b5e8069a37743e9ded97c3c7e1b` on `integration/pw6-mac`: the version label alone on `pw/mod-v4` `5fa8025` (code `2a8e352`) |
+| Before it (Linux) | ui2_test 2119 / 2119 on `2a8e352`; ctest 44 / 44 and Clang / FMA 20 / 20 on `594aefa`, their app entries again after the LEARN change (19 / 19 each; no engine file changed) |
+
+| Gate | Result |
+|---|---|
+| Build, arm64 + x86_64 (the plug-in window's Mac code compiled for the first time) | Passed |
+| Native engine tests, heritage and file compatibility included | **20 / 20** |
+| Native profiles | 15 / 15 |
+| Signing | Ad-hoc: the repository has no Developer ID secrets, so **not notarised** (as every build so far) |
+| The app zip | Made and uploaded |
+| **Disk image** | **FAILED:** `hdiutil: create failed - Resource busy`. No DMG, so no DMG checksum |
+| **Native GUI checks** | **FAILED: 2121 / 2138, 17 failed** |
+
+### The disk image
+macOS's own `hdiutil` was busy on the runner, and its helper process was still there at the end of the job. The app had been signed, checked and zipped before that. Nothing in the app or in the packaging script changed since PW.5, where the same step worked.
+
+### The 17 GUI failures: the runner's display, not a fault found in the app
+The runner's display is 1024 x 681 usable. The new PW.6 checks click through real windows of up to 1440 x 940.
+- JUCE on the Mac accepts a click only where the window really is on the screen. Clicks past the display's edge were dropped, and the checks that depend on them failed.
+- POLAR's smallest window is 1280 x 800. The Mac enforces that on a real window, so the "1024 x 700" case was not that size. The Linux test display doesn't enforce it.
+- **Proof:** with those two limits imposed on Linux, the same 16 checks fail with the same words and numbers, line for line (evidence/pw6_build_2026-12-25/small_display_experiment_result.txt).
+- **NEW-070 is the 17th, and is now explained:** the test puts the plug-in's window partly off this small display (577 + 480 px on 1024), and reopening it moves it back inside, 8 px from the edge, as designed. The printed positions (536, 478) are exactly that, and Linux with a display that size does the same.
+
+**These checks are therefore not validated on the Mac:** at one size or more, the navigation bar's far keys, drag and drop, the matrix, CLOSE in the mixer's dock, and inserts on SEND A and the master.
+
+### What the Mac did confirm (diagnostic only, because an earlier gate failed)
+- BLOCK navigation and Cmd+I by real keys (C01 / C02); LEARN and every R01-R03 check; the plug-in window checks with the VST3 test plug-ins and Apple's AUs, NEW-070 apart; the master meters' agreement.
+- Putting a plug-in window away and bringing it back in place, on tracks, groups and SEND A (at 1280 x 800). This was done by the test's call: **the yellow button itself was not pressed.**
+- The studio song at 48 kHz / 256 on the runner: 0.85 ms a block without modulation, 1.00 ms with it (18.8 % of a core), no late block, no allocation. At 96 kHz / 256: 35.5 %, 3 late blocks. The M2 Max itself is not measured.
+
+### Proposed corrections (not made; for the review)
+1. **ui2_test:** the real-window checks bring the point they click onto the display first; the smallest case uses POLAR's real minimum; the NEW-070 check places its window inside the display. No check removed or loosened. The Mac's two limits become a switch for the Linux run, so this is caught before a paid build. Whether macOS lets the test move the window far enough is the one thing Linux can't show.
+2. **build.yml, Disk image step:**
+```diff
+-          hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg
++          for try in 1 2 3 4; do   # (run 51788505661: "Resource busy" - the runner's own disk image service)
++            hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg && break
++            [ "$try" = 4 ] && exit 1; sleep 15
++          done
+```
+A second run would take about 70 minutes and needs the owner's authorisation.

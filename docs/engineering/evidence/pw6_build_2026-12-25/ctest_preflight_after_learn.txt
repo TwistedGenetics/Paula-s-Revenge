@@ -1,0 +1,96 @@
+Test project /home/claude/clang
+      Start  4: files.robustness
+ 1/19 Test  #4: files.robustness .................   Passed   46.59 sec
+      Start  5: app.processor
+ 2/19 Test  #5: app.processor ....................   Passed   42.80 sec
+      Start  6: app.pb002
+ 3/19 Test  #6: app.pb002 ........................   Passed    0.35 sec
+      Start  7: app.pb004
+ 4/19 Test  #7: app.pb004 ........................   Passed    0.11 sec
+      Start  8: app.new022
+ 5/19 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 6/19 Test  #9: app.new030 .......................   Passed    0.03 sec
+      Start 10: app.new030lifetime
+ 7/19 Test #10: app.new030lifetime ...............   Passed    0.63 sec
+      Start 11: app.tablepreview
+ 8/19 Test #11: app.tablepreview .................   Passed    0.08 sec
+      Start 12: app.stack512
+ 9/19 Test #12: app.stack512 .....................   Passed    0.01 sec
+      Start 13: app.tablepublish
+10/19 Test #13: app.tablepublish .................   Passed    0.61 sec
+      Start 14: app.tb6browse
+11/19 Test #14: app.tb6browse ....................   Passed    0.59 sec
+      Start 15: app.monitor
+12/19 Test #15: app.monitor ......................   Passed    0.37 sec
+      Start 16: app.mf007taps
+13/19 Test #16: app.mf007taps ....................   Passed    0.19 sec
+      Start 17: app.mftelemetry
+14/19 Test #17: app.mftelemetry ..................   Passed    0.40 sec
+      Start 19: study.pb008sr
+15/19 Test #19: study.pb008sr ....................   Passed    1.03 sec
+      Start 34: instruments.integration
+16/19 Test #34: instruments.integration ..........   Passed    8.25 sec
+      Start 35: beta.journeys
+17/19 Test #35: beta.journeys ....................   Passed   85.45 sec
+      Start 36: drums.rehit
+18/19 Test #36: drums.rehit ......................   Passed   28.78 sec
+      Start 37: heritage.baseline
+19/19 Test #37: heritage.baseline ................   Passed    2.84 sec
+
+100% tests passed, 0 tests failed out of 19
+
+Label Time Summary:
+engine    = 219.14 sec*proc (19 tests)
+quick     = 132.66 sec*proc (17 tests)
+
+Total Test time (real) = 219.15 sec
+EXIT 0
+Test project /home/claude/b1
+      Start  4: files.robustness
+ 1/19 Test  #4: files.robustness .................   Passed   51.09 sec
+      Start  5: app.processor
+ 2/19 Test  #5: app.processor ....................   Passed   46.63 sec
+      Start  6: app.pb002
+ 3/19 Test  #6: app.pb002 ........................   Passed    0.39 sec
+      Start  7: app.pb004
+ 4/19 Test  #7: app.pb004 ........................   Passed    0.14 sec
+      Start  8: app.new022
+ 5/19 Test  #8: app.new022 .......................   Passed    0.03 sec
+      Start  9: app.new030
+ 6/19 Test  #9: app.new030 .......................   Passed    0.04 sec
+      Start 10: app.new030lifetime
+ 7/19 Test #10: app.new030lifetime ...............   Passed    0.70 sec
+      Start 11: app.tablepreview
+ 8/19 Test #11: app.tablepreview .................   Passed    0.08 sec
+      Start 12: app.stack512
+ 9/19 Test #12: app.stack512 .....................   Passed    0.02 sec
+      Start 13: app.tablepublish
+10/19 Test #13: app.tablepublish .................   Passed    0.61 sec
+      Start 14: app.tb6browse
+11/19 Test #14: app.tb6browse ....................   Passed    0.58 sec
+      Start 15: app.monitor
+12/19 Test #15: app.monitor ......................   Passed    0.41 sec
+      Start 16: app.mf007taps
+13/19 Test #16: app.mf007taps ....................   Passed    0.15 sec
+      Start 17: app.mftelemetry
+14/19 Test #17: app.mftelemetry ..................   Passed    0.42 sec
+      Start 19: study.pb008sr
+15/19 Test #19: study.pb008sr ....................   Passed    1.14 sec
+      Start 34: instruments.integration
+16/19 Test #34: instruments.integration ..........   Passed    8.72 sec
+      Start 35: beta.journeys
+17/19 Test #35: beta.journeys ....................   Passed   94.21 sec
+      Start 36: drums.rehit
+18/19 Test #36: drums.rehit ......................   Passed   28.35 sec
+      Start 37: heritage.baseline
+19/19 Test #37: heritage.baseline ................   Passed    2.28 sec
+
+100% tests passed, 0 tests failed out of 19
+
+Label Time Summary:
+engine    = 235.97 sec*proc (19 tests)
+quick     = 140.62 sec*proc (17 tests)
+
+Total Test time (real) = 235.98 sec
+EXIT 0
