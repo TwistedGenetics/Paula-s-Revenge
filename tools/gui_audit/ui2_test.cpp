@@ -7449,7 +7449,8 @@ struct Ui2Test
         Rig r (22, 1280, 800);
         auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer();
         prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false } });
-        pr.withLock ([&] { prv::makeBuiltin (song.instruments[1], prv::kSubKey); prv::initFxSlot (song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter); });
+        pr.withLock ([&] { prv::makeBuiltin (song.instruments[1], prv::kSubKey); prv::initFxSlot (song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter);
+                          for (int i = 0; i < 2; ++i) { auto& in = song.instruments[(size_t) i]; in.filter = prv::FilterType::LowPass; in.cutoff = 2000.0f; in.volEnv.on = true; } });
         pr.updateMixerEffects(); pr.editorState.instrument = 1; ed.refreshAll();
         ed.setView (V::Mixer); mx.openEffect (prv::trackSlot (0, 1)); chooseTestEffect (mx, "PRV FX A"); pump (5);
         auto* fx = pr.pluginAt (prv::trackSlot (0, 1)) != nullptr ? &pr.pluginAt (prv::trackSlot (0, 1))->instance() : nullptr;
@@ -7462,11 +7463,12 @@ struct Ui2Test
             while (run.load()) { b.clear(); pr.processBlock (b, m); ++blocks; if (! std::isfinite (b.getMagnitude (0, 128))) finite = false; }
         });
         const auto& ps = prv::builtinParams (prv::kSubKey); int cont = -1; for (int i = 0; i < (int) ps.size() && cont < 0; ++i) if (ps[(size_t) i].kind != 3) cont = i;
-        struct T { int bank, target, param; }; const T t[] = { { 1, prv::kAutoInstrumentBase + 1, cont }, { prv::kChanBank0, prv::kModStripBase, 0 }, { prv::kChanBank0, prv::kModStripBase, prv::kModStripPan }, { prv::kChanBank0, prv::trackSlot (0, 0), 1 }, { prv::kChanBank0, prv::trackSlot (0, 1), 1 } };
+        struct T { int bank, target, param; }; const T t[] = { { 1, prv::kAutoInstrumentBase + 1, cont }, { 0, prv::kModInstStripBase, prv::kShapeCutoff }, { 0, prv::kModInstStripBase, prv::kShapeVolR }, { 1, prv::kModInstStripBase + 1, prv::kShapeReso }, { 1, prv::kModInstStripBase + 1, prv::kShapeWidth },   // (R01)
+                                                                       { prv::kChanBank0, prv::kModStripBase, 0 }, { prv::kChanBank0, prv::kModStripBase, prv::kModStripPan }, { prv::kChanBank0, prv::trackSlot (0, 0), 1 }, { prv::kChanBank0, prv::trackSlot (0, 1), 1 } };
         const int go[] = { N::Builtin, N::TrackFx, N::Params, N::MasterFx };
         for (int k = 0; k < 120; ++k)
         {
-            const auto& x = t[k % 5]; const int src = (k * 7) % prv::kBankSources; juce::String said;
+            const auto& x = t[k % (int) std::size (t)]; const int src = (k * 7) % prv::kBankSources; juce::String said;
             prv::ui::mapBankSource (pr, x.bank, src, x.target, x.param, 0.5f, "X", &said);
             if (k % 3 == 0) prv::ui::ringDragBank (pr, x.target, x.param, "X", 0.1f, true);
             if (k % 4 == 1) for (const auto& o : prv::ui::allRoutesOn (song, x.target, x.param)) { prv::ui::switchBankRoute (pr, o.bank, o.source, o.route, true, &said); break; }
