@@ -6702,7 +6702,8 @@ struct Ui2Test
         snapTo (ed, out, "modv4_floating_fx_page_1440.png");
         juce::Point<int> placed;
         // (the position read once the window manager has placed it - on X its frame lands after the move; NEW-043)
-        if (w != nullptr) { w->setTopLeftPosition (w->getX() + 97, w->getY() + 71); settle(); pump (10); placed = w->getPosition(); w->closeButtonPressed(); pump (10); }
+        if (w != nullptr) { const auto in = RealWindow::display().reduced (8);   // (NEW-070: 97 x 71 px whichever way stays on the display - off its edge the app puts it back inside, by design)
+                              w->setTopLeftPosition (w->getX() + (w->getRight() + 97 <= in.getRight() ? 97 : -97), w->getY() + (w->getBottom() + 71 <= in.getBottom() ? 71 : -71)); settle(); pump (10); placed = w->getPosition(); w->closeButtonPressed(); pump (10); }
         const bool closed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded() && mx.detachBtn.getButtonText() == "OPEN PLUG-IN WINDOW";
         ed.setView (V::Pattern); pump (3); ed.instruments.fxOnlyBtn.onClick(); pump (10);
         const bool stayed = pluginWindowFor (fx) == nullptr && ! mx.editorEmbedded();
@@ -6884,9 +6885,35 @@ struct Ui2Test
     struct RealWindow
     {
         Rig& r; juce::ComponentPeer* peer = nullptr; inline static juce::int64 t = juce::Time::currentTimeMillis();   // (its own clock, only forwards: an event older than the last is ignored)
-        explicit RealWindow (Rig& rig) : r (rig) { r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60); peer = r.ed->getPeer(); if (peer) peer->grabFocus(); pump (30); }
-        ~RealWindow() { r.ed->removeFromDesktop(); }
-        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
+        // (NEW-073, Mac run 51788505661) a window larger than the display: the Mac gives a click to a window only where it really is on the screen, so
+        // the window is shown at half size (JUCE's own scale factor: the same layout, every control, real clicks), whole on the display. The Mac
+        // also holds the window to the editor's smallest size: a check reads the size it got (fitted()). UI2_MAC_DISPLAY=1 imposes the Mac's
+        // rules - a 1024 x 681 display, clicks off it or under another window dropped, the smallest size held - so a Linux run finds this first
+        static bool macRules() { static const bool on = std::getenv ("UI2_MAC_DISPLAY") != nullptr; return on; }
+        static juce::Rectangle<int> display() { if (macRules()) return { 0, 25, 1024, 681 }; const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay(); return d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1440, 940); }
+        float scale = 1.0f; int dropped = 0;
+        explicit RealWindow (Rig& rig) : r (rig)
+        {
+            const int title = 28; const auto area = display();
+            if (r.ed->getWidth() > area.getWidth() || r.ed->getHeight() + title > area.getHeight()) scale = 0.5f;
+            if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (scale);
+            const auto at = (area.getTopLeft().toFloat() / scale).toInt() + juce::Point<int> (0, juce::roundToInt ((float) title / scale));
+            if (scale != 1.0f || macRules()) r.ed->setTopLeftPosition (at);
+            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60);
+            if (macRules()) if (auto* c = r.ed->getConstrainer()) { r.ed->setSize (std::max (r.ed->getWidth(), c->getMinimumWidth()), std::max (r.ed->getHeight(), c->getMinimumHeight() - juce::roundToInt ((float) title / scale))); pump (10); }
+            peer = r.ed->getPeer(); if (peer) peer->grabFocus(); pump (30);
+        }
+        ~RealWindow() { r.ed->removeFromDesktop(); if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (1.0f); }
+        bool reaches (juce::Point<float> physical) const
+        {
+            const auto g = peer->localToGlobal (physical);
+            if (! display().toFloat().contains (g)) return false;
+            auto& dt = juce::Desktop::getInstance();
+            for (int i = 0; i < dt.getNumComponents(); ++i)
+                if (auto* c = dt.getComponent (i); c != r.ed.get() && c->isVisible() && c->getPeer() != nullptr && c->getPeer()->getBounds().toFloat().contains (g)) return false;
+            return true;
+        }
+        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; at *= scale; if (macRules() && ! reaches (at)) { ++dropped; return; } peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
         void click (juce::Point<float> at, bool right = false)
         {
             const auto down = juce::ModifierKeys (right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
@@ -7005,13 +7032,15 @@ struct Ui2Test
     // dragged onto a control, the ring, the matrix, OPEN, the hosted dials, AUTO marks, the mixer's dock - at the size given
     static void pw6Interface (const juce::File& out, int W, int H)
     {
-        const juce::String at = " (" + juce::String (W) + " x " + juce::String (H) + ")";
-        line ("PW.6: THE UNIFIED INTERFACE, AS A HAND USES IT" + at);
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
         Rig r (22, W, H);
         auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& mx = ed.getMixer(); auto& dk = ed.bankDock;
         prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX B", false, 300, 160, false }, { "PRV SYNTH A", true, 560, 200, false } });
         RealWindow w (r);
+        const juce::String asked0 = juce::String (W) + " x " + juce::String (H);
+        W = ed.getWidth(); H = ed.getHeight();   // (NEW-073: the size the window got - the Mac holds it to the editor's smallest)
+        const juce::String at = " (" + asked0 + ")";
+        line ("PW.6: THE UNIFIED INTERFACE, AS A HAND USES IT" + at + (asked0 == juce::String (W) + " x " + juce::String (H) ? juce::String() : " - the window is held to " + juce::String (W) + " x " + juce::String (H)) + (w.scale != 1.0f ? ", shown at half size to fit the display" : ""));
         const auto savedHook = prv::ui::menuHook();
         juce::StringArray asked; juce::String title; std::function<void (int)> answer;
         prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray& names, std::function<void (int)> f) { title = t; asked = names; answer = f; };

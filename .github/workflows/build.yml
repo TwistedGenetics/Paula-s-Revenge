@@ -155,7 +155,11 @@ jobs:
           cp INSTALL.txt dmg/
           cp "dist/ONNX Runtime LICENSE.txt" dmg/ 2>/dev/null || true
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg
+          for try in 1 2 3 4; do   # (NEW-074, run 51788505661: "Resource busy" - the runner's own disk image service)
+            hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg && break
+            if [ "$try" = 4 ]; then echo "::error title=Disk image::hdiutil failed four times"; exit 1; fi
+            echo "hdiutil: try $try failed; again in 15 s"; sleep 15
+          done
           hdiutil verify TwistedTracker-macOS.dmg
           shasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
           ls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
