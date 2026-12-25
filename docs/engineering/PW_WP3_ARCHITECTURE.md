@@ -109,3 +109,13 @@ the portable ZIP. An installer that can't be compared can be added by hand and i
 2. The wavetable map outside the song, rather than a new chunk (decision 4).
 3. A small streaming ZIP writer of our own (stored / deflate, no ZIP64) instead of JUCE's; JUCE still reads.
 4. Unproven until a Mac run: volume UUID, comparing the installer, files not yet downloaded from iCloud, permission questions with an ad-hoc signed app.
+
+## 8. As built: corrections to this design (25 Dec 2026)
+| Was | Is |
+|---|---|
+| s2: HELIX is the only outside dependency | **Wrong.** CHOPPAGE's breaks are also kept by path, and CHOPPAGE plays another file of the same name when one is missing (NEW-079). Projects and archives carry them and guard against that |
+| s2, s4: 20,000 characters of notes | 20,000 **bytes** in the song file (NEW-076) |
+| s4: the rule run again just before writing | Also: a journal on the local disk for a save that stops half way, and an atomic exchange whose replaced file is looked at afterwards |
+| s6: low-priority workers, one file job at a time | One archive or render at a time; saves and looks at folders have threads of their own at normal priority |
+| s7.3: a ZIP writer of our own without ZIP64 | miniz 3.0.2 (MIT, `third_party/miniz`), streamed, with ZIP64 |
+| s5: the installer compared by version | Every file, link and executable bit of the app inside it compared with the running app |

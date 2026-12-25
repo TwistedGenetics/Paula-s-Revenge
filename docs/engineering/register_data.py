@@ -559,6 +559,37 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
   'G3', status='OPEN', fix='')
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
+# (PW-WP3, 25 Dec 2026)
+I('NEW-080', "The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started", 'L',
+  'Source/RadioHost.cpp; JUCE 8.0.4 juce_Thread.cpp launch()',
+  'CONFIRMED',
+  "TSan reported it in PW-WP3's own first use of launch (a very short job). The radio's jobs are network requests, far longer than the start they race with; no failure is known.",
+  "PW-WP3 uses its own helper (letGo) and is clean under TSan. The radio is outside this package: proposed for the next reliability work.",
+  'G2', status='OPEN')
+I('NEW-079', "CHOPPAGE names its breaks by their full path and, when one isn't there, plays a file of the same name from its browser's folder without saying so", 'M',
+  'Source/project/ProjectAssets.cpp; docs/engineering/PW_WP3_PACKAGE_REPORT.md s6',
+  'CONFIRMED',
+  "Found while implementing R02: the approved design had HELIX as the only outside dependency. CHOPPAGE's settings hold each break's path; a missing one is looked for by name only.",
+  "Inside a project or an archive: CORRECTED from outside CHOPPAGE (its breaks are copied, checked by SHA-256 and played from the project; a missing one is named, never replaced). An ordinary song keeps CHOPPAGE's own behaviour: changing CHOPPAGE needs its own review (protected).",
+  'G2', status='OPEN', fix='pw/wp3-storage (projects and archives)')
+I('NEW-078', "At 1280 x 800 with the panels open and 8 tracks shown, each track's level strip covers the last digit of FX1", 'L',
+  'Source/ui/PatternEditor.cpp paint(); docs/engineering/evidence/pw_wp3_2026-12-25/screens/',
+  'CONFIRMED',
+  "Seen in PW-WP3's own screenshots, on cells PW-WP3 doesn't draw too: the strip is drawn over the third digit's place at this width. 1440 x 940 is clear.",
+  "Not changed: the pattern's layout is approved. For the owner: a narrower strip, or the strip beside the text, at this width.",
+  'G2', status='OPEN')
+I('NEW-077', "A render, bounce or stem export could start before HELIX's wavetables were loaded: the first notes played without them, differently each time", 'H',
+  'Source/engine/PluginSynth.h, HelixSynth.h; Source/SongFile.cpp renderSongToWav; Source/engine/Bounce.cpp',
+  'CONFIRMED',
+  "Found by PW-WP3's check that an opened archive renders as the song did: two renders of the same song with two wavetables of its own differed. HELIX's tables load on a thread of their own; no render waited for it.",
+  "CORRECTED: a render waits for them before its first block (readyForRender; never on the audio thread). Songs without HELIX render byte for byte as before (heritage 152 / 152); the same song now renders the same every time.",
+  'G2', status='CORRECTED', fix='pw/wp3-storage')
+I('NEW-076', "SONG NOTES were counted in letters but the song file holds 20,000 bytes: long notes with accents or symbols lost their end when saved", 'M',
+  'Source/ui/NotesPanel.cpp; Source/project/NotesSync.h',
+  'CONFIRMED',
+  "15,000 accented letters could be typed (30,000 bytes); the saved song kept 20,000 bytes.",
+  "CORRECTED: the page takes as many bytes as the song keeps and never cuts inside a letter. No format change.",
+  'G2', status='CORRECTED', fix='pw/wp3-storage')
 I('NEW-075', "ui2_test's keyboard sweep now and then blames the key after 1 on the LIVE page for the cursor moving (the second PW.6 Mac run's only GUI failure, 2137 / 2138)", 'L',
   'docs/engineering/PW6_REPORT.md s9; docs/engineering/evidence/pw6_build_r2_2026-12-25/live_sweep_race_result.txt',
   'CONFIRMED',
@@ -798,6 +829,11 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
+ "NEW-080":    ("OBSERVED", "PW-WP3 (25 Dec 2026): found by TSan in new code (corrected there); the radio has the same pattern."),
+ "NEW-079":    ("DECISION", "PW-WP3 (25 Dec 2026): guarded in projects and archives; CHOPPAGE's own by-name replacement in ordinary songs is for ChatGPT's review and the owner."),
+ "NEW-078":    ("OBSERVED", "PW-WP3 (25 Dec 2026): pre-existing layout at 1280 x 800 with the panels open; for the owner."),
+ "NEW-077":    ("CORRECTED", "PW-WP3 (25 Dec 2026): renders wait for HELIX's tables. Linux only; native NOT RUN; owner confirmation pending."),
+ "NEW-076":    ("CORRECTED", "PW-WP3 (25 Dec 2026): notes limited in bytes as the file keeps them. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-075":    ("CORRECTED", "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test. Diagnosis and correction accepted by the independent review (25 Dec 2026, 16:45); native confirmation OUTSTANDING until the next authorised Mac build; run 51800112596 stays FAILED 2137 / 2138."),
  "NEW-074":    ("CORRECTED", "PW.6 (25 Dec 2026): the disk image step retries; run 51800112596 made the DMG."),
  "NEW-073":    ("CORRECTED", "PW.6 (25 Dec 2026): the test windows fit the display; all 16 pass natively in run 51800112596."),

@@ -1,0 +1,14 @@
+TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)
+        [run guard] wp3Audio: resident 8.6 MB (peak 8.6 MB)
+PW-WP3 R05: A BUSY PROJECT PLAYING WHILE ARCHIVES, SAVES, HASHES AND SLOW STORAGE GO ON (measurements of this machine)
+  PASS  the PW.5 banks fixture (instruments, synths, groups, sends, automation, modulation banks) is the song 
+        playing alone                              600 blocks, mean 1.90 ms, 99.9% 2.74, longest 4.91, over 10 ms: 0
+        COLLECT ALL & SAVE (mixdown + stems)      3121 blocks, mean 1.91 ms, 99.9% 3.00, longest 3.22, over 10 ms: 0
+        stopping one half way                      810 blocks, mean 2.01 ms, 99.9% 3.60, longest 3.66, over 10 ms: 0
+        three saves of the project                1698 blocks, mean 2.02 ms, 99.9% 4.14, longest 4.19, over 10 ms: 0
+        hashing 500 MB                             196 blocks, mean 1.95 ms, 99.9% 2.96, longest 3.05, over 10 ms: 0
+        slow storage (each write 400 ms late)      803 blocks, mean 1.97 ms, 99.9% 3.94, longest 4.11, over 10 ms: 0
+        a failed save (disk full)                  320 blocks, mean 1.91 ms, 99.9% 2.51, longest 2.61, over 10 ms: 0
+        playing alone again                        600 blocks, mean 1.91 ms, 99.9% 2.54, longest 2.69, over 10 ms: 0
+  PASS  all the work was done or refused as it should be while the song played on ( MIXDOWN + STEMS (15 FILES); silent blocks 0)
+2 / 2 PASSED (UI2_ONLY=wp3Audio)

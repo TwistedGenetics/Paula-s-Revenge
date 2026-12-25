@@ -3839,9 +3839,9 @@
       "release_priority": "P2",
       "related_finding": "PF-019, PF-031, PF-052",
       "target_release": "Beta 6",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "2520179 (pw/wp3-storage)",
+      "regression_test": "ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 6.",
@@ -3860,6 +3860,16 @@
           "date": "2026-12-25",
           "status": "Triaged",
           "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "PW-WP3 implementation authorised by the owner, 25 Dec 2026 (docs/tasks/PW_WP3_IMPLEMENTATION_AUTHORISATION_2026-12-25.md; WP3-D1 to WP3-D6)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Automated validation complete",
+          "note": "PW-WP3 storage places (item 6); Linux: ui2_test 2222 / 2222; native NOT RUN; independent review and owner confirmation pending"
         }
       ]
     },
@@ -3879,9 +3889,9 @@
       "release_priority": "P2",
       "related_finding": "PF-011, PF-015, PF-016, PF-019; D5",
       "target_release": "Beta 6",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "2520179 (pw/wp3-storage)",
+      "regression_test": "ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 7.",
@@ -3900,6 +3910,16 @@
           "date": "2026-12-25",
           "status": "Triaged",
           "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "PW-WP3 implementation authorised by the owner, 25 Dec 2026 (docs/tasks/PW_WP3_IMPLEMENTATION_AUTHORISATION_2026-12-25.md; WP3-D1 to WP3-D6)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Automated validation complete",
+          "note": "PW-WP3 COLLECT ALL & SAVE and opening archives (item 7); Linux: ui2_test 2222 / 2222; native NOT RUN; independent review and owner confirmation pending"
         }
       ]
     },
@@ -4559,9 +4579,9 @@
       "release_priority": "P2",
       "related_finding": "PB-010",
       "target_release": "Beta 4",
-      "status": "Correction implemented",
-      "corrective_commit": "34402eb (pw/mod-v4)",
-      "regression_test": "ui2_test keys21 (2 checks: every key, and the planted controls Cmd+F / Cmd+2 kept)",
+      "status": "Automated validation complete",
+      "corrective_commit": "34402eb (pw/mod-v4); 2520179 (pw/wp3-storage)",
+      "regression_test": "ui2_test keys21 (2 checks: every key, and the planted controls Cmd+F / Cmd+2 kept); ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "PDF item 21. K1-K10 implemented on Linux as proposed (34402eb); README Keys table. F1 (Cmd+K showing on-screen buttons' keys) not in this package - still open in PW_WP1_SHORTCUT_AUDIT.md.",
@@ -4590,6 +4610,16 @@
           "date": "2026-12-24",
           "status": "Correction implemented",
           "note": "34402eb: K1-K10 (Linux ui2_test 1974 / 1974 with keys21); native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "PW-WP3 implementation authorised by the owner, 25 Dec 2026 (docs/tasks/PW_WP3_IMPLEMENTATION_AUTHORISATION_2026-12-25.md; WP3-D1 to WP3-D6)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Automated validation complete",
+          "note": "PW-WP3 item 21 F1: shortcuts shown and found in Cmd+K; Linux: ui2_test 2222 / 2222; native NOT RUN; independent review and owner confirmation pending"
         }
       ]
     },
@@ -5664,9 +5694,9 @@
       "release_priority": "P2",
       "related_finding": "PF-021, PF-019, PF-020; D14",
       "target_release": "Beta 6",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Automated validation complete",
+      "corrective_commit": "2520179 (pw/wp3-storage)",
+      "regression_test": "ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 47.",
@@ -5685,6 +5715,16 @@
           "date": "2026-12-25",
           "status": "Triaged",
           "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "PW-WP3 implementation authorised by the owner, 25 Dec 2026 (docs/tasks/PW_WP3_IMPLEMENTATION_AUTHORISATION_2026-12-25.md; WP3-D1 to WP3-D6)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Automated validation complete",
+          "note": "PW-WP3 project folders and Song Notes.md (item 47); Linux: ui2_test 2222 / 2222; native NOT RUN; independent review and owner confirmation pending"
         }
       ]
     },
@@ -5745,8 +5785,8 @@
       "related_finding": "unknown",
       "target_release": "Beta 4",
       "status": "Automated validation complete",
-      "corrective_commit": "b37f6ca",
-      "regression_test": "ui2_test fillCommands",
+      "corrective_commit": "b37f6ca; 2520179 (pw/wp3-storage)",
+      "regression_test": "ui2_test fillCommands; ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 48.",
@@ -5770,6 +5810,16 @@
           "date": "2026-12-23",
           "status": "Automated validation complete",
           "note": "PW-WP1 item 48: FILL FADE / ALTERNATE for an effect column; pw/programme b37f6ca - Linux: ui2_test 1926 / 1926; native NOT RUN. Random values and a preview not done (owner direction)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Approved for implementation",
+          "note": "PW-WP3 implementation authorised by the owner, 25 Dec 2026 (docs/tasks/PW_WP3_IMPLEMENTATION_AUTHORISATION_2026-12-25.md; WP3-D1 to WP3-D6)"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Automated validation complete",
+          "note": "PW-WP3 item 48: RANDOM BETWEEN TWO VALUES and the preview of effect fills; Linux: ui2_test 2222 / 2222; native NOT RUN; independent review and owner confirmation pending"
         }
       ]
     },
