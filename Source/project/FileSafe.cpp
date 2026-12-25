@@ -1,5 +1,6 @@
 // Paula's Revenge - (PW-WP3) see FileSafe.h
 #include "FileSafe.h"
+#include <thread>
 #include "../AutosaveFile.h"
 #include <cstring>
 #if JUCE_WINDOWS
@@ -21,6 +22,8 @@
 
 namespace prv
 {
+void letGo (std::function<void()> fn) { std::thread ([fn = std::move (fn)] { JUCE_AUTORELEASEPOOL { fn(); } }).detach(); }
+
 // ---------------------------------------------------------------------------- SHA-256 (FIPS 180-4)
 void Sha256::block (const uint8_t* p)
 {

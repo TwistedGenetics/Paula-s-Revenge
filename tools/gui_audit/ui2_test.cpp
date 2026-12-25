@@ -8247,18 +8247,20 @@ struct Ui2Test
         pat.selectRange (0, 15, 1, 0, 1, 2);
         pat.showFillMenu();
         const auto fxShown = asked;
-        const bool menus = fxHidden.size() == 1 + 6 + 4 && fxHidden[1] == "EVERY LINE" && fxHidden[7] == "FX1: FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE"
-                           && fxHidden[9] == "FX1: ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES" && fxShown.size() == 1 + 6 + 8 && fxShown[11].startsWith ("FX2: FADE");
+        const bool menus = fxHidden.size() == 1 + 6 + 6 && fxHidden[1] == "EVERY LINE" && fxHidden[7] == "FX1: FADE ITS FIRST VALUE TO ITS LAST - EVERY LINE"
+                           && fxHidden[9] == "FX1: ALTERNATE ITS FIRST TWO VALUES - ON THE NOTES" && fxShown.size() == 1 + 6 + 12 && fxShown[13].startsWith ("FX2: FADE");
         // the ALTERNATE ON THE NOTES line, picked
         setUp (false);
         pat.selectRange (0, 15, 1, 0, 1, 2);
         pat.showFillMenu();
         if (! answers.empty() && answers[0]) answers[0] (8);   // (index 8 of the list: FX1 ALTERNATE ON THE NOTES)
         pump (2);
+        const bool shownFirst = pat.fillPreviewing() && fx1 (1, 0, 15) != exp4;   // (PW-WP3, item 48, WP3-D6: a fill from the list is a preview until it is applied)
+        pat.applyFill(); pump (2);
         const bool picked = fx1 (1, 0, 15) == exp4;
         prv::ui::menuHook() = saved;
-        check (menus && picked, "FILL's list: EVERY LINE ... 16 LINES first (as before), then FX1's FADE / ALTERNATE lines, FX2's when FX2 is shown (" + juce::String (fxHidden.size() - 1)
-                                + " / " + juce::String (fxShown.size() - 1) + " lines); picking ALTERNATE ON THE NOTES does it (" + fx1 (1, 0, 7) + ")");
+        check (menus && shownFirst && picked, "FILL's list: EVERY LINE ... 16 LINES first (as before), then FX1's FADE / ALTERNATE lines, FX2's when FX2 is shown (" + juce::String (fxHidden.size() - 1)
+                                + " / " + juce::String (fxShown.size() - 1) + " lines); picking ALTERNATE ON THE NOTES shows it, APPLY writes it (" + fx1 (1, 0, 7) + ")");
         undoAll (u0);
         // (7) planted control: the note FILL is unchanged - the first note every 4 lines, the lines between emptied
         setUp (false);

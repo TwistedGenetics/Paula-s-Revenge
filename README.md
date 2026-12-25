@@ -46,7 +46,7 @@ The app opens with the **dark** skin (cream on blue-black, coloured tracks, leve
 
 Colour means the same thing everywhere: a button that's on has a stripe along its foot - red for recording (EDIT, REC AUTO, RECORD), orange for learning and modulating, blue for the rest - and orange marks a modulated control. Text and bevels are drawn on whole screen pixels, so they stay sharp at any size and on Retina screens.
 
-**Command palette (Cmd+K):** type a few letters of anything - a button on screen, a page, a skin, a menu command - and Enter does it (Up/Down picks, Esc closes). Letters in order are enough: "SVAS" finds SAVE AS. Each menu command shows its shortcut beside it, so it teaches the keys as you go.
+**Command palette (Cmd+K):** type a few letters of anything - a button on screen, a page, a skin, a menu command - and Enter does it (Up/Down picks, Esc closes). Each line shows its shortcut, and a shortcut finds its line: type `cmd s`, `cmd shift f` or `f4`, in any order. Letters in order are enough: "SVAS" finds SAVE AS. Each menu command shows its shortcut beside it, so it teaches the keys as you go.
 
 **SHOW ALL (the sequence):** the SHOW ALL button at the right of the SEQUENCE title gives the sequence the whole side (BLOCK and INSTRUMENTS fold to their titles). When the song is longer than that, the sequence spreads over the main area too, in columns, so you see the whole song at once (about 48 positions at 1440 x 900; A- fits more). Clicks, drags and highlights work in every column. Click SHOW ALL again for the pattern and the other panels.
 
@@ -402,6 +402,26 @@ v0.6 also fixes LOAD for `.prv` songs: earlier versions mistook a saved song for
 
 A WAV that has its own loop points (a 'smpl' chunk, as sample libraries and samplers save them) loads with that loop, and a looped one with its root note too, so C-3 plays a C. Songs are self-contained: SAVE (`.prv`) stores every sample inside the song, stereo included, and a Live set stores the whole song with its samples. You can delete or move the original WAVs. **EXPORT SAMPLES** writes every instrument that has a sample to a folder you choose as `01 NAME.wav`, `02 NAME.wav`… (16-bit, stereo kept, at the rate that plays them at C-3).
 
+## Projects, archives and where files go
+
+Everything here is optional: a song is still one `.prv` file that saves and opens as it always did, and its format is unchanged.
+
+**Storage Locations...** (the menu, or Cmd+K) says where each kind of new file goes - songs, samples, instruments, copies of your presets, exports, bounces, backups, archives, feedback reports - and which folders HELIX and the ROM sounds look in. **CHANGE...** picks a folder; **RESET** goes back to the default. Changing a place never moves, copies or deletes a file you have. If a place is on a drive that isn't connected the page says so, and nothing is saved anywhere else without asking you. The crash-recovery autosave always stays on this computer.
+
+**Project Folder...** turns the open song into a project: one folder with the song, `Song Notes.md`, and what belongs with it (`Images`, `References`, `Exports`, `Versions`, `Assets`). The song you started from stays where it is, unchanged. Put the folder in iCloud Drive, Dropbox, OneDrive or Google Drive if you like: the app doesn't sign in anywhere, your cloud app does the syncing. Let it finish before you open the song on another computer.
+
+* **Wavetables and breaks:** the wavetables of your own that HELIX plays and the breaks CHOPPAGE plays are copied into the project, and played from there. They are known by their contents, so two different files with one name are both kept, and another file with the right name is never used by itself. One that can't be found is named; **FIND IT...** (ARCHIVE > CHECK FIRST) looks for it, and asks before it uses a file that is different.
+* **Song Notes.md** is plain text you can edit on a phone. SAVE writes the notes into the song and the file. If the file was changed outside, NOTES says so; **SHOW THE NEW NOTES** takes them. If both were changed, **COMPARE...** shows the two side by side: **JOIN THEM**, **USE THIS ONE** or **USE THE OUTSIDE ONE** - the copies not used go into `Versions`. A song keeps up to 20,000 bytes of notes (about 20,000 letters without accents).
+* **KEEP THE LAST 5 SAVES** puts a copy of each save in `Versions` and keeps the newest five.
+* **OFFER A LATEST PREVIEW WAV** asks after each save whether to render `Latest Preview.wav`.
+* **The song itself changed on two computers:** songs are never merged. SAVE stops and asks; whichever you choose, both songs are kept, each under its own name.
+
+**Collect All & Save...** puts the project into one ZIP: always the song, its notes, its wavetables and breaks and the list of plug-ins it needs; if you leave them on, a mixdown, a file for each instrument, the project's images and this version's installer; if you turn them on, stems, the untrimmed original samples and all your presets. It is made from one copy of the song taken when it starts, so you can play and work on meanwhile. Every file is read back and checked before it is called done. At the end four things are said separately: whether every file is whole, whether everything of the song's own is in it, which plug-ins it needs, and whether the mixdown and stems have the whole sound. Plug-ins, their licences and their own sample libraries are never copied.
+
+**The installer:** the app can't make its own installer, so choose the file you installed it from once (ARCHIVE > **CHOOSE IT...**). It is checked against the app that is running; one that can't be checked is marked NOT VERIFIED everywhere. Nothing is downloaded or run.
+
+**Open Project Archive...** unpacks an archive into a new folder of its own, checks every file, opens the song, and says what isn't installed on this computer. A damaged archive isn't unpacked, and nothing is ever written over.
+
 ## Saving instruments (MY INSTRUMENTS)
 
 An instrument can be kept on its own, to bring into any song:
@@ -598,6 +618,8 @@ A short block can play differently each time round, like the conditional steps o
 * **Highlight notes and right-click → CONDITION (WHICH PASSES PLAY)...** for the usual ones (1st / 2nd of 2, 1st–4th of 4, 4th / 8th of 8, FILL, NOT FILL, FIRST, NOT FIRST, NONE). It goes in a free effect column, or replaces a condition already there. Type `?` (Shift+/) in an effect column to write one by hand.
 * `Kxx` (chance) works with it: a step with both plays on its pass, xx/FF of the time.
 
+**FILL... on an effect column** (right-click highlighted notes, or `Cmd+Shift+F`): **FADE** from its first value to its last, **ALTERNATE** its first two, or **RANDOM BETWEEN TWO VALUES** - put one limit in FX1 (or FX2) on the first line and the other, the same command, on the last; it goes on the notes or on every line between them. The result is shown in the pattern in amber first, and the song plays unchanged: **APPLY** (Enter) writes it as one undo step, **ROLL AGAIN** (`R`) tries other values, **CANCEL** (Esc) leaves everything as it was. Once applied the values are ordinary ones and don't change by themselves. A line that holds another command is left alone, and a command that moves the song (a jump, a pattern loop), a condition, or one that names a chord or a table can't be randomised.
+
 ## The BREAK page
 
 **Cmd+6** (or right-click an instrument → **BREAK PAGE...**, or Cmd+K → PAGE: BREAK) opens a page for a break, start to finish. Again (or **CLOSE**, or Esc) goes back.
@@ -696,7 +718,7 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+L` | LOOP on / off (mark a loop first, or pick a paged view) |
 | `Cmd+Shift+D` | CLONE IN PLACE: the sequence position (or each highlighted / picked one) gets its own copy of its block |
 | `Cmd+I` | CHANGE INSTRUMENT... on the highlighted notes or instrument lane (nothing highlighted: the note under the cursor) |
-| `Cmd+Shift+F` | FILL...: the first note every n lines, or FADE / ALTERNATE an effect column |
+| `Cmd+Shift+F` | FILL...: the first note every n lines, or FADE / ALTERNATE / RANDOM values in an effect column, shown before they are written |
 | `Cmd+J` | CONDITION... on the highlighted notes (which passes play) |
 | `Cmd+Shift+I` | SOLO the selected instrument (again: off) |
 | `Cmd+Shift+M` / `Cmd+Shift+O` | MUTE / SOLO the cursor's track (again: off) |

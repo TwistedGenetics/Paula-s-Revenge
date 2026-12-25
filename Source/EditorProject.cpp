@@ -333,7 +333,7 @@ void ProjectControl::watch()
     // (its own thread, let go: a folder on a network or in a cloud can keep a read waiting, and neither the window nor quitting waits with it)
     juce::WeakReference<ProjectControl> w (this);
     const auto folder = proj.folder; const auto path = proj.notesFilePath(); const auto seen = conflictsSeen; const int n = openNumber;
-    juce::Thread::launch ([w, folder, path, seen, n]
+    prv::letGo ([w, folder, path, seen, n]
     {
         auto f = std::make_shared<notes::File> (notes::read (path));
         auto other = std::make_shared<std::pair<juce::File, juce::String>>();

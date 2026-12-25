@@ -27,6 +27,10 @@ juce::String sha256Of (const void* data, size_t n);
 juce::String sha256Of (const juce::String& text);                          // (its UTF-8)
 juce::String sha256Of (const juce::File&, const StopFn& stop = {});        // "" when it can't be read through, or stopped
 
+// fn on a thread of its own, let go: for looking at a folder that may never answer. Nothing waits for it, so it must own all it touches.
+// (not juce::Thread::launch: its thread object can delete itself while the caller is still inside startThread - found by TSan)
+void letGo (std::function<void()> fn);
+
 namespace filesafe
 {
 // what is where a file should be. Only `Absent` means there is no such file: a cloud file that isn't on this computer, a folder or

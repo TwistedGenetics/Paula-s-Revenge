@@ -42,7 +42,7 @@ void StoragePage::lookAgain()
     if (busy.exchange (true)) return;
     // (its own thread, let go: a network drive can take a minute to say it isn't there. It touches nothing of the page but through the message thread)
     juce::Component::SafePointer<StoragePage> safe (this);
-    juce::Thread::launch ([safe]
+    prv::letGo ([safe]
     {
         auto got = std::make_shared<std::map<Place, storage::Status>>();
         for (const auto& i : storage::all()) (*got)[i.place] = storage::check (i.place);

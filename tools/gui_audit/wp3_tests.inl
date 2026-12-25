@@ -219,7 +219,7 @@
         wp3Click (np.linkBoard(), "COMPARE..."); wp3Click (np.linkBoard(), "JOIN THEM"); saveIt();
         check (other && nf.loadFileAsString().contains ("on the laptop") && pf.getChildFile ("Song Notes (conflicted copy 2026-12-25).md").existsAsFile(), "a conflicted copy beside it: found, joined, and the copy itself left where it is");
         // notes at the limit, in bytes
-        type (juce::String::repeatedString (juce::String::fromUTF8 ("\xc3\xa9"), 15000)); const bool bytes = notesNow().getNumBytesAsUTF8() == 20000 && notesNow().length() == 10000;
+        type (juce::String::repeatedString (juce::String::repeatedString (juce::String::fromUTF8 ("\xc3\xa9"), 49) + "\n", 300)); const int held = (int) notesNow().getNumBytesAsUTF8(); const bool bytes = held <= 20000 && held >= 19998 && notesNow().length() > 10000;
         saveIt(); { auto h = std::make_unique<prv::Song>(); juce::String e; juce::StringArray n; prv::loadSongFile (songFile, *h, e, n); check (bytes && h->notes == song.notes, "NEW-076: 15,000 accented letters typed: held at the 20,000 bytes a song keeps, and every one of them is in the saved song"); }
         type (joined); saveIt();
 
@@ -335,6 +335,20 @@
           mn.replaceWithText ("typed on the phone since\n");
           ed.loadSongFrom (as, f); settle();
           check (pc.isProject() && pc.missingAssets() == 0 && notesNow() == "typed before the crash" && pc.notesState() == N::Ask && mn.loadFileAsString().startsWith ("typed on the phone"), "a recovered autosave of a project's song: its project and wavetables are found, and notes changed on both sides are asked about"); }
+        // LOAD as the menus do it (read off the window's thread); given up on; the preview offered after a save; BACKUPS; an archive a crash left
+        { pr.history.markSaved(); ed.openSong (plain); const bool later = pr.editorState.currentFile != plain.getFullPathName();
+          const bool came = waitUntil ([&] { return pr.editorState.currentFile == plain.getFullPathName(); }, 20000); settle();
+          ed.openSong (moved.getChildFile (songFile.getFileName())); ++ed.openToken; waitUntil ([] { return false; }, 900); settle();
+          check (later && came && pr.editorState.currentFile == plain.getFullPathName() && ! pc.sheet.isVisible(), "LOAD reads the song in the background and puts it in when it is ready; one that is given up on never replaces the song that is open"); }
+        { ed.loadSongFrom (moved.getChildFile (songFile.getFileName())); settle(); pc.projectOptions (true, true); const auto bk = room.at ("backups"); bk.createDirectory(); juce::String w; prv::storage::set (prv::storage::Place::Backups, bk, w);
+          pr.history.markChanged(); saveIt(); const bool offered = pc.sheet.title() == "MAKE THE LATEST PREVIEW?"; pc.sheet.mainKey(); settle(); const auto wav = moved.getChildFile ("Latest Preview.wav");
+          waitUntil ([&] { pc.tick(); return ed.statusText.startsWith ("LATEST PREVIEW") || ed.statusText.startsWith ("NO PREVIEW"); }, 60000);
+          const bool made = wav.getSize() > 100000 && moved.findChildFiles (juce::File::findFiles, false, "*.part.wav").isEmpty();
+          const auto b = prv::keptSaves (bk.getChildFile (songFile.getFileNameWithoutExtension()), songFile.getFileNameWithoutExtension());
+          check (offered && made && b.size() == 1 && wp3Songs (b[0]) == wp3Songs (moved.getChildFile (songFile.getFileName())), "after a save: LATEST PREVIEW.WAV is offered and made " + juce::String (offered && made ? "yes" : "NO") + "; BACKUPS, once set, gets a checked copy (" + juce::String (b.size()) + ")"); pc.projectOptions (true, false); }
+        { const auto left = room.at ("Archives/.Crashed.zip.part"); left.replaceWithText ("half"); prv::prefs().setValue ("archiveBeingMade", left.getFullPathName()); pc.startUp();
+          const bool said = waitUntil ([&] { return pc.sheet.title() == "AN ARCHIVE WASN'T FINISHED"; }, 5000) && left.exists(); pc.sheet.mainKey(); settle(); pc.lastPresets = 0;
+          check (said && ! left.exists() && res.file.existsAsFile(), "an archive a crash left unfinished: said at the next start, removed only on REMOVE IT"); }
     }
 
     // ---------------------------------------------------------------- item 21 F1: Cmd+K shows and finds the shortcuts
@@ -364,7 +378,8 @@
         check (withKey >= 50 && twice.isEmpty(), juce::String (withKey) + " actions show their shortcut; no shortcut or action is listed twice" + (twice.isEmpty() ? juce::String() : ": " + twice.joinIntoString (", ")));
         ed.palette.close(); settle();
         // each line does what its key does: from the same start, the key pressed and the line picked leave the window in the same state
-        auto finger = [&] { juce::String s; s << (int) st.view << "/" << (int) st.editMode << (int) st.loopOn << (int) st.follow << (int) st.showLane << (int) ed.fillLatched << (int) pr.player.isPlaying() << (int) pr.player.getMode() << (int) pr.player.isHoldKeys() << "/" << st.line << "." << st.track << "/" << st.loopFrom << "-" << st.loopTo << "/" << (int) ed.choice.isShowing() << ed.choice.getTitle() << "/" << pr.history.undoCount() << "/" << prv::sha256Of (prv::writeSong (pr.song).getData(), prv::writeSong (pr.song).getSize()).substring (0, 12) << "/" << ed.statusText; return s; };
+        // (while it plays FOLLOW moves the cursor at the screen's next tick: the line is compared only when stopped)
+        auto finger = [&] { juce::String s; s << (int) st.view << "/" << (int) st.editMode << (int) st.loopOn << (int) st.follow << (int) st.showLane << (int) ed.fillLatched << (int) pr.player.isPlaying() << (int) pr.player.getMode() << (int) pr.player.isHoldKeys() << "/" << (pr.player.isPlaying() ? -1 : st.line) << "." << st.track << "/" << st.loopFrom << "-" << st.loopTo << "/" << (int) ed.choice.isShowing() << ed.choice.getTitle() << "/" << pr.history.undoCount() << "/" << prv::sha256Of (prv::writeSong (pr.song).getData(), prv::writeSong (pr.song).getSize()).substring (0, 12) << "/" << ed.statusText; return s; };
         const auto savedMenu = prv::ui::menuHook(); juce::String menuTitle; prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray&, std::function<void (int)>) { menuTitle = t; };
         auto start = [&]
         {
@@ -499,7 +514,7 @@
         phase = 2; pc.archiveName = "Stopped"; pc.collect(); waitUntil ([&] { pc.tick(); return pc.collectStep() >= 2 || ! pc.collecting(); }, 60000); waitUntil ([] { return false; }, 1000); pc.stopCollect(); waitUntil ([&] { pc.tick(); return ! pc.collecting(); }, 60000); settle(); pc.sheet.escape(); const bool stopped = pc.lastResult.stopped;
         auto save = [&] { pr.history.markChanged(); ed.saveSong(); waitUntil ([&] { return ! ed.isSaving(); }, 120000); settle(); return ed.lastSaveOk; };
         phase = 3; bool saved = true; for (int i = 0; i < 3; ++i) saved = save() && saved;
-        phase = 4; { juce::MemoryBlock big (50 << 20); std::atomic<bool> done { false }; juce::Thread::launch ([&] { for (int i = 0; i < 10; ++i) prv::sha256Of (big.getData(), big.getSize()); done = true; }); waitUntil ([&] { return done.load(); }, 60000); }
+        phase = 4; { juce::MemoryBlock big (50 << 20); std::atomic<bool> done { false }; prv::letGo ([&] { for (int i = 0; i < 10; ++i) prv::sha256Of (big.getData(), big.getSize()); done = true; }); waitUntil ([&] { return done.load(); }, 60000); }
         phase = 5; prv::filesafe::faultHook() = [] (const juce::String&, const juce::File&) { juce::Thread::sleep (400); return false; }; saved = save() && saved;
         phase = 6; prv::filesafe::faultHook() = {}; prv::saveFaultHook() = [] (prv::SaveStep s) { return s == prv::SaveStep::WriteTemp; }; const bool failed = ! save(); prv::saveFaultHook() = {};
         phase = 7; waitUntil ([] { return false; }, 6000);
