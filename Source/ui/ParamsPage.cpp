@@ -1271,7 +1271,8 @@ void ParamsPage::paintPolar (juce::Graphics& g)
     if (pluginMode())
     {
         // (where PITCH AND TIME and PAN go for a sample: what these do to a plug-in)
-        auto a = tuneBoxP.withTrimmedTop (S (42)).reduced (S (12), S (2));
+        // (PW.6: side by side, the note sits just over PHRASES, clear of PITCH at every size)
+        auto a = wideShort ? juce::Rectangle<float> (tuneBoxP.getX(), (float) phraseBtn.getY() - S (26), tuneBoxP.getWidth(), S (24)).reduced (S (12), 0) : tuneBoxP.withTrimmedTop (S (42)).reduced (S (12), S (2));
         M::paint::textFit (g, "ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE", a.removeFromTop (S (20)), T, false, T.muted,
                            juce::Justification::centredLeft, S (13));
     }

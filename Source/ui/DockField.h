@@ -12,6 +12,7 @@ namespace prv::ui
 // (PW.6) a key's words as large as its box takes, whole - never cut: its modern text height set from its size (a page's resized)
 inline void fitKeyText (PixButton& b, float shareOfHeight = 0.66f)
 {
+    if (b.getWidth() <= 0 || b.getHeight() <= 0) return;   // (not laid out yet: no font of no height)
     const auto& T = modern::live();
     const auto words = b.getButtonText().toUpperCase();
     float h = (float) b.getHeight() * shareOfHeight;

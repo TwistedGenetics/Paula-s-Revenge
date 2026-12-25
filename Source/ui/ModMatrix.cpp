@@ -463,6 +463,7 @@ void ModMatrix::resized()
         if (h != nullptr && y > 0) y += juce::roundToInt (px * 2.0f);
         const int hh = h == nullptr ? line : h->open ? juce::roundToInt (px * 18.0f) : juce::roundToInt (px * 10.5f);
         i->setBounds (0, y, w, hh); y += hh;
+        for (auto* c : i->getChildren()) if (auto* b = dynamic_cast<PixButton*> (c)) fitKeyText (*b, 0.72f);   // (OPEN, REMOVE: whole at every size)
     }
     list.setSize (std::max (1, w), std::max (1, y));
 }

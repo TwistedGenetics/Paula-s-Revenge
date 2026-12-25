@@ -2624,7 +2624,7 @@ void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
         if (expandedNow()) bypassBtn.setBounds (row.removeFromLeft ((int) (px * 6 * 8 + px * 4)));   // (expanded: BYPASS up here)
         r.removeFromTop (gap * 2);
     }
-    auto sig = r.removeFromBottom (sigOpen ? rowH * 2 + gap : rowH);
+    auto sig = r.removeFromBottom (sigOpen && ! dockBelow ? rowH * 2 + gap : rowH);   // (PW.6: the dock under the page - one row, the knobs have the rest)
     sigPathBtn.setBounds (sig.removeFromLeft ((int) (px * 6 * 13 + px * 4)).withHeight (rowH));
     sigPathBtn.setButtonText (juce::String::fromUTF8 (sigOpen ? "SIGNAL PATH \xe2\x96\xbe" : "SIGNAL PATH \xe2\x96\xb8"));
     sigPathArea = sigOpen ? sig.toFloat().withTrimmedLeft ((float) gap * 2) : juce::Rectangle<float>();
@@ -4000,6 +4000,7 @@ void MixerPage::resized()
         const bool tight = head.getWidth() - fixedW - longW < 0;
         for (auto& k : right)
         {
+            if (k.b == &modsBtn) k.b->setButtonText (k.longT);   // (PW.6: MODULATION / CLOSE MODULATION)
             if (tight) k.b->getProperties().set ("prvShort", k.shortT); else k.b->getProperties().remove ("prvShort");
             k.b->setBounds (head.removeFromRight (tight ? keyW (k.shortT, k.shortC) : keyW (k.longT, k.longC))); head.removeFromRight (gap);
         }
@@ -4637,8 +4638,11 @@ void MixerPage::layoutEffect (juce::Rectangle<int> r)
     effectBtn.setBounds (types.removeFromLeft (std::min (charsW (28), types.getWidth() - charsW (22) - gap * 4))); types.removeFromLeft (gap * 2);
     presetBtn.setBounds (types.removeFromLeft (charsW (10))); types.removeFromLeft (gap * 2);
     pluginBtn.setBounds (types.removeFromLeft (charsW (10)));
-    r.removeFromTop (gap * 2);
-    auto row2 = r.removeFromTop (rowH);
+    // (PW.6) an instrument's FX page with the dock under it (tabs, macros and signal path share the height): BYPASS, DEFAULTS and the effect's words go in the same row: the knobs get the height
+    const bool oneRow = dockBelow && fxView() && types.getWidth() > charsW (8) * 2 + gap * 8;
+    if (! oneRow) r.removeFromTop (gap * 2);
+    if (oneRow) types.removeFromLeft (gap * 2);
+    auto row2 = oneRow ? types : r.removeFromTop (rowH);
     bypassBtn.setBounds (row2.removeFromLeft (charsW (8))); row2.removeFromLeft (gap);
     defaultsBtn.setBounds (row2.removeFromLeft (charsW (8))); row2.removeFromLeft (gap * 3);
     fxInfoArea = row2.toFloat();

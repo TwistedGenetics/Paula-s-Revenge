@@ -7267,6 +7267,52 @@ struct Ui2Test
         prv::ui::menuHook() = savedHook;
     }
 
+    // (PW.6, brief s12, s27; the thread sanitizer's target) the song playing on a thread of its own while the interface maps, turns, switches off,
+    // removes, undoes, learns and clears - every edit one the owner can make - and the dock, the rings and the matrix read the engine
+    static void pw6Threads()
+    {
+        line ("PW.6: MODULATION EDITED WHILE THE AUDIO THREAD PLAYS");
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav;
+        Rig r (22, 1280, 800);
+        auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer();
+        prv_test::addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false } });
+        pr.withLock ([&] { prv::makeBuiltin (song.instruments[1], prv::kSubKey); prv::initFxSlot (song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter); });
+        pr.updateMixerEffects(); pr.editorState.instrument = 1; ed.refreshAll();
+        ed.setView (V::Mixer); mx.openEffect (prv::trackSlot (0, 1)); chooseTestEffect (mx, "PRV FX A"); pump (5);
+        auto* fx = pr.pluginAt (prv::trackSlot (0, 1)) != nullptr ? &pr.pluginAt (prv::trackSlot (0, 1))->instance() : nullptr;
+        if (auto* w = pluginWindowFor (fx)) { w->closeButtonPressed(); pump (5); }
+        ed.playSongBtn.triggerClick(); settle();
+        std::atomic<bool> run { true }, finite { true }; std::atomic<int> blocks { 0 };
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> b (2, 128); juce::MidiBuffer m;
+            while (run.load()) { b.clear(); pr.processBlock (b, m); ++blocks; if (! std::isfinite (b.getMagnitude (0, 128))) finite = false; }
+        });
+        const auto& ps = prv::builtinParams (prv::kSubKey); int cont = -1; for (int i = 0; i < (int) ps.size() && cont < 0; ++i) if (ps[(size_t) i].kind != 3) cont = i;
+        struct T { int bank, target, param; }; const T t[] = { { 1, prv::kAutoInstrumentBase + 1, cont }, { prv::kChanBank0, prv::kModStripBase, 0 }, { prv::kChanBank0, prv::kModStripBase, prv::kModStripPan }, { prv::kChanBank0, prv::trackSlot (0, 0), 1 }, { prv::kChanBank0, prv::trackSlot (0, 1), 1 } };
+        const int go[] = { N::Builtin, N::TrackFx, N::Params, N::MasterFx };
+        for (int k = 0; k < 120; ++k)
+        {
+            const auto& x = t[k % 5]; const int src = (k * 7) % prv::kBankSources; juce::String said;
+            prv::ui::mapBankSource (pr, x.bank, src, x.target, x.param, 0.5f, "X", &said);
+            if (k % 3 == 0) prv::ui::ringDragBank (pr, x.target, x.param, "X", 0.1f, true);
+            if (k % 4 == 1) for (const auto& o : prv::ui::allRoutesOn (song, x.target, x.param)) { prv::ui::switchBankRoute (pr, o.bank, o.source, o.route, true, &said); break; }
+            if (k % 5 == 2) pr.history.undo();
+            if (k % 10 == 0) { ed.goNav (go[(k / 10) % 4]); if (ed.bankDock.isVisible()) ed.bankDock.selectSource (src); }
+            if (k % 10 == 5) { ed.openMatrix(); ed.matrix.refresh(); }
+            if (k % 2 == 1) prv::ui::unmapBankSource (pr, x.bank, src, x.target, x.param, &said);
+            ed.timerCallback(); pump (1);
+        }
+        // all of it taken off, still playing: every control rests at its own value
+        for (const auto& x : t) for (int guard = 0; guard < 40; ++guard) { const auto on = prv::ui::allRoutesOn (song, x.target, x.param); if (on.empty()) break; juce::String said; prv::ui::unmapBankSource (pr, on[0].bank, on[0].source, x.target, x.param, &said); }
+        pump (20);
+        const float a = fx != nullptr ? fx->getParameters()[1]->getValue() : 0; pump (60); const float b = fx != nullptr ? fx->getParameters()[1]->getValue() : 1;
+        run = false; audio.join(); ed.stopBtn.triggerClick(); settle();
+        bool none = true; for (const auto& x : t) none = none && prv::ui::allRoutesOn (song, x.target, x.param).empty();
+        check (finite.load() && none && blocks.load() > 200 && std::memcmp (&a, &b, sizeof a) == 0, "PW.6: 120 rounds of mapping, depth, ON / OFF, undo, pages and removal while it plays (" + juce::String (blocks.load()) + " audio blocks) - the sound finite "
+               + juce::String (finite.load() ? "yes" : "NO") + ", every route gone " + (none ? "yes" : "NO") + ", the plug-in's parameter at rest (" + juce::String (a, 3) + " / " + juce::String (b, 3) + ")");
+    }
+
     // (PW.6) the unified modulation interface as built, for the review against the approved design: every page that has the dock, the mixer
     // with and without it, the matrix - at the owner's size and two smaller ones
     static void pw6Shots (const juce::File& out)
@@ -7299,10 +7345,10 @@ struct Ui2Test
             prv::ui::mapBankSource (pr, 1, prv::kBankDraw0 + 1, ins, c[1], -0.35f, name (c[1]));
             prv::ui::mapBankSource (pr, 1, prv::kBankEnv0, ins, c[2], 0.3f, name (c[2]));
             prv::ui::mapBankSource (pr, 1, 0, ins, c[3], -0.25f, name (c[3]));
-            prv::ui::mapBankSource (pr, 1, 0, prv::instrumentSlot (1, 0), 0, 0.3f, "INSTRUMENT 02 PHASER: RATE");
+            prv::ui::mapBankSource (pr, 1, 0, prv::instrumentSlot (1, 0), 1, 0.3f, prv::ui::ModPage::targetName (pr, prv::instrumentSlot (1, 0), 1));   // (the app's own name for it)
             prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::kModStripBase + 0, 0, 0.3f, "TRACK 1: VOLUME");
             prv::ui::mapBankSource (pr, prv::kChanBank0, 1, prv::kModStripBase + 0, prv::kModStripPan, 0.4f, "TRACK 1: PAN");
-            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::trackSlot (0, 0), 1, 0.35f, "TRACK 1 FILTER: CUTOFF");
+            prv::ui::mapBankSource (pr, prv::kChanBank0, 0, prv::trackSlot (0, 0), 1, 0.35f, prv::ui::ModPage::targetName (pr, prv::trackSlot (0, 0), 1));
             st.instrument = 1; ed.refreshAll();
             ed.setView (V::Pattern); shot ("pattern");
             ed.goNav (prv::ui::PolarNav::Builtin); dk.selectSource (0); shot ("builtin_edit_lfo");
@@ -11949,6 +11995,7 @@ int main (int argc, char** argv)
         if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
         if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
+        if (s == "pw6Threads") Ui2Test::pw6Threads();
         if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
         if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
         if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
@@ -12016,6 +12063,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
     prv_test::runGuardSection ("pw6Keys"); Ui2Test::pw6Keys (out);                          // (PW6-C01 / C02)
     prv_test::runGuardSection ("pw6Interface"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);   // (PW.6)
+    prv_test::runGuardSection ("pw6Threads"); Ui2Test::pw6Threads();
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
     prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
     prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)

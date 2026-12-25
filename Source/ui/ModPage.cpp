@@ -198,7 +198,7 @@ juce::String ModPage::routeText (int k) const
 juce::String ModPage::targetName (PaulaProcessor& proc, int target, int param)
 {
     if (target >= kModStripBase && target < kModStripBase + kMixTracks)
-        return "TRACK " + juce::String (target - kModStripBase + 1) + ": " + (param == 0 ? "VOLUME" : param == 1 ? "SEND A" : "SEND B");
+        return "TRACK " + juce::String (target - kModStripBase + 1) + ": " + (param == 0 ? "VOLUME" : param == 1 ? "SEND A" : param == kModStripPan ? "PAN" : "SEND B");
     if (isGroupStripTarget (target))   // (CP16 review s7) a group's strip
     {
         const int g = target - kModGroupStripBase;

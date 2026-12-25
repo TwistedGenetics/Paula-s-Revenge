@@ -92,6 +92,7 @@ struct BankDock::RouteRow : juce::Component
         xBtn.setBounds (r.removeFromRight (h)); r.removeFromRight (2);
         openBtn.setBounds (r.removeFromRight (h * 2)); r.removeFromRight (2);
         onBtn.setBounds (r.removeFromRight (juce::roundToInt (h * 1.5f))); r.removeFromRight (2);
+        for (auto* b : { &xBtn, &openBtn, &onBtn }) fitKeyText (*b, 0.72f);
         amount.setBounds (r.removeFromRight (r.getWidth() / 2));
     }
     void paint (juce::Graphics& g) override
