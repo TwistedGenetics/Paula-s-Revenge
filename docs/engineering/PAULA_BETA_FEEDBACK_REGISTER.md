@@ -622,7 +622,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 6.
-- **History:** 2026-12-17 Reported (owner PDF item 6); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 6); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-25 Triaged (PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented)
 
 ### PF-031
 
@@ -630,7 +630,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 7.
-- **History:** 2026-12-17 Reported (owner PDF item 7); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 7); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-25 Triaged (PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented)
 
 ### PF-032
 
@@ -798,7 +798,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 47.
-- **History:** 2026-12-17 Reported (owner PDF item 47); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 47); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-25 Triaged (PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented)
 
 ### PF-053
 

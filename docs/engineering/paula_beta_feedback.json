@@ -3855,6 +3855,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Triaged",
+          "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
         }
       ]
     },
@@ -3890,6 +3895,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Triaged",
+          "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
         }
       ]
     },
@@ -5670,6 +5680,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-25",
+          "status": "Triaged",
+          "note": "PW-WP3 design and POLAR prototype done (PW_WP3_ARCHITECTURE.md, PW_WP3_IMPLEMENTATION_PLAN.md); awaiting ChatGPT's review and the owner's approval; nothing implemented"
         }
       ]
     },
