@@ -598,7 +598,7 @@ I('NEW-070', "On the Mac, a plug-in window closed by hand and reopened with OPEN
   'OBSERVED',
   "Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.",
   "CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Corrected (4d69fcb): placed inside the display; passes natively in run 51800112596. The owner's own check of move, close, reopen still stands.",
-  'G2', status='OPEN', fix=''),
+  'G2', status='CORRECTED', fix='4d69fcb'),
 
 # (PW.5 native run 51568794160, 24 Dec 2026) NEW-069: C03's "OUT to -INF: silent once settled" failed on the Mac
 I('NEW-069', "On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check", 'L',
@@ -802,7 +802,7 @@ CLASS_OVERRIDE = {
  "NEW-074":    ("CORRECTED", "PW.6 (25 Dec 2026): the disk image step retries; run 51800112596 made the DMG."),
  "NEW-073":    ("CORRECTED", "PW.6 (25 Dec 2026): the test windows fit the display; all 16 pass natively in run 51800112596."),
  "NEW-072":    ("CORRECTED", "PW.6 final corrections R04 (25 Dec 2026): the check judges the audio path by its own allocator calls (stricter), and explains any heap growth by other threads' calls; planted controls."),
- "NEW-070":    ("INVESTIGATE", "PW.5 replacement run 51600291308 (24 Dec 2026): the only native GUI failure (2024 / 2025) - a reopened plug-in window not exactly where it was closed on the Mac; fixture (screen constraint) or product (title-bar drift) to be told apart from the artifact's printed positions or the owner's checklist item 12."),
+ "NEW-070":    ("CORRECTED", "PW.6 (25 Dec 2026): the fixture - the check put the window partly off the runner's 1024 x 681 display; corrected in the test (4d69fcb), passes natively in run 51800112596; accepted by the independent review (25 Dec 2026)."),
  "NEW-069":    ("CORRECTED", "PW.5 native run 51568794160 (24 Dec 2026): -156 dBFS left on a sample voice after OUT -> -INF on the Mac (FMA rounding in the band-limited steps; the C03 VOL 0 residue class). Option A (test only) approved and applied; GCC and Clang / FMA preflight passed; native confirmation in the replacement build."),
  "NEW-067":    ("CORRECTED", "PW.5 preflight (24 Dec 2026): a mapped plug-in instrument parameter moved nothing - found by the new native floating check on Linux; corrected on pw/mod-v4; native confirmation in the PW.5 build and owner confirmation pending."),
  "NEW-068":    ("CORRECTED", "PW.5 preflight (24 Dec 2026): bank routes on plug-in parameters swung from 0.5, not the picked value; corrected on pw/mod-v4; owner confirmation pending."),

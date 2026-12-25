@@ -267,6 +267,7 @@ Corrected after the build: the sweep stops the block it launched before pressing
 docs/tasks/PW6_INDEPENDENT_REVIEW_2026-12-25.md. Run 51800112596's DMG (`a1446fc`) is accepted as **an owner-testing candidate, not a fully validated production release**.
 
 - **The run's result does not change:** native GUI FAILED, 2137 / 2138. NEW-075's diagnosis and test-only correction are accepted; its **native confirmation is outstanding** until the next authorised Mac build, which must include the test.
+- **NEW-070, 073 and 074:** the review confirms the first run's 17 native GUI failures corrected; the register shows NEW-070 CORRECTED (the test's own window position).
 - **No further paid build, merge, release or redesign is authorised.** A later build consolidates corrections from owner testing. The PW.5 DMG stays the fallback.
 - **Walkthrough:** [PW.6 studio walkthrough and acceptance checklist](https://claude.ai/artifact/FdQucLP9MVcPTxDTbfTKb4) (the owner's private document; 40 tests, every result NOT TESTED at issue).
 

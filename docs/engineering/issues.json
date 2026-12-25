@@ -2628,10 +2628,10 @@
    "evidence": "Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.",
    "plan": "CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Corrected (4d69fcb): placed inside the display; passes natively in run 51800112596. The owner's own check of move, close, reopen still stands.",
    "gate": "G2",
-   "status": "OPEN",
-   "fix": "",
-   "class": "INVESTIGATE",
-   "class_note": "PW.5 replacement run 51600291308 (24 Dec 2026): the only native GUI failure (2024 / 2025) - a reopened plug-in window not exactly where it was closed on the Mac; fixture (screen constraint) or product (title-bar drift) to be told apart from the artifact's printed positions or the owner's checklist item 12."
+   "status": "CORRECTED",
+   "fix": "4d69fcb",
+   "class": "CORRECTED",
+   "class_note": "PW.6 (25 Dec 2026): the fixture - the check put the window partly off the runner's 1024 x 681 display; corrected in the test (4d69fcb), passes natively in run 51800112596; accepted by the independent review (25 Dec 2026)."
   },
   {
    "id": "NEW-069",

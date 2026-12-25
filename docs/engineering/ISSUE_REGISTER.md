@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **75**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 25 |
+| CORRECTED | 26 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 100 |
+| OPEN | 99 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -216,7 +216,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-074](#new-074) | The PW.6 Mac run made no DMG: hdiutil create failed - Resource busy | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-071](#new-071) | A modulation bank ran all twenty of its sources, mapped or not: 105 us a block with nothing mapped and every bank present | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-072](#new-072) | app.processor's PR-AUD-009 check (the heap must not grow) fails now and then: another thread's allocation falls inside its window | L | CONFIRMED | G2 | CORRECTED |
-| [NEW-070](#new-070) | On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025) | M | OBSERVED | G2 | OPEN |
+| [NEW-070](#new-070) | On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025) | M | OBSERVED | G2 | CORRECTED |
 | [NEW-069](#new-069) | On the Mac, an instrument's OUT glided to -INF leaves a sample voice at 1.6e-08 (-156 dBFS), not exactly 0 - the PW.5 build's engine gate failed on that one check | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-067](#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-068](#new-068) | A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked | M | CONFIRMED | G2 | CORRECTED |
@@ -1818,11 +1818,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-070
 
-**On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025)** · priority M · OBSERVED · gate G2 · **OPEN**
+**On the Mac, a plug-in window closed by hand and reopened with OPEN PLUG-IN WINDOW did not come back at exactly the position it was closed at (ui2_test modv4Floating, M-9) - the replacement build's only native GUI failure (2024 / 2025)** · priority M · OBSERVED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `docs/engineering/evidence/pw5_build_2026-12-24/native_run51600291308/native_gui_step_text.txt; the full ui2_test.txt (with the printed positions) is in the run's native-gui-macos artifact, which this session cannot download`
 - **Evidence:** Run 51600291308 (macOS): engine 20 / 20, profile 14 / 14, DMG made; native GUI 2024 / 2025 - 'OPEN brings it back where it was NO' (closed stays closed: yes; the processor kept: yes). Linux passes at 2600 x 1600, 1920 x 1080 and 1280 x 800 (with X's frame margin). Two explanations fit the code, neither confirmed: (1) the test moves the window 97 x 71 px itself (no constraint), and on reopening the host keeps it inside the display's usable area (constrainedWithin, by design) - a fixture fault if the runner's screen is small; (2) the window reopens offset by the native title bar (a JUCE native-title-bar round trip on macOS) - a product drift on every reopen.
 - **Plan:** CLASSIFIED (run 51788505661, 25 Dec 2026): explanation (1), the fixture. The check puts the window at 577, 484 on a 1024 x 681 display, partly off it; reopened at 536, 478 - 8 px inside the edges, by design. Linux with a display that size gives the same. Corrected (4d69fcb): placed inside the display; passes natively in run 51800112596. The owner's own check of move, close, reopen still stands.
+- **Fix:** 4d69fcb
 
 ## NEW-069
 
