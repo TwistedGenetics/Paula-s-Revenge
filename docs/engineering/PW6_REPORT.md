@@ -120,7 +120,7 @@ docs/tasks/PW6_CONTINUATION_AUTHORISATION_2026-12-24.md; the final corrections (
 | 23 | Drop LFO 2 on VOL ENVELOPE's DEC and on the filter's ATK; then the same on a built-in synth and on a plug-in synth (FILTER AND ENVELOPES...) | The notes get shorter and longer; the attack softens and sharpens |
 | 24 | PAULA SVF: right-click DRV. Then pick another MODEL and map it | Refused, with the reason; then it works |
 | 25 | While a song plays with LFO 1 on one of a plug-in's parameters: LEARN under another dial, move a different control in the plug-in's window | The control you moved is learned, never the modulated one. Try it with Pro-L 2 and two or three of your usual plug-ins |
-| 26 | LEARN, then Esc. LEARN, then PICK IT FROM THE LIST... on a dial's right-click | Cancelled; then the parameter you click is taken |
+| 26 | LEARN, then Esc. (If a plug-in moves several parameters at once, nothing is learned and the status line says so.) LEARN, then PICK IT FROM THE LIST... on a dial's right-click | Cancelled; then the parameter you click is taken |
 | 27 | Your one finished song with older modulation: play it, open MODULATION, REMOVE one older route while it plays | It sounds as before; that movement stops, everything else goes on |
 | 28 | A full project at 48 kHz / 256 with plenty of modulation | No crackles; note the CPU figure at the top right |
 
@@ -142,7 +142,7 @@ No change was needed. Older routes are listed in the matrix and removed one at a
 
 ### R03 - LEARN
 - It takes the control the plug-in says was **grabbed** in its window, once it moves. The value alone can't tell: an Audio Unit reports Paula's own modulation as a change too.
-- A plug-in that sends no such notice: the one parameter that moved, never one the song moves (route, automation, knob command, MACRO), one already moving by itself, or a meter. If several moved, none is taken and the status line says so.
+- A plug-in that sends no such notice: the one parameter that moved, never one the song moves (route, automation, knob command, MACRO), one already moving by itself, or a meter. If several moved, none is taken, however far each went, and LEARN stays armed and says so (tightened 25 Dec after the review: it could still pick one that moved four times as far as the next; the same now for several grabbed at once, an X / Y pad).
 - Armed: the key is lit (MOVE IT...) and the title says what to do. It ends after learning, and on Esc, the key again, another plug-in or leaving the page.
 - By hand: PICK IT FROM THE LIST..., or PUT IT ON DIAL 1-5 in ALL PARAMETERS. The parameter is kept by its ID, as before.
 - The older LEARN keys (KNOBS AND AUTO, LEARN AUTO A / B) are unchanged.
