@@ -52,42 +52,77 @@ jobs:
           ccache --zero-stats
           { sw_vers; uname -m; xcodebuild -version; clang++ --version; git log -1 --format='%H %s'; } | tee evidence/machine.txt
 
-      # 1. a minute, no app: the window code alone, the version that was in the failed run first (for its evidence; it may fail), then this one (it must pass)
+      # 1. a minute, no app: this window code alone must pass; then the failed run's, for its evidence only
       - name: Window code on its own
         run: |
           set -o pipefail
-          git fetch --depth 1 origin "$OLD"
+          probe() { rm -f "evidence/window_probe_$1"; clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/$2\"" -framework Cocoa tools/gui_audit/window_probe.mm -o "evidence/window_probe_$1"; }
+          probe new Source/mac/PluginWindowFront.mm
+          s=0; for t in 1 2 3; do echo "--- this window code, try $t"; ./evidence/window_probe_new 300 2>&1 | tee "evidence/probe_new_$t.txt" || s=1; done
+          exit $s
+      - name: The failed run's window code on its own (evidence only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin "$OLD"
           mkdir -p old/mac && git show "$OLD:Source/mac/PluginWindowFront.mm" > old/mac/PluginWindowFront.mm && git show "$OLD:Source/PluginWindowFront.h" > old/PluginWindowFront.h
-          probe() { clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/$2\"" -framework Cocoa tools/gui_audit/window_probe.mm -o "evidence/window_probe_$1"; }
-          probe old old/mac/PluginWindowFront.mm; probe new Source/mac/PluginWindowFront.mm
-          for t in 1 2 3; do s=0; ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1 || s=$?; echo "--- the failed run's window code, try $t: exit status $s"; head -70 "evidence/probe_old_$t.txt"; tail -3 "evidence/probe_old_$t.txt"; done
-          for t in 1 2 3; do echo "--- this window code, try $t"; ./evidence/window_probe_new 300 2>&1 | tee "evidence/probe_new_$t.txt"; done
+          rm -f evidence/window_probe_old
+          if ! clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/old/mac/PluginWindowFront.mm\"" -framework Cocoa tools/gui_audit/window_probe.mm -o evidence/window_probe_old; then echo "HISTORICAL PROBE: UNAVAILABLE - the old window code did not compile"; exit 0; fi
+          for t in 1 2 3; do
+            s=0; ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1 || s=$?
+            if [ "$s" -ge 128 ]; then k="a crash (exit status $s)"; elif grep -q "EXCEPTION RAISED" "evidence/probe_old_$t.txt"; then k="a macOS exception"; elif [ "$s" = 0 ]; then k="nothing went wrong"; else k="ordinary checks failed, no crash"; fi
+            echo "HISTORICAL PROBE, try $t: $k"; head -60 "evidence/probe_old_$t.txt"; tail -3 "evidence/probe_old_$t.txt"
+          done
 
       - name: Configure
+        id: configured
         if: ${{ !cancelled() }}   # (a fault in the probe above never hides the rest)
         run: |
           CC="-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache"
           cmake -B build -S . $CC > evidence/configure.log 2>&1 || { tail -60 evidence/configure.log; exit 1; }
           cmake -B guibuild -S tools/gui_audit -DJUCE_DIR="$PWD/build/_deps/juce-src" $CC > evidence/configure_gui.log 2>&1 || { tail -60 evidence/configure_gui.log; exit 1; }
 
-      - name: Build the installer test
-        if: ${{ !cancelled() }}   # (a fault in the probe above never hides the rest)
-        run: cmake --build build -j 4 --target prv_project_test > evidence/build_project.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_project.log | head -40; exit 1; }
+      # (these sources, these dependencies: the delivery build compares itself with this)
+      - name: What was built from
+        id: identity
+        if: ${{ !cancelled() && steps.configured.outcome == 'success' }}
+        run: |
+          mkdir -p identity
+          tools/ci/build_identity.sh digest | tee identity/digest.txt
+          tools/ci/build_identity.sh dependencies build/_deps > identity/dependencies.txt; head -1 identity/dependencies.txt; grep -c . identity/dependencies.txt
+          clang++ --version > identity/compiler.txt; git rev-parse HEAD > identity/commit.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.configured.outcome == 'success' }}
+        with:
+          name: mac-preflight-identity
+          path: identity
+
+      - name: Build the project tests
+        id: project
+        if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
+        run: |
+          find build -type f \( -name prv_project_test -o -name prv_file_test \) -perm +111 -delete
+          cmake --build build -j 4 --target prv_project_test prv_file_test > evidence/build_project.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_project.log | head -40; exit 1; }
 
       # 2. NEW-089: as the engine tests run it, and from a signed app, judged by macOS
-      - name: Installer checks
-        if: ${{ !cancelled() }}
+      - name: Project files, compatibility and installers
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         run: |
           s=0
-          ctest --test-dir build -R '^files\.project$' --no-tests=error --output-on-failure || s=1
+          ctest --test-dir build -R '^files\.(project|robustness)$' --no-tests=error --output-on-failure || s=1
           bash tools/gui_audit/signed_project_test.sh "$(find build -type f -name prv_project_test -perm +111 | head -1)" evidence || s=1
           exit $s
 
       - name: Build the interface test
         id: gui
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         run: |
+          rm -f guibuild/ui2_test
           cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_gui.log | head -40; exit 1; }
+          # the program just made, from this window code (the failed run's has a name in it that this one must not have)
+          test -x guibuild/ui2_test
+          if grep -aq PrvPutAway_ guibuild/ui2_test; then echo "::error::ui2_test holds the failed run's window code"; exit 1; fi
+          shasum -a 256 guibuild/ui2_test | cut -d' ' -f1 | tee evidence/ui2_test.sha256
           ccache --show-stats | tee evidence/ccache.txt
 
       # (kept even if a test fails below: the next run then compiles only what changed)
@@ -99,13 +134,15 @@ jobs:
           key: ccache-mac-arm64-${{ github.run_id }}
 
       - name: The runner's own controls
+        id: controls
         if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
         run: python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
 
       # 3. the plug-in windows, with this window code: each section alone, then all in one process
       - name: Plug-in windows
-        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
         run: |
+          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built above, no other)
           s=0
           python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows --only "$WINDOWS" --repeat 3 || s=1
           python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows_together --only "$WINDOWS" --together --repeat 5 || s=1
@@ -113,23 +150,38 @@ jobs:
 
       # 4. everything, as the delivery gate will run it (one process), then each section alone
       - name: The whole interface test
-        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
         run: |
+          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built above, no other)
           s=0
           python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/whole --together --timeout 30 || s=1
           python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/alone || s=1
           exit $s
 
-      # 5. NEW-088's cause: the same program with only the failed run's window file put back, over the sections of that run up to the crash. Evidence,
-      # never a gate: whatever it does, it neither passes nor fails this candidate
+      # 5. NEW-088's cause: the same program with only the failed run's window file put back, over the sections of that run up to the crash. Evidence, never a
+      # gate. A program is run only if it was made just now and holds that code; if it can't be made, that is said. Only a crash or an exception in the
+      # same section counts as the same failure: a failed check, a time-out or a crash elsewhere is named as what it is
       - name: The failed run's window code again (evidence only)
-        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
+        continue-on-error: true
         run: |
-          cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm && cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
-          cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || { tail -20 evidence/build_gui_old.log; echo "::warning::the old window code did not build"; }
+          none() { echo "HISTORICAL REPRODUCTION: UNAVAILABLE - $1"; echo "**Historical reproduction: UNAVAILABLE** - $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          test -s old/mac/PluginWindowFront.mm || none "the old window code could not be fetched"
           upto="$(guibuild/ui2_test --list | sed '/^editorPresentation$/q' | paste -sd, -)"
-          for t in 1 2 3; do python3 tools/gui_audit/run_sections.py guibuild/ui2_test "evidence/old_code_$t" --only "$upto" --together --timeout 30 || { echo "REPRODUCED with the failed run's window code, try $t"; break; }; done
+          cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm
+          rm -f guibuild/ui2_test; cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
+          made=yes; cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || made=no
           cp evidence/PluginWindowFront.new.mm Source/mac/PluginWindowFront.mm
+          if [ "$made" = no ]; then rm -f guibuild/ui2_test; tail -20 evidence/build_gui_old.log; none "the old window code did not compile"; fi
+          test -x guibuild/ui2_test || none "no program was made"
+          grep -aq PrvPutAway_ guibuild/ui2_test || none "the program made does not hold the old window code"
+          mv guibuild/ui2_test guibuild/ui2_test_old
+          for t in 1 2 3; do
+            python3 tools/gui_audit/run_sections.py guibuild/ui2_test_old "evidence/old_code_$t" --only "$upto" --together --timeout 30 || true
+            r="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["runs"][0]; same=r["kind"] in ("crash","exception") and r["section"]=="editorPresentation"; print(("REPRODUCED: " if same else "NOT REPRODUCED: ")+r["kind"]+(" in "+r["section"] if r["section"] else "")+", "+str(r["raised"])+" macOS exceptions raised")' "evidence/old_code_$t/outcomes.json")"
+            echo "HISTORICAL REPRODUCTION, try $t: $r"; echo "- Historical reproduction, try $t: $r" >> "$GITHUB_STEP_SUMMARY"
+            case "$r" in REPRODUCED*) break ;; esac
+          done
 
       - name: Keep the evidence
         if: always()

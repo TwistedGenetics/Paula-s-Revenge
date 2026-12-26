@@ -37,18 +37,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # (owner, 26 Dec 2026) a full Mac build on an integration branch starts only from sources that passed the Mac preflight on that branch: the same
-      # Source, Tests, tools and CMakeLists.txt. Ends in seconds otherwise. main, release/** and tags are not affected
-      - name: The preflight passed for these sources
+      # (owner, 26 Dec 2026) a full Mac build on an integration branch starts only from what passed the Mac preflight on that branch: every tracked file that can
+      # affect a build the same (tools/ci/build_identity.sh names the few that can't). Ends in seconds otherwise. main, release/** and tags: not affected
+      - name: The same as passed the preflight
         if: ${{ startsWith(github.ref, 'refs/heads/integration/') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for sha in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-preflight.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=10" --jq '.workflow_runs[].head_sha'); do
-            git fetch -q --depth 1 origin "$sha" || continue
-            if git diff --quiet "$sha" HEAD -- Source Tests tools CMakeLists.txt; then echo "Mac preflight passed at $sha, the same sources"; exit 0; fi
-          done
-          echo "::error title=Mac preflight::no passed Mac preflight on this branch for these sources - nothing was built"; exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-preflight.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=10" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' > runs.txt
+          while read -r id sha; do
+            git fetch -q --depth 1 origin "$sha" < /dev/null || continue
+            s=0; diff="$(tools/ci/build_identity.sh changed "$sha" HEAD)" || s=$?
+            if [ "$s" = 0 ]; then
+              gh run download "$id" -n mac-preflight-identity -D "$RUNNER_TEMP/preflight" < /dev/null
+              tools/ci/build_identity.sh digest | tee digest.txt; cmp digest.txt "$RUNNER_TEMP/preflight/digest.txt"
+              echo "Mac preflight $id passed at $sha: every build-relevant file the same" | tee -a "$GITHUB_STEP_SUMMARY"; rm runs.txt digest.txt; exit 0
+            fi
+            echo "preflight $id at $sha: status $s; different: $diff" | head -20
+          done < runs.txt
+          echo "::error title=Mac preflight::no passed Mac preflight on this branch for exactly these files - nothing was built"; exit 1
 
       - name: Cache JUCE download
         uses: actions/cache@v4
@@ -73,6 +80,12 @@ jobs:
           ccache --zero-stats
           for l in C CXX OBJC OBJCXX; do echo "CMAKE_${l}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"; export "CMAKE_${l}_COMPILER_LAUNCHER=ccache"; done
           cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          # the same JUCE and ONNX Runtime as the preflight's, file by file
+          tools/ci/build_identity.sh dependencies build/_deps > "$RUNNER_TEMP/dependencies.txt"
+          if [ -d "$RUNNER_TEMP/preflight" ]; then
+            diff "$RUNNER_TEMP/preflight/dependencies.txt" "$RUNNER_TEMP/dependencies.txt" && echo "dependencies: the same as the preflight's"
+            clang++ --version | diff "$RUNNER_TEMP/preflight/compiler.txt" - || echo "::warning title=Compiler::not the version the preflight used; every gate below runs on this one"
+          fi
 
       - name: Build
         id: build
@@ -137,6 +150,7 @@ jobs:
           if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (macOS): diagnostic only::an earlier gate failed - these results diagnose the run; it is not a validated candidate"; echo "**Native GUI checks (macOS): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
           mkdir -p native-gui
           cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not configure"; exit 1; }
+          rm -f guibuild/ui2_test guibuild/gui_audit   # (never an older program)
           cmake --build guibuild --config Release -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -E "error:" native-gui/guibuild.log | head -40; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not build"; exit 1; }
           status=0
           python3 tools/gui_audit/run_sections.py guibuild/ui2_test native-gui/self --self-test || { echo "::error title=Native GUI validation (macOS) NOT RUN::the test runner's own controls failed"; exit 1; }
@@ -237,6 +251,8 @@ jobs:
           test -f "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib"
           otool -l "$APP" | grep -A2 LC_RPATH | grep -q "@executable_path/../Frameworks"
           # (owner, 26 Dec 2026) the signature whole, and the app started for real and still running
+          # made from this commit: the app carries its name
+          grep -aq "$(git rev-parse --short=12 HEAD)" "$APP"
           bash tools/gui_audit/launch_check.sh "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app"
 
       - name: Package

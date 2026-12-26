@@ -80,12 +80,17 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - **Preflight first:** a full Mac build on an integration branch starts only from sources that passed `.github/workflows/mac-preflight.yml` on that branch (a commit
   saying `[mac preflight]`); build.yml checks it. Debug with the preflight (Apple Silicon, tests only), never with full universal builds.
 - Paid packaging builds are delivery operations, not speculative debugging. Never repeat a failed one automatically. Every Mac run, the preflight included, needs the
-  owner's approval. GitHub-hosted runners only: nothing is ever to be installed or set up on the owner's MacBook.
+  owner's approval (one approval may cover a preflight and, if it passes, its delivery build). GitHub-hosted runners only: nothing is ever to be installed or set up on the owner's MacBook.
 - ChatGPT independently reviews readiness before a delivery build.
 - Native GUI validation is a gate BEFORE signing and packaging. Never bypass, weaken or remove an acceptance gate.
 - No zero-test, skipped, crashed, timed-out or incomplete run may pass: unknown section names, sections without checks, missing summaries and macOS exceptions (also swallowed ones)
   fail. Judge ui2_test with `tools/gui_audit/run_sections.py`; after an exception the process ends, and what would have followed is never taken as valid.
 - Intermittent failures need investigation and evidence, never a rerun until green. Keep the last known usable build.
+- (Owner, 26 Dec 2026, 13:01) Never report an unverified build as successful, nor missing tests as passing. Never test a stale executable: delete it before building, and prove what the
+  new one holds. Never package a build-relevant revision other than the one that passed the preflight (`tools/ci/build_identity.sh`: every tracked file counts unless named there;
+  README.md, docs/manual and docs/design/table-help are built into the app). Cheap checks before expensive native builds. Keep complete diagnostic evidence. No repeated retries of
+  unexplained failures. Never ask the owner to install development tools as a way round a CI failure.
+- A delivery build on an integration branch is started by a commit that changes only `.github/delivery-request.txt` (what it asks for, and the preflight it rests on).
 
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):

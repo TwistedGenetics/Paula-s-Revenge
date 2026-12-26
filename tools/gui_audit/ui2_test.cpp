@@ -12206,6 +12206,7 @@ int main (int argc, char** argv)
         if (kind == "access") { volatile int* volatile p = nullptr; *p = 1; }
         if (kind == "abort") std::abort();
         if (kind == "terminate") std::terminate();
+        if (kind == "hang") for (;;) std::this_thread::sleep_for (std::chrono::seconds (1));
         return 2;
     }
     const bool list = argc > 1 && juce::String (argv[1]) == "--list";   // (--list: the acceptance run's sections, one a line; nothing is run)
