@@ -218,7 +218,7 @@ static bool unpack (const juce::File& zip, const juce::File& d, juce::String& ho
 }
 
 // what the system says about an app's signature: "valid" only when its own check ran to the end and said so. Silence proves nothing
-static bool signatureOf (const juce::File& app, juce::String& said)
+bool signatureOf (const juce::File& app, juce::String& said)
 {
     const auto check = run ({ "/usr/bin/codesign", "--verify", "--deep", "--strict", app.getFullPathName() }, 60000);
     const auto who = run ({ "/usr/bin/codesign", "-dv", "--verbose=2", app.getFullPathName() }, 60000);

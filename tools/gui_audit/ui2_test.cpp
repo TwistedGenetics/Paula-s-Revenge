@@ -73,7 +73,8 @@ static bool waitUntil (const std::function<bool()>& cond, double limitMs = 60000
 static juce::String report;
 static int failures = 0, checks = 0;
 static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
-static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
+static juce::String lastSaid;
+static void check (bool ok, const juce::String& what) { lastSaid = what.substring (0, 120); ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
 
 // (NEW-031) the test song, made on the heap: a Song is ~265 KB with the TABLE BANK, and a test function holding a few of
 // them (or a whole PaulaProcessor) outgrew Windows' 1 MB main-thread stack - audioDropdown's frame was 1.4 MB (GCC
@@ -12292,76 +12293,88 @@ int main (int argc, char** argv)
         line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
         return failures == 0 ? 0 : 1;
     }
-    prv_test::runGuardSection ("controls (21)"); Ui2Test::controls (21);
-    prv_test::runGuardSection ("controls (22)"); Ui2Test::controls (22);
-    prv_test::runGuardSection ("resizing"); Ui2Test::resizing();
-    prv_test::runGuardSection ("dpi"); Ui2Test::dpi (out);
-    prv_test::runGuardSection ("keyboard"); Ui2Test::keyboard();
-    prv_test::runGuardSection ("dialogKeys"); Ui2Test::dialogKeys();
-    prv_test::runGuardSection ("sequencer"); Ui2Test::sequencer();
-    prv_test::runGuardSection ("arranger"); Ui2Test::arranger();
-    prv_test::runGuardSection ("scrolling"); Ui2Test::scrolling();
-    prv_test::runGuardSection ("audioDropdown"); Ui2Test::audioDropdown();
-    prv_test::runGuardSection ("audioDevices"); Ui2Test::audioDevices();
-    prv_test::runGuardSection ("integratedEqFx"); Ui2Test::integratedEqFx();
-    prv_test::runGuardSection ("pagedViews"); Ui2Test::pagedViews();
-    prv_test::runGuardSection ("liveCommands"); Ui2Test::liveCommands();
-    prv_test::runGuardSection ("instrumentsAndPurge"); Ui2Test::instrumentsAndPurge();
-    prv_test::runGuardSection ("editorTips"); Ui2Test::editorTips();
-    prv_test::runGuardSection ("polarRevision2"); Ui2Test::polarRevision2();
-    prv_test::runGuardSection ("focusAudit"); Ui2Test::focusAudit();
-    prv_test::runGuardSection ("tableNav"); Ui2Test::tableNav();
-    prv_test::runGuardSection ("tableBank"); Ui2Test::tableBank (out);
-    prv_test::runGuardSection ("tableCommandEntry"); Ui2Test::tableCommandEntry();
-    prv_test::runGuardSection ("fxDeviceStandard"); Ui2Test::fxDeviceStandard();
-    prv_test::runGuardSection ("tremoloGate"); Ui2Test::tremoloGate (out);
-    prv_test::runGuardSection ("modCapacity"); Ui2Test::modCapacity (out);
-    prv_test::runGuardSection ("deviceMods"); Ui2Test::deviceMods (out);
-    prv_test::runGuardSection ("wp7Fx"); Ui2Test::wp7Fx (out);
-    prv_test::runGuardSection ("presetBrowsers"); Ui2Test::presetBrowsers (out);
-    prv_test::runGuardSection ("automationManagement"); Ui2Test::automationManagement();
-    prv_test::runGuardSection ("eqFxPages"); Ui2Test::eqFxPages (out);
-    prv_test::runGuardSection ("polarGlow"); Ui2Test::polarGlow (out);
-    prv_test::runGuardSection ("editorReproduction"); Ui2Test::editorReproduction();
-    prv_test::runGuardSection ("editorPresentation"); Ui2Test::editorPresentation (out);
-    prv_test::runGuardSection ("nativeEditors"); Ui2Test::nativeEditors (out);
-    prv_test::runGuardSection ("nativeFloating"); Ui2Test::nativeFloating (out);   // (owner, 24 Dec 2026: the product's floating presentation on the real plug-ins)
-    prv_test::runGuardSection ("instrumentBackgroundLoad"); Ui2Test::instrumentBackgroundLoad();
-    prv_test::runGuardSection ("expandedEditorView"); Ui2Test::expandedEditorView (out);
-    prv_test::runGuardSection ("macFeedback"); Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
-    prv_test::runGuardSection ("productionWorkflow"); Ui2Test::productionWorkflow (out);   // (Production Workflow Programme, 20 Dec 2026)
-    prv_test::runGuardSection ("instrumentWorkflow"); Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
-    prv_test::runGuardSection ("focusSweep"); Ui2Test::focusSweep();                        // (PW-WP1, item 38)
-    prv_test::runGuardSection ("c11Focus"); Ui2Test::c11Focus();                            // (PW.4 C11: the failed test 36)
-    prv_test::runGuardSection ("c06LoadAsk"); Ui2Test::c06LoadAsk();                        // (PW.4 C06: the failed test 14)
-    prv_test::runGuardSection ("c07to10"); Ui2Test::c07to10 (out);                          // (PW.4 C07-C10)
-    prv_test::runGuardSection ("modv4Map"); Ui2Test::modv4Map (out);                        // (MOD-V4 B)
-    prv_test::runGuardSection ("modv4Floating"); Ui2Test::modv4Floating (out);              // (MOD-V4 C)
-    prv_test::runGuardSection ("m5Shots"); Ui2Test::m5Shots (out);                          // (M-5)
-    prv_test::runGuardSection ("modv4D"); Ui2Test::modv4D (out);                            // (MOD-V4 D)
-    prv_test::runGuardSection ("pw6Keys"); Ui2Test::pw6Keys (out);                          // (PW6-C01 / C02)
-    prv_test::runGuardSection ("pw6Interface"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);   // (PW.6)
-    prv_test::runGuardSection ("pw6Threads"); Ui2Test::pw6Threads();
-    prv_test::runGuardSection ("pw6Corrections"); Ui2Test::pw6Corrections (out);
-    prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
-    prv_test::runGuardSection ("pw7Faults"); Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise();
-    prv_test::runGuardSection ("pw7Look"); Ui2Test::pw7Look (out);
-    prv_test::runGuardSection ("pw7Drag"); Ui2Test::pw7Drag (out);
-    prv_test::runGuardSection ("wp3Pages"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);   // (PW-WP3)
-    prv_test::runGuardSection ("wp3Journeys"); Ui2Test::wp3Journeys (out);
-    prv_test::runGuardSection ("wp3Keys"); Ui2Test::wp3Keys();                              // (item 21 F1)
-    prv_test::runGuardSection ("wp3Fill"); Ui2Test::wp3Fill (out);                          // (item 48)
-    prv_test::runGuardSection ("item45"); Ui2Test::item45 (out);                            // (Production Workflow item 45)
-    prv_test::runGuardSection ("keys21"); Ui2Test::keys21 (out);                            // (Production Workflow item 21)
-    prv_test::runGuardSection ("triplets27"); Ui2Test::triplets27 (out);                    // (Production Workflow item 27)
-    prv_test::runGuardSection ("mute24"); Ui2Test::mute24 (out);                            // (Production Workflow item 24)
-    prv_test::runGuardSection ("patternLanes"); Ui2Test::patternLanes (out);               // (PW-WP1, items 23 + 49)
-    prv_test::runGuardSection ("cloneRange"); Ui2Test::cloneRange (out);                   // (PW-WP1, item 42)
-    prv_test::runGuardSection ("fillCommands"); Ui2Test::fillCommands (out);               // (PW-WP1, item 48)
-    prv_test::runGuardSection ("songJumps"); Ui2Test::songJumps (out);                     // (PW-WP2, items 16 + 50)
-    prv_test::runGuardSection ("fxLayoutValidation"); Ui2Test::fxLayoutValidation();         // (Production Workflow item 1, CP1 review)
-    prv_test::runGuardSection ("performance"); Ui2Test::performance();
-    prv_test::runGuardSection ("audioThread"); Ui2Test::audioThread();
+    // (NEW-088) a section that ends in an exception is a failure, said with its reason - and the sections after it still run, so one native run shows
+    // everything there is to see. Never a pass: the summary counts it. UI2_PLANT_THROW=<section> shows that it works
+    auto section = [] (const char* name, const std::function<void()>& run)
+    {
+        prv_test::runGuardSection (name);
+        try { if (const char* p = std::getenv ("UI2_PLANT_THROW"); p != nullptr && juce::String (p) == name) throw 1; run(); }
+        catch (...)
+        {
+            prv::ui::menuHook() = nullptr; juce::ModifierKeys::currentModifiers = {}; juce::Desktop::getInstance().setGlobalScaleFactor (1.0f);
+            check (false, juce::String ("section ") + name + " ended early by an exception after \"" + lastSaid + "\": " + juce::String (prv_native::whatWasThrown (std::current_exception())));
+        }
+    };
+    section ("controls (21)", [&] { Ui2Test::controls (21); });
+    section ("controls (22)", [&] { Ui2Test::controls (22); });
+    section ("resizing", [&] { Ui2Test::resizing(); });
+    section ("dpi", [&] { Ui2Test::dpi (out); });
+    section ("keyboard", [&] { Ui2Test::keyboard(); });
+    section ("dialogKeys", [&] { Ui2Test::dialogKeys(); });
+    section ("sequencer", [&] { Ui2Test::sequencer(); });
+    section ("arranger", [&] { Ui2Test::arranger(); });
+    section ("scrolling", [&] { Ui2Test::scrolling(); });
+    section ("audioDropdown", [&] { Ui2Test::audioDropdown(); });
+    section ("audioDevices", [&] { Ui2Test::audioDevices(); });
+    section ("integratedEqFx", [&] { Ui2Test::integratedEqFx(); });
+    section ("pagedViews", [&] { Ui2Test::pagedViews(); });
+    section ("liveCommands", [&] { Ui2Test::liveCommands(); });
+    section ("instrumentsAndPurge", [&] { Ui2Test::instrumentsAndPurge(); });
+    section ("editorTips", [&] { Ui2Test::editorTips(); });
+    section ("polarRevision2", [&] { Ui2Test::polarRevision2(); });
+    section ("focusAudit", [&] { Ui2Test::focusAudit(); });
+    section ("tableNav", [&] { Ui2Test::tableNav(); });
+    section ("tableBank", [&] { Ui2Test::tableBank (out); });
+    section ("tableCommandEntry", [&] { Ui2Test::tableCommandEntry(); });
+    section ("fxDeviceStandard", [&] { Ui2Test::fxDeviceStandard(); });
+    section ("tremoloGate", [&] { Ui2Test::tremoloGate (out); });
+    section ("modCapacity", [&] { Ui2Test::modCapacity (out); });
+    section ("deviceMods", [&] { Ui2Test::deviceMods (out); });
+    section ("wp7Fx", [&] { Ui2Test::wp7Fx (out); });
+    section ("presetBrowsers", [&] { Ui2Test::presetBrowsers (out); });
+    section ("automationManagement", [&] { Ui2Test::automationManagement(); });
+    section ("eqFxPages", [&] { Ui2Test::eqFxPages (out); });
+    section ("polarGlow", [&] { Ui2Test::polarGlow (out); });
+    section ("editorReproduction", [&] { Ui2Test::editorReproduction(); });
+    section ("editorPresentation", [&] { Ui2Test::editorPresentation (out); });
+    section ("nativeEditors", [&] { Ui2Test::nativeEditors (out); });
+    section ("nativeFloating", [&] { Ui2Test::nativeFloating (out); });   // (owner, 24 Dec 2026: the product's floating presentation on the real plug-ins)
+    section ("instrumentBackgroundLoad", [&] { Ui2Test::instrumentBackgroundLoad(); });
+    section ("expandedEditorView", [&] { Ui2Test::expandedEditorView (out); });
+    section ("macFeedback", [&] { Ui2Test::macFeedback (out); });   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
+    section ("productionWorkflow", [&] { Ui2Test::productionWorkflow (out); });   // (Production Workflow Programme, 20 Dec 2026)
+    section ("instrumentWorkflow", [&] { Ui2Test::instrumentWorkflow (out); });   // (CP21: items 28, 29, 41, 57, 32)
+    section ("focusSweep", [&] { Ui2Test::focusSweep(); });                        // (PW-WP1, item 38)
+    section ("c11Focus", [&] { Ui2Test::c11Focus(); });                            // (PW.4 C11: the failed test 36)
+    section ("c06LoadAsk", [&] { Ui2Test::c06LoadAsk(); });                        // (PW.4 C06: the failed test 14)
+    section ("c07to10", [&] { Ui2Test::c07to10 (out); });                          // (PW.4 C07-C10)
+    section ("modv4Map", [&] { Ui2Test::modv4Map (out); });                        // (MOD-V4 B)
+    section ("modv4Floating", [&] { Ui2Test::modv4Floating (out); });              // (MOD-V4 C)
+    section ("m5Shots", [&] { Ui2Test::m5Shots (out); });                          // (M-5)
+    section ("modv4D", [&] { Ui2Test::modv4D (out); });                            // (MOD-V4 D)
+    section ("pw6Keys", [&] { Ui2Test::pw6Keys (out); });                          // (PW6-C01 / C02)
+    section ("pw6Interface", [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second); });   // (PW.6)
+    section ("pw6Threads", [&] { Ui2Test::pw6Threads(); });
+    section ("pw6Corrections", [&] { Ui2Test::pw6Corrections (out); });
+    section ("pw6Shots", [&] { Ui2Test::pw6Shots (out); });
+    section ("pw7Faults", [&] { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); });
+    section ("pw7Look", [&] { Ui2Test::pw7Look (out); });
+    section ("pw7Drag", [&] { Ui2Test::pw7Drag (out); });
+    section ("wp3Pages", [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); });   // (PW-WP3)
+    section ("wp3Journeys", [&] { Ui2Test::wp3Journeys (out); });
+    section ("wp3Keys", [&] { Ui2Test::wp3Keys(); });                              // (item 21 F1)
+    section ("wp3Fill", [&] { Ui2Test::wp3Fill (out); });                          // (item 48)
+    section ("item45", [&] { Ui2Test::item45 (out); });                            // (Production Workflow item 45)
+    section ("keys21", [&] { Ui2Test::keys21 (out); });                            // (Production Workflow item 21)
+    section ("triplets27", [&] { Ui2Test::triplets27 (out); });                    // (Production Workflow item 27)
+    section ("mute24", [&] { Ui2Test::mute24 (out); });                            // (Production Workflow item 24)
+    section ("patternLanes", [&] { Ui2Test::patternLanes (out); });               // (PW-WP1, items 23 + 49)
+    section ("cloneRange", [&] { Ui2Test::cloneRange (out); });                   // (PW-WP1, item 42)
+    section ("fillCommands", [&] { Ui2Test::fillCommands (out); });               // (PW-WP1, item 48)
+    section ("songJumps", [&] { Ui2Test::songJumps (out); });                     // (PW-WP2, items 16 + 50)
+    section ("fxLayoutValidation", [&] { Ui2Test::fxLayoutValidation(); });         // (Production Workflow item 1, CP1 review)
+    section ("performance", [&] { Ui2Test::performance(); });
+    section ("audioThread", [&] { Ui2Test::audioThread(); });
     line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
     prv_test::runGuardSection ("end");
     out.getChildFile ("ui2_test.txt").replaceWithText (report);

@@ -78,5 +78,12 @@ bool captureWindow (juce::Component& window, const juce::File& png)
                                         .replace ("%FILE%", png.getFullPathName().quoted());
     return std::system (line.toRawUTF8()) == 0 && png.existsAsFile() && png.getSize() > 1000;
 }
+std::string whatWasThrown (std::exception_ptr e)
+{
+    if (e == nullptr) return "nothing";
+    try { std::rethrow_exception (e); }
+    catch (const std::exception& x) { return x.what(); }
+    catch (...) { return "of an unknown type"; }
+}
 }
 #endif

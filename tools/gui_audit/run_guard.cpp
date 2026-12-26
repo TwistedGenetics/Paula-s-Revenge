@@ -6,6 +6,7 @@
 #include <cstring>
 #include <csignal>
 #include <exception>
+#include <string>
 
 #if defined (_WIN32)
  #ifndef NOMINMAX
@@ -23,7 +24,11 @@
  #endif
 #else
  #include <sys/resource.h>
+ #if defined (__APPLE__)
+  #include <execinfo.h>
+ #endif
 #endif
+namespace prv_native { std::string whatWasThrown (std::exception_ptr); }
 
 namespace prv_test
 {
@@ -163,14 +168,17 @@ namespace
         std::printf ("\n%s: ABNORMAL END - std::terminate", program);
         if (auto e = std::current_exception())
         {
-            try { std::rethrow_exception (e); }
-            catch (const std::exception& x) { std::printf (" (an uncaught exception: %s)", x.what()); }
-            catch (...) { std::printf (" (an uncaught exception of an unknown type)"); }
+            std::printf (" (an uncaught exception: %s)", prv_native::whatWasThrown (e).c_str());   // (NEW-088: the Mac's own exceptions by name and reason)
         }
         std::printf ("\n");
         where();
        #if defined (_WIN32)
         stackHere();
+       #elif defined (__APPLE__)
+        std::fflush (stdout);
+        void* frames[28]; const int n = backtrace (frames, 28);
+        if (char** names = backtrace_symbols (frames, n)) for (int i = 1; i < n; ++i) std::printf ("  %.150s\n", names[i]);
+        std::fflush (stdout);
        #endif
         std::_Exit (6);
     }

@@ -465,10 +465,28 @@ static void installers()
             for (auto z : { z1, z2 }) { ZipWriter w; String h; w.open (z, why); bool first = true; for (const auto& f : me.findChildFiles (File::findFiles, true)) { juce::MemoryBlock mb; f.loadFileAsData (mb); if (z == z2 && first) mb.append ("!", 1); first = false; w.add (filesafe::relativePath (f, me), mb.getData(), mb.getSize(), false, h, why); } w.finish (why); }
             // (links and empty folders in a build folder can't be in this ZIP: compared where there are none)
             bool plain = true; for (const auto& f : me.findChildFiles (File::findFilesAndDirectories, true)) plain = plain && ! f.isSymbolicLink() && ! (f.isDirectory() && f.getNumberOfChildFiles (File::findFilesAndDirectories) == 0);
-            if (plain) { const bool ok1 = addInstaller (z1, false, i, why); if (! ok1) std::printf ("     %s\n", why.toRawUTF8()); check (ok1 && i.verified && i.sha256 == sha256Of (z1), "a ZIP of the very program running: VERIFIED (" + i.how + ")"); check (! addInstaller (z2, false, i, why), "one byte more in one file: " + why); }
+            if (plain) { const bool ok1 = addInstaller (z1, false, i, why); if (! ok1) std::printf ("     %s\n", why.toRawUTF8()); 
+               #if JUCE_MAC
+                // (NEW-089) here the program is a file in a plain folder, not a signed app: the Mac's own codesign must refuse it, and so must the app, though every file is the same
+                check (! ok1 && ! i.verified && i.how.startsWith ("all ") && i.how.contains ("signature not valid"), "a ZIP of the very program running, not a signed app: the same files, and NOT VERIFIED (" + i.how + ")");
+               #else
+                check (ok1 && i.verified && i.sha256 == sha256Of (z1), "a ZIP of the very program running: VERIFIED (" + i.how + ")");
+               #endif
+                 check (! addInstaller (z2, false, i, why), "one byte more in one file: " + why); }
             else std::printf ("     NOT RUN: the program's own folder has links in it here\n");
         }
     }
+   #if JUCE_MAC
+    {   // (NEW-089) the Mac's real codesign: a small app signed here is valid; one of its files changed, or no signature at all, is not
+        const auto real = d.getChildFile ("Real.app"), in = real.getChildFile ("Contents"); in.getChildFile ("MacOS").createDirectory(); in.getChildFile ("Resources").createDirectory();
+        const bool put = File ("/usr/bin/true").copyFileTo (in.getChildFile ("MacOS/Real")) && in.getChildFile ("Resources/note.txt").replaceWithText ("one")
+            && in.getChildFile ("Info.plist").replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>CFBundleExecutable</key><string>Real</string><key>CFBundleIdentifier</key><string>com.twistedgenetics.test.real</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n");
+        in.getChildFile ("MacOS/Real").setExecutePermission (true);
+        const auto sign = runTool ({ "/usr/bin/codesign", "--force", "--sign", "-", real.getFullPathName() }, 60000); String said, said2;
+        const bool valid = put && sign.good() && signatureOf (real, said); in.getChildFile ("Resources/note.txt").replaceWithText ("two"); const bool changed = signatureOf (real, said2);
+        check (valid && ! changed, "the Mac's own codesign: signed: " + said + "; one file changed since: " + said2 + (sign.good() ? String() : " [signing: " + sign.output + "]"));
+    }
+   #endif
     std::printf ("== WP3-IR2: installers when things go wrong (the Mac's tools played by the test)\n");
     #if ! JUCE_WINDOWS
     {

@@ -35,5 +35,6 @@ bool addInstaller (const juce::File&, bool evenUnverified, Installer& out, juce:
 struct ToolRun { bool started = false, finished = false; int exitCode = -1; juce::String output; bool good() const { return started && finished && exitCode == 0; } };
 ToolRun runTool (const juce::StringArray& command, int ms);
 std::function<ToolRun (const juce::StringArray& command, int ms)>& installerTools();   // (tests play hdiutil and codesign here)
+bool signatureOf (const juce::File& app, juce::String& said);   // the Mac: codesign's own answer, never guessed
 bool sameTree (const juce::File& a, const juce::File& b, juce::String& how, const StopFn& stop = {});
 } // namespace prv

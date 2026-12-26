@@ -2,7 +2,6 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #include "../PluginWindowFront.h"
-#include <cstring>
 
 // (PW.6, UI-01) the yellow button of a plug-in's window: what it does instead of minimising
 @interface PrvPluginWindowPutAway : NSObject
@@ -46,12 +45,16 @@ void keepPluginWindowInFront (void* pluginWindow, void* appWindow)
 }
 
 // the plug-in's window never minimises itself, however it is asked (the yellow button, Cmd+M, a double-click on its title): macOS minimises a
-// child window by minimising its parent, which is the app. A class of its own, made from the window's as it is, with only these two changed
+// child window by minimising its parent, which is the app. JUCE's window class (every JUCE window's; it has no such methods of its own) is given
+// the two requests: a window with a "put away" does that, any other - the app's own - does what AppKit always did.
+// (NEW-088) never by changing the class of the window itself: it is on the screen by then, and AppKit may already be observing it (KVO), which
+// changes its class too and relies on finding it as it left it
 static char putAwayKey;
-static void putAwayInstead (id self, SEL, id sender)
+static void minimiseOrPutAway (id self, SEL cmd, id sender)
 {
-    PrvPluginWindowPutAway* t = objc_getAssociatedObject (self, &putAwayKey);
-    if (t != nil) [t putAway: sender];
+    if (PrvPluginWindowPutAway* t = objc_getAssociatedObject (self, &putAwayKey)) { [t putAway: sender]; return; }
+    using Fn = void (*) (id, SEL, id);
+    if (auto f = (Fn) [NSWindow instanceMethodForSelector: cmd]) f (self, cmd, sender);
 }
 
 void onPluginWindowMinimise (void* pluginWindow, std::function<void()> putAway)
@@ -68,19 +71,11 @@ void onPluginWindowMinimise (void* pluginWindow, std::function<void()> putAway)
         [yellow setTarget: t];
         [yellow setAction: @selector (putAway:)];
     }
-    Class was = object_getClass (pw);
-    const char* base = class_getName (was);
-    if (strncmp (base, "PrvPutAway_", 11) != 0)
+    // (`class`, not object_getClass: the window's own class even while it is observed. Never NSWindow itself: only a class made for the app)
+    if (Class own = [pw class]; own != [NSWindow class] && own != [NSPanel class])
     {
-        NSString* name = [NSString stringWithFormat: @"PrvPutAway_%s", base];
-        Class own = objc_getClass ([name UTF8String]);
-        if (own == Nil && (own = objc_allocateClassPair (was, [name UTF8String], 0)) != Nil)
-        {
-            class_addMethod (own, @selector (miniaturize:), (IMP) putAwayInstead, "v@:@");
-            class_addMethod (own, @selector (performMiniaturize:), (IMP) putAwayInstead, "v@:@");
-            objc_registerClassPair (own);
-        }
-        if (own != Nil) object_setClass (pw, own);
+        class_addMethod (own, @selector (miniaturize:), (IMP) minimiseOrPutAway, "v@:@");          // (added once: a second time changes nothing)
+        class_addMethod (own, @selector (performMiniaturize:), (IMP) minimiseOrPutAway, "v@:@");
     }
    #if ! __has_feature (objc_arc)
     [t release];

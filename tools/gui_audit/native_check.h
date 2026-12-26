@@ -2,6 +2,8 @@
 // an HWND, an X11 window) embedded in the app's window, and a DETACHed editor's window. Test tools only.
 #pragma once
 #include <JuceHeader.h>
+#include <exception>
+#include <string>
 
 namespace prv_native
 {
@@ -45,4 +47,6 @@ bool canMinimise();
 void minimise (juce::Component& window, bool byRequest);
 struct AppState { bool shown = false, minimised = false, onActiveSpace = false, fullScreen = false; juce::String said; };
 AppState appWindow (juce::Component& window);
+// (NEW-088) an exception in words; the Mac's own (NSException) by its name, reason and where it was raised
+std::string whatWasThrown (std::exception_ptr);
 }

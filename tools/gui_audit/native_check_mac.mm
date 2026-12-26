@@ -122,4 +122,21 @@ AppState appWindow (juce::Component& window)
     s.said = juce::String ("shown ") + juce::String ((int) s.shown) + ", minimised " + juce::String ((int) s.minimised) + ", space " + juce::String ((int) s.onActiveSpace) + ", full screen " + juce::String ((int) s.fullScreen) + ", key " + juce::String ((int) [w isKeyWindow]);
     return s;
 }
+std::string whatWasThrown (std::exception_ptr e)
+{
+    if (e == nullptr) return "nothing";
+    @try
+    {
+        try { std::rethrow_exception (e); }
+        catch (const std::exception& x) { return x.what(); }
+    }
+    @catch (NSException* x)
+    {
+        std::string s = std::string ([[x name] UTF8String]) + ": " + ([x reason] != nil ? [[x reason] UTF8String] : "no reason");
+        int n = 0; for (NSString* f in [x callStackSymbols]) { if (++n > 14) break; s += std::string (" | ") + std::string ([f UTF8String]).substr (0, 150); }
+        return s;
+    }
+    @catch (...) {}
+    return "of an unknown type";
+}
 }
