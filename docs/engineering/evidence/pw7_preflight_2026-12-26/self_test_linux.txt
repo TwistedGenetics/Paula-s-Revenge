@@ -1,0 +1,12 @@
+ok    self-test: a good section passes -> passed
+ok    self-test: an unknown name -> not passed, incomplete (exit status 2; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: no name at all -> not passed, incomplete (exit status 2; no summary (it stopped early); the plan was not finished; no checks were made)
+ok    self-test: an exception -> not passed, exception (exit status 6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a section that checks nothing -> not passed, checks failed (exit status 1; 1 checks failed)
+ok    self-test: a crash -> not passed, crash (exit status -11; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: abort -> not passed, crash (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: std::terminate -> not passed, crash (exit status 6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that never ends -> not passed, timed out (TIMED OUT after 5 s; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that takes all the memory -> not passed, too much taken (it took 3721 MB of memory (limit 3000); no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that floods its log -> not passed, too much taken (it wrote more than 100 MB of log; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+SELF-TEST PASSED

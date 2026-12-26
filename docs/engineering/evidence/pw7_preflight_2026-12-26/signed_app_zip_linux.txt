@@ -1,0 +1,2 @@
+ok   a ZIP of the very program running: VERIFIED (all 1 files of the app in it are the same as the app that made this archive)
+180 checks, 0 failed
