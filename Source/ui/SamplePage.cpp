@@ -250,6 +250,10 @@ void SamplePage::refreshButtons()
     {
         const bool vintage = samplerModel != SamplerModel::Clean;
         for (auto* b : { &recordBtn }) b->getProperties().set ("prvRecord", busy);
+        // (the approved page: while armed or recording, what is being recorded and how can't be changed - STOP first)
+        for (auto* b : { &inputBtn, &resampleBtn, &radioBtn, &cleanBtn, &amigaBtn, &s950Btn, &stereoBtn, &monoBtn, &leftBtn, &rightBtn, &manualBtn, &thresholdBtn, &playbackBtn }) b->setEnabled (! busy);
+        for (auto& b : rateBtns) b->setEnabled (! busy);
+        bits8Btn.setEnabled (vintage && ! busy); bits12Btn.setEnabled (vintage && ! busy);
         if (getWidth() > 0 && (threshSlider.isVisible() != (trigger == RecTrigger::Threshold) || driveSlider.isVisible() != vintage)) layoutPolar();
     }
     threshSlider.setEnabled (trigger == RecTrigger::Threshold);
@@ -400,7 +404,7 @@ void SamplePage::layoutPolar()
     namespace P = modern::polar; const auto& T = modern::live(); const int kh = T.si (32), gap = T.si (7), pad = T.si (9), head = T.si (34);
     P::Page page (T, getLocalBounds()); page.key (closeBtn); page.key (settingsBtn); titleArea = page.top; auto r = page.r;
     if (rateBtns.size() == 5 && samplerModel == SamplerModel::Clean) for (int i = 0; i < 5; ++i) rateBtns[(size_t) i]->setButtonText (i == 0 ? juce::String ("ORIGINAL") : juce::String (kAmigaRates[i]) + " HZ");
-    const int dialH = T.si (P::dialArea (P::dialMax()) + 40);
+    const int dialH = T.si (P::dialArea (P::dialMax()) + 60);
     const bool lower = trigger == RecTrigger::Threshold || samplerModel != SamplerModel::Clean;   // (a dial under two rows of keys)
     const int topH = std::min (r.getHeight() / 2, head + kh * 2 + gap * 2 + dialH + pad + (lower ? head - gap : 0));
     auto top = r.removeFromTop (topH); r.removeFromTop (gap);

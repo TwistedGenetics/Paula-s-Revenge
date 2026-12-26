@@ -258,6 +258,13 @@
             const bool stays = pr.editorState.view == (tab == 1 ? V::Synth : V::MidiOut);
             check (stays && (tab == 2 || midi), "NEW-081: LOAD's " + juce::String (tab == 1 ? "VST / AU" : "MIDI OUT") + " list stays open over a " + (tab == 1 ? "MIDI OUT" : "synth") + " instrument");
         }
+        {   // RECORD SAMPLE: armed or recording, the choices wait for STOP
+            Rig r (22, 1440, 940); auto& ed = *r.ed; fresh (r); ed.toggleSample(); auto& p = ed.samplePage; const auto t0 = p.trigger; p.setTrigger (prv::RecTrigger::Threshold); tick (r);
+            const bool before = p.inputBtn.isEnabled() && p.stereoBtn.isEnabled() && p.manualBtn.isEnabled() && ! p.stopBtn.isEnabled();
+            p.record(); p.refreshButtons(); const bool armed = ! p.inputBtn.isEnabled() && ! p.amigaBtn.isEnabled() && ! p.stereoBtn.isEnabled() && ! p.manualBtn.isEnabled() && ! p.rateBtns[0]->isEnabled() && p.stopBtn.isEnabled() && p.recordBtn.getButtonText() == "ARMED";
+            p.stopBtn.triggerClick(); settle(); p.refreshButtons(); const bool after = p.inputBtn.isEnabled() && p.stereoBtn.isEnabled() && ! p.stopBtn.isEnabled(); p.setTrigger (t0);
+            check (before && armed && after, "PW.7 RECORD SAMPLE: armed, the source, sampler, rate, channels and trigger keys wait " + juce::String (armed ? "yes" : "NO") + "; STOP gives them back " + (after ? "yes" : "NO"));
+        }
         {   // SEARCH SAMPLES
             const auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_pw7_search_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30))); d.createDirectory();
             for (const char* n : { "AMEN_172.wav", "KICK.wav", "SNARE.wav" }) { juce::AudioBuffer<float> b (1, 400); b.clear(); juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatWriter> wr (w.createWriterFor (d.getChildFile (n).createOutputStream().release(), 44100, 1, 16, {}, 0)); if (wr) wr->writeFromAudioSampleBuffer (b, 0, 400); }

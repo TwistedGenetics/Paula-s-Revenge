@@ -690,7 +690,8 @@ void SampleEditor::layoutPolar()
     const int text = main ? 0 : T.si (stretchOpen ? 36 : 54);
     const int lines = flow ({ 0, 0, keysW, 100 }, keys, 0, false);
     const int need = T.si (33) + lines * (kh + T.si (4)) + T.si (5) + text;
-    const int low = std::min (std::max (need, room ? T.si (158) : need), r.getHeight() * 62 / 100);
+    const int full = room ? T.si (33.0f + P::dialArea (P::dialMax()) + 64.0f) : 0;   // (the dials at the approved size where the waveform keeps nearly two thirds)
+    const int low = std::min (std::max ({ need, room ? T.si (158) : need, std::min (full, r.getHeight() * 36 / 100) }), r.getHeight() * 62 / 100);
     auto bottom = r.removeFromBottom (low); r.removeFromBottom (gap);
     dials->setVisible (room);
     if (room) { dials->setBounds (bottom.removeFromRight (dialsW)); bottom.removeFromRight (gap); }
