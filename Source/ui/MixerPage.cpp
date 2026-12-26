@@ -1369,6 +1369,7 @@ public:
         showOverflow();
         stick (page.stripScroll());
     }
+    std::array<float, 5> moreShown { -1, 0, 0, 0, 0 };
     // COMPACT's one key for inserts 4-8: how many of them hold an effect, and whether any of those is automated or modulated
     void showOverflow()
     {
@@ -1379,7 +1380,11 @@ public:
             if (song.mixer.slot (slotIndex (k)).type == FxType::None) continue;
             ++n; const auto b = fxSlotBadge (song, slotIndex (k)); a = a || b.contains ("A"); m = m || b.contains ("M");
         }
-        const auto& T = modern::live(); const float room = (float) moreBtn.getWidth() - T.s (a || m ? 48 : 8);
+        const auto& T = modern::live();
+        const std::array<float, 5> now { (float) n, a ? 1.0f : 0.0f, m ? 1.0f : 0.0f, (float) moreBtn.getWidth(), T.s (100) };
+        if (now == moreShown) return;   // (called on every meter tick: the words are measured only when something changed)
+        moreShown = now;
+        const float room = (float) moreBtn.getWidth() - T.s (a || m ? 48 : 8);
         juce::StringArray words; const auto range = juce::String (page.stripPlan().slots + 1) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (kChannelInserts), dot = juce::String::fromUTF8 (" \xc2\xb7 ");
         if (n > 0) words = { "SLOTS " + range + dot + juce::String (n) + " FX", range + dot + juce::String (n) + " FX", range + dot + juce::String (n), "+" + juce::String (n) };
         else words = { "+ " + juce::String (kChannelInserts - page.stripPlan().slots) + " EMPTY", "+ " + juce::String (kChannelInserts - page.stripPlan().slots) };
