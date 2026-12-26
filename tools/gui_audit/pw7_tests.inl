@@ -308,10 +308,75 @@
         for (auto* k : kept) prv::prefs().removeValue (k);
         prv::ui::MixerPage::approvedDefaults() = was;
     }
+    // NEW-085, end to end: a tip that came up by itself (the mouse resting) covers a dial; a source's tab is dragged onto that dial with real mouse events.
+    // The planted control is the correction taken out again (the tip taking the mouse, JUCE's default): every such drag must then be lost.
+    static void pw7Drag (const juce::File&)
+    {
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav;
+        line ("PW.7 NEW-085: SOURCES DRAGGED ONTO DIALS UNDER A TIP, AND THE ASSIGNMENT AFTERWARDS");
+        for (auto d : { std::pair<int, int> { 1280, 800 }, { 1440, 940 } })
+        {
+            const juce::String at = " (" + juce::String (d.first) + " x " + juce::String (d.second) + ")";
+            Rig r (22, d.first, d.second); auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& dk = ed.bankDock;
+            pr.replaceSong (std::move (*pw7Song())); pr.editorState.instrument = 1; ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (6);
+            RealWindow w (r); auto tick = [&] { for (int i = 0; i < 4; ++i) ed.timerCallback(); pump (3); };
+            ed.goNav (N::Builtin); tick(); const int src = prv::kBankDraw0 + 1;
+            struct Dial { prv::ui::PixSlider* k; juce::Point<float> at; prv::ui::ModTargetRef ref; };
+            std::vector<Dial> dials;
+            for (int i = 0; i < (int) prv::builtinParams (prv::kAcidKey).size(); ++i)
+                if (auto* k = ed.getEnginePage().sliderFor (i); k != nullptr && k->isShowing() && k->knob) { const auto p = w.at (*k, 0.5f, 0.35f); ed.tips.setVisible (false); if (const auto ref = prv::ui::modTargetAt (ed, p); ref.valid()) dials.push_back ({ k, p, ref }); }
+            // rest the mouse on each dial in turn until its own tip comes up over a dial
+            int target = -1, rest = -1, tipsUp = 0; juce::String tipWas;
+            auto rest0 = [&] (juce::Point<float> p) { juce::Desktop::getInstance().setMousePosition (ed.localPointToGlobal (p.toInt())); };   // (the real pointer: tips follow it)
+            std::vector<juce::Point<float>> rests; for (float y : { 0.35f, 0.95f, 0.08f }) for (float x : { 0.5f, 0.95f, 0.05f }) for (auto& q : dials) rests.push_back (w.at (*q.k, x, y));
+            auto hover = [&] (int i) { rest0 ({ 3.0f, 3.0f }); for (int k = 0; k < 4 || (k < 60 && ed.tips.isVisible()); ++k) pump (50); rest0 (rests[(size_t) i]); for (int k = 0; k < 40 && ! ed.tips.isVisible(); ++k) pump (50); };
+            for (int i = 0; i < (int) rests.size() && target < 0 && (i < 4 || tipsUp > 0); ++i) { hover (i); tipsUp += ed.tips.isVisible() ? 1 : 0; if (ed.tips.isVisible()) for (int j = 0; j < (int) dials.size(); ++j) if (ed.tips.getBounds().toFloat().contains (dials[(size_t) j].at)) { target = j; rest = i; tipWas = ed.tips.getBounds().toString(); break; } }
+            const auto tab = ed.getLocalPoint (&dk, dk.tabBounds (src).getCentre().toFloat());
+            auto routes = [&] { return target < 0 ? std::vector<prv::ui::BankRouteRef>() : prv::ui::bankRoutesOn (song, 1, dials[(size_t) target].ref.target, dials[(size_t) target].ref.param); };
+            int covered[2] = {}, mapped[2] = {}; const int rounds = 10;
+            if (target >= 0)
+                for (int arm = 0; arm < 2; ++arm)
+                {
+                    ed.tips.setInterceptsMouseClicks (arm == 0, arm == 0);   // (arm 0: the correction taken out)
+                    for (int n = 0; n < rounds; ++n)
+                    {
+                        hover (rest); covered[arm] += ed.tips.isVisible() && ed.tips.getBounds().toFloat().contains (dials[(size_t) target].at) ? 1 : 0;
+                        const int u = pr.history.undoCount(); w.drag (tab, dials[(size_t) target].at, 12); settle();
+                        const auto on = routes(); if (on.size() == 1 && on[0].source == src && pr.history.undoCount() == u + 1) { ++mapped[arm]; pr.history.undo(); ed.refreshAll(); settle(); }
+                    }
+                }
+            bool natural = target >= 0;
+           #if ! JUCE_LINUX
+            if (target < 0)   // (a computer whose pointer the test can't move, or a window behind another: no tip comes up. Said, never counted as a pass)
+                line ("  NOT RUN  NEW-085" + at + ": no tip came up over a dial here (" + juce::String (tipsUp) + " tips) - the drag under a tip is not judged on this computer");
+            else
+           #endif
+            check (target >= 0 && covered[0] == rounds && covered[1] == rounds && mapped[0] == 0 && mapped[1] == rounds, "NEW-085" + at + ": a tip that came up by itself (" + tipWas + ") over a dial, the source dragged there with the mouse: without the correction "
+                   + juce::String (mapped[0]) + " of " + juce::String (rounds) + " mapped (none expected), with it " + juce::String (mapped[1]) + " of " + juce::String (rounds) + "; the tip up in " + juce::String (covered[0]) + " and " + juce::String (covered[1]));
+            if (target < 0 && ! dials.empty()) { target = 0; rest = 0; }
+            if (target < 0) { check (false, "NEW-085" + at + ": no dial on the page"); continue; }
+            // the assignment made under a tip: its depth from the ring, from the matrix, removed there; the dial, the dock's bank and the matrix one and the same
+            auto* k = dials[(size_t) target].k; const float value = k->value;
+            if (natural) hover (rest); w.drag (tab, dials[(size_t) target].at, 12); settle(); tick(); const auto a = routes(); const bool made = a.size() == 1 && k->modTag.startsWith ("DRAW 2");
+            juce::Point<float> p; bool found = false; for (float y = 1; y < (float) k->getHeight() && ! found; y += 1.0f) for (float x = 1; x < (float) k->getWidth() && ! found; x += 1.0f) if (k->inRing ({ x, y })) { p = { x + 1.0f, y + 1.0f }; found = k->inRing (p); }
+            const auto from = ed.getLocalPoint (k, p); if (made && found) w.drag (from, from.translated (0.0f, prv::ui::Theme::px * 24.0f), 8); settle(); tick();
+            const auto b = routes(); const bool depth = made && b.size() == 1 && b[0].amount < a[0].amount - 0.1f && std::abs (k->value - value) < 1e-5f;
+            ed.openMatrix(); tick(); auto& mt = ed.matrix; auto row = [&] { const auto rs = mt.rowsShown(); for (int i = 0; i < (int) rs.size(); ++i) if (rs[(size_t) i].bank == 1 && rs[(size_t) i].source == src) return i; return -1; };
+            const int i0 = row(); auto* amt = i0 >= 0 ? dynamic_cast<prv::ui::PixSlider*> (mt.rowControl (i0, "AMOUNT")) : nullptr;
+            const bool same = amt != nullptr && ! b.empty() && std::abs ((amt->value * 2.0f - 1.0f) - b[0].amount) < 0.006f;
+            if (amt != nullptr) { amt->setValue (0.8f, true); settle(); } ed.goNav (N::Builtin); tick(); const auto c = routes(); const bool backOn = c.size() == 1 && std::abs (c[0].amount - 0.6f) < 1e-4f && k->modTag.startsWith ("DRAW 2 +60%");
+            ed.openMatrix(); tick(); const int i1 = row(); if (auto* rm = i1 >= 0 ? dynamic_cast<prv::ui::PixButton*> (mt.rowControl (i1, "REMOVE")) : nullptr) { rm->triggerClick(); settle(); mt.refresh(); }
+            const bool gone = i1 >= 0 && row() < 0 && routes().empty(); ed.goNav (N::Builtin); tick(); const bool unmarked = ! k->modTag.contains ("DRAW 2");
+            pr.history.undo(); ed.refreshAll(); tick(); const auto e = routes(); const bool restored = e.size() == 1 && std::abs (e[0].amount - 0.6f) < 1e-4f && k->modTag.startsWith ("DRAW 2");
+            check (made && depth && same && backOn && gone && unmarked && restored, "NEW-085" + at + ": assigned " + juce::String (made ? "yes" : "NO") + "; the ring sets the depth, the dial's value kept " + (depth ? "yes" : "NO") + "; the matrix shows the same depth " + (same ? "yes" : "NO")
+                   + ", its change is on the dial " + (backOn ? "yes" : "NO (" + k->modTag + ")") + "; REMOVE there clears both " + (gone && unmarked ? "yes" : "NO") + "; UNDO brings both back " + (restored ? "yes" : "NO"));
+        }
+    }
     static void pw7Shots (const juce::File& out, const juce::StringArray& only, const juce::StringArray& sizes)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using F = PaulaProcessor::FocusSection;
         line ("PW.7. EVERY STATE OF THE APPROVED POLAR DESIGN, IN THE APP");
+        struct KeepDock { const prv::ui::BankDock::Size was = prv::ui::BankDock::wanted(); ~KeepDock() { prv::ui::BankDock::wanted() = was; prv::prefs().setValue ("polarDockSize", (int) was); } } keepDock;   // (NEW-086: photographing the folded dock isn't a choice)
         for (const auto& sz : sizes)
         {
             const int W = sz.upToFirstOccurrenceOf ("x", false, false).getIntValue(), H = sz.fromFirstOccurrenceOf ("x", false, false).getIntValue();

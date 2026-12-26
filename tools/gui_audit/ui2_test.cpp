@@ -7135,8 +7135,14 @@ struct Ui2Test
             for (int c : cont) if (auto* s = ed.getEnginePage().sliderFor (c); s != nullptr && s->isShowing() && s->rotary == false && s->knob) { k = s; param = c; break; }
             if (k == nullptr) for (int c : cont) if (auto* s = ed.getEnginePage().sliderFor (c); s != nullptr && s->isShowing()) { k = s; param = c; break; }
             const int u0 = undos();
-            const int src = prv::kBankDraw0 + 1;
+            const int src = prv::kBankDraw0 + 1, dockWas = (int) dk.size();
             auto tab = [&] (int n) { const auto b = dk.tabBounds (n); return ed.getLocalPoint (&dk, b.getCentre().toFloat()); };
+            if (std::getenv ("UI2_TIP_REST") != nullptr)   // (NEW-085: the tip's own wait passes here, as it may in a slow run; UI2_TIP_BLOCKS=1 takes the correction out)
+            {
+                if (std::getenv ("UI2_TIP_BLOCKS") != nullptr) ed.tips.setInterceptsMouseClicks (true, true);
+                pump (std::atoi (std::getenv ("UI2_TIP_REST")));
+                line ("    before the drag: the mouse at " + juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().toString() + ", tip " + (ed.tips.isVisible() ? ed.tips.getBounds().toString() : juce::String ("none")) + ", the drop at " + (k != nullptr ? w.at (*k, 0.5f, 0.35f).toString() : juce::String ("-")));
+            }
             if (k != nullptr) w.drag (tab (src), w.at (*k, 0.5f, 0.35f), 12);
             settle(); tick();
             const auto on = k != nullptr ? prv::ui::bankRoutesOn (song, 1, ins, param) : std::vector<prv::ui::BankRouteRef>();
@@ -7161,7 +7167,7 @@ struct Ui2Test
             const auto back = prv::ui::bankRoutesOn (song, 1, ins, param);
             const bool undone = back.size() == 1 && std::abs (back[0].amount - a0) < 1e-5f;
             check (mapped && marked && nothing && ring && undone, "PW.6 drag and drop" + at + ": DRAW 2's tab dragged onto a knob with the mouse - mapped, one undo step " + juce::String (mapped ? "yes" : "NO") + ", the knob says so (" + (k != nullptr ? k->modTag : juce::String ("-")) + ") "
-                   + (marked ? "yes" : "NO") + "; let go on nothing: nothing " + (nothing ? "yes" : "NO") + "; its ring dragged: the depth " + juce::String (a0, 2) + " > " + juce::String (a1, 2) + ", the value kept " + (ring ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO") + (mapped ? juce::String() : " [dock " + juce::String ((int) dk.size()) + " " + dk.getBounds().toString() + ", tab " + dk.tabBounds (src).toString() + ", knob " + (k != nullptr ? k->getBounds().toString() + " showing " + juce::String ((int) k->isShowing()) : juce::String ("none")) + ", view " + juce::String ((int) st.view) + ", window " + ed.getScreenBounds().toString() + ", tip " + (ed.tips.isVisible() ? ed.tips.getBounds().toString() : juce::String ("none")) + "]"));
+                   + (marked ? "yes" : "NO") + "; let go on nothing: nothing " + (nothing ? "yes" : "NO") + "; its ring dragged: the depth " + juce::String (a0, 2) + " > " + juce::String (a1, 2) + ", the value kept " + (ring ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO") + (mapped ? juce::String() : " [dock " + juce::String ((int) dk.size()) + " " + dk.getBounds().toString() + ", tab " + dk.tabBounds (src).toString() + ", knob " + (k != nullptr ? k->getBounds().toString() + " showing " + juce::String ((int) k->isShowing()) : juce::String ("none")) + ", view " + juce::String ((int) st.view) + ", window " + ed.getScreenBounds().toString() + ", tip " + (ed.tips.isVisible() ? ed.tips.getBounds().toString() : juce::String ("none")) + "; at the start: the dock " + juce::String (dockWas) + "]"));
             // several sources on one control: each its own depth, the one picked in the dock is the one the ring drags
             prv::ui::mapBankSource (pr, 1, 0, ins, param, 0.4f, "SUB: X"); prv::ui::mapBankSource (pr, 1, prv::kBankEnv0 + 2, ins, param, -0.2f, "SUB: X");
             dk.selectSource (prv::kBankEnv0 + 2); tick();
@@ -7194,9 +7200,9 @@ struct Ui2Test
             {
                 const auto rw = rows[(size_t) atEnv];
                 auto route = [&] () -> const prv::ModRoute& { return prv::ui::bankOf (song, 1)->src[rw.source].route[rw.route]; };
-                if (auto* a = dynamic_cast<prv::ui::PixSlider*> (mt.rowControl (atEnv, "AMOUNT"))) { a->setValue (0.8f, true); settle(); amount = std::abs (route().amount - 0.6f) < 1e-4f; }
-                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); mt.refresh(); off = route().off && prv::ui::bankReach (pr, ins, route().param).any; }
-                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); mt.refresh(); off = off && ! route().off; }
+                if (auto* a = dynamic_cast<prv::ui::PixSlider*> (mt.rowControl (atEnv, "AMOUNT"))) { a->setValue (0.8f, true); settle(); amount = std::abs (route().amount - 0.6f) < 1e-4f; mt.refresh(); }   // (the rows redrawn before the next one is pressed, as after every other step)
+                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); for (int k = 0; k < 100 && ! route().off; ++k) pump (20); mt.refresh(); off = route().off && prv::ui::bankReach (pr, ins, route().param).any; }   // (waits for the edit itself: a busy machine takes longer)
+                if (auto* b = dynamic_cast<prv::ui::PixButton*> (mt.rowControl (atEnv, "ON"))) { b->triggerClick(); settle(); for (int k = 0; k < 100 && route().off; ++k) pump (20); mt.refresh(); off = off && ! route().off; }
                 const int target = route().target, param = route().param;
                 if (auto* f = dynamic_cast<prv::ui::DockField*> (mt.rowControl (atEnv, "SOURCE"))) { f->triggerClick(); settle(); if (pick ("LFO 5")) { mt.refresh(); for (const auto& o : prv::ui::bankRoutesOn (song, 1, target, param)) moved = moved || (o.source == 4 && std::abs (o.amount - 0.6f) < 1e-4f); } }
                 const auto rows2 = mt.rowsShown(); int at5 = -1; for (int i = 0; i < (int) rows2.size(); ++i) if (rows2[(size_t) i].bank == 1 && rows2[(size_t) i].source == 4) at5 = i;
@@ -7259,15 +7265,20 @@ struct Ui2Test
                 press (slotP, false); auto* pw = pluginWindowFor (fx);
                 const bool window = fx != nullptr && pw != nullptr && pw->isVisible() && mx.page() == Pg::Strips;
                 // minimised: gone from the screen, the editor and the plug-in kept, the keyboard the app's; its slot brings it back where it was
-                bool mini = false, again = false;
+                bool mini = false, again = false; juce::String backState;
                 if (pw != nullptr)
                 {
                     pw->setTopLeftPosition (pw->getX() + 40, pw->getY() + 30); pump (10);
+                    // (the system places a window in its own time: read where it is once it has stopped, and give it up to a second to come back; the distances allowed are unchanged)
+                    auto still = [&] { auto was = pw->getPosition(); for (int n = 0, same = 0; n < 50 && same < 5; ++n) { pump (20); const auto now = pw->getPosition(); same = now == was ? same + 1 : 0; was = now; } };
+                    still();
                     const auto place = pw->getPosition(); auto* content = pw->getContentComponent();
                     pw->minimiseButtonPressed(); settle(); pump (10);
                     mini = ! pw->isVisible() && pr.pluginHost.isPutAway (*fx) && pluginWindowFor (fx) == pw && pw->getContentComponent() == content && ed.statusText.contains ("PUT AWAY");
                     press (slotP, false);
+                    if (pluginWindowFor (fx) == pw) still();
                     again = pluginWindowFor (fx) == pw && pw->isVisible() && ! pr.pluginHost.isPutAway (*fx) && std::abs (pw->getX() - place.x) <= 8 && std::abs (pw->getY() - place.y) <= 32;
+                    backState = "[at " + pw->getPosition().toString() + ", was " + place.toString() + ", visible " + juce::String ((int) pw->isVisible()) + ", put away " + juce::String ((int) pr.pluginHost.isPutAway (*fx)) + "]";
                     pw->minimiseButtonPressed(); settle(); pump (4); pw->closeButtonPressed(); settle(); pump (6);
                     again = again && pluginWindowFor (fx) == nullptr;
                 }
@@ -7277,7 +7288,7 @@ struct Ui2Test
                 const auto items = mx.slotMenuItems (slotP);
                 bool bypassItem = false; for (const auto& it : items) bypassItem = bypassItem || it.name.contains ("BYPASS");
                 if (! (chooser && builtin && window && mini && again && shift && notBypassed && bypassItem))
-                    bad.add (juce::String (o.who) + " (empty: chooser " + juce::String ((int) chooser) + ", built-in " + juce::String ((int) builtin) + ", window " + juce::String ((int) window) + ", minimised " + juce::String ((int) mini) + ", back " + juce::String ((int) again)
+                    bad.add (juce::String (o.who) + " (empty: chooser " + juce::String ((int) chooser) + ", built-in " + juce::String ((int) builtin) + ", window " + juce::String ((int) window) + ", minimised " + juce::String ((int) mini) + ", back " + juce::String ((int) again) + (again ? juce::String() : " " + backState)
                              + ", SHIFT " + juce::String ((int) shift) + ", never bypassed " + juce::String ((int) notBypassed) + ", BYPASS in its menu " + juce::String ((int) bypassItem) + ")");
             }
             check (bad.isEmpty(), "PW6-C03 / UI-01" + at + ": track, group, send and master inserts - empty: the chooser; a built-in: its controls; a plug-in: its window, the mixer staying; minimised: put away and brought back in place; SHIFT: Paula's page; BYPASS on the right-click - "
@@ -12217,6 +12228,9 @@ int main (int argc, char** argv)
         return 0;
     }
     // (PW.7) the mixer opens COMPACT and 4 WIDE until the user picks; the sections written before it check FULL and 8 channels. PW.7's own check the new start
+    // NEW-086: the dock's size is kept on this computer, so a run that ended with it folded or in FOCUS changed the next run's first page (a folded dock
+    // has no tab to drag): every run starts from the size a new user gets. UI2_DOCK=0..2 starts from another one, to show it
+    prv::ui::BankDock::wanted() = (prv::ui::BankDock::Size) (std::getenv ("UI2_DOCK") != nullptr ? juce::jlimit (0, 2, std::atoi (std::getenv ("UI2_DOCK"))) : 1);
     prv::ui::MixerPage::approvedDefaults() = juce::String (std::getenv ("UI2_ONLY") != nullptr ? std::getenv ("UI2_ONLY") : "").startsWith ("pw7Shots");
     line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
     if (const char* only = std::getenv ("UI2_ONLY"))
@@ -12252,6 +12266,7 @@ int main (int argc, char** argv)
         if (s == "pw6Threads") Ui2Test::pw6Threads();
         if (s == "pw7Faults") { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); }
         if (s == "pw7Look") Ui2Test::pw7Look (out);
+        if (s == "pw7Drag") Ui2Test::pw7Drag (out);
         if (s == "pw7Shots") { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); }   // (evidence: on its own)
         if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
         if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
@@ -12331,6 +12346,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
     prv_test::runGuardSection ("pw7Faults"); Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise();
     prv_test::runGuardSection ("pw7Look"); Ui2Test::pw7Look (out);
+    prv_test::runGuardSection ("pw7Drag"); Ui2Test::pw7Drag (out);
     prv_test::runGuardSection ("wp3Pages"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);   // (PW-WP3)
     prv_test::runGuardSection ("wp3Journeys"); Ui2Test::wp3Journeys (out);
     prv_test::runGuardSection ("wp3Keys"); Ui2Test::wp3Keys();                              // (item 21 F1)
