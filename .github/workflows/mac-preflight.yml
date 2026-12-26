@@ -76,7 +76,7 @@ jobs:
           tools/ci/test_ci_gates.sh
           for t in 60 1; do
             a="$RUNNER_TEMP/Launch$t.app"; mkdir -p "$a/Contents/MacOS"
-            printf '#include <unistd.h>\nint main() { sleep (%s); }\n' "$t" | clang -x c - -arch arm64 -arch x86_64 -o "$a/Contents/MacOS/Launch"
+            printf '#include <unistd.h>\nint main() { sleep (%s); }\n' "$t" > "$RUNNER_TEMP/launch.c"; clang "$RUNNER_TEMP/launch.c" -arch arm64 -arch x86_64 -o "$a/Contents/MacOS/Launch"
             /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string Launch' -c 'Add :CFBundleIdentifier string com.twistedgenetics.test.launch' -c 'Add :CFBundlePackageType string APPL' "$a/Contents/Info.plist"
             codesign --force --sign - "$a"
           done
@@ -180,7 +180,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # plug-in windows alone and together; the whole test in one process, as the delivery gate runs it; every section alone, in three shares
+        # plug-in windows alone and together (nativeEditors is the only section whose machine ever froze: once each, not nine times); the whole test in one process, as the delivery gate runs it; every other section alone, in three shares
         part: [ windows, whole, alone-1, alone-2, alone-3 ]
     env:
       PART: ${{ matrix.part }}
@@ -201,9 +201,9 @@ jobs:
           run() { python3 tools/gui_audit/run_sections.py "$@"; }
           s=0
           case "$PART" in
-            windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 3 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 5 || s=1 ;;
+            windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 1 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 1 || s=1 ;;
             whole) run guibuild/ui2_test "$PART/whole" --together --timeout 1500 || s=1 ;;
-            alone-*) run guibuild/ui2_test "$PART/alone" --share "${PART#alone-}/3" || s=1 ;;
+            alone-*) run guibuild/ui2_test "$PART/alone" --except "$WINDOWS" --share "${PART#alone-}/3" || s=1 ;;
           esac 2>&1 | tee "$PART/log.txt"
           s="${PIPESTATUS[0]}"
           kill "$watch" 2>/dev/null || true

@@ -185,6 +185,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("exe"); a.add_argument("folder"); a.add_argument("--only", default=""); a.add_argument("--together", action="store_true")
     a.add_argument("--repeat", type=int, default=1); a.add_argument("--timeout", type=int, default=600); a.add_argument("--self-test", action="store_true")
+    a.add_argument("--except", dest="without", default="")
     a.add_argument("--share", default="1/1", help="2/3: the second of three equal shares of the sections")
     o = a.parse_args()
     exe = os.path.abspath(o.exe)
@@ -209,6 +210,7 @@ def main():
         print("SELF-TEST " + ("PASSED" if good else "NOT PASSED")); return 0 if good else 1
     if o.only:
         names = [n.strip() for n in o.only.split(",") if n.strip()]
+    names = [x for x in names if x not in o.without.split(",")]
     k, n = (int(x) for x in o.share.split("/"))
     if not 1 <= k <= n: print("NOT PASSED: no such share"); return 1
     names = names[k - 1::n]

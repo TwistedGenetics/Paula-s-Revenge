@@ -1510,15 +1510,16 @@ void PatternEditor::paint (juce::Graphics& g)
     juce::GlyphArrangement cells[kPolarColours], chordCells[kChordColours], fillCells;
     juce::RectangleList<float> dots[4];
     const auto cellFont = tk.label (juce::jlimit (7.0f, modern::polar::css (14), modern::polar::css (14) * cw / tk.s (7.4f)));
-    std::map<juce::juce_wchar, float> charW;
+    struct Shaped { float w = 0; juce::GlyphArrangement at0; };   // (NEW-092: each character shaped once a paint, then placed; it was shaped again for every cell)
+    std::map<juce::juce_wchar, Shaped> charW;
     auto cellWord = [&] (juce::GlyphArrangement& ga, const juce::String& w, float x, float y)
     {
         const float base = y + (rh + cellFont.getAscent() - cellFont.getDescent()) * 0.5f - tk.s (0.5f);
         int k = 0;
         for (auto ch : w)
         {
-            auto it = charW.find (ch); if (it == charW.end()) it = charW.emplace (ch, juce::GlyphArrangement::getStringWidth (cellFont, juce::String::charToString (ch))).first;
-            if (ch != ' ') ga.addLineOfText (cellFont, juce::String::charToString (ch), x + (float) k * cw + (cw - it->second) * 0.5f, base);
+            auto it = charW.find (ch); if (it == charW.end()) { const auto one = juce::String::charToString (ch); it = charW.emplace (ch, Shaped()).first; it->second.w = juce::GlyphArrangement::getStringWidth (cellFont, one); it->second.at0.addLineOfText (cellFont, one, 0.0f, 0.0f); }
+            if (ch != ' ') for (auto glyph : it->second.at0) { glyph.moveBy (x + (float) k * cw + (cw - it->second.w) * 0.5f, base); ga.addGlyph (glyph); }
             ++k;
         }
     };

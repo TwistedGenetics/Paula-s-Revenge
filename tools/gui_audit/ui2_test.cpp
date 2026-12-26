@@ -5923,6 +5923,9 @@ struct Ui2Test
             Rig r (22, 1440, 940);
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song;
             st.editMode = true; st.seqPos = 2; st.block = song.sequence[2]; st.line = 10; st.track = 1; st.column = 0; st.instrument = 0;
+            // (NEW-075, preflight 51969622419: the screen's tick can also fall right after LIVE's own 1, inside that key's turn) FOLLOW off here: a block
+            // launched from a pad then never takes the cursor, so any move of it is the key's own - a leak
+            if (v == V::Live) st.follow = false;
             // (CV OUT's page belongs to a CV OUT instrument: one is made here, so the full run reaches the page as the section on its
             // own did - in the full run it was skipped, 18 of 19 checks)
             if (v == V::CvOut) { st.instrument = 9; ed.refreshAll(); ed.makeCvOut(); }
@@ -8556,7 +8559,7 @@ struct Ui2Test
                 const bool cleared = pr.player.instSolo.load() == 0u;
                 pr.muteSolo.trackSolo[2] = false; pr.muteSolo.trackMute[1] = false; pr.applyMuteSolo();
                 check (keyOk && inMore && mixerBefore && soloOn && mixerDuring && added && soloOff && mixerAfter && cleared,
-                       sz + "item 41: SOLO " + (skin == 22 ? "beside LOOP (same size, before MORE, nothing over it)" : "in MORE (no key)") + " " + (keyOk ? "yes" : "NO (" + sb.toString() + ")")
+                       sz + "item 41: SOLO " + (skin == 22 ? "beside LOOP (same size, before MORE, nothing over it)" : "in MORE (no key)") + " " + (keyOk ? "yes" : "NO (" + sb.toString() + ", LOOP " + lb.toString() + ", MORE " + mb2.toString() + ")")
                        + ", MORE's line " + (inMore ? "yes" : "NO") + "; on: instrument 01 alone, said, its row marked, the others dimmed, no undo step " + (soloOn ? "yes" : "NO")
                        + "; the mixer's track SOLO waits, a track MUTE still wins " + (mixerBefore && mixerDuring ? "yes" : "NO") + "; CMD adds " + (added ? "yes" : "NO")
                        + "; off again, the mixer's SOLO back " + (soloOff && mixerAfter ? "yes" : "NO") + "; another song loaded - none carried over " + (cleared ? "yes" : "NO"));

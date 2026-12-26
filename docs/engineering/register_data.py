@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-092', "POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms)", 'M',
+  'Source/ui/modern/ModernTheme.cpp; Source/ui/PatternEditor.cpp',
+  'CONFIRMED',
+  "Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (about 20 and 40 percent of the pattern page's painting).",
+  "CORRECTED (e435081): both once a paint. Linux 33.9 to 24.3 ms, the drawing unchanged. Native NOT RUN.",
+  'G2', status='CORRECTED', fix='e435081')
 I('NEW-091', "The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost", 'H',
   '.github/workflows/mac-preflight.yml; tools/gui_audit/run_sections.py; docs/engineering/PW7_REPORT.md s12',
   'OBSERVED',
@@ -895,7 +901,8 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
- "NEW-091":    ("OPEN", "Preflight 51951890448 (26 Dec 2026): cause not known."),
+ "NEW-092":    ("CORRECTED", "Preflight 51969622419 (26 Dec 2026). Linux only; native NOT RUN."),
+ "NEW-091":    ("OPEN", "Preflight 51969622419 (26 Dec 2026): the whole test finished on a Mac; another machine froze as nativeEditors started, which passed nine other times. Cause not known."),
  "NEW-090":    ("CORRECTED", "Build reliability (26 Dec 2026). Linux: every planted failure caught. Native NOT RUN."),
  "NEW-089":    ("CORRECTED", "PW.7 Mac run 51931947410 (26 Dec 2026): a wrong expectation in the test, corrected; passed natively in preflight 51964168506."),
  "NEW-088":    ("OPEN", "Preflight 51951890448 (26 Dec 2026): the new window code passed natively, alone and in the eight window sections; the whole test did not finish. Preflight 51964168506: the old code's crash reproduced on its own, 3 of 3."),

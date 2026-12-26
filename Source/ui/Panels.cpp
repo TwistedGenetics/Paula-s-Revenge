@@ -2513,6 +2513,7 @@ void InstrumentPanel::resized()
         soloBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
         editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
         shareRow (r1, { &editBtn, &paramsBtn, &eqOnlyBtn, &fxOnlyBtn, &loopBtn, &soloBtn, &moreBtn });
+        soloBtn.setSize (loopBtn.getWidth(), soloBtn.getHeight());   // (item 41: SOLO the same size as LOOP, also where a system's type makes the words a pixel apart)
         const float third = (r2.getWidth() - S (6)) / 3.0f;
         for (auto [nb, lw] : { std::pair<NumberBox*, float> { &vol, 18 }, { &fine, 21 }, { &trans, 23 } }) { nb->modernLabelW = S (lw); nb->setBounds (r2.removeFromLeft (third).toNearestInt()); nb->resized(); r2.removeFromLeft (S (3)); }
         list.modernRowH = S (34); list.modernTextPx = S (1.8f);
