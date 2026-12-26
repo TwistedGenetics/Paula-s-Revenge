@@ -7,6 +7,7 @@
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
+#include "ui/modern/PolarPaint.h"
 #include "ui/modern/ModernMainPreview.h"
 
 namespace md = prv::ui::modern;
@@ -15,6 +16,9 @@ float PaulaEditor::modernScaleFor (int w, int h, int uiZoom)
 {
     // the concept's 1440 x 940 at 1.0; A- / A+ step the size by 6% each (the retro layout's zoom, kept)
     const float base = juce::jlimit (0.9f, 3.0f, std::min ((float) w / 1440.0f, (float) h / 940.0f));
+    // (PW.7) POLAR: the approved reference keeps its own pixels at 1440 and above - a larger window has more room, not larger keys (A- / A+ does
+    // that) - and is about a tenth smaller below, as its own breakpoint is
+    if (! prv::ui::Theme::skin.ledTitles) return juce::jlimit (0.8f, 3.4f, juce::jlimit (0.89f, 1.0f, std::min ((float) w / 1440.0f, (float) h / 900.0f)) * (1.0f + 0.06f * (float) uiZoom));
     return juce::jlimit (0.8f, 3.4f, base * (1.0f + 0.06f * (float) uiZoom));
 }
 
@@ -72,7 +76,10 @@ void PaulaEditor::initModern()
         pattern.repaint();
         setStatus ("TRACK " + juce::String (st.track + 1) + " OF " + juce::String (proc.song.numTracks));
     };
-    for (auto* b : { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn })
+    for (auto* b : { &fullBtn, &barFx2Btn, &barArrBtn, &barFocusBtn }) b->getProperties().set ("prvModern", true);
+    fullBtn.onClick = [this] { std::vector<prv::ui::PaletteItem> app; if (addAppCommands) addAppCommands (app); for (auto& a : app) if (a.name == "TOGGLE FULL SCREEN" && a.action) { a.action(); return; } };
+    barFx2Btn.onClick = [this] { fx2Btn.triggerClick(); }; barArrBtn.onClick = [this] { sequence.arrangerBtn.onClick(); }; barFocusBtn.onClick = [this] { panelsBtn.triggerClick(); };
+    for (auto* b : { &fullBtn, &barFx2Btn, &barArrBtn, &barFocusBtn, &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn })
     {
         b->setWantsKeyboardFocus (false);
         b->setMouseClickGrabsKeyboardFocus (false);
@@ -143,6 +150,7 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     const float M = S (8), gap = S (7);
 
     // ---- the bands of the concept, scaled; extra height goes to the pattern and the lists
+    for (auto* b : { &fullBtn, &barFx2Btn, &barArrBtn, &barFocusBtn }) b->setVisible (false);
     mr.title = { 0, 0, W, S (52) };
     juce::Rectangle<float> fileRow (M, S (60), W - 2 * M, S (40));
     juce::Rectangle<float> transport (M, S (109), W - 2 * M, S (38));
@@ -255,6 +263,10 @@ void PaulaEditor::leavePolarR2()
 {
     if (! polarR2) return;
     polarR2 = false;
+    for (auto* b : { &fullBtn, &barFx2Btn, &barArrBtn, &barFocusBtn }) b->setVisible (false);
+    audioBtn.getProperties().remove ("prvPlain");
+    helpBtn.setVisible (true);
+    mr.nav = mr.tools = mr.footer = mr.patternBar = mr.patternFoot = {};
     for (auto* b : { &tempoBox, &speedBox, &octBox, &stepBox, &trkBox }) { b->noSteppers = false; b->resized(); }
     syncPlayKeys();   // (MF-003: lit under POLAR only)
     outMeter.stacked = false;
@@ -293,6 +305,22 @@ void PaulaEditor::layoutModernPanels (juce::Rectangle<int>& main, int fold)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     auto mainF = main.toFloat();
+    if (t.polar())
+    {
+        // (PW.7) the approved column: SEQUENCE, BLOCK and INSTRUMENTS, 24 % of the room (26 % below 1440); BLOCK has its rows, the lists share the rest
+        auto col = mainF.removeFromLeft (std::max (S (260), mainF.getWidth() * (getWidth() < 1440 ? 0.26f : 0.24f)));
+        mainF.removeFromLeft (S (9));
+        const float gap7 = S (7), foldH7 = S (34), blk = (fold & 2) == 0 ? S (116) : foldH7;
+        const bool s7 = (fold & 1) == 0, i7 = (fold & 4) == 0;
+        const float room = col.getHeight() - blk - 2 * gap7, fixedSeq = S (113), fixedInst = S (152);
+        const float lists = std::max (0.0f, room - fixedSeq - fixedInst);
+        const float seq = ! s7 ? foldH7 : ! i7 ? room - foldH7 : fixedSeq + std::max (S (68), std::min (lists - S (102), lists * (lists < S (330) ? 0.375f : 0.46f)));
+        (s7 ? (juce::Component&) sequence : (juce::Component&) seqFold).setBounds (col.removeFromTop (seq).toNearestInt()); col.removeFromTop (gap7);
+        ((fold & 2) == 0 ? (juce::Component&) blockPanel : (juce::Component&) blockFold).setBounds (col.removeFromTop (blk).toNearestInt()); col.removeFromTop (gap7);
+        if (i7) instruments.setBounds (col.toNearestInt()); else instFold.setBounds (col.removeFromTop (foldH7).toNearestInt());
+        main = mainF.toNearestInt();
+        return;
+    }
     const float leftW = std::min (S (590), (float) getWidth() * 0.42f);
     auto left = mainF.removeFromLeft (leftW - S (8));
     mainF.removeFromLeft (S (11));
@@ -323,7 +351,7 @@ void PaulaEditor::paintModern (juce::Graphics& g)
     const float ds = (float) g.getInternalContext().getPhysicalPixelScaleFactor();
     const juce::String key = juce::String (getWidth()) + "x" + juce::String (getHeight()) + " " + juce::String (ds) + " " + juce::String ((int) t.look) + " "
                            + juce::String (t.scale) + " " + mr.patternPlate.toString() + " " + pattern.getBounds().toString() + juce::String ((int) pattern.isVisible())
-                           + spectrum.getBounds().toString() + juce::String ((int) spectrum.isVisible());
+                           + spectrum.getBounds().toString() + juce::String ((int) spectrum.isVisible()) + mr.patternBar.toString() + mr.patternFoot.toString() + mr.songBox.toString() + juce::String ((int) lane.isVisible()) + juce::String ((int) mr.tools.isEmpty());
     if (key != modernBackKey || ! modernBack.isValid())
     {
         modernBackKey = key;
@@ -341,6 +369,30 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     md::paint::window (g, getLocalBounds().toFloat(), t);
+    if (t.polar() && ! mr.nav.isEmpty())
+    {
+        namespace P = md::polar;
+        auto band = [&] (juce::Rectangle<float> r, juce::Colour a, juce::Colour b) { g.setGradientFill (juce::ColourGradient (a, 0, r.getY(), b, 0, r.getBottom(), false)); g.fillRect (r); };
+        auto rule = [&] (float y, juce::uint32 c, float h = 1.0f) { g.setColour (P::col::of (c)); g.fillRect (0.0f, std::round (y), (float) getWidth(), std::max (1.0f, S (h))); };
+        band (mr.title, P::col::of (0x282e39), P::col::of (0x202630));
+        g.setColour (P::col::of (0x151a22)); g.fillRect (0.0f, mr.title.getBottom(), (float) getWidth(), mr.nav.getY() - mr.title.getBottom());
+        g.setColour (P::col::of (0x1b232d)); g.fillRect (mr.nav); rule (mr.nav.getY() - S (1), 0x394b58, 1.6f); rule (mr.nav.getBottom() - 1, 0x394b58);
+        if (! mr.tools.isEmpty()) { g.setColour (P::col::of (0x18202a)); g.fillRect (mr.tools); rule (mr.tools.getBottom() - 1, 0x2d3b48); }
+        g.setColour (P::col::of (0x1a212b)); g.fillRect (mr.footer); rule (mr.footer.getY(), 0x394b58);
+        {   // the mark and the name
+            const auto f = t.label (P::css (21)).withExtraKerningFactor (0.09f);
+            auto r = mr.title.withTrimmedLeft (S (13));
+            juce::Path bow; const float bx = r.getX(), by = r.getCentreY(), bw = S (19), bh = S (6.5f);
+            bow.startNewSubPath (bx, by - bh); bow.lineTo (bx + bw, by + bh); bow.lineTo (bx + bw, by - bh); bow.lineTo (bx, by + bh); bow.closeSubPath();
+            g.setColour (P::col::of (0x4bcbf5)); g.strokePath (bow, juce::PathStrokeType (S (1.8f), juce::PathStrokeType::mitered));
+            r.removeFromLeft (S (28));
+            md::paint::text (g, "TWISTED TRACKER", r.withRight (mr.songBox.getX() - S (6)), f, P::col::of (0x4bcbf5), juce::Justification::centredLeft);
+        }
+        g.setGradientFill (juce::ColourGradient (P::col::of (0x2b333e), 0, mr.songBox.getY(), P::col::of (0x222a34), 0, mr.songBox.getBottom(), false)); g.fillRoundedRectangle (mr.songBox, S (4));
+        g.setColour (P::col::of (0x465866)); g.drawRoundedRectangle (mr.songBox.reduced (0.5f), S (4), std::max (1.0f, S (1)));
+        paintModernPlate (g);
+        return;
+    }
     // the title area: a hard rule under it
     g.setColour (t.polar() ? juce::Colour (0xff1b2029) : t.plate);
     g.fillRect (mr.title);
@@ -364,6 +416,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     auto S = [&] (float v) { return t.s (v); };
     // (PG-014, Option A, approved) subtle vertical dividers between the transport's adjacent read-outs - BPM | SPD | OCT |
     // STEP, and one each side of the group. Nothing moves; colours and type are as they were.
+    if (! polarR2)
     {
         juce::Component* row[] = { &loopBtn, &tempoBox, &speedBox, &octBox, &stepBox, &mixerBtn };
         g.setColour (t.muted.withAlpha (0.42f));
@@ -377,7 +430,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     }
     // the song, the amber dot while it has unsaved changes
     {
-        const auto f = t.polar() ? t.label (25) : t.label (19);
+        const auto f = t.polar() ? t.label (md::polar::css (14)) : t.label (19);
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
         const float sw = std::min (juce::GlyphArrangement::getStringWidth (f, song), mr.songBox.getWidth() - S (40));
         md::paint::text (g, song, mr.songBox.withTrimmedRight (S (18)).withSizeKeepingCentre (sw + S (4), mr.songBox.getHeight()), f, t.text, juce::Justification::centred);
@@ -386,10 +439,8 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     }
     if (polarR2)
     {
-        // MASTER: its name and value either side of the dial; AUTOSAVE OFF left of the song (the status is on its right)
-        md::paint::text (g, "MONITOR", mr.masterText, t.label (22), t.fieldLabel, juce::Justification::centredRight);   // (PW.4 C04)
-        md::paint::text (g, juce::String (masterPercent()) + "%", mr.masterVal.withTrimmedLeft (S (6)), t.mono (20), t.text, juce::Justification::centredLeft);
-        if (! autosaveOn()) md::paint::text (g, "AUTOSAVE OFF", mr.autosaveNote, t.label (20), t.amber, juce::Justification::centredRight);
+        paintPatternFrame (g);
+        if (! autosaveOn()) md::paint::text (g, "AUTOSAVE OFF", mr.autosaveNote, t.label (md::polar::css (12)), t.amber, juce::Justification::centredRight);
     }
     // (PF-019) AUTOSAVE OFF, said beside the CPU read-out for as long as it is off
     else if (! autosaveOn())
@@ -397,12 +448,12 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
                          t.polar() ? t.label (21) : t.label (16), t.amber, juce::Justification::centredRight);
     // (Production Workflow item 56, D15) POLAR's playback clock: the time heard / one pass of the song or of the block playing
     if (polarR2 && ! mr.clock.isEmpty())
-        md::paint::text (g, clockShown, mr.clock, t.label (21), proc.player.isPlaying() ? t.text : t.muted, juce::Justification::centredRight);
+        md::paint::text (g, clockShown, mr.clock, t.label (md::polar::css (14)), t.text, juce::Justification::centredRight);
     // CPU (D2)
     {
         const int c = cpuPercent();
         const auto col = c >= 90 ? t.hot : c >= 70 ? t.amber : t.muted;
-        md::paint::text (g, t.caps (c < 0 ? juce::String ("CPU --") : "CPU " + juce::String (c) + "%"), mr.cpu, t.polar() ? t.label (21) : t.labelLight (16), col,
+        md::paint::text (g, t.caps (c < 0 ? juce::String ("CPU --") : "CPU " + juce::String (c) + "%"), mr.cpu, t.polar() ? t.label (md::polar::css (11)) : t.labelLight (16), t.polar() && c < 70 ? md::polar::col::of (0xaeb9c5) : col,
                          juce::Justification::centredRight);
     }
     // SEP / VOL: names and values
@@ -421,7 +472,16 @@ void PaulaEditor::paintModernPlate (juce::Graphics& g)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     // the pattern's plate (with the spectrum at its foot) and the bezel round the screen
-    if (! mr.patternPlate.isEmpty())
+    if (! mr.patternPlate.isEmpty() && t.polar())
+    {
+        md::polar::panel (g, mr.patternPlate, t);
+        g.setColour (md::polar::col::of (0x101820));
+        if (pattern.isVisible()) g.fillRect (mr.patternPlate.reduced (S (1)).withTop (mr.patternBar.isEmpty() ? (float) pattern.getY() : mr.patternBar.getBottom()).withBottom (mr.patternFoot.isEmpty() ? mr.patternPlate.getBottom() - S (1) : mr.patternFoot.getY()));
+        g.setColour (md::polar::col::panelEdge);
+        if (! mr.patternFoot.isEmpty()) g.fillRect (mr.patternFoot.withHeight (1.0f));
+        if (lane.isVisible() && ! mr.patternBar.isEmpty()) g.fillRect (mr.patternBar.withHeight (1.0f));
+    }
+    else if (! mr.patternPlate.isEmpty())
     {
         md::paint::plate (g, mr.patternPlate, t, {});
         if (pattern.isVisible())
@@ -456,6 +516,15 @@ void PaulaEditor::tickModern()
     {
         const auto txt = clockText();
         if (txt != clockShown) { clockShown = txt; repaint (mr.clock.toNearestInt().expanded (2)); }
+    }
+    if (polarR2)
+    {
+        // (PW.7) the tools row, the pattern's bar and foot: redrawn when what they say changes
+        const auto& st = proc.editorState;
+        const auto now = focusText() + juce::String ((int) st.editMode) + juce::String ((int) proc.player.isPlaying()) + " " + juce::String (st.track) + " " + juce::String (st.line) + " " + juce::String (st.block) + " " + juce::String (st.instrument) + juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].name);
+        if (now != chromeShown) { chromeShown = now; for (const auto& r : { mr.toolText, mr.patternBar, mr.patternFoot }) repaint (r.toNearestInt().expanded (1)); }
+        const auto light = [] (PixButton& b, bool on) { if (b.getToggleState() != on) b.setToggleState (on, juce::dontSendNotification); };
+        light (barFx2Btn, st.showFx2); light (barArrBtn, st.showLane); light (homeBtn, st.view == View::Pattern);
     }
     const juce::String song = juce::String (proc.song.name) + (proc.history.isDirty() ? "*" : "");
     if (song != songShown)

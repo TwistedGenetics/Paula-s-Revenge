@@ -2,6 +2,7 @@
 #include "heritage/Heritage.h"
 #include "Widgets.h"
 #include "modern/ModernTheme.h"
+#include "modern/PolarPaint.h"
 
 namespace prv::ui
 {
@@ -977,6 +978,17 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         const float th = getProperties().contains ("prvTextH") ? (float) getProperties()["prvTextH"] : 0.0f;
         // "prvShort": a shorter modern label for the same command (LOOP SECT, x2); the retro label is unchanged
         auto text = modern::symbols (getProperties().contains ("prvShort") ? getProperties()["prvShort"].toString() : getButtonText());
+        if (getProperties().contains ("prvPlain") && t.polar())
+        {
+            // (PW.7) the footer's AUDIO: words with a small arrow, no box
+            auto r = getLocalBounds().toFloat().reduced (t.s (4), 0);
+            const auto ar = r.removeFromRight (t.s (9)); const auto ce = ar.getCentre(); const float q = t.s (2.6f);
+            const auto c = st.hover ? modern::polar::col::of (0xbaf3ff) : t.text;
+            modern::paint::textFit (g, text, r, t, false, c, juce::Justification::centredLeft, t.s (modern::polar::css (14)));
+            juce::Path v; v.startNewSubPath (ce.x - q, ce.y - q * 0.4f); v.lineTo (ce.x, ce.y + q * 0.6f); v.lineTo (ce.x + q, ce.y - q * 0.4f);
+            g.setColour (c.withAlpha (0.7f)); g.strokePath (v, juce::PathStrokeType (std::max (1.0f, t.s (1.4f))));
+            return;
+        }
         if (getProperties().contains ("prvDropdown"))
         {
             modern::paint::dropdown (g, getLocalBounds().toFloat().reduced (t.s (1)), t, text, st);
@@ -1186,13 +1198,13 @@ void NumberBox::resized()
     {
         const auto& t = modern::live();
         auto r = getLocalBounds().toFloat();
-        r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (t.polar() ? 23 : 16.5f), t.caps (label.trim())) + t.s (12));
+        r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (t.polar() ? modern::polar::css (11) : 16.5f), t.caps (label.trim())) + t.s (t.polar() ? 5 : 12));
         minus.setVisible (! noSteppers); plus.setVisible (! noSteppers);
         if (noSteppers) { minus.setBounds ((int) r.getX(), 0, 0, 0); valueArea = r.reduced (0, t.s (1)); return; }
-        const float bw = r.getHeight() * 0.86f;
+        const float bw = t.polar() ? std::min (r.getHeight() * 1.0f, r.getWidth() * 0.32f) : r.getHeight() * 0.86f;
         minus.setBounds (r.removeFromLeft (bw).toNearestInt());
         plus.setBounds (r.removeFromRight (bw).toNearestInt());
-        valueArea = r.reduced (t.s (5), 0);
+        valueArea = r.reduced (t.s (t.polar() ? 3 : 5), t.polar() ? t.s (1) : 0.0f);
         return;
     }
     minus.setVisible (true); plus.setVisible (true);
@@ -1212,6 +1224,16 @@ void NumberBox::paint (juce::Graphics& g)
         const auto& t = modern::live();
         auto r = getLocalBounds().toFloat();
         const float lw = noSteppers ? valueArea.getX() : (float) minus.getX();
+        if (t.polar())
+        {
+            const float px = noSteppers ? 13.0f : 11.0f, vh = modern::polar::keyTextFor (valueArea, t);
+            modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (modern::polar::css (px)), isEnabled() ? noSteppers ? modern::polar::col::of (0xa3b0bc) : t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
+            modern::polar::field (g, valueArea, t);
+            const auto vf = noSteppers ? t.label (modern::polar::css (13)) : t.mono (std::min (vh, valueArea.getHeight() / t.scale * 0.6f));
+            auto shown = vf; const juce::String s = format (value); if (const float w = juce::GlyphArrangement::getStringWidth (vf, s), room = valueArea.getWidth() - 3; w > room && room > 3) shown = vf.withHeight (vf.getHeight() * room / w);
+            modern::paint::text (g, s, valueArea, shown, isEnabled() ? modern::polar::col::of (0xf3f6f7) : t.disabledText, juce::Justification::centred);
+            return;
+        }
         modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (t.polar() ? 23 : 16.5f), isEnabled() ? t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
         modern::paint::well (g, valueArea, t);
         if (noSteppers)
@@ -2086,7 +2108,7 @@ void PixLabel::paint (juce::Graphics& g)
         if (modernLines > 1)
         {
             // (POLAR Design A R2) in the title row: a long message takes a second line before it is made smaller or cut
-            f = (t.polar() ? t.label (19) : t.labelLight (15));
+            f = (t.polar() ? t.label (modern::polar::css (11)) : t.labelLight (15));
             g.setFont (f);
             g.drawFittedText (text, getLocalBounds(), juce::Justification::centredRight, modernLines, 0.85f);
             return;

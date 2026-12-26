@@ -84,6 +84,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     modBtn.getProperties().set ("prvModern", true); modBtn.getProperties().set ("prvKind", (int) prv::ui::modern::KeyKind::Secondary);
     homeBtn.onClick = [this] { goHome(); };
     addChildComponent (homeBtn);
+    for (auto* b : { &fullBtn, &barFx2Btn, &barArrBtn, &barFocusBtn }) { b->setClickingTogglesState (false); b->setWantsKeyboardFocus (false); addChildComponent (*b); }
     helpBtn.onClick = [this] { toggleHelp(); };
     help.onClose = [this] { setView (helpReturn == View::Help ? View::Pattern : helpReturn); };
     help.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -1701,7 +1702,7 @@ void PaulaEditor::goNav (int where)
     switch (where)
     {
         case N::Params:   paramsForPlugin = i; setView (View::Params); break;
-        case N::Builtin:  setView (View::Engine); break;
+        case N::Builtin:  if (proc.song.instruments[(size_t) i].isBuiltin()) setView (View::Engine); else { fxReturn = fromHere(); instruments.openSampleEditor(); } break;   // (PW.7: EDIT - a sample opens the sample editor)
         case N::Hosted:   setView (View::Synth); break;
         case N::InstrFx:  fxReturn = fromHere(); setView (View::Mixer); mixer.openInstrumentFx (i); break;
         case N::Groups:   setView (View::Mixer); mixer.showStrips(); mixer.showGroupsView (true); break;
@@ -1724,7 +1725,7 @@ void PaulaEditor::refreshNav()
     const auto& in = proc.song.instruments[(size_t) st.instrument];
     int where = -1;
     if (st.view == View::Params) where = N::Params;
-    else if (st.view == View::Engine) where = N::Builtin;
+    else if (st.view == View::Engine || st.view == View::SampleEdit) where = N::Builtin;
     else if (st.view == View::Synth) where = N::Hosted;
     else if (st.view == View::Mixer)
     {
@@ -1746,8 +1747,8 @@ void PaulaEditor::refreshNav()
     std::array<juce::String, N::Count> why;
     const juce::String out = in.isMidiOut() ? "THIS INSTRUMENT PLAYS MIDI OUT" : in.isCvOut() ? "THIS INSTRUMENT PLAYS CV OUT" : "";
     why[N::Params] = out;
-    if (! in.isBuiltin()) why[N::Builtin] = out.isNotEmpty() ? out : in.isPlugin() ? "THIS INSTRUMENT IS AN AU / VST: AU/VST EDIT" : "THIS INSTRUMENT PLAYS SAMPLES, NOT A BUILT-IN SYNTH";
-    if (in.isBuiltin() || ! in.isPlugin()) why[N::Hosted] = out.isNotEmpty() ? out : in.isBuiltin() ? "THIS INSTRUMENT IS A BUILT-IN SYNTH: BUILT-IN EDIT" : "THIS INSTRUMENT PLAYS SAMPLES, NOT A PLUG-IN";
+    why[N::Builtin] = out.isNotEmpty() ? out : in.isPlugin() && ! in.isBuiltin() ? "THIS INSTRUMENT IS AN AU / VST: ITS OWN EDIT" : "";
+    if (in.isBuiltin() || ! in.isPlugin()) why[N::Hosted] = out.isNotEmpty() ? out : in.isBuiltin() ? "THIS INSTRUMENT IS A BUILT-IN SYNTH" : "THIS INSTRUMENT PLAYS SAMPLES, NOT A PLUG-IN";
     nav.show (where, why, navInstrumentText (st.instrument));
 }
 
@@ -1837,7 +1838,7 @@ void PaulaEditor::resized()
     {
         // (UI-2) MUTATOR / POLAR: the approved layout (EditorModern.cpp); the main area below is shared
         layoutModernChrome (main);
-        gap = (int) std::round (prv::ui::modern::live().s (12));
+        gap = (int) std::round (prv::ui::modern::live().s (polarR2 ? 7.0f : 12.0f));
     }
     else
     {
@@ -1978,6 +1979,7 @@ void PaulaEditor::resized()
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
     const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Storage || st.view == View::Matrix || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
+                       || (polarR2 && st.view != View::Pattern && ! mixerInset)      // (PW.7: the approved POLAR - the panels belong to HOME; every page has the window)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
     // (PW.6: nor beside the TB6 section opened from SONG MODULATORS - it takes the dock's place, and needs its width)
@@ -2041,8 +2043,17 @@ void PaulaEditor::resized()
     if (modernUi && st.view == View::Pattern && ! seqSpread)
     {
         // (UI-2) the pattern's plate: the pattern, the spectrum (or AUTOMATION, PADS) inside it
+        if (polarR2)
+        {
+            mr.patternPlate = main.toFloat();
+            main = main.reduced (1);
+            mr.patternFoot = main.removeFromBottom ((int) std::round (prv::ui::modern::live().s (27))).toFloat();
+        }
+        else
+        {
         mr.patternPlate = main.toFloat().reduced (prv::ui::modern::live().s (2));
         main = main.reduced ((int) std::round (prv::ui::modern::live().s (10)));
+        }
     }
     else if (modernUi) mr.patternPlate = {};
     if (padsShown && ! padsBeside)
@@ -2079,8 +2090,9 @@ void PaulaEditor::resized()
     if (laneShown)
     {
         lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * 0.35f))));
-        main.removeFromTop (gap);
+        if (! polarR2) main.removeFromTop (gap);
     }
+    if (polarR2 && st.view == View::Pattern && ! seqSpread) layoutPatternBar (main.removeFromTop ((int) std::round (prv::ui::modern::live().s (42))));
     // (Beta 3.1) the track banks, when the song has more tracks than a page
     if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
     if (timing.isOpen()) if (auto* page = pageComponent()) timing.setBounds (page->getBounds());   // (D16 DIAGNOSTIC)

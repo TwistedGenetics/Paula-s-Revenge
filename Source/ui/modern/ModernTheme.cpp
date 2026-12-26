@@ -1,5 +1,6 @@
 // Paula's Revenge - the modern design system: tokens and painters (see ModernTheme.h)
 #include "ModernTheme.h"
+#include "PolarPaint.h"
 #include "PrvFonts.h"
 #include "../Widgets.h"
 #include <cmath>
@@ -59,26 +60,24 @@ Tokens Tokens::make (Look look, float scale)
     }
     else
     {
-        t.window = c (0xff12161d); t.windowLift = c (0xff1a2029);
-        t.plate = c (0xff252b36); t.plateTop = c (0xff2c323e); t.plateFoot = c (0xff20252f); t.plateRim = c (0xff0b0e13); t.edge = c (0xff0b0e13);
-        // (Test Build 4, Feature Update 5: docs/design/polar-fx/button-glow/) slate keys with a muted outline
-        t.keyTop = c (0xff35424f); t.keyMid = c (0xff2e3a47); t.keyFoot = c (0xff232c37); t.keyEdge = c (0xff46566a);
-        t.text = c (0xffdce4ee); t.muted = c (0xff9aa6b7); t.dim = c (0xff5c6879); t.disabledText = c (0xff5b6574); t.fieldLabel = c (0xffaeb9c8);
-        t.screen = c (0xff171b23); t.screenTop = c (0xff191d25); t.well = c (0xff191d25); t.wellEdge = c (0xff0a0c10);
-        t.dropdown = c (0xff1e232c); t.grid = c (0xff20262f); t.track = c (0xff0e1117); t.bezel = c (0xff0b0e13);
-        t.accent = c (0xff2fc8ff); t.accentDeep = c (0xff0f6fb0); t.second = c (0xff1a64b8); t.mod = c (0xffb08dff);
-        t.hot = c (0xffff5c7a); t.amber = c (0xffffbf4a); t.rim = c (0xff61d4ff); t.ice = c (0xff9fe9ff);
-        // (Feature Update 5) selected / active: a dark blue-teal face, a crisp cyan outline and a restrained halo; ON (secondary)
-        // the same family a step quieter; REC keeps its red
-        t.onTop = c (0xff10566e); t.onFoot = c (0xff0a2d3d); t.onRim = c (0xff00d6ff);
-        t.onBTop = c (0xff0e4859); t.onBFoot = c (0xff0a2834); t.onBRim = c (0xff22bfe6);
-        t.recTop = c (0xff6a1f27); t.recFoot = c (0xff3e1218); t.recRim = c (0xffff3b3b);
-        t.sliderFrom = c (0xff1a7fd6); t.sliderTo = c (0xff36d0ff);
-        t.specFrom = c (0xff1a6fc4); t.specTo = c (0xff36d0ff);
-        const juce::uint32 tc[8] = { 0xff2fd0ff, 0xff6a9bff, 0xff35e3bd, 0xffb08dff, 0xff9fe9ff, 0xff46e08f, 0xffff6fb8, 0xffffc04a };
+        // (PW.7) the approved reference's own colours (docs/design/approved-polar-v3-2026-12-25)
+        t.window = c (0xff151a22); t.windowLift = c (0xff151a22);
+        t.plate = c (0xff202630); t.plateTop = c (0xff252d38); t.plateFoot = c (0xff1b222b); t.plateRim = c (0xff394b58); t.edge = c (0xff394b58);
+        t.keyTop = c (0xff34434e); t.keyMid = c (0xff27333e); t.keyFoot = c (0xff202832); t.keyEdge = c (0xff465866);
+        t.text = c (0xffdce6ee); t.muted = c (0xffa3b0bc); t.dim = c (0xff657783); t.disabledText = c (0xff6d7986); t.fieldLabel = c (0xffb5c5cf);
+        t.screen = c (0xff121922); t.screenTop = c (0xff121922); t.well = c (0xff121922); t.wellEdge = c (0xff445364);
+        t.dropdown = c (0xff121922); t.grid = c (0xff263442); t.track = c (0xff10161f); t.bezel = c (0xff121820);
+        t.accent = c (0xff39c5f0); t.accentDeep = c (0xff173b4d); t.second = c (0xff31d3f7); t.mod = c (0xffb391fa);
+        t.hot = c (0xffff5971); t.amber = c (0xfff2c14e); t.rim = c (0xff32d0f1); t.ice = c (0xffd3f6ff);
+        t.onTop = c (0xff173b4d); t.onFoot = c (0xff15313e); t.onRim = c (0xff32d0f1);
+        t.onBTop = c (0xff173b4d); t.onBFoot = c (0xff15313e); t.onBRim = c (0xff32d0f1);
+        t.recTop = c (0xff612b3c); t.recFoot = c (0xff35222d); t.recRim = c (0xffff5971);
+        t.sliderFrom = c (0xff27b8ee); t.sliderTo = c (0xff3dc6f2);
+        t.specFrom = c (0xff27b8ee); t.specTo = c (0xff5ecded);
+        const juce::uint32 tc[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
         for (int i = 0; i < 8; ++i) t.trackColour[i] = c (tc[i]);
-        t.plateRadius = 6; t.keyRadius = 5; t.wellRadius = 3;   // (Feature Update 5: 4-6 px corners where the geometry allows)
-        t.letterSpacing = 0.04f; t.uppercaseLabels = true;
+        t.plateRadius = 5; t.keyRadius = 4; t.wellRadius = 3;
+        t.letterSpacing = 0.025f; t.uppercaseLabels = true;
     }
     return t;
 }
@@ -153,6 +152,7 @@ void text (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> r, j
 
 void window (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
 {
+    if (t.polar()) { g.fillAll (t.window); juce::ignoreUnused (r); return; }
     if (t.polar())
     {
         juce::ColourGradient grad (t.windowLift, r.getCentreX(), r.getY(), t.window, r.getCentreX(), r.getY() + r.getHeight() * 0.6f, true);
@@ -173,6 +173,7 @@ static void shadowUnder (juce::Graphics& g, juce::Rectangle<float> r, float radi
 
 void sectionTitle (juce::Graphics& g, juce::Rectangle<float> row, const Tokens& t, const juce::String& title)
 {
+    if (t.polar()) { polar::moduleHeading (g, row, t, title); return; }
     if (! t.polar())
     {
         const float d = t.s (11);
@@ -198,6 +199,13 @@ void sectionTitle (juce::Graphics& g, juce::Rectangle<float> row, const Tokens& 
 
 juce::Rectangle<float> plate (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& title)
 {
+    if (t.polar())
+    {
+        polar::module (g, r, t);
+        auto inside = r.reduced (t.s (8), t.s (6));
+        if (title.isNotEmpty()) { polar::moduleHeading (g, inside.removeFromTop (t.s (22)), t, title); inside.removeFromTop (t.s (4)); }
+        return inside;
+    }
     const float rad = t.s (t.plateRadius);
     shadowUnder (g, r, rad, t.s (4), 0.35f);
     {
@@ -246,6 +254,7 @@ juce::Rectangle<float> plate (juce::Graphics& g, juce::Rectangle<float> r, const
 
 void well (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, bool screen, bool focus)
 {
+    if (t.polar()) { polar::field (g, r, t, focus); juce::ignoreUnused (screen); return; }
     const float rad = t.s (t.wellRadius);
     if (! t.polar())
     {
@@ -284,18 +293,11 @@ static juce::Path keyShape (juce::Rectangle<float> r, float rad, bool angled, fl
     return p.createPathWithRoundedCorners (rad);
 }
 
-// (Test Build 4, Feature Update 5) POLAR's illuminated key: normal slate with a muted outline; selected / ON a dark blue-teal
-// face, a crisp cyan outline (1.5-2 px) and a soft halo sized to the key (dense keys get less); hover a lighter outline and a
-// weaker glow; pressed darker and inset; keyboard focus an ice-white ring outside (not cyan: never read as selected);
-// disabled muted, no glow; Outline a thin cyan outline at lower intensity, never a selected face. REC keeps red.
-static void polarKey (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind,
-                      State st, float textHeight, const juce::Path& shape, float rad, bool angled);
-
 void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind, State st,
           float textHeight, bool angled)
 {
     const float rad = t.s (t.keyRadius);
-    if (t.polar()) { polarKey (g, r, t, label, on, kind, st, textHeight, keyShape (r, rad, angled, t.s (10)), rad, angled); return; }
+    if (t.polar()) { polar::key (g, r, t, label, on, kind, st, textHeight); return; }
     const auto shape = keyShape (r, rad, angled, t.s (10));
     const bool lit = on && st.enabled;
     juce::Colour top = t.keyTop, mid = t.keyMid, foot = t.keyFoot, rim = t.keyEdge, ink = t.text;
@@ -363,85 +365,6 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     text (g, lbl, tr, f, ink, juce::Justification::centred);
 }
 
-static void keyLabel (juce::Graphics& g, juce::Rectangle<float> tr, const Tokens& t, const juce::String& lbl, juce::Font f, juce::Colour ink)
-{
-    if (lbl.startsWithChar ((juce::juce_wchar) 0x25cf))
-    {
-        const auto rest = lbl.substring (1);
-        const auto df = f.withHeight (f.getHeight() * 0.72f);
-        const float dw = juce::GlyphArrangement::getStringWidth (df, lbl.substring (0, 1)), rw = juce::GlyphArrangement::getStringWidth (f, rest);
-        const float x0 = tr.getCentreX() - (dw + rw) * 0.5f;
-        paint::text (g, lbl.substring (0, 1), juce::Rectangle<float> (x0, tr.getY(), dw, tr.getHeight()).translated (0, -t.s (0.5f)), df, ink, juce::Justification::centred);
-        paint::text (g, rest, juce::Rectangle<float> (x0 + dw, tr.getY(), rw + t.s (2), tr.getHeight()), f, ink, juce::Justification::centredLeft);
-        return;
-    }
-    paint::text (g, lbl, tr, f, ink, juce::Justification::centred);
-}
-
-static void polarKey (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind,
-                      State st, float textHeight, const juce::Path& shape, float rad, bool angled)
-{
-    const bool outline = kind == KeyKind::Outline;
-    const bool lit = on && st.enabled && ! outline;
-    const bool rec = kind == KeyKind::Record;
-    juce::Colour top = t.keyTop, mid = t.keyMid, foot = t.keyFoot, rim = t.keyEdge, ink = t.text;
-    if (lit)
-    {
-        if (rec) { top = t.recTop; foot = t.recFoot; rim = t.recRim; }
-        else if (kind == KeyKind::Secondary) { top = t.onBTop; foot = t.onBFoot; rim = t.onBRim; }
-        else { top = t.onTop; foot = t.onFoot; rim = t.onRim; }
-        mid = top.interpolatedWith (foot, 0.5f);
-        ink = juce::Colour (0xffe6f4ff);
-    }
-    if (outline) { top = t.keyTop.darker (0.25f); mid = t.keyMid.darker (0.25f); foot = t.keyFoot.darker (0.25f); rim = t.onRim.withAlpha (st.enabled ? 0.75f : 0.3f); }
-    if (! st.enabled) { ink = t.disabledText; rim = t.keyEdge.withAlpha (0.5f); }
-    // the halo: sized to the key so a dense key (a list row, a small value key) glows less than a big one
-    const float halo = juce::jlimit (t.s (3), t.s (12), std::min (r.getWidth(), r.getHeight()) * 0.32f);
-    g.setColour (juce::Colours::black.withAlpha (0.40f));
-    g.fillPath (shape, juce::AffineTransform::translation (0, t.s (1.5f)));
-    if (lit) glowStroke (g, shape, rim, t.s (1), halo, kind == KeyKind::Secondary ? 0.38f : 0.55f);
-    else if (st.enabled && outline) glowStroke (g, shape, rim, t.s (1), halo * 0.6f, 0.18f);
-    else if (st.enabled && st.hover && ! st.pressed) glowStroke (g, shape, t.onRim, t.s (1), halo * 0.6f, 0.16f);
-    {
-        juce::ColourGradient gr (top, 0, r.getY(), foot, 0, r.getBottom(), false);
-        gr.addColour (0.5, mid);
-        g.setGradientFill (gr); g.fillPath (shape);
-    }
-    if (st.pressed && st.enabled)
-    {
-        // pressed: darker, with an inset shadow along the top
-        g.setColour (juce::Colours::black.withAlpha (0.30f)); g.fillPath (shape);
-        g.saveState(); g.reduceClipRegion (shape);
-        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (r.withHeight (t.s (2)));
-        g.restoreState();
-    }
-    else
-    {
-        g.saveState(); g.reduceClipRegion (shape);
-        g.setColour (juce::Colours::white.withAlpha (lit ? 0.12f : 0.07f));
-        g.fillRect (r.withHeight (t.s (1)).translated (0, t.s (1)));
-        g.restoreState();
-    }
-    // the outline: crisp when lit (1.75 px), lighter on hover, muted at rest
-    juce::Colour edge = rim;
-    float w = t.s (lit ? 1.75f : outline ? 1.25f : 1.0f);
-    if (! lit && ! outline && st.hover && st.enabled) { edge = t.onRim.withAlpha (0.55f); w = t.s (1.25f); }
-    g.setColour (edge);
-    g.strokePath (shape, juce::PathStrokeType (w));
-    if (st.focus && st.enabled)
-    {
-        // keyboard focus: an ice-white ring outside the key, apart from any cyan selection
-        g.setColour (juce::Colour (0xffe6f4ff).withAlpha (0.85f));
-        g.strokePath (keyShape (r.expanded (t.s (2.5f)), rad + t.s (2), angled, t.s (10)), juce::PathStrokeType (t.s (1.0f), juce::PathStrokeType::mitered, juce::PathStrokeType::square));
-    }
-    const float th = textHeight > 0 ? textHeight : 22.0f;
-    const auto f = t.label (th);
-    const auto lbl = t.caps (label);
-    if (lbl.isEmpty()) return;
-    if (lit && ! rec) paint::text (g, lbl, r.translated (0, t.s (0.5f)), f, t.onRim.withAlpha (0.30f), juce::Justification::centred);
-    keyLabel (g, st.pressed ? r.translated (0, t.s (1)) : r, t, lbl, f, outline && st.enabled ? juce::Colour (0xffe6f4ff) : ink);
-}
-
 void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bool on, juce::Colour colour, float glow)
 {
     const auto col = colour.isTransparent() ? t.accent : colour;
@@ -470,6 +393,12 @@ void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bo
 void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, float value, bool bipolar, float modFrom, float modTo,
            float modLive, int steps, State st)
 {
+    if (t.polar())
+    {
+        polar::knob (g, area, t, value, bipolar, steps, st);
+        if (modTo >= 0) polar::ring (g, area, t, modFrom, modTo, modLive, t.mod);
+        return;
+    }
     const float d = std::min (area.getWidth(), area.getHeight());
     auto r = juce::Rectangle<float> (d, d).withCentre (area.getCentre());
     const auto ctr = r.getCentre();
@@ -625,6 +554,20 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
 
 void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float value, State st, float modFrom, float modTo)
 {
+    if (t.polar())
+    {
+        // (the reference's range: a thin track, filled to the value, a round thumb)
+        const float x01 = juce::jlimit (0.0f, 1.0f, value), h0 = std::max (3.0f, t.s (6)), d0 = std::min (r.getHeight(), t.s (15)), a0 = st.enabled ? 1.0f : 0.4f;
+        const auto tr = r.withSizeKeepingCentre (r.getWidth(), h0);
+        const float x0 = tr.getX() + d0 * 0.5f + (tr.getWidth() - d0) * x01;
+        g.setColour (polar::col::of (0x2a333e).withMultipliedAlpha (a0)); g.fillRoundedRectangle (tr, h0 * 0.5f);
+        if (modTo >= 0) { g.setColour (t.mod.withAlpha (0.55f * a0)); g.fillRoundedRectangle (tr.withX (tr.getX() + tr.getWidth() * modFrom).withRight (tr.getX() + tr.getWidth() * modTo).expanded (0, t.s (3)), t.s (2)); }
+        g.setColour (t.accent.withMultipliedAlpha (a0)); g.fillRoundedRectangle (tr.withRight (x0), h0 * 0.5f);
+        const auto th = juce::Rectangle<float> (d0, d0).withCentre ({ x0, tr.getCentreY() });
+        g.setColour (juce::Colours::black.withAlpha (0.4f * a0)); g.fillEllipse (th.translated (0, 1).expanded (0.5f));
+        g.setColour (t.accent.interpolatedWith (juce::Colours::white, st.hover || st.pressed ? 0.35f : 0.12f).withMultipliedAlpha (a0)); g.fillEllipse (th);
+        return;
+    }
     const float v = juce::jlimit (0.0f, 1.0f, value);
     const float slotH = t.s (t.polar() ? 4 : 8);
     auto slot = r.withSizeKeepingCentre (r.getWidth(), slotH);
@@ -708,9 +651,10 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     const float alpha = st.enabled ? 1.0f : 0.35f;
     auto chan = area.withSizeKeepingCentre (std::max (2.0f, fs (t.polar() ? 6 : 8)), area.getHeight() - t.s (26));
     // recessed channel
-    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRoundedRectangle (chan, chan.getWidth() * 0.5f);
-    g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (chan.expanded (t.s (1)), chan.getWidth() * 0.5f, t.s (1));
+    if (! t.polar()) { g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRoundedRectangle (chan, chan.getWidth() * 0.5f);
+    g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (chan.expanded (t.s (1)), chan.getWidth() * 0.5f, t.s (1)); }
     const float y = chan.getBottom() - chan.getHeight() * v;
+    if (! t.polar())
     {
         auto lit = chan.withTop (y);
         juce::ColourGradient gr (t.sliderFrom, 0, chan.getBottom(), t.sliderTo, 0, chan.getY(), false);
@@ -741,10 +685,12 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
         }
     }
     // unity line across the channel
+    if (! t.polar())
     {
         const float uy = chan.getBottom() - chan.getHeight() * unity01;
         g.setColour (t.text.withAlpha (0.35f)); g.fillRect (juce::Rectangle<float> (chan.getX() - fs (4), uy - t.s (0.5f), chan.getWidth() + fs (8), t.s (1)));
     }
+    if (t.polar()) { polar::fader (g, chan, juce::Rectangle<float> (fs (28), fs (36)).withCentre ({ chan.getCentreX(), y }), t, st); return; }
     // the cap
     auto cap = juce::Rectangle<float> (fs (t.polar() ? 30 : 30), fs (t.polar() ? 44 : 40)).withCentre ({ chan.getCentreX(), y });   // (MF-002: its proportions at any fit)
     g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (cap.translated (0, fs (2)).expanded (fs (1)), fs (4));
@@ -776,6 +722,7 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
 
 void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float level, float peak, juce::Colour col, int segments)
 {
+    if (t.polar()) { polar::meter (g, r, t, level, peak); juce::ignoreUnused (col, segments); return; }
     const bool vertical = r.getHeight() > r.getWidth();
     const float len = vertical ? r.getHeight() : r.getWidth();
     const float seg = t.s (vertical ? 5 : 6), gap = t.s (2);
@@ -803,6 +750,7 @@ void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
 
 void tab (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, State st)
 {
+    if (t.polar()) { polar::key (g, r, t, label, on, KeyKind::Normal, st, 0); return; }
     key (g, r, t, label, on, KeyKind::Normal, st, 0, t.polar());
     if (t.polar() && on)
     {   // a short glowing ice line along the foot of a tab that's on
@@ -815,6 +763,20 @@ void tab (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
 
 void numberBox (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& lbl, const juce::String& value, State st, float labelWidth)
 {
+    if (t.polar())
+    {
+        auto a = r;
+        const float th = polar::keyTextFor (r, t);
+        if (lbl.isNotEmpty()) text (g, t.caps (lbl), a.removeFromLeft (labelWidth > 0 ? labelWidth : t.s (34)), t.label (polar::css (11)), t.fieldLabel, juce::Justification::centredLeft);
+        const float bw = std::min (a.getHeight() * 0.95f, a.getWidth() * 0.3f);
+        State ks = st; ks.focus = false;
+        polar::key (g, a.removeFromLeft (bw), t, juce::String::fromUTF8 ("\xe2\x88\x92"), false, KeyKind::Normal, ks, 0);
+        polar::key (g, a.removeFromRight (bw), t, "+", false, KeyKind::Normal, ks, 0);
+        a = a.reduced (t.s (3), t.s (1));
+        polar::field (g, a, t, st.focus);
+        text (g, value, a, t.mono (th * 0.98f), st.enabled ? t.text : t.disabledText, juce::Justification::centred);
+        return;
+    }
     auto a = r;
     if (lbl.isNotEmpty())
     {
@@ -833,6 +795,7 @@ void numberBox (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, co
 
 void dropdown (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& s, State st)
 {
+    if (t.polar()) { polar::choice (g, r, t, s, st); return; }
     if (t.polar()) { g.setColour (t.dropdown); g.fillRoundedRectangle (r, t.s (3)); g.setColour (st.focus ? t.accent : t.wellEdge); g.drawRoundedRectangle (r, t.s (3), t.s (1)); }
     else
     {

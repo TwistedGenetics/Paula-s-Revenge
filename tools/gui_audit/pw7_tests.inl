@@ -151,3 +151,94 @@
         else line ("  NOT RUN  full screen: the window could not enter it here");
         if (auto* pw = inst != nullptr ? pluginWindowFor (inst) : nullptr) { pw->closeButtonPressed(); settle(); }
     }
+    // the approved mock-up's own song, so the two can be laid side by side: its blocks, sections, instruments, track names, notes, effects and routes
+    static std::unique_ptr<prv::Song> pw7Song()
+    {
+        auto held = std::make_unique<prv::Song>(); auto& s = *held;
+        s.name = "DARK BRISTOL ROLLER"; s.tempo = 172; s.speed = 6; s.numTracks = 16;
+        auto wave = [] (prv::Instrument& in, int n, double decay, uint32_t seed) { in.data.resize ((size_t) n); uint32_t r = seed; for (int i = 0; i < n; ++i) { r = r * 1664525u + 1013904223u; in.data[(size_t) i] = (int16_t) (std::exp (-(i % (n / 16 + 1)) / decay) * (double) ((int) (r >> 17) - 16384)); } in.volume = 40; };
+        const char* ins[] = { "AMEN BREAK", "ACID", "AU/VST SYNTH", "KICK", "SNARE", "HATS", "ATMOS PAD", "RAVE STAB" };
+        for (int i = 0; i < 8; ++i) { auto& in = s.instruments[(size_t) i]; if (i == 1) prv::makeBuiltin (in, prv::kAcidKey); else if (i != 2) { wave (in, i == 0 ? 88200 : 11025, i == 0 ? 1600.0 : 700.0, 7u + (uint32_t) i); } in.name = ins[i]; }
+        const char* tracks[] = { "AMEN", "BASS", "SUB", "KICK", "SNARE", "HATS", "PAD", "STAB", "BREAK 2", "PERC", "RIDE", "VOCAL", "FX", "ATMOS", "LEAD", "RUMBLE" };
+        for (int t = 0; t < 16; ++t) s.trackNames[(size_t) t] = tracks[t];
+        const char* names[] = { "INTRO", "BUILD", "DROP", "BREAK", "SECOND DROP", "OUTRO", "BRIDGE", "DROP B", "DROP B", "DROP A" };
+        const int seq[] = { 0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9, 9 };
+        s.blocks.assign (10, prv::Block {}); s.sequence.assign (std::begin (seq), std::end (seq));
+        const int beats[] = { 4, 8, 16, 8, 8, 2, 16, 8 }; const uint8_t note[] = { 25, 18, 20, 25, 27, 31, 34, 32 }, vol[] = { 40, 38, 40, 40, 38, 24, 32, 30 };
+        for (int b = 0; b < 10; ++b)
+        {
+            auto& bl = s.blocks[(size_t) b]; bl.name = names[b]; bl.lines = 64;
+            for (int t = 0; t < 16; ++t) for (int l = 0; l < 64; ++l) if (const int i = t % 8; (l + i * 2) % beats[i] == 0 && (b == 0 || (b + t) % 3 != 0 || t < 2))
+            {
+                auto& c = bl.at (l, t); c.note = note[i]; c.instr = (uint8_t) (i == 0 ? 1 : i <= 2 ? 2 : i + 1);
+                c.cmd = l % 16 == 0 ? 0xC : l % 8 == 0 ? 0xA : 0; c.param = l % 16 == 0 ? 0x40 : l % 8 == 0 ? 2 : 0;
+                if (l % 16 == 0 && i == 0) { c.cmd2 = 9; c.param2 = 0; }
+                juce::ignoreUnused (vol);
+            }
+        }
+        for (auto [pos, n] : { std::pair<int, const char*> { 0, "INTRO" }, { 1, "BUILD" }, { 2, "DROP" }, { 4, "BREAK" }, { 5, "SECOND DROP" }, { 6, "OUTRO" }, { 7, "BRIDGE" }, { 8, "DROP B" }, { 11, "DROP A" } }) s.sections.push_back ({ pos, n });
+        auto& m = s.mixer;
+        prv::initFxSlot (m.slot (prv::instrumentSlot (1, 0)), prv::FxType::Morph); prv::initFxSlot (m.slot (prv::instrumentSlot (1, 1)), prv::FxType::DubDelay); prv::initFxSlot (m.slot (prv::instrumentSlot (1, 2)), prv::FxType::Reverb);
+        prv::initFxSlot (m.slot (prv::trackSlot (0, 0)), prv::FxType::Compressor); prv::initFxSlot (m.slot (prv::trackSlot (0, 1)), prv::FxType::Morph);
+        prv::initFxSlot (m.slot (prv::trackSlot (1, 0)), prv::FxType::Morph); prv::initFxSlot (m.slot (prv::trackSlot (1, 1)), prv::FxType::Drive);
+        prv::initFxSlot (m.slot (prv::returnSlot (0, 0)), prv::FxType::Reverb); prv::initFxSlot (m.slot (prv::returnSlot (1, 0)), prv::FxType::Delay);
+        prv::initFxSlot (m.slot (prv::masterSlot (0)), prv::FxType::Compressor); prv::initFxSlot (m.slot (prv::groupSlot (0, 0)), prv::FxType::Compressor); prv::initFxSlot (m.slot (prv::groupSlot (1, 0)), prv::FxType::Drive);
+        const char* gr[] = { "DRUMS", "BASS", "SYNTHS", "FX" }; for (int g = 0; g < 4; ++g) m.group[g].name = gr[g];
+        return held;
+    }
+    // every state of the approved mock-up in the app itself, whole window, named as tools/polar_reference names the mock-up's own
+    static void pw7Shots (const juce::File& out, const juce::StringArray& only, const juce::StringArray& sizes)
+    {
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using F = PaulaProcessor::FocusSection;
+        line ("PW.7. EVERY STATE OF THE APPROVED POLAR DESIGN, IN THE APP");
+        for (const auto& sz : sizes)
+        {
+            const int W = sz.upToFirstOccurrenceOf ("x", false, false).getIntValue(), H = sz.fromFirstOccurrenceOf ("x", false, false).getIntValue();
+            auto one = [&] (const char* name, const std::function<void (Rig&)>& go)
+            {
+                if (! only.isEmpty() && ! only.contains (name)) return;
+                Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
+                pr.replaceSong (std::move (*pw7Song())); pr.updateMixerEffects();
+                auto map = [&] (int bank, int src, int target, int param, float amt) { prv::ui::mapBankSource (pr, bank, src, target, param, amt, prv::ui::ModPage::targetName (pr, target, param)); };
+                const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);
+                auto find = [&] (const char* n) { for (int i = 0; i < (int) ps.size(); ++i) if (juce::String (ps[(size_t) i].name).containsIgnoreCase (n)) return i; return 1; };
+                map (1, 0, ins, find ("CUTOFF"), 0.42f); map (1, 0, ins, find ("RES"), 0.17f); map (1, prv::kBankEnv0, ins, find ("ACCENT"), 0.25f); map (1, 0, prv::instrumentSlot (1, 0), 0, 0.28f); map (1, prv::kBankDraw0, prv::instrumentSlot (1, 0), 1, 0.30f);
+                map (prv::kChanBank0, 0, prv::kModStripBase, 0, 0.22f);
+                auto& st = pr.editorState; st.instrument = 1; st.block = 0; st.seqPos = 0; st.line = 16; st.showFx2 = true; st.showLane = true; st.sampleFolder = "/tmp/pw7files";
+                ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (8);
+                go (r); settle(); ed.timerCallback(); pump (4); ed.resized(); ed.timerCallback(); pump (4);
+                snapTo (ed, out, juce::String (name) + "_" + sz + ".png"); line ("   " + juce::String (name) + " " + sz);
+                pr.player.stop(); prv::ui::BankPreview::get().setOn (false);
+            };
+            one ("home", [] (Rig&) {});
+            one ("home_playing", [] (Rig& r) { r.proc->player.playSong(); r.play (120); });
+            one ("home_recording", [] (Rig& r) { r.proc->editorState.editMode = true; r.proc->player.playSong(); r.play (120); r.ed->refreshAll(); });
+            one ("home_edit", [] (Rig& r) { r.proc->editorState.editMode = true; r.ed->refreshAll(); });
+            one ("focus_sequence", [] (Rig& r) { r.ed->setFocusSection (F::Sequence); }); one ("focus_arranger", [] (Rig& r) { r.ed->setFocusSection (F::Arranger); });
+            one ("focus_block", [] (Rig& r) { r.ed->setFocusSection (F::Block); }); one ("focus_instruments", [] (Rig& r) { r.ed->setFocusSection (F::Instruments); });
+            one ("showall", [] (Rig& r) { r.ed->setSequenceShowAll (true); });
+            one ("pattern_focus", [] (Rig& r) { r.ed->panelsBtn.triggerClick(); settle(); });
+            one ("automation", [] (Rig& r) { r.ed->autoBtn.triggerClick(); settle(); });
+            one ("notes", [] (Rig& r) { r.ed->openNotes (false); });
+            one ("menu", [] (Rig& r) { r.ed->showAppMenu (r.ed.get()); pump (60); });
+            one ("rec_options", [] (Rig& r) { if (r.ed->editBtn.onRightClick) r.ed->editBtn.onRightClick(); pump (10); });
+            one ("load_kinds", [] (Rig& r) { r.ed->showLoadMenu(); pump (10); });
+            one ("params", [] (Rig& r) { r.ed->goNav (N::Params); }); one ("synth", [] (Rig& r) { r.ed->goNav (N::Builtin); });
+            one ("sample", [] (Rig& r) { r.proc->editorState.instrument = 0; r.ed->refreshAll(); r.ed->goNav (N::Builtin); });
+            one ("host", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false } }); r.proc->pluginHost.showWindows = false; r.proc->editorState.instrument = 2; r.ed->refreshAll(); r.ed->setView (V::Synth); pump (4); chooseTestInstrument (r.ed->synthPage, "PRV SYNTH A"); pump (40); });
+            one ("fx", [] (Rig& r) { r.ed->goNav (N::InstrFx); }); one ("direct_trackfx", [] (Rig& r) { r.ed->goNav (N::TrackFx); });
+            one ("mixer", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); });
+            one ("mixer_mod", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); prv::ui::dockShowHook() (prv::kChanBank0, true); });
+            one ("groups", [] (Rig& r) { r.ed->goNav (N::Groups); });
+            one ("eq", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().openChannel (0); });
+            one ("matrix", [] (Rig& r) { r.ed->openMatrix(); });
+            one ("table", [] (Rig& r) { r.ed->openTable(); }); one ("table_bank", [] (Rig& r) { r.proc->editorState.tableBankView = true; r.ed->openTable(); });
+            one ("radio", [] (Rig& r) { r.ed->radioBtn.triggerClick(); settle(); pump (40); });
+            one ("browser", [] (Rig& r) { r.ed->openLoad (0); }); one ("browser_synths", [] (Rig& r) { r.ed->openLoad (1); });
+            one ("browser_plugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false }, { "PRV SYNTH B", true, 560, 200, false } }); r.ed->openLoad (2); });
+            one ("sampling", [] (Rig& r) { r.ed->toggleSample(); });
+            one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
+            one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
+            one ("storage", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Locations); });
+        }
+    }

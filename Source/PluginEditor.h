@@ -303,7 +303,8 @@ private:
     PixButton menuBtn { juce::String::fromUTF8 ("\xe2\x98\xb0") }, saveModBtn { "SAVE MOD" }, renderWavBtn { "RENDER WAV" }, exportSamplesBtn { "EXPORT SAMPLES" };
     PixButton fileMoreBtn { "MORE" }, viewMoreBtn { "MORE" };
     NumberBox trkBox { "TRK", 1, 16, 1 };
-    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, clock, sepText, sepVal, volText, volVal, patternPlate, masterText, masterVal, autosaveNote; } mr;
+    struct ModernRects { juce::Rectangle<float> title, songBox, cpu, clock, sepText, sepVal, volText, volVal, patternPlate, masterText, masterVal, autosaveNote, nav, tools, toolText, footer, patternBar, patternFoot; } mr;
+    juce::String chromeShown;                // (POLAR) the words of the tools row and the pattern's foot, as last drawn
     // (POLAR Design A, revision 2 - approved 9 Dec 2026; POLAR only until the owner has reviewed it) the master volume as a
     // dial beside its meters, the playback model as a dropdown, the grouped menu on the three-bar key
     struct MasterDial : public juce::Component
@@ -379,6 +380,12 @@ public:
     PaulaProcessor::EditorState::View matrixReturn = PaulaProcessor::EditorState::View::Pattern;
     juce::String navInstrumentText (int i) const;
     void pickNavInstrument (int i);
+    // (PW.7, the approved POLAR) the bottom row's FULL SCREEN, and the pattern's own bar: FX2, ARRANGER, PATTERN FOCUS (the panels away) - each
+    // presses the key or menu command that has always done it
+    PixButton fullBtn { "FULL SCREEN" }, barFx2Btn { "FX2" }, barArrBtn { "ARRANGER" }, barFocusBtn { "PATTERN FOCUS" };
+    void layoutPatternBar (juce::Rectangle<int> row);
+    void paintPatternFrame (juce::Graphics&);
+    juce::String focusText() const;          // "KEYS: PATTERN" ...
     PixButton homeBtn { "HOME" };                         // (Production Workflow item 53: POLAR's transport row, beside MIXER)
 private:
     juce::String songShown;                               // (the song's name and unsaved dot as drawn)

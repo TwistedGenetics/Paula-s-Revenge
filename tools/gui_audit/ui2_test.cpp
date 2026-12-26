@@ -12225,6 +12225,7 @@ int main (int argc, char** argv)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Threads") Ui2Test::pw6Threads();
         if (s == "pw7Faults") { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); }
+        if (s == "pw7Shots") { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); }   // (evidence: on its own)
         if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
         if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
         if (s == "wp3Audio") Ui2Test::wp3Audio (out);   // (R05: a timing study, on its own; never part of the acceptance run)

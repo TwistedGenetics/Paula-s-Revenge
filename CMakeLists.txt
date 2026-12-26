@@ -280,7 +280,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/TableBankFile.cpp
     Source/ui/PixelFont.cpp
     Source/ui/Widgets.cpp
-    Source/ui/modern/ModernTheme.cpp
+    Source/ui/modern/ModernTheme.cpp Source/ui/modern/PolarPaint.cpp
     Source/ui/modern/ModernControls.cpp
     Source/ui/modern/ModernGallery.cpp
     Source/ui/modern/ModernMainPreview.cpp

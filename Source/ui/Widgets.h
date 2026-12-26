@@ -215,6 +215,7 @@ public:
     bool noSteppers = false;   // (POLAR Design A R2) no - / + keys: the number is dragged, wheeled or typed (double-click)
 
     int preferredWidth (float px) const;
+    const juce::String& getLabel() const { return label; }
 
 private:
     float labelWidth (float px) const;

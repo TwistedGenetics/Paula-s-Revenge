@@ -6,6 +6,7 @@
 #include <JuceHeader.h>
 #include "Widgets.h"
 #include "modern/ModernTheme.h"
+#include "modern/PolarPaint.h"
 
 namespace prv::ui
 {
@@ -86,26 +87,27 @@ public:
         namespace M = modern;
         const auto& T = M::live();
         auto r = getLocalBounds().toFloat();
-        const float nameH = bare ? 0.0f : r.getHeight() * 0.42f;
-        auto fit = [&] (const juce::String& s, float h, float room) { auto f = T.label (h / T.scale); const float w = juce::GlyphArrangement::getStringWidth (f, s); return w > room && w > 0 ? T.label (std::max (0.6f * h, h * room / w) / T.scale) : f; };
+        // (PW.7) the approved dock's fields: a small name over a box - a list to pick from, a number, or a key
+        namespace P = M::polar;
+        const float nameH = bare ? 0.0f : r.getHeight() * 0.40f;
         const auto name = r.removeFromTop (nameH);
         const auto nm = kind == Kind::Key ? juce::String() : getName();
-        if (! bare) M::paint::text (g, nm, name.reduced (2.0f, 0), fit (nm, nameH * 0.86f, name.getWidth() - 4.0f), linked ? T.mod : juce::Colour (0xffafbed1), juce::Justification::centredLeft);
-        const bool on = lit || held, hover = isMouseOver();
-        auto box = r.reduced (1.0f);
-        g.setColour (kind == Kind::Key ? (on ? juce::Colour (0xff185267) : juce::Colour (0xff2a3541)) : juce::Colour (0xff141b24));
-        g.fillRoundedRectangle (box, 3.0f);
-        g.setColour (on ? T.accent : hover ? juce::Colour (0xff52d8ff) : juce::Colour (0xff475764));
-        g.drawRoundedRectangle (box, 3.0f, on ? 1.6f : 1.0f);
-        auto words = box.reduced (5.0f, 0);
+        if (! bare) M::paint::textFit (g, nm, name.withTrimmedLeft (1.0f), T, false, linked ? T.mod : P::col::of (0xa9b8c5), juce::Justification::centredLeft, std::min (T.s (P::css (12)), nameH / 0.8f));
+        M::State st; st.enabled = isEnabled(); st.hover = isMouseOver(); st.pressed = held;
+        const auto box = r.reduced (0.5f);
+        const auto s = shown();
+        if (kind == Kind::Key) { P::key (g, box, T, s, lit || held, M::KeyKind::Normal, st, 0); return; }
+        if (kind == Kind::Choice && textColour.isTransparent() && ! lit) { P::choice (g, box, T, s, st); return; }
+        P::field (g, box, T, lit);
+        if (st.hover && st.enabled && ! lit) { g.setColour (P::col::of (0x77b8cf)); g.drawRoundedRectangle (box.reduced (0.5f), T.s (3), 1.0f); }
+        auto words = box.reduced (T.s (7), 0);
         if (kind == Kind::Choice)
         {
-            const auto a = words.removeFromRight (box.getHeight() * 0.42f).withSizeKeepingCentre (box.getHeight() * 0.32f, box.getHeight() * 0.2f);
-            juce::Path v; v.startNewSubPath (a.getX(), a.getY()); v.lineTo (a.getCentreX(), a.getBottom()); v.lineTo (a.getRight(), a.getY());
-            g.setColour (T.text); g.strokePath (v, juce::PathStrokeType (1.6f));
+            const auto m = words.removeFromRight (T.s (12)).getCentre(); const float q = T.s (3.4f);
+            juce::Path v; v.startNewSubPath (m.x - q, m.y - q * 0.5f); v.lineTo (m.x, m.y + q * 0.55f); v.lineTo (m.x + q, m.y - q * 0.5f);
+            g.setColour (T.text); g.strokePath (v, juce::PathStrokeType (std::max (1.2f, T.s (1.7f))));
         }
-        const auto s = shown();
-        M::paint::text (g, s, words, fit (s, box.getHeight() * 0.66f, words.getWidth()), ! isEnabled() ? T.disabledText : textColour.isTransparent() ? T.text : textColour, kind == Kind::Key ? juce::Justification::centred : juce::Justification::centredLeft);
+        M::paint::textFit (g, s, words, T, false, ! isEnabled() ? T.disabledText : textColour.isTransparent() ? (lit ? P::col::of (0xbaf3ff) : T.text) : textColour, kind == Kind::Value ? juce::Justification::centred : juce::Justification::centredLeft, T.s (P::keyTextFor (box, T)));
     }
 
 private:

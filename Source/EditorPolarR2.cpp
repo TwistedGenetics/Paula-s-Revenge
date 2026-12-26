@@ -16,6 +16,7 @@
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
+#include "ui/modern/PolarPaint.h"
 #include "ui/modern/ModernMainPreview.h"
 #include "ChordPrefs.h"
 
@@ -35,9 +36,15 @@ void PaulaEditor::setMasterPercent (int percent, bool say)
 
 void PaulaEditor::MasterDial::paint (juce::Graphics& g)
 {
+    // (PW.7) MONITOR and its value, as the approved top bar has them: drag up or down, wheel, Alt-click for 100 %, double-click to type
     const auto& t = md::live();
-    md::State st; st.enabled = isEnabled(); st.hover = isMouseOver();
-    md::paint::knob (g, getLocalBounds().toFloat().reduced (t.s (1)), t, juce::jlimit (0.0f, 1.0f, ed.volSlider.value), false, -1, -1, -1, 0, st);
+    const auto f = t.label (md::polar::css (13));
+    auto r = getLocalBounds().toFloat();
+    const juce::String v = juce::String (ed.masterPercent()) + "%";
+    const float w = juce::GlyphArrangement::getStringWidth (f, v);
+    if (isMouseOver() || isMouseButtonDown()) { g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRoundedRectangle (r, t.s (3)); }
+    md::paint::text (g, v, r.removeFromRight (w + t.s (3)), f, juce::Colour (0xfff3f6f7), juce::Justification::centredRight);
+    md::paint::text (g, "MONITOR", r.withTrimmedRight (t.s (5)), f, t.text, juce::Justification::centredRight);
 }
 void PaulaEditor::MasterDial::mouseDown (const juce::MouseEvent& e)
 {
@@ -337,127 +344,184 @@ namespace
     }
 }
 
+// (PW.7) the approved design's rows (docs/design/approved-polar-v3-2026-12-25): the title bar, the commands with the transport in the middle and
+// the tempo at the right, one navigation bar, HOME's tools row, the page, the footer. Sizes are the reference's own pixels at scale 1
 void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
 {
     auto& st = proc.editorState;
     const float W = (float) getWidth(), H = (float) getHeight();
     const auto& t = md::live();
-    const float scale = t.scale;
-    auto S = [&] (float v) { return v * scale; };
-    const float M = S (8), gap = S (7);
+    auto S = [&] (float v) { return t.s (v); };
+    const bool home = st.view == View::Pattern;
+    mr.title = { 0, 0, W, S (46) };
+    const juce::Rectangle<float> commands (S (12), S (53.5f), W - S (24), S (30.3f));
+    mr.nav = { 0, S (92), W, S (48) };
+    mr.tools = home ? juce::Rectangle<float> (0, S (140), W, S (31)) : juce::Rectangle<float>();
+    mr.footer = { 0, H - S (35), W, S (35) };
+    const float mainTop = home ? S (180) : S (148);
+    auto textW = [&] (const juce::String& s, float px) { return juce::GlyphArrangement::getStringWidth (t.label (md::polar::css (px)), s); };
+    auto keyText = [&] (PixButton& b) { return t.caps (md::symbols (b.getProperties().contains ("prvShort") ? b.getProperties()["prvShort"].toString() : b.getButtonText())); };
+    auto keyW = [&] (PixButton& b, float px, float pad) { return textW (keyText (b), px) + S (pad * 2 + 2); };
+    auto put = [] (PixButton& b, juce::Rectangle<float> r) { b.setVisible (true); b.setBounds (r.toNearestInt()); };
+    auto rowOf = [&] (std::initializer_list<PixButton*> keys, juce::Rectangle<float> r, float px, float pad, float gap) { float x = r.getX(); for (auto* b : keys) { const float w = keyW (*b, px, pad); put (*b, { x, r.getY(), w, r.getHeight() }); x += w + S (gap); } return x; };
 
-    mr.title = { 0, 0, W, S (52) };
-    juce::Rectangle<float> fileRow (M, S (60), W - 2 * M, S (40));
-    juce::Rectangle<float> transport (M, S (109), W - 2 * M, S (38));
-    juce::Rectangle<float> bottomRow (M, H - S (10) - S (40), W - 2 * M, S (40));
-    // (PW.6) the permanent navigation bar, under the transport row on every page
-    juce::Rectangle<float> navBar (M, S (153), W - 2 * M, S (30));
-    const bool navShown = prv::ui::modV4Default();   // (the layout before the V4 interface, kept for traceability, stays as it was)
-    const float mainTop = S (navShown ? 190.0f : 158.0f), mainBottom = bottomRow.getY() - S (12);
-
-    // ---- title: the wordmark (painted), the song centred, then the status read-out, CPU and HELP at the right
+    // ---- the title bar: the mark (painted), the song in the middle, the clock, CPU, MONITOR and the master's L / R at the right
     {
-        const auto f = t.label (25);
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
-        const float w = juce::jlimit (S (300), std::max (S (300), W * 0.3f), juce::GlyphArrangement::getStringWidth (f, song) + S (60));
-        mr.songBox = juce::Rectangle<float> (w, S (34)).withCentre ({ W * 0.5f, S (26) });
-    }
-    helpBtn.setBounds (juce::Rectangle<float> (W - M - S (38), S (8), S (38), S (36)).toNearestInt());
-    mr.cpu = { W - M - S (38) - S (104), S (8), S (96), S (36) };
-    mr.clock = { mr.cpu.getX() - S (172), S (8), S (164), S (36) };   // (Production Workflow item 56: the playback clock, left of CPU)
-    statusLabel.modernLines = 2;
-    statusLabel.setBounds (juce::Rectangle<float> (mr.songBox.getRight() + S (14), S (4), mr.clock.getX() - mr.songBox.getRight() - S (22), S (44)).toNearestInt());
-    // AUTOSAVE OFF (PF-019): left of the song, where the status read-out is not
-    mr.autosaveNote = { mr.songBox.getX() - S (190), S (8), S (178), S (36) };
-
-    // ---- command row: the commands at the left, MASTER (dial, value, L / R) at the right
-    {
-        auto row = fileRow;
-        // (PW items 31 / 52: the meter 13 % of the row, not 17 %, so AUTO INST joins FULL VEL / NOTE-OFFS / CAPTURE without pushing them into MORE)
-        const float meterW = juce::jlimit (S (130), S (250), row.getWidth() * 0.13f);
+        mr.songBox = juce::Rectangle<float> (juce::jlimit (S (110), W * 0.34f, textW (song, 14) + S (42)), S (30)).withCentre ({ W * 0.5f, S (23) });
+        auto r = mr.title.reduced (S (13), S (6));
         outMeter.stacked = true;
-        outMeter.setBounds (row.removeFromRight (meterW).reduced (0, S (3)).toNearestInt()); row.removeFromRight (S (14));
-        mr.masterVal = row.removeFromRight (S (66));
+        outMeter.setBounds (r.removeFromRight (S (92)).withSizeKeepingCentre (S (92), S (19)).toNearestInt()); r.removeFromRight (S (4));
         masterDial.setVisible (true);
-        masterDial.setBounds (row.removeFromRight (S (44)).expanded (0, S (2)).toNearestInt()); row.removeFromRight (S (6));
-        mr.masterText = row.removeFromRight (S (86)); row.removeFromRight (S (16));
-        placeKeys ({ { &menuBtn, 43, 100 }, { &newBtn, 64, 90 }, { &loadBtn, 70, 90 }, { &saveBtn, 68, 90 }, { &saveAsBtn, 92, 80 },
-                     { &undoBtn, 74, 85 }, { &redoBtn, 70, 85 }, { nullptr, 14, 100 }, { &fullVelBtn, 96, 40 }, { &noteOffsBtn, 112, 50 }, { &autoInstBtn, 108, 48 },
-                     { &captureBtn, 96, 45 } },
-                   row, scale, gap, 92, fileMoreBtn, fileOverflow, false);
-        for (auto* b : { &saveModBtn, &renderWavBtn, &exportSamplesBtn, &zoomOut, &zoomIn }) b->setVisible (false);   // (in the menu)
+        masterDial.setBounds (r.removeFromRight (textW ("MONITOR 100%", 13) + S (12)).withSizeKeepingCentre (textW ("MONITOR 100%", 13) + S (12), S (26)).toNearestInt()); r.removeFromRight (S (8));
+        mr.cpu = r.removeFromRight (textW ("CPU 100%", 11) + S (4)); r.removeFromRight (S (6));
+        mr.clock = r.removeFromRight (std::min (S (190), textW ("BLOCK 00:00 / 00:00 LOOP", 14) + S (4)));
+        mr.masterText = mr.masterVal = {};
+        statusLabel.modernLines = 2;
+        const float sx = mr.songBox.getRight() + S (12);
+        statusLabel.setBounds (juce::Rectangle<float> (sx, S (5), std::max (S (40), mr.clock.getX() - sx - S (8)), S (36)).toNearestInt());
+        mr.autosaveNote = { mr.songBox.getX() - S (130), S (8), S (118), S (30) };
+        helpBtn.setVisible (false);   // (HELP is in the menu, on F1 and Cmd+/)
     }
-    // ---- transport: play keys | BPM SPD OCT STEP | MIXER | the track banks | TRK - one row at every width. What the row
-    // lacks is taken from every part in proportion (down to 70%), so nothing drops out and no second row appears.
+    // ---- the commands | the transport, in the middle of the window | the tempo
     {
-        auto row = transport;
-        const bool banksWanted = st.view == View::Pattern && bankBar.wanted();
-        // (Production Workflow item 44) FOLLOW beside LOOP; (item 53) HOME beside MIXER
+        for (auto* b : { &newBtn, &saveAsBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &zoomOut, &zoomIn }) b->setVisible (false);   // (in the menu)
+        fileOverflow.clear(); fileMoreBtn.setVisible (false);
+        const float left = rowOf ({ &menuBtn, &loadBtn, &saveBtn, &undoBtn, &redoBtn }, commands, 13, 11, 3);
         followBtn.getProperties().set ("prvTab", false); followBtn.getProperties().set ("prvRect", false);
         followBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);   // (a transport key, as LOOP)
-        const std::pair<PixButton*, float> play[] = { { &playSongBtn, 82 }, { &playBlockBtn, 92 }, { &stopBtn, 76 }, { &editBtn, 72 }, { &loopBtn, 68 }, { &followBtn, 86 } };
-        const std::tuple<NumberBox*, float, float> boxes[] = { { &tempoBox, 46, 60 }, { &speedBox, 44, 48 }, { &octBox, 44, 48 }, { &stepBox, 52, 48 } };
-        const float banksW = 330, trkLabel = 44, trkWell = 56, mixerW = 84, homeW = 70, modW = 122;
-        float want = 0;
-        for (auto& [b, w] : play) want += w + 7;
-        want += 12;
-        for (auto& [b, lw, w] : boxes) want += lw + w + 14;
-        want += mixerW + 10 + homeW + 10 + modW + 10 + (banksWanted ? banksW + 10 : 0) + trkLabel + trkWell;
-        const float k = juce::jlimit (0.62f, 1.0f, row.getWidth() / S (want));
-        auto K = [&] (float v) { return S (v) * k; };
-        for (auto& [b, w] : play) { b->setBounds (row.removeFromLeft (K (w)).toNearestInt()); row.removeFromLeft (K (7)); }
-        row.removeFromLeft (K (12));
-        for (auto& [b, lw, w] : boxes)
+        std::initializer_list<PixButton*> play { &playSongBtn, &playBlockBtn, &stopBtn, &editBtn, &loopBtn, &followBtn };
+        float pw = -S (3); for (auto* b : play) pw += keyW (*b, 13, 11) + S (3);
+        const std::pair<NumberBox*, float> boxes[] = { { &tempoBox, 34 }, { &speedBox, 24 }, { &octBox, 22 }, { &stepBox, 24 } };
+        float x = commands.getRight();
+        for (int k = 3; k >= 0; --k)
         {
-            b->noSteppers = true;
-            b->modernLabelW = K (lw);
-            b->setBounds (row.removeFromLeft (K (lw + w)).toNearestInt()); row.removeFromLeft (K (14));
-            b->resized();
+            auto& b = *boxes[k].first;
+            b.noSteppers = true;
+            b.modernLabelW = textW (t.caps (b.getLabel().trim()), 13) + S (5);
+            const float w = b.modernLabelW + S (boxes[k].second);
+            x -= w; b.setBounds (juce::Rectangle<float> (x, commands.getY() + S (1), w, S (28.3f)).toNearestInt()); x -= S (8);
+            b.resized();
         }
-        mixerBtn.setBounds (row.removeFromLeft (K (mixerW)).toNearestInt()); row.removeFromLeft (K (10));
-        modBtn.setVisible (true);
-        modBtn.setBounds (row.removeFromLeft (K (modW)).toNearestInt()); row.removeFromLeft (K (10));
-        homeBtn.setVisible (true);
-        homeBtn.setBounds (row.removeFromLeft (K (homeW)).toNearestInt()); row.removeFromLeft (K (10));
-        trkBox.noSteppers = true;
-        trkBox.modernLabelW = K (trkLabel);
-        trkBox.setVisible (true);
-        trkBox.setBounds (row.removeFromRight (K (trkLabel + trkWell)).toNearestInt()); row.removeFromRight (K (10));
-        trkBox.resized();
-        bankBar.inlineRow = true;
-        bankBar.getProperties().set ("prvModern", true);   // (drawn as keys of this row; elsewhere the bar keeps its own drawing)
-        bankBar.setVisible (banksWanted);
-        if (banksWanted) bankBar.setBounds (row.removeFromRight (std::min (row.getWidth(), K (banksW))).toNearestInt());
+        rowOf (play, commands.withX (juce::jlimit (left + S (6), std::max (left + S (6), x - pw), W * 0.5f - pw * 0.5f)), 13, 11, 3);
     }
+    // ---- where to go: HOME, MIXER, GROUPS, MODULATION | the instrument and its pages | the mixer's effects
+    const bool navShown = prv::ui::modV4Default();   // (the layout before the V4 interface, kept for traceability, has only the first two)
     nav.setVisible (navShown);
-    nav.setBounds (navBar.toNearestInt());
-    refreshNav();
-    // ---- the bottom row: AUDIO (models and options), the view keys, TABLE (PG-023), RADIO, MORE
     {
-        auto row = bottomRow;
-        for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn })
-            b->setVisible (false);   // (in AUDIO's list; the options since PG-020)
+        auto r = mr.nav.reduced (S (12), 0).withSizeKeepingCentre (W - S (24), S (32));
+        nav.setBounds (r.toNearestInt());
+        nav.layoutFor (t, keyW (homeBtn, 13, 11), keyW (mixerBtn, 13, 11), keyW (modBtn, 13, 11));
+        const auto o = r.getPosition();
+        put (homeBtn, nav.homeSpot.translated (o.x, o.y)); put (mixerBtn, nav.mixerSpot.translated (o.x, o.y)); put (modBtn, nav.modSpot.translated (o.x, o.y));
+        for (auto* b : { &homeBtn, &mixerBtn, &modBtn }) b->toFront (false);
+        if (choice.isVisible()) choice.toFront (false);
+        homeBtn.setToggleState (home, juce::dontSendNotification);
+    }
+    refreshNav();
+    // ---- HOME's tools
+    {
+        for (auto* b : { &fullVelBtn, &noteOffsBtn, &autoInstBtn, &captureBtn }) b->setVisible (home);
+        if (home)
+        {
+            float w = -S (4); for (auto* b : { &fullVelBtn, &noteOffsBtn, &autoInstBtn, &captureBtn }) w += keyW (*b, 11, 6) + S (4);
+            rowOf ({ &fullVelBtn, &noteOffsBtn, &autoInstBtn, &captureBtn }, { W - S (8) - w, S (144), w, S (22) }, 11, 6, 4);
+            mr.toolText = { S (8), mr.tools.getY(), W - w - S (28), mr.tools.getHeight() };
+        }
+    }
+    // ---- the footer: AUDIO (models and options), the view keys, TABLE, RADIO, MORE | FULL SCREEN
+    {
+        for (auto* b : { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn, &grooveBtn, &liveBtn }) b->setVisible (false);
         for (auto* sl : { &sepSlider, &volSlider }) sl->setVisible (false);
         updateAudioKeyText();
-        audioBtn.setVisible (true);
-        std::vector<Item> items = { { &audioBtn, 178, 100 },
-                                    { &viewBtn, 98, 80 }, { &panelsBtn, 90, 70 }, { &skinBtn, 84, 90 }, { &specBtn, 108, 85 }, { &fx2Btn, 56, 60 },
-                                    { &autoBtn, 130, 75 }, { &recAutoBtn, 102, 50 },
-                                    { &tableNavBtn, 76, 100 },   // (PG-023) TABLE: a permanent key, never put into MORE
-                                    { &radioBtn, 80, 100 } };   // (PG-016) RADIO: a permanent key again, never put into MORE
-        float keys = 78;   // MORE
-        for (auto& it : items) keys += it.width;
-        // the approved keys at the approved proportions; a narrower window narrows them all a little before any goes into MORE
-        // (the gaps between them do not shrink, so they are taken off the row first)
-        const float k = juce::jlimit (0.86f, 1.12f, (row.getWidth() / scale - 6.0f * (float) items.size() - 2.0f) / keys);
-        for (auto& it : items) it.width *= k;
-        for (auto* b : { &grooveBtn, &liveBtn }) b->setVisible (false);
-        placeKeys (items, row, scale, S (6), 78 * k, viewMoreBtn, viewOverflow, true);
-        for (auto* b : { &grooveBtn, &liveBtn }) viewOverflow.push_back (b);   // (as in UI-2 at this width: in MORE)
+        auto r = mr.footer.withTrimmedTop (S (6)).withHeight (S (24));
+        audioBtn.getProperties().set ("prvPlain", true);
+        const float aw = textW ("AUDIO  A1200", 14) + S (20);
+        put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
+        rowOf ({ &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
+        viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
+        const float fw = keyW (fullBtn, 11, 7);
+        put (fullBtn, { W - S (12) - fw, r.getY(), fw, r.getHeight() });
+        fullBtn.setEnabled ((bool) addAppCommands);
+        fullBtn.setTooltip (addAppCommands ? juce::String() : juce::String ("FULL SCREEN BELONGS TO THE HOST HERE"));
     }
+    trkBox.noSteppers = true; trkBox.setVisible (false);
+    bankBar.inlineRow = true;
+    bankBar.getProperties().set ("prvModern", true);   // (drawn as keys of the pattern's bar; elsewhere the bar keeps its own drawing)
+    bankBar.setVisible (false);                        // (layoutPatternBar shows it)
+    for (auto* b : { &barFx2Btn, &barArrBtn, &barFocusBtn }) b->setVisible (false);
+    mr.patternBar = mr.patternFoot = {};
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);
     polarR2 = true;
     syncPlayKeys();   // (MF-003)
-    main = juce::Rectangle<float> (M, mainTop, W - 2 * M, mainBottom - mainTop).toNearestInt();
+    main = juce::Rectangle<float> (S (9), mainTop, W - S (18), H - S (44) - mainTop).toNearestInt();
+}
+
+// the pattern's bar: the block shown, at the left; TRK, the track banks, FX2, ARRANGER, PATTERN FOCUS at the right
+void PaulaEditor::layoutPatternBar (juce::Rectangle<int> row)
+{
+    const auto& t = md::live();
+    auto S = [&] (float v) { return t.s (v); };
+    mr.patternBar = row.toFloat();
+    auto r = mr.patternBar.reduced (S (6), 0).withSizeKeepingCentre (mr.patternBar.getWidth() - S (12), S (29));
+    auto place = [&] (PixButton& b) { const float w = juce::GlyphArrangement::getStringWidth (t.label (md::polar::css (12)), b.getButtonText()) + S (17); b.setVisible (true); b.setBounds (r.removeFromRight (w).toNearestInt()); r.removeFromRight (S (4)); };
+    barFocusBtn.setButtonText (showPanels ? "PATTERN FOCUS" : "SHOW PANELS");
+    place (barFocusBtn); place (barArrBtn); place (barFx2Btn);
+    const bool banks = bankBar.wanted();
+    bankBar.setVisible (banks);
+    if (banks) { const int n = bankBar.banks(); bankBar.setBounds (r.removeFromRight (std::min (r.getWidth() * 0.62f, S (50) * (float) n)).toNearestInt()); r.removeFromRight (S (8)); }
+    trkBox.modernLabelW = juce::GlyphArrangement::getStringWidth (t.label (md::polar::css (13)), "TRK") + S (5);
+    trkBox.setVisible (true);
+    trkBox.setBounds (r.removeFromRight (trkBox.modernLabelW + S (30)).toNearestInt());
+    trkBox.resized();
+}
+
+juce::String PaulaEditor::focusText() const
+{
+    using F = PaulaProcessor::FocusSection;
+    switch (proc.editorState.focus)
+    {
+        case F::Sequence: return "SEQUENCE";
+        case F::Arranger: return "ARRANGER";
+        case F::Block: return "BLOCK";
+        case F::Instruments: return "INSTRUMENTS";
+        case F::Page: break;
+    }
+    return "PATTERN";
+}
+
+// the words that follow the song: HOME's tools row (where the keyboard is, what is being recorded) and the pattern's bar and foot
+void PaulaEditor::paintPatternFrame (juce::Graphics& g)
+{
+    const auto& t = md::live();
+    auto S = [&] (float v) { return t.s (v); };
+    namespace P = md::polar;
+    const auto& st = proc.editorState;
+    const bool playing = proc.player.isPlaying();
+    if (! mr.tools.isEmpty())
+    {
+        auto r = mr.toolText;
+        auto word = [&] (const juce::String& s, float px, juce::Colour c, float after) { const auto f = t.label (P::css (px)).withExtraKerningFactor (0.04f); const float w = juce::GlyphArrangement::getStringWidth (f, s) + S (2); md::paint::text (g, s, r.removeFromLeft (w), f, c, juce::Justification::centredLeft); r.removeFromLeft (S (after)); };
+        word ("SONG / PATTERN", 11, P::col::of (0x8babbc), 6);
+        word ("KEYS: " + focusText(), 13, P::col::of (0x8bdcf0), 10);
+        if (st.editMode) word (playing ? juce::String::fromUTF8 ("\xe2\x97\x8f") + " RECORDING " + juce::String::fromUTF8 ("\xc2\xb7") + " TRACK " + juce::String (st.track + 1).paddedLeft ('0', 2)
+                                       : juce::String::fromUTF8 ("\xe2\x97\x8f") + " EDIT " + juce::String::fromUTF8 ("\xc2\xb7") + " STEP ENTRY", 13, P::col::record, 6);
+        else if (playing) word (juce::String::fromUTF8 ("\xe2\x96\xb6") + " PLAYING", 13, P::col::of (0x9deac0), 6);
+    }
+    if (! mr.patternBar.isEmpty())
+    {
+        const int b = proc.song.safeBlock (st.block);
+        const juce::String name (proc.song.blocks[(size_t) b].name);
+        auto r = mr.patternBar.withTrimmedLeft (S (6)).withRight ((float) trkBox.getX() - S (8));
+        md::paint::textFit (g, "BLOCK " + juce::String (b).paddedLeft ('0', 3) + (name.trim().isEmpty() ? juce::String() : juce::String::fromUTF8 (" \xc2\xb7 ") + name.trim().toUpperCase()), r, t, false, P::col::of (0x6ad4f5), juce::Justification::centredLeft, S (P::css (16)));
+    }
+    if (! mr.patternFoot.isEmpty())
+    {
+        const auto f = t.label (P::css (11)); const auto c = P::col::of (0x92a9b9);
+        auto r = mr.patternFoot.reduced (S (8), 0);
+        const int lines = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].lines;
+        md::paint::text (g, "INSTRUMENT " + juce::String::toHexString (st.instrument + 1).toUpperCase().paddedLeft ('0', 2), r, f, c, juce::Justification::centredRight);
+        md::paint::text (g, "LINE " + juce::String (st.line).paddedLeft ('0', 2) + " / " + juce::String (lines - 1) + "     TRACK " + juce::String (st.track + 1).paddedLeft ('0', 2), r, f, c, juce::Justification::centredLeft);
+    }
 }
