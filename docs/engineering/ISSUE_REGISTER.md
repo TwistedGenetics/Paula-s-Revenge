@@ -7,13 +7,12 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **91**.
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 127 |
+| CONFIRMED | 128 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
-| PROBABLE | 1 |
 | UNVERIFIED | 1 |
 
 | Status | Count |
@@ -215,7 +214,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-091](#new-091) | The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost | H | OBSERVED | G1 | OPEN |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-089](#new-089) | files.project expected a bare test program to pass as a signed app on the Mac: the authorised PW.7 run's one engine failure | M | CONFIRMED | G1 | CORRECTED |
-| [NEW-088](#new-088) | On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation) | H | PROBABLE | G1 | OPEN |
+| [NEW-088](#new-088) | On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation) | H | CONFIRMED | G1 | OPEN |
 | [NEW-087](#new-087) | In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials | L | CONFIRMED | G2 | OPEN |
 | [NEW-086](#new-086) | ui2_test's drag-a-source check failed now and then at 1440 x 940: it started with the modulation dock folded, as an earlier run had left it on the computer | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-085](#new-085) | A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop | L | CONFIRMED | G2 | CORRECTED |
@@ -1816,11 +1815,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-088
 
-**On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation)** · priority H · PROBABLE · gate G1 · **OPEN**
+**On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation)** · priority H · CONFIRMED · gate G1 · **OPEN**
 
 - **Location (verified):** `Source/mac/PluginWindowFront.mm; tools/gui_audit/run_guard.cpp; tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt`
 - **Evidence:** Run 51931947410: after 1312 checks, std::terminate, 'an uncaught exception of an unknown type'. Its name and reason were not recorded, so the ROOT CAUSE IS NOT PROVEN. The same section passed on the Mac at a1446fc. The Mac window code new since then is the A8 correction, which changed the class of a window already on the screen; macOS may do the same to observe it, and the two can clash. Against it: the same swap ran for every plug-in window opened earlier in that section without a fault. It may be a fault a user could meet.
-- **Plan:** A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. Preflight 51951890448: the section passed natively 8 times with the new code; open until a whole Mac run passes.
+- **Plan:** A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. SHOWN natively in preflight 51964168506: the old file crashed 3 of 3 on plain windows (NSRangeException in -[NSWindow dealloc]: the observer of _windowLayerContext not found, as the class had been changed); the new one passed 900 windows. That this ended run 51931947410 is inferred, not recorded. Preflight 51951890448: the section passed natively 8 times with the new code; open until a whole Mac run passes.
 
 ## NEW-087
 

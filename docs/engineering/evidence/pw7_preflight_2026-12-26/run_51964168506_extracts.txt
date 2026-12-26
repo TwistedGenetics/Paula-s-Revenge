@@ -1,0 +1,210 @@
+##[endgroup]
+--- this window code, try 1
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- this window code, try 2
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- this window code, try 3
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+/Users/runner/work/_temp/be088a98-e455-4423-b8ca-9305077f3135.sh: line 5:  2988 Abort trap: 6           ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1
+HISTORICAL PROBE, try 1: a crash (exit status 134)
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvPutAway_PrvProbeWindow_1a2b3c
+EXCEPTION RAISED while: after closing
+  Cannot remove an observer <NSKVOForwarder 0x600000e15490> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x14d72ba20> because it is not registered as an observer.: NSException
+      1   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+      2   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+      3   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+      4   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+      5   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+      6   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+      7   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+      8   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+      9   libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+      10  window_probe_old                    0x00000001025b9f58 main + 2328
+      11  dyld                                0x000000018a3aeb98 start + 6076
+*** Terminating app due to uncaught exception 'NSRangeException', reason: 'Cannot remove an observer <NSKVOForwarder 0x600000e15490> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x14d72ba20> because it is not registered as an observer.'
+*** First throw call stack:
+(
+	0   CoreFoundation                      0x000000018a8ac3b0 __exceptionPreprocess + 176
+	1   window_probe_old                    0x00000001025ba388 _ZL7onRaiseP11objc_object + 256
+	2   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+	3   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+	4   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+	5   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+	6   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+	7   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+	8   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+	9   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+	10  libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+	11  window_probe_old                    0x00000001025b9f58 main + 2328
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+/Users/runner/work/_temp/be088a98-e455-4423-b8ca-9305077f3135.sh: line 5:  2998 Abort trap: 6           ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1
+HISTORICAL PROBE, try 2: a crash (exit status 134)
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvPutAway_PrvProbeWindow_1a2b3c
+EXCEPTION RAISED while: after closing
+  Cannot remove an observer <NSKVOForwarder 0x600000ed5690> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x138729b10> because it is not registered as an observer.: NSException
+      1   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+      2   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+      3   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+      4   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+      5   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+      6   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+      7   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+      8   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+      9   libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+      10  window_probe_old                    0x0000000104d99f58 main + 2328
+      11  dyld                                0x000000018a3aeb98 start + 6076
+*** Terminating app due to uncaught exception 'NSRangeException', reason: 'Cannot remove an observer <NSKVOForwarder 0x600000ed5690> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x138729b10> because it is not registered as an observer.'
+*** First throw call stack:
+(
+	0   CoreFoundation                      0x000000018a8ac3b0 __exceptionPreprocess + 176
+	1   window_probe_old                    0x0000000104d9a388 _ZL7onRaiseP11objc_object + 256
+	2   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+	3   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+	4   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+	5   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+	6   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+	7   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+	8   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+	9   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+	10  libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+	11  window_probe_old                    0x0000000104d99f58 main + 2328
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+/Users/runner/work/_temp/be088a98-e455-4423-b8ca-9305077f3135.sh: line 5:  3103 Abort trap: 6           ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1
+HISTORICAL PROBE, try 3: a crash (exit status 134)
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvPutAway_PrvProbeWindow_1a2b3c
+EXCEPTION RAISED while: after closing
+  Cannot remove an observer <NSKVOForwarder 0x600002b11310> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x124f28a90> because it is not registered as an observer.: NSException
+      1   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+      2   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+      3   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+      4   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+      5   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+      6   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+      7   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+      8   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+      9   libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+      10  window_probe_old                    0x0000000100b05f58 main + 2328
+      11  dyld                                0x000000018a3aeb98 start + 6076
+*** Terminating app due to uncaught exception 'NSRangeException', reason: 'Cannot remove an observer <NSKVOForwarder 0x600002b11310> for the key path "_windowLayerContext" from <PrvPutAway_PrvProbeWindow_1a2b3c 0x124f28a90> because it is not registered as an observer.'
+*** First throw call stack:
+(
+	0   CoreFoundation                      0x000000018a8ac3b0 __exceptionPreprocess + 176
+	1   window_probe_old                    0x0000000100b06388 _ZL7onRaiseP11objc_object + 256
+	2   libobjc.A.dylib                     0x000000018a36eb90 objc_exception_throw + 88
+	3   Foundation                          0x000000018bdff234 -[NSObject(NSKeyValueObserverRegistration) _removeObserver:forProperty:] + 636
+	4   Foundation                          0x000000018bdfef64 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:] + 136
+	5   Foundation                          0x000000018bdfec38 -[NSObject(NSKeyValueObserverRegistration) removeObserver:forKeyPath:context:] + 208
+	6   AppKit                              0x000000018f29660c -[NSWindow removeObserver:forKeyPath:context:] + 104
+	7   AppKit                              0x000000018f075248 -[NSObject _removeForwardedObserver:forKeyPath:context:] + 104
+	8   AppKit                              0x000000018e951280 -[NSWindow dealloc] + 248
+	9   libobjc.A.dylib                     0x000000018a363c44 _ZN19AutoreleasePoolPage12releaseUntilEPP11objc_object + 204
+	10  libobjc.A.dylib                     0x000000018a360040 objc_autoreleasePoolPop + 244
+	11  window_probe_old                    0x0000000100b05f58 main + 2328
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+	12  dyld                                0x000000018a3aeb98 start + 6076
+)
+libc++abi: terminating due to uncaught exception of type NSException
+##[group]Run CC="-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache"
+  CCACHE_MAXSIZE: 1500M
+  CCACHE_COMPILERCHECK: content
+##[endgroup]
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+    Start 4: files.robustness
+1/2 Test #4: files.robustness .................   Passed   52.56 sec
+    Start 5: files.project
+2/2 Test #5: files.project ....................   Passed    8.54 sec
+
+100% tests passed out of 2
+
+Label Time Summary:
+engine    =  61.10 sec*proc (2 tests)
+quick     =  61.10 sec*proc (2 tests)
+
+Total Test time (real) =  61.11 sec
+evidence/PrvSigned.app: replacing existing signature
+evidence/PrvSigned.app: valid on disk
+evidence/PrvSigned.app: satisfies its Designated Requirement
+== NEW-089: a signed app, looked into by macOS itself
+ok   this app itself: signature valid; Identifier=com.twistedgenetics.test.signed, Signature=adhoc, TeamIdentifier=not set
+ok   a valid signed app in a disk image: accepted, VERIFIED (all 4 files of the app in it are the same as the app that made this archive; signature valid; Identifier=com.twistedgenetics.test.signed, Signature=adhoc, TeamIdentifier=not set) 
+ok   changed: macOS says signature not valid: /Users/runner/Library/Caches/PrvSigned/prv-project-test/signed/changed/PrvSigned.app: a sealed resource is missing or invalid; Identifier=com.twistedgenetics.test.signed, Signature=adhoc, TeamIdentifier=not set
+ok   changed: refused (NOT VERIFIED: CONTENTS/RESOURCES/NOTE.TXT DIFFERS); the verified one kept before is still there, whole
+ok   unsigned: macOS says signature not valid: /Users/runner/Library/Caches/PrvSigned/prv-project-test/signed/unsigned/PrvSigned.app: code object is not signed at all
+ok   unsigned: refused (NOT VERIFIED: CONTENTS/MACOS/PRVSIGNED DIFFERS); the verified one kept before is still there, whole
+ok   resigned: macOS says signature valid; Identifier=com.twistedgenetics.test.signed, Signature=adhoc, TeamIdentifier=not set
+ok   resigned: refused (NOT VERIFIED: CONTENTS/RESOURCES/NOTE.TXT DIFFERS); the verified one kept before is still there, whole
+ok   not a disk image at all: refused (NOT VERIFIED: THE DISK IMAGE COULDN'T BE OPENED); the verified one is still there
+== item 6: storage places
+188 checks, 0 failed
+PASSED
+signed_project_test: PASSED
+##[group]Run rm -f guibuild/ui2_test
+[36;1mrm -f guibuild/ui2_test[0m
+[36;1mcmake --build guibuild -j 4 --target ui2_test > evidence/build_gui.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_gui.log | head -40; exit 1; }[0m
+[36;1m# the program just made, from this window code (the failed run's has a name in it that this one must not have)[0m
+[36;1mtest -x guibuild/ui2_test[0m
+[36;1mif grep -aq PrvPutAway_ guibuild/ui2_test; then echo "::error::ui2_test holds the failed run's window code"; exit 1; fi[0m
+[36;1mshasum -a 256 guibuild/ui2_test | cut -d' ' -f1 | tee evidence/ui2_test.sha256[0m
+[36;1mccache --show-stats | tee evidence/ccache.txt[0m
+shell: /bin/bash -e {0}
+env:
+  OLD: 888064378c6eaa251b10ef03becfeaa7deb2fa50
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  CCACHE_DIR: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.ccache
+  CCACHE_MAXSIZE: 1500M
+  CCACHE_COMPILERCHECK: content
+##[endgroup]
+5794390e3acde2d5405327aaeb5891996f95c2d7bc92b5c28dbb7f774173029e
+Cacheable calls:   412 / 412 (100.0%)
+  Hits:            403 / 412 (97.82%)
+    Direct:        294 / 403 (72.95%)
+    Preprocessed:  109 / 403 (27.05%)
+  Misses:            9 / 412 ( 2.18%)
+Local storage:
+  Cache size (GB): 0.1 / 1.5 ( 5.99%)
+  Hits:            403 / 412 (97.82%)
+  CCACHE_DIR: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.ccache
+  CCACHE_MAXSIZE: 1500M
+  CCACHE_COMPILERCHECK: content
+##[endgroup]
+ok    self-test: a good section passes -> passed
+ok    self-test: an unknown name -> not passed, incomplete (exit status 2; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: no name at all -> not passed, incomplete (exit status 2; no summary (it stopped early); the plan was not finished; no checks were made)
+ok    self-test: an exception -> not passed, exception (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a section that checks nothing -> not passed, checks failed (exit status 1; 1 checks failed)
+ok    self-test: a crash -> not passed, crash (exit status -11; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: abort -> not passed, crash (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: std::terminate -> not passed, crash (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that never ends -> not passed, timed out (TIMED OUT after 5 s; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+BAD   self-test: a run that takes all the memory -> not passed, crash (exit status -9; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that floods its log -> not passed, too much taken (it wrote more than 100 MB of log; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+SELF-TEST NOT PASSED
+##[error]Process completed with exit code 1.
+##[group]Run actions/cache/save@v4
+with:
+  path: .ccache
+  key: ccache-mac-arm64-51964168506

@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 12 is the current state.**
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 13 is the current state.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -286,3 +286,33 @@ No check was removed or loosened, and the app is unchanged since `284e5ee`.
 **Next:** one more preflight, then the delivery build only if it passes. About 25 to 35 minutes, as the compiled files are kept. The authorised preflight has been used, so this needs Jamie's approval.
 
 Evidence: docs/engineering/evidence/pw7_preflight_2026-12-26/. **Fallback:** the PW.6 DMG, run 51800112596, until 25 Mar 2027.
+
+## 13. The second Mac preflight (26 Dec 2026, 14:54 to 15:08 UTC): the crash's cause shown
+Authorised by Jamie at 14:53 (one preflight, then one delivery build if it passes). **[Run 51964168506](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51964168506) did NOT pass. The delivery build was not started. There is no DMG.** Source `1d5d8ce`.
+
+| Step on the Mac | Result |
+|---|---|
+| This window code on its own, 300 windows, three times | **Passed**, no exceptions |
+| **The failed run's window code on its own** | **Crashed on the first window, three times out of three** |
+| Project files and compatibility (files.project, files.robustness) | **Passed** |
+| Installers from a signed app, by macOS's own codesign and hdiutil | **Passed**, 188 / 188: valid accepted; changed, unsigned, signed-again and broken refused; the verified one kept |
+| Compile the interface test | Passed; 98% of files came from the cache |
+| The runner's own controls | **FAILED**, 10 of 11: the memory control |
+| The interface tests | NOT RUN: they wait for the controls |
+
+### NEW-088: what the old code did wrong
+`NSRangeException: Cannot remove an observer <NSKVOForwarder> for the key path "_windowLayerContext" from <PrvPutAway_...> because it is not registered as an observer`, raised in `-[NSWindow dealloc]`.
+
+macOS observes its own windows. The A8 correction changed the class of a window already being observed, so when the window closed macOS couldn't find its own observer, and threw. **Shown on a real Mac with the exact file from the failed run.** The new code never changes a window's class and passes the same test.
+
+**Still an inference:** that this is the exception that ended run 51931947410. It fits (an uncaught non-C++ exception around closing a plug-in window), but that log didn't record the reason. The interface test with the old code has not run yet.
+
+### Why the preflight stopped
+A fault in my test tool, not the app. The new memory limit read a program's resident size, which leaves out what a Mac compresses. The planted program grew unseen until macOS killed it. It was never passed, but it was named a crash, so the control failed.
+
+**Corrected (`4667e20`):** memory is read as macOS counts it. A program killed by the system is named so. The planted run stops at 5 GB. Linux: all controls caught, ui2_test 2,266 / 2,266. The Mac's memory reading itself can only be proven on a Mac; if it fails there, the system's own kill still counts as caught and never as a pass.
+
+### Outstanding on the Mac
+The whole interface test (NEW-091, cause not known) and everything in section 11.6 that depends on it, then the delivery build's own gates. NEW-089 is now confirmed natively.
+
+**Next:** another preflight, about 25 minutes, then the delivery build if it passes. Needs Jamie's approval, as the approved run has been used.
