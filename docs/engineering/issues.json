@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-091",
+   "title": "The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost",
+   "priority": "H",
+   "location": ".github/workflows/mac-preflight.yml; tools/gui_audit/run_sections.py; docs/engineering/PW7_REPORT.md s12",
+   "disposition": "OBSERVED",
+   "evidence": "Run 51951890448 (26 Dec 2026): neither the runner's own time limits nor GitHub's cancel got an answer. Cause not known; the interface sections new since PW.6 had never run on a Mac.",
+   "plan": "The preflight is split into short jobs on machines of their own, with memory, disk, log and stall limits, live progress and a report job. Open until the whole test has finished on a Mac.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OPEN",
+   "class_note": "Preflight 51951890448 (26 Dec 2026): cause not known."
+  },
+  {
    "id": "NEW-090",
    "title": "The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing",
    "priority": "H",
@@ -2584,12 +2598,12 @@
    "location": "Source/mac/PluginWindowFront.mm; tools/gui_audit/run_guard.cpp; tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt",
    "disposition": "PROBABLE",
    "evidence": "Run 51931947410: after 1312 checks, std::terminate, 'an uncaught exception of an unknown type'. Its name and reason were not recorded, so the ROOT CAUSE IS NOT PROVEN. The same section passed on the Mac at a1446fc. The Mac window code new since then is the A8 correction, which changed the class of a window already on the screen; macOS may do the same to observe it, and the two can clash. Against it: the same swap ran for every plug-in window opened earlier in that section without a fault. It may be a fault a user could meet.",
-   "plan": "A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. Native NOT RUN: open until a Mac run passes that section.",
+   "plan": "A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. Preflight 51951890448: the section passed natively 8 times with the new code; open until a whole Mac run passes.",
    "gate": "G1",
    "status": "OPEN",
    "fix": "",
    "class": "OPEN",
-   "class_note": "PW.7 Mac run 51931947410 (26 Dec 2026): cause not proven; the suspect removed, the reporting corrected. Native NOT RUN."
+   "class_note": "Preflight 51951890448 (26 Dec 2026): the new window code passed natively, alone and in the eight window sections; the whole test did not finish; original cause not proven."
   },
   {
    "id": "NEW-087",

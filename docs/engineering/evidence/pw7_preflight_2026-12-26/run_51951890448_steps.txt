@@ -1,0 +1,22 @@
+Mac preflight (Apple Silicon, tests only): cancelled, 2026-12-26T13:05:58Z to 2026-12-26T14:25:59Z
+  Set up job: completed success 2026-12-26T13:05:59Z 2026-12-26T13:06:00Z
+  Run actions/checkout@v4: completed success 2026-12-26T13:06:00Z 2026-12-26T13:06:21Z
+  Cache JUCE download: completed success 2026-12-26T13:06:21Z 2026-12-26T13:06:25Z
+  Compiler cache: completed success 2026-12-26T13:06:25Z 2026-12-26T13:06:26Z
+  Tools: completed success 2026-12-26T13:06:26Z 2026-12-26T13:06:40Z
+  Window code on its own: completed success 2026-12-26T13:06:40Z 2026-12-26T13:07:44Z
+  The failed run's window code on its own (evidence only): completed success 2026-12-26T13:07:44Z 2026-12-26T13:07:49Z
+  Configure: completed success 2026-12-26T13:07:49Z 2026-12-26T13:09:48Z
+  What was built from: completed success 2026-12-26T13:09:48Z 2026-12-26T13:09:51Z
+  Run actions/upload-artifact@v4: completed success 2026-12-26T13:09:51Z 2026-12-26T13:09:52Z
+  Build the project tests: completed success 2026-12-26T13:09:52Z 2026-12-26T13:11:32Z
+  Project files, compatibility and installers: completed failure 2026-12-26T13:11:32Z 2026-12-26T13:13:06Z
+  Build the interface test: completed success 2026-12-26T13:13:06Z 2026-12-26T13:24:01Z
+  Keep the compiler cache: completed success 2026-12-26T13:24:01Z 2026-12-26T13:24:04Z
+  The runner's own controls: completed success 2026-12-26T13:24:04Z 2026-12-26T13:24:15Z
+  Plug-in windows: completed success 2026-12-26T13:24:15Z 2026-12-26T13:33:10Z
+  The whole interface test: in_progress null 2026-12-26T13:33:10Z null
+  The failed run's window code again (evidence only): pending null null null
+  Keep the evidence: pending null null null
+  Post Cache JUCE download: pending null null null
+  Post Run actions/checkout@v4: pending null null null

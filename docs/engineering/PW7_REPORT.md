@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 11 is the current state.**
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 12 is the current state.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -245,3 +245,44 @@ The probe; both installer runs; the plug-in window sections (with pw7NativeMinim
 These times are estimates; the first run gives real ones. **Cost:** the repository is public, and GitHub's record for run 51931947410 shows 0 billable minutes on every platform.
 
 Evidence: docs/engineering/evidence/pw7_reliability_2026-12-26/. **Fallback:** the PW.6 DMG, run 51800112596, until 25 Mar 2027.
+
+## 12. The first Mac preflight (26 Dec 2026, 13:05 to 14:26 UTC)
+Authorised by docs/tasks/PW7_BUILD_RECOVERY_2026-12-26.md. **[Run 51951890448](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51951890448) did NOT pass. The delivery build was not started. There is no DMG.** Source `284e5ee`, branch `integration/pw7-mac-r2`.
+
+### ChatGPT's two corrections, done before the run
+- **Stale programs:** each program is deleted before it is built, checked for which window code it holds, and followed by its SHA-256. If the old window code doesn't compile, the reproduction is called unavailable. Only a crash or exception in the same section counts as the same failure.
+- **Revision integrity:** `tools/ci/build_identity.sh` compares every tracked file except a short named list of records. The README, the manual and the TABLE help count, as they are built into the app. JUCE must be the pinned commit, unmodified. JUCE and ONNX Runtime must match the preflight's, file by file.
+
+### Results on the Mac
+| Step | Result |
+|---|---|
+| **This window code on its own**, 300 windows, three times | **Passed** |
+| The failed run's window code on its own | Ended after 5 seconds for all three tries; the new code took 64. That looks like a crash, but **the log is lost, so it proves nothing** |
+| Compile the project and interface tests (Apple Silicon) | Passed |
+| Project files, compatibility and installers | **FAILED** |
+| The runner's own controls | Passed |
+| **Plug-in window sections**: eight sections, each alone three times, then together five times | **Passed**, the crashed section and pw7NativeMinimise included |
+| The whole interface test | **NOT FINISHED**: no result when the job hit its 75-minute limit |
+| The failed run's window code in the interface test | NOT RUN |
+
+GitHub's machine never handed its log back, and the evidence was to be uploaded at the end, so only the steps' results survive.
+
+### Causes
+1. **Installers: a fault in the new test, reproduced on Linux.** The ZIP the test makes of its signed app left out the `.app` folder, so the app correctly said "it isn't the app that is running". Corrected; it passes in the same simulation. As the Mac's log is lost, a second fault in that step can't be ruled out.
+2. **The whole test: cause NOT known.** The section limits should have ended a stuck test after 35 minutes, and GitHub's cancel should have ended the step. Neither got an answer, so the machine itself seems to have stopped responding. The sections after `modv4Map` that are new since PW.6 had never run on a Mac.
+3. **Losing the evidence: a fault in my workflow's design**: one long job, with the upload at its end.
+
+**NEW-088:** the new window code has now passed on a real Mac wherever it was tried. The original cause is still not proven.
+
+### Corrected since (`1d5d8ce`)
+- The programs are compiled once, then tested in six short jobs, each on its own machine. One lost machine loses one part.
+- Each job posts what it is doing every 30 seconds, with memory and disk, to the commit. That survives a lost machine.
+- A test is ended if it takes over 3 GB, fills the disk, floods its log or says nothing for 4 minutes, and what it was doing is recorded.
+- A report job on Linux prints everything the Macs left.
+- The workflow's own scripts were tried on Linux: a pass, a crash and an ordinary failure. Ten planted failures are all caught.
+
+No check was removed or loosened, and the app is unchanged since `284e5ee`.
+
+**Next:** one more preflight, then the delivery build only if it passes. About 25 to 35 minutes, as the compiled files are kept. The authorised preflight has been used, so this needs Jamie's approval.
+
+Evidence: docs/engineering/evidence/pw7_preflight_2026-12-26/. **Fallback:** the PW.6 DMG, run 51800112596, until 25 Mar 2027.

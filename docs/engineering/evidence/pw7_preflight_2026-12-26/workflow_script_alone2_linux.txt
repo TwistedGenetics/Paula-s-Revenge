@@ -1,0 +1,30 @@
+PASSED    controls (22)                        31 checks    1.0 s    82 MB
+PASSED    keyboard                             24 checks    1.3 s    83 MB
+PASSED    arranger                            270 checks    2.6 s    97 MB
+PASSED    audioDevices                          2 checks    0.0 s     0 MB
+    NOT RUN  opening a device: no output device here (the owner's checklist: AUDIO SETTINGS on the PC)
+PASSED    liveCommands                         22 checks    1.0 s    83 MB
+PASSED    polarRevision2                       58 checks    2.8 s    99 MB
+PASSED    tableBank                           104 checks    2.1 s    83 MB
+PASSED    tremoloGate                           7 checks    0.6 s    82 MB
+PASSED    wp7Fx                                24 checks    1.8 s    82 MB
+PASSED    eqFxPages                            29 checks    2.0 s    83 MB
+PASSED    editorPresentation                   37 checks    6.1 s   120 MB
+PASSED    instrumentBackgroundLoad              7 checks    1.6 s    83 MB
+PASSED    productionWorkflow                  174 checks   49.1 s   324 MB
+PASSED    c11Focus                              4 checks    1.3 s    82 MB
+PASSED    modv4Map                             11 checks    2.8 s   113 MB
+PASSED    modv4D                                2 checks    0.8 s    83 MB
+PASSED    pw6Threads                            1 checks    2.2 s    82 MB
+PASSED    pw7Faults                             9 checks   14.1 s   114 MB
+    NOT RUN  only the Mac minimises a plug-in's window through the system (the Mac's runner, and the owner's checklist)
+PASSED    wp3Pages                             66 checks   15.4 s   222 MB
+PASSED    wp3Fill                               6 checks    1.0 s    83 MB
+PASSED    triplets27                            2 checks    0.5 s    83 MB
+PASSED    cloneRange                            4 checks    0.6 s    83 MB
+PASSED    fxLayoutValidation                   11 checks   40.4 s   144 MB
+
+905 checks, 0 failed, in 23 processes
+outcomes: 23 passed
+SECTIONS 23 / 23 PASSED
+STEP EXIT 0
