@@ -44,18 +44,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-preflight.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=10" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' > runs.txt
-          while read -r id sha; do
-            git fetch -q --depth 1 origin "$sha" < /dev/null || continue
-            s=0; diff="$(tools/ci/build_identity.sh changed "$sha" HEAD)" || s=$?
-            if [ "$s" = 0 ]; then
-              gh run download "$id" -n mac-preflight-identity -D "$RUNNER_TEMP/preflight" < /dev/null
-              tools/ci/build_identity.sh digest | tee digest.txt; cmp digest.txt "$RUNNER_TEMP/preflight/digest.txt"
-              echo "Mac preflight $id passed at $sha: every build-relevant file the same" | tee -a "$GITHUB_STEP_SUMMARY"; rm runs.txt digest.txt; exit 0
-            fi
-            echo "preflight $id at $sha: status $s; different: $diff" | head -20
-          done < runs.txt
-          echo "::error title=Mac preflight::no passed Mac preflight on this branch for exactly these files - nothing was built"; exit 1
+          tools/ci/test_ci_gates.sh
+          tools/ci/select_preflight.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/preflight" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
 
       - name: Cache JUCE download
         uses: actions/cache@v4
@@ -82,8 +73,8 @@ jobs:
           cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           # the same JUCE and ONNX Runtime as the preflight's, file by file
           tools/ci/build_identity.sh dependencies build/_deps > "$RUNNER_TEMP/dependencies.txt"
-          if [ -d "$RUNNER_TEMP/preflight" ]; then
-            diff "$RUNNER_TEMP/preflight/dependencies.txt" "$RUNNER_TEMP/dependencies.txt" && echo "dependencies: the same as the preflight's"
+          if [ "${GITHUB_REF#refs/heads/integration/}" != "$GITHUB_REF" ]; then
+            tools/ci/build_identity.sh match "$RUNNER_TEMP/preflight/dependencies.txt" "$RUNNER_TEMP/dependencies.txt"
             clang++ --version | diff "$RUNNER_TEMP/preflight/compiler.txt" - || echo "::warning title=Compiler::not the version the preflight used; every gate below runs on this one"
           fi
 

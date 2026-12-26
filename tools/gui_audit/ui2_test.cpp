@@ -10,6 +10,7 @@
 // F: the audio thread - processBlock running flat out while the window paints; the CPU read-out's own cost
 #include <JuceHeader.h>
 #include <chrono>
+#include <csignal>
 #include <functional>
 #include <typeinfo>
 #include "../../Source/PluginWindowFront.h"
@@ -12206,7 +12207,15 @@ int main (int argc, char** argv)
         if (kind == "access") { volatile int* volatile p = nullptr; *p = 1; }
         if (kind == "abort") std::abort();
         if (kind == "terminate") std::terminate();
-        if (kind == "memory") { std::vector<std::vector<char>> v; for (;;) { v.emplace_back ((size_t) 64 << 20, (char) 1); std::this_thread::sleep_for (std::chrono::milliseconds (20)); } }
+        if (kind == "memory")   // (400 MB and no more; the runner's limit is lowered for it. Random: a Mac squeezes sameness to nothing)
+        {
+            juce::Random r; std::vector<char> some ((size_t) 1 << 20), v; for (auto& c : some) c = (char) r.nextInt (256);
+            for (int i = 0; i < 400; ++i) v.insert (v.end(), some.begin(), some.end());
+            for (;;) std::this_thread::sleep_for (std::chrono::seconds (v.empty() ? 2 : 1));
+        }
+       #if ! JUCE_WINDOWS
+        if (kind == "killed") std::raise (SIGKILL);
+       #endif
         if (kind == "flood") for (;;) std::fputs (std::string (4000, 'x').append ("\n").c_str(), stdout);
         if (kind == "hang") for (;;) std::this_thread::sleep_for (std::chrono::seconds (1));
         return 2;

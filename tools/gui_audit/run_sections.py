@@ -10,7 +10,7 @@ Every process is classed: passed, crash, exception, timed out, checks failed or 
 outcomes.json in the results folder has them all, with the program's SHA-256. A crash and a failed check are never the same thing.
 Standard library only; the same on a Mac, Linux and Windows. Exit status: 0 passed, 1 not passed.
 """
-import argparse, glob, hashlib, json, os, re, shutil, subprocess, sys, time
+import argparse, ctypes, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 
 OUTCOMES = []
 PROGRESS = os.environ.get("PRV_PROGRESS", "")
@@ -49,8 +49,25 @@ def crash_reports(program, since, folder, wait):
             print("    (its text couldn't be summed up: %s)" % e)
 
 
+def footprint(pid):
+    """The Mac's own figure for what a program takes, squeezed and swapped memory included (Activity Monitor's "Memory"). Its resident size leaves those out:
+    in preflight 51964168506 a planted program took everything unseen until macOS killed it."""
+    if sys.platform != "darwin": return 0
+    try:
+        b = ctypes.create_string_buffer(1024)  # rusage_info_v0: a 16 byte id, seven 64 bit figures, then ri_phys_footprint
+        if ctypes.CDLL("/usr/lib/libproc.dylib").proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(0), b) != 0: return 0
+        mb = int.from_bytes(b.raw[72:80], "little") >> 20
+        return mb if mb < 1 << 20 else 0
+    except Exception:
+        return 0
+
+
 def resident(pid):
     if sys.platform == "win32": return 0
+    return max(footprint(pid), resident_only(pid))
+
+
+def resident_only(pid):
     try:
         return int(subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=10).stdout.strip() or 0) // 1024
     except Exception:
@@ -80,7 +97,7 @@ def doing(label, log, mb):
         pass
 
 
-def run(exe, names, folder, label, timeout, extra=None, quiet=False):
+def run(exe, names, folder, label, timeout, extra=None, quiet=False, limit_mb=LIMIT_MB):
     """One process. Returns (passed, checks, failed, words)."""
     os.makedirs(folder, exist_ok=True)
     log = os.path.join(folder, re.sub(r"[^A-Za-z0-9_.-]+", "_", label) + ".txt")
@@ -99,11 +116,11 @@ def run(exe, names, folder, label, timeout, extra=None, quiet=False):
             now = time.time()
             n = os.path.getsize(log)
             if n != size: size, moved = n, now
-            if now - looked >= 2:
+            if now - looked >= 0.5:
                 looked, m = now, resident(p.pid)
                 memory = max(memory, m)
                 doing(label, log, m)
-                if m > LIMIT_MB: stopped = "it took %d MB of memory (limit %d)" % (m, LIMIT_MB)
+                if m > limit_mb: stopped = "it took %d MB of memory (limit %d)" % (m, limit_mb)
                 elif swapped() > 4000: stopped = "the machine was running out of memory (over 4 GB swapped out; the program itself: %d MB)" % m
                 elif shutil.disk_usage(folder).free < 2 << 30: stopped = "the disk was nearly full"
             if n > 100 << 20: stopped = "it wrote more than 100 MB of log"
@@ -138,6 +155,7 @@ def run(exe, names, folder, label, timeout, extra=None, quiet=False):
     if not why: kind = "passed"
     elif status is None: kind = "timed out" if stopped.startswith("TIMED OUT") else "too much taken"
     elif "ABNORMAL END - std::terminate (an uncaught exception" in text: kind = "exception"
+    elif status in (-9, 137): kind = "killed by the system"
     elif status < 0 or status >= 128 or "ABNORMAL END" in text: kind = "crash"
     elif summary is None: kind = "incomplete"
     else: kind = "checks failed"
@@ -179,11 +197,12 @@ def main():
         tests = [("a good section passes", [first], {}, "passed"), ("an unknown name", ["noSuchSection"], {}, "incomplete"), ("no name at all", [], {}, "incomplete"),
                  ("an exception", [first], {"UI2_PLANT_THROW": first}, "exception"), ("a section that checks nothing", [first], {"UI2_PLANT_EMPTY": first}, "checks failed"),
                  ("a crash", [first], {"UI2_PLANT_END": "access"}, "crash"), ("abort", [first], {"UI2_PLANT_END": "abort"}, "crash"), ("std::terminate", [first], {"UI2_PLANT_END": "terminate"}, "crash"),
-                 ("a run that never ends", [first], {"UI2_PLANT_END": "hang"}, "timed out"), ("a run that takes all the memory", [first], {"UI2_PLANT_END": "memory"}, "too much taken"),
+                 ("a run that never ends", [first], {"UI2_PLANT_END": "hang"}, "timed out"), ("400 MB taken where 200 are allowed", [first], {"UI2_PLANT_END": "memory"}, "too much taken"),
+                 ("a run killed from outside", [first], {"UI2_PLANT_END": "killed"}, "killed by the system" if os.name == "posix" else "crash"),
                  ("a run that floods its log", [first], {"UI2_PLANT_END": "flood"}, "too much taken")]
         good = True
         for i, (what, n, extra, want) in enumerate(tests):
-            got = run(exe, n, os.path.join(o.folder, "self_test"), "%d" % i, 5 if want == "timed out" else 120, extra, True)
+            got = run(exe, n, os.path.join(o.folder, "self_test"), "%d" % i, 5 if want == "timed out" else 120, extra, True, 200 if extra.get("UI2_PLANT_END") == "memory" else LIMIT_MB)
             right = got[0] == (want == "passed") and OUTCOMES[-1]["kind"] == want
             good &= right
             print("%s  self-test: %s -> %s" % ("ok  " if right else "BAD ", what, "passed" if got[0] else "not passed, " + OUTCOMES[-1]["kind"] + " (" + got[3] + ")"))
