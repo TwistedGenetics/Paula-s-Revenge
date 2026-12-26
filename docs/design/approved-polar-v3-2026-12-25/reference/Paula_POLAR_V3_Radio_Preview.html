@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paula — POLAR V3 — Radio</title>
+</head>
+<body>
+<div id="paula-workspace-poc">
+  <div class="polar-app" data-design="studio"></div>
+</div>
+<style>
+#paula-workspace-poc {font-family:"Barlow Condensed","Arial Narrow", "Roboto Condensed", Arial,sans-serif}
+#paula-workspace-poc .polar-app {--bg:#151a22;--panel:#202630;--edge:#394b58;--soft:#98a6b4;--fg:#dce6ee;--blue:#39c5f0;--cyan:#31d3f7;--source:#b391fa;--knob-size:68px; color:var(--fg);background:var(--bg);border:1px solid #36414d;border-radius:5px;display:flex;flex-direction:column;min-height:815px;overflow:hidden;font-size:12px;line-height:1.25;letter-spacing:.01em;box-sizing:border-box;text-transform:uppercase;font-weight:500}
+#paula-workspace-poc * {box-sizing:border-box}
+#paula-workspace-poc .polar-app button,#paula-workspace-poc .polar-app select,#paula-workspace-poc .polar-app input {font:inherit;color:inherit}
+#paula-workspace-poc .polar-app button,#paula-workspace-poc .polar-app select {background:linear-gradient(#34434e,#27333e 55%,#202832);border:1px solid #465866;border-radius:4px;min-height:25px;padding:5px 9px;letter-spacing:.025em;white-space:nowrap}
+#paula-workspace-poc .polar-app button:hover {border-color:#77b8cf}
+#paula-workspace-poc .polar-app button.on,#paula-workspace-poc .polar-app button[aria-pressed=true]{background:linear-gradient(#173b4d,#15313e);border-color:#32d0f1;box-shadow:inset 0 0 8px #2dcdf329;color:#baf3ff}
+#paula-workspace-poc .polar-app button:disabled {opacity:.42}
+#paula-workspace-poc .polar-app select {background:#121922;max-width:100%;min-width:0}
+#paula-workspace-poc .polar-app input[type=number] {background:#121922;border:1px solid #445364;border-radius:3px;padding:4px 3px;width:59px;text-align:center;font-variant-numeric:tabular-nums}
+#paula-workspace-poc .polar-app input[type=range] {accent-color:var(--source);min-width:0;width:100%}
+#paula-workspace-poc .topbar {display:flex;align-items:center;gap:9px;padding:7px 8px;background:linear-gradient(#282e39,#202630);border-bottom:1px solid #101821}
+#paula-workspace-poc .brand {color:#4bcbf5;font-size:16px;font-weight:700;letter-spacing:.09em;white-space:nowrap;text-shadow:0 0 9px #33bdeb30}
+#paula-workspace-poc .songname {margin:auto;text-align:center;background:linear-gradient(#34404b,#242d38);border:1px solid #435563;padding:5px 12px;min-width:0;color:#e8edf1;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.045em}
+#paula-workspace-poc .clock {font-variant-numeric:tabular-nums;white-space:nowrap}
+#paula-workspace-poc .transport {padding:6px 8px 4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+#paula-workspace-poc .monitor {display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px}
+#paula-workspace-poc .meterbar {width:78px;height:17px;display:grid;gap:2px;grid-template-rows:1fr 1fr}
+#paula-workspace-poc .meterbar i {display:block;background:repeating-linear-gradient(90deg,transparent 0 4px,#181f26 4px 6px),linear-gradient(90deg,#21c9ff 0 70%,#fbd36c 70% 88%,#293039 88%)}
+#paula-workspace-poc .tempo {padding:3px 6px;border:1px solid #40505d;border-radius:3px;background:#131c25;color:#dbe6ec}
+#paula-workspace-poc .push {margin-left:auto}
+#paula-workspace-poc .navline {display:flex;align-items:center;gap:4px;padding:5px 8px;border-top:1px solid #323d49;border-bottom:1px solid #394654;background:#1b232d;flex-wrap:wrap}
+#paula-workspace-poc .navline button {padding:4px 7px;font-size:11px}
+#paula-workspace-poc .navline select {margin-left:auto;min-width:100px;flex:1;max-width:195px}
+#paula-workspace-poc .workspace {padding:7px;display:flex;flex-direction:column;flex:1;min-width:0;gap:6px}
+#paula-workspace-poc .workhead {display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:29px}
+#paula-workspace-poc .workhead strong {font-size:14px;color:var(--blue);letter-spacing:.035em}
+#paula-workspace-poc .workhead small {color:#a7b6c5;font-size:11px;letter-spacing:.035em}
+#paula-workspace-poc .workhead .tools {margin-left:auto;display:flex;gap:4px}
+#paula-workspace-poc .slotrow {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#paula-workspace-poc .slotrow button {overflow:hidden;text-overflow:ellipsis;padding:6px 4px}
+#paula-workspace-poc .device-region {display:flex;flex-direction:column;flex:1;min-height:310px;gap:5px;transition:min-height .17s}
+#paula-workspace-poc .device-grid {display:grid;gap:6px;flex:1;min-height:0;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(126px,auto)}
+#paula-workspace-poc .module {background:linear-gradient(155deg,#252d38,#1b222b 75%);border:1px solid #39707e;border-radius:5px;min-width:0;display:flex;flex-direction:column;padding:9px 8px 6px;gap:8px}
+#paula-workspace-poc .module h3 {font:inherit;font-weight:700;font-size:12px;letter-spacing:.055em;display:flex;align-items:center;gap:8px;text-align:center;white-space:nowrap;margin:0;color:#cfdae3}
+#paula-workspace-poc .module h3:before,#paula-workspace-poc .module h3:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#65778360)}
+#paula-workspace-poc .module h3:after {transform:scaleX(-1)}
+#paula-workspace-poc .knobs {display:flex;align-items:center;justify-content:space-around;gap:5px;flex:1;flex-wrap:wrap;min-width:0}
+#paula-workspace-poc .knob {text-align:center;min-width:0;flex:1 1 60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}
+#paula-workspace-poc .knob .dial {--turn:0deg;--end:0deg;--arc:0deg;position:relative;display:block;width:var(--knob-size);height:var(--knob-size);border-radius:50%;background:conic-gradient(from 225deg,#3dc6f2 0deg var(--end),#10161f var(--end) 270deg,transparent 270deg);padding:0;border:0;touch-action:none;box-shadow:none;outline-offset:3px;flex-shrink:0;overflow:visible}
+#paula-workspace-poc .dial .face {position:absolute;inset:9px;border-radius:50%;background:radial-gradient(ellipse at 40% 22%,#536273,#252c36 67%,#11171c 100%);box-shadow:0 2px 5px #090c10,inset 0 0 0 1px #0c1118;transform:rotate(var(--turn));pointer-events:none}
+#paula-workspace-poc .dial .face:before {content:"";position:absolute;left:calc(50% - 1.4px);top:8%;height:22%;width:2.8px;background:#d3f6ff;border-radius:3px;box-shadow:0 0 4px #93dfff}
+#paula-workspace-poc .dial .ring {position:absolute;inset:-4px;border-radius:50%;border:5px solid transparent;background:conic-gradient(from 225deg,transparent 0deg var(--lo),var(--ring-color,#b291f6) var(--lo) var(--hi),transparent var(--hi));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));touch-action:none;pointer-events:auto}
+#paula-workspace-poc .dial .live-marker {position:absolute;inset:0;border-radius:50%;transform:rotate(var(--live-angle));pointer-events:none}
+#paula-workspace-poc .dial .live-marker:before{content:"";position:absolute;top:-3px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:var(--ring-color);box-shadow:0 0 5px var(--ring-color)}
+#paula-workspace-poc .knob .val {color:#56cffa;font-weight:700;font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+#paula-workspace-poc .knob .name {font-size:11px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#paula-workspace-poc .knob .mapping {font-size:10px;line-height:14px;color:var(--ring-color,#c0a2fa);border:none;background:transparent;padding:0;min-height:14px;letter-spacing:.01em}
+#paula-workspace-poc .knob .mapping:not(.enabled){visibility:hidden}
+#paula-workspace-poc .graph {display:block;min-width:0;min-height:58px;flex:1;position:relative;overflow:hidden;background:#101721;border:1px solid #3f4857;border-radius:3px}
+#paula-workspace-poc .graph svg {display:block;width:100%;height:100%;min-height:64px;position:absolute;inset:0}
+#paula-workspace-poc .graph .graphlabel {position:absolute;top:7px;left:8px;color:#aebbc9;font-size:11px;font-weight:600;z-index:1;pointer-events:none}
+#paula-workspace-poc .graph.wave {min-height:95px;flex:1}
+#paula-workspace-poc .scope-large {min-height:180px}
+#paula-workspace-poc .dock {--source:#b391fa;position:relative;display:flex;flex-direction:column;gap:5px;border:1px solid #6b608a;border-radius:5px;background:linear-gradient(#252a35,#1a202a);padding:5px;min-width:0;transition:min-height .16s}
+#paula-workspace-poc .dockhead {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-height:25px}
+#paula-workspace-poc .dockhead strong {font-size:12px;color:#d2c9ef;letter-spacing:.04em}
+#paula-workspace-poc .dockhead small {font-size:10px;color:#a6b3bf}
+#paula-workspace-poc .dockhead .actions {display:flex;gap:4px;margin-left:auto}
+#paula-workspace-poc .dockhead button{font-size:10px;padding:4px 7px}
+#paula-workspace-poc .sources {display:flex;flex-direction:column;gap:4px;min-width:0}
+#paula-workspace-poc .source-line {display:flex;gap:3px;align-items:center;min-width:0;flex:1}
+#paula-workspace-poc .source-line .src-label {font-size:11px;color:#a5b0be;min-width:30px;text-align:left}
+#paula-workspace-poc .source-line button {min-width:0;flex:1;padding:4px 2px;font-size:11px;border-bottom:2px solid var(--c);display:flex;justify-content:center;gap:3px}
+#paula-workspace-poc .source-line button.active-source {background:linear-gradient(#46415a,#27293c);border-color:var(--c);box-shadow:inset 0 0 8px color-mix(in srgb,var(--c),transparent 75%);color:#f0eaff}
+#paula-workspace-poc .source-line button span {font-size:10px;color:var(--c);font-variant-numeric:tabular-nums}
+#paula-workspace-poc .source-row {display:flex;gap:7px}
+#paula-workspace-poc .dockbody {display:grid;grid-template-columns:41fr 28fr 31fr;gap:6px;min-height:139px;flex:1}
+#paula-workspace-poc .dockbody .graph {min-height:132px}
+#paula-workspace-poc .controls {background:#202833;border:1px solid #3c4a56;border-radius:4px;display:grid;align-content:center;grid-template-columns:repeat(2,minmax(0,1fr));padding:7px;gap:7px}
+#paula-workspace-poc .field {display:flex;flex-direction:column;gap:3px;min-width:0}
+#paula-workspace-poc .field label {font-size:10px;color:#acbac6;white-space:nowrap}
+#paula-workspace-poc .field select,#paula-workspace-poc .field input {width:100%;min-width:0;font-size:11px;padding:4px 3px}
+#paula-workspace-poc .routes {border:1px solid #3c4a56;background:#151d27;border-radius:4px;padding:5px;min-width:0;display:flex;flex-direction:column;gap:4px}
+#paula-workspace-poc .route-title {color:#63d6f8;display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.035em;padding:1px 2px 4px;border-bottom:1px solid #354450}
+#paula-workspace-poc .route {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 50px 20px;gap:4px;min-height:26px;border-bottom:1px solid #2c3946;padding:2px 0;text-transform:none}
+#paula-workspace-poc .route .dest {font-size:11px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+#paula-workspace-poc .route input {width:100%!important;color:var(--source)!important}
+#paula-workspace-poc .route button {min-height:21px;padding:1px 3px;font-size:11px}
+#paula-workspace-poc .routes .empty {color:#a8b3bf;font-size:11px;line-height:1.5;padding:5px 3px;text-transform:none}
+#paula-workspace-poc .hint {font-size:11px;letter-spacing:0;text-transform:none;color:#a3b0bc;padding:0 3px;min-height:14px}
+#paula-workspace-poc .resize {display:flex;justify-content:center;align-items:center;position:absolute;top:-6px;left:calc(50% - 23px);height:12px;width:46px;touch-action:none;cursor:ns-resize;z-index:2}
+#paula-workspace-poc .resize:after {content:"";height:3px;width:35px;border-radius:3px;background:#a18dc1}
+#paula-workspace-poc .footer {display:flex;align-items:center;gap:4px;background:#1c232e;border-top:1px solid #35434e;padding:5px 8px;flex-wrap:wrap}
+#paula-workspace-poc .footer button {font-size:10px;padding:4px 7px;min-height:24px}
+#paula-workspace-poc .footer span:last-child {margin-left:auto;font-size:10px;color:#96a6b5;letter-spacing:.035em}
+#paula-workspace-poc .studio-layout {display:grid;grid-template-columns:175px minmax(0,1.35fr) minmax(0,1fr);gap:6px;flex:1}
+#paula-workspace-poc .studio-layout .sources {border:1px solid #3e4957;border-radius:4px;background:#1a232e;padding:6px;justify-content:space-evenly}
+#paula-workspace-poc .studio-layout .source-line {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+#paula-workspace-poc .studio-layout .source-line .src-label {grid-column:1/-1;padding-bottom:2px}
+#paula-workspace-poc .studio-layout .source-line button {font-size:10px}
+#paula-workspace-poc .studio-editor {display:flex;flex-direction:column;gap:4px;min-width:0}
+#paula-workspace-poc .studio-editor .graph {min-height:150px}
+#paula-workspace-poc .studio-editor .controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px}
+#paula-workspace-poc .studio-editor .controls .field label {font-size:10px}
+#paula-workspace-poc .studio-editor .controls button {padding:3px 5px}
+#paula-workspace-poc .focus-body {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:6px;flex:1}
+#paula-workspace-poc .focus-editor {display:flex;flex-direction:column;gap:5px;min-width:0}
+#paula-workspace-poc .focus-editor .graph {min-height:168px}
+#paula-workspace-poc .focus-editor .controls {grid-template-columns:repeat(6,minmax(0,1fr));padding:5px}
+#paula-workspace-poc .focus-editor .controls button {padding:4px}
+#paula-workspace-poc .group-select {display:flex;gap:4px;align-items:center}
+#paula-workspace-poc .group-select button {flex:0 1 auto;font-size:11px}
+#paula-workspace-poc .group-select .source-line {flex:1;min-width:0}
+#paula-workspace-poc .collapsed .dockbody,#paula-workspace-poc .collapsed .studio-layout,#paula-workspace-poc .collapsed .focus-body,#paula-workspace-poc .collapsed .hint,#paula-workspace-poc .collapsed>.sources,#paula-workspace-poc .collapsed>.group-select{display:none}
+#paula-workspace-poc .collapsed{min-height:35px!important}
+#paula-workspace-poc .hostpanel {display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;background:#202933;border:1px solid #3b6b7d;border-radius:5px;padding:10px}
+#paula-workspace-poc .hostpanel .heading {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+#paula-workspace-poc .hostpanel .hostknobs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-items:center;flex:1}
+#paula-workspace-poc .hostpanel .hostknobs .knob {padding:5px 0;min-width:0}
+#paula-workspace-poc .hostpanel .plugin-row {display:grid;grid-template-columns:1fr auto;gap:4px;padding:6px 8px;border-bottom:1px solid #354451;text-transform:none}
+#paula-workspace-poc .hostpanel .plugin-row small {color:var(--soft)}
+#paula-workspace-poc .hostpanel .plugin-list {background:#131b25;border:1px solid #3c4d5c;max-height:180px;overflow:auto}
+#paula-workspace-poc .plugin-overlay {position:absolute;inset:32px 8% auto;z-index:5;box-shadow:0 14px 40px #05080bb0;background:#202932;border:1px solid #7c8794;border-radius:7px;overflow:hidden}
+#paula-workspace-poc .plugin-title {background:#3c4651;display:flex;align-items:center;justify-content:space-between;padding:6px 8px}
+#paula-workspace-poc .plugin-inner {padding:12px;display:flex;flex-direction:column;gap:8px}
+#paula-workspace-poc .plugin-inner .plugin-list {max-height:240px}
+#paula-workspace-poc .app-main {position:relative;display:flex;flex:1;flex-direction:column}
+#paula-workspace-poc .mixer-grid {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;flex:1;min-height:230px}
+#paula-workspace-poc .strip {display:flex;flex-direction:column;border:1px solid #44636d;background:linear-gradient(#222b35,#19212a);border-radius:4px;gap:3px;padding:4px;align-items:stretch;min-width:0}
+#paula-workspace-poc .strip.selected {border-color:#39d0f2;box-shadow:inset 0 0 0 1px #39d0f2}
+#paula-workspace-poc .strip button {font-size:10px;padding:3px 2px;min-height:21px;overflow:hidden;text-overflow:ellipsis}
+#paula-workspace-poc .strip-name {color:var(--blue)!important}
+#paula-workspace-poc .strip .groups {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+#paula-workspace-poc .strip .groups button {font-size:9px;min-height:18px}
+#paula-workspace-poc .strip .faderzone {display:flex;justify-content:center;gap:6px;min-height:95px;flex:1;position:relative;align-items:stretch;padding:4px 0}
+#paula-workspace-poc .strip .faderzone input {writing-mode:vertical-lr;direction:rtl;max-width:25px;height:auto;min-height:90px;flex:1}
+#paula-workspace-poc .fader-meter {width:25%;min-width:10px;position:relative;background:repeating-linear-gradient(to top,transparent 0px,transparent 4px,#1a202a 4px,#1a202a 6px),linear-gradient(to top,#1d5165,#274c49 60%,#453f2e 85%,#492f3a);border-radius:2px}
+#paula-workspace-poc .fader-meter i{position:absolute;bottom:0;width:100%;height:var(--h);background:repeating-linear-gradient(to top,transparent 0px,transparent 4px,#1a202a 4px,#1a202a 6px),linear-gradient(to top,#27b8ee,#4aa2db 75%,#e3ba56)}
+#paula-workspace-poc .ms {display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#paula-workspace-poc .strip .db {text-align:center;color:var(--blue);font-size:10px}
+#paula-workspace-poc .matrix {background:#202833;border:1px solid #3b5968;border-radius:4px;flex:1;padding:8px;display:flex;flex-direction:column;gap:7px}
+#paula-workspace-poc .matrix-row {display:grid;grid-template-columns:115px minmax(0,1fr) 70px 58px 25px;gap:5px;padding:7px 4px;border-bottom:1px solid #3e4b58;align-items:center;text-transform:none}
+#paula-workspace-poc .matrix-row.header {color:#9dafbf;text-transform:uppercase;font-size:10px}
+#paula-workspace-poc .matrix-row button {padding:3px}
+#paula-workspace-poc .popup {position:absolute;z-index:12;background:#202b37;border:1px solid #42bbd5;box-shadow:0 8px 24px #0008;border-radius:6px;min-width:200px;max-width:95%;padding:9px;display:flex;flex-direction:column;gap:6px;transform:translate(-50%,-100%);text-transform:none}
+#paula-workspace-poc .popup button {text-align:left}
+#paula-workspace-poc .popup .pop-title {color:#6ddcff;font-weight:bold}
+#paula-workspace-poc .popup select {width:100%}
+#paula-workspace-poc .polar-app[data-mode="expanded"] {--knob-size:54px}
+#paula-workspace-poc .polar-app[data-mode="expanded"] .device-region {min-height:220px;flex:0}
+#paula-workspace-poc .polar-app[data-mode="expanded"] .module {padding:5px}
+#paula-workspace-poc .polar-app[data-mode="expanded"] .device-grid {grid-auto-rows:minmax(100px,auto)}
+#paula-workspace-poc .polar-app[data-mode="expanded"] .dock {flex:1}
+#paula-workspace-poc .polar-app[data-mode="expanded"] .graph {min-height:170px}
+@media(max-width:770px){
+ #paula-workspace-poc .slotrow {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ #paula-workspace-poc .polar-app[data-mode="expanded"] {--knob-size:51px}
+ #paula-workspace-poc .polar-app {--knob-size:55px}
+ #paula-workspace-poc .brand {font-size:13px}
+ #paula-workspace-poc .monitor {margin-left:0}
+ #paula-workspace-poc .dockbody {grid-template-columns:1fr 1fr}
+ #paula-workspace-poc .dockbody .routes {grid-column:1/-1}
+ #paula-workspace-poc .studio-layout {grid-template-columns:115px minmax(0,1fr)}
+ #paula-workspace-poc .studio-layout .routes {grid-column:1/-1}
+ #paula-workspace-poc .focus-editor .controls {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #paula-workspace-poc .mixer-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+ #paula-workspace-poc .source-row {flex-wrap:wrap}
+}
+@media(max-width:520px){
+ #paula-workspace-poc .polar-app {--knob-size:51px;min-height:0;font-size:11px}
+ #paula-workspace-poc .topbar {flex-wrap:wrap}
+ #paula-workspace-poc .songname {order:3;margin:0;flex-basis:100%}
+ #paula-workspace-poc .brand {margin-right:auto}
+ #paula-workspace-poc .navline select{max-width:none}
+ #paula-workspace-poc .device-grid .module {grid-column:1/-1!important}
+ #paula-workspace-poc .device-grid {grid-auto-rows:minmax(100px,auto)}
+ #paula-workspace-poc .source-line {flex-wrap:wrap}
+ #paula-workspace-poc .source-line .src-label {min-width:100%}
+ #paula-workspace-poc .source-line button {flex:1 1 20%}
+ #paula-workspace-poc .source-row {display:block}
+ #paula-workspace-poc .dockbody,#paula-workspace-poc .focus-body,#paula-workspace-poc .studio-layout{grid-template-columns:1fr}
+ #paula-workspace-poc .studio-layout .source-line {grid-template-columns:repeat(8,minmax(0,1fr))}
+ #paula-workspace-poc .focus-body .graph,#paula-workspace-poc .dockbody .graph {min-height:135px}
+ #paula-workspace-poc .studio-editor .controls {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #paula-workspace-poc .group-select {flex-wrap:wrap}
+ #paula-workspace-poc .group-select .source-line {flex-basis:100%}
+ #paula-workspace-poc .hostpanel .hostknobs {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #paula-workspace-poc .mixer-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #paula-workspace-poc .matrix-row {grid-template-columns:55px minmax(0,1fr) 49px 25px}
+ #paula-workspace-poc .matrix-row .matrix-kind {display:none}
+ #paula-workspace-poc .workhead .tools {margin-left:0}
+ #paula-workspace-poc .footer span:last-child {margin-left:0}
+ #paula-workspace-poc .plugin-overlay {inset:25px 3% auto}
+}
+/* Unified POLAR workspace: fewer competing bars; readable track names; genuine dock split. */
+#paula-workspace-poc .polar-app{position:relative;min-height:820px;font-family:"Barlow Condensed","Arial Narrow","Roboto Condensed",Arial,sans-serif;font-size:12px}
+#paula-workspace-poc .topbar{flex-wrap:wrap;gap:7px}
+#paula-workspace-poc .topbar .monitor{margin-left:5px}
+#paula-workspace-poc .clock{font-size:14px;font-weight:bold;font-variant-numeric:tabular-nums}
+#paula-workspace-poc .clean-transport{border-bottom:1px solid #2c3845;padding:6px 8px;gap:8px;justify-content:space-between}
+#paula-workspace-poc .button-group{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#paula-workspace-poc .tempo-group{color:#a3b0bc;font-size:11px;gap:8px}
+#paula-workspace-poc .tempo-group b{background:#111922;border:1px solid #414e5b;border-radius:3px;padding:5px 6px;display:inline-block;color:#f3f6f7;font-variant-numeric:tabular-nums;font-size:13px}
+#paula-workspace-poc .clean-nav{gap:10px;justify-content:flex-start;padding:6px 8px}
+#paula-workspace-poc .navcluster{display:flex;gap:3px;align-items:center;flex-wrap:wrap;min-width:0}
+#paula-workspace-poc .primary-nav button{font-size:12px;font-weight:600;padding:6px 9px}
+#paula-workspace-poc .inst-nav{padding-left:8px;border-left:1px solid #48525e}
+#paula-workspace-poc .inst-nav select{max-width:160px;flex:1}
+#paula-workspace-poc .mixfx-nav select{min-width:108px}
+#paula-workspace-poc .secondary-tools{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #303c49;background:#171e27;flex-wrap:wrap}
+#paula-workspace-poc .secondary-tools button{font-size:11px;min-height:22px;padding:3px 6px}
+#paula-workspace-poc .context-label{font-size:11px;color:#8babbc;letter-spacing:.04em}
+#paula-workspace-poc .spacer{flex:1;min-width:5px}
+#paula-workspace-poc .app-menu,#paula-workspace-poc .slot-chooser{display:flex;flex-direction:column;gap:5px;position:absolute;z-index:20;padding:10px;background:#1c2631;border:1px solid #41b8da;border-radius:4px;box-shadow:0 9px 25px #0009}
+#paula-workspace-poc .app-menu{top:75px;left:9px;width:min(230px,90%)}
+#paula-workspace-poc .app-menu strong,#paula-workspace-poc .slot-chooser strong{color:#63cdf1;font-size:11px}
+#paula-workspace-poc .app-menu button{text-align:left}
+#paula-workspace-poc .slot-chooser{top:30px;left:30%;width:40%}
+#paula-workspace-poc .polar-app[data-view=home] .workspace{gap:0}
+#paula-workspace-poc .home-body{display:grid;grid-template-columns:minmax(210px,26%) minmax(0,1fr);gap:7px;flex:1;min-height:0}
+#paula-workspace-poc .home-body.pattern-focus{grid-template-columns:1fr}
+#paula-workspace-poc .home-side{display:flex;flex-direction:column;gap:7px;min-width:0}
+#paula-workspace-poc .home-panel{border:1px solid #3c6879;border-radius:4px;background:linear-gradient(160deg,#242b35,#1c232c);padding:5px;display:flex;flex-direction:column;gap:5px;min-width:0}
+#paula-workspace-poc .home-panel-head{display:flex;align-items:center;gap:4px;padding:1px 3px 3px;border-bottom:1px solid #3c4b59;min-height:28px}
+#paula-workspace-poc .home-panel-head strong{color:#a7e4f9;font-size:13px;letter-spacing:.045em}
+#paula-workspace-poc .home-panel-head small{margin-left:auto;color:#9dadbd;font-size:11px}
+#paula-workspace-poc .home-panel-head button{padding:3px 5px;min-height:22px;font-size:11px}
+#paula-workspace-poc .seq-list,#paula-workspace-poc .inst-list{display:flex;flex-direction:column;gap:2px;background:#111821;border:1px solid #344550;border-radius:2px}
+#paula-workspace-poc .seq-row,#paula-workspace-poc .inst-row{display:grid;gap:6px;align-items:center;min-width:0;text-align:left;white-space:normal!important;background:#17202a!important;border:1px solid transparent!important;color:#d9e1e9!important;font-size:11px!important;padding:5px 5px!important;border-radius:2px!important}
+#paula-workspace-poc .seq-row{grid-template-columns:30px 38px minmax(0,1fr)}
+#paula-workspace-poc .seq-row strong{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#paula-workspace-poc .seq-row span:first-child,#paula-workspace-poc .inst-row span:first-child{color:#85c8e5;font-variant-numeric:tabular-nums}
+#paula-workspace-poc .seq-row.on,#paula-workspace-poc .inst-row.on{background:#163b4d!important;border-color:#39c6eb!important;box-shadow:inset 0 0 8px #39c6eb25}
+#paula-workspace-poc .reused{color:#e5c480;font-size:10px}
+#paula-workspace-poc .home-panel-tools{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#paula-workspace-poc .home-panel-tools button{flex:1 1 auto;font-size:11px;min-height:25px;padding:4px 6px}
+#paula-workspace-poc .home-panel-tools span{font-weight:bold;color:#b5c5cf;font-size:11px}
+#paula-workspace-poc .inst-panel{flex:1}
+#paula-workspace-poc .inst-list{flex:1}
+#paula-workspace-poc .inst-row{grid-template-columns:22px minmax(0,1fr) 39px 18px;min-height:29px}
+#paula-workspace-poc .inst-row strong{font-size:12px;white-space:normal;line-height:1.18}
+#paula-workspace-poc .inst-row small{color:#a0afbd;font-size:10px;overflow:hidden;text-overflow:ellipsis}
+#paula-workspace-poc .inst-row i{height:6px;background:linear-gradient(90deg,#50cbe9 var(--activity),#2b3a47 var(--activity));border-radius:1px}
+#paula-workspace-poc .inst-detail{display:flex;justify-content:space-between;align-items:center;gap:3px;background:#121d28;padding:6px 3px;color:#b6c8d4;flex-wrap:wrap;font-size:11px}
+#paula-workspace-poc .inst-detail .value{color:#4bd0f2;font-size:12px;font-weight:bold}
+#paula-workspace-poc .pattern-panel{background:#121922;border:1px solid #3b606e;border-radius:4px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#paula-workspace-poc .pattern-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:6px;background:#232c36;border-bottom:1px solid #3f525f;min-height:35px}
+#paula-workspace-poc .pattern-toolbar strong{font-size:13px;color:#6ad4f5}
+#paula-workspace-poc .pattern-toolbar button{font-size:11px;padding:4px 6px}
+#paula-workspace-poc .pattern-trackheads,#paula-workspace-poc .pattern-columnheads,#paula-workspace-poc .tracker-row{display:grid;grid-template-columns:36px repeat(var(--lanes),minmax(0,1fr));min-width:0}
+#paula-workspace-poc .pattern-trackheads{background:#232e39}
+#paula-workspace-poc .pattern-trackheads .rowhead{padding:6px 2px;text-align:center;color:#93a5b5;font-size:10px}
+#paula-workspace-poc .pattern-trackhead{border-radius:0!important;border:1px solid #465561!important;border-top:2px solid var(--c)!important;font-size:13px!important;font-weight:bold;overflow:hidden;text-overflow:ellipsis;padding:6px 4px!important;display:block;text-align:left}
+#paula-workspace-poc .pattern-trackhead span{color:var(--c);font-size:11px}
+#paula-workspace-poc .tracker-cell{display:grid;grid-template-columns:32fr 17fr 17fr 29fr;gap:3px;text-align:center;align-items:center;min-width:0;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.1}
+#paula-workspace-poc .tracker-cell.hasfx2{grid-template-columns:32fr 17fr 17fr 29fr 29fr}
+#paula-workspace-poc .tracker-cell.heads{background:#1b2633;color:#9eb5c3;font-size:10px;padding:4px 3px;gap:2px;border-right:1px solid #40505b}
+#paula-workspace-poc .tracker-row button{border:none!important;border-right:1px solid #293b49!important;border-radius:0!important;padding:3px 3px!important;min-height:21px;background:transparent!important}
+#paula-workspace-poc .tracker-row .tracker-cell:hover{background:#254754!important;box-shadow:inset 0 0 0 1px #49b7d7}
+#paula-workspace-poc .tracker-row .rowhead{color:#6f8ba0;font-family:"SFMono-Regular",Consolas,monospace;font-size:12px}
+#paula-workspace-poc .tracker-row.beat{background:#1d2833}
+#paula-workspace-poc .tracker-row .selected-lane{box-shadow:inset 2px 0 #329bbb30,inset -1px 0 #329bbb30;background:#20313f40!important}
+#paula-workspace-poc .tracker-row.active-row{background:#174052;box-shadow:inset 0 1px #34c2ed,inset 0 -1px #34c2ed}
+#paula-workspace-poc .tracker-row.active-row .rowhead{color:#c1f4ff}
+#paula-workspace-poc .tracker-row .note-cell{color:#c3e8f5;font-weight:bold}
+#paula-workspace-poc .tracker-row .inst-cell{color:#77b9db}
+#paula-workspace-poc .tracker-row .vol-cell{color:#add1b7}
+#paula-workspace-poc .tracker-row .fx-cell{color:#c7b084}
+#paula-workspace-poc .tracker-row span{white-space:nowrap;overflow:hidden;text-overflow:clip}
+#paula-workspace-poc .tracker-row .empty-cell,#paula-workspace-poc .tracker-row span:empty{color:#465c6f}
+#paula-workspace-poc .pattern-rows{flex:1;min-height:0;background:#121a24;display:flex;flex-direction:column;justify-content:stretch}
+#paula-workspace-poc .tracker-row{flex:1;min-height:22px}
+#paula-workspace-poc .pattern-footer{padding:6px 8px;background:#202b36;border-top:1px solid #384a57;display:flex;align-items:center;gap:10px;color:#92a9b9;font-size:11px;flex-wrap:wrap}
+#paula-workspace-poc .arranger-list{padding:8px;display:flex;flex-direction:column;gap:5px}
+#paula-workspace-poc .arranger-row{display:grid;grid-template-columns:35px minmax(70px,1fr) 80px minmax(0,2fr);gap:7px;text-align:left!important;align-items:center;padding:10px!important}
+#paula-workspace-poc .arranger-bar{background:#408eaa;height:12px;border-radius:2px}
+#paula-workspace-poc .song-notes{flex:1;min-height:380px;margin:8px;background:#18222e;color:#e0e6e9;border:1px solid #354856;padding:10px;font:13px/1.6 monospace;resize:vertical}
+#paula-workspace-poc .mixer-toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;background:#1f2934;border:1px solid #3e515e;border-radius:4px;padding:5px}
+#paula-workspace-poc .mix-width,#paula-workspace-poc .mix-bank,#paula-workspace-poc .mix-modes{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#paula-workspace-poc .mixer-toolbar button{font-size:12px;font-weight:600;min-height:27px}
+#paula-workspace-poc .mix-bank strong{font-variant-numeric:tabular-nums;color:#c8eef9;padding:0 6px}
+#paula-workspace-poc .mix-labelrow{display:flex;align-items:center;justify-content:space-between;gap:5px;color:#65d2f4;font-size:13px;font-weight:600;padding:3px 2px;flex-wrap:wrap}
+#paula-workspace-poc .mix-labelrow>div{display:flex;gap:4px}
+#paula-workspace-poc .new-mixer{display:grid;grid-template-columns:repeat(var(--channels),minmax(0,1fr));min-height:310px;align-items:stretch;flex:1;gap:5px}
+#paula-workspace-poc .new-mixer.all-sixteen{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));min-height:0}
+#paula-workspace-poc .new-mixer .strip{border-top:3px solid var(--track-color);padding:5px;gap:4px;min-width:0;min-height:0;background:linear-gradient(160deg,#26303b,#1b242f)}
+#paula-workspace-poc .mix-strip-header{display:flex;flex-direction:column;align-items:center;gap:3px;background:#111c27!important;border:0!important;border-radius:2px!important;padding:7px 2px!important;min-height:51px!important;white-space:normal!important}
+#paula-workspace-poc .mix-strip-header span{font-size:11px;letter-spacing:.05em;color:#9caeba}
+#paula-workspace-poc .mix-strip-header strong{font-size:15px;color:var(--track-color);line-height:1.12;text-align:center;overflow-wrap:anywhere}
+#paula-workspace-poc .mix-strip-header.on{box-shadow:inset 0 0 0 1px #30c9eb!important}
+#paula-workspace-poc .mix-ins,#paula-workspace-poc .mix-routing{display:flex;flex-direction:column;gap:3px}
+#paula-workspace-poc .new-mixer .strip button{font-size:12px;font-weight:500;min-height:24px;padding:4px 3px;white-space:nowrap;text-overflow:ellipsis}
+#paula-workspace-poc .new-mixer .strip .mix-strip-header{white-space:normal}
+#paula-workspace-poc .new-mixer .mix-ins button:not(.on){color:#9baab8}
+#paula-workspace-poc .new-mixer .sendline{display:grid;grid-template-columns:minmax(0,1fr) 43px;gap:2px}
+#paula-workspace-poc .new-mixer .sendline button{font-size:11px;padding:3px 1px}
+#paula-workspace-poc .group-label{font-size:10px;color:#a4b2be;text-align:center;margin-top:3px;white-space:nowrap}
+#paula-workspace-poc .new-mixer .groups button{font-size:10px;min-height:22px;padding:3px 1px}
+#paula-workspace-poc .new-mixer .faderzone{display:grid;grid-template-columns:minmax(16px,25px) minmax(18px,1fr) minmax(16px,32px);gap:3px;padding:5px 0;min-height:145px;flex:1}
+#paula-workspace-poc .new-mixer.faders-only .faderzone{min-height:360px}
+#paula-workspace-poc .new-mixer.all-sixteen .faderzone{min-height:165px}
+#paula-workspace-poc .db-scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;align-items:flex-end;font-size:10px;color:#a2b3c1;font-variant-numeric:tabular-nums;padding:2px 0}
+#paula-workspace-poc .new-mixer .faderzone input[type=range]{appearance:none;-webkit-appearance:none;writing-mode:vertical-lr;direction:rtl;height:100%;min-height:145px;max-width:24px;width:23px;margin:0 auto;touch-action:none;background:linear-gradient(to right,transparent 42%,#080d12 42% 58%,transparent 58%);border:0;accent-color:var(--track-color)}
+#paula-workspace-poc .new-mixer .faderzone input[type=range]::-webkit-slider-thumb{appearance:none;width:28px;height:36px;border-radius:3px;border:1px solid #7991a6;background:linear-gradient(#dce3e9 0%,#9aaab9 45%,#6ed5ee 46%,#6ed5ee 54%,#9baab7 55%,#758799 100%);box-shadow:0 3px 5px #0a1018}
+#paula-workspace-poc .new-mixer .stereo-meters{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:0;height:100%}
+#paula-workspace-poc .new-mixer .stereo-meters .fader-meter{width:100%;min-width:0}
+#paula-workspace-poc .new-mixer .db{font-size:15px;font-weight:700;color:#59cbed;font-variant-numeric:tabular-nums;background:#111a24;border-radius:3px;min-height:26px;padding:4px 1px}
+#paula-workspace-poc .new-mixer .mix-mod-tag{font-size:10px!important;white-space:normal!important;min-height:22px!important}
+#paula-workspace-poc .new-mixer .ms button{font-size:13px;font-weight:bold;min-height:26px}
+#paula-workspace-poc .new-mixer .ms button.on:first-child{border-color:#e7a071;background:#583831;color:#ffe0c1}
+#paula-workspace-poc .new-mixer .ms button.on:last-child{border-color:#69d6dd;background:#244a51}
+#paula-workspace-poc .studio-layout{grid-template-columns:minmax(135px,18fr) minmax(0,45fr) minmax(0,37fr)}
+#paula-workspace-poc .studio-layout .sources{justify-content:flex-start;gap:9px}
+#paula-workspace-poc .studio-layout .source-line button{font-size:12px;min-height:25px}
+#paula-workspace-poc .studio-editor .graph{min-height:154px}
+#paula-workspace-poc .studio-editor .controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#paula-workspace-poc .routes .route{min-height:31px;grid-template-columns:minmax(0,1fr) 56px 24px}
+#paula-workspace-poc .route .dest{font-size:12px}
+#paula-workspace-poc .dockhead strong{font-size:13px}
+#paula-workspace-poc .dockhead small{font-size:11px}
+#paula-workspace-poc .dockhead button{font-size:11px;min-height:25px}
+@media(min-width:900px){
+ #paula-workspace-poc .polar-app{height:870px}
+ #paula-workspace-poc .app-main,#paula-workspace-poc .workspace{min-height:0}
+ #paula-workspace-poc .device-region{flex:1 1 0;min-height:0;overflow:auto}
+ #paula-workspace-poc .device-grid{min-height:100%;grid-auto-rows:minmax(130px,auto)}
+ #paula-workspace-poc .dock{flex:0 0 auto}
+ #paula-workspace-poc .polar-app[data-mode=expanded] .device-region{flex:1 1 0;min-height:0}
+ #paula-workspace-poc .polar-app[data-mode=expanded] .dock{min-height:330px;flex:0 0 auto}
+ #paula-workspace-poc .polar-app[data-mode=expanded] .studio-editor .graph{min-height:202px}
+ #paula-workspace-poc .polar-app[data-view=home] .device-region{overflow:visible}
+ #paula-workspace-poc .polar-app[data-view=home] .home-body{height:100%}
+ #paula-workspace-poc .polar-app[data-view=home] .pattern-rows{overflow:auto}
+ #paula-workspace-poc .polar-app[data-dock=open] .new-mixer .faderzone{min-height:125px}
+}
+@media(max-width:899px){
+ #paula-workspace-poc .new-mixer{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+ #paula-workspace-poc .home-body{grid-template-columns:minmax(180px,24%) minmax(0,1fr)}
+ #paula-workspace-poc .pattern-trackhead{font-size:11px!important}
+ #paula-workspace-poc .tracker-cell{font-size:12px;gap:1px}
+ #paula-workspace-poc .tracker-cell.heads{font-size:9px}
+ #paula-workspace-poc .studio-layout{grid-template-columns:minmax(125px,1fr) minmax(0,2.6fr)}
+ #paula-workspace-poc .studio-layout .routes{grid-column:1/-1}
+}
+@media(max-width:640px){
+ #paula-workspace-poc .home-body{grid-template-columns:1fr}
+ #paula-workspace-poc .home-side{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #paula-workspace-poc .home-side .blockmini{display:none}
+ #paula-workspace-poc .home-side .inst-panel{min-width:0}
+ #paula-workspace-poc .inst-row{grid-template-columns:18px minmax(0,1fr)}
+ #paula-workspace-poc .inst-row small,#paula-workspace-poc .inst-row i{display:none}
+ #paula-workspace-poc .seq-row{grid-template-columns:22px 28px minmax(0,1fr);gap:3px}
+ #paula-workspace-poc .seq-row strong,#paula-workspace-poc .inst-row strong{font-size:11px}
+ #paula-workspace-poc .pattern-trackheads,#paula-workspace-poc .pattern-columnheads,#paula-workspace-poc .tracker-row{grid-template-columns:27px repeat(var(--lanes),minmax(0,1fr))}
+ #paula-workspace-poc .tracker-cell.hasfx2{grid-template-columns:32fr 17fr 26fr}
+ #paula-workspace-poc .tracker-cell{grid-template-columns:32fr 17fr 26fr}
+ #paula-workspace-poc .tracker-cell span:nth-child(3),#paula-workspace-poc .tracker-cell span:nth-child(5){display:none}
+ #paula-workspace-poc .tracker-cell.heads{font-size:10px}
+ #paula-workspace-poc .inst-nav{padding-left:0;border-left:none}
+ #paula-workspace-poc .new-mixer.faders-only .faderzone{min-height:180px}
+ #paula-workspace-poc .studio-layout{grid-template-columns:1fr}
+ #paula-workspace-poc .studio-layout .source-line{grid-template-columns:repeat(8,minmax(0,1fr))}
+ #paula-workspace-poc .slot-chooser{left:8%;width:84%}
+}
+#paula-workspace-poc .matrix-bank{background:#17212c;border:1px solid #394d5a;border-radius:4px}
+#paula-workspace-poc .matrix-bank-title{display:flex;justify-content:space-between;gap:5px;align-items:center;padding:7px 6px;color:#65cbe8;background:#293743}
+#paula-workspace-poc .matrix-bank-title span{font-size:11px;color:#c4d1db}
+#paula-workspace-poc .matrix-row{grid-template-columns:108px minmax(0,1fr) 70px 70px 30px;padding:5px}
+#paula-workspace-poc .matrix-row .matrix-destination{text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0}
+@media(max-width:520px){#paula-workspace-poc .matrix-row{grid-template-columns:68px minmax(0,1fr) 49px 25px}#paula-workspace-poc .matrix-row select{padding:3px 1px}}
+html,body {margin:0;min-height:100%;width:100%;background:#151a22;color-scheme:dark}
+body {overflow-x:hidden}
+#paula-workspace-poc {width:100%;max-width:none}
+#paula-workspace-poc .cursor-interaction {cursor:pointer}
+#paula-workspace-poc .polar-app {border-radius:0;border:none;width:100%;min-height:100dvh}
+#paula-workspace-poc .fullscreen-button {margin-left:auto;display:flex;align-items:center;gap:5px}
+#paula-workspace-poc .footer .viewport-size {margin-left:0;color:#aebdcb;font-size:11px}
+@media (min-width:900px) and (min-height:650px){
+ #paula-workspace-poc .polar-app {height:100vh;height:100dvh;min-height:0}
+ #paula-workspace-poc .app-main {flex:1;min-height:0}
+ #paula-workspace-poc .workspace {min-height:0}
+ #paula-workspace-poc .device-region {min-height:0;overflow:auto}
+ #paula-workspace-poc .polar-app[data-view=home] .device-region {overflow:auto}
+ #paula-workspace-poc .home-body {min-height:100%;height:auto}
+ #paula-workspace-poc .home-side {min-height:0}
+ #paula-workspace-poc .pattern-panel {min-height:0}
+ #paula-workspace-poc .pattern-rows {overflow:auto;min-height:0}
+ #paula-workspace-poc .new-mixer .faderzone{min-height:120px}
+ #paula-workspace-poc .new-mixer.faders-only .faderzone{min-height:220px}
+ #paula-workspace-poc .polar-app[data-dock=open] .new-mixer .faderzone{min-height:110px}
+}
+@media (min-width:1440px){
+ #paula-workspace-poc .polar-app{font-size:14px;--knob-size:84px}
+ #paula-workspace-poc .polar-app[data-mode=expanded]{--knob-size:66px}
+ #paula-workspace-poc .brand{font-size:21px}
+ #paula-workspace-poc .topbar{padding:8px 13px}
+ #paula-workspace-poc .topbar .monitor{font-size:13px}
+ #paula-workspace-poc .clean-transport,#paula-workspace-poc .clean-nav{padding:7px 12px}
+ #paula-workspace-poc .polar-app .button-group button,#paula-workspace-poc .polar-app .navcluster button,#paula-workspace-poc .polar-app .navcluster select{font-size:13px;padding:6px 11px;min-height:30px}
+ #paula-workspace-poc .tempo-group{font-size:13px}
+ #paula-workspace-poc .workspace{padding:9px;gap:8px}
+ #paula-workspace-poc .home-body{grid-template-columns:minmax(260px,24%) minmax(0,1fr);gap:9px}
+ #paula-workspace-poc .home-body.pattern-focus{grid-template-columns:1fr}
+ #paula-workspace-poc .home-panel-head strong,#paula-workspace-poc .pattern-toolbar strong,#paula-workspace-poc .workhead strong{font-size:16px}
+ #paula-workspace-poc .seq-row,#paula-workspace-poc .inst-row{font-size:13px!important;min-height:32px!important}
+ #paula-workspace-poc .seq-row strong,#paula-workspace-poc .inst-row strong{font-size:14px}
+ #paula-workspace-poc .inst-row small,#paula-workspace-poc .home-panel-head small{font-size:12px}
+ #paula-workspace-poc .inst-row{grid-template-columns:24px minmax(0,1fr) 49px 25px}
+ #paula-workspace-poc .home-panel-tools button,#paula-workspace-poc .pattern-toolbar button{font-size:12px;min-height:29px;padding:5px 8px}
+ #paula-workspace-poc .tracker-cell{font-size:15px;gap:4px}
+ #paula-workspace-poc .tracker-cell.heads{font-size:11px}
+ #paula-workspace-poc .pattern-trackhead{font-size:15px!important;font-weight:700}
+ #paula-workspace-poc .tracker-row .rowhead{font-size:13px}
+ #paula-workspace-poc .tracker-row{min-height:24px}
+ #paula-workspace-poc .new-mixer .mix-strip-header strong{font-size:19px}
+ #paula-workspace-poc .new-mixer .mix-strip-header span{font-size:12px}
+ #paula-workspace-poc .new-mixer .mix-strip-header{min-height:60px!important}
+ #paula-workspace-poc .new-mixer .strip button{font-size:13px;min-height:28px}
+ #paula-workspace-poc .new-mixer .sendline button,#paula-workspace-poc .new-mixer .groups button{font-size:12px}
+ #paula-workspace-poc .new-mixer .db{font-size:18px}
+ #paula-workspace-poc .new-mixer .faderzone{grid-template-columns:minmax(20px,32px) minmax(20px,1fr) minmax(20px,42px)}
+ #paula-workspace-poc .new-mixer .db-scale{font-size:12px}
+ #paula-workspace-poc .new-mixer .groups button{min-height:25px}
+ #paula-workspace-poc .new-mixer .mix-ins button{letter-spacing:.02em}
+ #paula-workspace-poc .module h3{font-size:14px}
+ #paula-workspace-poc .knob .val,#paula-workspace-poc .knob .name{font-size:14px}
+ #paula-workspace-poc .knob .mapping{font-size:12px}
+ #paula-workspace-poc .studio-layout{grid-template-columns:minmax(195px,18fr) minmax(0,45fr) minmax(0,37fr)}
+ #paula-workspace-poc .studio-layout .source-line button{font-size:14px;min-height:30px}
+ #paula-workspace-poc .studio-editor .graph{min-height:185px}
+ #paula-workspace-poc .studio-editor .controls label,#paula-workspace-poc .studio-editor .controls select,#paula-workspace-poc .studio-editor .controls input{font-size:12px}
+ #paula-workspace-poc .routes .route{min-height:36px;grid-template-columns:minmax(0,1fr) 65px 28px}
+ #paula-workspace-poc .routes .dest,#paula-workspace-poc .route-title{font-size:14px}
+ #paula-workspace-poc .dockhead strong{font-size:15px}
+ #paula-workspace-poc .dockhead small,#paula-workspace-poc .dockhead button{font-size:12px}
+}
+@media (min-width:1800px){
+ #paula-workspace-poc .polar-app{--knob-size:100px}
+ #paula-workspace-poc .polar-app[data-mode=expanded]{--knob-size:76px}
+ #paula-workspace-poc .new-mixer.all-sixteen{grid-template-columns:repeat(19,minmax(0,1fr))}
+ #paula-workspace-poc .new-mixer.all-sixteen .mix-strip-header strong{font-size:15px}
+ #paula-workspace-poc .new-mixer.all-sixteen .strip button{font-size:12px;padding:4px 2px}
+ #paula-workspace-poc .new-mixer.all-sixteen .sendline{grid-template-columns:minmax(0,1fr) 35px}
+ #paula-workspace-poc .new-mixer.all-sixteen .group-label{font-size:10px}
+ #paula-workspace-poc .studio-editor .graph{min-height:210px}
+}
+
+
+/* Keep the original Home arrangement visible above the tracker. */
+#paula-workspace-poc .seq-row strong,#paula-workspace-poc .inst-row strong{color:#dce8f3!important}
+#paula-workspace-poc .seq-row.on strong,#paula-workspace-poc .inst-row.on strong{color:#e0f7ff!important}
+#paula-workspace-poc .home-arranger{flex:0 0 auto;background:#111923;border-bottom:1px solid #3e6477;padding:7px 7px 5px;min-width:0}
+#paula-workspace-poc .arranger-title{display:flex;align-items:center;gap:7px;margin-bottom:4px;color:#7ed5f3;font-size:13px}
+#paula-workspace-poc .arranger-title small{color:#9fb4c4;font-size:11px}
+#paula-workspace-poc .arranger-title button{font-size:11px;padding:3px 8px;min-height:23px}
+#paula-workspace-poc .arrangement-scroll{display:flex;overflow-x:auto;min-width:0;gap:2px;padding:0 0 4px}
+#paula-workspace-poc .arrangement-cell{flex:1 0 96px;min-width:96px;display:flex;flex-direction:column;text-align:left!important;align-items:stretch;gap:2px;padding:3px 4px!important;border:1px solid transparent!important;border-radius:2px!important;background:#171f29!important;color:#b8c9d6!important}
+#paula-workspace-poc .arrangement-cell.on{border-color:#66d5f5!important;background:#193443!important;box-shadow:inset 0 0 6px #50cdeb25}
+#paula-workspace-poc .arrangement-section{font-weight:700;color:var(--section);font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#paula-workspace-poc .arrangement-position{font-family:monospace;font-size:13px}
+#paula-workspace-poc .arrangement-position small{font-size:10px;color:#9eaebe;float:right}
+#paula-workspace-poc .arrangement-name{font-weight:bold;color:#dce8ef;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paula-workspace-poc .arrangement-tracks{height:52px;display:flex;flex-direction:column;gap:3px;padding-top:3px}
+#paula-workspace-poc .arrangement-tracks i{background:var(--section);height:3px;border-radius:1px;flex:1;min-height:2px}
+#paula-workspace-poc .inst-more-wrap{position:relative;flex:1 1 auto;display:flex}
+#paula-workspace-poc .inst-more-wrap>button{width:100%}
+#paula-workspace-poc .inst-more-menu{position:absolute;z-index:30;bottom:calc(100% + 4px);right:0;width:min(390px,70vw);padding:5px;background:#2b3742;border:1px solid #426775;box-shadow:0 6px 22px #000a;display:flex;flex-direction:column;gap:2px;border-radius:4px}
+#paula-workspace-poc .inst-more-menu strong{font-size:12px;color:#8eddf3;padding:5px 8px}
+#paula-workspace-poc .inst-more-menu button{display:block;text-align:left!important;background:#26323c!important;border-color:transparent!important;white-space:normal!important;font-size:12px!important;min-height:27px;width:100%;padding:5px 8px!important}
+#paula-workspace-poc .inst-more-menu button:hover{background:#405668!important;border-color:#55a9c4!important}
+#paula-workspace-poc .instrument-demo-note{display:flex;gap:4px;align-items:center;font-size:11px;color:#a7c2d1;background:#162734;padding:5px}
+#paula-workspace-poc .instrument-demo-note button{margin-left:auto}
+@media(min-width:1050px){#paula-workspace-poc .inst-more-menu{left:0;right:auto;width:380px}}
+@media(min-width:900px) and (min-height:650px){
+  #paula-workspace-poc .home-body{height:100%;min-height:0}
+  #paula-workspace-poc .home-side .home-panel{min-height:0}
+  #paula-workspace-poc .home-side .home-panel:first-child{flex:0 1 37%}
+  #paula-workspace-poc .home-side .blockmini{flex:0 0 auto}
+  #paula-workspace-poc .home-side .inst-panel{flex:1 1 auto}
+  #paula-workspace-poc .seq-list,#paula-workspace-poc .inst-list{min-height:36px;overflow-y:auto}
+  #paula-workspace-poc .seq-row,#paula-workspace-poc .inst-row{flex-shrink:0}
+  #paula-workspace-poc .pattern-rows{justify-content:flex-start;overflow:auto}
+  #paula-workspace-poc .tracker-row{flex:0 0 auto}
+}
+@media(min-width:1440px){
+  #paula-workspace-poc .arrangement-cell{flex-basis:112px;min-width:112px}
+  #paula-workspace-poc .arrangement-section{font-size:14px}
+  #paula-workspace-poc .arrangement-name{font-size:13px}
+  #paula-workspace-poc .arrangement-tracks{height:67px}
+  #paula-workspace-poc .inst-more-menu{width:440px}
+  #paula-workspace-poc .inst-more-menu button{font-size:13px!important}
+}
+
+
+/* V3 — all original V2 declarations retained. Only the new states/controls below. */
+#paula-workspace-poc .polar-app{--record-red:#ff5971}
+#paula-workspace-poc .area-focused{outline:2px solid #31d3f7;outline-offset:-2px;box-shadow:inset 0 0 0 1px #31d3f755}
+#paula-workspace-poc .area-focused>.home-panel-head strong,#paula-workspace-poc .area-focused>.arranger-title strong{color:#a8eeff}
+#paula-workspace-poc .keyboard-status{font-size:11px;color:#8bdcf0;letter-spacing:.045em;white-space:nowrap}
+#paula-workspace-poc .rec-state,#paula-workspace-poc .rec-text{color:var(--record-red);font-weight:700;white-space:nowrap}
+#paula-workspace-poc .playing-state{color:#71d7ab;font-weight:700}
+#paula-workspace-poc .polar-app button[data-act="edit-mode"].on,#paula-workspace-poc .polar-app button[data-act="sample-record"].on{color:#ffdce0;background:linear-gradient(#612b3c,#35222d);border-color:var(--record-red);box-shadow:inset 0 0 8px #ff597139}
+#paula-workspace-poc .polar-app[data-recording=live] button[data-act="rec-auto"].on{color:#ffdce0;border-color:var(--record-red)}
+#paula-workspace-poc .tracker-record-frame{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#paula-workspace-poc .tracker-record-frame.edit-frame{box-shadow:inset 0 0 0 1px #ff597188}
+#paula-workspace-poc .tracker-record-frame.record-frame:after{content:"";pointer-events:none;position:absolute;inset:0;border:2px solid var(--record-red);border-radius:3px;z-index:3}
+#paula-workspace-poc .tracker-record-frame .rec-track{box-shadow:inset 2px 0 var(--record-red),inset -2px 0 var(--record-red)!important;background:#4b223338!important}
+#paula-workspace-poc .tracker-record-frame .pattern-trackhead.rec-track{border:2px solid var(--record-red)!important;color:#ffdbe2!important}
+#paula-workspace-poc .tracker-row.play-row{box-shadow:inset 0 1px #daf3ff9a,inset 0 -1px #daf3ff9a;background:#253949}
+#paula-workspace-poc .record-frame .tracker-row.play-row{box-shadow:inset 0 1px #ff5971,inset 0 -1px #ff5971;background:#40252f}
+#paula-workspace-poc .record-frame .tracker-row.play-row .rowhead{color:#ff9bab}
+#paula-workspace-poc .seq-row{grid-template-columns:28px 45px minmax(0,1fr) 43px}
+#paula-workspace-poc .seq-row .position-marker{font-size:10px;text-align:right;white-space:nowrap;color:#9deac0}
+#paula-workspace-poc .arrangement-cell .position-marker{color:#9deac0;font-size:10px}
+#paula-workspace-poc .seq-row.play-position,#paula-workspace-poc .arrangement-cell.play-position{box-shadow:inset 3px 0 #79d9ad!important}
+#paula-workspace-poc .seq-row.rec-position,#paula-workspace-poc .arrangement-cell.rec-position{box-shadow:inset 3px 0 var(--record-red)!important}
+#paula-workspace-poc .rec-position .position-marker{color:var(--record-red)}
+#paula-workspace-poc .block-number{background:#121922;border:1px solid #3c4b59;border-radius:3px;color:#dce6ee!important;padding:5px;font-family:monospace;text-align:center;min-width:32px;flex:1}
+#paula-workspace-poc .seq-list{flex:1}
+#paula-workspace-poc .home-side .home-panel:first-child{flex:0 1 39%}
+#paula-workspace-poc .inst-wave{height:31px;display:flex;align-items:center;gap:6px;padding:3px 7px!important;background:#131c25!important}
+#paula-workspace-poc .inst-wave>span{flex:1;display:flex;align-items:center;height:100%;gap:1px;min-width:0;overflow:hidden}
+#paula-workspace-poc .inst-wave i{background:#39c5f0;flex:1 0 1px;min-width:1px}
+#paula-workspace-poc .inst-wave small{font-size:10px;color:#adbdc9}
+#paula-workspace-poc .instrument-quick{flex-wrap:nowrap}
+#paula-workspace-poc .instrument-quick button{min-width:17px;padding:3px!important}
+#paula-workspace-poc .instrument-quick .block-number{min-width:21px;padding:3px;font-size:10px}
+#paula-workspace-poc .all-sequence{flex:1;min-height:0}
+#paula-workspace-poc .all-seq-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));grid-auto-rows:36px;align-content:start;gap:4px;flex:1;overflow:auto;padding:4px;background:#111821}
+#paula-workspace-poc .all-sequence .home-panel-tools{flex:0 0 auto}
+#paula-workspace-poc .all-sequence .home-panel-tools button{flex:0 1 auto}
+#paula-workspace-poc .recording-menu{position:absolute;z-index:50;top:8px;left:clamp(10px,28%,540px);width:min(490px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:linear-gradient(#2b3742,#202a34);border:1px solid #4b8092;border-radius:5px;box-shadow:0 8px 26px #000a;display:flex;flex-direction:column;gap:4px;padding:8px}
+#paula-workspace-poc .recording-menu label{display:flex;align-items:center;justify-content:space-between;padding:4px}
+#paula-workspace-poc .recording-menu>button{text-align:left}
+#paula-workspace-poc .recording-menu .home-panel-head{color:#a7e4f9}
+#paula-workspace-poc .sample-record-layout{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#paula-workspace-poc .record-title{display:flex;align-items:center;gap:6px}
+#paula-workspace-poc .record-title strong{color:#6ad4f5;font-size:16px}
+#paula-workspace-poc .sample-control-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#paula-workspace-poc .sample-choices{display:flex;gap:4px;flex-wrap:wrap}
+#paula-workspace-poc .sample-choices button{flex:1}
+#paula-workspace-poc .sample-gain-row{display:flex;justify-content:center}
+#paula-workspace-poc .record-meter-module{flex:1;min-height:260px}
+#paula-workspace-poc .sample-midi-meter{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:center}
+#paula-workspace-poc .sample-midi-meter small{grid-column:2;text-align:right;color:#a7b7c5}
+#paula-workspace-poc .sample-meter-track{background:#10171f;border:1px solid #374653;border-radius:2px;height:20px;position:relative;overflow:hidden}
+#paula-workspace-poc .sample-meter-track i{display:block;height:100%;background:repeating-linear-gradient(90deg,transparent 0 5px,#1c2630 5px 7px),linear-gradient(90deg,#35c9ef 0 80%,#efd075 100%)}
+#paula-workspace-poc .sample-meter-track em{position:absolute;top:0;bottom:0;width:2px;background:#e8edf1}
+#paula-workspace-poc .record-status-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#paula-workspace-poc .take-clock{font:600 19px monospace;color:#a7e4f9}
+#paula-workspace-poc .record-wave{position:relative;flex:1;min-height:160px;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 1px),#37465055 calc(12.5% - 1px) 12.5%),#121922;border:1px solid #3c4e5c;border-radius:3px;overflow:hidden}
+#paula-workspace-poc .record-wave.live-take{border-color:var(--record-red)}
+#paula-workspace-poc .take-bars{position:absolute;inset:25px 6px 18px;display:flex;align-items:center;gap:1px}
+#paula-workspace-poc .take-bars i{background:#39c5f0;flex:1;min-width:1px}
+#paula-workspace-poc .wave-time{position:absolute;left:6px;bottom:4px;color:#a5b9c9;font-size:10px}
+@keyframes paula-rec-outline{0%,100%{opacity:1}50%{opacity:.3}}
+#paula-workspace-poc .flash-rec.record-frame:after{animation:paula-rec-outline 1.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#paula-workspace-poc .flash-rec.record-frame:after{animation:none}}
+@media(max-width:1050px){#paula-workspace-poc .sample-control-grid{grid-template-columns:1fr 1fr}#paula-workspace-poc .sample-control-grid .module:last-child{grid-column:1/-1}#paula-workspace-poc .keyboard-status{font-size:10px}}
+@media(min-width:1440px){#paula-workspace-poc .seq-row{grid-template-columns:30px 57px minmax(0,1fr) 48px}#paula-workspace-poc .keyboard-status,#paula-workspace-poc .rec-state{font-size:13px}#paula-workspace-poc .instrument-quick .block-number{font-size:11px}#paula-workspace-poc .sample-choices button{font-size:13px;min-height:32px}}
+
+
+#paula-workspace-poc .load-workspace,#paula-workspace-poc .radio-workspace,#paula-workspace-poc .table-workspace{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+#paula-workspace-poc .browser-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#paula-workspace-poc .browser-tools button{flex:0 1 auto}
+#paula-workspace-poc .browser-path{flex:1;min-width:150px;padding:7px;background:#121922;border:1px solid #40505d;border-radius:3px;color:#b4dbe9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paula-workspace-poc .browser-search{display:flex;gap:6px}
+#paula-workspace-poc .browser-search input{width:100%;min-width:0;padding:8px 10px;background:#121922;border:1px solid #445364;border-radius:4px;color:#dce6ee}
+#paula-workspace-poc .browser-list{flex:1;min-height:120px}
+#paula-workspace-poc .poc-list{flex:1;min-height:0;overflow:auto;background:#111821;border:1px solid #344550;border-radius:3px;padding:3px;display:flex;flex-direction:column;gap:2px}
+#paula-workspace-poc .poc-list-head,#paula-workspace-poc .poc-list-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(75px,1fr) minmax(0,2fr);gap:10px;align-items:center;text-align:left!important;padding:7px 9px;min-height:30px}
+#paula-workspace-poc .poc-list-head{color:#9db5c4;background:#202b36;font-size:11px;position:sticky;top:0;z-index:1}
+#paula-workspace-poc .poc-list-row{background:#17202a!important;border:1px solid transparent!important;border-radius:3px!important;color:#dce6ee!important;min-width:0;flex:0 0 auto;white-space:normal!important}
+#paula-workspace-poc .poc-list-row.on{border-color:#39c6eb!important;background:#163b4d!important;box-shadow:inset 0 0 8px #39c6eb25}
+#paula-workspace-poc .poc-list-row span{overflow:hidden;text-overflow:ellipsis}
+#paula-workspace-poc .browser-file-info{padding:6px 9px;background:#121922;border:1px solid #344550;border-radius:3px;color:#9cc9db;font-size:12px}
+#paula-workspace-poc .file-wave{flex:0 0 clamp(100px,18vh,180px)}
+#paula-workspace-poc .demo-playhead{position:absolute;left:35%;top:0;bottom:0;width:2px;background:#e8edf1}
+#paula-workspace-poc .small-range{display:flex;align-items:center;gap:6px;flex:1;min-width:130px;max-width:440px}
+#paula-workspace-poc .small-range b{white-space:nowrap;color:#85d6ed}
+#paula-workspace-poc .synth-load-grid,#paula-workspace-poc .fx-load-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-content:start;gap:6px;padding:7px}
+#paula-workspace-poc .synth-load-grid button,#paula-workspace-poc .fx-load-grid .poc-list-row{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center!important}
+#paula-workspace-poc .fx-load-grid .poc-list-row{border:1px solid #465866!important;background:linear-gradient(#34434e,#27333e 55%,#202832)!important}
+#paula-workspace-poc .fx-load-grid .poc-list-row.on{border-color:#32d0f1!important;background:linear-gradient(#173b4d,#15313e)!important}
+#paula-workspace-poc .load-confirm p,#paula-workspace-poc .load-confirm small{color:#b6c8d3;font-size:12px;padding:6px;margin:0}
+#paula-workspace-poc .radio-body,#paula-workspace-poc .table-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:7px}
+#paula-workspace-poc .table-body{grid-template-columns:minmax(250px,1fr) minmax(0,2fr)}
+#paula-workspace-poc .table-body.table-instrument{grid-template-columns:1fr}
+#paula-workspace-poc .table-pattern{flex:1;min-height:0;overflow:auto;background:#121922;border:1px solid #344550;border-radius:3px}
+#paula-workspace-poc .table-row,#paula-workspace-poc .table-head{display:grid;grid-template-columns:60px repeat(4,minmax(0,1fr));gap:4px;text-align:center;width:100%;padding:5px 8px;align-items:center;font-family:"SFMono-Regular",Consolas,monospace!important;font-variant-numeric:tabular-nums}
+#paula-workspace-poc .table-row{border-radius:0!important;border:0!important;border-bottom:1px solid #283744!important;background:transparent!important}
+#paula-workspace-poc .table-row:nth-child(4n+2){background:#1d2833!important}
+#paula-workspace-poc .table-row.on{background:#174052!important;box-shadow:inset 0 1px #39c5f0,inset 0 -1px #39c5f0}
+#paula-workspace-poc .table-head{position:sticky;top:0;z-index:1;background:#263340;color:#a3bed0}
+#paula-workspace-poc .table-editor,#paula-workspace-poc .table-bank{min-height:0}
+#paula-workspace-poc .radio-player{min-height:0;align-self:stretch}
+#paula-workspace-poc .radio-name{font-size:19px;color:#6ad4f5;margin-top:12px}
+#paula-workspace-poc .radio-player small{color:#9fb4c4}
+#paula-workspace-poc .home-automation{flex:0 0 auto;min-height:115px;border-top:1px solid #3c6879;background:#1c232c;padding:5px;display:flex;flex-direction:column;gap:4px}
+#paula-workspace-poc .automation-edit{display:grid;grid-template-columns:minmax(150px,24%) minmax(0,1fr);gap:6px;min-height:80px}
+#paula-workspace-poc .automation-side{display:flex;flex-direction:column;gap:4px}
+#paula-workspace-poc .automation-side select{width:100%}
+#paula-workspace-poc .auto-graph{background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 1px),#37465055 calc(12.5% - 1px) 12.5%),#121922;border:1px solid #3c4e5c;border-radius:3px}
+#paula-workspace-poc .auto-graph svg{width:100%;height:100%;max-height:100px;display:block}
+@media(min-width:1440px){#paula-workspace-poc .poc-list-row{font-size:14px;min-height:34px}#paula-workspace-poc .browser-tools button{font-size:13px;min-height:30px}#paula-workspace-poc .home-automation{min-height:140px}}
+@media(max-width:900px){#paula-workspace-poc .radio-body,#paula-workspace-poc .table-body{grid-template-columns:1fr}#paula-workspace-poc .file-wave{flex-basis:100px}}
+
+</style>
+<script>
+(()=>{
+ const root=document.getElementById("paula-workspace-poc");
+ const COLORS=["#b691fa","#5ecded","#78d7b8","#edc075","#e0a7de","#9baef7","#b1d48a","#efad9a","#9f8dfa","#5bc4b2","#db92d7","#e1ac82","#af98ed","#93c3ea","#7adbb6","#e7a5c7","#e2cb74","#a0b5ed","#9bdba1","#e6a8e3"];
+ const sources=[...Array.from({length:8},(_,i)=>"LFO "+(i+1)),...Array.from({length:4},(_,i)=>"DRAW "+(i+1)),...Array.from({length:8},(_,i)=>"ENV "+(i+1))];
+ const nav=[["params","PARAMS"],["synth","BUILT-IN EDIT"],["host","AU/VST EDIT"],["fx","INSTR FX"],["groups","GROUPS"],["trackfx","TRACK FX"],["groupfx","GROUP FX"],["sendafx","SEND A FX"],["sendbfx","SEND B FX"],["masterfx","MASTER FX"]];
+ const contextNames={home:"HOME",params:"02 · ACID",synth:"02 · ACID",host:"03 · AU/VST SYNTH",fx:"02 · ACID",mixer:"TRACK",groups:"GROUP",trackfx:"TRACK 01",groupfx:"GROUP 01",sendafx:"SEND A",sendbfx:"SEND B",masterfx:"MASTER"};
+ const effectNames=["MORPH FILTER","COMPRESSOR","DELAY","AU/VST EFFECT"];
+ const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const color=s=>COLORS[sources.indexOf(s)]||COLORS[0];
+ const fmt=(v,t)=>t==="threshold"?Math.round(v*.6-60)+" dB":t==="recdb"?((v-50)*.48).toFixed(1)+" dB":t==="drive"?Math.round(v*.24)+" dB":t==="hz"?Math.round(40*Math.pow(300,v/100))+" Hz":t==="ms"?Math.round(1+v*v*.42)+" ms":t==="db"?((v-50)*.24).toFixed(1)+" dB":t==="pan"?(v===50?"C":Math.abs(v-50)*2+" "+(v<50?"L":"R")):Math.round(v)+"%";
+ const btn=(label,action,on=false,extra="")=>'<button type="button" class="cursor-interaction'+(on?' on':'')+'" data-act="'+esc(action)+'" '+extra+'>'+label+'</button>';
+ const routeTargets={
+   "cut":["FILTER CUTOFF",46,"hz","Acid · Cutoff"],"res":["RESONANCE",25,"%","Acid · Resonance"],"envamt":["ENV MOD",55,"%","Acid · Env amount"],"drive":["DRIVE",16,"%","Acid · Drive"],"atk":["ATTACK",12,"ms","Amp · Attack"],"dec":["DECAY",24,"ms","Amp · Decay"],"sus":["SUSTAIN",75,"%","Amp · Sustain"],"rel":["RELEASE",28,"ms","Amp · Release"],"vol":["VOL",64,"%","Instrument · Vol"],"out":["OUT",50,"db","Instrument · Out"],"pan":["PAN",50,"pan","Instrument · Pan"],"start":["START",0,"%","Sample · Start"],"end":["END",100,"%","Sample · End"],"width":["WIDTH",80,"%","Utility · Width"],"tune":["TUNE",50,"%","Osc · Tune"],"fine":["FINE",50,"%","Osc · Fine"],"shape":["SHAPE",50,"%","Osc · Shape"],"sub":["SUB",0,"%","Osc · Sub"],"accent":["ACCENT",65,"%","Accent · Amount"],"morph":["MORPH",30,"%","FX · Morph"],"freq":["FREQ",51,"hz","FX · Frequency"],"emph":["EMPHASIS",48,"%","FX · Emphasis"],"lforate":["LFO RATE",35,"%","FX · LFO rate"],"lfodepth":["LFO DEPTH",30,"%","FX · LFO depth"],"envspeed":["ENV SPEED",30,"ms","FX · Env speed"],"mix":["MIX",92,"%","FX · Mix"],"threshold":["THRESHOLD",42,"db","FX · Threshold"],"ratio":["RATIO",30,"%","FX · Ratio"],"attack":["ATTACK",11,"ms","FX · Attack"],"release":["RELEASE",29,"ms","FX · Release"],"knee":["KNEE",35,"%","FX · Knee"],"gain":["GAIN",50,"db","FX · Gain"],"time":["TIME",39,"ms","FX · Time"],"feedback":["FEEDBACK",42,"%","FX · Feedback"],"damp":["DAMP",55,"%","FX · Damping"],"cross":["CROSS",27,"%","FX · Cross"],"h1":["1 · CUTOFF",44,"hz","Plug-in · Filter cutoff"],"h2":["2 · RESONANCE",30,"%","Plug-in · Resonance"],"h3":["3 · ENV AMOUNT",55,"%","Plug-in · Env amount"],"h4":["4 · DRIVE",23,"%","Plug-in · Drive"],"h5":["5 · OUTPUT",50,"db","Plug-in · Output"],"recgain":["INPUT GAIN",50,"recdb","Input gain"],"recthresh":["THRESHOLD",50,"threshold","Threshold"],"recdrive":["INPUT DRIVE",0,"drive","Input drive"],"fader":["FADER",66,"db","Fader"],"sendA":["SEND A",10,"%","Send A"],"sendB":["SEND B",5,"%","Send B"]
+ };
+ function init(app){
+  const design=app.dataset.design;
+  let eqBank="T1",page="radio",slot=0,instrument="02",strip=1,group=1,homeFocus=false,homeCols=(window.innerWidth>=1600?8:4),homeBank=0,homePos=0,homeRow=16,homeFx2=true,homeNotes=false,arranger=true,instMenu=false,instAction="",mixerWidth=(window.innerWidth>=1500?8:4),mixerBank=0,mixerMode="compact",groupBank=0,fxChooser=null,menuOpen=false,bankView="LFO",selected="LFO 1",mode="balanced",collapsed=false,preview=false,showList=false,pluginOpen=false,dockOverride=0,drag=null,sourceDrag=null,routePopup=null;
+  let routeBanks={}, values={},settings={},routesTo={},mutes={},solos={},sendModes={},contextDock={},toggleStates={};let currentPhase=0;
+  let areaFocus="page", showAllSeq=false, playing=false, playKind="song", playPos=0, playRow=0, playSeconds=0, editEnabled=false, recAuto=false, recOptions=false, recordFlash=false, stepOffs=false, detectChords=false, quantise="OFF", directAudition=true, recorded={}, takeBuffer=[], recMessage="", blockLines=64, blockSelected=null, loadKinds=false;
+  let browserTab="SAMPLES", browserSearch="", browserFolder="MUSIC / SAMPLES / JUNGLE", selectedFile=3, browserAudition=false, browserAuto=true, browserVolume=75, pendingLoad="", chosenSynth="ACID", chosenPlugin=0, selectedFx="MORPH FILTER", fxBrowserTab="BUILT-IN", fxSearch="", fxSelected="", fxReturn="fx", fxBrowserSlot=0, browserFavOnly=false, starredPlugins=new Set(), radioGroup="GENRE", radioSearch="", radioStation=0, radioPlaying=false, radioLength=10, radioVol=60, radioStars=new Set(), radioRecents=new Set(), tableView="INSTRUMENT TABLE", tableOn=true, tableSpeed=1, tableBankSlot=0, tableSearch="", tableCategory="ALL", tablePreset=false, tableSelectedRow=0, tableCells={}, showEmptyTables=false, tableNewCmds=false, autoPoints=[], autoMode="LINES";
+  let sampleState="idle", sampleSource="INPUT", sampleTrigger="MANUAL", sampleChannels="STEREO", sampleModel="CLEAN", sampleBits="8 BIT", sampleRate="ORIGINAL", sampleMonitor=false, sampleTrim=false, sampleNorm=false, sampleTime=0;
+  const rec=()=>playing&&editEnabled;
+  const focusNames={page:"PATTERN",sequence:"SEQUENCE",arranger:"ARRANGER",block:"BLOCK",instruments:"INSTRUMENTS"};
+  const playMark=(i)=>playing&&i===playPos?(rec()?" rec-position":" play-position"):"";
+  const focused=a=>areaFocus===a?" area-focused":"";
+  const sharedCount=b=>blocks.filter(z=>z[1]===b[1]).length;
+  const currentBlock=()=>blockSelected||blocks[homePos][1];
+  const noteKey=(blk,tr,row)=>blk+":"+tr+":"+row;
+  function focusArea(a){if(a)areaFocus=a}
+  function currentTime(){let sec=playing?playSeconds:0;return String(Math.floor(sec/60)).padStart(2,"0")+":"+String(Math.floor(sec%60)).padStart(2,"0")}
+  function transportStart(kind,record=false){if(record){editEnabled=true;areaFocus="page"}playing=true;playKind=kind;playPos=homePos;playRow=kind==="block"?0:homeRow;playSeconds=0;recMessage="";if(sampleState==="armed"&&sampleTrigger==="WITH PLAYBACK")sampleState="recording";render()}
+  function transportStop(){playing=false;preview=false;editEnabled=false;if(sampleState==="recording"&&sampleTrigger==="WITH PLAYBACK")sampleState="done";render()}
+  function enterDemoNote(note){let blk=rec()?blocks[playPos][1]:currentBlock(),row=rec()?playRow:homeRow;recorded[noteKey(blk,strip,row)]=[note,instrument,"40","···","···"];takeBuffer.push(note);recMessage="NOTE "+note+" · INSTRUMENT "+instrument;render()}
+
+  const bank=()=>page==="sampling"?"RECORD":page==="eq"?eqBank:(page==="mixer"||page==="groups")?mixSelection:["params","synth","sample","host","fx"].includes(page)?"I"+instrument:page==="mixer"||page==="trackfx"?"T"+strip:page==="groups"||page==="groupfx"?"G"+group:page==="sendafx"?"SA":page==="sendbfx"?"SB":page==="masterfx"?"M":"I"+instrument;
+  const bankName=()=>bank().startsWith("I")?instrument+" · "+(insts.find(z=>z[0]===instrument)?.[1]||"INSTRUMENT"):bank().startsWith("T")?"TRACK "+bank().slice(1):bank().startsWith("G")?"GROUP "+bank().slice(1):bank()==="SA"?"SEND A":bank()==="SB"?"SEND B":"MASTER";
+  const rs=(k=bank())=>routeBanks[k]||(routeBanks[k]=[]);
+  const destKey=(id)=>((["fx","trackfx","groupfx","sendafx","sendbfx","masterfx"].includes(page)&&!["fader","pan","sendA","sendB"].includes(id))?"FX"+(slot+1)+":":"")+id;
+  const def=(id)=>routeTargets[id]||[id,50,"%",id];
+  const valKey=(key)=>bank()+"/"+key;
+  const sourceSet=()=>settings[bank()+"/"+selected]||(settings[bank()+"/"+selected]={shape:"SINE",rate:"1/4",phase:0,polarity:"BIPOLAR",trigger:"FREE",enabled:true,a:20,d:35,s:65,r:32});
+  const base=(key)=>{const k=valKey(key);return values[k]??def(key.split(":").pop())[1]};
+  const labelDest=(key)=>{let [x,y]=key.split(":");return y?x+" · "+(def(y)[3].replace(/^FX · /,"")):def(x)[3]};
+  function route(key,source=selected){return rs().find(r=>r.key===key&&r.source===source)}
+  function add(key,source=selected){if(!route(key,source))rs().push({key,source,amount:32});selected=source;bankView=source.split(" ")[0];collapsed=false;render()}
+  routeBanks.I02=[{key:"cut",source:"LFO 1",amount:42},{key:"res",source:"LFO 1",amount:17},{key:"FX1:freq",source:"LFO 1",amount:28},{key:"FX1:morph",source:"DRAW 1",amount:30},{key:"accent",source:"ENV 1",amount:25}];
+  routeBanks.I03=[{key:"h1",source:"LFO 1",amount:36},{key:"h2",source:"ENV 1",amount:18},{key:"FX1:mix",source:"DRAW 1",amount:25}];
+  routeBanks.T1=[{key:"fader",source:"LFO 1",amount:22},{key:"sendA",source:"LFO 1",amount:35},{key:"FX1:freq",source:"ENV 1",amount:28}];
+  routeBanks.G1=[{key:"fader",source:"ENV 1",amount:-25}];
+  const knob=(id,explicitKey)=>{let key=explicitKey||destKey(id),d=def(id),v=base(key),r=route(key)||rs().find(x=>x.key===key),angle=v*2.7;let lo=r?Math.max(0,Math.min(angle,angle+r.amount*2.7)):0,hi=r?Math.min(270,Math.max(angle,angle+r.amount*2.7)):0;let c=r?color(r.source):COLORS[0];
+    return '<div class="knob" style="--ring-color:'+c+'"><button type="button" class="dial" data-knob="'+esc(key)+'" aria-label="'+esc(d[0]+", "+fmt(v,d[2])+". Drag to adjust; right-click to map modulation")+'" style="--turn:'+(angle-135)+'deg;--end:'+angle+'deg"><span class="face"></span>'+(r?'<span class="ring" data-ring="'+esc(key)+'" data-source="'+r.source+'" style="--lo:'+lo+'deg;--hi:'+hi+'deg"></span><span class="live-marker" data-live="'+esc(key)+'" style="--live-angle:'+(angle-135)+'deg"></span>':'')+'</button><span class="val">'+fmt(v,d[2])+'</span><span class="name">'+esc(d[0])+'</span><button type="button" class="mapping '+(r?'enabled':'')+'" data-inspect="'+esc(key)+'">'+(r?esc(r.source+" "+(r.amount>=0?"+":"")+r.amount+"%"):"—")+'</button></div>'
+  };
+  const module=(name,span,ids,graph="")=>'<section class="module" style="grid-column:span '+span+'"><h3>'+name+'</h3>'+graph+'<div class="knobs">'+ids.map(id=>knob(id)).join("")+'</div></section>';
+  function wave(kind="scope",extra=""){
+    let s=sourceSet(),src=selected,c=kind==="mod"?color(src):"#35c9ef",w=360,h=140,pts=[];
+    for(let i=0;i<=120;i++){let t=i/120,y=0;
+      if(kind==="scope")y=Math.tanh(2.6*Math.sin(t*6.283*4))*.65 + .045*Math.sin(t*44);
+      else if(kind==="env"||kind==="mod"&&src.startsWith("ENV")){const aa=.08+s.a/600,dd=.13+s.d/500,ss=s.s/100,rr=.12+s.r/400;let rel=1-rr;y= t<aa?t/aa:t<aa+dd?1-(1-ss)*(t-aa)/dd:t<rel?ss:Math.max(0,ss*(1-(t-rel)/(1-rel)));y=y*1.55-.8}
+      else if(kind==="eq")y=.33*Math.exp(-Math.pow((t-.45)/.11,2))-.2*Math.exp(-Math.pow((t-.8)/.1,2));
+      else if(src.startsWith("DRAW")){let p=[0,.75,-.4,.6,-.15,.9,0];let z=t*(p.length-1),j=Math.min(p.length-2,Math.floor(z));y=p[j]+(p[j+1]-p[j])*(z-j)}
+      else {let p=(t+s.phase/360)%1;y=s.shape==="TRIANGLE"?1-4*Math.abs(p-.5):s.shape==="SAW UP"?2*p-1:s.shape==="SQUARE"?(p<.5?.84:-.84):Math.sin(p*Math.PI*2);y*=.83}
+      pts.push((i===0?"M":"L")+(t*w).toFixed(2)+" "+(h/2-y*(h*.43)).toFixed(2))
+    }
+    const title=kind==="mod"?src+" · "+(src.startsWith("ENV")?"ADSR":s.shape+" / "+s.rate):kind==="eq"?"EQ · SPECTRUM":kind==="env"?"AMPLITUDE ENVELOPE":"SCOPE";
+    let grid='';for(let x=0;x<=w;x+=w/8)grid+='<path d="M'+x+' 0 V'+h+'"/>';for(let y=0;y<=h;y+=h/4)grid+='<path d="M0 '+y+' H'+w+'"/>';
+    return '<div class="graph '+(kind==="scope"?"wave ":"")+extra+'" aria-label="'+title+'"><span class="graphlabel">'+title+'</span><svg viewBox="0 0 360 140" preserveAspectRatio="none" role="img" aria-label="'+title+'"><g stroke="#627080" stroke-opacity=".21" fill="none" vector-effect="non-scaling-stroke">'+grid+'</g><path d="'+pts.join(" ")+'" stroke="'+c+'" fill="none" stroke-width="2.2" vector-effect="non-scaling-stroke"/>'+(kind==="mod"?'<line class="scanline" x1="0" y1="0" x2="0" y2="140" stroke="'+c+'" opacity="'+(preview?".75":"0")+'" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><circle class="scanpoint" cx="0" cy="70" r="3.2" fill="'+c+'" opacity="'+(preview?"1":"0")+'"/>':'')+'</svg></div>'
+  }
+  function sourceLine(start,count,title,short=false){return '<div class="source-line">'+(title?'<span class="src-label">'+title+'</span>':'')+sources.slice(start,start+count).map(s=>{let n=rs().filter(r=>r.source===s).length;return '<button type="button" draggable="true" class="cursor-interaction '+(s===selected?"active-source":"")+'" data-source-tab="'+s+'" aria-label="'+s+', '+n+' assignments" aria-pressed="'+(s===selected)+'" style="--c:'+color(s)+'">'+(short?s.split(" ")[1]:s)+(n?'<span>'+n+'</span>':'')+'</button>'}).join("")+'</div>'}
+  const allSources=()=>'<div class="sources">'+sourceLine(0,8,"LFO")+'<div class="source-row">'+sourceLine(8,4,"DRAW")+sourceLine(12,8,"ENV")+'</div></div>';
+  function controls(){let s=sourceSet(),env=selected.startsWith("ENV");
+   const field=(name,content)=>'<div class="field"><label>'+name+'</label>'+content+'</div>';
+   const sel=(k,options)=>'<select data-set="'+k+'" aria-label="'+k+'">'+options.map(o=>'<option '+(s[k]===o?"selected":"")+'>'+o+'</option>').join("")+'</select>';
+   const num=(k,max)=>'<input type="number" aria-label="'+k+'" data-set="'+k+'" min="0" max="'+max+'" value="'+s[k]+'">';
+   return '<div class="controls">'+(env?field("Attack",num("a",100))+field("Decay",num("d",100))+field("Sustain",num("s",100))+field("Release",num("r",100)):field("Shape",sel("shape",["SINE","TRIANGLE","SAW UP","SQUARE"]))+field("Rate",sel("rate",["1/32","1/16","1/8","1/4","1/2","1 BAR","2 BARS","2 Hz"]))+field("Phase °",num("phase",360))+field("Polarity",sel("polarity",["BIPOLAR","UNIPOLAR"])))+field("Trigger",sel("trigger",["FREE","SONG SYNC","TRACK NOTE","INSTRUMENT NOTE","MANUAL"]))+field("Source",btn(s.enabled?"ON":"OFF","source-on",s.enabled))+'</div>';
+  }
+  function routes(){let list=rs().filter(r=>r.source===selected);return '<div class="routes"><div class="route-title"><span>'+selected+' · DESTINATIONS</span><span>'+list.length+'</span></div>'+(list.length?list.map(r=>'<div class="route"><div class="dest">'+esc(labelDest(r.key))+'</div><input type="number" min="-100" max="100" value="'+r.amount+'" data-amount="'+esc(r.key)+'" data-rsource="'+r.source+'" aria-label="Depth '+esc(labelDest(r.key))+'"><button type="button" data-remove="'+esc(r.key)+'" data-rsource="'+r.source+'" aria-label="Remove '+esc(labelDest(r.key))+'">×</button></div>').join(""):'<div class="empty">Drag '+selected+' onto a parameter or right-click a dial to assign it.</div>')+'</div>'}
+  function dock(){
+    let h='<section class="dock '+(collapsed?"collapsed":"")+'" style="--source:'+color(selected)+';'+(dockOverride&&!collapsed?'min-height:'+dockOverride+'px;':'')+'"><div class="resize" data-resize="1" role="separator" aria-label="Drag to resize modulation dock"></div><div class="dockhead"><strong>MODULATION — '+esc(bankName())+'</strong><small>'+ (bank().startsWith("I")?"SHARED ACROSS EDIT / PARAMS / FX 1–4":"INDEPENDENT MIXER BANK") +'</small><div class="actions">'+btn(preview?"PREVIEW ON":"PREVIEW","preview",preview)+btn("MATRIX","matrix")+btn(collapsed?"EXPAND":mode==="expanded"?"BALANCED":"FOCUS","focus",mode==="expanded")+btn(collapsed?"+":"−","collapse",false,'aria-label="Toggle modulation dock"')+'</div></div>';
+    if(design==="adaptive"){h+=allSources()+'<div class="dockbody">'+wave("mod")+controls()+routes()+'</div>'}
+    else if(design==="studio"){h+='<div class="studio-layout"><div class="sources">'+sourceLine(0,8,"LFO",true)+sourceLine(8,4,"DRAW",true)+sourceLine(12,8,"ENV",true)+'</div><div class="studio-editor">'+wave("mod")+controls()+'</div>'+routes()+'</div>'}
+    else{let start=bankView==="LFO"?0:bankView==="DRAW"?8:12,count=bankView==="DRAW"?4:8;h+='<div class="group-select">'+["LFO","DRAW","ENV"].map(g=>btn(g+" "+(g==="DRAW"?4:8),"category:"+g,g===bankView)).join("")+sourceLine(start,count,"")+'</div><div class="focus-body"><div class="focus-editor">'+wave("mod")+controls()+'</div>'+routes()+'</div>'}
+    return h+'<div class="hint">Drag a source to a control · Drag its coloured ring to change depth · Right-click to inspect</div></section>';
+  }
+  function hostPanel(isFx){
+    let ids=["h1","h2","h3","h4","h5"],names=isFx?["INPUT GAIN","RELEASE","THRESHOLD","LOOKAHEAD","OUTPUT"]:["FILTER CUTOFF","RESONANCE","ENV AMOUNT","DRIVE","OUTPUT"];
+    return '<div class="hostpanel"><div class="heading"><strong style="color:#54cef2">'+(isFx?"AU/VST EFFECT":"AU/VST INSTRUMENT")+' · HOSTED PARAMETER CONTROLS</strong><div style="display:flex;gap:4px;flex-wrap:wrap">'+btn("OPEN PLUG-IN WINDOW","plugin",pluginOpen)+btn(showList?"HIDE PARAMETERS":"ALL PARAMETERS","list",showList)+'</div></div><div class="hostknobs">'+ids.map((id,i)=>knob(id)).join("")+'</div><div class="hint">Five assignable dials · Right-click to learn or choose a parameter · Modulation and automation stay in Paula</div>'+(showList?'<div class="plugin-list">'+names.map((n,i)=>'<div class="plugin-row"><span>'+n+'</span>'+btn("MAP / LEARN","inspect:"+destKey(ids[i]))+'</div>').join("")+'</div>':'')+'</div>'
+  }
+  function fxBody(){let name=effectNames[slot];if(slot>=4)return '<div class="hostpanel"><div class="heading">EMPTY INSERT</div><div class="hint">Choose a built-in effect or hosted AU/VST in this slot.</div></div>';if(slot===3)return hostPanel(true);
+    if(slot===0)return '<div class="device-grid">'+module("MORPH FILTER",6,["morph","freq","emph","drive"],wave("scope"))+module("MOVEMENT",6,["lforate","lfodepth","envspeed","mix"],wave("env"))+'</div>';
+    if(slot===1)return '<div class="device-grid">'+module("DYNAMICS",8,["threshold","ratio","attack","release"],wave("eq","scope-large"))+module("OUTPUT",4,["knee","gain","mix"])+'</div>';
+    return '<div class="device-grid">'+module("DELAY",7,["time","feedback","cross"],wave("scope"))+module("COLOUR & MIX",5,["damp","drive","mix"])+'</div>'
+  }
+  function paramsBody(){return '<div class="device-grid">'+module("SAMPLE / INSTRUMENT",7,["start","end","pan"],wave("scope"))+module("UTILITY",5,["vol","out","width"])+module("FILTER",5,["cut","res","envamt","drive"])+module("AMPLITUDE ENVELOPE",7,["atk","dec","sus","rel"],wave("env"))+'</div>'}
+  function sampleBody(){return '<div class="device-grid">'+module("SAMPLE WAVEFORM",12,["start","end","pan"],wave("scope","scope-large"))+module("UTILITY",5,["vol","out","width"])+module("FILTER & AMPLITUDE",7,["cut","res","atk","rel"])+'</div>'}
+  function synthBody(){return '<div class="device-grid">'+module("OSCILLATOR",6,["tune","fine","shape","sub"],wave("scope"))+module("FILTER",6,["cut","res","envamt","drive"])+module("ENVELOPE + ACCENT",8,["atk","dec","sus","rel","accent"])+module("OUTPUT",4,["vol","out","pan"])+'</div>'}
+  let mixSelection="T1",songNotes="## Mix notes\n- Check kick and sub balance\n- Automate the filter in the second section\n- Export reference mix";
+  const trackNames=["AMEN","BASS","SUB","KICK","SNARE","HATS","PAD","STAB","BREAK 2","PERC","RIDE","VOCAL","FX","ATMOS","LEAD","RUMBLE"];
+  const trackColors=["#55c8e8","#a7a5f3","#af9fed","#7bd6bd","#efa3cc","#f0c375","#72cdd0","#e89bb9"];
+  const editPage=()=>instrument==="03"?"host":instrument==="02"?"synth":"sample";
+  const insts=[["01","AMEN BREAK","SAMPLE"],["02","ACID","BL-3"],["03","AU/VST SYNTH","AU"],["04","KICK","SAMPLE"],["05","SNARE","SAMPLE"],["06","HATS","SAMPLE"],["07","ATMOS PAD","SAMPLE"],["08","RAVE STAB","SAMPLE"]];
+  const blocks=[["000","000","INTRO"],["001","001","BUILD"],["002","002","DROP"],["003","002","DROP"],["004","003","BREAK"],["005","004","SECOND DROP"],["006","005","OUTRO"],["007","006","BRIDGE"],["008","007","DROP B"],["009","007","DROP B"],["010","008","DROP B"],["011","009","DROP A"],["012","009","DROP A"]];
+  const mixerLabel=b=>b==="M"?"MASTER":b==="SA"?"SEND A":b==="SB"?"SEND B":b.startsWith("G")?["DRUMS","BASS","SYNTHS","FX","GROUP 5","GROUP 6","GROUP 7","GROUP 8"][Number(b.slice(1))-1]:trackNames[Number(b.slice(1))-1]||b;
+  const mixerNumber=b=>b.startsWith("T")?"TRK "+b.slice(1).padStart(2,"0"):b.startsWith("G")?"GROUP "+b.slice(1):b==="M"?"MASTER":"RETURN";
+  const mixerValue=b=>values[b+"/fader"]??(b==="M"?50:b==="SA"||b==="SB"?46:b.startsWith("G")?50:Math.min(72,41+(Number(b.slice(1))*7)%26));
+  const mixerColor=b=>b==="M"?"#b798ff":b==="SA"?"#70d6a7":b==="SB"?"#e5a3d5":trackColors[(Number(b.slice(1))-1)%8]||"#43c9ef";
+  const fxFor=b=>b==="SA"?["VERB"]:b==="SB"?["DELAY"]:b==="M"?["LIMITER"]:b==="T1"?["COMP","MORPH"]:b==="T2"?["MORPH","DRIVE"]:b==="T3"?["EQ SAT"]:b==="G1"?["BUS COMP"]:b==="G2"?["SATURATE"]:[];
+  function selectMixBank(b){mixSelection=b;if(b.startsWith("T"))strip=+b.slice(1);if(b.startsWith("G"))group=+b.slice(1)}
+  function openMixFx(b,s=0){selectMixBank(b);slot=s;let p=b==="M"?"masterfx":b==="SA"?"sendafx":b==="SB"?"sendbfx":b.startsWith("G")?"groupfx":"trackfx";navTo(p)}
+  function trackTextData(n,row){
+    const written=recorded[noteKey(currentBlock(),n,row)];if(written)return written;let i=(n-1)%8,beats=[4,8,16,8,8,2,16,8],is=(row+i*2)%beats[i]===0;
+    if(!is)return ["···","··","··","···","···"];
+    let notes=["C-3","F-2","G-2","C-3","D-3","F#3","A-3","G-3"],ins=String((i===0?1:i===1?2:i===2?2:i+1)).padStart(2,"0");
+    let vol=["40","38","40","40","38","24","32","30"][i],fx=row%16===0?"C40":row%8===0?"A02":"···",fx2=row%16===0&&i===0?"900":"···";
+    return [notes[i],ins,vol,fx,fx2];
+  }
+  const instMenuItems=[
+    ["save","SAVE INSTRUMENT…"],["load","LOAD INSTRUMENT… (ONE YOU SAVED)"],["name","NAME… (CMD+R)"],
+    ["clear","CLEAR"],["purge","PURGE UNUSED INSTRUMENTS…"],["solo","SOLO (THIS INSTRUMENT ALONE)"],
+    ["replace","REPLACE – KEEP SETTINGS…"],["open","OPEN / LOAD: WHAT KIND?…"]
+  ];
+  function instrumentMore(){
+    return '<div class="inst-more-wrap">'+btn("MORE ▾","inst-more",instMenu)+(instMenu?'<div class="inst-more-menu" role="menu"><strong>INSTRUMENT '+instrument+'</strong>'+instMenuItems.map(([key,label])=>btn(label,"inst-menu:"+key)).join("")+'</div>':"")+'</div>';
+  }
+  function arrangementStrip(){
+    const sectionColors={INTRO:"#47cdec",BUILD:"#70adea",DROP:"#5bd6b1",BREAK:"#d9bf89","SECOND DROP":"#b6a1ed",OUTRO:"#8ea7d3",BRIDGE:"#86b6f4","DROP B":"#5bd6b1","DROP A":"#b69af1"};
+    return '<div class="home-arranger'+focused("arranger")+'" data-area="arranger"><div class="arranger-title"><strong>SONG ARRANGER</strong><span class="spacer"></span><small>Click a section to select its block</small>'+btn("HIDE","arranger")+'</div><div class="arrangement-scroll">'+blocks.map((b,i)=>{
+      const col=sectionColors[b[2]]||"#77b6d0",same=i>0&&b[2]===blocks[i-1][2];
+      return '<button type="button" class="arrangement-cell '+(i===homePos?"on":"")+playMark(i)+'" data-position="'+i+'" data-area="arranger" data-act="songpos:'+i+'" style="--section:'+col+'" title="Position '+b[0]+' · block '+b[1]+'"><span class="arrangement-section">'+(same?"&nbsp;":esc(b[2]))+'</span><span class="arrangement-position">'+b[0]+' <span class="position-marker">'+(playing&&i===playPos?(rec()?"● REC":"▶"):"")+'</span> <small>BLK '+b[1]+'</small></span><span class="arrangement-name">'+esc(b[2])+'</span><span class="arrangement-tracks">'+Array.from({length:8},(_,lane)=>'<i style="opacity:'+(((Number(b[1])+lane*3)%5)<2?0:(lane%3===0?.9:.6))+'"></i>').join("")+'</span></button>';
+    }).join("")+'</div></div>';
+  }
+  function sequenceRows(){
+    return blocks.map((b,i)=>'<button class="seq-row '+(i===homePos?"on":"")+playMark(i)+'" type="button" data-position="'+i+'" data-area="sequence" data-act="songpos:'+i+'"><span>'+b[0]+'</span><span>'+b[1]+(sharedCount(b)>1?' <span class="reused">×'+sharedCount(b)+'</span>':'')+'</span><strong>'+esc(b[2])+'</strong><span class="position-marker">'+(playing&&i===playPos?(rec()?"● REC":"▶"):"")+'</span></button>').join("");
+  }
+  function sequenceTools(){
+    return '<div class="home-panel-tools">'+btn("−","seq-block:-1")+'<span class="block-number">'+blocks[homePos][1]+'</span>'+btn("+","seq-block:1")+btn("ADD","addblock")+btn("NEW","newseq")+btn("DEL","seq-delete")+'</div><div class="home-panel-tools">'+btn("▲","move-block:-1")+btn("▼","move-block:1")+btn("CLONE IN PLACE","cloneblock")+btn("LOOP SECT","toggle:loopsect",!!toggleStates.loopsect)+btn("EDIT ▾","seqedit")+btn("NOTES","notes",homeNotes)+'</div>';
+  }
+  function allSequence(){
+    return '<section class="home-panel all-sequence'+focused("sequence")+'" data-area="sequence"><div class="home-panel-head"><strong>SEQUENCE · SHOW ALL</strong><span class="spacer"></span>'+btn("SHOW ALL","showall",true)+'</div><div class="all-seq-grid">'+sequenceRows()+'</div>'+sequenceTools()+'</section>';
+  }
+  function recordingSettings(){
+    if(!recOptions)return "";
+    return '<div class="recording-menu" role="dialog" aria-label="Recording options"><div class="home-panel-head"><strong>RECORDING</strong><span class="spacer"></span>'+btn("×","rec-options")+'</div>'+btn("STEP ENTRY NOTE-OFFS: "+(stepOffs?"ON":"OFF"),"rec-opt:step",stepOffs)+btn("DETECT CHORDS: "+(detectChords?"ON":"OFF"),"rec-opt:chords",detectChords)+btn("CAPTURE WHAT I PLAYED","capture")+btn("NOTE-OFFS: "+(toggleStates.noteoffs!==false?"ON":"OFF"),"toggle:noteoffs",toggleStates.noteoffs!==false)+btn("FULL VEL: "+(toggleStates.fullvel!==false?"ON":"OFF"),"toggle:fullvel",toggleStates.fullvel!==false)+btn("AUTO INST: "+(toggleStates.autoinst?"ON":"OFF"),"toggle:autoinst",!!toggleStates.autoinst)+'<label>QUANTISE <select data-rec-quantise="1">'+["OFF","1/32","1/16","1/8","1/4"].map(v=>'<option '+(v===quantise?"selected":"")+'>'+v+'</option>').join("")+'</select></label>'+btn("KEYS: "+(directAudition?"DIRECT AUDITION":"THROUGH TRACK FX"),"rec-opt:audition")+btn("RECORDING OUTLINE: "+(recordFlash?"FLASHING":"STEADY"),"rec-opt:flash",recordFlash)+'</div>';
+  }
+  function loadMenu(){
+    return loadKinds?'<div class="recording-menu load-kind-menu" role="dialog"><div class="home-panel-head"><strong>LOAD INSTRUMENT · '+instrument+'</strong>'+btn("×","loadinstrument")+'</div>'+["SAMPLE","BUILT-IN SYNTH","AU/VST","SAVED INSTRUMENT","MIDI","CV","RECORD"].map(k=>btn(k,"load-kind:"+k)).join("")+'</div>':"";
+  }
+  function sampleBodyRecording(){
+    const busy=sampleState==="armed"||sampleState==="recording",sec=Math.floor(sampleTime),state=sampleState==="armed"?"ARMED · "+(sampleTrigger==="THRESHOLD"?"WAITING FOR SIGNAL":"WAITING FOR PLAYBACK"):sampleState==="recording"?"● RECORDING":sampleState==="done"?"TAKE READY":"READY";
+    let choiceRow=(list,current,k)=>'<div class="sample-choices">'+list.map(x=>btn(x,k+":"+x,x===current,busy?"disabled":"")).join("")+'</div>';
+    let rateList=sampleModel==="CLEAN"?["ORIGINAL","8363 Hz","16726 Hz","22050 Hz","28867 Hz"]:sampleModel==="AMIGA"?["8363 Hz","16726 Hz","22050 Hz","28867 Hz"]:["10 kHz","16 kHz","22 kHz","32 kHz","40 kHz"];
+    let waveform='<div class="record-wave '+(sampleState==="recording"?"live-take":"")+'"><span class="graphlabel">TAKE WAVEFORM</span><div class="take-bars">'+Array.from({length:200},(_,i)=>'<i style="height:'+(sampleState==="idle"||sampleState==="armed"?2:Math.max(4,Math.abs(Math.sin(i*1.71)*Math.sin(i*.21))*96))+'%"></i>').join("")+'</div><span class="wave-time">0:00</span></div>';
+    return '<div class="sample-record-layout"><div class="record-title"><strong>RECORD SAMPLE · INSTRUMENT '+instrument+'</strong><span class="spacer"></span>'+btn("AUDIO/MIDI SETTINGS…","sample-settings")+btn("CLOSE","home")+'</div><div class="sample-control-grid">'+
+    '<section class="module"><h3>SOURCE</h3>'+choiceRow(["INPUT","RESAMPLE","RADIO"],sampleSource,"sample-source")+btn("MONITOR","sample-monitor",sampleMonitor)+
+    '<div class="sample-gain-row">'+knob("recgain")+'</div></section>'+
+    '<section class="module"><h3>SAMPLER</h3>'+choiceRow(["CLEAN","AMIGA","S950"],sampleModel,"sample-model")+(sampleModel==="CLEAN"?"":choiceRow(["8 BIT","12 BIT"],sampleBits,"sample-bits")+knob("recdrive"))+'<h3>RATE</h3>'+choiceRow(rateList,sampleRate,"sample-rate")+'</section>'+
+    '<section class="module"><h3>CHANNELS</h3>'+choiceRow(["STEREO","MONO","LEFT","RIGHT"],sampleChannels,"sample-channels")+'<h3>TRIGGER</h3>'+choiceRow(["MANUAL","THRESHOLD","WITH PLAYBACK"],sampleTrigger,"sample-trigger")+ (sampleTrigger==="THRESHOLD"?knob("recthresh"):"")+'</section></div>'+
+    '<section class="module record-meter-module"><h3>INPUT LEVEL</h3><div class="sample-midi-meter"><span>L</span><div class="sample-meter-track"><i style="width:'+(busy?74:0)+'%"></i>'+(sampleTrigger==="THRESHOLD"?'<em style="left:'+base("recthresh")+'%"></em>':"")+'</div><span>R</span><div class="sample-meter-track"><i style="width:'+(busy?62:0)+'%"></i></div><small>−60　−48　−24　−12　−6　0 dB</small></div><div class="record-status-row"><strong class="'+(sampleState==="recording"?"rec-text":"")+'">'+state+'</strong><span class="take-clock">'+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")+'</span><span class="spacer"></span>'+btn(sampleState==="recording"?"● REC":sampleState==="armed"?"ARMED":"RECORD","sample-record",busy)+btn("STOP","sample-stop",false,busy?"":"disabled")+(sampleState==="armed"&&sampleTrigger==="THRESHOLD"?btn("TEST SIGNAL","demo-signal",false,'title="Prototype only: simulated threshold input"'):"")+'</div>'+waveform+'<div class="record-status-row">'+btn("TRIM SILENCE","sample-trim",sampleTrim)+btn("NORMALISE","sample-normalise",sampleNorm)+'<span class="spacer"></span>'+btn("AGAIN","sample-again",false,sampleState==="done"?"":"disabled")+btn("KEEP","sample-keep",false,sampleState==="done"?"":"disabled")+'</div></section></div>';
+  }
+  const demoFiles=[["BREAKS","folder",""],["BASS","folder",""],["PADS","folder",""],["AMEN_172_01.wav","WAV","44.1 kHz · Stereo · 4.46 s"],["THINK_172_02.wav","WAV","44.1 kHz · Mono · 4.46 s"],["KICK_01.wav","WAV","44.1 kHz · Mono · 0.48 s"],["DEEP_SUB_C.wav","WAV","48 kHz · Mono · 2.31 s"],["RAVE_STAB_D.wav","WAV","44.1 kHz · Stereo · 0.83 s"],["ATMOS_PAD_CM.wav","WAV","44.1 kHz · Stereo · 8.92 s"],["VOCAL_CHOP.aiff","AIFF","44.1 kHz · Stereo · 1.23 s"]];
+  const demoSynths=["SUB","REESE","RAVE","ROM","MORPH","ACID","TG 101","HELIX","CRAFTY","PAD","GRANULAR","808","909"];
+  const demoPlugins=[["Serum 2","Xfer Records","AU"],["Serum 2","Xfer Records","VST3"],["Example Synth","Demo manufacturer","AU"],["Example Wavetable","Demo manufacturer","VST3"]];
+  const demoEffects=["MORPH FILTER","COMPRESSOR","DELAY","REVERB","AUTO FILTER","DUB DELAY","PHAT CRUSHER","DIMENSION","TREMolo GATE".toUpperCase(),"LIMITER","EQ SAT","DRIVE"];
+  const demoStations=[["Jungle Radio (demo)","Jungle / Drum & Bass","UK","MP3 · 128 kbps"],["Breakbeat FM (demo)","Breakbeat","UK","AAC · 128 kbps"],["Deep Frequency (demo)","Electronic","Germany","MP3 · 192 kbps"],["Dub Sessions (demo)","Dub / Reggae","UK","MP3 · 128 kbps"],["Underground Mix (demo)","House / Techno","Netherlands","MP3 · 128 kbps"]];
+  const searchMatch=(s,q)=>s.toLowerCase().includes(q.toLowerCase());
+  const listItem=(act,on,items,extra="")=>'<button type="button" class="poc-list-row '+(on?"on":"")+'" data-act="'+esc(act)+'" '+extra+'>'+items.map(x=>'<span>'+esc(x)+'</span>').join("")+'</button>';
+  function demoWave(active=false){
+    return '<div class="record-wave file-wave"><span class="graphlabel">WAVEFORM · PREVIEW</span><div class="take-bars">'+Array.from({length:260},(_,i)=>'<i style="height:'+Math.max(2,Math.abs(Math.sin(i*1.39)*Math.cos(i*.077))*86)+'%"></i>').join("")+'</div>'+(active?'<span class="demo-playhead"></span>':"")+'<span class="wave-time">0:00</span></div>';
+  }
+  function loadDialog(){
+    return pendingLoad?'<div class="recording-menu load-confirm" role="dialog" aria-label="Replace instrument"><div class="home-panel-head"><strong>INSTRUMENT '+instrument+' · LOAD '+esc(pendingLoad)+'</strong></div><p>The instrument already contains '+esc(insts.find(z=>z[0]===instrument)?.[1]||"a sound")+'.</p>'+btn("KEEP SETTINGS &amp; LOAD","confirm-load:keep")+btn("CLEAR SETTINGS &amp; LOAD","confirm-load:clear")+btn("CANCEL","confirm-load:cancel")+'<small>Keep retains compatible settings. Nothing is changed on cancel.</small></div>':"";
+  }
+  function loadBrowser(){
+    let tabs='<div class="slotrow load-tabs" style="grid-template-columns:repeat(5,minmax(0,1fr))">'+["SAMPLES","SYNTHS","VST / AU","MIDI OUT","CV OUT"].map(x=>btn(x,"browser-tab:"+x,browserTab===x)).join("")+'</div>';
+    let body="";
+    if(browserTab==="SAVED INSTRUMENTS"){body='<section class="module browser-list"><h3>SAVED INSTRUMENTS (.PRVI)</h3><div class="poc-list file-list">'+["Amen Kit.prvi","Acid Roller.prvi","Deep Sub.prvi","Atmos Pad.prvi"].map((n,i)=>listItem("file:"+i,selectedFile===i,[n,"PRVI","SAVED INSTRUMENT"])).join("")+'</div></section>'}else if(browserTab==="SAMPLES"){
+      body='<div class="browser-tools">'+["↑ UP","HOME","MUSIC","DESKTOP","DOWNLOADS","DOCUMENTS","DRIVES","FINDER…"].map(x=>btn(x,"browser-folder:"+x)).join("")+'</div><div class="browser-tools">'+[1,2,3,4].map(x=>btn("FAV "+x,"browser-folder:FAV "+x)).join("")+'<span class="browser-path">'+esc(browserFolder)+'</span></div><section class="module browser-list"><h3>FILES</h3><div class="poc-list file-list"><div class="poc-list-head"><span>NAME</span><span>TYPE</span><span>DETAILS</span></div>'+demoFiles.map((f,i)=>searchMatch(f.join(" "),browserSearch)?listItem("file:"+i,selectedFile===i,[f[0],f[1],f[2]]):"").join("")+'</div></section><div class="browser-file-info">'+esc(demoFiles[selectedFile][0])+' · '+esc(demoFiles[selectedFile][2])+'</div>'+demoWave(browserAudition)+'<div class="browser-tools">'+btn("PLAY","browser-play",browserAudition)+btn("STOP","browser-stop")+btn("AUTO PLAY","browser-auto",browserAuto)+'<label class="small-range">VOL <input type="range" data-browser-vol="1" value="'+browserVolume+'"><b>'+browserVolume+'%</b></label></div>';
+    }else if(browserTab==="SYNTHS"){
+      body='<section class="module browser-list"><h3>BUILT-IN SYNTHS</h3><div class="synth-load-grid">'+demoSynths.filter(x=>searchMatch(x,browserSearch)).map(x=>btn(x,"select-synth:"+x,x===chosenSynth)).join("")+'</div><div class="browser-file-info">SELECTED · '+chosenSynth+'</div></section>';
+    }else if(browserTab==="VST / AU"){
+      body='<div class="browser-tools">'+btn("FAVOURITE","plugin-star",starredPlugins.has(chosenPlugin))+btn("FAVOURITES ONLY","browser-favs",browserFavOnly)+'</div><section class="module browser-list"><h3>PLUG-IN INSTRUMENTS</h3><div class="poc-list file-list"><div class="poc-list-head"><span>NAME</span><span>MANUFACTURER</span><span>FORMAT</span></div>'+demoPlugins.map((x,i)=>(!browserFavOnly||starredPlugins.has(i))&&searchMatch(x.join(" "),browserSearch)?listItem("plugin-pick:"+i,chosenPlugin===i,[(starredPlugins.has(i)?"★ ":"")+x[0],x[1],x[2]]):"").join("")+'</div></section>';
+    }else body='<section class="module browser-list"><h3>'+browserTab+'</h3><div class="browser-file-info">Choose output and channel in the existing native '+browserTab+' page. Device inventory not available in a visual demo.</div></section>';
+    return '<div class="load-workspace"><div class="record-title"><strong>LOAD INTO INSTRUMENT '+instrument+'</strong><span class="spacer"></span>'+btn("CLOSE","home")+'</div>'+tabs+'<div class="browser-search"><input type="search" data-browser-search="1" value="'+esc(browserSearch)+'" placeholder="SEARCH '+browserTab+'"></div>'+body+'<div class="browser-tools">'+btn("LOAD INTO "+instrument,"browser-load",false,["MIDI OUT","CV OUT"].includes(browserTab)?"disabled":"")+'</div></div>';
+  }
+  function fxPicker(){
+    let names=fxBrowserTab==="BUILT-IN"?demoEffects:["FabFilter Pro-L 2 (AU)","AIR Delay Pro (VST3)","Devastor 2 (AU)","Example Effect (VST3)"];
+    return '<div class="load-workspace"><div class="record-title"><strong>LOAD EFFECT · INSERT '+(fxBrowserSlot+1)+'</strong><span class="spacer"></span>'+btn("CANCEL","fx-picker-close")+'</div><div class="slotrow" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+["BUILT-IN","VST / AU"].map(x=>btn(x,"fx-tab:"+x,fxBrowserTab===x)).join("")+'</div><div class="browser-search"><input type="search" data-fx-search="1" value="'+esc(fxSearch)+'" placeholder="SEARCH EFFECTS"></div><section class="module browser-list"><h3>'+fxBrowserTab+' EFFECTS</h3><div class="poc-list fx-load-grid">'+names.filter(x=>searchMatch(x,fxSearch)).map(x=>listItem("fx-pick:"+x,x===fxSelected,[x])).join("")+'</div></section><div class="browser-tools">'+btn("LOAD EFFECT","fx-load",false,fxSelected?"":"disabled")+btn("CANCEL","fx-picker-close")+'</div></div>';
+  }
+  function tableBody(){
+    let banks=[["01","ROLLING ARP","Arp"],["02","BASS PULSE","Rhythm"],["03","OCTAVE JUMP","Pitch"],["04","REVERSE CHOP","FX"],["05","JUNGLE STUTTER","Rhythm"]];
+    let instr=tableView==="INSTRUMENT TABLE";
+    const grid='<section class="module table-editor"><h3>'+(instr?"INSTRUMENT "+instrument:"BANK TABLE "+String(tableBankSlot+1).padStart(2,"0"))+'</h3><div class="browser-tools">'+btn("ON","table-on",tableOn)+btn("−","table-speed:-1")+'<span>SPEED '+tableSpeed+'</span>'+btn("+","table-speed:1")+btn("NEW COMMANDS","table-cmds",tableNewCmds)+btn("PRESETS…","table-presets")+btn("COPY","table-copy")+btn("PASTE","table-paste")+btn("CLEAR","table-clear")+(instr?btn("TO BANK","table-view:TABLE BANK"):btn("TO INSTRUMENT","table-view:INSTRUMENT TABLE"))+'</div><div class="table-pattern"><div class="table-head"><span>ROW</span><span>NOTE</span><span>VOL</span><span>FX1</span><span>FX2</span></div>'+Array.from({length:32},(_,r)=>'<button type="button" class="table-row '+(r===tableSelectedRow?"on":"")+'" data-act="table-row:'+r+'"><span>'+r.toString(16).toUpperCase().padStart(2,"0")+'</span><span>'+esc(tableCells[r]|| (r===0?"+00":r===1?"+07":r===2?"+12":r===3?"+07":"···"))+'</span><span>'+ (r<4?"40":"··")+'</span><span>'+ (r===0?"C40":"···")+'</span><span>···</span></button>').join("")+'</div></section>';
+    return '<div class="table-workspace"><div class="record-title"><strong>TABLE</strong><span class="spacer"></span>'+btn("INSTRUMENT TABLE","table-view:INSTRUMENT TABLE",instr)+btn("TABLE BANK","table-view:TABLE BANK",!instr)+btn("HOLD TO PLAY","preview",preview)+btn("?","table-help")+btn("CLOSE","home")+'</div><div class="table-body '+(instr?"table-instrument":"")+'">'+(!instr?'<section class="module table-bank"><h3>TABLE BANK</h3><div class="browser-search"><input type="search" data-table-search="1" placeholder="SEARCH NAME, CATEGORY OR NUMBER" value="'+esc(tableSearch)+'"></div><div class="browser-tools">'+btn("SHOW: "+tableCategory,"table-filter")+btn("EMPTY SLOTS","table-empty",showEmptyTables)+'</div><div class="poc-list bank-list">'+banks.map((b,i)=>searchMatch(b.join(" "),tableSearch)&& (tableCategory==="ALL"||b[2]===tableCategory)?listItem("table-bank:"+i,tableBankSlot===i,b):"").join("")+(showEmptyTables?Array.from({length:11},(_,i)=>listItem("table-bank:"+(i+5),tableBankSlot===i+5,[String(i+6).padStart(2,"0"),"EMPTY","—"])).join(""):"")+'</div><div class="browser-tools">'+["ADD","EDIT","CLONE","RENAME","CATEGORY","DELETE","IMPORT…","EXPORT…"].map(x=>btn(x,"table-command:"+x)).join("")+'</div></section>':"")+grid+'</div>'+(tablePreset?'<div class="recording-menu"><div class="home-panel-head"><strong>TABLE PRESETS</strong>'+btn("×","table-presets")+'</div>'+["ARPEGGIO","OCTAVE PULSE","ROLL","VOLUME FADE"].map(x=>btn(x,"table-load:"+x)).join("")+'</div>':"")+'</div>';
+  }
+  function radioBody(){
+    let list=demoStations.map((r,i)=>({r,i})).filter(({r,i})=>searchMatch(r.join(" "),radioSearch)&&(radioGroup!=="STARRED"||radioStars.has(i))&&(radioGroup!=="RECENT"||radioRecents.has(i)));
+    return '<div class="radio-workspace"><div class="record-title"><strong>INTERNET RADIO</strong><span class="spacer"></span>'+btn("CLOSE","home")+'</div><div class="browser-search"><input type="search" data-radio-search="1" value="'+esc(radioSearch)+'" placeholder="TYPE TO SEARCH, THEN ENTER"></div><div class="radio-body"><section class="module browser-list"><h3>STATIONS · '+list.length+'</h3><div class="browser-tools">'+["GENRE","COUNTRY","STARRED","RECENT"].map(x=>btn(x,"radio-group:"+x,radioGroup===x)).join("")+'</div><div class="poc-list radio-list"><div class="poc-list-head"><span>STATION</span><span>GENRE</span><span>COUNTRY / FORMAT</span></div>'+list.map(({r,i})=>listItem("radio-pick:"+i,radioStation===i,[(radioStars.has(i)?"★ ":"")+r[0],r[1],r[2]+" · "+r[3]])).join("")+'</div></section><section class="module radio-player"><h3>NOW PLAYING</h3><strong class="radio-name">'+esc(demoStations[radioStation][0])+'</strong><small>'+esc(demoStations[radioStation][1])+' · '+esc(demoStations[radioStation][3])+'</small><span class="browser-file-info">'+(radioPlaying?"PLAYING · DEMO ONLY":"STOPPED")+'</span><div class="sample-midi-meter"><span>L</span><div class="sample-meter-track"><i style="width:'+(radioPlaying?73:0)+'%"></i></div><span>R</span><div class="sample-meter-track"><i style="width:'+(radioPlaying?65:0)+'%"></i></div></div><div class="browser-tools">'+btn(radioPlaying?"STOP":"PLAY","radio-play",radioPlaying)+btn(radioStars.has(radioStation)?"UNSTAR":"STAR","radio-star",radioStars.has(radioStation))+'</div><label class="small-range">VOL <input type="range" data-radio-vol="1" value="'+radioVol+'"><b>'+radioVol+'%</b></label><h3>GRAB LAST</h3><div class="browser-tools">'+[5,10,20,30].map(v=>btn(v+" S","radio-length:"+v,radioLength===v)).join("")+'</div>'+btn("GRAB","radio-grab",false,radioPlaying?"":"disabled")+'</section></div></div>';
+  }
+  function automationStrip(){
+    let active=rec()&&recAuto;
+    return '<section class="home-automation"><div class="home-panel-head"><strong>AUTOMATION · BLOCK '+currentBlock()+'</strong><span class="spacer"></span>'+(active?'<span class="rec-text">● REC AUTO</span>':"")+btn("×","toggle:automation")+'</div><div class="automation-edit"><div class="automation-side"><select aria-label="Automation destination"><option>INSTRUMENT 02 · FILTER CUTOFF</option><option>TRACK 01 · FADER</option><option>FX 1 · FREQUENCY</option></select><div class="browser-tools">'+["POINTS","LINES","CURVES"].map(x=>btn(x,"auto-mode:"+x,autoMode===x)).join("")+'</div></div><div class="auto-graph"><svg viewBox="0 0 700 100" preserveAspectRatio="none"><path d="M0 95 L135 60 L280 78 L420 18 L560 42 L700 12" fill="none" stroke="'+(active?"#ff5971":"#5ecded")+'" stroke-width="2"/>'+[0,135,280,420,560,699].map((x,i)=>'<circle cx="'+x+'" cy="'+[95,60,78,18,42,12][i]+'" r="3.5" fill="'+(active?"#ff5971":"#5ecded")+'"/>').join("")+'</svg></div></div></section>';
+  }
+  function homeBody(){
+    const inst=insts.find(z=>z[0]===instrument)||insts[1],start=homeBank*homeCols+1,cols=Array.from({length:homeCols},(_,i)=>start+i).filter(n=>n<=16),rows=Array.from({length:Math.max(16,Math.min(40,Math.floor((window.innerHeight-235)/24)))},(_,i)=>i);
+    let left='<aside class="home-side"><section class="home-panel'+focused("sequence")+'" data-area="sequence"><div class="home-panel-head"><strong>SEQUENCE</strong><span class="spacer"></span>'+btn("ARRANGER","arranger",arranger)+btn("SHOW ALL","showall",showAllSeq)+'</div><div class="seq-list">'+sequenceRows()+'</div>'+sequenceTools()+'</section><section class="home-panel blockmini'+focused("block")+'" data-area="block"><div class="home-panel-head"><strong>BLOCK · '+(blockLines/16)+' BARS</strong><span class="spacer"></span><select data-home-grid="1" aria-label="Tracker grid"><option>GRID 4</option><option>GRID 8</option><option>GRID 16</option></select></div><div class="home-panel-tools"><span>BLOCK</span>'+btn("−","block-pick:-1")+'<span class="block-number">'+currentBlock()+'</span>'+btn("+","block-pick:1")+'<span>OF '+String(Math.max(...blocks.map(b=>Number(b[1])))).padStart(3,"0")+'</span></div><div class="home-panel-tools"><span>LINES</span>'+btn("−","lines:-16")+'<span class="block-number">'+blockLines+'</span>'+btn("+","lines:16")+btn("×2","lines:double")+btn("½","lines:half")+btn("NEW","block-new")+btn("CLONE","block-clone")+btn("MORE ▾","blockedit")+'</div></section><section class="home-panel inst-panel'+focused("instruments")+'" ><div class="home-panel-head"><strong>INSTRUMENTS</strong>'+btn("LOAD","loadinstrument")+'</div><div class="inst-list" data-area="instruments">'+insts.map((z,i)=>'<button class="inst-row '+(z[0]===instrument?"on":"")+'" type="button" data-act="instrument:'+z[0]+'"><span>'+z[0]+'</span><strong>'+z[1]+'</strong><small>'+z[2]+'</small>'+(i<3?'<i aria-label="Instrument activity" style="--activity:'+([72,37,23][i])+'%"></i>':'<i style="--activity:0%"></i>')+'</button>').join("")+'</div><div class="inst-detail"><span>'+inst[0]+' · '+inst[1]+'</span><span class="value">OUT '+fmt(values["I"+instrument+"/out"]??50,"db")+'</span></div><div class="home-panel-tools">'+btn("EDIT","page:"+editPage())+btn("PARAMS","page:params")+btn("EQ","instrument-eq")+btn("FX","page:fx")+btn("LOOP","toggle:instrument-loop",!!toggleStates["instrument-loop"])+btn("SOLO","toggle:instrument-solo",!!toggleStates["instrument-solo"])+instrumentMore()+'</div><div class="home-panel-tools instrument-quick"><span>OUT</span>'+btn("−","inst-out:-1")+'<span class="block-number">'+fmt(values["I"+instrument+"/out"]??50,"db")+'</span>'+btn("+","inst-out:1")+'<span>FINE</span>'+btn("−","inst-tune:fine:-1")+'<span class="block-number">'+(values["I"+instrument+"/fine-demo"]||0)+'</span>'+btn("+","inst-tune:fine:1")+'<span>TRNS</span>'+btn("−","inst-tune:transpose:-1")+'<span class="block-number">'+(values["I"+instrument+"/transpose-demo"]||0)+'</span>'+btn("+","inst-tune:transpose:1")+'</div>'+ (inst[2]==="SAMPLE"?'<button type="button" class="inst-wave" data-act="page:sample" title="Open sample editor"><span>'+Array.from({length:90},(_,i)=>'<i style="height:'+Math.max(4,Math.abs(Math.sin(i*2.1)*Math.cos(i*.19))*100)+'%"></i>').join("")+'</span><small>44100 HZ ST</small></button>':"")+(instAction?'<div class="instrument-demo-note">'+esc(instAction)+btn("×","inst-dismiss")+'</div>':"")+'</section></aside>';
+    let pattern='<section class="pattern-panel" data-area="page"><div class="pattern-toolbar"><strong>BLOCK '+currentBlock()+' · '+blocks[homePos][2]+'</strong><span class="spacer"></span>'+btn("◀","homebank:-1",false,homeBank===0?"disabled":"")+btn(String(start).padStart(2,"0")+"–"+String(cols[cols.length-1]).padStart(2,"0"),"homecols",homeCols===4,'aria-label="Toggle four or eight visible tracks"')+btn("▶","homebank:1",false,(homeBank+1)*homeCols>=16?"disabled":"")+btn("FX2","homefx2",homeFx2)+btn("ARRANGER","arranger",arranger)+btn(homeFocus?"SHOW PANELS":"PATTERN FOCUS","homefocus",homeFocus)+'</div><div class="tracker-record-frame'+(editEnabled?" edit-frame":"")+(rec()?" record-frame":"")+(rec()&&recordFlash?" flash-rec":"")+'"><div class="pattern-trackheads" style="--lanes:'+cols.length+'"><div class="rowhead">ROW</div>'+cols.map(n=>'<button type="button" data-act="select-track:'+n+'" class="pattern-trackhead '+(n===strip?"on":"")+(rec()&&n===strip?" rec-track":"")+'" data-track="'+n+'" style="--c:'+mixerColor("T"+n)+'"><span>'+String(n).padStart(2,"0")+'</span> '+trackNames[n-1]+'</button>').join("")+'</div><div class="pattern-columnheads" style="--lanes:'+cols.length+'"><div></div>'+cols.map(n=>'<div class="tracker-cell heads '+(homeFx2?"hasfx2":"")+'"><span>NOTE</span><span>IN</span><span>VL</span><span>FX</span>'+(homeFx2?'<span>FX2</span>':'')+'</div>').join("")+'</div><div class="pattern-rows">'+rows.map(r=>{let row=(r+Math.max(0,homeRow-8))%64;return '<div class="tracker-row '+(row===homeRow?"active-row":"")+' '+(row%4===0?"beat":"")+(playing&&row===playRow&&currentBlock()===blocks[playPos][1]?" play-row":"")+'" data-row="'+row+'" style="--lanes:'+cols.length+'"><button type="button" class="rowhead" data-act="row:'+row+'">'+row.toString(16).toUpperCase().padStart(2,"0")+'</button>'+cols.map(n=>{let d=trackTextData(n,row);return '<button type="button" data-act="note:'+n+':'+row+'" class="tracker-cell '+(homeFx2?"hasfx2":"")+' '+(n===strip?"selected-lane":"")+(rec()&&n===strip?" rec-track":"")+'" data-track="'+n+'"><span class="'+(d[0]==="···"?"empty-cell":"note-cell")+'">'+d[0]+'</span><span class="inst-cell">'+d[1]+'</span><span class="vol-cell">'+d[2]+'</span><span class="fx-cell">'+d[3]+'</span>'+(homeFx2?'<span class="fx-cell">'+d[4]+'</span>':'')+'</button>'}).join("")+'</div>'}).join("")+'</div></div><div class="pattern-footer"><span>LINE '+String(homeRow).padStart(2,"0")+' / '+(blockLines-1)+'</span><span>TRACK '+String(strip).padStart(2,"0")+'</span><span class="spacer"></span><span>INSTRUMENT '+instrument+'</span></div></section>';
+    if(arranger&&!homeNotes){pattern=pattern.replace('<section class="pattern-panel" data-area="page">','<section class="pattern-panel" data-area="page">'+arrangementStrip())}
+
+    if(homeNotes){pattern='<section class="pattern-panel"><div class="pattern-toolbar"><strong>SONG NOTES</strong><span class="spacer"></span>'+btn("BACK TO PATTERN","notes")+'</div><textarea data-notes="1" class="song-notes" aria-label="Song notes">'+esc(songNotes)+'</textarea></section>'}
+    if(toggleStates.automation&&!homeNotes&&!showAllSeq)pattern=pattern.replace("</section>",automationStrip()+"</section>");
+    if(showAllSeq)return allSequence();
+    return '<div class="home-body '+(homeFocus?"pattern-focus":"")+'">'+(homeFocus?"":left)+pattern+'</div>';
+  }
+  function mixerBody(groups){
+    let n=groups?8:16, count=groups?Math.min(mixerWidth,8):mixerWidth,first=(groups?groupBank:mixerBank)*count+1, keys=Array.from({length:Math.min(count,n-first+1)},(_,i)=>(groups?"G":"T")+(first+i));if(!keys.length)keys=[groups?"G1":"T1"];
+    keys.push("SA","SB","M");
+    const overview=mixerWidth===16,compact=mixerMode==="compact",faders=mixerMode==="faders";
+    let bar='<div class="mixer-toolbar"><div class="mix-width">'+btn("4 WIDE","mix-width:4",mixerWidth===4)+btn("8 CHANNELS","mix-width:8",mixerWidth===8)+(!groups?btn("ALL 16","mix-width:16",mixerWidth===16):"")+'</div><div class="mix-bank">'+btn("◀","mixbank:-1",false,first===1?"disabled":"")+'<strong>'+String(first).padStart(2,"0")+"–"+String(Math.min(n,first+count-1)).padStart(2,"0")+'</strong>'+btn("▶","mixbank:1",false,first+count>n?"disabled":"")+'</div><span class="spacer"></span><div class="mix-modes">'+btn("COMPACT","mixmode:compact",compact)+btn("FULL","mixmode:full",mixerMode==="full")+btn("FADERS","mixmode:faders",faders)+'</div></div>';
+    let selected=mixSelection;
+    let grid='<div class="mix-labelrow"><span>'+esc(mixerNumber(selected))+' · '+esc(mixerLabel(selected))+'</span><div>'+btn("EQ","mixeq:"+selected)+btn("FX","mixfx:"+selected+":0")+btn(collapsed?"MODULATE":"HIDE MODULATION","collapse",!collapsed)+'</div></div><div class="mixer-grid new-mixer '+(overview?"all-sixteen":"")+' '+(faders?"faders-only":compact?"compact-mix":"full-mix")+'" style="--channels:'+keys.length+'">';
+    for (const b of keys){
+      const col=mixerColor(b),active=b===selected,hasGroup=b.startsWith("T"),isGroup=b.startsWith("G"),isReturn=b==="SA"||b==="SB",isMaster=b==="M",effects=fxFor(b),v=mixerValue(b),groupDest=routesTo[b]||0,db=fmt(v,"db");
+      let stripTitle='<button type="button" class="mix-strip-header '+(active?"on":"")+'" data-act="select-mix:'+b+'"><span>'+esc(mixerNumber(b))+'</span><strong>'+esc(mixerLabel(b))+'</strong></button>';
+      let inserts=faders?"":'<div class="mix-ins">'+btn("EQ","mixeq:"+b)+Array.from({length:compact?effects.length:8},(_,j)=>btn(effects[j]||"—","mixfx:"+b+":"+j,!!effects[j],'aria-label="'+esc((effects[j]||"Empty insert")+" "+(j+1))+'"')).join("")+(compact?btn("+ "+(8-effects.length)+" EMPTY","fxchooser:"+b):"")+'</div>';
+      let routing=faders?"":'<div class="mix-routing">'+(!isMaster?'<div class="sendline">'+btn("A "+(values[b+"/sendA"]??0)+"%","mixroute:"+b+":sendA")+btn(sendModes[b+"A"]||"POST","sendmode:"+b+":A",false,'aria-label="Send A pre or post"')+'</div><div class="sendline">'+btn("B "+(values[b+"/sendB"]??0)+"%","mixroute:"+b+":sendB")+btn(sendModes[b+"B"]||"POST","sendmode:"+b+":B",false,'aria-label="Send B pre or post"')+'</div>':"")+(!isMaster?btn("PAN "+fmt(values[b+"/pan"]??50,"pan"),"mixroute:"+b+":pan"):"")+(hasGroup?'<div class="group-label">TO '+(groupDest?"G"+groupDest:"MASTER")+'</div><div class="groups">'+Array.from({length:8},(_,j)=>btn("G"+(j+1),"groupassign:"+b+":"+(j+1),groupDest===j+1)).join("")+'</div>':isGroup?btn("TO "+(groupDest?"G"+groupDest:"MASTER"),"group-route:"+b):isReturn?'<div class="group-label">RETURN TO MASTER</div>':"")+'</div>';
+      let route=rs(b).find(r=>r.key==="fader");
+      let level=v===0?0:Math.max(0,Math.min(95,32+(Number(b.slice(1))||2)*7)); 
+      grid+='<div class="strip '+(active?"selected":"")+'" style="--track-color:'+col+'">'+stripTitle+inserts+routing+'<div class="faderzone"><div class="db-scale"><span>+6</span><span>0</span><span>−6</span><span>−12</span><span>−24</span><span>−48</span><span>−∞</span></div><input type="range" min="0" max="100" value="'+v+'" data-fader="'+(b.slice(1)||0)+'" data-mixbank="'+b+'" aria-label="'+esc(mixerLabel(b))+' fader" style="--track-color:'+col+'"><div class="stereo-meters"><div class="fader-meter" style="--h:'+level+'%"><i></i></div><div class="fader-meter" style="--h:'+Math.max(0,level-8)+'%"><i></i></div></div></div><div class="db">'+db+'</div>'+(route?'<button type="button" class="mix-mod-tag" data-act="mixroute:'+b+':fader" style="color:'+color(route.source)+'">'+route.source+' '+(route.amount>=0?"+":"")+route.amount+'%</button>':"")+'<div class="ms">'+btn("M","mute:"+b,!!mutes[b],'aria-label="Mute '+esc(mixerLabel(b))+'"')+btn("S","solo:"+b,!!solos[b],'aria-label="Solo '+esc(mixerLabel(b))+'"')+'</div></div>';
+    }
+    return bar+grid+'</div>';
+  }
+
+  function matrixBody(){
+    const owner=b=>b.startsWith("I")?"INSTRUMENT "+b.slice(1)+" · "+(insts.find(z=>z[0]===b.slice(1))?.[1]||"INSTRUMENT"):b.startsWith("T")?mixerNumber(b)+" · "+mixerLabel(b):b.startsWith("G")?mixerNumber(b)+" · "+mixerLabel(b):mixerLabel(b);
+    let active=Object.entries(routeBanks).filter(([b,list])=>list.length);
+    return '<div class="matrix"><div class="route-title"><span>PROJECT MODULATION · ALL ACTIVE BANKS</span><span>'+active.length+' BANKS / '+Object.values(routeBanks).flat().length+' ROUTES</span></div>'+active.map(([b,list])=>'<section class="matrix-bank"><div class="matrix-bank-title"><strong>'+esc(owner(b))+'</strong><span>'+list.length+' ROUTES</span></div><div class="matrix-row header"><span>SOURCE</span><span>DESTINATION</span><span>DEPTH</span><span class="matrix-kind">POLARITY</span><span></span></div>'+list.map(r=>'<div class="matrix-row"><select data-matrix-src="'+esc(r.key)+'" data-bank="'+b+'" data-old-source="'+r.source+'" aria-label="Source for '+esc(labelDest(r.key))+'" style="color:'+color(r.source)+'">'+sources.map(src=>'<option '+(src===r.source?"selected":"")+'>'+src+'</option>').join("")+'</select><button type="button" class="matrix-destination" data-act="matrixgoto:'+b+':'+esc(r.key)+'">'+esc(labelDest(r.key))+'</button><input type="number" min="-100" max="100" value="'+r.amount+'" data-matrix-key="'+esc(r.key)+'" data-bank="'+b+'" data-rsource="'+r.source+'" aria-label="Depth '+esc(labelDest(r.key))+'"><span class="matrix-kind">'+(r.source.startsWith("ENV")?"UNI":"BI")+'</span><button type="button" data-matrix-remove="'+esc(r.key)+'" data-bank="'+b+'" data-rsource="'+r.source+'" aria-label="Remove route">×</button></div>').join("")+'</section>').join("")+'</div>'
+  }
+  let beforeMatrix="synth";
+  function render(){
+    let fx=["fx","trackfx","groupfx","sendafx","sendbfx","masterfx"].includes(page),mx=page==="mixer"||page==="groups",eq=page==="eq",matrix=page==="matrix",home=page==="home",sampling=page==="sampling",libraryPage=["browser","fxpicker","table","radio"].includes(page);
+    let title=home?"PATTERN":matrix?"MODULATION MATRIX":page==="synth"?"BL-3 BASS LINE":page==="sample"?"INSTRUMENT "+bankName()+" — SAMPLE EDIT":page==="params"?"INSTRUMENT "+bankName()+" — PARAMS":page==="host"?"INSTRUMENT "+bankName()+" — PLUG-IN":mx?page==="groups"?"SUBGROUP MIXER":"MIXER":eq?"CHANNEL EQ · "+(eqBank.startsWith("I")?instrument:mixerLabel(eqBank)):bankName()+" — INSERT "+(slot+1);
+    let content=home?homeBody():sampling?sampleBodyRecording():page==="browser"?loadBrowser():page==="fxpicker"?fxPicker():page==="table"?tableBody():page==="radio"?radioBody():matrix?matrixBody():page==="params"?paramsBody():page==="synth"?synthBody():page==="sample"?sampleBody():page==="host"?hostPanel(false):mx?mixerBody(page==="groups"):eq?'<div class="device-grid">'+module("EQ",12,["freq","gain","emph"],wave("eq","scope-large"))+'</div>':fxBody();
+    app.dataset.mode=mode;app.dataset.view=page;app.dataset.dock=collapsed?"collapsed":"open";app.dataset.mixmode=mixerMode;app.dataset.recording=rec()?"live":editEnabled?"edit":"off";
+    let inst=insts.find(z=>z[0]===instrument)||insts[1];
+    let filemenu=menuOpen?'<div class="app-menu"><strong>PROJECT</strong>'+["NEW","LOAD","SAVE","SAVE AS","COLLECT ALL & SAVE","STORAGE LOCATIONS"].map(n=>btn(n,"menuitem:"+n)).join("")+'<strong>WORKSPACE</strong>'+btn("KEYBOARD SHORTCUTS","menuitem:KEYBOARD SHORTCUTS")+btn("BUGS & REQUESTS","menuitem:BUGS & REQUESTS")+'<strong>PLAY / RECORD</strong>'+btn("FULL VEL","toggle:fullvel",toggleStates.fullvel!==false)+btn("NOTE-OFFS","toggle:noteoffs",toggleStates.noteoffs!==false)+btn("AUTO INST","toggle:autoinst",!!toggleStates.autoinst)+btn("CAPTURE","capture",false,'title="Capture the most recent played notes"')+btn("CLOSE MENU","menu")+'</div>':"";
+    let chooser=fxChooser?'<div class="slot-chooser"><strong>'+esc(mixerLabel(fxChooser))+' · INSERT SLOTS</strong>'+Array.from({length:8},(_,i)=>btn((i+1)+" · "+(fxFor(fxChooser)[i]||"EMPTY"),"mixfx:"+fxChooser+":"+i,!!fxFor(fxChooser)[i])).join("")+btn("CLOSE","closechooser")+'</div>':"";
+    const topbar='<div class="topbar"><span class="brand">⋈ TWISTED TRACKER</span><span class="songname">“DARK BRISTOL ROLLER”</span><span class="clock">'+currentTime()+' / 04:57</span><span style="color:#aeb9c5;font-size:11px">CPU 7%</span><div class="monitor">MONITOR <b>20%</b><span class="meterbar"><i></i><i></i></span></div></div>';
+    const toolbar='<div class="transport clean-transport"><div class="button-group">'+btn("☰","menu",menuOpen)+btn("LOAD","toggle:load")+btn("SAVE","toggle:save")+btn("UNDO","undo")+btn("REDO","toggle:redo")+'</div><div class="button-group transport-play">'+btn("▶ SONG","play:song",playing&&playKind==="song")+btn("▶ BLOCK","play:block",playing&&playKind==="block")+btn("■ STOP","transport-stop")+btn("● EDIT","edit-mode",editEnabled,'title="Edit mode · right-click for recording options"')+btn("LOOP","toggle:loop",!!toggleStates.loop)+btn("FOLLOW","toggle:follow",toggleStates.follow!==false)+'</div><div class="button-group tempo-group"><span>BPM <b>172</b></span><span>SPD <b>6</b></span><span>OCT <b>3</b></span><span>STEP <b>0</b></span></div></div>';
+    const mainnav='<div class="navline clean-nav"><div class="navcluster primary-nav">'+btn("HOME","home",home)+btn("MIXER","mixer",page==="mixer")+btn("GROUPS","page:groups",page==="groups")+btn("MODULATION","matrix",matrix)+'</div><div class="navcluster inst-nav"><select data-inst="1" aria-label="Select instrument">'+insts.map(z=>'<option value="'+z[0]+'" '+(instrument===z[0]?"selected":"")+'>'+z[0]+' · '+z[1]+'</option>').join("")+'</select>'+btn("PARAMS","page:params",page==="params")+btn("EDIT","page:"+editPage(),page==="synth"||page==="sample"||page==="host")+btn("INSTR FX","page:fx",page==="fx")+'</div><div class="navcluster mixfx-nav"><select data-mixfx-nav="1" aria-label="Mixer effect pages"><option value="">MIXER FX…</option>'+nav.filter(([id])=>["trackfx","groupfx","sendafx","sendbfx","masterfx"].includes(id)).map(([id,n])=>'<option value="'+id+'" '+(page===id?"selected":"")+'>'+n+'</option>').join("")+'</select></div></div>';
+    let secondary=home?'<div class="secondary-tools"><span class="context-label">'+(home?"SONG / PATTERN":mx?"MIXER":matrix?"PROJECT ROUTES":"DEVICE EDITOR")+'</span><span class="keyboard-status">KEYS: '+focusNames[areaFocus]+'</span>'+ (editEnabled?'<span class="rec-state">'+(rec()?'● RECORDING · TRACK '+String(strip).padStart(2,'0'):'● EDIT · STEP ENTRY')+'</span>':playing?'<span class="playing-state">▶ PLAYING</span>':'')+'<span class="spacer"></span>'+btn("FULL VEL","toggle:fullvel",toggleStates.fullvel!==false)+btn("NOTE-OFFS","toggle:noteoffs",toggleStates.noteoffs!==false)+btn("AUTO INST","toggle:autoinst",!!toggleStates.autoinst)+btn("CAPTURE","capture",false,'title="Capture the most recent played notes"')+'</div>':'';
+    app.innerHTML=topbar+toolbar+mainnav+secondary+filemenu+'<div class="app-main"><div class="workspace">'+((home||sampling||libraryPage)?"":'<div class="workhead"><strong>'+title+'</strong><small>'+(page==="synth"?"BASS LINE + DEVIL FISH":fx?(effectNames[slot]||"EMPTY"):matrix?"SOURCE / DESTINATION / DEPTH":"")+'</small><div class="tools">'+(fx?btn("EFFECT…","fx-picker-open")+btn("BYPASS","toggle:bypass",!!toggleStates.bypass)+btn("PRESETS","toggle:presets"):page==="synth"?btn("303","toggle:303",true)+btn("HOLD TO PLAY","preview",preview):matrix?btn("BACK","back"):eq?btn("BACK","back-eq"):"")+'</div></div>')+(fx?'<div class="slotrow" style="grid-template-columns:repeat('+(page==="fx"?4:8)+',minmax(0,1fr))">'+(page==="fx"?effectNames:[...effectNames,"EMPTY","EMPTY","EMPTY","EMPTY"]).map((n,i)=>btn((i+1)+": "+n,"slot:"+i,slot===i)).join("")+'</div>':'')+'<div class="device-region">'+content+'</div>'+((matrix||home||sampling||libraryPage||(mx&&collapsed))?"":dock())+'</div>'+chooser+recordingSettings()+loadMenu()+loadDialog()+(pluginOpen?'<div class="plugin-overlay"><div class="plugin-title"><strong>INSTRUMENT '+esc(instrument)+' · HOSTED PLUG-IN</strong>'+btn("CLOSE WINDOW","plugin")+'</div><div class="plugin-inner"><div class="hint">Floating editor placeholder · actual third-party interface is unchanged</div>'+wave("scope","scope-large")+'<div class="knobs">'+["h1","h2","h3","h4","h5"].map(id=>knob(id)).join("")+'</div></div></div>':'')+'</div><div class="footer"><span>AUDIO A1200</span>'+btn("BIG VIEW",home?"homefocus":"focus",home?homeFocus:mode==="expanded")+btn("PANELS",home?"homefocus":"collapse",home?!homeFocus:!collapsed)+btn("POLAR","noop",true)+btn("SPECTRUM","toggle:spectrum",!!toggleStates.spectrum)+btn("FX2",home?"homefx2":"toggle:fx2",home?homeFx2:!!toggleStates.fx2)+btn("AUTOMATION","toggle:automation",!!toggleStates.automation)+btn("REC AUTO","rec-auto",recAuto)+btn("TABLE","page:table",page==="table")+btn("RADIO","page:radio",page==="radio")+btn("MORE ▾","menu",menuOpen)+'<div class="fullscreen-button">'+btn((document.fullscreenElement||document.webkitFullscreenElement)?"EXIT FULL SCREEN":"FULL SCREEN","fullscreen")+'<span class="viewport-size">'+window.innerWidth+' × '+window.innerHeight+'</span></div><span>DESIGN POC · VISUAL ONLY</span></div>';
+    if (recMessage&&page==="home") { const bar=app.querySelector(".secondary-tools");if(bar)bar.title=recMessage; }
+    if(routePopup)showPopup(routePopup.key,routePopup.x,routePopup.y);
+  }
+
+  function closePopup(){routePopup=null;app.querySelector(".popup")?.remove()}
+  function showPopup(key,x,y){
+    closePopup();routePopup={key,x,y};const main=app.querySelector(".app-main"),rect=main.getBoundingClientRect();
+    let pop=document.createElement("div");pop.className="popup";pop.style.left=Math.max(108,Math.min(rect.width-108,x-rect.left))+"px";pop.style.top=Math.max(140,Math.min(rect.height,y-rect.top))+"px";
+    let r=rs().filter(r=>r.key===key);
+    pop.innerHTML='<div class="pop-title">'+esc(labelDest(key))+'</div>'+(r.length?r.map(z=>'<div style="color:'+color(z.source)+'">'+z.source+' '+(z.amount>=0?"+":"")+z.amount+'%</div>').join(""):"<div>No modulation</div>")+'<label>Base value <input type="range" min="0" max="100" value="'+base(key)+'" data-pop-value="'+esc(key)+'"></label><select data-map-select="1" aria-label="Modulation source">'+sources.map(s=>'<option '+(s===selected?"selected":"")+'>'+s+'</option>').join("")+'</select>'+btn("ASSIGN SOURCE","map:"+key)+btn("REMOVE ALL MODULATION","removeall:"+key,false,r.length?"":"disabled")+btn("CANCEL","closepopup");main.appendChild(pop)
+  }
+  let eqBefore="mixer";
+  function navTo(p){
+    if(p!=="home"){instMenu=false;instAction="";areaFocus="page"}recOptions=false;loadKinds=false;
+    if(p==="matrix"&&page!=="matrix")beforeMatrix=page;
+    if(p==="eq"&&page!=="eq")eqBefore=page;
+    contextDock[page]={collapsed,mode,dockOverride};page=p;if(p==="fx"&&slot>3)slot=0;
+    if(p==="trackfx")mixSelection="T"+strip;if(p==="groupfx")mixSelection="G"+group;
+    if(p==="sendafx")mixSelection="SA";if(p==="sendbfx")mixSelection="SB";if(p==="masterfx")mixSelection="M";
+    if(p==="mixer"&&mixSelection.startsWith("G"))mixSelection="T"+strip;if(p==="groups"&&!mixSelection.startsWith("G"))mixSelection="G"+group;
+    pluginOpen=false;showList=false;fxChooser=null;menuOpen=false;closePopup();
+    if(p==="host")instrument="03";if(p==="synth"&&instrument==="03")instrument="02";
+    let remembered=contextDock[p];collapsed=remembered?remembered.collapsed:(p==="mixer"||p==="groups");mode=remembered?.mode||"balanced";dockOverride=remembered?.dockOverride||0;
+    render()
+  }
+  function action(a,el){
+    let [k,...rest]=a.split(":");let v=rest.join(":");
+    if(k==="page")navTo(v);
+    else if(["home","mixer","matrix","masterfx"].includes(k))navTo(k);
+    else if(k==="back")navTo(beforeMatrix);else if(k==="back-eq")navTo(eqBefore);
+    else if(k==="slot"){slot=+v;showList=false;pluginOpen=false;render()}
+    else if(k==="preview"){preview=!preview;render()}else if(k==="stop"){preview=false;render()}
+    else if(k==="collapse"){collapsed=!collapsed;render()}else if(k==="focus"){collapsed=false;mode=mode==="expanded"?"balanced":"expanded";dockOverride=0;render()}
+    else if(k==="category"){bankView=v;selected=sources.find(s=>s.startsWith(v));render()}
+    else if(k==="source-on"){sourceSet().enabled=!sourceSet().enabled;render()}
+    else if(k==="plugin"){pluginOpen=!pluginOpen;render()}else if(k==="list"){showList=!showList;render()}
+    else if(k==="play"){transportStart(v)}
+    else if(k==="transport-stop"){transportStop()}
+    else if(k==="edit-mode"){editEnabled=!editEnabled;areaFocus="page";render()}
+    else if(k==="rec-auto"){recAuto=!recAuto;render()}
+    else if(k==="rec-options"){recOptions=!recOptions;render()}
+    else if(k==="rec-opt"){if(v==="step")stepOffs=!stepOffs;if(v==="chords")detectChords=!detectChords;if(v==="audition")directAudition=!directAudition;if(v==="flash")recordFlash=!recordFlash;render()}
+    else if(k==="capture"){if(takeBuffer.length){recMessage="CAPTURE · "+takeBuffer.length+" NOTES";takeBuffer=[]}else recMessage="CAPTURE · NOTHING PLAYED YET";recOptions=false;render()}
+    else if(k==="homefocus"){homeFocus=!homeFocus;showAllSeq=false;areaFocus="page";render()}
+    else if(k==="showall"){showAllSeq=!showAllSeq;areaFocus=showAllSeq?"sequence":"page";render()}
+    else if(k==="seq-block"){let n=Math.max(0,Math.min(99,Number(blocks[homePos][1])+Number(v)));blocks[homePos][1]=String(n).padStart(3,"0");blockSelected=null;render()}
+    else if(k==="block-pick"){blockSelected=String(Math.max(0,Math.min(99,Number(currentBlock())+Number(v)))).padStart(3,"0");areaFocus="block";render()}
+    else if(k==="lines"){blockLines=Math.max(16,Math.min(256,v==="double"?blockLines*2:v==="half"?blockLines/2:blockLines+Number(v)));render()}
+    else if(k==="block-new"||k==="block-clone"){blockSelected=String(Math.max(...blocks.map(b=>Number(b[1])))+1).padStart(3,"0");render()}
+    else if(k==="seq-delete"){if(blocks.length>1){blocks.splice(homePos,1);blocks.forEach((b,i)=>b[0]=String(i).padStart(3,"0"));homePos=Math.min(homePos,blocks.length-1);playPos=Math.min(playPos,blocks.length-1);blockSelected=null;render()}}
+    else if(k==="newseq"){blocks.push([String(blocks.length).padStart(3,"0"),String(Math.max(...blocks.map(b=>Number(b[1])))+1).padStart(3,"0"),"NEW BLOCK"]);homePos=blocks.length-1;blockSelected=null;render()}
+    else if(k==="seqedit"){instAction="SEQUENCE EDIT COMMANDS · VISUAL DEMO";render()}
+    else if(k==="inst-out"){let id="I"+instrument+"/out";values[id]=Math.max(0,Math.min(100,(values[id]??50)+Number(v)));render()}
+    else if(k==="inst-tune"){let id="I"+instrument+"/"+rest[0]+"-demo";values[id]=(values[id]||0)+Number(rest[1]);render()}
+    else if(k==="loadinstrument"){loadKinds=!loadKinds;render()}
+    else if(k==="load-kind"){loadKinds=false;if(v==="RECORD")navTo("sampling");else if(v==="SAVED INSTRUMENT"){browserTab="SAVED INSTRUMENTS";selectedFile=0;browserFolder="SAVED INSTRUMENTS · .PRVI";navTo("browser")}else{browserTab=v==="SAMPLE"?"SAMPLES":v==="BUILT-IN SYNTH"?"SYNTHS":v==="AU/VST"?"VST / AU":v==="MIDI"?"MIDI OUT":"CV OUT";browserSearch="";navTo("browser")}}
+    else if(k==="browser-tab"){browserTab=v;browserSearch="";selectedFile=3;render()}
+    else if(k==="browser-folder"){browserFolder=v==="↑ UP"?"MUSIC / SAMPLES":v==="FINDER…"?"FINDER · EXAMPLE FOLDER":v;render()}
+    else if(k==="file"){selectedFile=Number(v);if(browserTab==="SAVED INSTRUMENTS"){render();return}if(demoFiles[selectedFile][1]==="folder"){browserFolder+="/"+demoFiles[selectedFile][0]}else if(browserAuto)browserAudition=true;render()}
+    else if(k==="browser-play"){browserAudition=true;render()}
+    else if(k==="browser-stop"){browserAudition=false;render()}
+    else if(k==="browser-auto"){browserAuto=!browserAuto;render()}
+    else if(k==="select-synth"){chosenSynth=v;render()}
+    else if(k==="plugin-pick"){chosenPlugin=Number(v);render()}
+    else if(k==="plugin-star"){if(starredPlugins.has(chosenPlugin))starredPlugins.delete(chosenPlugin);else starredPlugins.add(chosenPlugin);render()}
+    else if(k==="browser-favs"){browserFavOnly=!browserFavOnly;render()}
+    else if(k==="browser-load"){if(browserTab==="SAMPLES"&&demoFiles[selectedFile][1]==="folder"){browserFolder+="/"+demoFiles[selectedFile][0];render();return}pendingLoad=browserTab==="SAVED INSTRUMENTS"?["Amen Kit.prvi","Acid Roller.prvi","Deep Sub.prvi","Atmos Pad.prvi"][selectedFile]:browserTab==="SAMPLES"?demoFiles[selectedFile][0]:browserTab==="SYNTHS"?chosenSynth:demoPlugins[chosenPlugin][0];render()}
+    else if(k==="confirm-load"){let name=pendingLoad;pendingLoad="";if(v==="cancel")render();else {navTo("home");instAction="DEMO: "+name+" · "+(v==="keep"?"KEEP SETTINGS":"CLEAR SETTINGS");render()}}
+    else if(k==="fx-picker-open"){fxReturn=page;fxBrowserSlot=slot;fxSelected="";fxSearch="";navTo("fxpicker")}
+    else if(k==="fx-picker-close"){navTo(fxReturn)}
+    else if(k==="fx-tab"){fxBrowserTab=v;fxSelected="";fxSearch="";render()}
+    else if(k==="fx-pick"){fxSelected=v;render()}
+    else if(k==="fx-load"){if(fxSelected){if(fxReturn==="fx")effectNames[fxBrowserSlot]=fxSelected;navTo(fxReturn)}}
+    else if(k==="table-view"){tableView=v;render()}
+    else if(k==="table-on"){tableOn=!tableOn;render()}
+    else if(k==="table-speed"){tableSpeed=Math.max(1,Math.min(16,tableSpeed+Number(v)));render()}
+    else if(k==="table-cmds"){tableNewCmds=!tableNewCmds;render()}
+    else if(k==="table-bank"){tableBankSlot=Number(v);render()}
+    else if(k==="table-row"){tableSelectedRow=Number(v);render()}
+    else if(k==="table-presets"||k==="table-help"){tablePreset=!tablePreset;render()}
+    else if(k==="table-load"){tablePreset=false;tableOn=true;tableCells={0:"+00",1:"+12",2:"+07",3:"+12"};render()}
+    else if(k==="table-empty"){showEmptyTables=!showEmptyTables;render()}
+    else if(k==="table-filter"){let opts=["ALL","Arp","Rhythm","Pitch","FX"];tableCategory=opts[(opts.indexOf(tableCategory)+1)%opts.length];render()}
+    else if(k==="table-clear"){tableCells={0:"···",1:"···",2:"···",3:"···"};render()}
+    else if(k==="table-copy"||k==="table-paste"||k==="table-command"){el?.classList?.toggle("on")}
+    else if(k==="radio-group"){radioGroup=v;render()}
+    else if(k==="radio-pick"){radioStation=Number(v);render()}
+    else if(k==="radio-play"){radioPlaying=!radioPlaying;if(radioPlaying)radioRecents.add(radioStation);render()}
+    else if(k==="radio-star"){if(radioStars.has(radioStation))radioStars.delete(radioStation);else radioStars.add(radioStation);render()}
+    else if(k==="radio-length"){radioLength=Number(v);render()}
+    else if(k==="radio-grab"){sampleSource="RADIO";sampleState="done";sampleTime=radioLength;navTo("sampling")}
+    else if(k==="auto-mode"){autoMode=v;render()}
+    else if(k==="sample-source"){sampleSource=v;render()}
+    else if(k==="sample-trigger"){sampleTrigger=v;render()}
+    else if(k==="sample-channels"){sampleChannels=v;render()}
+    else if(k==="sample-model"){sampleModel=v;sampleRate=v==="CLEAN"?"ORIGINAL":v==="AMIGA"?"16726 Hz":"32 kHz";render()}
+    else if(k==="sample-bits"){sampleBits=v;render()}
+    else if(k==="sample-rate"){sampleRate=v;render()}
+    else if(k==="sample-monitor"){sampleMonitor=!sampleMonitor;render()}
+    else if(k==="sample-record"){if(sampleState==="recording"||sampleState==="armed"){sampleState=sampleState==="recording"?"done":"idle"}else{sampleState=sampleTrigger==="MANUAL"?"recording":"armed";sampleTime=0}render()}
+    else if(k==="sample-stop"){sampleState=sampleState==="recording"?"done":"idle";render()}
+    else if(k==="demo-signal"){sampleState="recording";render()}
+    else if(k==="sample-trim"){sampleTrim=!sampleTrim;render()}
+    else if(k==="sample-normalise"){sampleNorm=!sampleNorm;render()}
+    else if(k==="sample-again"){sampleState="idle";sampleTime=0;render()}
+    else if(k==="sample-keep"){sampleState="idle";navTo("home");instAction="DEMO TAKE KEPT · NO AUDIO RECORDED";render()}
+    else if(k==="sample-settings"){recMessage="AUDIO/MIDI SETTINGS · VISUAL DEMO";render()}
+    else if(k==="homefx2"){homeFx2=!homeFx2;render()}
+    else if(k==="homecols"){homeCols=homeCols===4?8:4;if(homeCols===8){homeFx2=false;}homeBank=Math.floor((strip-1)/homeCols);render()}
+    else if(k==="homebank"){homeBank=Math.max(0,Math.min(Math.ceil(16/homeCols)-1,homeBank+Number(v)));render()}
+    else if(k==="songpos"){homePos=Math.max(0,Math.min(blocks.length-1,Number(v)));blockSelected=null;homeNotes=false;render()}
+    else if(k==="row"){areaFocus="page";homeRow=Number(v);render()}
+    else if(k==="note"){areaFocus="page";strip=Number(rest[0]);homeRow=Number(rest[1]);render()}
+    else if(k==="select-track"){areaFocus="page";strip=Number(v);render()}
+    else if(k==="instrument"){areaFocus="instruments";instrument=v;instMenu=false;instAction="";render()}
+    else if(k==="inst-more"){instMenu=!instMenu;render()}
+    else if(k==="inst-dismiss"){instAction="";render()}
+    else if(k==="inst-menu"){instMenu=false;if(v==="solo"){toggleStates["instrument-solo"]=!toggleStates["instrument-solo"];instAction=""}else {let item=instMenuItems.find(([key])=>key===v);instAction=(item?item[1]:"")+" — production command; visual demo only."}render()}
+    else if(k==="instrument-eq"){eqBank="I"+instrument;navTo("eq")}
+    else if(k==="notes"){homeNotes=!homeNotes;render()}
+    else if(k==="arranger"){arranger=!arranger;if(!arranger&&areaFocus==="arranger")areaFocus="page";homeNotes=false;render()}
+    else if(k==="move-block"){let target=homePos+Number(v);if(target>=0&&target<blocks.length){[blocks[homePos][1],blocks[target][1]]=[blocks[target][1],blocks[homePos][1]];[blocks[homePos][2],blocks[target][2]]=[blocks[target][2],blocks[homePos][2]];homePos=target}render()}
+    else if(k==="cloneblock"||k==="addblock"){let b=blocks[homePos];blocks.push([String(blocks.length).padStart(3,"0"),String(blocks.length).padStart(3,"0"),k==="cloneblock"?b[2]+" COPY":"NEW BLOCK"]);homePos=blocks.length-1;render()}
+    else if(k==="mix-width"){mixerWidth=Number(v);mixerBank=Math.floor((strip-1)/mixerWidth);groupBank=Math.floor((group-1)/Math.min(mixerWidth,8));render()}
+    else if(k==="mixbank"){let max=Math.ceil((page==="groups"?8:16)/Math.min(mixerWidth,page==="groups"?8:16))-1;if(page==="groups")groupBank=Math.max(0,Math.min(max,groupBank+Number(v)));else mixerBank=Math.max(0,Math.min(max,mixerBank+Number(v)));render()}
+    else if(k==="mixmode"){mixerMode=v;render()}
+    else if(k==="matrixgoto"){let b=rest[0],key=rest.slice(1).join(":");if(b.startsWith("I")){instrument=b.slice(1);if(key.startsWith("FX")){slot=Number(key.split(":")[0].slice(2))-1;navTo("fx")}else navTo(instrument==="03"?"host":key==="cut"||key==="res"||key==="accent"?editPage():"params")}else if(key.startsWith("FX")){openMixFx(b,Number(key.split(":")[0].slice(2))-1)}else {selectMixBank(b);navTo(b.startsWith("G")?"groups":"mixer");selectMixBank(b);collapsed=false;render()}}
+    else if(k==="select-mix"){selectMixBank(v);render()}
+    else if(k==="mute"){mutes[v]=!mutes[v];render()}else if(k==="solo"){solos[v]=!solos[v];render()}
+    else if(k==="sendmode"){let id=rest.join("");sendModes[id]=sendModes[id]==="PRE"?"POST":"PRE";render()}
+    else if(k==="groupassign"){let [b,n]=rest;routesTo[b]=routesTo[b]===Number(n)?0:Number(n);selectMixBank(b);render()}
+    else if(k==="group-route"){let b=v,n=routesTo[b]||0;do{n=(n+1)%9}while("G"+n===b);routesTo[b]=n;render()}
+    else if(k==="mixfx"){let n=Number(rest[1]||0);openMixFx(rest[0],n);if(!fxFor(rest[0])[n]){fxReturn=page;fxBrowserSlot=n;fxSelected="";navTo("fxpicker")}}
+    else if(k==="fxchooser"){fxChooser=v;render()}else if(k==="closechooser"){fxChooser=null;render()}
+    else if(k==="mixeq"){eqBank=v;selectMixBank(v);navTo("eq")}
+    else if(k==="mixroute"){let [b,key]=rest;selectMixBank(b);collapsed=false;render();const rc=app.querySelector(".workhead").getBoundingClientRect();showPopup(key,rc.left+rc.width/2,rc.bottom+180)}
+    else if(k==="inspect"){const r=el.getBoundingClientRect();showPopup(v,r.left+r.width/2,r.top+10)}
+    else if(k==="closepopup")closePopup();
+    else if(k==="map"){let src=app.querySelector("[data-map-select]")?.value||selected;closePopup();add(v,src)}
+    else if(k==="removeall"){routeBanks[bank()]=rs().filter(r=>r.key!==v);closePopup();render()}
+    else if(k==="fullscreen"){
+      const doc=document,element=doc.documentElement;
+      try{
+        const result=(doc.fullscreenElement||doc.webkitFullscreenElement)
+          ?(doc.exitFullscreen?.()||doc.webkitExitFullscreen?.())
+          :(element.requestFullscreen?.()||element.webkitRequestFullscreen?.());
+        if(result&&result.catch)result.catch(()=>{});
+      }catch(e){}
+    }
+    else if(k==="menu"){menuOpen=!menuOpen;render()}
+    else if(k==="menuitem"){menuOpen=false;render()}
+    else if(k==="toggle"){let defaultOn=["follow","fullvel","noteoffs"].includes(v);toggleStates[v]=!(toggleStates[v]??defaultOn);render()}
+    else if(k==="undo"){let r=rs();if(r.length)r.pop();render()}
+    else if(k==="blockedit"||k==="loadinstrument"){toggleStates[k]=!toggleStates[k];el.classList.toggle("on")}
+  }
+
+  app.addEventListener("click",e=>{
+    const area=e.target.closest("[data-area]");
+    if(area&&area.dataset.area)focusArea(area.dataset.area);
+    let t=e.target.closest("[data-source-tab]");if(t){selected=t.dataset.sourceTab;bankView=selected.split(" ")[0];closePopup();render();return}
+    t=e.target.closest("[data-inspect]");if(t){let rc=t.getBoundingClientRect();showPopup(t.dataset.inspect,rc.left+rc.width/2,rc.top+4);return}
+    t=e.target.closest("[data-remove]");if(t){routeBanks[bank()]=rs().filter(r=>!(r.key===t.dataset.remove&&r.source===t.dataset.rsource));render();return}
+    t=e.target.closest("[data-matrix-remove]");if(t){let b=t.dataset.bank;routeBanks[b]=rs(b).filter(r=>!(r.key===t.dataset.matrixRemove&&r.source===t.dataset.rsource));render();return}
+    t=e.target.closest("[data-act]");if(t){action(t.dataset.act,t);return}
+    if(routePopup&&!e.target.closest(".popup"))closePopup();if(instMenu&&!e.target.closest(".inst-more-wrap"))instMenu=false;if(area)render()
+  });
+  app.addEventListener("contextmenu",e=>{if(e.target.closest('[data-act="edit-mode"]')){e.preventDefault();recOptions=!recOptions;render();return}const t=e.target.closest("[data-knob],[data-fader]");if(t){e.preventDefault();if(t.dataset.fader){selectMixBank(t.dataset.mixbank);collapsed=false;render()}showPopup(t.dataset.knob||"fader",e.clientX,e.clientY)}});
+  app.addEventListener("change",e=>{let t=e.target;
+    if(t.dataset.browserSearch){browserSearch=t.value;render();return}
+    if(t.dataset.fxSearch){fxSearch=t.value;render();return}
+    if(t.dataset.tableSearch){tableSearch=t.value;render();return}
+    if(t.dataset.radioSearch){radioSearch=t.value;render();return}
+    if(t.dataset.browserVol){browserVolume=Number(t.value);render();return}
+    if(t.dataset.radioVol){radioVol=Number(t.value);render();return}
+    if(t.dataset.recQuantise){quantise=t.value;render();return}
+    if(t.dataset.mixfxNav){if(t.value)navTo(t.value);return}
+    if(t.dataset.inst){instrument=t.value;if(page==="host"&&instrument!=="03")page="synth";render()}
+    else if(t.dataset.popValue){values[valKey(t.dataset.popValue)]=Number(t.value);closePopup();render()}
+    else if(t.dataset.set){let s=sourceSet(),k=t.dataset.set;s[k]=t.type==="number"?Math.max(0,Math.min(+t.max,+t.value||0)):t.value;render()}
+    else if(t.dataset.amount){let r=route(t.dataset.amount,t.dataset.rsource);if(r)r.amount=Math.max(-100,Math.min(100,Number(t.value)||0));render()}
+    else if(t.dataset.matrixSrc){let list=rs(t.dataset.bank),r=list.find(r=>r.key===t.dataset.matrixSrc&&r.source===t.dataset.oldSource);if(r&&!list.some(z=>z!==r&&z.key===r.key&&z.source===t.value))r.source=t.value;render()}
+    else if(t.dataset.matrixKey){let r=rs(t.dataset.bank).find(r=>r.key===t.dataset.matrixKey&&r.source===t.dataset.rsource);if(r)r.amount=Math.max(-100,Math.min(100,Number(t.value)||0));render()}
+    else if(t.dataset.fader){let b=t.dataset.mixbank;values[b+"/fader"]=Number(t.value);selectMixBank(b);render()}else if(t.dataset.notes==="1"){songNotes=t.value}
+  });
+  app.addEventListener("dragstart",e=>{let t=e.target.closest("[data-source-tab]");if(t){sourceDrag=t.dataset.sourceTab;e.dataTransfer.setData("text/plain",sourceDrag);e.dataTransfer.effectAllowed="copy"}});
+  app.addEventListener("dragover",e=>{if(e.target.closest("[data-knob],[data-fader]")&&sourceDrag){e.preventDefault();e.dataTransfer.dropEffect="copy"}});
+  app.addEventListener("drop",e=>{let t=e.target.closest("[data-knob],[data-fader]");if(t&&sourceDrag){e.preventDefault();if(t.dataset.fader){selectMixBank(t.dataset.mixbank)}let s=sourceDrag;sourceDrag=null;add(t.dataset.knob||"fader",s)}});
+  app.addEventListener("dragend",()=>sourceDrag=null);
+  app.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    let t=e.target.closest("[data-resize]");if(t){e.preventDefault();drag={kind:"resize",y:e.clientY,start:app.querySelector(".dock").offsetHeight,t};t.setPointerCapture(e.pointerId);return}
+    t=e.target.closest("[data-knob]");if(!t)return;
+    const key=t.dataset.knob,rect=t.getBoundingClientRect(),radius=Math.hypot(e.clientX-(rect.left+rect.width/2),e.clientY-(rect.top+rect.height/2)),ring=t.querySelector("[data-ring]"),r=ring&&radius>rect.width/2-9?route(key,ring.dataset.source):null;
+    drag={kind:r?"amount":"base",key,y:e.clientY,x:e.clientX,start:r?r.amount:base(key),r,t};t.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  app.addEventListener("pointermove",e=>{
+    if(!drag)return;let d=drag,delta=d.y-e.clientY;
+    if(d.kind==="resize"){dockOverride=Math.max(220,Math.min(440,d.start+delta));app.querySelector(".dock").style.minHeight=dockOverride+"px";return}
+    let n=Math.round(d.start+delta*.9+(e.clientX-d.x)*.3);if(d.kind==="amount"){d.r.amount=Math.max(-100,Math.min(100,n));let v=base(d.key)*2.7,c=d.r.amount*2.7,span=d.t.querySelector(".ring");if(span){span.style.setProperty("--lo",Math.max(0,Math.min(v,v+c))+"deg");span.style.setProperty("--hi",Math.min(270,Math.max(v,v+c))+"deg")}d.t.parentElement.querySelector(".mapping").textContent=d.r.source+" "+(d.r.amount>=0?"+":"")+d.r.amount+"%"}
+    else {n=Math.max(0,Math.min(100,n));values[valKey(d.key)]=n;d.t.style.setProperty("--turn",(n*2.7-135)+"deg");d.t.style.setProperty("--end",n*2.7+"deg");d.t.parentElement.querySelector(".val").textContent=fmt(n,def(d.key.split(":").pop())[2])}
+  });
+  app.addEventListener("pointerup",()=>{if(drag){drag=null;render()}});
+  app.addEventListener("pointercancel",()=>{if(drag){drag=null;render()}});
+  app.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches?.("input[type=search]")){e.target.blur();e.preventDefault();return}if(e.key==="Escape"&&routePopup){closePopup();return}if(e.key==="Enter"&&e.target.matches("[data-knob]")){let r=e.target.getBoundingClientRect();showPopup(e.target.dataset.knob,r.left+r.width/2,r.top+8)}});
+  window.addEventListener("keydown",e=>{
+    if(e.defaultPrevented||e.target?.matches?.("input,textarea,select,[contenteditable]")||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(page==="browser"){if(e.key==="ArrowUp"||e.key==="ArrowDown"){selectedFile=Math.max(0,Math.min(demoFiles.length-1,selectedFile+(e.key==="ArrowUp"?-1:1)));render();e.preventDefault()}else if(e.key==="Enter"){action("browser-load");e.preventDefault()}return}
+    if(page!=="home"&&page!=="sampling")return;
+    if(e.key==="Escape"){if(recOptions||loadKinds){recOptions=false;loadKinds=false}else areaFocus="page";render();e.preventDefault();return}
+    if(e.key==="Enter"&&page==="home"){e.preventDefault();if(areaFocus!=="page"){areaFocus="page";render()}else if(playing)transportStop();else transportStart("block",true);return}
+    if(e.code==="Space"){e.preventDefault();if(playing)transportStop();else transportStart("block");return}
+    if(page!=="home")return;
+    if(e.key==="ArrowUp"||e.key==="ArrowDown"||e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      const dir=e.key==="ArrowUp"||e.key==="ArrowLeft"?-1:1;
+      if(areaFocus==="sequence"||areaFocus==="arranger"){homePos=Math.max(0,Math.min(blocks.length-1,homePos+dir));blockSelected=null}
+      else if(areaFocus==="instruments"){let idx=insts.findIndex(x=>x[0]===instrument);instrument=insts[Math.max(0,Math.min(insts.length-1,idx+dir))][0]}
+      else if(areaFocus==="block")blockSelected=String(Math.max(0,Number(currentBlock())+dir)).padStart(3,"0");
+      else if(e.key==="ArrowUp"||e.key==="ArrowDown")homeRow=Math.max(0,Math.min(blockLines-1,homeRow+dir));
+      else strip=Math.max(1,Math.min(16,strip+dir));
+      render();e.preventDefault();return;
+    }
+    const notes={z:"C-3",s:"C#3",x:"D-3",d:"D#3",c:"E-3",v:"F-3",g:"F#3",b:"G-3",h:"G#3",n:"A-3",j:"A#3",m:"B-3"};
+    const note=notes[e.key.toLowerCase()];if(note&&(areaFocus==="page"||areaFocus==="instruments")){if(editEnabled)enterDemoNote(note);else takeBuffer.push(note);e.preventDefault()}
+  });
+  // Separate selection, transport position, record state and area focus; update live indicators without rebuilding controls.
+  window.setInterval?.(()=>{
+    if(sampleState==="recording"){sampleTime+=.2;const clock=app.querySelector(".take-clock");if(clock){let n=Math.floor(sampleTime);clock.textContent=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")}}
+    if(!playing)return;playSeconds+=.2;playRow=(playRow+1)%64;
+    if(playRow===0&&playKind==="song"){playPos=(playPos+1)%blocks.length;if(toggleStates.follow!==false){homePos=playPos;blockSelected=null;homeRow=0;render();return}}
+    const clock=app.querySelector(".clock");if(clock)clock.textContent=currentTime()+" / 04:57";
+    if(page==="home"){
+      app.querySelectorAll("[data-position]").forEach(el=>{let active=Number(el.dataset.position)===playPos;el.classList.toggle("play-position",active&&!rec());el.classList.toggle("rec-position",active&&rec());let mark=el.querySelector(".position-marker");if(mark)mark.textContent=active?(rec()?"● REC":"▶"):""});
+      app.querySelectorAll("[data-row]").forEach(el=>el.classList.toggle("play-row",Number(el.dataset.row)===playRow&&currentBlock()===blocks[playPos][1]));
+    }
+  },200);
+  if(design==="focus")mode="expanded";
+  render();
+  let resizeTimer=0;
+  window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{closePopup();render()},130)});
+  document.addEventListener("fullscreenchange",render);
+  document.addEventListener("webkitfullscreenchange",render);
+  let motion=matchMedia("(prefers-reduced-motion: reduce)");
+  function step(){if(preview&&!motion.matches&&!app.closest("[hidden]")){currentPhase=(currentPhase+.007)%1;let x=currentPhase*360;app.querySelectorAll(".scanline").forEach(l=>{l.setAttribute("x1",x);l.setAttribute("x2",x)});app.querySelectorAll(".scanpoint").forEach(c=>{let path=c.parentElement.querySelector("path[stroke-width]");let length=path.getTotalLength(),lo=0,hi=length;for(let i=0;i<12;i++){let mid=(lo+hi)/2;if(path.getPointAtLength(mid).x<x)lo=mid;else hi=mid}let point=path.getPointAtLength((lo+hi)/2);c.setAttribute("cx",point.x);c.setAttribute("cy",point.y)});app.querySelectorAll("[data-live]").forEach(m=>{let k=m.dataset.live,r=route(k)||rs().find(z=>z.key===k);if(!r)return;let v=Math.max(0,Math.min(100,base(k)+r.amount*Math.sin(currentPhase*6.283)));m.style.setProperty("--live-angle",(v*2.7-135)+"deg")})}requestAnimationFrame(step)}
+  requestAnimationFrame(step);
+ }
+ root.querySelectorAll(".polar-app").forEach(init);
+})();
+</script>
+
+</body>
+</html>
