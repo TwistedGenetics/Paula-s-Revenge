@@ -320,7 +320,7 @@ The whole interface test (NEW-091, cause not known) and everything in section 11
 ## 14. The third Mac preflight (26 Dec 2026, 15:40 to 16:36 UTC)
 Authorised by docs/tasks/PW7_FINAL_RECOVERY_2026-12-26.md. **[Run 51969622419](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51969622419) did NOT pass. No delivery build. No DMG.** Source `3ed6e0c`.
 
-**Both workflow corrections were in first:** the delivery build now chooses a preflight by its jobs, artifacts, test evidence and build identity (`tools/ci/select_preflight.sh`), and a dependency mismatch ends it before compiling (`build_identity.sh match`; ChatGPT was right, `diff ... && echo` did not stop). 47 checks, mostly refusals, in `tools/ci/test_ci_gates.sh`; passed on Linux and on the Mac. The memory control is 400 MB against a 200 MB limit.
+**Both workflow corrections were in first:** the delivery build now chooses a preflight by its jobs, artifacts, test evidence and build identity (`tools/ci/select_preflight.sh`), and a dependency mismatch ends it before compiling (`build_identity.sh match`; ChatGPT was right, `diff ... && echo` did not stop). 44 checks, mostly refusals, in `tools/ci/test_ci_gates.sh`; passed on Linux and on the Mac. The memory control is 400 MB against a 200 MB limit.
 
 | Part | Result on the Mac |
 |---|---|

@@ -1793,7 +1793,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 **POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/modern/ModernTheme.cpp; Source/ui/PatternEditor.cpp`
-- **Evidence:** Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (42 percent and 22 percent of the pattern page's painting).
+- **Evidence:** Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (about 20 and 40 percent of the pattern page's painting).
 - **Plan:** CORRECTED (e435081): both once a paint. Linux 33.9 to 24.3 ms, the drawing unchanged. Native NOT RUN.
 - **Fix:** e435081
 

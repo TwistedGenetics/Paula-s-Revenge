@@ -563,7 +563,7 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 I('NEW-092', "POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms)", 'M',
   'Source/ui/modern/ModernTheme.cpp; Source/ui/PatternEditor.cpp',
   'CONFIRMED',
-  "Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (42 percent and 22 percent of the pattern page's painting).",
+  "Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (about 20 and 40 percent of the pattern page's painting).",
   "CORRECTED (e435081): both once a paint. Linux 33.9 to 24.3 ms, the drawing unchanged. Native NOT RUN.",
   'G2', status='CORRECTED', fix='e435081')
 I('NEW-091', "The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost", 'H',
