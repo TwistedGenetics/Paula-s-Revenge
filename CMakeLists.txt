@@ -357,6 +357,7 @@ target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
 # branch, empty on main) and the commit it was built from (read when CMake configures; CI configures every build)
+# (PW.7 Mac owner-testing build, 26 Dec 2026: the reviewed candidate 8880643; this comment is the only change)
 set(PRV_BUILD_LABEL "beta.3.1-pw.7" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
 execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE PRV_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
