@@ -187,6 +187,90 @@
         return held;
     }
     // every state of the approved mock-up in the app itself, whole window, named as tools/polar_reference names the mock-up's own
+    // (PW.7) the approved POLAR look: what is new or arranged differently, as a hand uses it (the sizes and colours themselves: PW7's comparisons)
+    static void pw7Look (const juce::File&)
+    {
+        using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using K = juce::KeyPress;
+        line ("PW.7: THE APPROVED POLAR INTERFACE, AS A HAND USES IT");
+        auto fresh = [] (Rig& r) { r.proc->replaceSong (std::move (*pw7Song())); r.proc->updateMixerEffects(); r.proc->editorState.instrument = 1; r.ed->setView (V::Pattern); r.ed->refreshAll(); r.ed->resized(); pump (6); };
+        auto tick = [] (Rig& r) { for (int i = 0; i < 4; ++i) r.ed->timerCallback(); pump (3); };
+        const char* kept[] = { "mixerWidth", "mixerCompactView", "mixerFadersView" }; for (auto* k : kept) prv::prefs().removeValue (k);
+        const bool was = prv::ui::MixerPage::approvedDefaults(); prv::ui::MixerPage::approvedDefaults() = true;
+        for (auto d : { std::pair<int, int> { 1280, 800 }, { 1440, 940 }, { 1920, 1080 }, { 2056, 1224 } })
+        {
+            const juce::String at = " (" + juce::String (d.first) + " x " + juce::String (d.second) + ")";
+            Rig r (22, d.first, d.second); auto& ed = *r.ed; auto& mx = ed.getMixer(); fresh (r);
+            ed.setView (V::Mixer); mx.showStrips(); tick (r);
+            auto shown = [&] { juce::StringArray a; for (int t = 0; t < 16; ++t) if (mx.stripAt (t)->isVisible()) a.add (juce::String (t + 1)); return a; };
+            const int want = d.first >= 1800 ? 8 : 4; const auto first = shown();
+            const bool compact = mx.compactBtn.getToggleState(); mx.bankNext.triggerClick(); settle(); const auto second = shown();
+            mx.widthKey[2].triggerClick(); settle(); const auto all = shown(); mx.widthKey[want == 4 ? 0 : 1].triggerClick(); settle();
+            check (first.size() == want && first[0] == "1" && compact && second.size() == want && second[0] == juce::String (want + 1) && all.size() == 16,
+                   "PW.7 mixer" + at + ": opens COMPACT with " + juce::String (first.size()) + " tracks (approved " + juce::String (want) + "); > shows " + second.joinIntoString (" ") + "; ALL 16 shows " + juce::String (all.size()));
+            for (auto* k : kept) prv::prefs().removeValue (k);
+            // the approved dials
+            ed.goNav (N::Builtin); tick (r); float least = 1e9f, most = 0; int n = 0;
+            const auto& ps = prv::builtinParams (prv::kAcidKey);
+            for (int i = 0; i < (int) ps.size(); ++i) if (auto* s = ed.getEnginePage().sliderFor (i); s != nullptr && s->isVisible() && s->getWidth() > 0) { const float w = s->polarDial().dial.getWidth() / prv::ui::modern::live().scale; least = std::min (least, w); most = std::max (most, w); ++n; }
+            const float face = d.first >= 1800 ? 100.0f : 84.0f, area = prv::ui::modern::polar::dialArea (face);
+            check (n >= 10 && std::abs (most - area) < 1.5f && most - least < 1.5f, "PW.7 dials" + at + ": BL-3's " + juce::String (n) + " all one size, " + juce::String (juce::roundToInt (least)) + " .. " + juce::String (juce::roundToInt (most)) + " with the ring (approved: " + juce::String (area, 0) + ", a " + juce::String (face, 0) + " pixel dial)");
+        }
+        {   // the strip's PRE / POST key: one undo step each way
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& mx = ed.getMixer(); fresh (r); ed.setView (V::Mixer); mx.showStrips(); tick (r);
+            prv::ui::PixButton* key = nullptr; for (auto* c : mx.stripAt (0)->getChildren()) if (auto* b = dynamic_cast<prv::ui::PixButton*> (c); b != nullptr && b->isVisible() && b->getButtonText() == "POST") { key = b; break; }
+            const int u0 = r.proc->history.undoCount(); if (key != nullptr) { key->triggerClick(); settle(); tick (r); }
+            const bool pre = key != nullptr && r.proc->song.mixer.ch[0].sendPre[0] && key->getButtonText() == "PRE" && r.proc->history.undoCount() == u0 + 1;
+            r.proc->history.undo(); tick (r);
+            check (pre && ! r.proc->song.mixer.ch[0].sendPre[0], "PW.7 mixer: SEND A's POST key makes it PRE, one undo step, and UNDO puts it back");
+        }
+        {   // LOAD: the synths as large keys; the search; a press picks, LOAD takes; undo
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; fresh (r);
+            pr.editorState.instrument = 2; ed.refreshAll(); ed.openLoad (4); tick (r); auto& t = ed.synthTiles;
+            const bool open = t.isVisible() && ed.loadTabShown() == 4 && t.numTiles() >= 13; const int all = t.numShown();
+            t.searchField().setText ("reese"); pump (4); const int found = t.numShown(); t.searchField().setText ({}); pump (2);
+            int reese = -1; for (int i = 0; i < t.numTiles(); ++i) if (t.tileKey (i).getButtonText() == "REESE") reese = i;
+            if (reese >= 0) { t.tileKey (reese).triggerClick(); settle(); } const bool notYet = reese >= 0 && pr.song.instruments[2].pluginKey != prv::kReeseKey;
+            t.loadBtn.triggerClick(); settle(); tick (r);
+            const bool loaded = pr.song.instruments[2].pluginKey == prv::kReeseKey; pr.history.undo(); tick (r);
+            check (open && all == t.numTiles() && found >= 1 && found < all && notYet && loaded && pr.song.instruments[2].pluginKey != prv::kReeseKey,
+                   "PW.7 LOAD, SYNTHS: " + juce::String (all) + " keys, a search finds " + juce::String (found) + "; a press picks " + juce::String (notYet ? "yes" : "NO") + ", LOAD loads " + (loaded ? "yes" : "NO") + ", UNDO");
+        }
+        for (const char* key : { prv::kAcidKey, "" })   // NEW-081: a list opened from LOAD stays, over a synth and over a MIDI OUT
+        {
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; fresh (r); prv_test::addTestPlugins (pr.pluginHost, { { "PRV SYNTH A", true, 560, 200, false } });
+            if (*key == 0) { pr.withLock ([&] { pr.song.instruments[1] = {}; pr.song.instruments[1].plugin = pr.song.instruments[1].midiOut = true; }); ed.refreshAll(); }
+            const bool midi = pr.song.instruments[1].isMidiOut(); const int tab = *key == 0 ? 1 : 2;
+            ed.openLoad (tab); for (int i = 0; i < 12; ++i) { ed.timerCallback(); pump (2); }
+            const bool stays = pr.editorState.view == (tab == 1 ? V::Synth : V::MidiOut);
+            check (stays && (tab == 2 || midi), "NEW-081: LOAD's " + juce::String (tab == 1 ? "VST / AU" : "MIDI OUT") + " list stays open over a " + (tab == 1 ? "MIDI OUT" : "synth") + " instrument");
+        }
+        {   // SEARCH SAMPLES
+            const auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("prv_pw7_search_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30))); d.createDirectory();
+            for (const char* n : { "AMEN_172.wav", "KICK.wav", "SNARE.wav" }) { juce::AudioBuffer<float> b (1, 400); b.clear(); juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatWriter> wr (w.createWriterFor (d.getChildFile (n).createOutputStream().release(), 44100, 1, 16, {}, 0)); if (wr) wr->writeFromAudioSampleBuffer (b, 0, 400); }
+            Rig r (22, 1440, 940); auto& ed = *r.ed; fresh (r); ed.openLoad (0); auto& b = ed.browser; b.setDirectory (d); pump (4);
+            const int all = (int) b.entries.size(); b.search.setText ("amen"); pump (4); const int found = (int) b.entries.size(); b.search.setText ({}); pump (4); const int again = (int) b.entries.size(); d.deleteRecursively();
+            check (all >= 3 && found < all && found >= 1 && again == all, "PW.7 LOAD, SEARCH SAMPLES: " + juce::String (all) + " rows, " + juce::String (found) + " for AMEN, all " + juce::String (again) + " again when cleared");
+        }
+        {   // LOAD EFFECT: the effects as large keys over the whole page
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& mx = ed.getMixer(); fresh (r); ed.goNav (N::InstrFx); tick (r);
+            const int slot = mx.effectSlot(); const auto was0 = pr.song.mixer.slot (slot).type; mx.showEffectMenu(); settle(); tick (r); auto& t = mx.fxTiles;
+            const bool open = t.isVisible() && ! ed.bankDock.isVisible() && t.numShown() > 15 && t.pickedId() == (int) was0;
+            mx.pickCancelBtn.triggerClick(); settle(); tick (r); const bool cancelled = ! t.isVisible() && ed.bankDock.isVisible() && pr.song.mixer.slot (slot).type == was0;
+            mx.showEffectMenu(); settle(); t.pickId ((int) prv::FxType::Chorus); t.keyPressed (K (K::returnKey)); settle(); tick (r);
+            const bool took = pr.song.mixer.slot (slot).type == prv::FxType::Chorus && ! t.isVisible(); pr.history.undo(); tick (r);
+            check (open && cancelled && took && pr.song.mixer.slot (slot).type == was0, "PW.7 LOAD EFFECT: the whole page, the present effect picked " + juce::String (open ? "yes" : "NO") + "; CANCEL changes nothing " + (cancelled ? "yes" : "NO") + "; RETURN loads the picked one " + (took ? "yes" : "NO") + ", UNDO");
+        }
+        for (auto d : { std::pair<int, int> { 1024, 700 }, { 1440, 940 } })   // the two windows over the pattern: over everything, whole, and a press beside them closes with nothing changed
+        {
+            Rig r (22, d.first, d.second); auto& ed = *r.ed; auto& pr = *r.proc; fresh (r); auto& st = pr.editorState; st.line = 16; const auto bytes = prv::writeSong (pr.song);
+            ed.pattern.openCommandMenu (st.line, st.track, 1); pump (6); auto* c = ed.pattern.commandMenu();
+            const bool whole = c != nullptr && c->isVisible() && c->getBounds() == c->getParentComponent()->getLocalBounds() && c->getParentComponent()->getWidth() == ed.getWidth() && c->getLocalBounds().toFloat().contains (c->window()) && c->window().getWidth() < (float) c->getWidth();
+            if (c != nullptr) { c->mouseDown (mouseAt (*c, { 2.0f, 2.0f })); settle(); }
+            check (whole && ! ed.pattern.isCommandMenuOpen() && prv::writeSong (pr.song) == bytes, "PW.7 EFFECT COMMANDS (" + juce::String (d.first) + " x " + juce::String (d.second) + "): over the whole window " + juce::String (whole ? "yes" : "NO") + "; a press beside it closes it, nothing changed");
+        }
+        for (auto* k : kept) prv::prefs().removeValue (k);
+        prv::ui::MixerPage::approvedDefaults() = was;
+    }
     static void pw7Shots (const juce::File& out, const juce::StringArray& only, const juce::StringArray& sizes)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using F = PaulaProcessor::FocusSection;

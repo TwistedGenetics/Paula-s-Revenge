@@ -53,7 +53,7 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     if (st.pressed && st.enabled) { g.setColour (juce::Colours::black.withAlpha (0.22f)); g.fillRoundedRectangle (r, rad); }
     if (lit) innerGlow (g, r, rad, t.s (6), rec ? col::record.withAlpha (0.22f) : col::of (0x2dcdf3).withAlpha (0.16f));
     border (g, r, rad, w, rec ? col::record : lit ? col::of (0x32d0f1) : st.hover && st.enabled ? col::of (0x77b8cf) : kind == KeyKind::Outline ? col::of (0x32d0f1).withAlpha (0.7f) : col::of (0x465866));
-    if (st.focus && st.enabled) { g.setColour (col::of (0xe6f4ff).withAlpha (0.85f)); g.drawRoundedRectangle (r.expanded (t.s (2)), rad + t.s (2), w); }
+    if (st.focus && st.enabled) border (g, r.expanded (std::round (t.s (2)) + w), rad + t.s (2), w, col::of (0xe6f4ff).withAlpha (0.85f));
     const auto lbl = t.caps (label);
     if (lbl.isNotEmpty())
     {

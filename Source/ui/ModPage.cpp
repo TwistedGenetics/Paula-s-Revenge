@@ -582,7 +582,7 @@ void ModPage::resized()
     auto r = getLocalBounds();
     // the list: 16 at a time (D8), the banks above them, then (when all are in use) the reason no new one can be added
     auto list = r.removeFromLeft (charsW (31));
-    const int extra = kModBanks > 1 ? 4 : 2;   // (the banks' row, the capacity line, SMOOTH FX MOVES, OVERVIEW)
+    const int extra = kModBanks > 1 ? 5 : 4;   // (the banks' row, the capacity line, SMOOTH FX MOVES, OVERVIEW, MIXER MODULATION)
     const int lh = std::min (rowH, (list.getHeight() - gap * (kModsShown - 1 + extra * 2)) / (kModsShown + extra));
     if (kModBanks > 1)
     {

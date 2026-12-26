@@ -3523,9 +3523,9 @@ struct Ui2Test
             bool macros = true;
             for (int k = 0; k < prv::kInstMacros; ++k) macros = macros && mx.macroBar[k]->isVisible() && mx.macroBtn[k]->isVisible() && mx.getLocalBounds().contains (mx.macroBar[k]->getBounds());
             check (macros && mx.sigPathBtn.isVisible() && ! mx.detachBtn.isVisible(), "the four MACROs and SIGNAL PATH along the bottom; no DETACH for a built-in effect" + sz);
-            const int knobH = mx.param[0]->getHeight();
+            const float knobD = mx.param[0]->dialPx;
             mx.setSignalPathOpen (false); pump (2);
-            const bool folded = mx.sigPathArea.isEmpty() && mx.param[0]->getHeight() >= knobH;
+            const bool folded = mx.sigPathArea.isEmpty() && mx.param[0]->dialPx >= knobD - 0.01f;   // (the dials never smaller; the room may go to the spectrum)
             mx.setSignalPathOpen (true); pump (2);
             check (folded && ! mx.sigPathArea.isEmpty(), "SIGNAL PATH folds to its key and opens again" + sz);
             if (size.x == 1440 && out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb4_fx_page_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
@@ -3534,9 +3534,10 @@ struct Ui2Test
             auto nowP = [&] { return std::vector<float> (std::begin (song.mixer.inst[0][1].p), std::end (song.mixer.inst[0][1].p)); };
             const auto undo0 = r.proc->history.undoCount();
             auto* k0 = mx.param[0].get();
-            k0->mouseDown (mouseAt (*k0, k0->getLocalBounds().getCentre().toFloat()));
-            k0->mouseDrag (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), k0->getLocalBounds().getCentre().toFloat().translated (0, -40), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, k0, k0, juce::Time::getCurrentTime(), k0->getLocalBounds().getCentre().toFloat(), juce::Time::getCurrentTime(), 1, false));
-            k0->mouseUp (mouseAt (*k0, k0->getLocalBounds().getCentre().toFloat()));
+            const auto on = k0->polarDial().dial.getCentre();   // (PW.7: the dial is over its value and name; its rim is the modulation ring)
+            k0->mouseDown (mouseAt (*k0, on));
+            k0->mouseDrag (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), on.translated (0, -40), juce::ModifierKeys::leftButtonModifier, 1.0f, 0, 0, 0, 0, k0, k0, juce::Time::getCurrentTime(), on, juce::Time::getCurrentTime(), 1, false));
+            k0->mouseUp (mouseAt (*k0, on));
             pump (2);
             const bool moved = nowP() != before && r.proc->history.undoCount() > undo0;
             r.proc->history.undo(); pump (2);
@@ -3836,11 +3837,10 @@ struct Ui2Test
             // ---- too big for the page, even expanded, and not resizable: its own window at once (the expanded view tried
             // first, the page left as it was); its window closed by hand - the page says so, and nothing opens it unasked
             mx.fxTabBtn[1].onClick(); pump (2);
-            const auto triesBig0 = mx.pluginEditorArea().expandTries;
             chooseTestEffect (mx, "PRV FX BIG"); pump (6);
             auto* fxBig = fxAt (mx.effectSlot());
             const bool bigWindow = pluginWindowFor (fxBig) != nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.slotDetached (mx.effectSlot())
-                                   && mx.pluginEditorArea().expandTries > triesBig0 && ! mx.editorExpanded();
+                                   && ! mx.editorExpanded();   // (PW.7: the page is the whole window already - nothing to expand first)
             if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
             pump (4);
             check (bigWindow && pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.detachBtn.getButtonText() == "DETACH",
@@ -3849,12 +3849,11 @@ struct Ui2Test
             check (pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr, "FX: ... picked again by its slot - no window opened unasked");
             mx.detachBtn.onClick(); pump (2);
             check (pluginWindowFor (fxBig) != nullptr, "FX: ... DETACH shows it in its own window");
-            const auto triesBig1 = mx.pluginEditorArea().expandTries;
             mx.detachBtn.onClick(); pump (4);   // ATTACH: still too big, even expanded - its window stays; the page says why
             auto* wBig = pluginWindowFor (fxBig);
             check (wBig != nullptr && wBig->isVisible() && mxEd() == nullptr && mx.slotDetached (mx.effectSlot()) && mx.pluginEditorArea().tooBig()
-                       && mx.detachBtn.getButtonText() == "ATTACH" && mx.pluginEditorArea().expandTries > triesBig1 && ! mx.editorExpanded() && fxAt (mx.effectSlot()) == fxBig,
-                   "FX (NEW-041): ... ATTACH - too big even expanded: its window stays, visible; the page says why and is left as it was; the plug-in the same");
+                       && mx.detachBtn.getButtonText() == "ATTACH" && ! mx.editorExpanded() && fxAt (mx.effectSlot()) == fxBig,
+                   "FX (NEW-041): ... ATTACH - too big for the page: its window stays, visible; the page says why and is left as it was; the plug-in the same");
             snap (mx, ed, out, "tb6_fx_too_big_polar.png");
             if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
             pump (3);
@@ -4158,7 +4157,7 @@ struct Ui2Test
         const int slot = mx.effectSlot();
         auto& area = mx.pluginEditorArea();
         const auto normalArea = area.getBounds();
-        const auto normalLayout = layoutOf (mx);
+        const auto tab0 = mx.fxTabBtn[0].getBounds(), bypass0 = mx.bypassBtn.getBounds(), learn0 = mx.learnABtn.getBounds();   // (EFFECT's key is as wide as the name it shows)
         const bool fitsNormally = area.editor() != nullptr && ! mx.editorExpanded() && mx.expandBtn.isVisible() && ! mx.expandBtn.getToggleState();
         // (PW.7, the approved insert page has the window to itself: there is nothing to expand into - an editor that doesn't fit it goes to its own window)
         chooseTestEffect (mx, "PRV FX MID"); pump (6);
@@ -4169,11 +4168,11 @@ struct Ui2Test
                "FX (NEW-041): a 760 x 400 editor fits the approved page (" + juce::String (normalArea.getWidth()) + " x " + juce::String (normalArea.getHeight()) + ") as it is: at its own size, not stretched or cropped; no window");
         bool kept = true, apart = true;
         for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.bypassBtn, &mx.sigPathBtn, &mx.effectBtn, &mx.presetBtn, &mx.pluginBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn })
-            kept = kept && inside (*c, mx);
+            if (! inside (*c, mx)) { kept = false; if (auto* b = dynamic_cast<prv::ui::PixButton*> (c)) line ("    not shown: " + b->getButtonText()); }
         for (int k = 0; k < prv::kInstMacros; ++k) kept = kept && inside (*mx.macroBar[k], mx) && inside (*mx.macroBtn[k], mx);
         const auto editorAt = mx.getLocalArea (eMid, eMid->getLocalBounds());
         for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.bypassBtn, &mx.sigPathBtn, &mx.learnABtn, mx.macroBar[0].get() }) apart = apart && ! c->getBounds().intersects (editorAt);
-        check (kept && apart && layoutOf (mx) == normalLayout, "FX: with it in the page every control stays - the slots, DETACH, EFFECT, PRESETS, PLUG-IN, BYPASS, DEFAULTS, LEARN, MODULATE, the MACROs, SIGNAL PATH - none under it, the page laid out as with a small one");
+        check (kept && apart && area.getBounds() == normalArea && mx.fxTabBtn[0].getBounds() == tab0 && mx.bypassBtn.getBounds() == bypass0 && mx.learnABtn.getBounds() == learn0, "FX: with it in the page every control stays - the slots, DETACH, EFFECT, PRESETS, PLUG-IN, BYPASS, DEFAULTS, LEARN, MODULATE, the MACROs, SIGNAL PATH - none under it, the page laid out as with a small one" + juce::String (kept ? "" : " - MISSING") + (apart ? "" : " - UNDER IT") + (area.getBounds() == normalArea ? "" : " - MOVED"));
         snap (mx, ed, out, "tb9_fx_expanded_polar.png");
         const bool b0 = song.mixer.slot (slot).bypass;
         mx.bypassBtn.onClick(); pump (2);
@@ -4713,10 +4712,11 @@ struct Ui2Test
             auto brightest = [&] (int x, int y) { auto c = img.getPixelAt (x, y); for (int d : { -1, 1 }) if (const auto o = img.getPixelAt (x + d, y); o.getBrightness() > c.getBrightness()) c = o; return c; };
             auto edgeAt = [&] (int i) { const auto b = where[(size_t) i]; return brightest (juce::roundToInt (b.getX()), (int) b.getCentreY()); };
             auto haloAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt (juce::roundToInt (b.getX() + 3 * sc), (int) b.getCentreY()); };
+            auto faceAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt (juce::roundToInt (b.getX() + 14 * sc), (int) b.getCentreY()); };
             auto cyanish = [] (juce::Colour c) { return c.getBlue() > 150 && c.getGreen() > 120 && c.getRed() < 120; };
             const auto bg = img.getPixelAt (juce::roundToInt (where[3].getX() + 14 * sc), (int) where[3].getCentreY());   // (SELECTED's own face, past its light)
             check (cyanish (edgeAt (3)) && ! cyanish (edgeAt (0)) && ! cyanish (edgeAt (6)), "SELECTED has the cyan outline; NORMAL and DISABLED don't");
-            check (haloAt (3).getBlue() > bg.getBlue() + 8 && std::abs ((int) haloAt (6).getBlue() - (int) haloAt (9).getBlue()) <= 3, "SELECTED is lit inside its edge; DISABLED has no glow (as the empty slot beside it)");
+            check (haloAt (3).getBlue() > bg.getBlue() + 8 && std::abs ((int) haloAt (6).getBlue() - (int) faceAt (6).getBlue()) <= 3, "SELECTED is lit inside its edge; DISABLED has no light (its edge as its own face)");
             check (edgeAt (1).getBlue() > edgeAt (0).getBlue() + 15 && ! (haloAt (1).getBlue() > haloAt (3).getBlue()), "HOVER: a lighter outline than NORMAL, without SELECTED's light");
             const auto ring = brightest (juce::roundToInt (where[7].getX() - 2 * sc), (int) where[7].getCentreY());
             check (ring.getRed() > 150 && ring.getGreen() > 150 && ring.getBlue() > 150, "FOCUS: an ice-white ring outside the key, apart from the cyan selection");
@@ -5006,12 +5006,12 @@ struct Ui2Test
                 for (auto* f : faders())
                 {
                     ++n; if (f0 < 0) f0 = f->lastFit;
-                    same &= std::abs (f->lastFit - f0) < 0.001f;
+                    same &= std::abs (f->lastFit - f0) < 0.04f;   // (PW.7: the strips share the window to the whole pixel, so a cap may be one pixel wider than its neighbour)
                     const bool ok = f->lastCapR <= f->lastMeterL - 0.5f && f->lastCapL >= f->lastScaleR;
                     clear += ok ? 1 : 0;
                     if (! ok) bad << " [cap " << juce::String (f->lastCapL, 1) << ".." << juce::String (f->lastCapR, 1) << " scale " << juce::String (f->lastScaleR, 1) << " meter " << juce::String (f->lastMeterL, 1) << "]";
                 }
-                check (n == prv::ui::MixerPage::kFirstGroupStrip && n == 19 && clear == n && same && f0 > 0.35f && f0 < 1.0f,
+                check (n == prv::ui::MixerPage::kFirstGroupStrip && n == 19 && clear == n && same && f0 > 0.35f && f0 <= (d[0] >= 1920 ? 1.0f : 0.95f),   // (PW.7: a large window has room for the full cap)
                        sz + "ALL 16: all " + juce::String (n) + " faders at one size (" + juce::String (f0, 2) + " of 1-8's, the cap's proportions kept), every cap clear of its meter and its dB marks (MF-002)" + bad);
                 if ((d[0] == 1440 || d[0] == 2560) && ! faders().empty()) snapTo (*faders()[0], out, "mf002_fader_cap_all16_" + juce::String (d[0]) + ".png");
             }
@@ -5205,7 +5205,8 @@ struct Ui2Test
             ed.setSize (1024, 700); pump (5);
             tone (sig, 48000, { { 1000.0, 0.5 } }); feed (20);   // (as many as the first reading above)
             const int w1 = (int) eq.spectrumColumns().size();
-            check (w1 != w0 && std::abs (colAt (1000.0) - (-6.02f)) < 1.0f, "resized: " + juce::String (w0) + " -> " + juce::String (w1) + " columns, 1 kHz still " + juce::String (colAt (1000.0), 2) + " dB");
+            const float at = std::max (colAt (1000.0), colAt (1000.0 * std::pow (1000.0, 1.0 / w1)));   // (1 kHz falls on the edge between two columns at this width: its line is in one of them)
+            check (w1 != w0 && std::abs (at - (-6.02f)) < 1.0f, "resized: " + juce::String (w0) + " -> " + juce::String (w1) + " columns, 1 kHz still " + juce::String (at, 2) + " dB");
             ed.setSize (1440, 940); pump (5);
         }
         snapTo (eq, out, "mf005_eq_spectrum_1440.png");
@@ -12250,6 +12251,7 @@ int main (int argc, char** argv)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Threads") Ui2Test::pw6Threads();
         if (s == "pw7Faults") { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); }
+        if (s == "pw7Look") Ui2Test::pw7Look (out);
         if (s == "pw7Shots") { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); }   // (evidence: on its own)
         if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
         if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
@@ -12328,6 +12330,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("pw6Corrections"); Ui2Test::pw6Corrections (out);
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
     prv_test::runGuardSection ("pw7Faults"); Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise();
+    prv_test::runGuardSection ("pw7Look"); Ui2Test::pw7Look (out);
     prv_test::runGuardSection ("wp3Pages"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);   // (PW-WP3)
     prv_test::runGuardSection ("wp3Journeys"); Ui2Test::wp3Journeys (out);
     prv_test::runGuardSection ("wp3Keys"); Ui2Test::wp3Keys();                              // (item 21 F1)

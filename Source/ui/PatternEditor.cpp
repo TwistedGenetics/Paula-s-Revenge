@@ -756,7 +756,7 @@ float PatternEditor::fontPx() const
             float cell = t.s (7.4f);
             for (int k = 0; k < n; ++k) cell = std::min (cell, (cellArea (0, k).getWidth() - 1.0f) / (float) chars[k]);
             float p = std::max (t.s (4.0f), cell) / (float) PixelFont::kCellW;
-            if (blockView() > 0 && viewFitsPage()) p = juce::jlimit (std::min (p, t.s (0.62f)), p, viewRowTarget() / 14.0f);
+            if (blockView() > 0 && viewFitsPage()) p = juce::jlimit (std::min (p, t.s (0.74f)), p, viewRowTarget() / 11.6f);
             return p;
         }
         const float avail = tightTracks() ? trackW() - gutter() - t.s (4) : trackW() - t.s (14) - t.s (18);   // (16 CH: a slim gutter and meter)

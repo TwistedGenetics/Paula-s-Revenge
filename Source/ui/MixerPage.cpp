@@ -257,7 +257,7 @@ juce::Rectangle<float> FaderMeter::troughArea() const
         // (PW.7, the approved strip: the scale 32 wide, the meters 42, the fader's channel between them; narrower in a narrow strip)
         const auto& T = modern::live(); const float sw = std::min (T.s (32), r.getWidth() * 0.24f), mw = std::min (T.s (42), r.getWidth() * 0.30f);
         const float cap = std::min (T.s (18), r.getHeight() * 0.12f);
-        return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28), r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
+        return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28) + 2.0f, r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
     }
     return r.removeFromLeft (r.getWidth() * 0.5f).reduced (Theme::px, Theme::px * 3);
 }
