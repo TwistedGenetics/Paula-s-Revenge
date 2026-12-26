@@ -3548,7 +3548,7 @@ struct Ui2Test
             check (moved && nowP() == before, "a knob drag changes the effect (an undo step); UNDO puts it back" + sz);
             // another slot: picked by its key; an empty one shows the effect chooser
             mx.fxTabBtn[2].onClick(); pump (2);
-            check (mx.fxView() && mx.fxTab() == 2 && mx.effectBtn.isVisible(), "slot 3 (empty): picked by its key; the effect chooser there" + sz);
+            check (mx.fxView() && mx.fxTab() == 2 && mx.emptySlotShown() && ! mx.effectBtn.isVisible() && ! mx.pluginBtn.isVisible(), "slot 3 (empty): picked by its key, and nothing else (PW.8 D: a double-click or RETURN loads into it)" + sz);
             // EQ again from FX: the EQ page
             ip.eqOnlyBtn.onClick(); pump (3);
             check (mx.eqView() && ! mx.fxTabBtn[0].isVisible() && ! mx.sigPathBtn.isVisible(), "EQ from the FX page: the EQ page, the FX page's keys gone" + sz);
@@ -4174,12 +4174,12 @@ struct Ui2Test
                    && area.getLocalBounds().contains (eMid->getBoundsInParent()) && pluginWindowFor (fxMid) == nullptr && ! area.tooBig(),
                "FX (NEW-041): a 760 x 400 editor fits the approved page (" + juce::String (normalArea.getWidth()) + " x " + juce::String (normalArea.getHeight()) + ") as it is: at its own size, not stretched or cropped; no window");
         bool kept = true, apart = true;
-        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.bypassBtn, &mx.sigPathBtn, &mx.effectBtn, &mx.presetBtn, &mx.pluginBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn })
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.bypassBtn, &mx.sigPathBtn, &mx.presetBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn })
             if (! inside (*c, mx)) { kept = false; if (auto* b = dynamic_cast<prv::ui::PixButton*> (c)) line ("    not shown: " + b->getButtonText()); }
         for (int k = 0; k < prv::kInstMacros; ++k) kept = kept && inside (*mx.macroBar[k], mx) && inside (*mx.macroBtn[k], mx);
         const auto editorAt = mx.getLocalArea (eMid, eMid->getLocalBounds());
         for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.bypassBtn, &mx.sigPathBtn, &mx.learnABtn, mx.macroBar[0].get() }) apart = apart && ! c->getBounds().intersects (editorAt);
-        check (kept && apart && area.getBounds() == normalArea && mx.fxTabBtn[0].getBounds() == tab0 && mx.bypassBtn.getBounds() == bypass0 && mx.learnABtn.getBounds() == learn0, "FX: with it in the page every control stays - the slots, DETACH, EFFECT, PRESETS, PLUG-IN, BYPASS, DEFAULTS, LEARN, MODULATE, the MACROs, SIGNAL PATH - none under it, the page laid out as with a small one" + juce::String (kept ? "" : " - MISSING") + (apart ? "" : " - UNDER IT") + (area.getBounds() == normalArea ? "" : " - MOVED"));
+        check (kept && apart && area.getBounds() == normalArea && mx.fxTabBtn[0].getBounds() == tab0 && mx.bypassBtn.getBounds() == bypass0 && mx.learnABtn.getBounds() == learn0, "FX: with it in the page every control stays - the slots, DETACH, PRESETS, BYPASS, DEFAULTS, LEARN, MODULATE, the MACROs, SIGNAL PATH - none under it, the page laid out as with a small one" + juce::String (kept ? "" : " - MISSING") + (apart ? "" : " - UNDER IT") + (area.getBounds() == normalArea ? "" : " - MOVED"));
         snap (mx, ed, out, "tb9_fx_expanded_polar.png");
         const bool b0 = song.mixer.slot (slot).bypass;
         mx.bypassBtn.onClick(); pump (2);
@@ -4996,7 +4996,8 @@ struct Ui2Test
                 if (w0 < 0) w0 = b.getWidth();
                 sameW &= std::abs (b.getWidth() - w0) <= 1;
                 minW = std::min (minW, b.getWidth());
-                order &= b.getX() > x && mx.getLocalBounds().contains (b);
+                // (PW.8 A: in a window too short for the rows the strips are taller than their window and scroll together: across, they are all inside)
+                order &= b.getX() > x && mx.getLocalBounds().contains (mx.getLocalArea (c, c->getLocalBounds().withHeight (1).withY (mx.stripScroll()))) && c->getHeight() == mx.stripPlan().height;
                 x = b.getRight();
             }
             juce::String what;
@@ -9741,15 +9742,16 @@ struct Ui2Test
                          + ", row " + juce::String (ed.mixer.stripRowHeight (0)) + " px)");
             proc.editorState.uiZoom = 2; ed.resized(); ed.mixer.refresh(); pump (5);
             const int folded = shownKeys (0);
-            const bool foldOk = folded >= 3 && folded < 8 && more != nullptr && inPage (*more) && more->getButtonText() == "+" + juce::String (8 - folded) + " (1)" && more->getToggleState();
-            juce::String why; why << "1440 x 940 at A+ 2: " << folded << " shown, key '" << (more != nullptr ? more->getButtonText() : "?") << "'";
-            if (more != nullptr) { more->triggerClick(); settle(); pump (3); }
+            // (PW.8 A, the approved aligned mixer) FULL never folds in POLAR: all eight on every strip, and where a window is too short for the rows the
+            // strips scroll together (it was as many as fit and "+n"; COMPACT's fixed key for 4-8: pw8Mixer)
+            const bool foldOk = folded == 8 && more != nullptr && ! more->isVisible() && ed.mixer.stripPlan().height > ed.mixer.stripWindow().getHeight();
+            juce::String why; why << "1440 x 940 at A+ 2: " << folded << " shown, no +n key, the strips " << ed.mixer.stripPlan().height << " px in " << ed.mixer.stripWindow().getHeight();
             bool allOpen = true;
-            for (int st = 0; st < 19; ++st) if (ed.mixer.stripInsertKeys (st).size() == 8) { int vis = 0; for (auto* b : ed.mixer.stripInsertKeys (st)) vis += b->isVisible() && inPage (*b); allOpen = allOpen && (st >= proc.song.numTracks && st < 16 ? true : vis == 8); }
+            for (int st = 0; st < 19; ++st) if (ed.mixer.stripInsertKeys (st).size() == 8) { int vis = 0; for (auto* b : ed.mixer.stripInsertKeys (st)) vis += b->isVisible() && b->getHeight() > 10; allOpen = allOpen && (st >= proc.song.numTracks && st < 16 ? true : vis == 8); }
             const auto keys0 = ed.mixer.stripInsertKeys (0), keys1 = ed.mixer.stripInsertKeys (1);
             const bool marks = keys0[6]->getProperties()["prvBadge"].toString() == "A" && keys1[7]->getProperties()["prvBadge"].toString() == "M"
-                               && keys0[0]->getProperties()["prvBadge"].toString().isEmpty() && more != nullptr && more->getButtonText() == "LESS";
-            why << "; open: all 8 on every strip " << (allOpen ? "yes" : "NO") << ", marks " << keys0[6]->getProperties()["prvBadge"].toString() << "/" << keys1[7]->getProperties()["prvBadge"].toString();
+                               && keys0[0]->getProperties()["prvBadge"].toString().isEmpty();
+            why << "; all 8 on every strip " << (allOpen ? "yes" : "NO") << ", marks " << keys0[6]->getProperties()["prvBadge"].toString() << "/" << keys1[7]->getProperties()["prvBadge"].toString();
             // every key opens its own slot
             bool opens = true;
             for (int k = 0; k < 8; ++k)
@@ -9774,7 +9776,6 @@ struct Ui2Test
             const bool undone = proc.song.mixer.slot (prv::trackSlot (0, 6)).type == prv::FxType::MultiTap && proc.song.blocks[0].lanes.back().target == prv::trackSlot (0, 6);
             why << "; CUT insert 7 -> PASTE track 3 insert 8: " << (cutPaste ? "moved with its lane" : "NO") << ", undone " << (undone ? "yes" : "NO");
             ed.setView (PaulaProcessor::EditorState::View::Mixer); ed.mixer.showStrips(); ed.mixer.setInsertsOpen (true); pump (3);
-            if (more != nullptr) { more->triggerClick(); settle(); pump (3); }
             const bool lessOk = shownKeys (0) == folded;
             proc.editorState.uiZoom = 0; ed.resized(); ed.mixer.refresh(); pump (3);   // (back to the usual size)
             // a taller window: all 8 fit - no "+n"
@@ -9818,7 +9819,7 @@ struct Ui2Test
             const bool gOpens = ! gp.isOpen() && ed.mixer.currentPage == prv::ui::MixerPage::Page::Effect && ed.mixer.fxSlot == prv::groupSlot (0, 5);
             why << "; GROUPS: folded " << s0.shown << " + key, fader " << (int) s0.fader.getHeight() << " px, open all 8 " << (gAll ? "yes" : "NO") << ", a click opens group 1 insert 6 " << (gOpens ? "yes" : "NO");
             check (foldOk && allOpen && marks && opens && menu && cutPaste && undone && lessOk && tallAll && ch8 && ins4 && row4 && gFold && gAll && gOpens,
-                   "mixer stage 6: 8 inserts - the strips fold to what fits with '+n' (lit: hidden effects), open all 8 together and fold back; each of the 8 keys opens its "
+                   "mixer stage 6: 8 inserts - all 8 on every strip whatever the window (too short: they scroll together); each of the 8 keys opens its "
                    "slot; the shared menu, CUT / PASTE across them (id and lane move, one undo each); A / M marks; all 8 in a tall window; the channel page's 8, an instrument's 4th; the instrument row's 4; the GROUPS page the same (" + why + ")");
         }
         // mixer stage 9: MUTE and SOLO through groups from the views - the GROUPS page's SOLO hears the tracks reaching the group (nested too),

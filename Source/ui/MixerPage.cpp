@@ -4834,7 +4834,7 @@ void MixerPage::layoutStripsPolar (juce::Rectangle<int> r)
 }
 
 // (PW.8 A) one reckoning for every strip on show: the design's rows (29 down to 20 in a shorter window), the fader what is left. Nothing in a
-// strip enters into it. Where even the smallest rows leave the fader under 140, the strips keep that height and scroll together
+// strip enters into it. Where even the smallest rows leave the fader under 148, the strips keep that height and scroll together
 void MixerPage::planStrips (int room)
 {
     const auto& T = modern::live(); const int g = T.si (3);
@@ -4849,7 +4849,7 @@ void MixerPage::planStrips (int room)
     const auto* top = getTopLevelComponent(); const int least = T.si (20), want = T.si (172);
     int row = juce::jlimit (least, T.si (29), juce::roundToInt ((float) (top != nullptr ? top->getHeight() : getHeight()) * 0.026f));   // (as the design: from the window's height)
     while (row > least && fixed (row) + want > room) --row;
-    plan.height = std::max (room, fixed (row) + T.si (140));
+    plan.height = std::max (room, fixed (row) + T.si (148));
 }
 int MixerPage::stripScroll() const { return deck != nullptr ? deck->scroll() : 0; }
 
