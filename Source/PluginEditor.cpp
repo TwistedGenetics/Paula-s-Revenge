@@ -1359,7 +1359,9 @@ void PaulaEditor::timerCallback()
     {
         const auto& cur = proc.song.instruments[(size_t) proc.editorState.instrument];
         const auto view = proc.editorState.view;
-        if ((view == View::Params || view == View::Synth || view == View::CvOut) && cur.isMidiOut()) setView (View::MidiOut);
+        const bool choosing = (view == View::MidiOut && midiPage.isBrowsing()) || (view == View::Synth && synthPage.isBrowsing());   // (NEW-081: LOAD's MIDI OUT list went away at the next tick over a synth, and VST / AU over a MIDI OUT)
+        if (choosing) {}
+        else if ((view == View::Params || view == View::Synth || view == View::CvOut) && cur.isMidiOut()) setView (View::MidiOut);
         else if ((view == View::Params || view == View::Synth || view == View::MidiOut) && cur.isCvOut()) setView (View::CvOut);
         else if ((view == View::Params || view == View::MidiOut || view == View::CvOut) && cur.isPlugin() && ! cur.isMidiOut() && ! cur.isCvOut()
                  && ! (view == View::Params && (cur.isBuiltin() || paramsForPlugin == proc.editorState.instrument))) setView (View::Synth);   // (unless its filter / envelopes asked for)
@@ -1784,6 +1786,7 @@ int PaulaEditor::modulationDockBank() const
     const bool v4 = prv::ui::modV4Default();  // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default)
     if (! v4 && ! modDockWanted) return -1;   // (the earlier layout: opened by the user)
     const auto& st = proc.editorState;
+    if (st.view == View::Mixer && (mixer.pickingEffect || (v4 && mixer.isBrowsingPlugins()))) return -1;   // (PW.7: LOAD EFFECT has the whole page)
     if (st.view == View::Mixer && ! mixer.insetInWindow())   // (MIXER MODULATION: the mixer's bank - V4: its own page, under the strips alone)
     {
         // (PW.6) every channel has its own bank: under the strips while MODULATION is open, and always on an insert's page

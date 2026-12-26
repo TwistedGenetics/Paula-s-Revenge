@@ -1873,6 +1873,8 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     pluginBtn.onClick = [this] { showPluginList (true); };
     rescanBtn.onClick = [this] { proc.pluginHost.startScan(); refreshPluginList(); };
     listCloseBtn.onClick = [this] { showPluginList (false); };
+    pickCancelBtn.onClick = [this] { if (pickingEffect) { if (fxTiles.onCancel) fxTiles.onCancel(); } else showPluginList (false); };
+    addChildComponent (pickCancelBtn);
     editPluginBtn.onClick = [this]
     {
         if (auto* pe = proc.pluginAt (fxSlot))
@@ -1905,7 +1907,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
 
     effectBtn.onClick = [this] { showEffectMenu(); };
     fxTiles.onChoose = [this] (int id) { setPickingEffect (false); chooseType ((FxType) id); };
-    fxTiles.onCancel = [this] { setPickingEffect (false); resized(); grabKeyboardFocus(); };
+    fxTiles.onCancel = [this] { setPickingEffect (false); refreshEffect(); resized(); if (onPageShown) onPageShown(); grabKeyboardFocus(); };
     addChildComponent (fxTiles);
     for (int k = 0; k < 2; ++k) { fxKind[k].setClickingTogglesState (false); addChildComponent (fxKind[k]); }
     fxKind[0].onClick = [this] { showEffectMenu(); };
@@ -2354,7 +2356,7 @@ void MixerPage::setPickingEffect (bool on)
 {
     pickingEffect = on; fxTiles.setVisible (on);
     for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (polar() && (on || browsingPlugins)); fxKind[k].setToggleState (k == (on ? 0 : 1), juce::dontSendNotification); }
-    if (on) { browsingPlugins = false; resized(); refreshEffect(); fxTiles.toFront (false); for (auto& b : fxKind) b.toFront (false); fxTiles.grabKeyboardFocus(); }
+    if (on) { browsingPlugins = false; resized(); refreshEffect(); if (onPageShown) onPageShown(); fxTiles.toFront (false); for (auto& b : fxKind) b.toFront (false); fxTiles.grabKeyboardFocus(); }
 }
 
 void MixerPage::showEffectMenu()
@@ -3283,6 +3285,7 @@ void MixerPage::refreshEffect()
     learnBBtn.setToggleState (learner.armed && learner.what == 1, juce::dontSendNotification);
     if (! fx || ! polar()) pickingEffect = false;
     fxTiles.setVisible (pickingEffect);
+    pickCancelBtn.setVisible (fx && polar() && (pickingEffect || browsingPlugins));
     for (auto& b : fxKind) b.setVisible (fx && polar() && (pickingEffect || browsingPlugins));
     pluginList.setVisible (fx && browsingPlugins);
     pluginSearch.setVisible (fx && browsingPlugins);
@@ -3367,6 +3370,7 @@ void MixerPage::showPluginList (bool show)
     }
     resized();
     refreshEffect();
+    if (onPageShown) onPageShown();
 }
 
 void MixerPage::refreshPluginList (bool keepPlace, const std::string& toggledKey)
@@ -5058,10 +5062,11 @@ void MixerPage::layoutHeadPolar (juce::Rectangle<int>& r)
     auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
     auto put = [&] (PixButton& b, int least = 0) { b.setBounds (top.removeFromRight (std::max (least, P::keyW (T, b.getButtonText())))); top.removeFromRight (s3); };
     if (! insetInWindow()) { put (closeBtn); put (backBtn); top.removeFromRight (s3); }
+    if (currentPage == Page::Effect && (pickingEffect || browsingPlugins)) put (pickCancelBtn);
     nextBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3); prevBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3 * 3);
     if (currentPage == Page::Effect)
     {
-        if (pickingEffect || browsingPlugins) { for (auto* b : { &defaultsBtn, &bypassBtn, &pluginBtn, &presetBtn, &effectBtn }) b->setBounds ({}); titleArea = top.toFloat(); return; }
+        if (pickingEffect || browsingPlugins) { for (auto* b : { &defaultsBtn, &bypassBtn, &pluginBtn, &presetBtn, &effectBtn }) b->setBounds ({}); nextBtn.setBounds ({}); prevBtn.setBounds ({}); titleArea = top.toFloat(); return; }
         put (defaultsBtn); put (bypassBtn); put (pluginBtn); put (presetBtn);
         effectBtn.setBounds (top.removeFromRight (std::min (P::keyW (T, effectBtn.getButtonText()), top.getWidth() / 2))); top.removeFromRight (s3 * 2);
     }
@@ -5080,7 +5085,8 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
     fxModsExpandedNow = false; fxBackBtn.setVisible (false);
     const auto& s = proc.song.mixer.slot (fxSlot);
     auto wide = [&] (PixButton& b, float size = 12) { return P::keyW (T, b.getButtonText(), size); };
-    if (fxView())
+    if (pickingEffect || browsingPlugins) for (auto& b : fxTabBtn) b.setBounds ({});
+    else if (fxView())
     {
         auto tabs = r.removeFromTop (T.si (31)); r.removeFromTop (gap);
         const int tw = (tabs.getWidth() - s3 * (kInstInserts - 1)) / kInstInserts;
@@ -5096,7 +5102,7 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
     {
         auto bottom = r.removeFromBottom (kh); r.removeFromBottom (gap);
         rescanBtn.setBounds (bottom.removeFromLeft (wide (rescanBtn))); bottom.removeFromLeft (gap);
-        listCloseBtn.setBounds (bottom.removeFromRight (wide (listCloseBtn))); bottom.removeFromRight (gap);
+        listCloseBtn.setBounds ({});
         listStatusArea = bottom.toFloat();
         pluginSearch.setBounds (r.removeFromTop (PluginSearchBar::polarHeight())); r.removeFromTop (gap);
         pluginList.setBounds (PluginSearchBar::polarList (r));

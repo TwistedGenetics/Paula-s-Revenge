@@ -53,7 +53,7 @@ inline void tableHead (juce::Graphics& g, juce::Rectangle<float> r, const Tokens
 inline void cell (juce::Graphics& g, juce::Rectangle<float> row, const Tokens& T, const juce::String& t, float from, float to, juce::Colour c)
 {
     const auto a = row.withLeft (row.getX() + T.s (8) + row.getWidth() * from).withRight (row.getX() + row.getWidth() * to - T.s (6));
-    g.setFont (T.label (css (13.5f))); g.setColour (c); g.drawText (t, a, juce::Justification::centredLeft, true);
+    g.setFont (T.label (css (13.5f))); g.setColour (c); g.drawText (t.replaceCharacter ((juce::juce_wchar) 7, 'b'), a, juce::Justification::centredLeft, true);
 }
 // a line of information in a box
 inline void infoLine (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& T, const juce::String& t, juce::Colour c = col::of (0x9cc9db))

@@ -368,7 +368,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     // ---- the title bar: the mark (painted), the song in the middle, the clock, CPU, MONITOR and the master's L / R at the right
     {
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
-        mr.songBox = juce::Rectangle<float> (juce::jlimit (S (110), W * 0.34f, textW (song, 14) + S (42)), S (30)).withCentre ({ W * 0.5f, S (23) });
+        mr.songBox = juce::Rectangle<float> (juce::jlimit (S (110), W * 0.34f, textW (song, 14) + S (54)), S (30)).withCentre ({ W * 0.5f, S (23) });
         auto r = mr.title.reduced (S (13), S (6));
         outMeter.stacked = true;
         outMeter.setBounds (r.removeFromRight (S (92)).withSizeKeepingCentre (S (92), S (19)).toNearestInt()); r.removeFromRight (S (4));

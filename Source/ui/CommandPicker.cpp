@@ -18,6 +18,7 @@ namespace
 
 CommandPicker::CommandPicker()
 {
+    setAlwaysOnTop (true);   // (PW.7: over the whole app - the navigation keys too)
     setWantsKeyboardFocus (true);
     list.getNumRows = [this] { return (int) cmds().size(); };
     list.getRowText = [this] (int r) { return rowTextFor (r); };

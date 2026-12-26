@@ -7,6 +7,7 @@ namespace prv::ui
 {
 ChordPicker::ChordPicker()
 {
+    setAlwaysOnTop (true);
     setWantsKeyboardFocus (true);
     list.getNumRows = [this] { return rows(); };
     list.getRowText = [this] (int r) { return rowText (r); };

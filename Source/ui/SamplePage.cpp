@@ -400,8 +400,9 @@ void SamplePage::layoutPolar()
     namespace P = modern::polar; const auto& T = modern::live(); const int kh = T.si (32), gap = T.si (7), pad = T.si (9), head = T.si (34);
     P::Page page (T, getLocalBounds()); page.key (closeBtn); page.key (settingsBtn); titleArea = page.top; auto r = page.r;
     if (rateBtns.size() == 5 && samplerModel == SamplerModel::Clean) for (int i = 0; i < 5; ++i) rateBtns[(size_t) i]->setButtonText (i == 0 ? juce::String ("ORIGINAL") : juce::String (kAmigaRates[i]) + " HZ");
-    const float dial = 84.0f * T.scale; const int dialH = juce::roundToInt (dial + T.s (44));
-    const int topH = std::min (r.getHeight() / 2, head + kh * 2 + gap * 2 + dialH + pad);
+    const int dialH = T.si (P::dialArea (P::dialMax()) + 40);
+    const bool lower = trigger == RecTrigger::Threshold || samplerModel != SamplerModel::Clean;   // (a dial under two rows of keys)
+    const int topH = std::min (r.getHeight() / 2, head + kh * 2 + gap * 2 + dialH + pad + (lower ? head - gap : 0));
     auto top = r.removeFromTop (topH); r.removeFromTop (gap);
     juce::Rectangle<int> col[3]; for (int i = 0; i < 3; ++i) { const int w = (top.getWidth() - gap * (2 - i)) / (3 - i); col[i] = top.removeFromLeft (w); top.removeFromLeft (gap); polarBox[i] = col[i].toFloat(); col[i] = col[i].reduced (pad, 0).withTrimmedBottom (pad); col[i].removeFromTop (head); }
     auto place = [&] (PixSlider& s, juce::Rectangle<int> a, bool show)
@@ -467,7 +468,7 @@ void SamplePage::paintPolar (juce::Graphics& g)
     const bool rec = rs == TakeRecorder::State::Recording, armed = rs == TakeRecorder::State::Armed;
     auto c = clockArea.toFloat(); const auto state = rec ? juce::String::fromUTF8 ("\xe2\x97\x8f RECORDING") : armed ? "ARMED" + dot + (trigger == RecTrigger::Threshold ? "WAITING FOR SIGNAL" : "WAITING") : hasTake() ? juce::String ("TAKE READY") : juce::String ("READY");
     words (state, c, 13, rec || armed ? P::col::record : T.text); c.removeFromLeft (P::wordsW (T, state, 13) + T.s (12));
-    g.setFont (T.mono (P::css (19))); g.setColour (P::col::of (0x9fe0f5)); g.drawText (clockText(), c, juce::Justification::centredLeft);
+    g.setFont (T.mono (P::css (19))); g.setColour (P::col::of (0x9fe0f5)); g.drawText (clockText().replace ("ARMED ", ""), c, juce::Justification::centredLeft);
     drawWave (g, waveArea.toFloat());
     words (stateText(), infoArea.toFloat(), 12, P::col::soft);
 }

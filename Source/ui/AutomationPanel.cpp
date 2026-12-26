@@ -820,7 +820,9 @@ void AutomationPanel::paint (juce::Graphics& g)
         g.fillAll (Q::col::of (0x1c232c)); g.setColour (Q::col::of (0x3c6879)); g.fillRect (0, 0, getWidth(), 1); g.setColour (Q::col::of (0x4f7f92)); g.fillRoundedRectangle ((float) getWidth() * 0.5f - T.s (17), 1.0f, T.s (34), T.s (3), T.s (1.5f));
         const auto track = juce::String (proc.song.trackNames[(size_t) juce::jlimit (0, kMaxTracks - 1, proc.editorState.track)]).toUpperCase();
         Q::pageTitle (g, header, T, "AUTOMATION" + dot + "BLOCK " + juce::String (b).paddedLeft ('0', 3), "TRACK " + juce::String (proc.editorState.track + 1) + (track.isEmpty() ? juce::String() : dot + track));
-        Q::field (g, searchArea, T, hasKeyboardFocus (false)); words (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : query + (hasKeyboardFocus (false) ? "_" : ""), searchArea.reduced (T.s (8), 0), query.isEmpty() ? Q::col::of (0x8296a6) : T.text, juce::Justification::centredLeft);
+        Q::field (g, searchArea, T, hasKeyboardFocus (false)); g.setFont (T.label (Q::css (13)));
+        auto small = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, juce::Justification j) { g.setFont (T.label (Q::css (13))); g.setColour (c); g.drawText (t, a, j, true); };
+        small (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : query + (hasKeyboardFocus (false) ? "_" : ""), searchArea.reduced (T.s (8), 0), query.isEmpty() ? Q::col::of (0x8296a6) : T.text, juce::Justification::centredLeft);
         g.setColour (Q::col::graph); g.fillRoundedRectangle (graph, T.s (3));
         if (b < 0) return;
         const auto in = graph.reduced (px * 3); const int gl = PatternEditor::gridLines();
@@ -833,14 +835,14 @@ void AutomationPanel::paint (juce::Graphics& g)
         g.setColour (Q::col::of (0x263442)); g.fillRect (graph.getX() + 1, std::round (toScreen (0, 0.5f).y), graph.getWidth() - 2, 1.0f);
         g.setColour (Q::col::graphEdge); g.drawRoundedRectangle (graph.reduced (0.5f), T.s (3), 1.0f);
         const auto* la = lane(); const auto line = la != nullptr && la->bypass ? bypassedStar() : Q::col::of (0x5fcdf0);
-        if (la == nullptr || la->points.empty()) words (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in, Q::col::soft, juce::Justification::centred);
+        if (la == nullptr || la->points.empty()) small (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in, Q::col::soft, juce::Justification::centred);
         else
         {
             juce::Path path; const int steps = std::max (2, (int) in.getWidth() / 2);
             for (int i = 0; i <= steps; ++i) { const double pos = (double) i / steps * n; const auto pt = toScreen (pos, la->valueAt (pos)); if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt); }
             g.setColour (line); g.strokePath (path, juce::PathStrokeType (std::max (1.5f, T.s (2)), juce::PathStrokeType::curved));
             for (int i = 0; i < (int) la->points.size(); ++i) { const auto pt = toScreen (la->points[(size_t) i].pos, la->points[(size_t) i].value); const float s = T.s (i == selPoint ? 11.0f : 8.0f); g.setColour (line); g.fillEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s); if (i == selPoint) { g.setColour (juce::Colours::white); g.drawEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s, std::max (1.0f, T.s (1.5f))); } }
-            if (la->bypass) words ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.withHeight (T.s (20)), bypassedStar(), juce::Justification::centred);
+            if (la->bypass) small ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.withHeight (T.s (20)), bypassedStar(), juce::Justification::centred);
         }
         if (drag == Drag::Line) { g.setColour (line.withAlpha (0.8f)); g.drawLine (juce::Line<float> (toScreen (lineFromPos, lineFromValue), lineTo), T.s (2)); }
         if (playPos >= 0) { g.setColour (juce::Colours::white); g.fillRect (toScreen (playPos, 0).x - 1.0f, graph.getY() + 1, 2.0f, graph.getHeight() - 2); }

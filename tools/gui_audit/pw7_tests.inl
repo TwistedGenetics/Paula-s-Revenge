@@ -208,7 +208,12 @@
                 auto& st = pr.editorState; st.instrument = 1; st.block = 0; st.seqPos = 0; st.line = 16; st.showFx2 = true; st.showLane = true; st.showSpectrum = false; st.sampleFolder = "/tmp/pw7files";
                 ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (8);
                 go (r); settle(); ed.timerCallback(); pump (4); ed.resized(); ed.timerCallback(); pump (4);
-                snapTo (ed, out, juce::String (name) + "_" + sz + ".png"); line ("   " + juce::String (name) + " " + sz);
+                {   // the window, with any menu that is open over it (a window of its own on the desktop) drawn where it stands
+                    auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f); const auto at = ed.getScreenPosition(); auto& dt = juce::Desktop::getInstance();
+                    { juce::Graphics g (img); for (int i = 0; i < dt.getNumComponents(); ++i) { auto* c = dt.getComponent (i); if (c == ed.getTopLevelComponent() || ! c->isVisible() || c->getWidth() < 4) continue; const auto p = c->getScreenPosition() - at; g.drawImageAt (c->createComponentSnapshot (c->getLocalBounds(), true, 1.0f), p.x, p.y); } }
+                    auto f = out.getChildFile (juce::String (name) + "_" + sz + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
+                }
+                juce::PopupMenu::dismissAllActiveMenus(); pump (4); line ("   " + juce::String (name) + " " + sz);
                 pr.player.stop(); prv::ui::BankPreview::get().setOn (false); prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
             };
             one ("home", [] (Rig&) {});
@@ -273,13 +278,13 @@
             one ("fxplugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false }, { "PRV FX B", false, 560, 200, false } }); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showPluginList (true); settle(); });
             one ("browser_midi", [] (Rig& r) { r.ed->openLoad (2); });
             one ("browser_plugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false }, { "PRV SYNTH B", true, 560, 200, false } }); r.ed->openLoad (1); });
-            one ("sampling", [] (Rig& r) { r.ed->toggleSample(); });
+            one ("sampling", [] (Rig& r) { r.ed->toggleSample(); r.ed->samplePage.setTrigger (prv::RecTrigger::Manual); r.ed->samplePage.setModel (prv::SamplerModel::Clean); });
             auto level = [] (prv::ui::SamplePage& p) { p.meterL = 0.18f; p.meterR = 0.09f; p.holdL = 0.24f; p.holdR = 0.15f; p.repaint(); };
             auto wave = [] (std::vector<float>& v) { v.resize (44100 * 3); juce::Random rnd (3); for (int i = 0; i < (int) v.size(); ++i) { const float t = (float) i / 44100.0f, e = std::exp (-std::fmod (t, 0.174f) * 12.0f); v[(size_t) i] = e * (0.75f * std::sin (t * 700.0f * e) + 0.25f * (rnd.nextFloat() * 2 - 1)); } };
             one ("sampling_armed", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; p.setTrigger (prv::RecTrigger::Threshold); p.record(); pump (2); level (p); });
-            one ("sampling_recording", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; p.record(); r.play (60); pump (3); wave (p.live); level (p); });
+            one ("sampling_recording", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; p.setTrigger (prv::RecTrigger::Manual); p.record(); r.play (60); pump (3); wave (p.live); level (p); });
             one ("sampling_vintage", [&] (Rig& r) { r.ed->toggleSample(); r.ed->samplePage.setModel (prv::SamplerModel::S950); });
-            one ("sampling_done", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; wave (p.takeL); p.takeR = p.takeL; p.takeRate = 44100; p.refreshButtons(); });
+            one ("sampling_done", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; wave (p.takeL); p.takeR = p.takeL; p.takeRate = 44100; p.setTrigger (prv::RecTrigger::Manual); p.setModel (prv::SamplerModel::Clean); p.refreshButtons(); });
             one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
             one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
             one ("storage", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Locations); });

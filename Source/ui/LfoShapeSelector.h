@@ -62,7 +62,7 @@ public:
         auto a = getLocalBounds().toFloat();
         const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);
         const auto ink = dimmed ? T.disabledText : T.text;
-        M::paint::text (g, "LFO SHAPE", a.removeFromTop (nameH), T.mono (nameH * 0.78f), ink, juce::Justification::centred);
+        M::paint::text (g, "LFO SHAPE", a.removeFromTop (nameH), T.polar() ? T.label (15.6f) : T.mono (nameH * 0.78f), ink, juce::Justification::centred);
         // the preview: two cycles in the well, a centre line, the shape's name in its corner
         const auto well = previewArea();
         M::paint::well (g, well, T);
@@ -73,7 +73,7 @@ public:
         const auto col = dimmed ? T.disabledText : T.accent;
         g.setColour (col.withAlpha (0.25f)); g.strokePath (wave, juce::PathStrokeType (std::max (3.0f, px * 1.6f), juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
         g.setColour (col); g.strokePath (wave, juce::PathStrokeType (std::max (1.5f, px * 0.6f), juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
-        M::paint::text (g, prv::modWaveShapeName (current), well.reduced (px * 2.0f, px * 0.8f).removeFromBottom (nameH * 0.8f), T.mono (nameH * 0.62f),
+        M::paint::text (g, prv::modWaveShapeName (current), well.reduced (px * 2.0f, px * 0.8f).removeFromBottom (nameH * 0.8f), T.polar() ? T.label (13.2f) : T.mono (nameH * 0.62f),
                         dimmed ? T.disabledText : T.muted, juce::Justification::bottomRight);
         // the keys: each with its waveform, the chosen one lit
         for (int i = 0; i < prv::kModWaveShapes; ++i)

@@ -60,6 +60,7 @@ RadioPage::RadioPage (PaulaProcessor& p) : proc (p)
     left.getRowText = [this] (int r)
     {
         const auto t = leftMode == Left::Genres ? genreNames()[r] : countryNames[r];
+        if (pol()) return t;
         return fit (t, left.getWidth() - left.textX() - Theme::px * 10, Theme::px);
     };
     left.onClick = [this] (int r, const juce::MouseEvent&)

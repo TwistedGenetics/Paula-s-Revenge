@@ -295,6 +295,7 @@ void OutputMeter::paint (juce::Graphics& g)
             for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
             {
                 auto line = row.removeFromTop (rowH);
+                if (PixelFont::polar) { modern::paint::meter (g, line.reduced (t.s (2), 0).withSizeKeepingCentre (line.getWidth() - t.s (4), std::max (3.0f, rowH - t.s (2))), t, toFrac (v), toFrac (hold), col); continue; }   // (PW.7: the approved top bar - two lines, no letters)
                 modern::paint::text (g, name, line.removeFromLeft (t.s (22)), t.label (t.polar() ? 18 : 14.5f), t.fieldLabel, juce::Justification::centredLeft);
                 modern::paint::meter (g, line.withSizeKeepingCentre (line.getWidth(), std::min (t.s (12), rowH - t.s (5))), t, toFrac (v), toFrac (hold), col);
             }

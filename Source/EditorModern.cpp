@@ -437,7 +437,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
         const float sw = std::min (juce::GlyphArrangement::getStringWidth (f, song), mr.songBox.getWidth() - S (40));
         md::paint::text (g, song, mr.songBox.withTrimmedRight (S (18)).withSizeKeepingCentre (sw + S (4), mr.songBox.getHeight()), f, t.text, juce::Justification::centred);
         if (proc.history.isDirty())
-            md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (6), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
+            md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (t.polar() ? 12.0f : 6.0f), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
     }
     if (polarR2)
     {

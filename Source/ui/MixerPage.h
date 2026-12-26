@@ -488,7 +488,7 @@ private:
     juce::String slotParamName (int slot, int param);
 
     // plug-ins (VST3 / AU)
-    PixButton pluginBtn { "PLUG-IN...", true }, rescanBtn { "RESCAN" }, editPluginBtn { "OPEN PLUG-IN WINDOW" }, listCloseBtn { "BACK TO THE EFFECT" };
+    PixButton pluginBtn { "PLUG-IN...", true }, rescanBtn { "RESCAN" }, editPluginBtn { "OPEN PLUG-IN WINDOW" }, listCloseBtn { "BACK TO THE EFFECT" }, pickCancelBtn { "CANCEL" };
     PixList pluginList;
     PluginSearchBar pluginSearch;   // type to search, favourites
     Spectrum instSpectrum { proc };   // an instrument's own effect: that instrument's sound
