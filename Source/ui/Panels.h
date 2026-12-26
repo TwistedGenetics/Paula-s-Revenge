@@ -86,6 +86,7 @@ public:
     // (PW.7) POLAR: the approved row, drawn by the list's owner in the row's own box (its face - selected, highlighted - is drawn already)
     std::function<void (juce::Graphics&, int row, juce::Rectangle<float>)> paintPolarRow;
     bool isPolarRows() const;
+    void plainPolarRow (juce::Graphics&, int row, juce::Rectangle<float>);
     float nameWidth (const juce::String&) const;   // a name as this list draws it
 
     void paint (juce::Graphics&) override;
@@ -104,7 +105,7 @@ public:
     void scrollBy (int rows);
     int  scrollTop() const { return scroll; }                       // (item 35) the first row shown
     void setScrollTop (int row) { scroll = juce::jlimit (0, maxScroll(), row); repaint(); }
-    float rowHeight() const { return isModern() ? modernRowH : Theme::px * 11; }
+    float rowHeight() const;
 
 private:
     int scroll = 0;

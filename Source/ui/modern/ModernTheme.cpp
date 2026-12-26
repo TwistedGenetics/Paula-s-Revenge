@@ -102,7 +102,7 @@ bool appliesTo (const juce::Component& c)
         if (heritage && p->getProperties().contains ("prvInstrument")) return false;
         if (p->getProperties().contains ("prvModern")) return (bool) p->getProperties()["prvModern"];
     }
-    return false;
+    return live().polar();   // (PW.7: every page of POLAR is the approved design; MUTATOR keeps its marked ones)
 }
 juce::String symbols (const juce::String& s)
 {

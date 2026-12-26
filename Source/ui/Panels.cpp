@@ -30,13 +30,27 @@ juce::Rectangle<float> PixList::thumb() const
 }
 
 bool PixList::isModern() const { return modernRowH > 0 && modern::appliesTo (*this); }
-bool PixList::isPolarRows() const { return isModern() && modern::live().polar() && paintPolarRow != nullptr; }
+bool PixList::isPolarRows() const { return modern::live().polar() && modern::appliesTo (*this) && (paintPolarRow != nullptr || (modernRowH <= 0 && getRowText != nullptr)); }
+void PixList::plainPolarRow (juce::Graphics& g, int row, juce::Rectangle<float> r)
+{
+    // (PW.7) any other list's row in the approved look: its stripe, star or play mark, its words, its picture, its status
+    namespace P = modern::polar; const auto& T = modern::live();
+    auto a = r.reduced (T.s (7), 0);
+    if (getRowStripe) if (const auto c = getRowStripe (row); ! c.isTransparent()) { g.setColour (c); g.fillRect (r.withWidth (T.s (3))); }
+    if (getRowStar) { const auto m = a.removeFromLeft (T.s (16)); if (const auto c = getRowStar (row); ! c.isTransparent()) { juce::Path s; s.addStar (m.getCentre(), 5, T.s (2.6f), T.s (5.8f), 0.0f); g.setColour (c); g.fillPath (s); } }
+    if (playing >= 0) { const auto m = a.removeFromLeft (T.s (13)); if (row == playing) { juce::Path t; t.addTriangle (m.getX(), m.getCentreY() - T.s (4), m.getX(), m.getCentreY() + T.s (4), m.getX() + T.s (7), m.getCentreY()); g.setColour (P::col::value); g.fillPath (t); } }
+    const auto words = getRowText (row); const auto f = T.label (P::css (13)); const float w = juce::GlyphArrangement::getStringWidth (f, words);
+    if (paintRowPicture && rowPictureW > 0 && w + rowPictureW + T.s (12) < a.getWidth()) paintRowPicture (g, row, a.removeFromRight (rowPictureW).reduced (0, T.s (4)));
+    if (paintRowStatus && rowStatusW > 0) paintRowStatus (g, row, a.removeFromRight (std::min (rowStatusW, std::max (0.0f, a.getWidth() - w - T.s (6)))));
+    g.setFont (f); g.setColour (isRowDim (row) ? P::col::of (0x7c8f9f) : row == selected ? P::col::of (0xdff7ff) : T.text); g.drawText (words, a, juce::Justification::centredLeft, true);
+}
 float PixList::nameWidth (const juce::String& n) const
 {
     if (! isPolarRows()) return PixelFont::textWidth (n, pxText());
     return juce::GlyphArrangement::getStringWidth (modern::live().label (modern::polar::css (14)), n.toUpperCase());
 }
-float PixList::barWidth() const { return isModern() ? modern::live().s (modern::live().polar() ? 8 : 12) : Theme::px * 9; }
+float PixList::rowHeight() const { return isModern() ? modernRowH : isPolarRows() ? std::round (modern::live().s (29)) : Theme::px * 11; }
+float PixList::barWidth() const { return isModern() || isPolarRows() ? modern::live().s (modern::live().polar() ? 8 : 12) : Theme::px * 9; }
 
 void PixList::paint (juce::Graphics& g)
 {
@@ -67,7 +81,7 @@ void PixList::paint (juce::Graphics& g)
             if (isRowInRange && isRowInRange (row) && row != selected) { g.setColour (T.accent.withAlpha (0.20f)); g.fillRect (rr); }
             if (row == hoverRow && row != selected) { g.setColour (juce::Colours::white.withAlpha (0.04f)); g.fillRect (rr); }
             if (isRowLooped && isRowLooped (row)) { g.setColour (P::col::reused); g.fillRect (rr.withWidth (T.s (2.5f))); }
-            paintPolarRow (g, row, rr);
+            if (paintPolarRow) paintPolarRow (g, row, rr); else plainPolarRow (g, row, rr);
             if (getRowName && nameX >= 0 && (row == playing || row == selected || row == hoverRow) && nameWidth (getRowName (row)) > nameEndX - nameX) moving = true;
         }
         if (moving && testClockMs() < 0) { if (! ticker.isTimerRunning()) { ticker.fn = [this] { repaint(); }; ticker.startTimerHz (30); } }

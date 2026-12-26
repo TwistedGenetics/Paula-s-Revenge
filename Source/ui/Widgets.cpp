@@ -139,9 +139,9 @@ void Theme::setSkinId (SkinId shownId)
             break;
         case SkinId::Polar:
             chromePal = polar; pagePal = polar;
-            k.bg = C (0xff171b23); k.text = C (0xffdce4ee); k.dim = C (0xff5c6879); k.stripe = C (0xff1a1f28);
-            k.band = C (0xff1a3342); k.cursor = C (0xff1a64b8); k.cursorEdge = C (0xff2fc8ff); k.rule = C (0xff262d39);
-            k.hot = C (0xffff5c7a); k.specBar = C (0xff2fc8ff);
+            k.bg = C (0xff101721); k.text = C (0xffdce6ee); k.dim = C (0xff6f8ba0); k.stripe = C (0xff18212b);
+            k.band = C (0xff1d2833); k.cursor = C (0xff174052); k.cursorEdge = C (0xff34c2ed); k.rule = C (0xff263442);   // (PW.7: the approved design's)
+            k.hot = C (0xffff5971); k.specBar = C (0xff2fc8ff);
             k.accentSel = C (0xff2fc8ff); k.accentMod = C (0xffb08dff); k.accentRec = C (0xffff5c7a);
             k.washA = C (0xff1a2029); k.washB = C (0xff1a2029);
             k.amber = C (0xffffbf4a); k.slot = C (0xff0e1117); k.bezel = C (0xff0b0e13); k.accentB = C (0xff9fe9ff);
@@ -505,6 +505,7 @@ void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, flo
     t = std::max (1.0f / deviceScale, snap (t));
     r = juce::Rectangle<float> (snap (r.getX()), snap (r.getY()), snap (r.getWidth()), snap (r.getHeight()));
     const float hair = 1.0f / deviceScale;
+    if (PixelFont::polar) { g.setColour (juce::Colour (raised ? 0xff465561 : 0xff3f4857)); g.drawRoundedRectangle (r.reduced (hair * 0.5f), std::min (modern::live().s (3), r.getHeight() * 0.5f), hair); return; }
     if (skin.custom() && ! raised)
     {
         // MUTATOR / POLAR: a sunken thing is a screen / a well (its face drawn by whoever filled it: just the edges)
@@ -658,6 +659,14 @@ void Theme::customPlate (juce::Graphics& g, juce::Rectangle<float> r, const juce
 {
     const auto& K = skin;
     const float hair = 1.0f / deviceScale;
+    if (PixelFont::polar)
+    {
+        // (PW.7) the approved module: its heading centred between two fading rules
+        const auto& T = modern::live();
+        modern::polar::module (g, r, T);
+        if (title.isNotEmpty()) modern::polar::moduleHeading (g, r.withHeight (px * 11).reduced (T.s (9), 0), T, title.toUpperCase());
+        return;
+    }
     if (K.ledTitles)
     {
         // MUTATOR: glass-black, lighter at the top, a dark rim, a lit line along the top from colour A to colour B,
