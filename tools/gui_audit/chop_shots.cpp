@@ -23,6 +23,9 @@ static juce::Component* findPanel (juce::Component& root, juce::Component* self)
 
 int main (int argc, char** argv)
 {
+    // (NEW-091, 26 Dec 2026) the app looks at plug-ins in helper copies of the program it runs in (--prv-scan). In a test program that copy ran the whole test again,
+    // which scanned again...: on a Mac, which always has plug-ins to look at, they piled up until the machine stopped answering. A helper finds nothing and ends
+    for (int i = 1; i < argc; ++i) if (juce::String (argv[i]) == "--prv-scan") return 0;
     if (argc < 2) { std::printf ("usage: chop_shots <out> [w h] [first last]\n"); return 2; }
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File out (argv[1]); out.createDirectory();
