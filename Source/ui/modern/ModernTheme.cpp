@@ -93,14 +93,16 @@ void setLive (Look l, float scale) { if (live().look != l || live().scale != sca
 bool appliesTo (const juce::Component& c)
 {
     if (! Theme::skin.custom()) return false;
+    // (NEW-092: asked thousands of times a paint; each name was looked up afresh every time - a fifth of the pattern page's painting)
+    static const juce::Identifier host ("prvHost"), instrument ("prvInstrument"), modernId ("prvModern");
     const bool heritage = Theme::skin.heritage();
     for (auto* p = &c; p != nullptr; p = p->getParentComponent())
     {
         // (Beta 2) HERITAGE: a built-in synth's own panel is drawn as its hardware (heritage::), not the modern way - except
         // the page's host keys along the top (marked prvHost), which stay the host's
-        if (heritage && p->getProperties().contains ("prvHost")) return true;
-        if (heritage && p->getProperties().contains ("prvInstrument")) return false;
-        if (p->getProperties().contains ("prvModern")) return (bool) p->getProperties()["prvModern"];
+        if (heritage && p->getProperties().contains (host)) return true;
+        if (heritage && p->getProperties().contains (instrument)) return false;
+        if (const auto* v = p->getProperties().getVarPointer (modernId)) return (bool) *v;
     }
     return live().polar();   // (PW.7: every page of POLAR is the approved design; MUTATOR keeps its marked ones)
 }
