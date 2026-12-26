@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 13 |
+| PB | Correction implemented | 16 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -34,7 +34,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 12 |
+| PF | Correction implemented | 13 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
 | PF | Triaged | 6 |
@@ -44,7 +44,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 3 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **139** |
+| **All** | | **143** |
 
 ## Bugs (PB)
 
@@ -79,6 +79,9 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
 | PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
 | PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | Pending |
+| PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
+| PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Pending |
+| PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
 
 ### PB-001
 
@@ -312,6 +315,30 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** unknown
 - **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending)
 
+### PB-030
+
+- **Reproduction:** Click BLOCK's title, press Up / Down
+- **Expected:** The block steps
+- **Actual:** The pattern's cursor moves
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-031
+
+- **Reproduction:** Full screen, open a plug-in, press its yellow button
+- **Expected:** Only the plug-in is put away; its slot brings it back
+- **Actual:** The whole app goes to the Dock
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+
+### PB-032
+
+- **Reproduction:** LEARN, touch the plug-in's window, press Esc
+- **Expected:** LEARN is cancelled
+- **Actual:** It waits until Paula has the keyboard
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+
 ## Feature requests (PF)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -383,6 +410,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-065 | 2026-12-24 | MOD-04 / UI-02: hosted parameters hard to modulate or automate; the huge parameter list unwanted | Five dials per hosted plug-in with LEARN, kept in the song by parameter ID (chunk HDIA), mapped by drop or right-click, AUTOMATE on the right-click; the list only with ALL PARAMETERS | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface (hosted dials); files.robustness COMPAT-032 | Pending | Pending |
 | PF-066 | 2026-12-24 | UI-03: PW.5 test 23: automation works, but nothing shows which parameter is automated | AUTO on knobs, dials, faders, bars and the parameter list while an automation lane or a recorded move plays that control | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Automation marks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (automation marks) | Pending | Pending |
 | PF-067 | 2026-12-25 | R01: modulate an instrument's filter and envelope knobs on PARAMS | The instrument strip target's params 3-18 (ModInstShape): filter, both envelopes, WIDTH, in the voice and in a plug-in instrument's shaping; ramped, 16-sample settings; bank layout 3 | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | PARAMS / modulation banks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | EngineTest shapemod; ui2_test pw6Corrections; files.robustness COMPAT-032 | Pending | Pending |
+| PF-068 | 2026-12-25 | POLAR to look exactly like the approved V2 / V3 designs | Every POLAR page in the approved controls, colours, type, spacing and arrangement; the native pages and features kept | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | POLAR, every page | Normal | P2 | none | Beta 4 (PW.7) | Correction implemented | pw/pw7-polar | ui2_test pw7Look and the layout checks; docs/engineering/evidence/pw7_2026-12-26 | Pending | Pending |
 
 ### PF-001
 
@@ -919,6 +947,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** Refused
 - **Notes:** unknown
 - **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-068
+
+- **Reproduction:** -
+- **Expected:** As the approved references
+- **Actual:** -
+- **Notes:** unknown
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s2; Linux only, native NOT RUN; owner confirmation pending)
 
 ## GUI and usability (PG)
 

@@ -1,0 +1,3 @@
+pixels compared: 23 other skins (0-21 and 23; POLAR HERITAGE, 24, is POLAR's own variant and follows it) x 40 pages at 1440 x 940
+before: d2dd69d   after: 593e27d
+920 compared, 0 differ

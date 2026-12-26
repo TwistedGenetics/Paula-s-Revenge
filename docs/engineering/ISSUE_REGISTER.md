@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **80**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **85**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 118 |
+| CONFIRMED | 123 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 7 |
@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **80**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 28 |
+| CORRECTED | 35 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 102 |
+| OPEN | 100 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,9 +211,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
-| [NEW-080](#new-080) | The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started | L | CONFIRMED | G2 | OPEN |
+| [NEW-085](#new-085) | A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-084](#new-084) | In a full-screen window, minimising a hosted plug-in's window put the whole app in the Dock and it could not be brought back (owner, PW.6 studio test A8) | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-083](#new-083) | Esc did not always cancel LEARN on a hosted plug-in's page while the plug-in's own window had the keyboard (owner, PW.6 studio test D3, NOT SURE) | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-082](#new-082) | Up / Down did not step the block after a click on the BLOCK panel's title, or on its folded title (owner, PW.6 studio test A2) | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-081](#new-081) | LOAD's MIDI OUT list closed by itself at once over a synth instrument, and the VST / AU list over a MIDI OUT instrument | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-080](#new-080) | The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-079](#new-079) | CHOPPAGE names its breaks by their full path and, when one isn't there, plays a file of the same name from its browser's folder without saying so | M | CONFIRMED | G2 | OPEN |
-| [NEW-078](#new-078) | At 1280 x 800 with the panels open and 8 tracks shown, each track's level strip covers the last digit of FX1 | L | CONFIRMED | G2 | OPEN |
+| [NEW-078](#new-078) | At 1280 x 800 with the panels open and 8 tracks shown, each track's level strip covers the last digit of FX1 | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-077](#new-077) | A render, bounce or stem export could start before HELIX's wavetables were loaded: the first notes played without them, differently each time | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-076](#new-076) | SONG NOTES were counted in letters but the song file holds 20,000 bytes: long notes with accents or symbols lost their end when saved | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-075](#new-075) | ui2_test's keyboard sweep now and then blames the key after 1 on the LIVE page for the cursor moving (the second PW.6 Mac run's only GUI failure, 2137 / 2138) | L | CONFIRMED | G2 | CORRECTED |
@@ -1776,13 +1781,59 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
+## NEW-085
+
+**A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/Tooltips.h TipWindow; Source/ui/ModDrop.h modTargetAt`
+- **Evidence:** Found in PW.7 from an intermittent failure of ui2_test's drag check at 1440 x 940 (runs 3 and 5 of 5 whole runs; it passed alone every time). Shown directly: with a tip up over a dial, the drop finds no control. A hand rarely meets it, as a tip goes away soon after the button is pressed. That the intermittent failure was this is likely, not proven: the check now prints whether a tip was up.
+- **Plan:** CORRECTED in PW.7: a tip never takes a press or a drop. ui2_test pw7Look, which fails without the correction. Linux only; native NOT RUN.
+- **Fix:** pw/pw7-polar
+
+## NEW-084
+
+**In a full-screen window, minimising a hosted plug-in's window put the whole app in the Dock and it could not be brought back (owner, PW.6 studio test A8)** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginHost.cpp; Source/PluginWindowFront.*; Source/mac/PluginWindowFront.mm`
+- **Evidence:** Reported by the owner on macOS, full screen. The plug-in's window is a child of the app's window; minimising it went through its parent.
+- **Plan:** CORRECTED in PW.7 (d4c211a): the window is let go of by its parent before it is hidden and is never minimised through it; its slot or OPEN PLUG-IN WINDOW brings the same window back. ui2_test pw7Faults holds the order of events; pw7NativeMinimise is the real check and runs on the Mac only. Native NOT RUN; owner confirmation pending.
+- **Fix:** d4c211a
+
+## NEW-083
+
+**Esc did not always cancel LEARN on a hosted plug-in's page while the plug-in's own window had the keyboard (owner, PW.6 studio test D3, NOT SURE)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/PluginParamList.*; Source/PluginEditor.cpp`
+- **Evidence:** With the vendor's window in front, Esc goes to it first; a vendor window need not pass it on.
+- **Plan:** CORRECTED in PW.7 (d4c211a): LEARN shows a CANCEL key while it waits; Esc anywhere in Paula, and in the plug-in's window where the plug-in lets the key through, cancels it with nothing mapped. A vendor window that keeps Esc for itself is a platform limit: CANCEL is the sure way. Linux only; native NOT RUN; owner confirmation pending.
+- **Fix:** d4c211a
+
+## NEW-082
+
+**Up / Down did not step the block after a click on the BLOCK panel's title, or on its folded title (owner, PW.6 studio test A2)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp; Source/EditorPolarR2.cpp`
+- **Evidence:** The panel's body gave it the keyboard; its title bar and its folded title did not, so the arrows still moved the pattern.
+- **Plan:** CORRECTED in PW.7 (d4c211a): the title and the folded title give BLOCK the keyboard too. ui2_test pw7Faults: every place in BLOCK, from six places the keyboard could have been, stopped and playing - the arrows step the block, no note and no play position changes. Linux only; native NOT RUN; owner confirmation pending.
+- **Fix:** d4c211a
+
+## NEW-081
+
+**LOAD's MIDI OUT list closed by itself at once over a synth instrument, and the VST / AU list over a MIDI OUT instrument** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp (timerCallback)`
+- **Evidence:** Found in PW.7 while photographing LOAD's tabs. The window's tick moves a page that doesn't fit the instrument to one that does; it did so to a list the user had just opened.
+- **Plan:** CORRECTED in PW.7: an open list is left alone. ui2_test pw7Look checks both; with the correction taken out both fail. Linux only; native NOT RUN; owner confirmation pending.
+- **Fix:** bde4a26
+
 ## NEW-080
 
-**The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started** · priority L · CONFIRMED · gate G2 · **OPEN**
+**The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/RadioHost.cpp; JUCE 8.0.4 juce_Thread.cpp launch()`
 - **Evidence:** TSan reported it in PW-WP3's own first use of launch (a very short job). The radio's jobs are network requests, far longer than the start they race with; no failure is known.
-- **Plan:** PW-WP3 uses its own helper (letGo) and is clean under TSan. The radio is outside this package: proposed for the next reliability work.
+- **Plan:** PW-WP3 uses its own helper (letGo) and is clean under TSan. CORRECTED in PW.7 with the WP3 review corrections (6a0e12d): the radio's requests start through the same safe helper. Linux only; native NOT RUN.
+- **Fix:** 6a0e12d
 
 ## NEW-079
 
@@ -1795,11 +1846,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-078
 
-**At 1280 x 800 with the panels open and 8 tracks shown, each track's level strip covers the last digit of FX1** · priority L · CONFIRMED · gate G2 · **OPEN**
+**At 1280 x 800 with the panels open and 8 tracks shown, each track's level strip covers the last digit of FX1** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/PatternEditor.cpp paint(); docs/engineering/evidence/pw_wp3_2026-12-25/screens/`
 - **Evidence:** Seen in PW-WP3's own screenshots, on cells PW-WP3 doesn't draw too: the strip is drawn over the third digit's place at this width. 1440 x 940 is clear.
-- **Plan:** Not changed: the pattern's layout is approved. For the owner: a narrower strip, or the strip beside the text, at this width.
+- **Plan:** CORRECTED in PW.7 with the approved tracker layout (its brief makes this mandatory): each track's columns end before its meter. ui2_test pw7Look measures the text and the meter at 1024 x 700 to 2056 x 1224, 8 and 16 tracks, with and without FX2. Linux only; native NOT RUN; owner confirmation pending.
+- **Fix:** pw/pw7-polar
 
 ## NEW-077
 

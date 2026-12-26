@@ -1,0 +1,3846 @@
+[
+{
+"image": "compare/automation_1280x800.webp",
+"state": "automation",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e7f494e4db7b6ca4c1b85e5564eae881a13bd66572ec0da8585126ebc0402a47",
+"scale": 1.0
+},
+{
+"image": "compare/automation_1440x940.webp",
+"state": "automation",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "93bad59909c2c17a797fd4eb6f202fb5d3c6635e73fd4d1d9bb4af62c1d8b3ed",
+"scale": 1.0
+},
+{
+"image": "compare/automation_1920x1080.webp",
+"state": "automation",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7ba0e49c618133e5be8e1e2acfbdbe3cfe8407717108f21a19320f4d61d88409",
+"scale": 1.0
+},
+{
+"image": "compare/automation_2056x1224.webp",
+"state": "automation",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5f4fdc4c77be14aac089e71a2e0513bf7664ca5d025189d324086d5219a94aae",
+"scale": 1.0
+},
+{
+"image": "pages/bigview_1280x800.webp",
+"state": "bigview",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7bc4a76729986e41cbd85f5922fe40bdc44d53ebb20c272839ebb3f20872f913",
+"scale": 1.0
+},
+{
+"image": "pages/bigview_1440x940.webp",
+"state": "bigview",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "80470dc755378790316838b0bd56bea9c97d5b262c4ab029d1995c91ab0f3bf2",
+"scale": 1.0
+},
+{
+"image": "pages/bigview_1920x1080.webp",
+"state": "bigview",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1cf8d2fbb1dcae3ea0b57ec7e740ce4e94ae868d81f8dec168a2284b3be1f868",
+"scale": 1.0
+},
+{
+"image": "pages/bigview_2056x1224.webp",
+"state": "bigview",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "76ff9a9a950908c667a6617934919c272bb29e08bc94448058f73493e7e99797",
+"scale": 1.0
+},
+{
+"image": "compare/browser_1280x800.webp",
+"state": "browser",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "188ac7de62cbeee34ab2394910598e2e757a108db86698313b0fc96572fc89bf",
+"scale": 1.0
+},
+{
+"image": "compare/browser_1440x940.webp",
+"state": "browser",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "778712496d196631d1228c90ed1bc7265cc2838172f610c7667fc9b4f0235174",
+"scale": 1.0
+},
+{
+"image": "compare/browser_1920x1080.webp",
+"state": "browser",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e66e968b4ce69e17130d3ede755f62b098c833a06ff7efdb3c7b6e158bc8f1ac",
+"scale": 1.0
+},
+{
+"image": "compare/browser_2056x1224.webp",
+"state": "browser",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7d0054b9e467b347185447a4d7cfd3846d1714314c870d4855515cb5d91edc30",
+"scale": 1.0
+},
+{
+"image": "pages/browser_midi_1280x800.webp",
+"state": "browser_midi",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3a4056278273c010e3eba471b0c2849981414827c3cdbb101cbc026629411b1b",
+"scale": 1.0
+},
+{
+"image": "pages/browser_midi_1440x940.webp",
+"state": "browser_midi",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7ae8dad8033e5a0e8984a7ea4deddeae75985d7b91c77d64a44fe6d652329d01",
+"scale": 1.0
+},
+{
+"image": "pages/browser_midi_1920x1080.webp",
+"state": "browser_midi",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "584fb2f5b3f3c99683de51bf776fdfd7badc26cd7a95137deec75e1f86d6669e",
+"scale": 1.0
+},
+{
+"image": "pages/browser_midi_2056x1224.webp",
+"state": "browser_midi",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2c196e2d9a90f666bf855be1c43ead9794f31ab4f6a352b9ef10209abe973d3f",
+"scale": 1.0
+},
+{
+"image": "compare/browser_plugins_1280x800.webp",
+"state": "browser_plugins",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ff6aeafce947d2272bbe9e4a71705b3d6c832f166c22dd298617855355ace419",
+"scale": 1.0
+},
+{
+"image": "compare/browser_plugins_1440x940.webp",
+"state": "browser_plugins",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2e0183f82118b056d99b3be94f830e9f0736aa8129c0e1d5b685ab15f4d5be5f",
+"scale": 1.0
+},
+{
+"image": "compare/browser_plugins_1920x1080.webp",
+"state": "browser_plugins",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cc81921096b76d5a4d4af6fe261dfbf06ea8bfb04c71b6d731d95efc96807713",
+"scale": 1.0
+},
+{
+"image": "compare/browser_plugins_2056x1224.webp",
+"state": "browser_plugins",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1b0dd2f09cab3a2ae95fe5db2193479beeb893092882473f59e5a78af0514244",
+"scale": 1.0
+},
+{
+"image": "compare/browser_saved_1280x800.webp",
+"state": "browser_saved",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "990cb29fbad0a1b759e645a106307489d08e89d8dedbe7a28048c1b6aa5e7791",
+"scale": 1.0
+},
+{
+"image": "compare/browser_saved_1440x940.webp",
+"state": "browser_saved",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "106a252c0e6c97585ff9a34417acf03393dffd0fc58fa8784c92a4a52932d515",
+"scale": 1.0
+},
+{
+"image": "compare/browser_saved_1920x1080.webp",
+"state": "browser_saved",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "176dc14da8f7ac196e6ffe24c3df9ba99ca38ce75c0af024922ecfadc444df3d",
+"scale": 1.0
+},
+{
+"image": "compare/browser_saved_2056x1224.webp",
+"state": "browser_saved",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "08c65f84103017e12602b883d7ff95ce5bfab65f8793508c5869411b3c196aa8",
+"scale": 1.0
+},
+{
+"image": "pages/browser_search_1280x800.webp",
+"state": "browser_search",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2a864cd51f6bcb141e7b48134810fc7e08bd215a85461a96ddff5e09a7ad0fab",
+"scale": 1.0
+},
+{
+"image": "pages/browser_search_1440x940.webp",
+"state": "browser_search",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "79c70140e0a433f12934fa0645e77a738ede54dc607a0b9f397e1a6aca2b8dd1",
+"scale": 1.0
+},
+{
+"image": "pages/browser_search_1920x1080.webp",
+"state": "browser_search",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "09bda2436c1cda23aa52ca1ee23b1256df56874f433d1676c7016e9725110924",
+"scale": 1.0
+},
+{
+"image": "pages/browser_search_2056x1224.webp",
+"state": "browser_search",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f433070d32a69cbb5ed8baf57669532e44b0810ccc435ba37d67b06aa0cae4f4",
+"scale": 1.0
+},
+{
+"image": "compare/browser_synths_1280x800.webp",
+"state": "browser_synths",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "86da929569e45816a49780458ab44290be47dd37a9742b2d802a9f38752fbcad",
+"scale": 1.0
+},
+{
+"image": "compare/browser_synths_1440x940.webp",
+"state": "browser_synths",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6c77c692de0f4b63e66c085f3835951aa0cb4793ff194819899ea9a1bc7c9953",
+"scale": 1.0
+},
+{
+"image": "compare/browser_synths_1920x1080.webp",
+"state": "browser_synths",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "70ebee3b884582a3841937484c7e857930b186929beed093c56bfe102fe7a6bd",
+"scale": 1.0
+},
+{
+"image": "compare/browser_synths_2056x1224.webp",
+"state": "browser_synths",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1d80073b69c3b11bdd968bd3b206a643519b709b815c638d06229235d6b9bf39",
+"scale": 1.0
+},
+{
+"image": "compare/direct_chords_1280x800.webp",
+"state": "direct_chords",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b6821da82c6a6753380f63de2163c81f0106053d0936c865bdb693f52d310979",
+"scale": 1.0
+},
+{
+"image": "compare/direct_chords_1440x940.webp",
+"state": "direct_chords",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "69426b6c743e8316c05af3377111871d3cf6543870dd6e40607ecbe1c12f21b7",
+"scale": 1.0
+},
+{
+"image": "compare/direct_chords_1920x1080.webp",
+"state": "direct_chords",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "03ad4bd81524d6158ec6e079f1f379c9f00aaf9953234ee77f6e919f6a3e9350",
+"scale": 1.0
+},
+{
+"image": "compare/direct_chords_2056x1224.webp",
+"state": "direct_chords",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "99cffe8324d186e9f651d054a87d0dac79b705873477810021aa722d7489e9cd",
+"scale": 1.0
+},
+{
+"image": "compare/direct_commands_1280x800.webp",
+"state": "direct_commands",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d0fb586e09bd361845fae2f26950691a0bf2ec614efa291e3e7e97f4543cbf5b",
+"scale": 1.0
+},
+{
+"image": "compare/direct_commands_1440x940.webp",
+"state": "direct_commands",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "640d183702d23fcf7d3da9c83bd320c36dd94c178d07bf5ce2646685b5e40622",
+"scale": 1.0
+},
+{
+"image": "compare/direct_commands_1920x1080.webp",
+"state": "direct_commands",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8e68e3c9b4234f84f2a8d7b7fc54b03d9ac635a1659688e05b8efa1383295e0c",
+"scale": 1.0
+},
+{
+"image": "compare/direct_commands_2056x1224.webp",
+"state": "direct_commands",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5b5fd3714d6c491b31ac729e9196ae4c4604abbb7c3e7b6c2f99603c15cc5df7",
+"scale": 1.0
+},
+{
+"image": "compare/direct_radio_1280x800.webp",
+"state": "direct_radio",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f28420d031b8cc752ecae19bd0aa9d59ea92678442e8be984608020479fa7d92",
+"scale": 1.0
+},
+{
+"image": "compare/direct_radio_1440x940.webp",
+"state": "direct_radio",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "860d48f9903473fdc54602a1dbafa266ff898ee4532b299c9364b6dc829f3312",
+"scale": 1.0
+},
+{
+"image": "compare/direct_radio_1920x1080.webp",
+"state": "direct_radio",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "945dfc4660446052264618fac4b13e4d936c1bc7d97195cc50a16d343f62dfa9",
+"scale": 1.0
+},
+{
+"image": "compare/direct_radio_2056x1224.webp",
+"state": "direct_radio",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "295e67738eb5ffe132cf61937255541c66a109684017fd87d638e2e290fc1f5c",
+"scale": 1.0
+},
+{
+"image": "compare/direct_trackfx_1280x800.webp",
+"state": "direct_trackfx",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0556895aa67a3fc31dfcedd475d4c9c7ed4b52c950a49c7597c0acc8f93113fc",
+"scale": 1.0
+},
+{
+"image": "compare/direct_trackfx_1440x940.webp",
+"state": "direct_trackfx",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1caff824e3d09b3dc222427c1497bdcd175a3dc26e84233110db52d8849cb0e5",
+"scale": 1.0
+},
+{
+"image": "compare/direct_trackfx_1920x1080.webp",
+"state": "direct_trackfx",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "156bb30e0178d4ed2ab4318fa8619273c90adab9034f836e260af0420b20c5f6",
+"scale": 1.0
+},
+{
+"image": "compare/direct_trackfx_2056x1224.webp",
+"state": "direct_trackfx",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4651866862d8e5311f6aefbb44a4e6e8b96eb51a872d204624ca9c5e48388cf4",
+"scale": 1.0
+},
+{
+"image": "pages/eng_808_1280x800.webp",
+"state": "eng_808",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fe8a96c6b29a30327081ac718b81aee28e4ca1d87e0b94b83d6337f8872c912b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_808_1440x940.webp",
+"state": "eng_808",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "933d1491dbb45db4114a4059b83e7cdbed64b8740b6c1b094a79a38d9c66adb3",
+"scale": 1.0
+},
+{
+"image": "pages/eng_808_1920x1080.webp",
+"state": "eng_808",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ee1ce88294496f51e279e697fc327eb2e404d4cc7aa4a5b3515eecb47d4407f2",
+"scale": 1.0
+},
+{
+"image": "pages/eng_808_2056x1224.webp",
+"state": "eng_808",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "27e300b50cc1c0bd8896e13d0e201dac6394d0d3d1708116cdf827bbb7a3e68b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_909_1280x800.webp",
+"state": "eng_909",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d9fdee02f46b3021971e5e638de2a22ac9bacb635d5e02535e5d059b178dd5aa",
+"scale": 1.0
+},
+{
+"image": "pages/eng_909_1440x940.webp",
+"state": "eng_909",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b238cf76047410c37bb610fa01c9974d27c145e2990f66baee96e246961eea5d",
+"scale": 1.0
+},
+{
+"image": "pages/eng_909_1920x1080.webp",
+"state": "eng_909",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9baddc59a63dac9a551c2926beb1ad8e54906ececd5153af69c85144acff3452",
+"scale": 1.0
+},
+{
+"image": "pages/eng_909_2056x1224.webp",
+"state": "eng_909",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c6b2f1eaa696579671becc77d881e6a595dabf9997cbcd220969808fa9b166ff",
+"scale": 1.0
+},
+{
+"image": "pages/eng_crafty_1280x800.webp",
+"state": "eng_crafty",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ac559c1585e5ceeccc9517767e4225b90c0e23b5405ce24ad06bc59fc0ecda9e",
+"scale": 1.0
+},
+{
+"image": "pages/eng_crafty_1440x940.webp",
+"state": "eng_crafty",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "aa89b08f0496f93f571578aa2dc996810d44226e65ebd122315471ec3b3b46e5",
+"scale": 1.0
+},
+{
+"image": "pages/eng_crafty_1920x1080.webp",
+"state": "eng_crafty",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5c10b431d576a9e6595dc790cf99e60abb54741083427e013b01914f3ca999f0",
+"scale": 1.0
+},
+{
+"image": "pages/eng_crafty_2056x1224.webp",
+"state": "eng_crafty",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f8038883aad6b43e66a00690b78209ec9abbbcbbad708917ab74b4e4a25b382c",
+"scale": 1.0
+},
+{
+"image": "pages/eng_grain_1280x800.webp",
+"state": "eng_grain",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "67bc7294afd791a6f1dcc2c8359b0de0da19722ec45b0f8ec4b7f7dd1fbcc450",
+"scale": 1.0
+},
+{
+"image": "pages/eng_grain_1440x940.webp",
+"state": "eng_grain",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "dd87cc5a4b05068a48b5f23ed09c32dd0031551b8e22b3d0c334ec72ff7925d7",
+"scale": 1.0
+},
+{
+"image": "pages/eng_grain_1920x1080.webp",
+"state": "eng_grain",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fd310102c826e5ce6674db1faf51ed9367827491b312eaea3db73f7a0b2d19c5",
+"scale": 1.0
+},
+{
+"image": "pages/eng_grain_2056x1224.webp",
+"state": "eng_grain",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e27d3d7a704ea6890c22d8d748a1a9dce5b9db4559ebca3fd206838be3e48558",
+"scale": 1.0
+},
+{
+"image": "pages/eng_helix_1280x800.webp",
+"state": "eng_helix",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ab3d718999547def487bb8d16f5a249606294e9a701de433c88467f70e63c10c",
+"scale": 1.0
+},
+{
+"image": "pages/eng_helix_1440x940.webp",
+"state": "eng_helix",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "744354f3496680a9bae950b87578926e921eb14ba622f63a10f535781d5a8523",
+"scale": 1.0
+},
+{
+"image": "pages/eng_helix_1920x1080.webp",
+"state": "eng_helix",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5f52866137930a56dc52f43f6ddf92bbe26024976fddb7cefa67c92c0c506839",
+"scale": 1.0
+},
+{
+"image": "pages/eng_helix_2056x1224.webp",
+"state": "eng_helix",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ce72a575327e28da1b7159047eafe0eb976833910da89b1ceea079a1daad9914",
+"scale": 1.0
+},
+{
+"image": "pages/eng_morph_1280x800.webp",
+"state": "eng_morph",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5415e4ef0f4e677587cc2471ae8c39d3ed5f32f9389c024003a3ad54a019aec9",
+"scale": 1.0
+},
+{
+"image": "pages/eng_morph_1440x940.webp",
+"state": "eng_morph",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "747767cd86a7e3f888f25d8db2b5fc46fbe94d05447cc4340efb4f68c3920c9d",
+"scale": 1.0
+},
+{
+"image": "pages/eng_morph_1920x1080.webp",
+"state": "eng_morph",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1fc9440aedefdeb775746db5fd6877a36d512b965cc0bf995a52a0555547d7c8",
+"scale": 1.0
+},
+{
+"image": "pages/eng_morph_2056x1224.webp",
+"state": "eng_morph",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "23d7db93c9abdf7341b997a455f77fb0b0c0ef98af4a17a6ed275ce2f13a66e4",
+"scale": 1.0
+},
+{
+"image": "pages/eng_pad_1280x800.webp",
+"state": "eng_pad",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fa0c5f2384d5b72823611c91648cfe7a542d1eb0d6908236de00fec15935b462",
+"scale": 1.0
+},
+{
+"image": "pages/eng_pad_1440x940.webp",
+"state": "eng_pad",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e81e618a22b692fc93b242d9eac75a6ab95a917f6220653dae4a4b4b8652deb6",
+"scale": 1.0
+},
+{
+"image": "pages/eng_pad_1920x1080.webp",
+"state": "eng_pad",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5fd36f5e7dd36ed85ea7423db5073c9d004fd14d0aa2014111d395352f5a3b90",
+"scale": 1.0
+},
+{
+"image": "pages/eng_pad_2056x1224.webp",
+"state": "eng_pad",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "18cfa039e2dca083759124ead91144d37276cc9b94c23dd487ce2983bc7f13a0",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rave_1280x800.webp",
+"state": "eng_rave",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "72f79d63e02f6872833981fe3586216af5b797330f5d29ece4cbc621e97d8514",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rave_1440x940.webp",
+"state": "eng_rave",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c70702d4304363a48eef8049ed411e3024696cdbaf6f2a40cfc3b513e1400e41",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rave_1920x1080.webp",
+"state": "eng_rave",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0f7778e79f75ae85e5e9e415aa331104647bfcae052092bc894416954959cd45",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rave_2056x1224.webp",
+"state": "eng_rave",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "52ba68e7ae29abcea87b094524f865072e3e4bf62733f9d7df842e3eebcbc0b9",
+"scale": 1.0
+},
+{
+"image": "pages/eng_reese_1280x800.webp",
+"state": "eng_reese",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b79a7dc0595bc8bc12c59dd03a398dec4d0685b76a5bf165d3bf8beee3757bd8",
+"scale": 1.0
+},
+{
+"image": "pages/eng_reese_1440x940.webp",
+"state": "eng_reese",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d2a0911eb460805a85cfc8a262e52d841b9e8db65892230b0fd20715654da18b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_reese_1920x1080.webp",
+"state": "eng_reese",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d2fb83705b0282c6b0137db2512900d625711d2c8ea2000a10954ddf86394a11",
+"scale": 1.0
+},
+{
+"image": "pages/eng_reese_2056x1224.webp",
+"state": "eng_reese",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1a3e62488991f7c592c299e50eea67be1d78b6df39f2d4fef5019e61f9795a5d",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rom_1280x800.webp",
+"state": "eng_rom",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "184f096476a67b0715d7fbe47379d9463d539085286447ee37288fd17b1787ff",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rom_1440x940.webp",
+"state": "eng_rom",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a49dba5209b496621354bb1aa257fb82d8ba43a20fec597a1422ffa9bccdcbde",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rom_1920x1080.webp",
+"state": "eng_rom",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "24ceb2d5508f97e20047db3c98dfd01a37d9c1448aa531985ca04dbe903f60a6",
+"scale": 1.0
+},
+{
+"image": "pages/eng_rom_2056x1224.webp",
+"state": "eng_rom",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4099d0449ef2458806a0b3d1e93aa23607b5e721fca5470ef857e1386cdc3f38",
+"scale": 1.0
+},
+{
+"image": "pages/eng_sub_1280x800.webp",
+"state": "eng_sub",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "77fd7e31829a2b5333e7a9b317c582d188b3231556bcc391abae3548fd32a68b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_sub_1440x940.webp",
+"state": "eng_sub",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f695d14015d2af21720372b4523d7327207539e92b6bb886bdee13757a0c4447",
+"scale": 1.0
+},
+{
+"image": "pages/eng_sub_1920x1080.webp",
+"state": "eng_sub",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ce423275b9ffe11d4407e5347e91012af86ec432d745c8c8d7d6b8c0fcd3374b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_sub_2056x1224.webp",
+"state": "eng_sub",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0967b487e81caadcee9229c12218269616d51682f8e3ce01d3b653be040ed16d",
+"scale": 1.0
+},
+{
+"image": "pages/eng_tg101_1280x800.webp",
+"state": "eng_tg101",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8cccb373bc3847dbe5129ef391bedd4a26c5615c7531fe691ce937dd4dfffe14",
+"scale": 1.0
+},
+{
+"image": "pages/eng_tg101_1440x940.webp",
+"state": "eng_tg101",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "561c14784f06dfd2ed05f1d2eeb4529ba627c7efb1a1e1ed55479b89489cfa5f",
+"scale": 1.0
+},
+{
+"image": "pages/eng_tg101_1920x1080.webp",
+"state": "eng_tg101",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7b31c7e5adb22126d5c65253ec49828fa14ee291d284c7d292b08b9479316a9b",
+"scale": 1.0
+},
+{
+"image": "pages/eng_tg101_2056x1224.webp",
+"state": "eng_tg101",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "dd26b047f797a5ab8c4012412f30349328755239922e567832c006a2aa4e207f",
+"scale": 1.0
+},
+{
+"image": "compare/eq_1280x800.webp",
+"state": "eq",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "57b6ec6e84d05b0e171072ef73bef7cb432e6a8eb243c2930e701ea670d12fc8",
+"scale": 1.0
+},
+{
+"image": "compare/eq_1440x940.webp",
+"state": "eq",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5e47fa50887209c96d363611ebc9cc5a899a150bccd5bf231ee54abd39401ed0",
+"scale": 1.0
+},
+{
+"image": "compare/eq_1920x1080.webp",
+"state": "eq",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fce2b9b7b5056ea60bb32b08aed50ddb66da9a7679ca83f1e98e98ac0c0688e9",
+"scale": 1.0
+},
+{
+"image": "compare/eq_2056x1224.webp",
+"state": "eq",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "809ddf9ffb8fc5391b082bd5e15ee7444d0dcd08213e42119d40ac52aa829c17",
+"scale": 1.0
+},
+{
+"image": "compare/focus_arranger_1280x800.webp",
+"state": "focus_arranger",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bca61e582ac89632e9f860798a23fc12d21a04adfc5e5ddc59c611d6bbcf199f",
+"scale": 1.0
+},
+{
+"image": "compare/focus_arranger_1440x940.webp",
+"state": "focus_arranger",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fcdb3e2dbd5cab16c34b7b54e3c3e58e5016d9641a61b6176360d3e78437d96b",
+"scale": 1.0
+},
+{
+"image": "compare/focus_arranger_1920x1080.webp",
+"state": "focus_arranger",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "30353378d8847b0e306c0aebc2f939545790332f8fed0a5707864c1473fd9607",
+"scale": 1.0
+},
+{
+"image": "compare/focus_arranger_2056x1224.webp",
+"state": "focus_arranger",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1859bad2e770992959a9a9f0b3a5dae0708087826068df18c5300f6cda428081",
+"scale": 1.0
+},
+{
+"image": "compare/focus_block_1280x800.webp",
+"state": "focus_block",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8a72541cf3ea166680502d49788b4d9a32e900f7a06c05d9c10ae64c67d77837",
+"scale": 1.0
+},
+{
+"image": "compare/focus_block_1440x940.webp",
+"state": "focus_block",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4ea388afc322445c2214bd5617509f8382fbb87e71efe02fcaaddab46f4645a2",
+"scale": 1.0
+},
+{
+"image": "compare/focus_block_1920x1080.webp",
+"state": "focus_block",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "862a07f0f8234642964c7d20a987b97572383b7799b82f8a3e996e647b8584fd",
+"scale": 1.0
+},
+{
+"image": "compare/focus_block_2056x1224.webp",
+"state": "focus_block",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b74fd0c3b701e5ee6a696167a73307151bb00d215bb61f98c1d13da6271b041c",
+"scale": 1.0
+},
+{
+"image": "compare/focus_instruments_1280x800.webp",
+"state": "focus_instruments",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9a03450e81861c9465bbd08e9e45dfe458878c29ccfbcfdd4d68eb7fe770c794",
+"scale": 1.0
+},
+{
+"image": "compare/focus_instruments_1440x940.webp",
+"state": "focus_instruments",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0e304bf0870c0a8edf094378c4f5b68432304262bf9a214037c39a034d8cb3fc",
+"scale": 1.0
+},
+{
+"image": "compare/focus_instruments_1920x1080.webp",
+"state": "focus_instruments",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b256a9e797c09900d22e35d4babf32b383bcf0488f718cb65b7b0c31c5a7c914",
+"scale": 1.0
+},
+{
+"image": "compare/focus_instruments_2056x1224.webp",
+"state": "focus_instruments",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5ad5c0135a367d3c70effcdc2fa21cf4d3b558bde9be803bc3cb7c249c2e8e88",
+"scale": 1.0
+},
+{
+"image": "compare/focus_sequence_1280x800.webp",
+"state": "focus_sequence",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "068f7db6ae7141f0cb18cc5596421a02966df7a2f695903aa754e8dca1d37b3f",
+"scale": 1.0
+},
+{
+"image": "compare/focus_sequence_1440x940.webp",
+"state": "focus_sequence",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cc5e4c1481287c9b6aacf26d043992cef3231c64cda0954136eb209c2cf7b8e4",
+"scale": 1.0
+},
+{
+"image": "compare/focus_sequence_1920x1080.webp",
+"state": "focus_sequence",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0175a3b2bb02847214d891b71fd547b4f89acca344438e0c1443315a43efda92",
+"scale": 1.0
+},
+{
+"image": "compare/focus_sequence_2056x1224.webp",
+"state": "focus_sequence",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "416661dd2392819c7ccb5f69e27683a336b7204f9269b8677969e14e4800eb8d",
+"scale": 1.0
+},
+{
+"image": "compare/fx_1280x800.webp",
+"state": "fx",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9282668e3e1e0b1a4c986fe59ecaab739a9962bf8f1a27be8f65ddaafb2a4d10",
+"scale": 1.0
+},
+{
+"image": "compare/fx_1440x940.webp",
+"state": "fx",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9ee95199e2b17b25067225cca1585d4eb7ff1a027bdf01259ebed04c698890ab",
+"scale": 1.0
+},
+{
+"image": "compare/fx_1920x1080.webp",
+"state": "fx",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3d94c14e2b4e78a8f336018259a2efae4bec0edd242b2fd502e0ced48ec4573a",
+"scale": 1.0
+},
+{
+"image": "compare/fx_2056x1224.webp",
+"state": "fx",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c2fbbe0890ab9fd6feeb3776ee30e3edd765e12e40b708c158dabf96ab1b3bdd",
+"scale": 1.0
+},
+{
+"image": "compare/fx2_1280x800.webp",
+"state": "fx2",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d3a8994afd3a5967df08468a306c44e3cdb3e4f0e4a81f2a07822561949bb73f",
+"scale": 1.0
+},
+{
+"image": "compare/fx2_1440x940.webp",
+"state": "fx2",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4a95602a03b6a5d69a56102ed0f8b5a0fedda19cc07503d18b72945a8188aac9",
+"scale": 1.0
+},
+{
+"image": "compare/fx2_1920x1080.webp",
+"state": "fx2",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c9518f53a184802e425e16b8dd30cc4b0d502798ffaacd189f8b0230576b82e6",
+"scale": 1.0
+},
+{
+"image": "compare/fx2_2056x1224.webp",
+"state": "fx2",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "845fea09612c7a00fed26dbcf77fe1b438aed758c0ab90f7986f3297e409aaae",
+"scale": 1.0
+},
+{
+"image": "compare/fx_host_1280x800.webp",
+"state": "fx_host",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "79b3b87ac9cc78f6fbf972bb7f4f7df17ba56865e9fa18b51aa50f809668c45e",
+"scale": 1.0
+},
+{
+"image": "compare/fx_host_1440x940.webp",
+"state": "fx_host",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "32995405c71e345b91469fe780af701156606d6a27c2c66aa5154ef670902a95",
+"scale": 1.0
+},
+{
+"image": "compare/fx_host_1920x1080.webp",
+"state": "fx_host",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9d685cdda1a3c348f32c5abcbb4b0a887625963a7854e3e97536880da469da7a",
+"scale": 1.0
+},
+{
+"image": "compare/fx_host_2056x1224.webp",
+"state": "fx_host",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d7d38d4f226a287a767836f08288257724b3ee52e80a9fc890330222a6bc6304",
+"scale": 1.0
+},
+{
+"image": "compare/fxpicker_1280x800.webp",
+"state": "fxpicker",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fea56f98d9e23c2416471a5aefa4d7d9ff27763c626ced8db88e8ff8cecfe8d5",
+"scale": 1.0
+},
+{
+"image": "compare/fxpicker_1440x940.webp",
+"state": "fxpicker",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "63966f279d49c88123fa16f8b66b114b239907aa0387336854226a97b6093850",
+"scale": 1.0
+},
+{
+"image": "compare/fxpicker_1920x1080.webp",
+"state": "fxpicker",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "661f763bbe4d1c7b0b151346af1105a1f3feee05faeac2306f89cf068572be9d",
+"scale": 1.0
+},
+{
+"image": "compare/fxpicker_2056x1224.webp",
+"state": "fxpicker",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "409da49bd47d37451aabf16f6dd342da5a94389c143a9dc16c6e60eef1c6515e",
+"scale": 1.0
+},
+{
+"image": "pages/fxplugins_1280x800.webp",
+"state": "fxplugins",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "49e47a5a8acec495c47a0781bebb8a92a7f710418b84f4c53ffcf2b8013bd8c1",
+"scale": 1.0
+},
+{
+"image": "pages/fxplugins_1440x940.webp",
+"state": "fxplugins",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "84620bf9686aff9ef5d94e35b8d7c755caba99ffecd474cdf0313fffdb8b5d3b",
+"scale": 1.0
+},
+{
+"image": "pages/fxplugins_1920x1080.webp",
+"state": "fxplugins",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "40c86a9af0a509f7ac930601cbb61abf34938335ab907c31e663bf4dbe18e92d",
+"scale": 1.0
+},
+{
+"image": "pages/fxplugins_2056x1224.webp",
+"state": "fxplugins",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "56f52a6ee8ac960c936bc1a6ec07ccffc5043dbe2d0ffab362bf0f3631fa8a87",
+"scale": 1.0
+},
+{
+"image": "compare/groups_1280x800.webp",
+"state": "groups",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a0bbcaec50bc9a7180f9b7be213332d33c60602175e127365ffd8c534859c40a",
+"scale": 1.0
+},
+{
+"image": "compare/groups_1440x940.webp",
+"state": "groups",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9291cd924a46827b9afe9e13d7738a7f74e86fb3c2fd5d30d5fb36b92137caaf",
+"scale": 1.0
+},
+{
+"image": "compare/groups_1920x1080.webp",
+"state": "groups",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "889807e8e043f5620d596b210cdc56da4233738a012e3c367f644df9961e153c",
+"scale": 1.0
+},
+{
+"image": "compare/groups_2056x1224.webp",
+"state": "groups",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2510e7dd42368411733224ef1e20627646288de446ba1941e2b8e9b88178ba6f",
+"scale": 1.0
+},
+{
+"image": "compare/home_1280x800.webp",
+"state": "home",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "798838582954787b83e167b398b607c8530e7a1ee8951af6eaec5550559cbbae",
+"scale": 1.0
+},
+{
+"image": "compare/home_1440x940.webp",
+"state": "home",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "eb8adff77e0bb1f43cd4f557a6f26a6d54b9d65571c18c913a77040e9e508876",
+"scale": 1.0
+},
+{
+"image": "compare/home_1920x1080.webp",
+"state": "home",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "00d279f5ea19d78f23926d4543e2cecdb59b8a66d0845544236d71d3425ba283",
+"scale": 1.0
+},
+{
+"image": "compare/home_2056x1224.webp",
+"state": "home",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "230df19ee5c68c49a5da8a30531b3ee32fd3513b8b95a4d79869a0012bae7137",
+"scale": 1.0
+},
+{
+"image": "compare/home_edit_1280x800.webp",
+"state": "home_edit",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "01795ab16e401cb400b6bc9f7b9dcfe69a5857297f7d0235f4bb494d573fc137",
+"scale": 1.0
+},
+{
+"image": "compare/home_edit_1440x940.webp",
+"state": "home_edit",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3785984dff8ad8e824b48d3c17b49d71f8ae1f4da968cb2c7c15f632062a919e",
+"scale": 1.0
+},
+{
+"image": "compare/home_edit_1920x1080.webp",
+"state": "home_edit",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b3936f1a0c75741427b8ed8a499a3fe441d7a3e6fd44a547e456148d9f095582",
+"scale": 1.0
+},
+{
+"image": "compare/home_edit_2056x1224.webp",
+"state": "home_edit",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c56acb1004e46f4800465e2bf2e58565e1aa28d98cdc3a9445eb340f222eb882",
+"scale": 1.0
+},
+{
+"image": "compare/home_playing_1280x800.webp",
+"state": "home_playing",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a28d5f3ec867792d913e6e1eb9fd529fc2b7d9508470d37adf9527ee964d5dd7",
+"scale": 1.0
+},
+{
+"image": "compare/home_playing_1440x940.webp",
+"state": "home_playing",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7b02818f46f3bcc1a20eccd293bb9491e02dafce46aaad3f2de171979e8cd1f7",
+"scale": 1.0
+},
+{
+"image": "compare/home_playing_1920x1080.webp",
+"state": "home_playing",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8d1db546330012944e622ae89c4a6798f91e4b1e76b6cc0eb683862dca94fd31",
+"scale": 1.0
+},
+{
+"image": "compare/home_playing_2056x1224.webp",
+"state": "home_playing",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5fe54c4cb5255828347dad210146dc44021d6a884f2ce56f3ecf723c13ba4dc0",
+"scale": 1.0
+},
+{
+"image": "compare/home_recording_1280x800.webp",
+"state": "home_recording",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "99af42b998d40754cd6d2d9d795d00ba2378af0adcee00e90059c53d6f68f939",
+"scale": 1.0
+},
+{
+"image": "compare/home_recording_1440x940.webp",
+"state": "home_recording",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8b2857c46fc0fbecbbc56a7de6729ea9bfb2eb48dea0014ba0ad33e7745dff07",
+"scale": 1.0
+},
+{
+"image": "compare/home_recording_1920x1080.webp",
+"state": "home_recording",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1df660959a27c8a9c7c7fc244f500f87f412512cac1c0eb8c2d2e9713a8d966e",
+"scale": 1.0
+},
+{
+"image": "compare/home_recording_2056x1224.webp",
+"state": "home_recording",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b16fd234ede70e09b24f574ff289748445b16eaf229c36f404bd5e7971e7b3ff",
+"scale": 1.0
+},
+{
+"image": "compare/host_1280x800.webp",
+"state": "host",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d1ab02911aecf08babfadc51cdd57d13f776fe3da170a81abab1f6f86393a612",
+"scale": 1.0
+},
+{
+"image": "compare/host_1440x940.webp",
+"state": "host",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "da56eb080f7c0448b838354718b7d86ff8a69905ae222f822760917caa2e5786",
+"scale": 1.0
+},
+{
+"image": "compare/host_1920x1080.webp",
+"state": "host",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a16eceec5e8c15ae608d7700fae50ca2681d72d49aaadf547c20cd1750200ef5",
+"scale": 1.0
+},
+{
+"image": "compare/host_2056x1224.webp",
+"state": "host",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "235c5ea013db2ac9d3485d16367219381386eb6acd49d2e8d76704d69eca9555",
+"scale": 1.0
+},
+{
+"image": "compare/inst_more_1280x800.webp",
+"state": "inst_more",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b74b7cd32ed59019f0e6ae99801094775c04f4869e4b12bd7346029533b92c20",
+"scale": 1.0
+},
+{
+"image": "compare/inst_more_1440x940.webp",
+"state": "inst_more",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0ff6e41ae907e754b8335bdadc164af92c7deb2efe111b808c17ac8cd90f621a",
+"scale": 1.0
+},
+{
+"image": "compare/inst_more_1920x1080.webp",
+"state": "inst_more",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3805ba60fe927e6396c925913cdb63f4e80a1f7199d0d14d5c650e8cd9fed270",
+"scale": 1.0
+},
+{
+"image": "compare/inst_more_2056x1224.webp",
+"state": "inst_more",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "db03a1e984209b4da906e71455899eafa93635351e632ca273cd7da620265609",
+"scale": 1.0
+},
+{
+"image": "compare/load_ask_1280x800.webp",
+"state": "load_ask",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b2ad92a9d89b450b68f2d85b1a073c9d679f6a0d795570d2a89c16a9fb3aa8ba",
+"scale": 1.0
+},
+{
+"image": "compare/load_ask_1440x940.webp",
+"state": "load_ask",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d2b17915cf1ddf6b24a8f85ad846b285b217daab7f225fd0dae04a94f6a2ad44",
+"scale": 1.0
+},
+{
+"image": "compare/load_ask_1920x1080.webp",
+"state": "load_ask",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "584123c5791a3423e3efb8d5067b8fb1ff3cc2857fc63f5829175ca94dff7023",
+"scale": 1.0
+},
+{
+"image": "compare/load_ask_2056x1224.webp",
+"state": "load_ask",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6a6f0f8b75a1192f6b089cb0d90d465a41fbc596bc2e46baefb04ad75f22b42a",
+"scale": 1.0
+},
+{
+"image": "compare/load_kinds_1280x800.webp",
+"state": "load_kinds",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "64928b2e22f9927192729ab780c0c587e6d0820886b2a486601443aec96ebeae",
+"scale": 1.0
+},
+{
+"image": "compare/load_kinds_1440x940.webp",
+"state": "load_kinds",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1f3d7bfdf1a34c28d75ff2db7267cd7af0c137b7f867326977b8714197fc3816",
+"scale": 1.0
+},
+{
+"image": "compare/load_kinds_1920x1080.webp",
+"state": "load_kinds",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "23f5d616fd05770032f885a80e35a2dfff9e194f74cdbdc19fa784ea3c7109c4",
+"scale": 1.0
+},
+{
+"image": "compare/load_kinds_2056x1224.webp",
+"state": "load_kinds",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "392ebc228e8d675ea5194208550d411dd2f033ea3b43488a2fc4fc759e8ca6a7",
+"scale": 1.0
+},
+{
+"image": "compare/matrix_1280x800.webp",
+"state": "matrix",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8672623a0d2f4601d0d0ff34ab3a3159d4d7cbe4ae728d7e6a523111078fa5d5",
+"scale": 1.0
+},
+{
+"image": "compare/matrix_1440x940.webp",
+"state": "matrix",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ac1d7c2f357dba3df651e099a053e73d40eb24efdcedd9bf5c549cc84232a74d",
+"scale": 1.0
+},
+{
+"image": "compare/matrix_1920x1080.webp",
+"state": "matrix",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d4967657df7f7dbeb5c8eeeb5de878684e4e6594ff6abca252cf5f9588ce9dcc",
+"scale": 1.0
+},
+{
+"image": "compare/matrix_2056x1224.webp",
+"state": "matrix",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1667d9f1c72e198091613ecc124e073542ca0d23f9620f9c5bb3bba0cc529a18",
+"scale": 1.0
+},
+{
+"image": "compare/menu_1280x800.webp",
+"state": "menu",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "789c30b9aa171582b6c3cf118bb2c0ccf379c191edce2d552d5f71f2d61f515a",
+"scale": 1.0
+},
+{
+"image": "compare/menu_1440x940.webp",
+"state": "menu",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "02515f899d98cad8306ab61fb1947e23d82e346d67d393635d1172f882b351d3",
+"scale": 1.0
+},
+{
+"image": "compare/menu_1920x1080.webp",
+"state": "menu",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "960b6680173cc5b10a85994a23518e3b5fdeac6e7b351184fb8988a18de4a45c",
+"scale": 1.0
+},
+{
+"image": "compare/menu_2056x1224.webp",
+"state": "menu",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "64a36516814b5fd1b02235463a4a54eeff38eb2b22a989ca0abcc42a4fe13f26",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_1280x800.webp",
+"state": "mixer",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bc99485984ba364a030acf017b797132a326116a076b92e2393ef7ebb3908aba",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_1440x940.webp",
+"state": "mixer",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c91ba3646c68d325064fee367f79a7f3e8716f60a37fd3ec4f971e88e9e18b11",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_1920x1080.webp",
+"state": "mixer",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "765c8663337d703f574806ecfb6ba8f725c2746bcda52f01f585e630f6013055",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_2056x1224.webp",
+"state": "mixer",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "470db01e44f80ead07a939ae1224aa1814eb00bc8360b35443a9ee8cc09fd8fb",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_16_1280x800.webp",
+"state": "mixer_16",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c2aeba638019807bb867b0497bbf55c7019e75c2fd187145d073d7a8794460a6",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_16_1440x940.webp",
+"state": "mixer_16",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e5e38cf378676f62bb9281bb5f9e7761d0060aca2830aa3e2d695718ebe6fac5",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_16_1920x1080.webp",
+"state": "mixer_16",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d4d2ade1a09872d75ac0dc06c281492a8998e04f270874e023856e0d3120e30a",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_16_2056x1224.webp",
+"state": "mixer_16",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "08315317969ffa47c194c01425e13cb876050299b3221ca5992541ed0a99f52f",
+"scale": 1.0
+},
+{
+"image": "pages/mixer_8_1280x800.webp",
+"state": "mixer_8",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0a3ea933c9ec42b8c22511af28daa7b462de9482a559e9859c040ce91c38c9b2",
+"scale": 1.0
+},
+{
+"image": "pages/mixer_8_1440x940.webp",
+"state": "mixer_8",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "32292d3b3640250bf749bca96f5a988240f68138d17b4db74915de4bd55d56aa",
+"scale": 1.0
+},
+{
+"image": "pages/mixer_8_1920x1080.webp",
+"state": "mixer_8",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "765c8663337d703f574806ecfb6ba8f725c2746bcda52f01f585e630f6013055",
+"scale": 1.0
+},
+{
+"image": "pages/mixer_8_2056x1224.webp",
+"state": "mixer_8",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "470db01e44f80ead07a939ae1224aa1814eb00bc8360b35443a9ee8cc09fd8fb",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_faders_1280x800.webp",
+"state": "mixer_faders",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "45ba94b30bbc5ef14d2aea9269e581db3b9cd4ebf032dd654b4bdf9a533fa849",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_faders_1440x940.webp",
+"state": "mixer_faders",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9734aead5fc8ad1e4ad7cb11f865a5a906735bdc4169333137598b80ab2e93f5",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_faders_1920x1080.webp",
+"state": "mixer_faders",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b1141629d46ab8f4d47717ed59c0ba71931621535d34a3c95bffe1790e23b411",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_faders_2056x1224.webp",
+"state": "mixer_faders",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4a4b7d288674e8ad4414a3e4bd973211e0b7c150482d9384aaf68819fd25ab3e",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_full_1280x800.webp",
+"state": "mixer_full",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9195cb7bf3e22df8892ec8e5684e1774f4bd85c782df45002c758809a314749e",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_full_1440x940.webp",
+"state": "mixer_full",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2ced2016eb0085522ba771010cc1d8f46393764bb38e570fa52ce2e47396f43c",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_full_1920x1080.webp",
+"state": "mixer_full",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "dac71733c2804e57aa2399e1d9d1c62687a3b33fb918a985db0be655e3d43223",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_full_2056x1224.webp",
+"state": "mixer_full",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "716185c217c8165684ee7801bded0b9b7a1d6e3b33cfad6f174ec41d1fb98cc2",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_mod_1280x800.webp",
+"state": "mixer_mod",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f579924dd2a3e2983e6565163879192de68f10e6b8e447ea8ebd5dfacb0d1f28",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_mod_1440x940.webp",
+"state": "mixer_mod",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6658d00fc9e82f6336bb80793421f9f02f9b482b3f0079c616028e7b6a1ab8c2",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_mod_1920x1080.webp",
+"state": "mixer_mod",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a11d0655232feb614535523d2a3b821aafb31f4f11b4187a9c42b6089b3efb92",
+"scale": 1.0
+},
+{
+"image": "compare/mixer_mod_2056x1224.webp",
+"state": "mixer_mod",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "34343b61a6a999b4e333964d9138c4d3737ff64afdb64a724434a6521f6e6f33",
+"scale": 1.0
+},
+{
+"image": "compare/notes_1280x800.webp",
+"state": "notes",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "93caafabe26e7ce4abe97450fba44651554b1bc642b6c276b2a9f79d0e63aec9",
+"scale": 1.0
+},
+{
+"image": "compare/notes_1440x940.webp",
+"state": "notes",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f61717e7ccc2a8d37ab1fddde6a3d9237f269674d3a12d99273f65cdff18c8da",
+"scale": 1.0
+},
+{
+"image": "compare/notes_1920x1080.webp",
+"state": "notes",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fc88967b757d8d99bf15a85e3ae33eca69666ab8f0e8df4ef2537605e30d169c",
+"scale": 1.0
+},
+{
+"image": "compare/notes_2056x1224.webp",
+"state": "notes",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "06a9f400b9ef12ed3b71b9bb8b74921b6c1dcc2853757a7a9b1fce743db22e90",
+"scale": 1.0
+},
+{
+"image": "compare/params_1280x800.webp",
+"state": "params",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6ec93c9b970c0b4ee217f28e24af1915865957cb0446a65468e92a9998c4753d",
+"scale": 1.0
+},
+{
+"image": "compare/params_1440x940.webp",
+"state": "params",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "719063242e9130bdb6f5315445691bcada7e48e468f99e89c15db1493364d100",
+"scale": 1.0
+},
+{
+"image": "compare/params_1920x1080.webp",
+"state": "params",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bc9fe50aa898260cebe0c8e4ac0b4c7a36eb283408d8c3f1be6f26b773966559",
+"scale": 1.0
+},
+{
+"image": "compare/params_2056x1224.webp",
+"state": "params",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "260ea3620180918abcda6e4ce5a55cca88f9dbdd69245bbee791d8115e964a7f",
+"scale": 1.0
+},
+{
+"image": "pages/params_sample_1280x800.webp",
+"state": "params_sample",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "309d60b3eae8431559c9a53d8ff9a550708ff40832292818e8011cef94f90358",
+"scale": 1.0
+},
+{
+"image": "pages/params_sample_1440x940.webp",
+"state": "params_sample",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1d78b50fa764a289452f51381d2edbc3f36938f0654599db53ceb4481b8f8c73",
+"scale": 1.0
+},
+{
+"image": "pages/params_sample_1920x1080.webp",
+"state": "params_sample",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ce1a27db3f994adc4a3c99b1284c43605a81c171c225140d0d5fd19de8d95b32",
+"scale": 1.0
+},
+{
+"image": "pages/params_sample_2056x1224.webp",
+"state": "params_sample",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0b690cc6a31f9a4298b9730bbfc70415d165ebd3c155870e125df93f2fdf173f",
+"scale": 1.0
+},
+{
+"image": "compare/pattern_focus_1280x800.webp",
+"state": "pattern_focus",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fd99e1d114810bad5959d7c824fbe8baf492e6560d9f2b0a045eb3db4be342d8",
+"scale": 1.0
+},
+{
+"image": "compare/pattern_focus_1440x940.webp",
+"state": "pattern_focus",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9d40e5f5cd0f8e7d286c079b323262b580876b0772157b6903da6e708bcd6a07",
+"scale": 1.0
+},
+{
+"image": "compare/pattern_focus_1920x1080.webp",
+"state": "pattern_focus",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cc623b7809c39c840868d0914d5470816d3ab1a462896774c9cb81c4fa4c3b05",
+"scale": 1.0
+},
+{
+"image": "compare/pattern_focus_2056x1224.webp",
+"state": "pattern_focus",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f017201e4eb8b142bb86b6c77337a7fe7b0ccc2804fce3b5c56f4fc9bf8682f4",
+"scale": 1.0
+},
+{
+"image": "compare/radio_1280x800.webp",
+"state": "radio",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f28420d031b8cc752ecae19bd0aa9d59ea92678442e8be984608020479fa7d92",
+"scale": 1.0
+},
+{
+"image": "compare/radio_1440x940.webp",
+"state": "radio",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "860d48f9903473fdc54602a1dbafa266ff898ee4532b299c9364b6dc829f3312",
+"scale": 1.0
+},
+{
+"image": "compare/radio_1920x1080.webp",
+"state": "radio",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "945dfc4660446052264618fac4b13e4d936c1bc7d97195cc50a16d343f62dfa9",
+"scale": 1.0
+},
+{
+"image": "compare/radio_2056x1224.webp",
+"state": "radio",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "295e67738eb5ffe132cf61937255541c66a109684017fd87d638e2e290fc1f5c",
+"scale": 1.0
+},
+{
+"image": "compare/radio_playing_1280x800.webp",
+"state": "radio_playing",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f2f8559fd3a3acab55eac428178c24ad42f845d157df625114479facec2ac756",
+"scale": 1.0
+},
+{
+"image": "compare/radio_playing_1440x940.webp",
+"state": "radio_playing",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8f2fba1766cb620591aa309caf4f4eba15d664d8ec275e0a3a95c6bae5d968b1",
+"scale": 1.0
+},
+{
+"image": "compare/radio_playing_1920x1080.webp",
+"state": "radio_playing",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "542888363350ce66fdd0da1a5c59dbac382b3a07c5e11b586425c8c219d8955e",
+"scale": 1.0
+},
+{
+"image": "compare/radio_playing_2056x1224.webp",
+"state": "radio_playing",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "23464f27dbed12b0b5341bdaacfe5a09462a465799f84ea7e7b78b644edc6e03",
+"scale": 1.0
+},
+{
+"image": "compare/rec_options_1280x800.webp",
+"state": "rec_options",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cb90b35eeb07e9464ef3296490dcd73990cd80648d6d4ed68066b3ee79f0f9bc",
+"scale": 1.0
+},
+{
+"image": "compare/rec_options_1440x940.webp",
+"state": "rec_options",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "141f369ae8ff583664c93905338fb36d2b3cc82d088fefda21b1c8559dec0153",
+"scale": 1.0
+},
+{
+"image": "compare/rec_options_1920x1080.webp",
+"state": "rec_options",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ddec7ffb44ab1e5e748f746f9f2b1c92b00c0769d93f1a6d7e3cca1568dbb742",
+"scale": 1.0
+},
+{
+"image": "compare/rec_options_2056x1224.webp",
+"state": "rec_options",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f9381065ba9686ef86f1cee813181ce6cdd7c0ef922a95a5b8ba949e4ee83999",
+"scale": 1.0
+},
+{
+"image": "compare/sample_1280x800.webp",
+"state": "sample",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "69c334c94b05bdc0e3eef178467dfa965c865701ca6a7782737a83e9c09c17e0",
+"scale": 1.0
+},
+{
+"image": "compare/sample_1440x940.webp",
+"state": "sample",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7b7c196b3a02fa28da1546fbf7187c65e5048f5c64da4d1e51163e2f1aeee317",
+"scale": 1.0
+},
+{
+"image": "compare/sample_1920x1080.webp",
+"state": "sample",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "52623bae36a2a7c94746d1a10f27f48f73e807da032a35c7a60d314e44dd1684",
+"scale": 1.0
+},
+{
+"image": "compare/sample_2056x1224.webp",
+"state": "sample",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "651fb0f9c711cce57173da81a50a40001329cdfcd4de9018554631006718005f",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_1280x800.webp",
+"state": "sampling",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d59129c75533c0e4b5c755c7e5090e71ecf85a70096d3e0c0e04a9a3269407a9",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_1440x940.webp",
+"state": "sampling",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f05f7c09cc9228c4574b01b955bd9c858b68180379c1aff209471ca39f451386",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_1920x1080.webp",
+"state": "sampling",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "744cc6ba2d956aff3b4151a1e164408347740e28fc9e2bc9420ce410f2908840",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_2056x1224.webp",
+"state": "sampling",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cc5b58dca4db6f6323e7c3cd2af041adaf2bcf24efc96ac312dabae9bf1bdbb7",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_armed_1280x800.webp",
+"state": "sampling_armed",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e0bf2d24192cc2d533e59301aa9aa1d16075e284276d0862ce28ac914a7e879d",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_armed_1440x940.webp",
+"state": "sampling_armed",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9ff90267bf273fce2b6cd1ef05cbf3ed8b56bd41be99a8c91b597eed2aafb4dc",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_armed_1920x1080.webp",
+"state": "sampling_armed",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "56a2f98d25b531156662d8b3d51a338206942257b116472b0979917d529b16f1",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_armed_2056x1224.webp",
+"state": "sampling_armed",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b49887a41f657464e27d703fcc316ad44ff8bcc416992f65f3545c7ee761bc41",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_done_1280x800.webp",
+"state": "sampling_done",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e0bbb4b8aa02349bc7879061c069791043b2ee3539b60eae67680e22d00019b0",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_done_1440x940.webp",
+"state": "sampling_done",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "40b082f1367674d5e42fa6b468f3ef0e0ed5cc3285b21539779b33cd60c51d4a",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_done_1920x1080.webp",
+"state": "sampling_done",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e1da546baa474d322dab975fcf84ebf6fea1cb9f1e7bf323437730868d6c27c9",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_done_2056x1224.webp",
+"state": "sampling_done",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "18c6ecd561fd1e9eb11111d9a041d7aa51f5133bdd484c9239fc7b66208f128a",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_recording_1280x800.webp",
+"state": "sampling_recording",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0a172a57bba330ef01edd6a2c4bedaa8befadcf53f7d3b1c2438750c68d91212",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_recording_1440x940.webp",
+"state": "sampling_recording",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "db8dc4e062c841146fc651b89c1f05ff609c542074e41dcf2f49ba978a75db22",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_recording_1920x1080.webp",
+"state": "sampling_recording",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "84eff5c98e0be987415ff416fe3474169e093eb377c6d8ca4a3327248736a857",
+"scale": 1.0
+},
+{
+"image": "compare/sampling_recording_2056x1224.webp",
+"state": "sampling_recording",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "190104cdc0500feaee67b640452ec9a7b9154953aff303ea17410ea4658ed567",
+"scale": 1.0
+},
+{
+"image": "pages/sampling_vintage_1280x800.webp",
+"state": "sampling_vintage",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2df9a84979419248d4c4aec236ee4c15fe64272b986369a72bc4594f56c1ea9e",
+"scale": 1.0
+},
+{
+"image": "pages/sampling_vintage_1440x940.webp",
+"state": "sampling_vintage",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c65c08af9dfb5db8fc5c5cef7572f8e02194110c0c79c504253def8650d1ed25",
+"scale": 1.0
+},
+{
+"image": "pages/sampling_vintage_1920x1080.webp",
+"state": "sampling_vintage",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6cb80d8043f8f26bc1928e9fcb56f8c26d15ed1d396b7742cf6d0793234b7332",
+"scale": 1.0
+},
+{
+"image": "pages/sampling_vintage_2056x1224.webp",
+"state": "sampling_vintage",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d5b72a803cad337a4d1fc1c8cc7ff91950d68180ab4c20345cfb880f5bc13ee6",
+"scale": 1.0
+},
+{
+"image": "compare/showall_1280x800.webp",
+"state": "showall",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cdb2f0d055f8c7b9aad38345d15a82adb0326d203533c9f5b237c2031a1aab4a",
+"scale": 1.0
+},
+{
+"image": "compare/showall_1440x940.webp",
+"state": "showall",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "395313fd22ad5b58327ba81ac39b15d30a6509d288744cc443341e1b8f33584a",
+"scale": 1.0
+},
+{
+"image": "compare/showall_1920x1080.webp",
+"state": "showall",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3f61c601fd3dbffd80b6564bbbe0bbd33ad5f5f709fceb647d3f67b63ef51246",
+"scale": 1.0
+},
+{
+"image": "compare/showall_2056x1224.webp",
+"state": "showall",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8cf8ce05f4c8968c0ea34060443c195982d6cba34293fb8e58200dcd89f0a5f4",
+"scale": 1.0
+},
+{
+"image": "pages/spectrum_1280x800.webp",
+"state": "spectrum",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b49b522f544ee93626c0934399e33baf3553d132deb7ce0bfb2e44400d6e2f12",
+"scale": 1.0
+},
+{
+"image": "pages/spectrum_1440x940.webp",
+"state": "spectrum",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "23fd27e0e00fbcafbb7d047c1be9ed6d8d4948568e2f5bc8b56ed86126a2818a",
+"scale": 1.0
+},
+{
+"image": "pages/spectrum_1920x1080.webp",
+"state": "spectrum",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c29e1c2c2d94efb31e762c25dee20d1fc6b8ab7faf1d3b505c53de432d11b658",
+"scale": 1.0
+},
+{
+"image": "pages/spectrum_2056x1224.webp",
+"state": "spectrum",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0f4350d576200897c4452d8cd0a9080b37c964be70df80f3add04913f771c68f",
+"scale": 1.0
+},
+{
+"image": "pages/storage_1280x800.webp",
+"state": "storage",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "82be82ed7188ad0d01f95c80fcfe91016106b06351e1fb3a2edfbb7e6afc38ca",
+"scale": 1.0
+},
+{
+"image": "pages/storage_1440x940.webp",
+"state": "storage",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f98892dbb44208c09b981caf90f253d3c232318080523da96f58a8a0282f98dd",
+"scale": 1.0
+},
+{
+"image": "pages/storage_1920x1080.webp",
+"state": "storage",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a7bc0341139115e7ddfae25fa40d94443ba31b5caf39d8fc1e47d3d2a9a35f69",
+"scale": 1.0
+},
+{
+"image": "pages/storage_2056x1224.webp",
+"state": "storage",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e251327862452558e8aedcb12f9db4f21c1ffe35c266ecbac0624e1d650e3849",
+"scale": 1.0
+},
+{
+"image": "compare/synth_1280x800.webp",
+"state": "synth",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "6f0f6997095ab82a8db218344010af8422e625413e72707de7a937fa9e579cb4",
+"scale": 1.0
+},
+{
+"image": "compare/synth_1440x940.webp",
+"state": "synth",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2721c8b375654d38df9e9bf85b29491d61f80d1645eb6569df68de14198dfcd0",
+"scale": 1.0
+},
+{
+"image": "compare/synth_1920x1080.webp",
+"state": "synth",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9bb2f6aa4cb989ca68ff55f7b8d0944c5ad4c885fdac463d1a132a1fab9b150a",
+"scale": 1.0
+},
+{
+"image": "compare/synth_2056x1224.webp",
+"state": "synth",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d8ee6a4036b2dc8c2da187e3aab1f6c990cea0c3e234b496a9f926900e586076",
+"scale": 1.0
+},
+{
+"image": "compare/synth_dock_closed_1280x800.webp",
+"state": "synth_dock_closed",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "297b9d8a85e4da1421fe7a36ac90d5752e7d4390038dc0805642fafc15d8f412",
+"scale": 1.0
+},
+{
+"image": "compare/synth_dock_closed_1440x940.webp",
+"state": "synth_dock_closed",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "845db56b2e47b0aec168cb08147921bfcefcd1e62555d6c9a035b2a4162cbcfb",
+"scale": 1.0
+},
+{
+"image": "compare/synth_dock_closed_1920x1080.webp",
+"state": "synth_dock_closed",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e4690a3720a735efa8a02391629fe836fa2dc7d94b00e4faaaf2dd8bb1a21377",
+"scale": 1.0
+},
+{
+"image": "compare/synth_dock_closed_2056x1224.webp",
+"state": "synth_dock_closed",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d308f1ab4d51431414e2ba2e617785f969481b32877e47eb9e12cb8ecfe78421",
+"scale": 1.0
+},
+{
+"image": "compare/synth_focus_1280x800.webp",
+"state": "synth_focus",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "524c22ce35f5b3d0e09183461f46a8956830554413f66a5455fa783b622de5c7",
+"scale": 1.0
+},
+{
+"image": "compare/synth_focus_1440x940.webp",
+"state": "synth_focus",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "904569c1b8ed5135f8a37c31fe31f537ad2050bcf86f7407b7fb9f1cb6e1fb6d",
+"scale": 1.0
+},
+{
+"image": "compare/synth_focus_1920x1080.webp",
+"state": "synth_focus",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "297b28223fea71a0c762118fe59c2d95a35c02ac90b5dec392e9b4f98f3079e8",
+"scale": 1.0
+},
+{
+"image": "compare/synth_focus_2056x1224.webp",
+"state": "synth_focus",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d65209b22e97a6a3a204b9141f0eff58cbef875526b60c59db0d3c98ebe18680",
+"scale": 1.0
+},
+{
+"image": "compare/synth_popup_1280x800.webp",
+"state": "synth_popup",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b8445fa91d102c4547aef57cf62d8becdaa201ecbdba8492aa4c49b55718a9aa",
+"scale": 1.0
+},
+{
+"image": "compare/synth_popup_1440x940.webp",
+"state": "synth_popup",
+"viewport": "1440x940",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "06203f896eeb247a9062a271b95346d49f0da672b9c96859f5f71f57b3c2f5f9",
+"scale": 1.0
+},
+{
+"image": "compare/synth_popup_1920x1080.webp",
+"state": "synth_popup",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "89e7f84e9098f29589b13df4f09398c95b9e3985cccd1dfc7781e8af36d73ac0",
+"scale": 1.0
+},
+{
+"image": "compare/synth_popup_2056x1224.webp",
+"state": "synth_popup",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "94475d8b39dcbbd541a24653e6534a3105b0e22d6b7e881466e171005f0f7278",
+"scale": 1.0
+},
+{
+"image": "compare/table_1280x800.webp",
+"state": "table",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "44a1c3d45a2855dcb0e391e8c0107d451e9d2e22170e3ef285476e0b09d5f61b",
+"scale": 1.0
+},
+{
+"image": "compare/table_1440x940.webp",
+"state": "table",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d38aeade785ab293353a8a5051d36748a9174b808a67ea83843204a74272acfb",
+"scale": 1.0
+},
+{
+"image": "compare/table_1920x1080.webp",
+"state": "table",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f0bbde6c509fb90ca9ea5a3420eebb204443d20e0b00a8ac435e000df2476d21",
+"scale": 1.0
+},
+{
+"image": "compare/table_2056x1224.webp",
+"state": "table",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1c54081181cdfc071ba89c4fd55cafc0d8a64cfc842ad93453c180b4e8ac0ea8",
+"scale": 1.0
+},
+{
+"image": "compare/table_bank_1280x800.webp",
+"state": "table_bank",
+"viewport": "1280x800",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bfe4c6d4ed08abf2b2c4e92ac23a674fb18f9a429892bb81f618377be8b9b926",
+"scale": 1.0
+},
+{
+"image": "compare/table_bank_1440x940.webp",
+"state": "table_bank",
+"viewport": "1440x940",
+"panels": [
+"BEFORE PW.7 (Paula)",
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8ad4b3d6c0f77c7a5f556cb803823e861def85d227663c7c895e8cea8a068d4c",
+"scale": 1.0
+},
+{
+"image": "compare/table_bank_1920x1080.webp",
+"state": "table_bank",
+"viewport": "1920x1080",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c8569bf3215c1acc4582fbe1cc562e9f15573726eca1cc6edfdffe6fdc882f1f",
+"scale": 1.0
+},
+{
+"image": "compare/table_bank_2056x1224.webp",
+"state": "table_bank",
+"viewport": "2056x1224",
+"panels": [
+"APPROVED REFERENCE (HTML)",
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "690264e811ac770937c086e0c1bd559b801a3b10cbbcd0c71c7c7b032e456929",
+"scale": 1.0
+},
+{
+"image": "pages/x_bounce_1280x800.webp",
+"state": "x_bounce",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "82ececac14940bfb8dc72c9737ad157e05ea97f324fcc88bb34f00c3214a50f7",
+"scale": 1.0
+},
+{
+"image": "pages/x_bounce_1440x940.webp",
+"state": "x_bounce",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a711fce31eacfaa1359840618a5d30e405600891acb54386c5281d1fd2c6af97",
+"scale": 1.0
+},
+{
+"image": "pages/x_bounce_1920x1080.webp",
+"state": "x_bounce",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e292ba8b7bb103e90bdbb360d6125265fb460297f133f6333905ebf3753f8258",
+"scale": 1.0
+},
+{
+"image": "pages/x_bounce_2056x1224.webp",
+"state": "x_bounce",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ac4c8456f6aacdca5ece656c6bcd7528a4912c48116366b598270d66c714db28",
+"scale": 1.0
+},
+{
+"image": "pages/x_break_1280x800.webp",
+"state": "x_break",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ecdd507ec9f59ad8713a0d3d6e498d1916095da47e093552cb18d6c7ce983b8a",
+"scale": 1.0
+},
+{
+"image": "pages/x_break_1440x940.webp",
+"state": "x_break",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e15ccaf1a9ab3beaff3edb6644b177edc1288f8a3a52667c61cc6a9673007491",
+"scale": 1.0
+},
+{
+"image": "pages/x_break_1920x1080.webp",
+"state": "x_break",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "99cd25106288b40caf9b03810701a177add6f840c9dd3d559115c863a0de8587",
+"scale": 1.0
+},
+{
+"image": "pages/x_break_2056x1224.webp",
+"state": "x_break",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1b230597afb93af9be74e66ccb840f77d3f33ade945020c0567d95bc8cbd04c7",
+"scale": 1.0
+},
+{
+"image": "pages/x_chords_1280x800.webp",
+"state": "x_chords",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "b511c8aeffdf4d2144cc40b53381ca7b68421730edc45320b7fc17daac068fb8",
+"scale": 1.0
+},
+{
+"image": "pages/x_chords_1440x940.webp",
+"state": "x_chords",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a25ed5427802ae3deb72197f2dea6962186a5e6693d4dc6170bf86c3ab19cc88",
+"scale": 1.0
+},
+{
+"image": "pages/x_chords_1920x1080.webp",
+"state": "x_chords",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "5c037da675096bd151c5978d8aad957b7d46a839f154b4c7d291661e49910ffa",
+"scale": 1.0
+},
+{
+"image": "pages/x_chords_2056x1224.webp",
+"state": "x_chords",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "634ce0c3e37bce634c4e994e5ac1947c77f8c5e78f5fd84b920a4a46d35833db",
+"scale": 1.0
+},
+{
+"image": "pages/x_cv_1280x800.webp",
+"state": "x_cv",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "98a7fbe55fc87883055ed069628e7ca3033c273f2f784ec842979cce3f48f64b",
+"scale": 1.0
+},
+{
+"image": "pages/x_cv_1440x940.webp",
+"state": "x_cv",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "32ddd31b6631124b52cfe0b97dffb0e04daeb4a13dcc1f61b3c71d089077a4f9",
+"scale": 1.0
+},
+{
+"image": "pages/x_cv_1920x1080.webp",
+"state": "x_cv",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "617983d17efc6b48b7ae3260fd7a34f983ffa066c2b52ded81c76b747c1e6ffd",
+"scale": 1.0
+},
+{
+"image": "pages/x_cv_2056x1224.webp",
+"state": "x_cv",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a00290ea4a6753395535d09cb9998ee0ffc7460ac1debb86cbda80416795d660",
+"scale": 1.0
+},
+{
+"image": "pages/x_duck_1280x800.webp",
+"state": "x_duck",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "a0e3a5fbf4c89f77dc1b733641e4b94a6b21be82c47aa36fb8cd065461456bd0",
+"scale": 1.0
+},
+{
+"image": "pages/x_duck_1440x940.webp",
+"state": "x_duck",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8f1f994cb496928abdb69c60b03594c46a7a5eaeea505a1a9164bb95cbba97ea",
+"scale": 1.0
+},
+{
+"image": "pages/x_duck_1920x1080.webp",
+"state": "x_duck",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ab488bc566f668cf4354d36df1d60c48540f3d8f19410c50a255b33a04552c92",
+"scale": 1.0
+},
+{
+"image": "pages/x_duck_2056x1224.webp",
+"state": "x_duck",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "30ae580af7407384cfc756715e74dc04556575cdf77e45e299c18768f6ebee41",
+"scale": 1.0
+},
+{
+"image": "pages/x_fxpresets_1280x800.webp",
+"state": "x_fxpresets",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8b3aa66ac635a35d3a48bd68a1bed327d37037473691d90ea8c79e699ae39d77",
+"scale": 1.0
+},
+{
+"image": "pages/x_fxpresets_1440x940.webp",
+"state": "x_fxpresets",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "070f809d66ffe2ee434daab1cd8fdd8d445c7530ceb62871ea223a3c79209525",
+"scale": 1.0
+},
+{
+"image": "pages/x_fxpresets_1920x1080.webp",
+"state": "x_fxpresets",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0fed4da4dd5a1f805a334aae19c147b5ddea0e641f3750e8f305629271facaaf",
+"scale": 1.0
+},
+{
+"image": "pages/x_fxpresets_2056x1224.webp",
+"state": "x_fxpresets",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "4e8ab7f1f495369f5039c5ea3b8872692e34474bc166f2d455f5a6bcfef4afc9",
+"scale": 1.0
+},
+{
+"image": "pages/x_help_1280x800.webp",
+"state": "x_help",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ade7f1d1036db6e6f7fb40e21ab45a8f5692367248bb2466a17f2562768b17e8",
+"scale": 1.0
+},
+{
+"image": "pages/x_help_1440x940.webp",
+"state": "x_help",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "308fe17ce1208362654ecd867ab08c62ddb2b243dce7b6b6ef92607d9a411284",
+"scale": 1.0
+},
+{
+"image": "pages/x_help_1920x1080.webp",
+"state": "x_help",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "90871deebfee3700cbf836253bbc682d672494621332c5ceb69241aa89591cee",
+"scale": 1.0
+},
+{
+"image": "pages/x_help_2056x1224.webp",
+"state": "x_help",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f0bd4f5cc0bcfcc2b934feaa1dd4a4011ef82e69ec0bae378d4773bd5d94c71b",
+"scale": 1.0
+},
+{
+"image": "pages/x_live_1280x800.webp",
+"state": "x_live",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7183f5677411d423307eba3f50fd6f72d265d78821c320eb67f8146d0080fb88",
+"scale": 1.0
+},
+{
+"image": "pages/x_live_1440x940.webp",
+"state": "x_live",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d63826734b188849809950cb0055bbcf5e8e6449f60a9a27134e10f10d77f446",
+"scale": 1.0
+},
+{
+"image": "pages/x_live_1920x1080.webp",
+"state": "x_live",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "af44fae6aa13946d251d6b133e103d58a837f87f94c6c7069c75aee3e93435fe",
+"scale": 1.0
+},
+{
+"image": "pages/x_live_2056x1224.webp",
+"state": "x_live",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e1f2886e0cfecc2f9ed1f0105d8ace739b26e7eca86e10313b884822698291eb",
+"scale": 1.0
+},
+{
+"image": "pages/x_lowend_1280x800.webp",
+"state": "x_lowend",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e72d6825a9b44e78f1431db85c7201f9bc17c3f92601311823b6fce8af705763",
+"scale": 1.0
+},
+{
+"image": "pages/x_lowend_1440x940.webp",
+"state": "x_lowend",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "62c7a44d9b6a5297144807133ba8b3caaa72e7bf350d1cc5b93419bd9e3fe5bb",
+"scale": 1.0
+},
+{
+"image": "pages/x_lowend_1920x1080.webp",
+"state": "x_lowend",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bb645b7ff2850a2992ee31ae1644db86e1cc5dd4a75bf99ca192b4d193a68bac",
+"scale": 1.0
+},
+{
+"image": "pages/x_lowend_2056x1224.webp",
+"state": "x_lowend",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "bdbfbe329a4d81ec9beef560f1d7b69efff2bdc2864b3838ad24164622cdf2d9",
+"scale": 1.0
+},
+{
+"image": "pages/x_notes_bugs_1280x800.webp",
+"state": "x_notes_bugs",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "e2a5faffef5ecdca09ac68953a06437b6c2b9ad69387bdd5fa9391ff0736d454",
+"scale": 1.0
+},
+{
+"image": "pages/x_notes_bugs_1440x940.webp",
+"state": "x_notes_bugs",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "92d7610bdfadc37fe410fb252acfb85070f27fa4c00acff73daa7f485eb687e4",
+"scale": 1.0
+},
+{
+"image": "pages/x_notes_bugs_1920x1080.webp",
+"state": "x_notes_bugs",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c972c600f6243889b8ce62f84aa4ef15fa69aa3343c977f18124b601a7324621",
+"scale": 1.0
+},
+{
+"image": "pages/x_notes_bugs_2056x1224.webp",
+"state": "x_notes_bugs",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "37d50f8dda70b3ad537e3f761fee31435641a272c50d9e966780b4b8952dbf0b",
+"scale": 1.0
+},
+{
+"image": "pages/x_palette_1280x800.webp",
+"state": "x_palette",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "01ca7e75a33515d455c9dd9525214e484d94590e1e5c7aacb9d44402a872e9eb",
+"scale": 1.0
+},
+{
+"image": "pages/x_palette_1440x940.webp",
+"state": "x_palette",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "ee7da7eb3e20737d795ea6d17e66b08bb774046f9bd013c5afae38383eed4a0e",
+"scale": 1.0
+},
+{
+"image": "pages/x_palette_1920x1080.webp",
+"state": "x_palette",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c5c5d495bd5cd98e75a6399d9e8b10db2b18965ae2a2db5169c3c20a4623cdc6",
+"scale": 1.0
+},
+{
+"image": "pages/x_palette_2056x1224.webp",
+"state": "x_palette",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "fccf7793ec6530d84ad1d34c7033a5d431f0c2ac5a1607c943f141b2b4f06be0",
+"scale": 1.0
+},
+{
+"image": "pages/x_presets_1280x800.webp",
+"state": "x_presets",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d2a0bb5e46a314c5dd3c7b35e7af827f40c2df10156499522f8e7ab4c1be705f",
+"scale": 1.0
+},
+{
+"image": "pages/x_presets_1440x940.webp",
+"state": "x_presets",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "2978e865886d2b5be981a930a0bd78379962dbc852cdee48a2cda1e8e9644ac6",
+"scale": 1.0
+},
+{
+"image": "pages/x_presets_1920x1080.webp",
+"state": "x_presets",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d4e3cd079b96746f6b82478495bf2faffb398986444527d1bbf9e1d071af2bb2",
+"scale": 1.0
+},
+{
+"image": "pages/x_presets_2056x1224.webp",
+"state": "x_presets",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "702bf499c5f0b0779d314c75e43b67953d1480dd5a9783028b3ebaa44d6d49d0",
+"scale": 1.0
+},
+{
+"image": "pages/x_songmods_1280x800.webp",
+"state": "x_songmods",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "85d999a3ee22af640a188dce0cae6445019f310a3a30759431367cf3d630900a",
+"scale": 1.0
+},
+{
+"image": "pages/x_songmods_1440x940.webp",
+"state": "x_songmods",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "1b9e0633935fda811bc628e99a2fa7a70e9e750f00d0f2285a874e11c27e0b61",
+"scale": 1.0
+},
+{
+"image": "pages/x_songmods_1920x1080.webp",
+"state": "x_songmods",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0221a0ff81baeed4adc8b861740f8047ebf53482159644972e8d9bc9681e461c",
+"scale": 1.0
+},
+{
+"image": "pages/x_songmods_2056x1224.webp",
+"state": "x_songmods",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f8b58e45d912f73e76af6a523232dfdf30e5c5e247abd7e9be234184ea2215e2",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_archive_1280x800.webp",
+"state": "x_storage_archive",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0f1375e269d23744c2329104c4f882dd6bee6ad2bfc8c0383546317e103a5990",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_archive_1440x940.webp",
+"state": "x_storage_archive",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "83ef5a2ccfc49cf59279a63c7084a45bf31b67b819638a136c7cc1237cf47981",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_archive_1920x1080.webp",
+"state": "x_storage_archive",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9debcd4f24a27e2f80e7a032d15b10ef997ea8e62f891bccbed3b00fc1927072",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_archive_2056x1224.webp",
+"state": "x_storage_archive",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "489f6e79c2d30832120d752c5aba7b066d7df432c936950262a5d2a42a83410a",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_project_1280x800.webp",
+"state": "x_storage_project",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "60bb68e38c6219d9ad5b664e59b5618879745fe2ed6ae400be44b0c047771523",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_project_1440x940.webp",
+"state": "x_storage_project",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "7c6ba04725f14a957d3ff85d2bf426cf99b79e6a32337f107d6c1dd5ffb636b9",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_project_1920x1080.webp",
+"state": "x_storage_project",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "c31547fb43d2515d777ce9650107e0af3d366006da55c09de34e44a44389d747",
+"scale": 1.0
+},
+{
+"image": "pages/x_storage_project_2056x1224.webp",
+"state": "x_storage_project",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "8b857cd86a0eee252b7d894dc38b16130720364105bbdf931197d08c6389df8c",
+"scale": 1.0
+},
+{
+"image": "pages/x_tablehelp_1280x800.webp",
+"state": "x_tablehelp",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "f1d4d1f692171246aa031d94c72c16c070d3e9205ddd88296f321c50f5fb6f84",
+"scale": 1.0
+},
+{
+"image": "pages/x_tablehelp_1440x940.webp",
+"state": "x_tablehelp",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d4b490ba172a27040f6da963d672a683faed22d8e4ec7aa6943552a88f309bb8",
+"scale": 1.0
+},
+{
+"image": "pages/x_tablehelp_1920x1080.webp",
+"state": "x_tablehelp",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "d566f5ed2ec53ed3b56bf58d96b8ae834ae1cc0753e7d5820f1e8865a6de6141",
+"scale": 1.0
+},
+{
+"image": "pages/x_tablehelp_2056x1224.webp",
+"state": "x_tablehelp",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "06443a9f91b5cbfe9578cc6f48ca36034cdcaeeec0a6eef0acdfd2e08e6c78ba",
+"scale": 1.0
+},
+{
+"image": "pages/x_visuals_1280x800.webp",
+"state": "x_visuals",
+"viewport": "1280x800",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "3e7bdfb7ef9583be53833e2eea6ad5f439c804557dd4db87037a9e093ad7bd3c",
+"scale": 1.0
+},
+{
+"image": "pages/x_visuals_1440x940.webp",
+"state": "x_visuals",
+"viewport": "1440x940",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "0ce68c0c76c384275936a6eea0b216e0761db46f69aa12b42945e1a8198df095",
+"scale": 1.0
+},
+{
+"image": "pages/x_visuals_1920x1080.webp",
+"state": "x_visuals",
+"viewport": "1920x1080",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "9a2707da8c658777ad4996658ca78bd00e51fd4ea4985c955cf9c5ebc19ad462",
+"scale": 1.0
+},
+{
+"image": "pages/x_visuals_2056x1224.webp",
+"state": "x_visuals",
+"viewport": "2056x1224",
+"panels": [
+"NOW (Paula, PW.7)"
+],
+"app_png_sha256": "cb617b77b9ca30e785a79fcb93cd4e36c17279d85f600952487256267c0fd306",
+"scale": 1.0
+}
+]

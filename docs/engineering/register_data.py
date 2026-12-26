@@ -560,12 +560,42 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-085', "A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop", 'L',
+  'Source/ui/Tooltips.h TipWindow; Source/ui/ModDrop.h modTargetAt',
+  'CONFIRMED',
+  "Found in PW.7 from an intermittent failure of ui2_test's drag check at 1440 x 940 (runs 3 and 5 of 5 whole runs; it passed alone every time). Shown directly: with a tip up over a dial, the drop finds no control. A hand rarely meets it, as a tip goes away soon after the button is pressed. That the intermittent failure was this is likely, not proven: the check now prints whether a tip was up.",
+  "CORRECTED in PW.7: a tip never takes a press or a drop. ui2_test pw7Look, which fails without the correction. Linux only; native NOT RUN.",
+  'G2', status='CORRECTED', fix='pw/pw7-polar')
+I('NEW-084', "In a full-screen window, minimising a hosted plug-in's window put the whole app in the Dock and it could not be brought back (owner, PW.6 studio test A8)", 'H',
+  'Source/PluginHost.cpp; Source/PluginWindowFront.*; Source/mac/PluginWindowFront.mm',
+  'CONFIRMED',
+  "Reported by the owner on macOS, full screen. The plug-in's window is a child of the app's window; minimising it went through its parent.",
+  "CORRECTED in PW.7 (d4c211a): the window is let go of by its parent before it is hidden and is never minimised through it; its slot or OPEN PLUG-IN WINDOW brings the same window back. ui2_test pw7Faults holds the order of events; pw7NativeMinimise is the real check and runs on the Mac only. Native NOT RUN; owner confirmation pending.",
+  'G1', status='CORRECTED', fix='d4c211a')
+I('NEW-083', "Esc did not always cancel LEARN on a hosted plug-in's page while the plug-in's own window had the keyboard (owner, PW.6 studio test D3, NOT SURE)", 'M',
+  'Source/ui/PluginParamList.*; Source/PluginEditor.cpp',
+  'CONFIRMED',
+  "With the vendor's window in front, Esc goes to it first; a vendor window need not pass it on.",
+  "CORRECTED in PW.7 (d4c211a): LEARN shows a CANCEL key while it waits; Esc anywhere in Paula, and in the plug-in's window where the plug-in lets the key through, cancels it with nothing mapped. A vendor window that keeps Esc for itself is a platform limit: CANCEL is the sure way. Linux only; native NOT RUN; owner confirmation pending.",
+  'G2', status='CORRECTED', fix='d4c211a')
+I('NEW-082', "Up / Down did not step the block after a click on the BLOCK panel's title, or on its folded title (owner, PW.6 studio test A2)", 'M',
+  'Source/PluginEditor.cpp; Source/EditorPolarR2.cpp',
+  'CONFIRMED',
+  "The panel's body gave it the keyboard; its title bar and its folded title did not, so the arrows still moved the pattern.",
+  "CORRECTED in PW.7 (d4c211a): the title and the folded title give BLOCK the keyboard too. ui2_test pw7Faults: every place in BLOCK, from six places the keyboard could have been, stopped and playing - the arrows step the block, no note and no play position changes. Linux only; native NOT RUN; owner confirmation pending.",
+  'G2', status='CORRECTED', fix='d4c211a')
+I('NEW-081', "LOAD's MIDI OUT list closed by itself at once over a synth instrument, and the VST / AU list over a MIDI OUT instrument", 'M',
+  'Source/PluginEditor.cpp (timerCallback)',
+  'CONFIRMED',
+  "Found in PW.7 while photographing LOAD's tabs. The window's tick moves a page that doesn't fit the instrument to one that does; it did so to a list the user had just opened.",
+  "CORRECTED in PW.7: an open list is left alone. ui2_test pw7Look checks both; with the correction taken out both fail. Linux only; native NOT RUN; owner confirmation pending.",
+  'G2', status='CORRECTED', fix='bde4a26')
 I('NEW-080', "The radio starts its background requests with juce::Thread::launch, whose thread object can delete itself while it is still being started", 'L',
   'Source/RadioHost.cpp; JUCE 8.0.4 juce_Thread.cpp launch()',
   'CONFIRMED',
   "TSan reported it in PW-WP3's own first use of launch (a very short job). The radio's jobs are network requests, far longer than the start they race with; no failure is known.",
-  "PW-WP3 uses its own helper (letGo) and is clean under TSan. The radio is outside this package: proposed for the next reliability work.",
-  'G2', status='OPEN')
+  "PW-WP3 uses its own helper (letGo) and is clean under TSan. CORRECTED in PW.7 with the WP3 review corrections (6a0e12d): the radio's requests start through the same safe helper. Linux only; native NOT RUN.",
+  'G2', status='CORRECTED', fix='6a0e12d')
 I('NEW-079', "CHOPPAGE names its breaks by their full path and, when one isn't there, plays a file of the same name from its browser's folder without saying so", 'M',
   'Source/project/ProjectAssets.cpp; docs/engineering/PW_WP3_PACKAGE_REPORT.md s6',
   'CONFIRMED',
@@ -576,8 +606,8 @@ I('NEW-078', "At 1280 x 800 with the panels open and 8 tracks shown, each track'
   'Source/ui/PatternEditor.cpp paint(); docs/engineering/evidence/pw_wp3_2026-12-25/screens/',
   'CONFIRMED',
   "Seen in PW-WP3's own screenshots, on cells PW-WP3 doesn't draw too: the strip is drawn over the third digit's place at this width. 1440 x 940 is clear.",
-  "Not changed: the pattern's layout is approved. For the owner: a narrower strip, or the strip beside the text, at this width.",
-  'G2', status='OPEN')
+  "CORRECTED in PW.7 with the approved tracker layout (its brief makes this mandatory): each track's columns end before its meter. ui2_test pw7Look measures the text and the meter at 1024 x 700 to 2056 x 1224, 8 and 16 tracks, with and without FX2. Linux only; native NOT RUN; owner confirmation pending.",
+  'G2', status='CORRECTED', fix='pw/pw7-polar')
 I('NEW-077', "A render, bounce or stem export could start before HELIX's wavetables were loaded: the first notes played without them, differently each time", 'H',
   'Source/engine/PluginSynth.h, HelixSynth.h; Source/SongFile.cpp renderSongToWav; Source/engine/Bounce.cpp',
   'CONFIRMED',
@@ -829,9 +859,14 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
- "NEW-080":    ("OBSERVED", "PW-WP3 (25 Dec 2026): found by TSan in new code (corrected there); the radio has the same pattern."),
+ "NEW-085":    ("CORRECTED", "PW.7 (26 Dec 2026): a tip never takes a press or a drop. Linux only; native NOT RUN."),
+ "NEW-084":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A8. Linux: the order of events; the real check is Mac only, NOT RUN. Owner confirmation pending."),
+ "NEW-083":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's D3. CANCEL key and Esc. Linux only; native NOT RUN; owner confirmation pending."),
+ "NEW-082":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A2. Linux only; native NOT RUN; owner confirmation pending."),
+ "NEW-081":    ("CORRECTED", "PW.7 (26 Dec 2026): LOAD's lists stay open. Linux only; native NOT RUN; owner confirmation pending."),
+ "NEW-080":    ("CORRECTED", "PW.7 (26 Dec 2026): the radio starts its requests through the safe helper. Linux only; native NOT RUN."),
  "NEW-079":    ("DECISION", "PW-WP3 (25 Dec 2026): guarded in projects and archives; CHOPPAGE's own by-name replacement in ordinary songs is for ChatGPT's review and the owner."),
- "NEW-078":    ("OBSERVED", "PW-WP3 (25 Dec 2026): pre-existing layout at 1280 x 800 with the panels open; for the owner."),
+ "NEW-078":    ("CORRECTED", "PW.7 (26 Dec 2026): the approved tracker columns; every digit clear of the meter at five window sizes, 8 and 16 tracks. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-077":    ("CORRECTED", "PW-WP3 (25 Dec 2026): renders wait for HELIX's tables. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-076":    ("CORRECTED", "PW-WP3 (25 Dec 2026): notes limited in bytes as the file keeps them. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-075":    ("CORRECTED", "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test. Diagnosis and correction accepted by the independent review (25 Dec 2026, 16:45); native confirmation OUTSTANDING until the next authorised Mac build; run 51800112596 stays FAILED 2137 / 2138."),

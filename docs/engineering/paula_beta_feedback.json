@@ -6997,6 +6997,166 @@
           "note": "docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PB-030",
+      "date_reported": "2026-12-25",
+      "owner_description": "A2: Up / Down on the BLOCK page still doesn't step the block",
+      "technical_description": "BLOCK's title and folded title didn't give it the keyboard",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596)",
+      "os": "macOS (owner)",
+      "component": "BLOCK panel",
+      "reproduction": "Click BLOCK's title, press Up / Down",
+      "expected": "The block steps",
+      "actual": "The pattern's cursor moves",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "NEW-082",
+      "target_release": "Beta 4 (PW.7)",
+      "status": "Correction implemented",
+      "corrective_commit": "d4c211a",
+      "regression_test": "ui2_test pw7Faults",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-031",
+      "date_reported": "2026-12-25",
+      "owner_description": "A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened",
+      "technical_description": "The plug-in's window was minimised through its parent, the full-screen window",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596)",
+      "os": "macOS (owner)",
+      "component": "Hosted plug-in windows",
+      "reproduction": "Full screen, open a plug-in, press its yellow button",
+      "expected": "Only the plug-in is put away; its slot brings it back",
+      "actual": "The whole app goes to the Dock",
+      "severity": "Major",
+      "release_priority": "P2",
+      "related_finding": "NEW-084",
+      "target_release": "Beta 4 (PW.7)",
+      "status": "Correction implemented",
+      "corrective_commit": "d4c211a",
+      "regression_test": "ui2_test pw7Faults; pw7NativeMinimise (Mac only)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-032",
+      "date_reported": "2026-12-25",
+      "owner_description": "D3 (not sure): Esc only cancels LEARN after a click back into Paula",
+      "technical_description": "The plug-in's own window has the keyboard; now a CANCEL key too",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596)",
+      "os": "macOS (owner)",
+      "component": "Hosted plug-in page",
+      "reproduction": "LEARN, touch the plug-in's window, press Esc",
+      "expected": "LEARN is cancelled",
+      "actual": "It waits until Paula has the keyboard",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "NEW-083",
+      "target_release": "Beta 4 (PW.7)",
+      "status": "Correction implemented",
+      "corrective_commit": "d4c211a",
+      "regression_test": "ui2_test pw7Faults",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-068",
+      "date_reported": "2026-12-25",
+      "owner_description": "POLAR to look exactly like the approved V2 / V3 designs",
+      "technical_description": "Every POLAR page in the approved controls, colours, type, spacing and arrangement; the native pages and features kept",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596)",
+      "os": "macOS (owner)",
+      "component": "POLAR, every page",
+      "reproduction": "-",
+      "expected": "As the approved references",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.7)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw7-polar",
+      "regression_test": "ui2_test pw7Look and the layout checks; docs/engineering/evidence/pw7_2026-12-26",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "unknown",
+      "history": [
+        {
+          "date": "2026-12-25",
+          "status": "Reported",
+          "note": "PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW7_REPORT.md s2; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
     }
   ]
 }
