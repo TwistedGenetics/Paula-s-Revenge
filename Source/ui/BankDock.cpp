@@ -166,10 +166,10 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
 BankDock::~BankDock() = default;
 
 BankDock::Size& BankDock::wanted() { static Size s = (Size) juce::jlimit (0, 2, prefs().getIntValue ("polarDockSize", 1)); return s; }
-BankDock::Size BankDock::size() const { return heldFolded ? Size::Folded : isMixerBank (shownBank) && closable && wanted() == Size::Folded ? Size::Balanced : wanted(); }
+BankDock::Size BankDock::size() const { return isMixerBank (shownBank) && closable && wanted() == Size::Folded ? Size::Balanced : wanted(); }
 void BankDock::askSize (Size s)
 {
-    if (! heldFolded || s != Size::Folded) if (! (isMixerBank (shownBank) && closable && s == Size::Folded)) { wanted() = s; prefs().setValue ("polarDockSize", (int) s); }   // (the mixer's is closed, not kept folded everywhere)
+    if (! (isMixerBank (shownBank) && closable && s == Size::Folded)) { wanted() = s; prefs().setValue ("polarDockSize", (int) s); }   // (the mixer's is closed, not kept folded everywhere)
     if (onSize) onSize (s); else resized();
 }
 void BankDock::mouseDrag (const juce::MouseEvent& e)

@@ -278,8 +278,25 @@ namespace
             ++i;
         }
     }
+    // (PW.7, POLAR) the words in Barlow at their own widths; symbols the typeface hasn't, drawn at the capitals' height
+    float polarWords (juce::Graphics* g, const juce::String& text, float x, float base, float px, juce::Colour c)
+    {
+        static Face barlow (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize);
+        const float cap = PixelFont::polarHeight (px) * 0.583f, s = cap / barlow.cap, sym = cap / 7.0f, track = s * 0.012f, x0 = x;
+        juce::GlyphArrangement ga; juce::Path p;
+        const auto* fnt = barlow.tf != nullptr ? &barlow.font (s, 1.0f) : nullptr;
+        for (auto ch : PixelFont::forScreen (text))
+        {
+            const auto* G = pixelOnly (ch) && ch < 32 ? nullptr : barlow.glyph (ch);
+            if (G != nullptr && fnt != nullptr) { if (g != nullptr && ch != ' ') ga.addGlyph (juce::PositionedGlyph (*fnt, ch, G->index, x, base, G->adv * s, false)); x += G->adv * s + track; }
+            else { if (g != nullptr) addPixelGlyph (p, ch, x, base - cap, sym); x += 6.0f * sym; }
+        }
+        if (g != nullptr) { g->setColour (c); ga.draw (*g); if (! p.isEmpty()) g->fillPath (p); }
+        return x - x0;
+    }
     void drawMono (juce::Graphics& g, const juce::String& text, float x, float y, float px, juce::Colour c)
     {
+        if (PixelFont::polar) { polarWords (&g, text, x, snapTo (y + 3.5f * px + PixelFont::polarHeight (px) * 0.2915f), px, c); return; }
         juce::GlyphArrangement ga; juce::Path pix;
         addMono (ga, pix, text, x, y, px);
         g.setColour (c);
@@ -290,6 +307,14 @@ namespace
     // proportional (labels): the natural widths, squeezed only if it would be wider than the pixel text
     void drawSans (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c, bool centred)
     {
+        if (PixelFont::polar)
+        {
+            // (never wider than its place: a size smaller, as far as it stays readable)
+            float w = PixelFont::polarWidth (text, px);
+            if (w > area.getWidth() && w > 0) { px *= std::max (0.78f, area.getWidth() / w); w = PixelFont::polarWidth (text, px); }
+            polarWords (&g, text, centred ? area.getCentreX() - w * 0.5f : area.getX(), snapTo (area.getCentreY() + PixelFont::polarHeight (px) * 0.2915f), px, c);
+            return;
+        }
         auto& F = sansFace();
         const float s = capFor (px) / F.cap;
         const float cell = PixelFont::kCellW * px;
@@ -359,8 +384,12 @@ void PixelFont::drawLeft (juce::Graphics& g, const juce::String& text, juce::Rec
     draw (g, text, std::round (area.getX()), std::round (area.getCentreY() - h * 0.5f), px, c);
 }
 
+float PixelFont::polarHeight (float px) { return px * 5.2f; }   // (3: 15.6, the reference's 13 px)
+float PixelFont::polarWidth (const juce::String& text, float px) { return polarWords (nullptr, text, 0, 0, px, {}); }
+
 float PixelFont::labelWidth (const juce::String& text0, float px)
 {
+    if (polar) return polarWidth (text0, px) + px;
     if (! smooth) return textWidth (text0, px);
     const auto text = forScreen (text0);
     auto& F = sansFace();

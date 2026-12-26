@@ -82,6 +82,7 @@ public:
     juce::Colour modColour { 0x00000000 }; juce::String modTag; bool automated = false;   // (PW.6)
     bool modHandle = false;
     std::function<juce::String (float total, bool first)> onModDrag;
+    bool polarFader() const;   // (PW.7) the approved strip's scale, channel and meters
     juce::Rectangle<float> modHandleArea() const;   // (tests too)
     void setMod (float lo, float hi, bool handle, float now = -1.0f)
     {
@@ -194,6 +195,7 @@ public:
     bool trackEqOnly() const;                       // (item 12, POLAR) a track's channel page: the EQ only
     int  stepEqChannel (int dir) const;             // (CP15 review s7) < > on an EQ page: the next of its kind
     int  eqChannel() const { return chTrack; }      // (tests) the channel page's: a track 0-15, kEqChannelGroup0 ...
+    int eqDockTarget() const;   // (PW.7) the EQ on show, as modulation names it (-1: no EQ page)
     bool eqOnlyPage() const { return eqView() || trackEqOnly(); }
     bool fxView() const;
     int  fxTab() const { return isInstrumentSlot (fxSlot) ? insertOfSlot (fxSlot) : -1; }
@@ -235,6 +237,18 @@ public:
     // (CP16 review s4) FULL (the default: the insert rack shown) or FADERS (the rack hidden, its room to the faders): every strip view
     // (1-8, 9-16, ALL 16, GROUPS, the returns and the master), one app preference - never song data, never the sound
     bool fadersMode() const { return stripFaders; }
+    // (PW.7, POLAR's approved mixer) 4 WIDE / 8 CHANNELS / ALL 16 with < > through the banks, COMPACT / FULL / FADERS, the picked channel's row
+    bool polar() const;
+    static bool& approvedDefaults() { static bool on = true; return on; }   // (COMPACT, and 4 WIDE below 1800 pixels, until the user picks; false: FULL and 8, as PW.6 - its own tests)
+    bool compactMode() const { return polar() && ! stripFaders && stripCompact; }
+    int  stripWidthNow() const;                                 // 0: 4 wide, 1: 8 channels, 2: all
+    void setStripWidth (int w);                                 // (this computer's preference)
+    void stepStripBank (int by);
+    void pickStrip (int channel);                               // the channel the row over the strips is about (an EQ channel's number)
+    int  mostLoaded() const;                                    // the most effects any strip on show has (COMPACT: every strip's rows are reckoned with it)
+    int  pickedStrip() const { return stripPicked; }
+    PixButton widthKey[3] { PixButton ("4 WIDE", true), PixButton ("8 CHANNELS", true), PixButton ("ALL 16", true) }, bankPrev { "<" }, bankNext { ">" }, compactBtn { "COMPACT", true };
+    PixButton pickEq { "EQ" }, pickFx { "FX" }, pickMod { "MODULATE" };
     void setFadersMode (bool faders);
     PixButton& fullKey() { return fullBtn; }       // (tests)
     PixButton& fadersKey() { return fadersBtn; }
@@ -305,7 +319,11 @@ private:
     // EQ and inserts) - a diagnostic view, lit and named while chosen; every meter still placed when its sound is heard; not kept in songs
     PixButton meterBtn { "METER: POST", true };
     PixButton fullBtn { "FULL", true }, fadersBtn { "FADERS", true };   // (CP16 review s4)
-    bool stripFaders = false;
+    bool stripFaders = false, stripCompact = false;
+    int stripWidth = -1, stripBank4 = 0, groupBank4 = 0, stripPicked = 0;   // (stripWidth -1: not picked yet - by the window's width)
+    juce::Rectangle<float> toolBox, pickArea, bankArea;
+    void layoutStripsPolar (juce::Rectangle<int>);
+    void setCompact (bool);
     int  meterPt = 0;
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
     int stripPage = 0;                           // 0: tracks 1-8, 1: 9-16, 2: all of them (POLAR's ALL 16, Mac feedback MF-002), 3: GROUPS (POLAR)
@@ -397,6 +415,15 @@ private:
     PluginParamList& pluginParamList() { return paramList; }   // (tests)
   private:
     juce::Rectangle<float> sigPathArea;
+    // (PW.7) POLAR's approved pages: a heading line, then modules in rows that fill the page
+    void layoutHeadPolar (juce::Rectangle<int>& page);         // every page but the strips: its name, its keys at the right
+    void layoutEffectPolar (juce::Rectangle<int>);
+    void paintEffectPolar (juce::Graphics&);
+    juce::String polarTitle (juce::String& after) const;
+    struct FxModule { juce::Rectangle<float> box, graph; juce::String name; };
+    std::vector<FxModule> fxModules;
+    PixSlider eqDial[3] { PixSlider ("FREQ"), PixSlider ("GAIN"), PixSlider ("Q") };   // (POLAR's EQ page: the point picked, on dials - the same settings as ptFreq / ptGain / ptQ)
+    void layoutEqPolar (juce::Rectangle<int>);
     void updateEditorArea();   // shown or not (a plug-in slot of the FX page, not while picking one), its DETACH key; looks again
     void refreshFxChrome();    // the slots' names and DETACH / ATTACH
     void layoutFxChrome (juce::Rectangle<int>& r);

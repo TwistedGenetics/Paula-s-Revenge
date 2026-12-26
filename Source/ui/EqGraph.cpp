@@ -1,5 +1,6 @@
 // Paula's Revenge - the channel EQ's graph
 #include "EqGraph.h"
+#include "modern/PolarPaint.h"
 #include "BankEdit.h"   // (MOD-V4 B)
 #include "Analyser.h"
 #include "modern/ModernTheme.h"
@@ -461,14 +462,15 @@ void EqGraph::paint (juce::Graphics& g)
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     const auto r = getLocalBounds().toFloat();
-    g.setColour (sk.bg);
-    g.fillRect (r);
+    const bool pol = PixelFont::polar;   // (PW.7: the approved graph)
+    if (pol) { const auto& T = modern::live(); modern::polar::graph (g, r, T, 1, 1); } else { g.setColour (sk.bg);
+    g.fillRect (r); }
     const auto in = plot;
-    const auto tc = sk.track[track % 8];
+    const auto tc = pol ? modern::polar::col::of (0x3dc6f2) : sk.track[track % 8];
 
     // grid: decades and the steps between them faint, the main ones a little stronger, labelled
     {
-        const auto minor = sk.rule.withAlpha (sk.dark ? 0.45f : 0.22f), major = sk.rule.withAlpha (sk.dark ? 1.0f : 0.6f);
+        const auto minor = pol ? modern::polar::col::of (0x1a2531) : sk.rule.withAlpha (sk.dark ? 0.45f : 0.22f), major = pol ? modern::polar::col::of (0x263442) : sk.rule.withAlpha (sk.dark ? 1.0f : 0.6f);
         for (double dec : { 10.0, 100.0, 1000.0, 10000.0 })
             for (int k = 2; k <= 9; ++k)
             {
@@ -640,6 +642,6 @@ void EqGraph::paint (juce::Graphics& g)
         if (q.bypass) { g.setColour (sk.bg.withAlpha (0.45f)); g.fillRect (in); }
         PixelFont::draw (g, ab, in.getX() + px * 4, in.getY() + px * 3, px, q.bypass ? juce::Colour (0xffe0a030) : sk.dim);
     }
-    Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
+    if (! pol) Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
 }
 } // namespace prv::ui

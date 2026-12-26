@@ -1827,7 +1827,7 @@ void EnginePage::layoutPolar()
     for (auto& b : pageBtn) b.setVisible (false);
     for (auto& t : genTabs) t->setVisible (false);
     std::vector<std::pair<PixButton*, int>> tabs;   // (key, its page)
-    if (generic) { for (size_t k = 0; k < genTabs.size(); ++k) { genTabs[k]->setButtonText (genTabNames[k].first); tabs.push_back ({ genTabs[k].get(), 10 + (int) k }); } }
+    if (generic && ! drums) { for (size_t k = 0; k < genTabs.size(); ++k) { genTabs[k]->setButtonText (genTabNames[k].first); tabs.push_back ({ genTabs[k].get(), 10 + (int) k }); } }
     else if (paged)
     {
         const bool sub = shownKey == kSubKey, rom = shownKey == kRomKey, mp = shownKey == kMorphKey, ac = shownKey == kAcidKey, gr = shownKey == kGrainKey;

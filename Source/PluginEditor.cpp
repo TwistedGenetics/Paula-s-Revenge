@@ -139,7 +139,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::dockShownHook() = [this] (int bank)
     {
         if (! prv::ui::modV4Default()) return modDockWanted;
-        return prv::ui::isMixerBank (bank) ? modulationDockBank() == bank && (mixerModOpen || ! mixer.stripsShown()) : true;   // (M-5: an instrument's dock is fixed on its pages)
+        return prv::ui::isMixerBank (bank) ? modulationDockBank() == bank : true;   // (M-5: an instrument's dock is fixed on its pages)
     };
     prv::ui::dockShowHook() = [this] (int bank, bool on)
     {
@@ -1783,17 +1783,19 @@ int PaulaEditor::modulationDockBank() const
     {
         // (PW.6) every channel has its own bank: under the strips while MODULATION is open, and always on an insert's page
         if (mixer.page() == prv::ui::MixerPage::Page::Effect) return mixer.songModulatorSectionOpen() ? -1 : prv::ui::bankFor (mixer.effectSlot());
-        return mixer.stripsShown() ? prv::kChanBank0 + mixerChannel : -1;   // (PW.7, the approved mixer: its heading is always there, folded until MODULATION is opened)
+        if (mixer.page() == prv::ui::MixerPage::Page::Channel && mixer.eqDockTarget() >= 0) return prv::ui::bankFor (mixer.eqDockTarget());   // (PW.7: the approved EQ page has its channel's)
+        return (mixerModOpen || ! v4) && mixer.stripsShown() ? prv::kChanBank0 + mixerChannel : -1;
     }
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
     const auto& in = proc.song.instruments[(size_t) i];
     if (st.view == View::Engine && prv::isBuiltinKey (in.pluginKey)) return i;
+    if (st.view == View::SampleEdit && ! in.isPlugin()) return i;   // (PW.7, the approved sample page: the instrument's modulation under it too)
     if (v4 && ! in.isMidiOut() && ! in.isCvOut() && (st.view == View::Params || (st.view == View::Synth && in.isPlugin() && ! in.isBuiltin()))) return i;   // (PW.6: the same bank on every page of the instrument)
     // (the instrument's FX page and its inserts' pages; the EQ-only page keeps the panels beside it - the approved plan names EDIT and FX;
     //  its bands are still mapped from their right-click)
     // (and the TB6 section opened from SONG MODULATORS takes the dock's place while it is open: one modulation editor on the page)
-    if (st.view == View::Mixer && mixer.insetInWindow() && mixer.channelInstrument() >= 0 && ! (v4 && (mixer.eqOnlyPage() || mixer.songModulatorSectionOpen()))) return mixer.channelInstrument();
+    if (st.view == View::Mixer && mixer.insetInWindow() && mixer.channelInstrument() >= 0 && ! (v4 && mixer.songModulatorSectionOpen())) return mixer.channelInstrument();
     return -1;
 }
 
@@ -1973,7 +1975,7 @@ void PaulaEditor::resized()
         const int h = bankDock.preferredHeight();
         return bankDock.size() == DS::Folded ? h : std::min (h, (int) (main.getHeight() * (bankDock.size() == DS::Focus ? 0.56f : 0.50f)));
     };
-    bankDock.heldFolded = polarR2 && st.view == View::Mixer && mixer.stripsShown() && ! mixerModOpen;
+
     prv::ui::modern::polar::dialMax() = dockBank >= 0 && bankDock.size() == prv::ui::BankDock::Size::Focus ? (getWidth() >= 1800 ? 76.0f : 66.0f) : getWidth() >= 1800 ? 100.0f : 84.0f;
     bankDock.closable = mixerDock && mixer.stripsShown();
     if (mixerDock)

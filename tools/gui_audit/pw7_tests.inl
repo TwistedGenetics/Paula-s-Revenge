@@ -197,7 +197,7 @@
             auto one = [&] (const char* name, const std::function<void (Rig&)>& go)
             {
                 if (! only.isEmpty() && ! only.contains (name)) return;
-                prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
+                prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced; for (const char* k : { "mixerWidth", "mixerCompactView", "mixerFadersView" }) prv::prefs().removeValue (k);
                 Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
                 pr.replaceSong (std::move (*pw7Song())); pr.updateMixerEffects();
                 const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);
@@ -226,13 +226,17 @@
             one ("menu", [] (Rig& r) { r.ed->showAppMenu (r.ed.get()); pump (60); });
             one ("rec_options", [] (Rig& r) { if (r.ed->editBtn.onRightClick) r.ed->editBtn.onRightClick(); pump (10); });
             one ("load_kinds", [] (Rig& r) { r.ed->showLoadMenu(); pump (10); });
-            one ("params", [] (Rig& r) { r.ed->goNav (N::Params); }); one ("synth", [] (Rig& r) { r.ed->goNav (N::Builtin); });
+            one ("params", [] (Rig& r) { r.ed->goNav (N::Params); }); one ("params_sample", [] (Rig& r) { r.proc->editorState.instrument = 0; r.ed->refreshAll(); r.ed->goNav (N::Params); }); one ("synth", [] (Rig& r) { r.ed->goNav (N::Builtin); });
             one ("synth_focus", [] (Rig& r) { r.ed->goNav (N::Builtin); settle(); r.ed->bankDock.focusBtn.triggerClick(); settle(); }); one ("synth_dock_closed", [] (Rig& r) { r.ed->goNav (N::Builtin); settle(); r.ed->bankDock.foldBtn.triggerClick(); settle(); });
             for (const std::string bk : { prv::kSubKey, prv::kReeseKey, prv::kRaveKey, prv::kRomKey, prv::kMorphKey, prv::kTg101Key, prv::kPadKey, prv::kGrainKey, prv::kHelixKey, prv::kCraftyKey, prv::kDrum808Key, prv::kDrum909Key }) one (("eng_" + juce::String (bk).fromFirstOccurrenceOf (":", false, false).toLowerCase()).toRawUTF8(), [bk] (Rig& r) { auto& in = r.proc->song.instruments[1]; in.pluginKey = bk; in.pluginName = juce::String (bk).toStdString(); in.pluginState.clear(); r.ed->refreshAll(); r.ed->goNav (N::Builtin); });
             one ("sample", [] (Rig& r) { r.proc->editorState.instrument = 0; r.ed->refreshAll(); r.ed->goNav (N::Builtin); });
             one ("host", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false } }); r.proc->pluginHost.showWindows = false; r.proc->editorState.instrument = 2; r.ed->refreshAll(); r.ed->setView (V::Synth); pump (4); chooseTestInstrument (r.ed->synthPage, "PRV SYNTH A"); pump (40); });
             one ("fx", [] (Rig& r) { r.ed->goNav (N::InstrFx); }); one ("direct_trackfx", [] (Rig& r) { r.ed->goNav (N::TrackFx); });
             one ("mixer", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); });
+            one ("mixer_8", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().setStripWidth (1); });
+            one ("mixer_16", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().setStripWidth (2); });
+            one ("mixer_full", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().fullKey().triggerClick(); settle(); });
+            one ("mixer_faders", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().fadersKey().triggerClick(); settle(); });
             one ("mixer_mod", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); prv::ui::dockShowHook() (prv::kChanBank0, true); });
             one ("groups", [] (Rig& r) { r.ed->goNav (N::Groups); });
             one ("eq", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().openChannel (0); });

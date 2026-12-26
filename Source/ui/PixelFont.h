@@ -13,7 +13,12 @@ public:
     static constexpr int kCellW = 6;
     static constexpr int kCellH = 8;
 
-    static float textWidth (const juce::String& text, float px) { return (float) forScreen (text).length() * kCellW * px; }
+    static float textWidth (const juce::String& text, float px) { return polar ? polarWidth (text, px) : (float) forScreen (text).length() * kCellW * px; }
+    // (PW.7) under POLAR every word is the approved typeface at the approved sizes: `px` (3 at 1440 x 940) is its usual 13 px text, and a width is
+    // the words' own
+    static inline bool polar = false;
+    static float polarWidth (const juce::String& text, float px);
+    static float polarHeight (float px);      // the font's height for a pixel size
 
     // On a PC the Cmd key is Ctrl: the word CMD is shown as CTRL (on by default on Windows;
     // tests can switch it on elsewhere)
@@ -56,9 +61,9 @@ public:
     // (v1.01) the vintage panels: their words in smooth type (BARLOW CONDENSED), whatever the skin - for as long as this lives
     struct PanelType
     {
-        bool s; int k;
-        PanelType() : s (smooth), k (sans) { smooth = true; sans = BarlowCondensed; }
-        ~PanelType() { smooth = s; sans = k; }
+        bool s; int k; bool p;
+        PanelType() : s (smooth), k (sans), p (polar) { smooth = true; sans = BarlowCondensed; polar = false; }
+        ~PanelType() { smooth = s; sans = k; polar = p; }
     };
     // how wide words really are as they're drawn now: their pixel cells, or (smooth type) the typeface's own width,
     // never more than the cells (the panels measure their names with it, in BARLOW CONDENSED)

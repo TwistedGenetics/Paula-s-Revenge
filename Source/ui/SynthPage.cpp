@@ -1,5 +1,6 @@
 // Paula's Revenge - a plug-in instrument's page
 #include "SynthPage.h"
+#include "modern/PolarPaint.h"
 #include "ChoiceBox.h"
 #include "LoadAsk.h"
 #include "modern/ModernTheme.h"
@@ -611,6 +612,38 @@ bool SynthPage::keyStateChanged (bool)
 void SynthPage::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
+    if (polarPage())
+    {
+        // (PW.7) the approved AU/VST page: its heading, the dials' module (the list draws it), and one line of the instrument's own settings
+        namespace P = modern::polar; const auto& T = modern::live(); const auto& in = inst(); const int i = proc.editorState.instrument;
+        g.fillAll (T.window);
+        const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "), dash = juce::String::fromUTF8 (" \xe2\x80\x94 ");
+        juce::PluginDescription d; const bool known = proc.pluginHost.findDescription (in.pluginKey, d), loaded = proc.pluginLoadedInstrument (i);
+        const auto where = in.isBuiltin() ? juce::String ("BUILT-IN SYNTH: OUTPUT AND KNOBS") : loaded ? (known ? (d.pluginFormatName == "AudioUnit" ? juce::String ("AU") : d.pluginFormatName.toUpperCase()) + " BY " + d.manufacturerName.toUpperCase() + dot : juce::String())
+                               + (proc.player.instrumentIsOn (i) ? "PLAYS INTO TRACK " + juce::String (proc.player.synthOutputTrack (i) + 1) + (in.pluginOutput < 0 ? " (AUTO)" : "") : juce::String ("SWITCHED OFF"))
+                               : proc.pluginHost.lastError (in.pluginKey) == "LOADING..." ? juce::String ("LOADING: IT PLAYS AS SOON AS IT IS IN") : "MISSING: " + proc.pluginHost.lastError (in.pluginKey) + " (SILENT, SETTINGS KEPT)";
+        P::pageTitle (g, titleArea, T, "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + dot + (browsing ? juce::String ("PICK A PLUG-IN") : juce::String (in.name.empty() ? in.pluginName : in.name).toUpperCase() + dash + (in.isBuiltin() ? "OUTPUT" : "AU/VST")), browsing ? juce::String() : where);
+        auto say = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c) { g.setFont (T.label (P::css (12))); g.setColour (c); g.drawText (t, a, juce::Justification::centredLeft, true); };
+        if (browsing)
+        {
+            const bool narrowed = search.query.isNotEmpty() || search.favouritesOnly;
+            say (proc.pluginHost.isScanning() ? proc.pluginHost.scanStatus() : juce::String ((int) choices.size()) + (narrowed ? " FOUND" : " INSTRUMENTS") + dot + "RIGHT-CLICK TO STAR", infoArea, P::col::soft);
+            return;
+        }
+        if (! polarBox.isEmpty()) P::module (g, polarBox, T);
+        if (utility.isVisible() && ! utilLabel.isEmpty()) say ("UTILITY", utilLabel, P::col::soft);
+        if (shapeBtn.isVisible())
+        {
+            juce::String t; if (in.volEnv.on) t << "VOL ENV";
+            if (in.filter != FilterType::Off) t << (t.isEmpty() ? "" : " + ") << (in.filter == FilterType::LowPass ? "LOW" : in.filter == FilterType::HighPass ? "HIGH" : "BAND") << " " << (in.cutoff < 1000.0f ? juce::String (juce::roundToInt (in.cutoff)) + "HZ" : juce::String (in.cutoff / 1000.0f, 1) + "K");
+            say (t.isEmpty() ? juce::String ("OFF") : t, shapeInfo, in.shapesSynth() ? T.text : P::col::soft);
+        }
+        if (trackArea.isEmpty()) return;
+        for (int k = 0; k < kInstrumentKnobs; ++k) { const auto& t = in.knobs[k]; say (juce::String ("KNOB ") + kKnobLetters[k] + "XX: " + (t.param >= 0 ? juce::String (t.name) : juce::String ("NOT SET")), knobArea[k], t.param >= 0 ? T.text : P::col::soft); }
+        const int tr = trackBox.getValue() - 1; const auto &a = proc.song.mixer.trackAuto[tr][0], &b = proc.song.mixer.trackAuto[tr][1];
+        say ("TRACK " + juce::String (tr + 1) + ":  A = " + (a.valid() ? juce::String (a.name) : juce::String ("-")) + "   B = " + (b.valid() ? juce::String (b.name) : juce::String ("-")), trackArea, T.text);
+        return;
+    }
     if (embedEditor && modern::appliesTo (*this) && modern::live().polar())
     {
         // (TB4 owner feedback, PG-025) POLAR: the page a module of its own and the plug-in's editor in a recessed panel,
@@ -696,9 +729,57 @@ void SynthPage::paint (juce::Graphics& g)
     PixelFont::drawLeft (g, fit (ta, trackArea.getWidth()), trackArea, px, Theme::palFor (*this).ink);
 }
 
+bool SynthPage::polarPage() const { return modern::appliesTo (*this) && modern::live().polar() && PluginEditorArea::floatingOnly; }
+
+void SynthPage::layoutPolar()
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live(); const float px = Theme::px;
+    const int gap = T.si (6), s3 = T.si (3), kh = T.si (26);
+    auto r = getLocalBounds().withTrimmedLeft (T.si (2)).withTrimmedRight (T.si (2)).withTrimmedTop (T.si (2));
+    auto w = [&] (const PixButton& b, float size = 13) { return P::keyW (T, b.getButtonText(), size); };
+    auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
+    auto put = [&] (juce::Component& c, int ww) { c.setBounds (top.removeFromRight (std::min (ww, top.getWidth()))); top.removeFromRight (s3); };
+    infoBeside = true; polarBox = {}; editorNote = {}; utilLabel = shapeInfo = {}; expandBtn.setBounds ({}); windowBtn.setBounds ({});
+    put (closeBtn, w (closeBtn)); if (backBtn.isVisible()) put (backBtn, w (backBtn));
+    if (browsing)
+    {
+        titleArea = top.toFloat();
+        auto bottom = r.removeFromBottom (kh); r.removeFromBottom (gap);
+        rescanBtn.setBounds (bottom.removeFromLeft (w (rescanBtn))); bottom.removeFromLeft (gap); cancelBtn.setBounds (bottom.removeFromRight (w (cancelBtn))); bottom.removeFromRight (gap); infoArea = bottom.toFloat();
+        search.setBounds (r.removeFromTop (kh)); r.removeFromTop (gap); list.setBounds (r);
+        return;
+    }
+    infoArea = {};
+    top.removeFromRight (s3 * 2);
+    for (auto* b : { &chordsBtn, &sampleBtn, &knobsBtn, &changeBtn }) if (b->isVisible()) put (*b, w (*b)); else b->setBounds ({});
+    titleArea = top.toFloat();
+    // the instrument's own settings, along the foot: ON, OUT, BEND, UTILITY, its filter and envelopes, its effects
+    auto low = r.removeFromBottom (kh); r.removeFromBottom (gap);
+    fxRow.setBounds (low.removeFromRight (low.getWidth() * 46 / 100)); low.removeFromRight (gap);
+    if (shapeBtn.isVisible()) { shapeBtn.setBounds (low.removeFromLeft (std::min (low.getWidth() * 2 / 3, w (shapeBtn, 12)))); low.removeFromLeft (gap); shapeInfo = low.toFloat(); }
+    auto mid = r.removeFromBottom (kh); r.removeFromBottom (gap);
+    onBtn.setBounds (mid.removeFromLeft (T.si (46))); mid.removeFromLeft (gap);
+    outBox.setBounds (mid.removeFromLeft (std::min (mid.getWidth() / 4, outBox.preferredWidth (px)))); mid.removeFromLeft (gap);
+    bendBox.setBounds (mid.removeFromLeft (std::min (mid.getWidth() / 4, bendBox.preferredWidth (px)))); mid.removeFromLeft (gap);
+    if (utility.isVisible()) { utilLabel = mid.removeFromLeft (T.si (52)).toFloat(); utility.setBounds (mid); }
+    if (editorPage() && ! knobsShown)
+    {
+        editorArea.setBounds (r);
+        auto key = juce::Rectangle<int> (r.getRight() - T.si (9) - w (detachBtn), r.getY() + T.si (9), w (detachBtn), T.si (28));
+        detachBtn.setBounds (key); paramList.extraKeyW = detachBtn.isVisible() ? (float) key.getWidth() / T.scale + 5.0f : 0.0f;
+        paramList.setBounds (r); paramList.resized(); paramList.toFront (false); detachBtn.toFront (false);
+        for (auto& a : knobArea) a = {}; trackArea = {};
+        return;
+    }
+    detachBtn.setBounds ({}); polarBox = r.toFloat();
+    layoutKnobRows (r.reduced (T.si (10), T.si (10)));
+}
+
 void SynthPage::resized()
 {
     if (dockView != nullptr && dockView->isVisible()) { dockView->setBounds (getLocalBounds()); dockView->resized(); }
+    if (polarPage()) { layoutPolar(); return; }
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px * 1.5f);

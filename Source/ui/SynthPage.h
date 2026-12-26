@@ -90,6 +90,9 @@ private:
     bool embedEditor = false, knobsShown = false, expanded = false;
     bool expandedNow() const { return expanded && editorPage(); }
     juce::Rectangle<float> editorNote;   // where its editor would be: what is there instead (in its window, too big)
+    bool polarPage() const;            // (PW.7) the approved AU/VST page
+    void layoutPolar();
+    juce::Rectangle<float> polarBox;
     void layoutKnobRows (juce::Rectangle<int> r);   // its knob and TRACK AUTO rows, from the top of r
     InstrumentFxRow fxRow { proc };   // the instrument's own effects (after proc: it uses it)
     UtilityStrip utility { proc };   // WIDTH, MONO BELOW, VOL (= the instrument's VOL)

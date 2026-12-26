@@ -63,8 +63,7 @@ public:
     PixButton foldBtn { "-" };                  // folded to its heading, or open again
     enum class Size { Folded, Balanced, Focus };
     static Size& wanted();                      // how the user keeps it (this computer's preference, never the song's)
-    Size size() const;                          // as it is shown now (the mixer's: folded until MODULATION is open)
-    bool heldFolded = false;                    // (the mixer, its modulation closed)
+    Size size() const;                          // as it is shown now (the mixer's is never folded: its - closes MODULATION)
     std::function<void (Size)> onSize;          // asked for: the editor lays itself out again
     std::function<void()> onClose;
     bool closable = true;                     // (the mixer with its dock open: CLOSE; an insert's page: fixed)

@@ -226,4 +226,33 @@ void graph (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, int co
     for (int i = 1; i < rows; ++i) g.fillRect (r.getX() + 1, std::round (r.getY() + r.getHeight() * (float) i / (float) rows), r.getWidth() - 2, 1.0f);
     border (g, r, t.s (3), hair (t), col::graphEdge);
 }
+
+void trace (juce::Graphics& g, const juce::Path& p, const Tokens& t, juce::Colour c)
+{
+    g.setColour (c); g.strokePath (p, juce::PathStrokeType (std::max (1.6f, t.s (2.2f)), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+void graphName (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& s)
+{
+    paint::text (g, s, r.withHeight (t.s (18)).translated (t.s (8), t.s (4)).withTrimmedRight (t.s (14)), t.label (css (11)), col::of (0xaebcc9), juce::Justification::centredLeft);
+}
+void adsr (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float a, float d, float s, float rel, juce::Colour c, const juce::String& name)
+{
+    if (r.getHeight() < t.s (16)) return;
+    graph (g, r, t, 8, 4); graphName (g, r, t, name);
+    const auto in = r.reduced (t.s (4), t.s (6)).withTrimmedTop (r.getHeight() > t.s (60) ? t.s (12) : 0.0f);
+    const float hold = 0.25f * std::max (0.05f, a + d + rel), all = a + d + hold + rel;
+    auto at = [&] (float sec, float lv) { return juce::Point<float> (in.getX() + in.getWidth() * sec / all, in.getBottom() - in.getHeight() * lv); };
+    const juce::Point<float> q[] = { at (0, 0), at (a, 1), at (a + d, s), at (a + d + hold, s), at (all, 0) };
+    juce::Path p; p.startNewSubPath (q[0]); for (int i = 1; i < 5; ++i) p.lineTo (q[i]);
+    trace (g, p, t, c);
+    for (int i = 1; i < 4; ++i) { const float e = t.s (2.6f); g.setColour (c.interpolatedWith (juce::Colours::white, 0.6f)); g.fillEllipse (q[i].x - e, q[i].y - e, e * 2, e * 2); }
+}
+void pageTitle (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& title, const juce::String& after)
+{
+    if (r.getWidth() < 8) return;
+    const auto f = t.label (css (17)); const float w = juce::GlyphArrangement::getStringWidth (f, title);
+    paint::text (g, title, r, w > r.getWidth() ? f.withHorizontalScale (std::max (0.6f, r.getWidth() / w)) : f, col::of (0x45c8f0), juce::Justification::centredLeft);
+    const auto rest = r.withTrimmedLeft (w + t.s (6)); const auto sf = t.label (css (12));
+    if (after.isNotEmpty() && juce::GlyphArrangement::getStringWidth (sf, after) <= rest.getWidth()) paint::text (g, after, rest, sf, col::soft, juce::Justification::centredLeft);
+}
 }

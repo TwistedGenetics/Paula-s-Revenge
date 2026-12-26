@@ -19,7 +19,7 @@ struct ModulePlace { juce::Rectangle<float> box, graph, extra; std::vector<juce:
 struct GridPlan { float dial = 0.0f; bool fits = false; std::vector<ModulePlace> at; };
 
 inline float cellH (float dial, const Tokens& t) { return t.s (dialArea (dial) + (dial >= 60.0f ? 60.0f : 47.0f)); }
-inline float cellW (float dial, const Tokens& t) { return t.s (std::max (dialArea (dial) + 5.0f, 72.0f)); }
+inline float cellW (float dial, const Tokens& t) { return t.s (std::max (dialArea (dial) + 5.0f, 67.0f)); }
 
 // smallest: the smallest dial that is still worth showing (reference pixels); under it the page says it doesn't fit
 inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<ModuleSpec>& mods, const Tokens& t, float gap, float smallest = 40.0f, float headH = 33.0f, int maxRows = 6)
@@ -31,7 +31,9 @@ inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<Modu
     struct Try { std::vector<int> first; std::vector<int> lines; std::vector<float> needH; bool beside = false; };
     Try pick; float pickDial = 0; float pickScore = 1e9f;
     auto beside = [&] (const ModuleSpec& m, bool b) { return m.graph > 0 && (b || m.cells == 0); };
-    auto units = [&] (const ModuleSpec& m, int lines, bool b) { return (float) ((m.cells + lines - 1) / lines) + (beside (m, b) ? m.graphUnits : 0.0f); };
+    // (a module with its picture over its knobs keeps them in one line beside others that need two: its picture takes the height)
+    auto ownLines = [&] (const ModuleSpec& m, int lines, bool b) { return m.cells <= 0 ? 0 : m.graph > 0 && ! beside (m, b) && m.cells <= 5 ? 1 : std::min (lines, m.cells); };
+    auto units = [&] (const ModuleSpec& m, int lines, bool b) { const int own = std::max (1, ownLines (m, lines, b)); return (float) ((m.cells + own - 1) / own) + (beside (m, b) ? m.graphUnits : 0.0f); };
     std::vector<int> cut;
     auto consider = [&] (float d, bool side2, bool& any)
     {
@@ -52,7 +54,7 @@ inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<Modu
             for (int k = a; k < b; ++k)
             {
                 const auto& m = mods[(size_t) k];
-                const int own = m.cells > 0 ? std::min (lines, m.cells) : 0;
+                const int own = ownLines (m, lines, side2);
                 h = std::max (h, head + foot + m.extra + (float) own * ch + (m.graph > 0 && ! beside (m, side2) ? m.graph + graphGap : 0.0f) + (own == 0 && m.graph > 0 ? m.graph : 0.0f));
             }
             y.lines.push_back (lines); y.needH.push_back (h); sum += h; most = std::max (most, lines);
@@ -114,7 +116,7 @@ inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<Modu
             auto in = p.box.withTrimmedTop (head).withTrimmedBottom (foot).reduced (side, 0);
             if (m.graph > 0 && beside (m, pick.beside)) { p.graph = m.cells == 0 ? in : in.removeFromLeft (in.getWidth() * m.graphUnits / units (m, lines, true)); if (m.cells > 0) in.removeFromLeft (graphGap); }
             if (m.extra > 0) p.extra = in.removeFromTop (m.extra);
-            const int own = m.cells > 0 ? std::min (lines, m.cells) : 0;
+            const int own = ownLines (m, lines, pick.beside);
             if (m.graph > 0 && ! beside (m, pick.beside)) { p.graph = in.removeFromTop (std::max (m.graph, in.getHeight() - graphGap - (float) own * cellH (pickDial, t) * 1.12f)); in.removeFromTop (graphGap); }
             for (int c = 0, line = 0; line < own; ++line)
             {

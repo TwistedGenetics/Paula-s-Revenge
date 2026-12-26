@@ -16,6 +16,7 @@ namespace prv::ui
 class PluginParamList : public juce::Component, private juce::ListBoxModel, private juce::Timer
 {
 public:
+    float extraKeyW = 0.0f;   // (PW.7, POLAR) room kept at the right of its heading for a page's own key (OPEN PLUG-IN WINDOW), reference pixels
     explicit PluginParamList (PaulaProcessor&);
     ~PluginParamList() override;
 

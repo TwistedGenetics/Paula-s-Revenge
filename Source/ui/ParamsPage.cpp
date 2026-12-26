@@ -1,5 +1,6 @@
 // Paula's Revenge - instrument parameters page (envelopes, filter, pan)
 #include "ParamsPage.h"
+#include "modern/PolarGrid.h"
 #include "DockField.h"
 #include "BankEdit.h"   // (MOD-V4 B)
 #include "Tooltips.h"
@@ -628,6 +629,8 @@ void ParamsPage::resized()
     const int gap = (int) std::max (2.0f, px);
     auto r = getLocalBounds().reduced (gap);
 
+    if (polar()) { layoutPolar (getLocalBounds()); return; }   // (PW.7: the approved page)
+    for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) nb->getProperties().remove ("prvTextH");
     titleArea = r.removeFromTop (rowH).toFloat();
     r.removeFromTop (gap);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
@@ -819,6 +822,16 @@ void ParamsPage::paint (juce::Graphics& g)
     const juce::String idx = juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2);
     juce::String t = "INSTRUMENT " + idx + "  " + (in.name.empty() ? juce::String (in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name));
     if (pluginMode()) t = "INSTRUMENT " + idx + "  " + juce::String (in.name.empty() ? in.pluginName : in.name) + " - FILTER AND ENVELOPES";
+    if (polar())
+    {
+        // (PW.7) the approved heading
+        const auto& T = modern::live();
+        g.fillAll (modern::live().window);
+        const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "), dash = juce::String::fromUTF8 (" \xe2\x80\x94 ");
+        modern::polar::pageTitle (g, titleArea, T, "INSTRUMENT " + idx + dot + (in.name.empty() ? juce::String (pluginMode() ? in.pluginName : in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name)).toUpperCase() + dash + (showingPhrases ? "PHRASES" : "PARAMS"));
+        if (! showingPhrases) paintPolar (g);
+        return;
+    }
     float tp = px;
     while (tp > 1.5f && PixelFont::textWidth (t, tp) > titleArea.getWidth()) tp -= 0.5f;
     PixelFont::drawLeft (g, t, titleArea, tp, Theme::palFor (*this).ink);
@@ -917,388 +930,110 @@ std::vector<juce::Component*> ParamsPage::polarControls()
 
 void ParamsPage::layoutPolar (juce::Rectangle<int> r)
 {
-    // (MF-006 R2) the approved concept's layout - see ParamsPage.h. Sizes in POLAR's design units (T.s): modules 10 apart, 12
-    // inside, a 38-unit header (title left, keys right); knobs 80 units (CUT, RES, VOL) and 62 (the rest) at the concept's size,
-    // as large as the page allows - the width of both bands and the height of both together decide (z, up to 1.15, down to 0.42
-    // on the smallest pages). Height left over goes first to the filter's display across the top (when it has room for one),
-    // then to the graphs; width left over spreads the modules (their knobs evenly across them).
-    namespace M = modern;
-    const auto& T = M::live();
+    // (PW.7) the approved PARAMS: its name and keys on one line, then FILTER, FILTER ENVELOPE, VOLUME, AMPLITUDE ENVELOPE and PITCH AND TIME as
+    // modules in rows that fill the page, every dial one size (docs/design/approved-polar-v3-2026-12-25)
+    namespace P = modern::polar;
+    const auto& T = modern::live();
     const float px = Theme::px;
-    auto S = [&] (float u) { return T.s (u); };
-    auto I = [&] (float u) { return juce::roundToInt (T.s (u)); };
-    // (c: the modules' chrome - gaps, padding, headers, keys, text - at 1 everywhere it fits; tightened to no less than 0.72 only
-    // on the smallest pages beside the side panels (1024 x 700), after the knobs have come down to 60% of the concept's)
-    float c = 1.0f;
-    int G = 0, P = 0, Hh = 0, keyH = 0, rg = 0, kg = 0, pt2 = 0, graphMin = 0, amigaW = 0;
-    const int pt3 = I (480);
-    auto chrome = [&]
-    {
-        G = I (10 * c); P = I (12 * c); Hh = I (42 * c); keyH = I (30 * c); rg = I (8 * c); kg = I (6 * c);
-        pt2 = I (250 * c); graphMin = I (44 * c);
-        // (VOLUME's PAN column is at least as wide as the AMIGA L/R key over it needs - its words never cut)
-        amigaW = juce::roundToInt (juce::GlyphArrangement::getStringWidth (T.label (19.5f * c), T.caps (amigaBtn.getButtonText())) + S (26 * c));
-    };
-    const int W = r.getWidth(), H = r.getHeight();
+    polarShown = true; wideShort = false; chromeScale = 1.0f; typeLabelP = bottomBarP = {};
+    r = r.withTrimmedLeft (T.si (2)).withTrimmedRight (T.si (2)).withTrimmedTop (T.si (2));
+    const int gap = T.si (6), s3 = T.si (3);
+    const bool pm = pluginMode();
+    auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
+    PixButton* const pageKeys[] = { &playBtn, &resetBtn, &pluginBtn, &onBtn, &learnA, &learnB, &closeBtn };
+    for (auto* b : pageKeys) { b->getProperties().remove ("prvTextH"); b->getProperties().set ("prvModern", true); }
+    auto keyW = [&] (const PixButton& b) { return P::keyW (T, b.getButtonText()); };
+    auto put = [&] (juce::Component& c, int w) { c.setBounds (top.removeFromRight (std::min (w, top.getWidth()))); top.removeFromRight (s3); };
+    put (closeBtn, keyW (closeBtn)); top.removeFromRight (s3 * 2);
+    put (learnB, std::max (keyW (learnB), T.si (96))); put (learnA, std::max (keyW (learnA), T.si (96))); put (trackBox, trackBox.preferredWidth (px)); put (onBtn, T.si (44)); top.removeFromRight (s3 * 2);
+    put (pluginBtn, keyW (pluginBtn)); put (resetBtn, keyW (resetBtn)); put (playBtn, keyW (playBtn));
+    titleArea = top.toFloat();
+    phrases.setBounds (r);
 
-    float z = 1.15f, DL = 0, DM = 0, textU = 13.0f;
-    int cwL = 0, cwM = 0, chL = 0, chM = 0;
-    auto sizes = [&]
+    std::vector<PixSlider*> kFilter { &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar }, kFenv { &fAtk, &fDec, &fSus, &fRel },
+                            kVol { &utility.vol, &utility.out, &utility.width, &utility.mono }, kEnv { &atk, &dec, &sus, &rel };
+    if (! pm) kVol.push_back (&pan);
+    const float line = T.s (31);
+    std::vector<P::ModuleSpec> specs (5);
+    specs[0].cells = 7; specs[0].extra = line; specs[0].minW = T.s (336);
+    specs[1].cells = 4; specs[1].graph = T.s (52);
+    specs[2].cells = (int) kVol.size(); specs[2].extra = line;
+    specs[3].cells = 4; specs[3].graph = T.s (52); specs[3].extra = line;
+    const int pitchRows = pm ? 2 : 5;
+    specs[4].extra = line * (float) pitchRows; specs[4].minW = T.s (200);
+    auto plan = P::planModules (r.toFloat(), specs, T, (float) gap);
     {
-        DL = S (80) * z; DM = S (62) * z;
-        textU = std::max (17.0f, PixSlider::moduleTextH (DM) * c);   // (names and values never under 17 units: the owner's readability)
-        const int tb = juce::roundToInt (S (textU) * 1.3f * 2.0f + S (3));
-        cwL = (int) std::max (DL * 1.16f, S (66 * c)); cwM = (int) std::max (DM * 1.24f, S (56 * c));
-        chL = (int) std::ceil (DL) + tb; chM = (int) std::ceil (DM) + tb;
-    };
-    // (PW.6) wide and short: all five modules side by side, each the page's whole height - the filter's knobs in two rows, the graphs what's over
-    const bool one = wideShort;
-    auto wF  = [&] { return one ? 2 * P + std::max ({ 2 * cwL + cwM, 4 * cwM, I (290 * c) }) : 2 * P + 2 * cwL + 5 * cwM; };
-    auto wFE = [&] { return 2 * P + 4 * cwM; };
-    auto panW = [&] { return std::max (cwM, amigaW); };
-    // (Production Workflow item 29) VOLUME's fifth knob, OUT: in two rows - WIDTH MONO PAN under the header's keys, VOL (large) and OUT
-    // under them - where the page has the height (a fifth knob in one row would make every knob on the page smaller: MF-006, never);
-    // in one row (VOL OUT WIDTH MONO PAN) where height is what's short. Whichever gives the larger knobs
-    bool vTwo = true;
-    auto wV  = [&] { return vTwo ? 2 * P + cwL + cwM + panW() : 2 * P + cwL + 3 * cwM + panW(); };
-    auto hV  = [&] { return vTwo ? Hh + chM + rg + chL + P : Hh + chL + P; };
-    auto wVE = [&] { return 2 * P + 4 * cwM; };
-    auto ptShare = [&] { return (double) pt2 * (W - 2 * G) / (double) (wV() + wVE() + pt2); };
-    auto ptH = [&] (int cols) { const int rows = cols >= 3 ? 3 : 5; return Hh + rows * keyH + (rows - 1) * rg + P; };
-    auto hA = [&] { return std::max (Hh + keyH + rg + chL + P + (one ? rg + chM : 0), Hh + graphMin + rg + chM + P); };
-    auto hB = [&] { return std::max ({ hV(), Hh + graphMin + rg + chM + P, ptH (! one && ptShare() >= pt3 ? 3 : 2) }); };
-    auto fits = [&] { if (one) return wF() + wFE() + wV() + wVE() + pt2 + 4 * G <= W && std::max (hA(), hB()) <= H;
-                      return wF() + G + wFE() <= W && wV() + G + wVE() + G + pt2 <= W && hA() + G + hB() <= H; };
-    auto fitAll = [&]
-    {
-        z = 1.15f; c = 1.0f;
-        chrome(); sizes();
-        for (int i = 0; i < 80 && ! fits(); ++i)
-        {
-            if (z > 0.6f) z *= 0.97f;                 // (the knobs first, down to 60% of the concept's)
-            else if (c > 0.72f) c *= 0.96f;           // (then the chrome, a little)
-            else if (z > 0.42f) z *= 0.97f;           // (then the knobs again)
-            else break;
-            chrome(); sizes();
-        }
-    };
-    vTwo = true; fitAll();
-    const float zTwo = z, cTwo = c;
-    vTwo = false; fitAll();
-    if (zTwo > z + 0.001f || (std::abs (zTwo - z) <= 0.001f && cTwo >= c)) { vTwo = true; fitAll(); }
-    // the keys' words follow the chrome (POLAR's key text, design units)
-    for (auto* b : std::initializer_list<juce::Component*> { &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &envOnBtn, &amigaBtn, &monoBtn, &utility.steepBtn,
-                                                             &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &phraseBtn })
-        if (c < 0.999f) b->getProperties().set ("prvTextH", juce::jmax (14.0f, 19.5f * c)); else b->getProperties().remove ("prvTextH");
-    chromeScale = c;
-    dialLargePx = DL; dialPx = DM; polarZ = z;
-
-    // the knobs: every one the module style, the module's colour on its arc, one text size on the page
-    const auto cyan = T.accent, violet = T.mod;
-    for (auto* sl : pageSliders()) { sl->rotary = true; sl->knob = true; sl->nameBelow = true; sl->nameTextH = textU; sl->dialPx = DM / px; sl->arcColour = cyan; }
-    for (auto* sl : { &cutoff, &reso }) sl->dialPx = DL / px;
-    for (auto* sl : { &fAtk, &fDec, &fSus, &fRel }) sl->arcColour = violet;
-    utility.knobs = true; utility.placed = true;
-    utility.dialUnits = DM / px; utility.volDialUnits = DL / px;
-    for (auto* sl : { &utility.width, &utility.mono, &utility.vol, &utility.out }) { sl->nameTextH = textU; sl->arcColour = cyan; }
-
-    // the height: the two bands, then the display, then the graphs
-    int aH = one ? H : hA(), bH = one ? H : hB();
-    int spare = one ? 0 : H - (aH + G + bH), scopeH = 0;
-    if (spare >= I (120)) { scopeH = std::min (spare - G, (int) ((float) H * 0.40f)); spare -= scopeH + G; }
-    spare = std::max (0, spare);
-    aH += spare / 2; bH += spare - spare / 2;
-
-    scopeBox = {};
-    if (scopeH > 0)
-    {
-        auto sb = r.removeFromTop (scopeH); r.removeFromTop (G);
-        scopeBox = sb.toFloat();
-        filterScope.setBounds (sb.reduced (P, 0).withTrimmedTop (Hh).withTrimmedBottom (P));
+        // (the filter's own picture over its knobs, where the dials needn't shrink for it)
+        auto with = specs; with[0].graph = T.s (74); with[0].graphUnits = 2.2f;
+        const auto p2 = P::planModules (r.toFloat(), with, T, (float) gap);
+        if (p2.fits && p2.dial >= plan.dial - 0.1f && ! p2.at[0].graph.isEmpty()) plan = p2;
     }
-    else filterScope.setBounds ({});
-    filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
-    const auto whole = r;
-    auto bandA = r.removeFromTop (aH); r.removeFromTop (G);
-    auto bandB = r;
-
-    // a band's modules: their natural widths stretched together to the band's width
-    auto split = [&] (juce::Rectangle<int> band, std::vector<int> nat)
+    const auto& at = plan.at;
+    dialLargePx = dialPx = T.s (plan.dial); polarZ = plan.dial / 62.0f;
+    auto dials = [&] (const std::vector<PixSlider*>& v, const P::ModulePlace& m, juce::Point<int> off = {})
     {
-        double total = 0; for (int n : nat) total += n;
-        const double avail = band.getWidth() - G * ((int) nat.size() - 1);
-        std::vector<juce::Rectangle<int>> out;
-        for (size_t i = 0; i < nat.size(); ++i)
+        for (size_t k = 0; k < v.size() && k < m.cells.size(); ++k)
         {
-            const int w = i + 1 == nat.size() ? band.getWidth() : (int) std::round (avail * nat[i] / total);
-            out.push_back (band.removeFromLeft (w)); band.removeFromLeft (G);
+            v[k]->rotary = v[k]->knob = v[k]->nameBelow = true; v[k]->dialLimit = plan.dial; v[k]->dialPx = T.s (plan.dial) / px;
+            v[k]->setBounds (m.cells[k].toNearestInt() - off);
         }
-        return out;
     };
-    std::vector<juce::Rectangle<int>> five;
-    if (one) five = split (whole, { wF(), wFE(), wV(), wVE(), pt2 });
-    // a row of knobs across its width, each its share (large or not), the dials centred on one line and the names on another
-    auto knobCells = [&] (juce::Rectangle<int> row, std::initializer_list<bool> large)
+    auto rowOf = [&] (const juce::Rectangle<float>& e, int n, int of) { return juce::Rectangle<float> (e.getX(), e.getY() + e.getHeight() * (float) n / (float) of, e.getWidth(), e.getHeight() / (float) of).toNearestInt().withTrimmedBottom (T.si (5)); };
+    auto share = [&] (juce::Rectangle<int> a, std::initializer_list<std::pair<juce::Component*, float>> keys)
     {
-        double total = 0; for (bool l : large) total += l ? cwL : cwM;
-        std::vector<juce::Rectangle<int>> out;
-        double x = row.getX();
-        for (bool l : large)
-        {
-            const double w = (l ? cwL : cwM) * row.getWidth() / total;
-            const int x0 = (int) std::round (x), x1 = (int) std::round (x + w);
-            out.push_back ({ x0, row.getY(), x1 - x0, row.getHeight() });
-            x += w;
-        }
-        return out;
+        float all = 0; for (const auto& k : keys) all += k.second;
+        const float w = (float) (a.getWidth() - s3 * ((int) keys.size() - 1)); float x = (float) a.getX();
+        for (const auto& k : keys) { const float ww = w * k.second / all; k.first->setBounds (juce::roundToInt (x), a.getY(), juce::roundToInt (x + ww) - juce::roundToInt (x), a.getHeight()); x += ww + (float) s3; k.first->getProperties().remove ("prvTextH"); }
     };
-    auto inner = [&] (juce::Rectangle<int> m) { return m.reduced (P, 0).withTrimmedTop (Hh).withTrimmedBottom (P); };
-    auto headerKeys = [&] (juce::Rectangle<int> m) { return m.withHeight (Hh).reduced (P, (Hh - keyH) / 2); };
-
-    // ---- band A: FILTER | FILTER ENVELOPE
+    // ---- FILTER
+    filterBox = at[0].box; scopeBox = at[0].graph;
+    filterScope.setBounds (scopeBox.isEmpty() ? juce::Rectangle<int>() : scopeBox.reduced (1.0f).toNearestInt());
+    filterScope.setVisible (! showingPhrases && ! scopeBox.isEmpty());
+    share (rowOf (at[0].extra, 0, 1), { { &fOff, 1.0f }, { &fLp, 1.0f }, { &fHp, 1.05f }, { &fBp, 1.1f }, { &fMore, 1.15f }, { &modelBtn, 2.3f }, { &slopeBtn, 1.3f } });
+    fitModelText();
+    dials (kFilter, at[0]);
+    // ---- FILTER ENVELOPE
+    fenvBox = at[1].box; fenvGraph = at[1].graph; dials (kFenv, at[1]);
+    // ---- VOLUME: VOL into the instrument's EQ and effects, OUT what leaves; WIDTH, MONO (STEEP its slope); PAN
+    panBox = at[2].box;
     {
-        auto mods = one ? std::vector<juce::Rectangle<int>> { five[0], five[1] } : split (bandA, { wF(), wFE() });
-        auto fM = mods[0];
-        filterBox = fM.toFloat();
-        auto hdr = headerKeys (fM);
-        slopeBtn.setBounds (hdr.removeFromRight (I (72 * c))); hdr.removeFromRight (kg);
-        modelBtn.setBounds (hdr.removeFromRight (std::max (I (120 * c), std::min (hdr.getWidth() - I (96 * c), I (240 * c)))));
-        fitModelText();
-        auto in = inner (fM);
-        auto types = in.removeFromTop (keyH); in.removeFromTop (rg);
-        typeLabelP = one ? juce::Rectangle<float>() : types.removeFromLeft (I (56 * c)).toFloat();
-        const int tw = std::min (I (124 * c), (types.getWidth() - kg * 4) / 5);
-        for (auto* b : { &fOff, &fLp, &fHp, &fBp, &fMore }) { b->setBounds (types.removeFromLeft (tw)); types.removeFromLeft (kg); }
-        if (one)
-        {
-            const int room = std::max (0, in.getHeight() - chL - chM - rg);
-            in = in.withTrimmedTop (room / 3).withTrimmedBottom (room / 3);
-            auto low = in.removeFromBottom (chM);
-            const auto a = knobCells (in.removeFromTop (chL), { true, true, false }), b = knobCells (low, { false, false, false, false });
-            cutoff.setBounds (a[0]); reso.setBounds (a[1]); envAmt.setBounds (a[2]);
-            keyTrk.setBounds (b[0]); fDrive.setBounds (b[1]); fMix.setBounds (b[2]); fChar.setBounds (b[3]);
-        }
-        else
-        {
-            auto cells = knobCells (in.withSizeKeepingCentre (in.getWidth(), std::min (in.getHeight(), chL)), { true, true, false, false, false, false, false });
-            int k = 0;
-            for (auto* c : std::initializer_list<juce::Component*> { &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar }) c->setBounds (cells[(size_t) k++]);
-        }
-        int k = 0;
-
-        auto feM = mods[1];
-        fenvBox = feM.toFloat();
-        auto fi = inner (feM);
-        auto fc = knobCells (fi.removeFromBottom (chM), { false, false, false, false });
-        k = 0;
-        for (auto* c : std::initializer_list<juce::Component*> { &fAtk, &fDec, &fSus, &fRel }) c->setBounds (fc[(size_t) k++]);
-        fi.removeFromBottom (rg);
-        fenvGraph = fi.toFloat();
+        const auto ub = at[2].box.toNearestInt(); const auto o = ub.getPosition();
+        utility.knobs = true; utility.placed = true; utility.dialUnits = utility.volDialUnits = T.s (plan.dial) / px;
+        for (auto* sl : { &utility.width, &utility.mono, &utility.vol, &utility.out }) { sl->rotary = sl->knob = sl->nameBelow = true; sl->dialLimit = plan.dial; }
+        utility.volR = at[2].cells[0].toNearestInt() - o; utility.outR = at[2].cells[1].toNearestInt() - o; utility.widthR = at[2].cells[2].toNearestInt() - o; utility.monoR = at[2].cells[3].toNearestInt() - o;
+        auto keys = rowOf (at[2].extra, 0, 1);
+        utility.steepR = (pm ? keys : keys.removeFromLeft ((keys.getWidth() - s3) / 2)) - o; if (! pm) { keys.removeFromLeft (s3); amigaBtn.setBounds (keys); }
+        utility.setBounds (ub); utility.resized(); utility.toBack();   // (under PAN and AMIGA L/R, which share its module)
+        if (! pm) dials ({ &pan }, { {}, {}, {}, { at[2].cells[4] } });
     }
-
-    // ---- band B: VOLUME | VOL ENVELOPE | PITCH AND TIME
-    {
-        auto mods = one ? std::vector<juce::Rectangle<int>> { five[2], five[3], five[4] } : split (bandB, { wV(), wVE(), pt2 });
-        // VOLUME: WIDTH MONO PAN in a row under the header - STEEP over MONO and AMIGA L/R over PAN in the header, each over the knob it
-        // sets - then VOL (large) and (Production Workflow item 29) OUT under them: VOL into the instrument's EQ and effects, OUT what leaves
-        auto vM = mods[0];
-        panBox = vM.toFloat();
-        auto vi = inner (vM);
-        auto shares = [] (juce::Rectangle<int> row, std::initializer_list<int> ws)
-        {
-            double tot = 0; for (int w : ws) tot += w;
-            std::vector<juce::Rectangle<int>> out;
-            double x = row.getX();
-            for (int w : ws)
-            {
-                const double ww = w * row.getWidth() / tot;
-                const int x0 = (int) std::round (x), x1 = (int) std::round (x + ww);
-                out.push_back ({ x0, row.getY(), x1 - x0, row.getHeight() });
-                x += ww;
-            }
-            return out;
-        };
-        std::vector<juce::Rectangle<int>> vt, vb;
-        if (vTwo)
-        {
-            auto block = vi.withSizeKeepingCentre (vi.getWidth(), std::min (vi.getHeight(), chM + rg + chL));
-            auto topRow = block.removeFromTop (std::min (chM, block.getHeight())); block.removeFromTop (std::min (rg, block.getHeight()));
-            vt = shares (topRow, { cwL, cwM, panW() });                                                     // WIDTH MONO PAN
-            const juce::Rectangle<int> under (vt[0].getX(), block.getY(), vt[1].getRight() - vt[0].getX(), block.getHeight());
-            vb = shares (under, { cwL, cwM });                                                              // VOL under WIDTH, OUT under MONO
-        }
-        else
-        {
-            const auto one = shares (vi.withSizeKeepingCentre (vi.getWidth(), std::min (vi.getHeight(), chL)), { cwL, cwM, cwM, cwM, panW() });   // VOL OUT WIDTH MONO PAN
-            vb = { one[0], one[1] }; vt = { one[2], one[3], one[4] };
-        }
-        pan.setBounds (vt[2]);
-        const int hy = vM.getY() + (Hh - keyH) / 2;
-        amigaBtn.setBounds (juce::Rectangle<int> (vt[2].getX(), hy, vM.getRight() - P - vt[2].getX(), keyH));
-        const juce::Rectangle<int> ub (vM.getX(), vM.getY(), vt[1].getRight() - vM.getX(), vM.getHeight());
-        utility.widthR = vt[0] - ub.getPosition(); utility.monoR = vt[1] - ub.getPosition();
-        utility.volR = vb[0] - ub.getPosition(); utility.outR = vb[1] - ub.getPosition();
-        utility.steepR = juce::Rectangle<int> (vt[1].getX() + kg / 2, hy, vt[1].getWidth() - kg, keyH) - ub.getPosition();
-        utility.setBounds (ub);
-        utility.resized();
-
-        // VOL ENVELOPE: its ON key the header's title; the graph over ATK DEC SUS REL
-        auto veM = mods[1];
-        envBox = veM.toFloat();
-        {
-            // its ON key the title; (item 28) POLY / MONO at the header's right
-            auto hk = headerKeys (veM);
-            monoBtn.setBounds (hk.removeFromRight (std::min (I (96 * c), hk.getWidth() / 3))); hk.removeFromRight (kg);
-            envOnBtn.setBounds (hk.withWidth (std::min (hk.getWidth(), I (190 * c))));
-        }
-        auto ei = inner (veM);
-        auto ec = knobCells (ei.removeFromBottom (chM), { false, false, false, false });
-        int k = 0;
-        for (auto* c : std::initializer_list<juce::Component*> { &atk, &dec, &sus, &rel }) c->setBounds (ec[(size_t) k++]);
-        ei.removeFromBottom (rg);
-        envGraph = ei.toFloat();
-
-        // PITCH AND TIME: three columns where it's wide, else two; the rows spread down the module
-        auto ptM = mods[2];
-        tuneBoxP = ptM.toFloat();
-        auto t = inner (ptM);
-        const bool three = ! one && ptShare() >= pt3;   // (as the height was worked out)
-        const int cols = three ? 3 : 2, rows = three ? 3 : 5;
-        const int gapY = std::clamp ((t.getHeight() - rows * keyH) / std::max (1, rows - 1), rg, keyH);
-        t = t.withSizeKeepingCentre (t.getWidth(), std::min (t.getHeight(), rows * keyH + (rows - 1) * gapY));
-        const int cw = (t.getWidth() - kg * (cols - 1)) / cols;
-        auto cell = [&] (int row, int col, int span = 1)
-        { return juce::Rectangle<int> (t.getX() + col * (cw + kg), t.getY() + row * (keyH + gapY), cw * span + kg * (span - 1), keyH); };
-        for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox })
-        {
-            const bool narrow = cw < nb->preferredWidth (px);
-            if (nb->noSteppers != narrow) { nb->noSteppers = narrow; nb->resized(); nb->repaint(); }
-        }
-        if (three)
-        {
-            pitchBox.setBounds (cell (0, 0)); fineBox.setBounds (cell (0, 1)); tuneBtn.setBounds (cell (0, 2));
-            syncBtn.setBounds (cell (1, 0)); linesBox.setBounds (cell (1, 1)); fitBtn.setBounds (cell (1, 2));
-            keepBtn.setBounds (cell (2, 0)); semiBox.setBounds (cell (2, 1)); phraseBtn.setBounds (cell (2, 2));
-        }
-        else
-        {
-            pitchBox.setBounds (cell (0, 0)); fineBox.setBounds (cell (0, 1));
-            tuneBtn.setBounds (cell (1, 0)); syncBtn.setBounds (cell (1, 1));
-            linesBox.setBounds (cell (2, 0)); fitBtn.setBounds (cell (2, 1));
-            keepBtn.setBounds (cell (3, 0)); semiBox.setBounds (cell (3, 1));
-            phraseBtn.setBounds (cell (4, 0, 2));
-        }
-        keepModeBtn.setBounds ({});
-    }
-    fxRow.setBounds ({});
-    // the plate behind the keys under the modules (HOLD TO PLAY ... CLOSE, laid out by resized() for every skin)
-    bottomBarP = playBtn.getBounds().getUnion (pluginBtn.getBounds()).getUnion (onBtn.getBounds()).getUnion (closeBtn.getBounds()).toFloat().expanded (S (6), S (5));
+    // ---- AMPLITUDE ENVELOPE: its ON key and POLY / MONO over it
+    envBox = at[3].box; envGraph = at[3].graph; share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 2.0f }, { &monoBtn, 1.0f } }); dials (kEnv, at[3]);
+    // ---- PITCH AND TIME
+    tuneBoxP = at[4].box;
+    const auto pe = at[4].extra.getHeight() < at[4].box.getHeight() ? at[4].extra : at[4].extra;
+    auto pair = [&] (int n, juce::Component& a, juce::Component* b) { auto l = rowOf (pe, n, pitchRows); if (b == nullptr) { a.setBounds (l); return; } a.setBounds (l.removeFromLeft ((l.getWidth() - s3) / 2)); l.removeFromLeft (s3); b->setBounds (l); };
+    if (pm) { pair (0, pitchBox, nullptr); pair (1, phraseBtn, nullptr); }
+    else { pair (0, pitchBox, &fineBox); pair (1, tuneBtn, &fitBtn); pair (2, syncBtn, &linesBox); pair (3, keepBtn, &semiBox); pair (4, phraseBtn, nullptr); }
+    for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) { const bool narrow = nb->getWidth() < nb->preferredWidth (px); if (nb->noSteppers != narrow) { nb->noSteppers = narrow; nb->resized(); nb->repaint(); } }
+    keepModeBtn.setBounds ({}); fxRow.setBounds ({});
 }
 
 void ParamsPage::paintPolar (juce::Graphics& g)
 {
-    // (MF-006 R2) the approved concept's look: each module a dark plate with rounded corners and a thin lit outline in its colour,
-    // its title in the header (a small lamp before it); ADSR graphs as curves with points and a soft fill on a faint grid
-    namespace M = modern;
-    const auto& T = M::live();
-    const float px = Theme::px;
-    auto S = [&] (float u) { return T.s (u); };
-    const auto& in = inst();
-    const auto cyan = T.accent, violet = T.mod;
-    const float c = chromeScale;   // (1 but on the smallest pages beside the side panels)
-    auto module = [&] (juce::Rectangle<float> a, const juce::String& name, juce::Colour accent)
-    {
-        if (a.isEmpty()) return;
-        const float rad = S (8);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a1f27), 0, a.getY(), juce::Colour (0xff12161c), 0, a.getBottom(), false));
-        g.fillRoundedRectangle (a, rad);
-        juce::Path edge; edge.addRoundedRectangle (a.reduced (0.5f), rad);
-        M::paint::glowStroke (g, edge, accent, S (1), S (5), 0.12f);
-        g.setColour (accent.withAlpha (0.42f));
-        g.strokePath (edge, juce::PathStrokeType (std::max (1.0f, S (1.2f))));
-        if (name.isNotEmpty())
-        {
-            auto hdr = a.withHeight (S (42 * c)).reduced (S (12 * c), 0);
-            M::paint::led (g, { hdr.getX() + S (6 * c), hdr.getCentreY() }, S (10 * c), T, true, accent, 0.8f);
-            M::paint::text (g, T.caps (name), hdr.withTrimmedLeft (S (19 * c)), T.label (std::max (17.0f, 22.0f * c)), T.text, juce::Justification::centredLeft);
-        }
-    };
-    // an ADSR graph: a well with a faint grid; attack, decay and release as curves; the shape filled softly under the line; the
-    // corners as lit points; dim while the envelope is off
-    auto adsr = [&] (juce::Rectangle<float> a, const Envelope& e, bool active, juce::Colour c)
-    {
-        if (a.getHeight() < S (20)) return;
-        M::paint::well (g, a, T, true);
-        auto r = a.reduced (S (10), S (9));
-        g.setColour (juce::Colours::white.withAlpha (0.045f));
-        for (int k = 1; k < 4; ++k)
-        {
-            g.fillRect (juce::Rectangle<float> (r.getX(), r.getY() + r.getHeight() * k / 4.0f, r.getWidth(), 1.0f));
-            g.fillRect (juce::Rectangle<float> (r.getX() + r.getWidth() * k / 4.0f, r.getY(), 1.0f, r.getHeight()));
-        }
-        const float hold = 0.25f * std::max (0.05f, e.attack + e.decay + e.release);
-        const float total = e.attack + e.decay + hold + e.release;
-        auto x = [&] (float tt) { return r.getX() + r.getWidth() * tt / total; };
-        auto y = [&] (float lv) { return r.getBottom() - r.getHeight() * lv; };
-        const juce::Point<float> p0 (x (0), y (0)), p1 (x (e.attack), y (1)), p2 (x (e.attack + e.decay), y (e.sustain)),
-                                 p3 (x (e.attack + e.decay + hold), y (e.sustain)), p4 (x (total), y (0));
-        juce::Path line;
-        line.startNewSubPath (p0);
-        line.quadraticTo ({ p0.x + (p1.x - p0.x) * 0.3f, p1.y + (p0.y - p1.y) * 0.12f }, p1);    // (rises fast, then eases in)
-        line.quadraticTo ({ p1.x + (p2.x - p1.x) * 0.2f, p2.y }, p2);                            // (falls fast, then settles)
-        line.lineTo (p3);
-        line.quadraticTo ({ p3.x + (p4.x - p3.x) * 0.2f, p4.y }, p4);
-        auto fill = line; fill.lineTo (p0); fill.closeSubPath();
-        const auto col = active ? c : T.muted;
-        g.setGradientFill (juce::ColourGradient (col.withAlpha (active ? 0.38f : 0.12f), 0, r.getY(), col.withAlpha (0.02f), 0, r.getBottom(), false));
-        g.fillPath (fill);
-        const float lw = std::max (1.8f, S (2.2f));
-        if (active) M::paint::glowStroke (g, line, col, lw, S (4), 0.35f);
-        g.setColour (col.withAlpha (active ? 1.0f : 0.6f));
-        g.strokePath (line, juce::PathStrokeType (lw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        for (auto p : { p0, p1, p2, p3, p4 })
-        {
-            const float rr = (p == p0 || p == p4) ? S (3.5f) : S (5.5f);
-            g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillEllipse (juce::Rectangle<float> (rr * 2 + S (2), rr * 2 + S (2)).withCentre (p));
-            g.setColour (col); g.fillEllipse (juce::Rectangle<float> (rr * 2, rr * 2).withCentre (p));
-            g.setColour (juce::Colours::white.withAlpha (active ? 0.85f : 0.35f)); g.fillEllipse (juce::Rectangle<float> (rr * 0.9f, rr * 0.9f).withCentre (p));
-        }
-    };
-    module (scopeBox, "FILTER SPECTRUM", cyan);
-    if (! scopeBox.isEmpty())
-    {
-        // (MF-007: as the approved mockup) the filter - model, type, cutoff - at the band header's right, in its colour
-        auto hdr = scopeBox.withHeight (S (42 * c)).reduced (S (14 * c), 0);
-        M::paint::text (g, FilterScope::curveLabel (in), hdr, T.label (std::max (17.0f, 22.0f * c)), in.filter != FilterType::Off ? cyan : T.muted,
-                        juce::Justification::centredRight);
-    }
-    module (filterBox, "FILTER", cyan);
-    module (fenvBox, "FILTER ENVELOPE", violet);
-    module (panBox, "VOLUME", cyan);
-    module (envBox, {}, cyan);   // (its title is its ON key: VOL ENVELOPE, lit while on)
-    module (tuneBoxP, "PITCH AND TIME", cyan);
-    if (! typeLabelP.isEmpty())
-        M::paint::text (g, "TYPE", typeLabelP, T.label (std::max (14.0f, 17.0f * c)), T.muted, juce::Justification::centredLeft);
-    adsr (envGraph, in.volEnv, in.volEnv.on, cyan);
-    adsr (fenvGraph, in.filterEnv, in.filter != FilterType::Off, violet);
-    if (! bottomBarP.isEmpty())
-    {
-        g.setColour (juce::Colour (0xff12161c)); g.fillRoundedRectangle (bottomBarP, S (8));
-        g.setColour (cyan.withAlpha (0.22f)); g.drawRoundedRectangle (bottomBarP.reduced (0.5f), S (8), std::max (1.0f, S (1)));
-    }
+    namespace M = modern; namespace P = M::polar;
+    const auto& T = M::live(); const auto& in = inst();
+    auto module = [&] (juce::Rectangle<float> a, const juce::String& name) { if (a.isEmpty()) return; P::module (g, a, T); P::moduleHeading (g, a.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, name); };
+    module (filterBox, "FILTER"); module (fenvBox, "FILTER ENVELOPE"); module (panBox, "VOLUME"); module (envBox, "AMPLITUDE ENVELOPE"); module (tuneBoxP, pluginMode() ? "PITCH" : "PITCH AND TIME");
+    if (! scopeBox.isEmpty()) P::graph (g, scopeBox, T);
+    const auto quiet = P::col::of (0x657a8a);
+    if (! envGraph.isEmpty()) P::adsr (g, envGraph, T, in.volEnv.attack, in.volEnv.decay, in.volEnv.sustain, in.volEnv.release, in.volEnv.on ? P::col::of (0x3dc6f2) : quiet, in.volEnv.on ? "AMPLITUDE" : "OFF");
+    if (! fenvGraph.isEmpty()) P::adsr (g, fenvGraph, T, in.filterEnv.attack, in.filterEnv.decay, in.filterEnv.sustain, in.filterEnv.release, in.filter != FilterType::Off ? P::col::of (0x3dc6f2) : quiet, in.filter != FilterType::Off ? "FILTER" : "FILTER OFF");
     if (pluginMode())
     {
-        // (where PITCH AND TIME and PAN go for a sample: what these do to a plug-in)
-        // (PW.6: side by side, the note sits just over PHRASES, clear of PITCH at every size)
-        auto a = wideShort ? juce::Rectangle<float> (tuneBoxP.getX(), (float) phraseBtn.getY() - S (26), tuneBoxP.getWidth(), S (24)).reduced (S (12), 0) : tuneBoxP.withTrimmedTop (S (42)).reduced (S (12), S (2));
-        M::paint::textFit (g, "ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE", a.removeFromTop (S (20)), T, false, T.muted,
-                           juce::Justification::centredLeft, S (13));
+        const auto a = juce::Rectangle<int> (phraseBtn.getX(), phraseBtn.getBottom() + T.si (4), phraseBtn.getWidth(), T.si (44));
+        g.setFont (T.label (P::css (12))); g.setColour (P::col::soft); g.drawFittedText ("ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE", a, juce::Justification::topLeft, 3, 0.9f);
     }
-    if (hasKeyboardFocus (true))
-    {
-        g.setColour (T.accent.withAlpha (0.8f));
-        g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f));
-    }
+    if (hasKeyboardFocus (true)) { g.setColour (P::col::focus.withAlpha (0.8f)); g.drawRect (getLocalBounds().toFloat(), 1.0f); }
 }
 
 } // namespace prv::ui

@@ -1,5 +1,6 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #include "MixerPage.h"
+#include "modern/PolarGrid.h"
 #include "MeterScale.h"
 #include "EqPresets.h"
 #include "LfoShapeSelector.h"   // (Mac feedback MF-001)
@@ -77,8 +78,16 @@ void MiniBar::paint (juce::Graphics& g)
         // (Beta 2) a modern bar: a recessed well, the amount lit in the accent (from the centre when bipolar), the words on it
         namespace M = modern;
         const auto& T = M::live();
-        M::paint::well (g, r, T);
-        if (showFill)
+        const bool pol = T.polar();
+        if (pol) M::polar::field (g, r, T, false); else M::paint::well (g, r, T);
+        if (showFill && pol)
+        {
+            // (PW.7: the amount as a line along the foot of its box, the words clear)
+            auto in = r.reduced (T.s (3), T.s (2)); in = in.withTop (in.getBottom() - std::max (2.0f, T.s (2.5f)));
+            const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
+            g.setColour (M::polar::col::of (0x3dc6f2).withAlpha (isEnabled() ? 0.95f : 0.35f)); g.fillRect (bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (1.0f, std::abs (x - c)), in.getHeight()) : in.withWidth (in.getWidth() * value));
+        }
+        else if (showFill)
         {
             auto in = r.reduced (px * 0.8f);
             const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
@@ -114,7 +123,7 @@ void MiniBar::paint (juce::Graphics& g)
                 }
             }
         }
-        const auto f = textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
+        const auto f = pol ? T.label (std::min (M::polar::css (12), r.getHeight() / T.scale * 0.66f)) : textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
         const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
         // (PW.6, as approved) what moves it, at the right of its own words where both fit; AUTO in its amber
         const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag;
@@ -243,8 +252,16 @@ void FaderMeter::setLevels (float l, float r)
 juce::Rectangle<float> FaderMeter::troughArea() const
 {
     auto r = getLocalBounds().toFloat();
+    if (polarFader())
+    {
+        // (PW.7, the approved strip: the scale 32 wide, the meters 42, the fader's channel between them; narrower in a narrow strip)
+        const auto& T = modern::live(); const float sw = std::min (T.s (32), r.getWidth() * 0.24f), mw = std::min (T.s (42), r.getWidth() * 0.30f);
+        const float cap = std::min (T.s (18), r.getHeight() * 0.12f);
+        return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28), r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
+    }
     return r.removeFromLeft (r.getWidth() * 0.5f).reduced (Theme::px, Theme::px * 3);
 }
+bool FaderMeter::polarFader() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
 void FaderMeter::paint (juce::Graphics& g)
 {
@@ -252,6 +269,38 @@ void FaderMeter::paint (juce::Graphics& g)
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     auto trough = troughArea();
+    if (polarFader())
+    {
+        namespace P = modern::polar; const auto& T = modern::live();
+        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+        const float mw = std::min (T.s (42), r.getWidth() * 0.30f);
+        auto yAt = [&] (float p) { return trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, p); };
+        // the scale, each figure where the fader has it
+        const auto sf = T.label (std::min (P::css (12), (trough.getX() - T.s (3)) / T.scale * 0.55f));
+        float last = -1e6f;
+        for (auto [d, w] : { std::pair<float, const char*> { 6.0f, "+6" }, { 0.0f, "0" }, { -6.0f, "-6" }, { -12.0f, "-12" }, { -24.0f, "-24" }, { -48.0f, "-48" }, { -60.0f, "-INF" } })
+        {
+            const float y = yAt (dbToPos (d)); if (y - last < sf.getHeight() * 0.72f) continue; last = y;
+            modern::paint::text (g, juce::String (w).replace ("-INF", juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e")).replace ("-", juce::String::fromUTF8 ("\xe2\x88\x92")), { 0.0f, y - T.s (8), std::min (T.s (32), r.getWidth() * 0.24f), T.s (16) }, sf, P::col::of (0xa2b3c1), juce::Justification::centredRight);
+        }
+        const float cw = std::min (T.s (28), trough.getWidth()), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
+        lastFit = cw / T.s (28); lastCapL = trough.getCentreX() - cw * 0.5f; lastCapR = lastCapL + cw; lastScaleR = std::min (T.s (32), r.getWidth() * 0.24f); lastMeterL = r.getRight() - mw;
+        P::fader (g, trough.withSizeKeepingCentre (std::max (3.0f, T.s (4)), trough.getHeight() + ch * 0.6f), juce::Rectangle<float> (cw, ch).withCentre ({ trough.getCentreX(), y }), T, st);
+        const auto mc = modColour.isTransparent() ? T.mod : modColour;
+        if (modLo >= 0.0f)
+        {
+            // what moves it: its reach along the channel, in the source's colour, and where it is now
+            const float x = trough.getCentreX() - cw * 0.5f - T.s (6), y0 = yAt (modHi), y1 = yAt (modLo), bw = T.s (5);
+            g.setColour (mc); g.fillRoundedRectangle (x - bw * 0.5f, y0, bw, std::max (2.0f, y1 - y0), bw * 0.4f);
+            if (modNow >= 0.0f) { g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ x, yAt (modNow) })); g.setColour (mc.interpolatedWith (juce::Colours::white, 0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (7), T.s (7)).withCentre ({ x, yAt (modNow) })); }
+        }
+        else if (modHandle) { g.setColour (mc.withAlpha (0.8f)); g.fillRoundedRectangle (juce::Rectangle<float> (T.s (4), T.s (16)).withCentre ({ trough.getCentreX() - cw * 0.5f - T.s (6), y }), T.s (2)); }
+        auto m = r.removeFromRight (mw).withTop (trough.getY()).withBottom (trough.getBottom());
+        auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
+        if (stereo) { auto a = m.removeFromLeft (m.getWidth() * 0.5f - T.s (1)); m.removeFromLeft (T.s (2)); P::meter (g, a, T, lvl (levelL), lvl (holdL)); P::meter (g, m, T, lvl (levelR), lvl (holdR)); }
+        else P::meter (g, m, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)));
+        return;
+    }
     auto meter = r.withTrimmedLeft (r.getWidth() * 0.5f).reduced (px, px * 3);
     if (modern::appliesTo (*this))
     {
@@ -510,10 +559,24 @@ public:
             addAndMakeVisible (slotBtn[k2]);
         }
         // (mixer stage 6) where all 8 inserts don't fit: "+n" shows the rest in every strip (the faders give up the room) and LESS folds them
-        moreBtn.onClick = [this] { page.setInsertsOpen (! page.insertsOpen()); };   // (all the strips together: their faders stay level)
+        moreBtn.onClick = [this]
+        {
+            // (PW.7, POLAR) "+ 6 EMPTY": an effect for the first empty one; "+ 2 MORE" (a short window): FULL
+            if (! pol()) { page.setInsertsOpen (! page.insertsOpen()); return; }
+            if (moreBtn.getToggleState()) { page.fullKey().triggerClick(); return; }
+            if (const int k = firstEmpty(); k >= 0) page.clickInsert (slotIndex (k), false);
+        };   // (all the strips together: their faders stay level)
         addChildComponent (moreBtn);
         for (int s = 0; s < kSends; ++s)
         {
+            sendPt[s].onClick = [this, s]
+            {
+                // (PW.7) PRE / POST the fader, beside the send: a track's or a group's, one undo step
+                const auto& m0 = page.processor().song.mixer; const bool pre = kind == Kind::Group ? ! m0.group[index].sendPre[s] : ! m0.ch[index].sendPre[s];
+                page.edit (whoName() + " SEND " + (char) ('A' + s) + (pre ? " PRE-FADER" : " POST-FADER"), false, [this, s, pre] (MixerSettings& m) { if (kind == Kind::Group) m.group[index].sendPre[s] = pre; else m.ch[index].sendPre[s] = pre; });
+                refresh();
+            };
+            addChildComponent (sendPt[s]);
             send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
             send[s].onDragStart = [this, s]
             {
@@ -798,6 +861,8 @@ public:
     {
         auto& proc = page.processor();
         const auto& m = proc.song.mixer;
+        if (pol() && kind != Kind::Return && kind != Kind::Master)
+            for (int s = 0; s < kSends; ++s) { const bool pre = kind == Kind::Group ? m.group[index].sendPre[s] : m.ch[index].sendPre[s]; sendPt[s].setButtonText (pre ? "PRE" : "POST"); sendPt[s].setToggleState (pre, juce::dontSendNotification); }
         if (kind == Kind::Group)
         {
             const auto& gs = m.group[index];
@@ -806,7 +871,7 @@ public:
             for (int s = 0; s < kSends; ++s)
             {
                 send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
-                send[s].suffix = gs.sendPre[s] ? "PRE" : "POST";   // (CP16 review s4: PRE / POST in words where it fits)
+                send[s].suffix = sendPt[s].isVisible() ? "" : gs.sendPre[s] ? "PRE" : "POST";   // (CP16 review s4: PRE / POST in words where it fits)
                 send[s].shortLabel = send[s].label + (gs.sendPre[s] ? "P" : "");
                 send[s].setValue (gs.send[s]);
                 send[s].repaint();
@@ -843,18 +908,21 @@ public:
             const auto& s = m.slot (slotIndex (k));
             setSlotBadge (slotBtn[k], fxSlotBadge (proc.song, slotIndex (k)));
             juce::String t = fxShortName (s.type);
+            if (pol() && s.type != FxType::None && s.type != FxType::Plugin)
+                if (const auto full = juce::String (fxName (s.type)).toUpperCase(); modern::polar::wordsW (modern::live(), full, 13) <= (float) slotBtn[k].getWidth() - modern::live().s (8)) t = full;   // (PW.7: its whole name where the strip has the room)
             if (s.type == FxType::Plugin)
             {
                 // the plug-in's name, cut to fit; "!" when it isn't loaded
                 t = (page.processor().pluginLoaded (slotIndex (k)) ? juce::String() : juce::String ("!")) + juce::String (s.pluginName);
-                const int fit = std::max (3, (int) ((slotBtn[k].getWidth() - Theme::px * 4) / (Theme::px * PixelFont::kCellW)));
+                const int fit = pol() ? 40 : std::max (3, (int) ((slotBtn[k].getWidth() - Theme::px * 4) / (Theme::px * PixelFont::kCellW)));
                 if (t.length() > fit) t = t.substring (0, fit);
             }
             slotBtn[k].setButtonText (t);
             slotBtn[k].setAlpha (s.type != FxType::None && s.bypass ? 0.45f : 1.0f);
             slotBtn[k].setToggleState (s.active(), juce::dontSendNotification);
         }
-        if (shownSlots < kChannelInserts)
+        if (pol() && (loadedMask() != mask)) resized();
+        if (! pol() && shownSlots < kChannelInserts)
         {
             int hiddenFx = 0;
             for (int k = shownSlots; k < kChannelInserts; ++k) hiddenFx += m.slot (slotIndex (k)).type != FxType::None;
@@ -871,7 +939,7 @@ public:
             for (int s = 0; s < kSends; ++s)
             {
                 send[s].label = juce::String::charToString ((juce::juce_wchar) ('A' + s));
-                send[s].suffix = c.sendPre[s] ? "PRE" : "POST";
+                send[s].suffix = sendPt[s].isVisible() ? "" : c.sendPre[s] ? "PRE" : "POST";
                 send[s].shortLabel = send[s].label + (c.sendPre[s] ? "P" : "");
                 send[s].setValue (c.send[s]);
                 send[s].repaint();
@@ -967,7 +1035,7 @@ public:
         // (MOD-V4 D) its SENDS' and PAN / BALANCE's: the reach along each bar's foot, the marker where the sources have it now, the handle
         tickBarMods();
     }
-    struct Picker : juce::MouseListener { MixStrip& s; explicit Picker (MixStrip& x) : s (x) {} void mouseDown (const juce::MouseEvent&) override { if (dockFollowHook()) dockFollowHook() (s.modBank()); } } picker { *this };
+    struct Picker : juce::MouseListener { MixStrip& s; explicit Picker (MixStrip& x) : s (x) {} void mouseDown (const juce::MouseEvent&) override { s.page.pickStrip (s.eqChannel()); if (dockFollowHook()) dockFollowHook() (s.modBank()); } } picker { *this };
     int modBank() const { return bankFor (bankTarget (BankCtl::Volume).first); }
     void tickBarMods()
     {
@@ -999,6 +1067,7 @@ public:
             else bar.setMod (bar.value * std::max (0.0f, 1.0f + br.lo), bar.value * std::max (0.0f, 1.0f + br.hi), bar.value * std::max (0.0f, 1.0f + br.now), handle);   // (a multiplier)
         };
         one (send[0], BankCtl::SendA); one (send[1], BankCtl::SendB); one (pan, BankCtl::Pan);
+        if (pol() && (fader.modTag.isNotEmpty() || fader.automated) != hadTag) { resized(); repaint(); }
     }
 
     // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)
@@ -1029,6 +1098,26 @@ public:
             // (Beta 2) a strip on a plate: the track's colour along its top, the dB readout in a screen, spare rows' words quiet
             namespace M = modern;
             const auto& T = M::live();
+            if (T.polar())
+            {
+                namespace P = M::polar;
+                const bool on = page.pickedStrip() == eqChannel(); const float rad = T.s (4);
+                g.setGradientFill (juce::ColourGradient (P::col::of (0x26303b), 0, 0, P::col::of (0x1b242f), r.getWidth() * 0.35f, r.getHeight(), false)); g.fillRoundedRectangle (r.reduced (0.5f), rad);
+                g.setColour (P::col::of (on ? 0x39d0f2 : 0x44636d)); g.drawRoundedRectangle (r.reduced (on ? 1.0f : 0.5f), rad, on ? 2.0f : 1.0f);
+                g.setColour (inkOf()); g.fillRect (r.withHeight (T.s (3)));
+                g.setColour (P::col::of (0x111a24)); g.fillRoundedRectangle (dbArea, T.s (3));
+                const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e DB") : FaderMeter::dbText (currentDb()).replace ("+", "") + " DB";
+                M::paint::text (g, level, dbArea, T.label (std::min ({ P::css (18), dbArea.getHeight() / T.scale * 0.76f, dbArea.getWidth() / T.scale * 0.30f })), P::col::of (0x59cbed), juce::Justification::centred);
+                if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));
+                if (! destArea.isEmpty()) M::paint::textFit (g, destWords(), destArea, T, false, P::col::of (0xa4b2be), juce::Justification::centred, T.s (P::css (10)));
+                if (! tagArea.isEmpty())
+                {
+                    const auto tag = (fader.automated ? juce::String ("AUTO") + (fader.modTag.isNotEmpty() ? "  " : "") : juce::String()) + fader.modTag;
+                    P::key (g, tagArea, T, {}, false, M::KeyKind::Normal, {}, 0);
+                    M::paint::textFit (g, tag, tagArea.reduced (T.s (4), 0), T, false, fader.modTag.isEmpty() ? juce::Colour (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
+                }
+                return;
+            }
             M::paint::plate (g, r, T);
             g.setColour (fader.colour);
             g.fillRoundedRectangle (r.reduced (px * 1.5f, 0).withHeight (px * 1.2f).translated (0, px * 0.6f), px * 0.6f);
@@ -1189,8 +1278,106 @@ public:
     // right-click on an insert slot: COPY / PASTE / CLEAR / BYPASS / OPEN
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
 
+    bool pol() const { return modern::appliesTo (page) && modern::live().polar(); }
+    juce::uint32 loadedMask() const { juce::uint32 m = 0; for (int k = 0; k < kChannelInserts; ++k) if (page.processor().song.mixer.slot (slotIndex (k)).type != FxType::None) m |= 1u << k; return m; }
+    int firstEmpty() const { const auto m = loadedMask(); for (int k = 0; k < kChannelInserts; ++k) if (((m >> k) & 1u) == 0) return k; return -1; }
+    juce::Colour inkOf() const { const auto& T = modern::live(); return kind == Kind::Track || kind == Kind::Group ? T.trackColour[index % 8] : kind == Kind::Return ? modern::polar::col::of (index == 0 ? 0x78d7b8 : 0xe5a0c7) : modern::polar::col::of (0xb391fa); }
+    juce::String overLine() const { return kind == Kind::Track ? "TRK " + juce::String (index + 1).paddedLeft ('0', 2) : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("RETURN") : juce::String ("MASTER"); }
+    void paintName (juce::Graphics& g)
+    {
+        namespace P = modern::polar; const auto& T = modern::live();
+        auto r = nameBtn.getLocalBounds().toFloat();
+        g.setColour (P::col::of (nameBtn.isOver() ? 0x172736 : 0x111c27)); g.fillRoundedRectangle (r, T.s (2));
+        if (page.pickedStrip() == eqChannel()) { g.setColour (P::col::of (0x30c9eb)); g.drawRoundedRectangle (r.reduced (0.5f), T.s (2), 1.0f); }
+        auto nm = kind == Kind::Track ? juce::String (page.processor().song.trackNames[(size_t) index]).toUpperCase() : kind == Kind::Group ? juce::String (page.processor().song.mixer.group[index].name).toUpperCase() : nameBtn.getButtonText().toUpperCase();
+        const bool tall = r.getHeight() >= T.s (40);
+        if (nm.isEmpty()) nm = tall ? (kind == Kind::Track ? "TRACK " : "GROUP ") + juce::String (index + 1) : overLine();
+        const auto small = T.label (P::css (12)); auto f = T.label (std::min (P::css (19), r.getWidth() / T.scale * 0.30f));
+        if (const float w = juce::GlyphArrangement::getStringWidth (f, nm); w > r.getWidth() - T.s (6)) f = f.withHorizontalScale (std::max (0.62f, (r.getWidth() - T.s (6)) / w));
+        const auto ink = muteBtn.getToggleState() ? T.muted : inkOf();
+        if (! tall) { g.setFont (f); g.setColour (ink); g.drawText (nm, r, juce::Justification::centred, true); return; }
+        const float h1 = T.s (15), h2 = T.s (22), y = r.getCentreY() - (h1 + h2 + T.s (2)) * 0.5f;
+        modern::paint::text (g, overLine(), r.withY (y).withHeight (h1), small, P::col::of (0x9caeba), juce::Justification::centred);
+        g.setFont (f); g.setColour (ink); g.drawText (nm, r.withY (y + h1 + T.s (2)).withHeight (h2), juce::Justification::centred, true);
+    }
+    // (PW.7) the approved strip: its name, EQ and the inserts in use, the sends with PRE / POST beside them, PAN, where it goes and G1-G8, the fader
+    // with its scale and meters, its level, what moves it, M and S
+    void layoutPolar()
+    {
+        const auto& T = modern::live();
+        auto r = getLocalBounds().reduced (T.si (6), T.si (5)).withTrimmedTop (T.si (3));
+        const int g = T.si (3);
+        const bool faders = page.fadersMode(), track = kind == Kind::Track, sends = track || kind == Kind::Group, dest = kind != Kind::Master;
+        mask = loadedMask(); hadTag = fader.modTag.isNotEmpty() || fader.automated;
+        std::vector<int> show; int empties = 0;
+        for (int k = 0; k < kChannelInserts; ++k) { if (! page.compactMode() || ((mask >> k) & 1u)) show.push_back (k); else ++empties; }
+        // every row's height is the design's (28), closed up together where a window is short; then the inserts and the group keys step aside: the
+        // sends, PAN and the fader are what a short mixer (its modulation open under it) is for
+        const float headH = T.s (60), faderLeast = T.s (120), dbH = T.s (30), tagH = T.s (22);
+        auto need = [&] (float row, bool racks) { float h = headH * (racks ? 1.0f : 0.72f) + dbH * row / T.s (28) + row; if (! faders) { if (racks) h += row * (float) (1 + kDesignRows (page)) + (row * 0.9f) * 2 + T.s (13); h += row * 3 + (float) (racks ? 12 : 5) * (float) g; } h += tagH + (float) g * 4; return h; };
+        float row = T.s (28); bool racks = true;
+        const float H = (float) r.getHeight();
+        while (row > T.s (19) && need (row, true) + faderLeast > H) row -= 0.5f;
+        if (need (row, true) + std::min (faderLeast, H * 0.22f) > H) { racks = false; row = T.s (28); while (row > T.s (19) && need (row, false) + T.s (90) > H) row -= 0.5f; }
+        racksShown = racks && ! faders;
+        const int rh = (int) row; rowHeight = racksShown ? rh : 0;
+        auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (g); return x; };
+        auto size = [&] (PixButton& b, float css) { b.getProperties().set ("prvTextH", modern::polar::css (std::min (css, (float) rh / T.scale * 0.5f))); };
+        nameBtn.setBounds (take ((int) (headH * (racks ? 1.0f : 0.72f))));
+        nameBtn.getProperties().set ("prvOwnFace", true); nameBtn.decorate = [this] (juce::Graphics& gg, juce::Rectangle<float>, const Theme::Palette&) { if (pol()) paintName (gg); };
+        eqBtn.setVisible (racksShown); for (auto& b : slotBtn) b.setVisible (false); moreBtn.setVisible (false); shownSlots = kChannelInserts; fitsAll = true; expanded = sendsAside = false;
+        if (racksShown)
+        {
+            eqBtn.setBounds (take (rh)); size (eqBtn, 13);
+            const int most = kDesignRows (page) - (page.compactMode() ? 1 : 0);
+            int n = 0; for (int k : show) { if (n >= most) { ++empties; continue; } slotBtn[k].setBounds (take (rh)); size (slotBtn[k], 13); slotBtn[k].setVisible (true); ++n; }
+            const int over = (int) show.size() - n;
+            if (page.compactMode() || over > 0)
+            {
+                const int left = kChannelInserts - (int) show.size();
+                moreBtn.setButtonText (over > 0 ? "+ " + juce::String (over) + " MORE" : "+ " + juce::String (left) + " EMPTY");
+                moreBtn.setBounds (take (rh)); size (moreBtn, 13); moreBtn.setVisible (over > 0 || left > 0); moreBtn.setToggleState (over > 0, juce::dontSendNotification);
+            }
+        }
+        for (int s = 0; s < kSends; ++s)
+        {
+            send[s].setVisible (sends && ! faders); sendPt[s].setVisible (sends && ! faders);
+            if (! sends || faders) continue;
+            auto l = take (rh); const bool two = l.getWidth() >= T.si (92); sendPt[s].setVisible (two);
+            if (two) { sendPt[s].setBounds (l.removeFromRight (l.getWidth() >= T.si (130) ? T.si (43) : T.si (35))); l.removeFromRight (T.si (2)); size (sendPt[s], 12); }
+            send[s].setBounds (l); send[s].textH = 0;
+        }
+        pan.setVisible (dest && ! faders); if (dest && ! faders) pan.setBounds (take (rh));
+        destArea = {}; for (auto& b : groupBtn) b.setVisible (dest && racksShown);
+        if (dest && racksShown)
+        {
+            destArea = r.removeFromTop (T.si (13)).toFloat(); r.removeFromTop (T.si (2));
+            const int gh = (int) ((float) rh * 0.89f), w = (r.getWidth() - T.si (2) * 3) / 4;
+            for (int l = 0; l < 2; ++l) { auto gr = r.removeFromTop (gh); r.removeFromTop (T.si (2)); for (int c = 0; c < 4; ++c) { auto& b = groupBtn[l * 4 + c]; b.setBounds (c < 3 ? gr.removeFromLeft (w) : gr); if (c < 3) gr.removeFromLeft (T.si (2)); b.setButtonText ((w < T.si (17) ? "" : "G") + juce::String (l * 4 + c + 1)); size (b, w < T.si (22) ? 9.5f : 12.0f); } }
+        }
+        auto low = [&] (int h) { auto x = r.removeFromBottom (h); r.removeFromBottom (g); return x; };
+        auto ms = low (rh);
+        muteBtn.setVisible (kind != Kind::Master); soloBtn.setVisible (sends);
+        if (sends) { muteBtn.setBounds (ms.removeFromLeft ((ms.getWidth() - T.si (2)) / 2)); ms.removeFromLeft (T.si (2)); soloBtn.setBounds (ms); } else if (kind == Kind::Return) muteBtn.setBounds (ms);
+        size (muteBtn, 13); size (soloBtn, 13);
+        tagArea = hadTag ? low ((int) tagH).toFloat() : juce::Rectangle<float>();
+        dbArea = low (juce::roundToInt (dbH * row / T.s (28))).toFloat();
+        fader.setBounds (r);
+    }
+    static int kDesignRows (const MixerPage& p) { return p.compactMode() ? p.mostLoaded() + 1 : kChannelInserts; }   // (the same number of insert rows in every strip's reckoning: the rows stay level)
+    juce::uint32 mask = 0; bool hadTag = false, racksShown = true; juce::Rectangle<float> destArea, tagArea;
+    PixButton sendPt[kSends] { PixButton ("POST"), PixButton ("POST") };
+    juce::String destWords() const
+    {
+        const auto& m = page.processor().song.mixer; const int d = kind == Kind::Track ? m.trackDest[index] : kind == Kind::Group ? m.group[index].dest : kind == Kind::Return ? m.ret[index].dest : 0;
+        return (kind == Kind::Return ? "RETURN TO " : "TO ") + (d > 0 ? juce::String (m.group[d - 1].name.empty() ? "GROUP " + std::to_string (d) : m.group[d - 1].name).toUpperCase() : juce::String ("MASTER"));
+    }
+
     void resized() override
     {
+        if (pol()) { layoutPolar(); return; }
+        nameBtn.getProperties().remove ("prvOwnFace"); nameBtn.decorate = nullptr; eqBtn.setVisible (true);
+        for (auto& b : sendPt) b.setVisible (false);
         const float px = Theme::px;
         const int gap = std::max (1, (int) std::lround (px * 0.75f));
         auto r = getLocalBounds().reduced ((int) px * 1, (int) px * 1);
@@ -1447,8 +1634,25 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     addChildComponent (meterBtn);
     // (CP16 review s4) FULL / FADERS - remembered on this computer (not in songs); FULL the first time
     stripFaders = prefs().getBoolValue ("mixerFadersView", false);
+    stripCompact = prefs().getBoolValue ("mixerCompactView", approvedDefaults());
+    stripWidth = prefs().getIntValue ("mixerWidth", approvedDefaults() ? -1 : 1);
+    for (int w = 0; w < 3; ++w) { widthKey[w].setClickingTogglesState (false); widthKey[w].onClick = [this, w] { setStripWidth (w); }; addChildComponent (widthKey[w]); }
+    bankPrev.onClick = [this] { stepStripBank (-1); }; bankNext.onClick = [this] { stepStripBank (1); };
+    compactBtn.setClickingTogglesState (false); compactBtn.onClick = [this] { setCompact (true); };
+    setTip (&compactBtn, "COMPACT\nEvery strip with the effects it has - its empty insert places as one key (click it for an effect)");
+    pickEq.onClick = [this] { openChannel (stripPicked); };
+    pickFx.onClick = [this]
+    {
+        // the picked channel's first effect, or its first place for one
+        const int c = stripPicked;
+        auto slot = [c] (int k) { return c < kEqChannelGroup0 ? trackSlot (c, k) : c < kEqChannelReturn0 ? groupSlot (c - kEqChannelGroup0, k) : c < kEqChannelMaster ? returnSlot (c - kEqChannelReturn0, k) : masterSlot (k); };
+        int at = 0; for (int k = kChannelInserts; --k >= 0;) if (proc.song.mixer.slot (slot (k)).type != FxType::None) at = k;
+        openEffect (slot (at));
+    };
+    pickMod.onClick = [this] { if (dockFollowHook()) dockFollowHook() (bankFor (kModEqBase + stripPicked)); if (onModulation) onModulation (! dockBelow); };
+    for (auto* b : { &bankPrev, &bankNext, &compactBtn, &pickEq, &pickFx, &pickMod }) addChildComponent (*b);
     for (auto* b : { &fullBtn, &fadersBtn }) { b->setClickingTogglesState (false); addChildComponent (*b); }
-    fullBtn.onClick = [this] { setFadersMode (false); };
+    fullBtn.onClick = [this] { if (polar()) setCompact (false); setFadersMode (false); };
     fadersBtn.onClick = [this] { setFadersMode (true); };
     fullBtn.setToggleState (! stripFaders, juce::dontSendNotification);
     fadersBtn.setToggleState (stripFaders, juce::dontSendNotification);
@@ -1522,6 +1726,22 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     ptGain.format = [] (float v) { return dbSigned (mixmap::sliderToGain (v)); };
     ptQ.format = [] (float v) { return juce::String (mixmap::sliderToQ (v), 2); };
     auto band = [this]() -> EqBand* { const int b = eqGraph.selected; return b >= 0 && b < kEqBands && curEq().band[b].used ? &curEq().band[b] : nullptr; };
+    for (int c = 0; c < 3; ++c)
+    {
+        // (PW.7, POLAR) the picked point on dials: the bars' own settings, moved by the same bank as the graph's right-click
+        auto& d = eqDial[c]; auto* bar = c == 0 ? &ptFreq : c == 1 ? &ptGain : &ptQ;
+        d.rotary = d.knob = d.nameBelow = true;
+        d.format = bar->format; d.defaultValue = bar->defaultValue;
+        d.onChange = [bar] (float v) { if (bar->onChange) bar->onChange (v); };
+        auto param = [this, c] { return eqGraph.selected * kModEqPointParams + c; };
+        auto name = [this, c] { static const char* w[] = { "FREQ", "GAIN", "Q" }; const auto who = chInstrument >= 0 ? "INSTRUMENT " + juce::String::toHexString (chInstrument + 1).paddedLeft ('0', 2).toUpperCase() + " EQ" : juce::String (proc.song.mixer.eqChannelName (chTrack)) + " EQ";
+                                 return who + ": POINT " + juce::String (eqGraph.selected + 1) + " " + w[c];   /* as the graph's own menu names it */ };
+        auto here = [this] { return eqDockTarget() >= 0 && eqGraph.selected >= 0; };
+        d.onRightClick = [this, param, name, here] { if (! here()) return; juce::Component::SafePointer<MixerPage> safe (this); showMenu (name(), bankMenuItems (proc, eqDockTarget(), param(), name(), [safe] (const juce::String& m) { if (safe && safe->onStatus) safe->onStatus (m); })); };
+        d.onRingDrag = [this, param, name, here] (float total, bool first) { return here() ? ringDragBank (proc, eqDockTarget(), param(), name(), total, first) : juce::String(); };
+        setModTarget (d, [this, param, name, here] (juce::Point<float>) { return here() ? ModTargetRef { eqDockTarget(), param(), name(), {} } : ModTargetRef {}; });
+        addChildComponent (d);
+    }
     ptFreq.onChange = [this, band] (float v) { if (auto* e = band()) { eqGraph.movePoint (eqGraph.selected, mixmap::sliderToFreq (v), e->gain, true); } };
     ptGain.onChange = [this, band] (float v) { if (auto* e = band()) { eqGraph.movePoint (eqGraph.selected, e->freq, mixmap::sliderToGain (v), true); } };
     ptQ.onChange    = [this, band] (float v) { if (band() != nullptr) { eqGraph.setQ (eqGraph.selected, mixmap::sliderToQ (v), true); } };
@@ -2655,6 +2875,16 @@ void MixerPage::paintSignalPath (juce::Graphics& g)
                             { "UTILITY", in.hasUtility() }, { "EQ", in.hasEq() } };
     for (int k = 0; k < kInstInserts; ++k) { const auto& sl = proc.song.mixer.inst[chInstrument][k]; st.push_back ({ "FX " + juce::String (k + 1), sl.active() }); }
     st.push_back ({ "MIXER", true });
+    if (T.polar())
+    {
+        namespace P = M::polar; const float aw = T.s (18), kw = (sigPathArea.getWidth() - aw * (float) (st.size() - 1)) / (float) st.size(); auto a = sigPathArea;
+        for (size_t i = 0; i < st.size(); ++i)
+        {
+            M::State ks; P::key (g, a.removeFromLeft (kw), T, st[i].name, st[i].on, M::KeyKind::Normal, ks, P::css (12));
+            if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8"), a.removeFromLeft (aw), T.label (P::css (12)), P::col::soft, juce::Justification::centred);
+        }
+        return;
+    }
     const float px = Theme::px, arrowW = px * 8;
     const float w = (sigPathArea.getWidth() - arrowW * (float) (st.size() - 1)) / (float) st.size();
     auto r = sigPathArea.withSizeKeepingCentre (sigPathArea.getWidth(), std::min (sigPathArea.getHeight(), px * 11));
@@ -2827,6 +3057,19 @@ void MixerPage::updateVisibility()
     meterBtn.setVisible (strip);
     fullBtn.setVisible (strip);
     fadersBtn.setVisible (strip);
+    {
+        const bool pl = strip && polar(); const bool gv = stripPage == kGroupsView; const int w = stripWidthNow(), nt0 = std::max (1, proc.song.numTracks);
+        for (int k = 0; k < 3; ++k) { widthKey[k].setVisible (pl && (k < 2 || (! gv && nt0 > 8))); widthKey[k].setToggleState (k == w || (gv && k == std::min (w, 1)), juce::dontSendNotification); }
+        widthKey[2].setButtonText ("ALL " + juce::String (nt0));
+        for (auto* b : { &bankPrev, &bankNext, &compactBtn, &pickEq, &pickFx, &pickMod }) b->setVisible (pl);
+        const int banks = gv ? (w == 0 ? 2 : 1) : w == 2 ? 1 : w == 0 ? (nt0 + 3) / 4 : (nt0 + 7) / 8, at = gv ? (w == 0 ? groupBank4 : 0) : w == 2 ? 0 : w == 0 ? stripBank4 : stripPage;
+        bankPrev.setEnabled (at > 0); bankNext.setEnabled (at < banks - 1);
+        if (pl)
+        {
+            modsBtn.setVisible (false); groupsBtn.setVisible (false);
+            compactBtn.setToggleState (! stripFaders && stripCompact, juce::dontSendNotification); fullBtn.setToggleState (! stripFaders && ! stripCompact, juce::dontSendNotification); fadersBtn.setToggleState (stripFaders, juce::dontSendNotification);
+        }
+    }
     for (int t = 0; t < kMixTracks; ++t)
     {
         duckFromBtn[t]->setVisible (strip && duckOn && t < proc.song.numTracks);
@@ -2850,19 +3093,21 @@ void MixerPage::updateVisibility()
                                                : juce::String::charToString ((juce::juce_wchar) 8) + " TRACKS 1-8");
     for (int v = 0; v < 3; ++v)
     {
-        stripTab[v].setVisible (strip && nt > 8 && tabs);
+        stripTab[v].setVisible (strip && nt > 8 && tabs && ! polar());   // (PW.7: 4 WIDE / 8 CHANNELS / ALL 16 and < > in their place)
         stripTab[v].setToggleState (stripPage == v, juce::dontSendNotification);   // (none lit on the GROUPS view)
     }
     stripTab[1].setButtonText ("9-" + juce::String (nt));
     stripTab[2].setButtonText ("ALL " + juce::String (nt));
     for (int i = 0; i < (int) strips.size(); ++i)
         strips[(size_t) i]->setVisible (strip && (i < kMixTracks ? stripShown (i) && stripPage != kGroupsView
-                                                  : i >= kFirstGroupStrip ? stripPage == kGroupsView : true));
+                                                  : i >= kFirstGroupStrip ? stripPage == kGroupsView && (! polar() || stripWidthNow() != 0 || (i - kFirstGroupStrip) / 4 == groupBank4) : true));
     eqGraph.setVisible (ch);
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn,
                                                              &eqBypassBtn, &eqABtn, &eqBBtn, &eqABMenuBtn, &eqPresetBtn })
         c->setVisible (ch);
+    for (auto& d : eqDial) d.setVisible (ch && polar() && eqOnlyPage());
+    if (ch && polar() && eqOnlyPage()) for (auto* b : { &ptFreq, &ptGain, &ptQ }) b->setVisible (false);
     for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqOnlyPage() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
     const bool eqOnly = trackEqOnly();   // (item 12)
     for (auto& s : chSend) s.setVisible (ch && ! insPage && ! eqOnly);
@@ -2935,6 +3180,11 @@ void MixerPage::refreshPoint()
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &ptFreq }) c->setEnabled (has);
     ptGain.setEnabled (has && e.hasGain());
     ptQ.setEnabled (has && e.hasQ());
+    for (int c = 0; c < 3; ++c)
+    {
+        auto& d = eqDial[c]; const auto* bar = c == 0 ? &ptFreq : c == 1 ? &ptGain : &ptQ;
+        d.setValue (bar->value); d.setEnabled (bar->isEnabled()); d.setAlpha (bar->isEnabled() && e.on ? 1.0f : 0.45f);
+    }
     ptGain.showFill = has && e.hasGain();
     ptQ.showFill = has && e.hasQ();
     for (auto* c : std::initializer_list<juce::Component*> { &ptFreq, &ptGain, &ptQ }) c->setAlpha (c->isEnabled() && e.on ? 1.0f : 0.45f);
@@ -3010,7 +3260,7 @@ void MixerPage::refreshEffect()
     learnBBtn.setToggleState (learner.armed && learner.what == 1, juce::dontSendNotification);
     pluginList.setVisible (fx && browsingPlugins);
     pluginSearch.setVisible (fx && browsingPlugins);
-    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && ! dockBelow);
+    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && (polar() ? isBuiltinFx (s.type) : ! dockBelow));
     if (! instSpectrum.isVisible()) instSpectrum.setInstrument (-1);
     rescanBtn.setVisible (fx && browsingPlugins);
     listCloseBtn.setVisible (fx && browsingPlugins);
@@ -3373,6 +3623,9 @@ void MixerPage::tick()
     }
     if (currentPage == Page::Mods) modPage->tick();
     if (currentPage == Page::Effect && devMods->isVisible()) devMods->tick();   // (WP8: repaints only on a change; the GATE's step too)
+    if (eqDial[0].isVisible() && eqGraph.selected >= 0 && eqDockTarget() >= 0)
+        for (int c = 0; c < 3; ++c) ringRoundValue (proc, eqDial[c], eqDockTarget(), eqGraph.selected * kModEqPointParams + c);
+    else for (auto& d : eqDial) { d.setMod (-1, -1, -1); d.setModSource ({}, {}, false, false); }
     if (currentPage == Page::Effect && ! grMeterArea.isEmpty())
     {
         // (Test Build 6, WP7) the COMPRESSOR's gain reduction: the most since the last look, falling back over a few frames
@@ -3790,8 +4043,15 @@ void MixerPage::paintModern (juce::Graphics& g)
     const auto& T = M::live();
     const float px = Theme::px;
     M::paint::window (g, getLocalBounds().toFloat(), T);
+    if (T.polar() && currentPage != Page::Strips)
+    {
+        juce::String after; const auto t = polarTitle (after);
+        g.fillAll (T.window);
+        M::polar::pageTitle (g, titleArea, T, t, after);
+        if (currentPage == Page::Effect) { paintEffectPolar (g); return; }
+    }
     // (Test Build 4, Feature Update 5) POLAR: an instrument's EQ / FX page in the page area is a module of its own, as the side panels are
-    if (T.polar() && insetInWindow()) M::paint::plate (g, getLocalBounds().toFloat().reduced (T.s (2)), T);
+    if (T.polar() && insetInWindow() && false) M::paint::plate (g, getLocalBounds().toFloat().reduced (T.s (2)), T);
     const auto f = T.label (px * 7.0f);
     const auto body = T.labelLight (px * 7.0f);
     auto fits = [&] (juce::String t, float w, const juce::Font& font)
@@ -3845,6 +4105,7 @@ void MixerPage::paintModern (juce::Graphics& g)
             }
         }
     }
+    if (! T.polar())
     {
         auto t = pageTitle();
         const auto big = T.label (std::min (titleArea.getHeight() * 0.9f, px * 9.0f));
@@ -3859,6 +4120,24 @@ void MixerPage::paintModern (juce::Graphics& g)
         if (w > titleArea.getWidth() && w > 0) f = f.withHeight (std::max (f.getHeight() * 0.5f, f.getHeight() * titleArea.getWidth() / w));
         M::paint::text (g, T.caps (t), titleArea, f, T.accent, juce::Justification::centredLeft, T.letterSpacing);
     }
+    if (currentPage == Page::Strips && T.polar())
+    {
+        namespace P = M::polar;
+        g.fillAll (T.window);
+        P::pageTitle (g, titleArea, T, groupsViewShown() ? "SUBGROUP MIXER" : "MIXER", pageTitle().fromFirstOccurrenceOf ("KEYS", true, false));
+        g.setColour (P::col::of (0x1f2934)); g.fillRoundedRectangle (toolBox, T.s (4)); g.setColour (P::col::of (0x3e515e)); g.drawRoundedRectangle (toolBox.reduced (0.5f), T.s (4), 1.0f);
+        const int wd = stripWidthNow(), nt = std::max (1, proc.song.numTracks); const bool gv = groupsViewShown();
+        const int n = gv ? 8 : nt, per = gv ? (wd == 0 ? 4 : 8) : wd == 2 ? nt : wd == 0 ? 4 : 8, at = gv ? (wd == 0 ? groupBank4 : 0) : wd == 2 ? 0 : wd == 0 ? stripBank4 : stripPage;
+        M::paint::text (g, juce::String (at * per + 1).paddedLeft ('0', 2) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (std::min (n, (at + 1) * per)).paddedLeft ('0', 2), bankArea, T.label (P::css (14)), P::col::of (0xc8eef9), juce::Justification::centred);
+        juce::String who; const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+        if (stripPicked < kEqChannelGroup0) { who = "TRK " + juce::String (stripPicked + 1).paddedLeft ('0', 2); if (stripPicked < kMaxTracks && ! proc.song.trackNames[(size_t) stripPicked].empty()) who << dot << juce::String (proc.song.trackNames[(size_t) stripPicked]).toUpperCase(); }
+        else if (stripPicked < kEqChannelReturn0) { const auto& gr = proc.song.mixer.group[stripPicked - kEqChannelGroup0]; who = "GROUP " + juce::String (stripPicked - kEqChannelGroup0 + 1) + (gr.name.empty() ? juce::String() : dot + juce::String (gr.name).toUpperCase()); }
+        else who = juce::String (proc.song.mixer.eqChannelName (stripPicked)).toUpperCase();
+        M::paint::text (g, who, pickArea, T.label (P::css (13)), P::col::of (0x65d2f4), juce::Justification::centredLeft);
+        if (lowEndOn) paintLowEnd (g);
+        if (duckOn) paintDuck (g);
+        return;
+    }
     if (currentPage == Page::Strips)
     {
         if (lowEndOn) paintLowEnd (g);
@@ -3870,7 +4149,8 @@ void MixerPage::paintModern (juce::Graphics& g)
         {
             const auto& q = curEq();
             const int b = eqGraph.selected;
-            box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
+            if (T.polar() && eqOnlyPage()) { M::polar::module (g, bandBox, T); M::polar::moduleHeading (g, bandBox.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, b >= 0 && q.band[b].used ? juce::String::fromUTF8 ("EQ \xc2\xb7 POINT ") + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ")); }
+            else box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
         }
         if (eqOnlyPage()) return;   // (the EQ page: the EQ only - an instrument's, and under POLAR a track's: item 12)
         box (chInsertsBox, chInstrument >= 0 ? "BUILT-IN EFFECTS" : "INSERTS");
@@ -3976,6 +4256,14 @@ void MixerPage::resized()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     auto r = getLocalBounds().reduced (gap);
 
+    if (polar() && currentPage == Page::Strips) { layoutStripsPolar (getLocalBounds()); return; }
+    if (polar() && currentPage != Page::Strips)
+    {
+        layoutHeadPolar (r);
+        if (currentPage == Page::Channel) layoutChannel (r); else if (currentPage == Page::Mods) modPage->setBounds (r); else layoutEffect (r);
+        if (fxBrowser != nullptr) { fxBrowser->setBounds (r); if (currentPage != Page::Effect && fxBrowser->isVisible()) { endAudition (true); fxBrowser->setVisible (false); } }
+        return;
+    }
     auto head = r.removeFromTop (rowH);
     const bool inset = insetInWindow();   // (PG-021: no CLOSE / BACK; the title has the row)
     if (! inset) { closeBtn.setBounds (head.removeFromRight (charsW (5))); head.removeFromRight (gap); }
@@ -4248,6 +4536,7 @@ bool MixerPage::stripShown (int track) const
 {
     const int nt = proc.song.numTracks;
     if (track < 0 || track >= nt) return false;
+    if (polar() && stripPage < 2 && stripWidthNow() == 0) return track / 4 == juce::jlimit (0, (nt - 1) / 4, stripBank4);   // (PW.7: 4 WIDE)
     return nt <= 8 || stripPage == 2 || track / 8 == stripPage;   // (MF-002: ALL - every track)
 }
 
@@ -4276,8 +4565,8 @@ void MixerPage::setStripView (int v)
 void MixerPage::showGroupsView (bool on)
 {
     if (on == groupsViewShown()) return;
-    if (on) { stripPageBeforeGroups = stripPage; setStripView (kGroupsView); }
-    else setStripView (stripPageBeforeGroups);
+    if (on) { stripPageBeforeGroups = stripPage; setStripView (kGroupsView); if (stripPicked < kEqChannelGroup0) pickStrip (kEqChannelGroup0 + groupBank4 * 4); }
+    else { setStripView (stripPageBeforeGroups); if (stripPicked >= kEqChannelGroup0 && stripPicked < kEqChannelReturn0) pickStrip (juce::jlimit (0, std::max (0, proc.song.numTracks - 1), proc.editorState.track)); }
     refresh();
     if (onStatus) onStatus (on ? "GROUPS: THE 8 GROUPS, SEND A, SEND B AND THE MASTER - A TRACK'S G1-G8 KEYS (UNDER ITS PAN) SEND IT TO ONE"
                                : "MIXER: THE TRACKS");
@@ -4304,6 +4593,44 @@ bool MixerPage::toggleGroupDest (int g, int target)
 
 // (CP15 review s5, proposal B) a return's G keys: into one group (its only output) or, the lit one again, back to the master - never into a group
 // that sends back to it, directly or further on (refused with the reason)
+void MixerPage::setCompact (bool on)
+{
+    stripCompact = on; prefs().setValue ("mixerCompactView", on); prefs().saveIfNeeded();
+    if (on) { stripFaders = true; setFadersMode (false); if (onStatus) onStatus ("MIXER: COMPACT - EVERY STRIP WITH THE EFFECTS IT HAS (FULL: ALL 8 PLACES)"); }
+}
+int MixerPage::mostLoaded() const
+{
+    int most = 0; for (const auto& st : strips) if (st->isVisible()) { int n = 0; for (int k = 0; k < kChannelInserts; ++k) n += proc.song.mixer.slot (st->slotIndex (k)).type != FxType::None; most = std::max (most, n); }
+    return most;
+}
+int MixerPage::stripWidthNow() const
+{
+    if (stripPage == 2) return 2;
+    if (stripWidth >= 0) return std::min (stripWidth, 1);
+    const auto* top = getTopLevelComponent(); return top != nullptr && top->getWidth() >= 1800 ? 1 : 0;
+}
+void MixerPage::setStripWidth (int w)
+{
+    if (w < 2) { stripWidth = w; prefs().setValue ("mixerWidth", w); prefs().saveIfNeeded(); }
+    if (groupsViewShown()) { updateVisibility(); resized(); return; }
+    if (w == 1) setStripView (stripBank4 / 2); else if (w == 0) { if (stripPage < 2) stripBank4 = stripPage * 2 + (stripBank4 % 2); setStripView (stripBank4 / 2); } else setStripView (2);
+}
+void MixerPage::stepStripBank (int by)
+{
+    const bool four = stripWidthNow() == 0;
+    if (groupsViewShown()) { groupBank4 = juce::jlimit (0, 1, groupBank4 + by); updateVisibility(); resized(); return; }
+    const int nt = std::max (1, proc.song.numTracks), banks = (nt + (four ? 3 : 7)) / (four ? 4 : 8);
+    const int now = juce::jlimit (0, banks - 1, (four ? stripBank4 : stripPage) + by);
+    stripBank4 = four ? now : now * 2;
+    setStripView (four ? now / 2 : now);
+}
+void MixerPage::pickStrip (int c)
+{
+    if (c == stripPicked) return;
+    stripPicked = c; if (currentPage == Page::Strips) repaint();
+    for (auto& st : strips) if (st->isVisible()) st->repaint();
+}
+
 void MixerPage::setFadersMode (bool faders)
 {
     // (CP16 review s4) the layout only: no effect, routing, automation, modulation, fader or sound changes - the strips lay out again
@@ -4311,6 +4638,7 @@ void MixerPage::setFadersMode (bool faders)
     prefs().setValue ("mixerFadersView", faders); prefs().saveIfNeeded();
     fullBtn.setToggleState (! faders, juce::dontSendNotification);
     fadersBtn.setToggleState (faders, juce::dontSendNotification);
+    if (polar()) { fullBtn.setToggleState (! faders && ! stripCompact, juce::dontSendNotification); compactBtn.setToggleState (! faders && stripCompact, juce::dontSendNotification); }
     for (auto& st : strips) { st->resized(); st->refresh(); }
     resized();
     repaint();
@@ -4366,6 +4694,31 @@ void MixerPage::renameGroupStrip (int g, const juce::String& name)
     if (onStatus) onStatus ("GROUP " + juce::String (g + 1) + (nm.empty() ? juce::String (": ITS NAME REMOVED") : " IS NOW \"" + juce::String (nm) + "\""));
 }
 
+// (PW.7) the approved mixer: its name; the toolbar - how many channels and which, the page's own checks, COMPACT / FULL / FADERS; the picked
+// channel with its EQ, FX and MODULATE; the strips
+void MixerPage::layoutStripsPolar (juce::Rectangle<int> r)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live(); const int s3 = T.si (3);
+    r = r.withTrimmedLeft (T.si (2)).withTrimmedRight (T.si (2)).withTrimmedTop (T.si (2));
+    auto w = [&] (const PixButton& b, float css = 12) { return P::keyW (T, b.getButtonText(), css); };
+    auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
+    closeBtn.setBounds (top.removeFromRight (w (closeBtn, 13))); top.removeFromRight (s3); titleArea = top.toFloat();
+    auto bar = r.removeFromTop (T.si (39)); r.removeFromTop (T.si (4));
+    toolBox = bar.toFloat(); bar = bar.reduced (T.si (6));
+    for (auto& k : widthKey) if (k.isVisible()) { k.setBounds (bar.removeFromLeft (w (k))); bar.removeFromLeft (s3); }
+    bar.removeFromLeft (s3); bankPrev.setBounds (bar.removeFromLeft (T.si (31))); bankArea = bar.removeFromLeft (T.si (50)).toFloat(); bankNext.setBounds (bar.removeFromLeft (T.si (31)));
+    for (auto* b : { &fadersBtn, &fullBtn, &compactBtn }) { b->setBounds (bar.removeFromRight (w (*b))); bar.removeFromRight (s3); b->getProperties().remove ("prvShort"); }
+    bar.removeFromRight (T.si (14));
+    const juce::String mp = meterPt == 0 ? "POST" : meterPt == 1 ? "PRE" : "INPUT"; meterBtn.setButtonText ("METER: " + mp);
+    for (auto* b : { &resetAllBtn, &meterBtn, &lowEndBtn, &duckBtn }) { b->getProperties().remove ("prvShort"); b->setBounds (bar.removeFromRight (std::min (bar.getWidth(), w (*b)))); bar.removeFromRight (s3); }
+    auto pick = r.removeFromTop (T.si (34)); r.removeFromTop (T.si (4));
+    pickArea = pick.withTrimmedLeft (T.si (2)).toFloat(); pick = pick.reduced (T.si (2), T.si (3));
+    pickMod.setButtonText (dockBelow ? "HIDE MODULATION" : "MODULATE"); pickMod.setToggleState (dockBelow, juce::dontSendNotification);
+    for (auto* b : { &pickMod, &pickFx, &pickEq }) { b->setBounds (pick.removeFromRight (std::max (T.si (32), w (*b, 13)))); pick.removeFromRight (T.si (4)); }
+    layoutStrips (r);
+}
+
 void MixerPage::layoutStrips (juce::Rectangle<int> r)
 {
     const float px = Theme::px;
@@ -4416,6 +4769,12 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Track || s->kind == MixStrip::Kind::Group)) shown.push_back (s.get());
     for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Return || s->kind == MixStrip::Kind::Master)) shown.push_back (s.get());
     if (shown.empty()) return;
+    if (polar())
+    {
+        const float g5 = modern::live().s (5), ww = ((float) r.getWidth() - g5 * (float) (shown.size() - 1)) / (float) shown.size(); float xx = (float) r.getX();
+        for (auto* s : shown) { s->setBounds (juce::roundToInt (xx), r.getY(), juce::roundToInt (xx + ww) - juce::roundToInt (xx), r.getHeight()); s->resized(); xx += ww + g5; }
+        return;
+    }
     // a little space between the tracks (or groups), the returns and the master
     const int groups = 2;
     const int n = (int) shown.size();
@@ -4430,8 +4789,35 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     }
 }
 
+int MixerPage::eqDockTarget() const
+{
+    if (currentPage != Page::Channel) return -1;
+    return chInstrument >= 0 ? (chInstrument < kMixInstruments ? kModEqInstBase + chInstrument : -1) : kModEqBase + chTrack;
+}
+
+// (PW.7) the approved EQ page: the graph across a module, the point's keys over the picked point's three dials
+void MixerPage::layoutEqPolar (juce::Rectangle<int> r)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live(); const int s3 = T.si (3);
+    chInsertsBox = {}; chSendsBox = {}; chMacroBox = {}; chAutoBox = {}; ptInfoArea = {};
+    bandBox = r.toFloat();
+    auto in = r.withTrimmedTop (T.si (33)).reduced (T.si (9), 0).withTrimmedBottom (T.si (6));
+    const float dial = juce::jlimit (44.0f, P::dialMax(), (float) (in.getHeight() - T.si (150)) / T.scale - 60.0f);
+    auto low = in.removeFromBottom ((int) P::cellH (dial, T)); in.removeFromBottom (T.si (3));
+    auto keys = in.removeFromBottom (T.si (27)); in.removeFromBottom (T.si (6));
+    eqGraph.setBounds (in);
+    auto w = [&] (PixButton& b) { return P::keyW (T, b.getButtonText(), 12); };
+    ptType.setBounds (keys.removeFromLeft (T.si (110))); keys.removeFromLeft (s3); ptOn.setBounds (keys.removeFromLeft (T.si (42))); keys.removeFromLeft (s3); ptRemove.setBounds (keys.removeFromLeft (w (ptRemove)));
+    for (auto* b : { &eqSpecBtn, &eqFlatBtn, &eqPresetBtn, &eqABMenuBtn }) { b->setBounds (keys.removeFromRight (w (*b))); keys.removeFromRight (s3); }
+    eqBBtn.setBounds (keys.removeFromRight (T.si (28))); keys.removeFromRight (s3); eqABtn.setBounds (keys.removeFromRight (T.si (28))); keys.removeFromRight (s3); eqBypassBtn.setBounds (keys.removeFromRight (w (eqBypassBtn)));
+    const int cw = low.getWidth() / 3;
+    for (int c = 0; c < 3; ++c) { eqDial[c].dialLimit = dial; eqDial[c].setBounds (low.getX() + cw * c, low.getY(), cw, low.getHeight()); }
+}
+
 void MixerPage::layoutChannel (juce::Rectangle<int> r)
 {
+    if (polar() && eqOnlyPage()) { layoutEqPolar (r); return; }
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px * 1.5f);
@@ -4613,8 +4999,228 @@ void MixerPage::layoutModsExpanded (juce::Rectangle<int> page)
 
 bool MixerPage::fxDialFixed = false;    // (before / after shots only: true lays effects out as D4-B did - never set by the app)
 
+bool MixerPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
+
+juce::String MixerPage::polarTitle (juce::String& after) const
+{
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "), dash = juce::String::fromUTF8 (" \xe2\x80\x94 ");
+    auto ins = [&] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + dot + juce::String (proc.song.instruments[(size_t) juce::jlimit (0, kMaxInstruments - 1, i)].name).toUpperCase(); };
+    if (currentPage == Page::Effect)
+    {
+        const auto& s = proc.song.mixer.slot (fxSlot);
+        after = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : s.type == FxType::Plugin ? juce::String ("AU/VST EFFECT") : juce::String (effectInfo (s.type));
+        return (isInstrumentSlot (fxSlot) ? ins (instrumentOfSlot (fxSlot)) : slotOwner (fxSlot).toUpperCase()) + dash + "INSERT " + juce::String (insertOfSlot (fxSlot) + 1);
+    }
+    if (currentPage == Page::Channel)
+    {
+        if (chInstrument >= 0) return ins (chInstrument) + dash + (eqOnlyPage() ? "EQ" : "EQ AND EFFECTS");
+        return "CHANNEL EQ" + dot + juce::String (proc.song.mixer.eqChannelName (chTrack)).toUpperCase();
+    }
+    return pageTitle();
+}
+
+void MixerPage::layoutHeadPolar (juce::Rectangle<int>& r)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live(); const int s3 = T.si (3);
+    r = getLocalBounds().withTrimmedLeft (T.si (2)).withTrimmedRight (T.si (2)).withTrimmedTop (T.si (2));
+    auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
+    auto put = [&] (PixButton& b, int least = 0) { b.setBounds (top.removeFromRight (std::max (least, P::keyW (T, b.getButtonText())))); top.removeFromRight (s3); };
+    if (! insetInWindow()) { put (closeBtn); put (backBtn); top.removeFromRight (s3); }
+    nextBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3); prevBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3 * 3);
+    if (currentPage == Page::Effect)
+    {
+        put (defaultsBtn); put (bypassBtn); put (pluginBtn); put (presetBtn);
+        effectBtn.setBounds (top.removeFromRight (std::min (P::keyW (T, effectBtn.getButtonText()), top.getWidth() / 2))); top.removeFromRight (s3 * 2);
+    }
+    titleArea = top.toFloat();
+}
+
+// (PW.7) the approved insert page: the slots across the top, the effect's dials in modules (what shapes the sound; what moves it and how much of
+// it is heard), and - complete, though the mock-up leaves them out - LEARN, the MACROs and the SIGNAL PATH on one line at the foot
+void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live();
+    const int gap = T.si (6), s3 = T.si (3), kh = T.si (27);
+    const float px = Theme::px;
+    fxKnobGrid = {}; grMeterArea = {}; fxModules.clear(); fxInfoArea = learnInfoArea = pluginInfoArea = {}; chMacroBox = sigPathArea = {}; fxModsBeside = false;
+    fxModsExpandedNow = false; fxBackBtn.setVisible (false);
+    const auto& s = proc.song.mixer.slot (fxSlot);
+    auto wide = [&] (PixButton& b, float size = 12) { return P::keyW (T, b.getButtonText(), size); };
+    if (fxView())
+    {
+        auto tabs = r.removeFromTop (T.si (31)); r.removeFromTop (gap);
+        const int tw = (tabs.getWidth() - s3 * (kInstInserts - 1)) / kInstInserts;
+        for (int k = 0; k < kInstInserts; ++k) { fxTabBtn[k].setBounds (k == kInstInserts - 1 ? tabs : tabs.removeFromLeft (tw)); tabs.removeFromLeft (s3); }
+    }
+    if (browsingPlugins)
+    {
+        auto bottom = r.removeFromBottom (kh); r.removeFromBottom (gap);
+        rescanBtn.setBounds (bottom.removeFromLeft (wide (rescanBtn))); bottom.removeFromLeft (gap);
+        listCloseBtn.setBounds (bottom.removeFromRight (wide (listCloseBtn))); bottom.removeFromRight (gap);
+        listStatusArea = bottom.toFloat();
+        pluginSearch.setBounds (r.removeFromTop (kh)); r.removeFromTop (gap);
+        pluginList.setBounds (r);
+        return;
+    }
+    if (s.type == FxType::None) return;
+    {
+        auto foot = r.removeFromBottom (T.si (25)); r.removeFromBottom (gap);
+        if (fxView() && sigOpen) { sigPathArea = r.removeFromBottom (T.si (25)).toFloat(); r.removeFromBottom (gap); }
+        if (fxView())
+        {
+            sigPathBtn.setButtonText (juce::String::fromUTF8 (sigOpen ? "SIGNAL PATH \xe2\x96\xbe" : "SIGNAL PATH \xe2\x96\xb8"));
+            sigPathBtn.setBounds (foot.removeFromRight (wide (sigPathBtn))); foot.removeFromRight (gap);
+        }
+        learnTrackBox.setBounds (foot.removeFromLeft (std::min (T.si (118), learnTrackBox.preferredWidth (px)))); foot.removeFromLeft (s3);
+        for (auto* b : { &learnABtn, &learnBBtn, &modulateBtn }) { b->setBounds (foot.removeFromLeft (wide (*b))); foot.removeFromLeft (s3); }
+        if (fxView())
+        {
+            const int room = foot.getWidth(), mac = std::min (T.si (168), (room - T.si (90)) / kInstMacros - s3);
+            auto m = foot.removeFromRight ((mac + s3) * kInstMacros);
+            for (int k = 0; k < kInstMacros; ++k)
+            {
+                auto cell = m.removeFromLeft (mac); m.removeFromLeft (s3);
+                macroBtn[k]->setBounds (cell.removeFromLeft (std::min (cell.getWidth() * 42 / 100, wide (*macroBtn[k], 11)))); cell.removeFromLeft (T.si (2));
+                macroBar[k]->setBounds (cell);
+            }
+        }
+        learnInfoArea = foot.toFloat().withTrimmedLeft (T.s (6));
+    }
+    if (s.type == FxType::Plugin)
+    {
+        editPluginBtn.setBounds ({}); expandBtn.setBounds ({});
+        auto key = [&] (PixButton& b) { b.setBounds (r.getRight() - T.si (9) - wide (b, 13), r.getY() + T.si (9), wide (b, 13), T.si (28)); };
+        editorArea.setBounds (r);
+        auto& win = detachBtn.isVisible() ? detachBtn : editPluginBtn; key (win);
+        paramList.extraKeyW = win.isVisible() ? (float) win.getWidth() / T.scale + 5.0f : 0.0f;
+        paramList.setBounds (r); paramList.resized(); paramList.setTarget (fxSlot); paramList.toFront (false); win.toFront (false);
+        return;
+    }
+    // ---- a built-in effect
+    const auto page = r;
+    const auto& ps = fxParams (s.type);
+    const int n = std::min ((int) ps.size(), kFxParams);
+    if (devMods->isVisible())
+    {
+        // the TB6 section (SONG MODULATORS), or a TREMOLO's GATE steps: under the dials, with the room it needs
+        auto below = r.removeFromBottom (juce::jlimit (devMods->minimumHeight(), std::max (devMods->minimumHeight(), r.getHeight() * 58 / 100), devMods->heightFor (r.getWidth()))); r.removeFromBottom (gap);
+        devMods->setDialCap (DeviceModPanel::kModDialMax);
+        devMods->setBounds (below);
+    }
+    const bool morph = s.type == FxType::Morph && lfoShape->isVisible();
+    // which module a control is in: what moves the sound by itself (LFO, ENV, RATE, DEPTH, SPEED ...) with MIX last, as the design has them; the rest
+    std::vector<int> group[2];
+    auto moves = [&] (int i) { const juce::String nm (ps[(size_t) i].name); for (auto* w : { "LFO", "ENV", "RATE", "DEPTH", "SPEED", "SYNC", "SWING", "GATE", "ATTACK", "RELEASE", "HOLD" }) if (nm.contains (w)) return true; return false; };
+    int movers = 0, shown = 0;
+    for (int i = 0; i < n; ++i) if (! ps[(size_t) i].hidden && ! (morph && i == kMorphLfoShape)) { ++shown; movers += moves (i) ? 1 : 0; }
+    const bool two = shown >= 5 && movers >= 2 && movers <= shown - 2;
+    int mix = -1;
+    for (int i = 0; i < n; ++i)
+    {
+        if (ps[(size_t) i].hidden || (morph && i == kMorphLfoShape)) continue;
+        if (two && juce::String (ps[(size_t) i].name) == "MIX") { mix = i; continue; }
+        group[two && moves (i) ? 1 : 0].push_back (i);
+    }
+    if (mix >= 0) group[1].push_back (mix);
+    const bool comp = s.type == FxType::Compressor;
+    std::vector<P::ModuleSpec> specs;
+    for (int k = 0; k < (two ? 2 : 1); ++k) { P::ModuleSpec m; m.cells = (int) group[k].size() + (comp && k == 0 ? 1 : 0); specs.push_back (m); }
+    if (morph && two) { specs[1].graph = T.s (84); specs[1].graphUnits = 2.6f; }
+    auto plan = P::planModules (r.toFloat(), specs, T, (float) gap);
+    if (isInstrumentSlot (fxSlot))
+    {
+        // the instrument's own spectrum over the dials, where they needn't shrink for it (its module says whose it is)
+        auto with = specs; with[0].graph = T.s (72); with[0].graphUnits = 3.0f;
+        const auto p2 = P::planModules (r.toFloat(), with, T, (float) gap);
+        if (p2.fits && p2.dial >= plan.dial - 0.1f) plan = p2;
+    }
+    fxDialNow = juce::jlimit (kFxDialMin, kFxDialMax, plan.dial * T.scale / px);
+    fxLayoutTier = "polar dial " + juce::String (plan.dial, 1) + (plan.fits ? "" : " (no room)");
+    for (int k = 0; k < (int) specs.size(); ++k)
+    {
+        const auto& at = plan.at[(size_t) k];
+        fxModules.push_back ({ at.box, k == 0 ? at.graph : juce::Rectangle<float>(), k == 0 ? juce::String (fxName (s.type)).toUpperCase() : juce::String ("MOVEMENT") });
+        fxKnobGrid = fxKnobGrid.isEmpty() ? at.box.toNearestInt() : fxKnobGrid.getUnion (at.box.toNearestInt());
+        if (k == 1 && morph) lfoShape->setBounds (at.graph.toNearestInt());
+        size_t c = 0;
+        for (int i : group[k])
+        {
+            const auto cell = at.cells[c++].toNearestInt();
+            param[i]->rotary = param[i]->knob = true; param[i]->nameBelow = true; param[i]->dialLimit = plan.dial; param[i]->dialPx = plan.dial * T.scale / px;
+            if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth() - s3 * 2, std::max (T.si (76), wide (*paramToggle[i], 12))), T.si (28)));
+            else param[i]->setBounds (cell);
+        }
+        if (comp && k == 0) grMeterArea = at.cells[c].toNearestInt();
+    }
+    if (morph && ! two) lfoShape->setBounds ({});
+    const auto g0 = fxModules[0].graph;
+    instSpectrum.setBounds (g0.isEmpty() ? juce::Rectangle<int>() : g0.reduced (1.0f).toNearestInt());
+    if (devMods->isVisible() && fxModsExpanded)
+    {
+        // (item 1, option B) all of the page for the modulation where its controls don't fit under the dials
+        if (devMods->collapsed()) fxModsExpanded = false;
+        else if (! devMods->fullyShown())
+        {
+            for (int i = 0; i < kFxParams; ++i) { param[i]->setBounds ({}); paramToggle[i]->setBounds ({}); }
+            lfoShape->setBounds ({}); instSpectrum.setBounds ({}); grMeterArea = {}; fxKnobGrid = {}; fxModules.clear();
+            fxBackBtn.setButtonText ("< " + juce::String (fxName (s.type)) + " CONTROLS");
+            auto rest = page; auto line = rest.removeFromTop (kh); rest.removeFromTop (gap);
+            fxBackBtn.setBounds (line.removeFromLeft (wide (fxBackBtn, 13))); fxBackBtn.setVisible (true); fxBackBtn.toFront (false);
+            devMods->setBounds (rest); fxModsExpandedNow = true;
+        }
+    }
+}
+
+void MixerPage::paintEffectPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live();
+    const auto& s = proc.song.mixer.slot (fxSlot);
+    if (browsingPlugins)
+    {
+        const auto st = proc.pluginHost.scanStatus();
+        modern::paint::text (g, proc.pluginHost.isScanning() || st.isNotEmpty() ? st : juce::String ((int) pluginChoices.size()) + (pluginSearch.query.isNotEmpty() || pluginSearch.favouritesOnly ? " FOUND" : " EFFECT PLUG-INS") + " - RIGHT-CLICK ONE TO STAR IT",
+                             listStatusArea, T.label (P::css (13)), P::col::soft, juce::Justification::centredLeft);
+        return;
+    }
+    if (s.type == FxType::None)
+    {
+        modern::paint::text (g, "EMPTY: PICK AN EFFECT, A PRESET OR A PLUG-IN ABOVE", getLocalBounds().toFloat().withTrimmedTop (T.s (90)).withHeight (T.s (40)), T.label (P::css (14)), P::col::soft, juce::Justification::centred);
+        return;
+    }
+    for (const auto& m : fxModules)
+    {
+        P::module (g, m.box, T); P::moduleHeading (g, m.box.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, m.name);
+        if (! m.graph.isEmpty()) P::graph (g, m.graph, T);
+    }
+    if (! grMeterArea.isEmpty() && s.type == FxType::Compressor)
+    {
+        // GAIN REDUCTION, as a dial's cell: the meter from the top down to 24 dB, its value and its name
+        auto a = grMeterArea.toFloat(); const float row = T.s (20);
+        const float d = param[0]->polarDial().dial.getHeight();
+        auto dial = juce::Rectangle<float> (a.getCentreX() - T.s (13), (float) param[0]->getY() + param[0]->polarDial().dial.getY(), T.s (26), d);
+        P::graph (g, dial.expanded (T.s (3), 0), T, 1, 4);
+        const float f = std::clamp (-grShownDb / 24.0f, 0.0f, 1.0f);
+        g.setColour (P::col::hex); g.fillRect (dial.reduced (0, T.s (2)).withHeight ((dial.getHeight() - T.s (4)) * f));
+        const float y = dial.getBottom() + T.s (2);
+        modern::paint::text (g, grShownDb < -0.05f ? juce::String (grShownDb, 1) + " DB" : juce::String ("0 DB"), a.withY (y).withHeight (row), T.label (P::css (14)), P::col::value, juce::Justification::centred);
+        modern::paint::text (g, "GAIN RED", a.withY (y + row).withHeight (row), T.label (P::css (14)), T.text, juce::Justification::centred);
+    }
+    if (! learnInfoArea.isEmpty())
+    {
+        const int tr = learnTrackBox.getValue() - 1;
+        const auto &a = proc.song.mixer.trackAuto[tr][0], &b = proc.song.mixer.trackAuto[tr][1];
+        const auto t = learner.armed ? juce::String ("MOVE A CONTROL, OR CLICK BYPASS") : "A: " + (a.valid() ? juce::String (a.name) : juce::String ("-")) + "   B: " + (b.valid() ? juce::String (b.name) : juce::String ("-"));
+        g.setFont (T.label (P::css (12))); g.setColour (learner.armed ? T.accent : P::col::soft); g.drawText (t, learnInfoArea, juce::Justification::centredLeft, true);
+    }
+    if (! sigPathArea.isEmpty()) paintSignalPath (g);
+}
+
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
 {
+    if (polar()) { layoutEffectPolar (r); return; }
     fxKnobGrid = {};
     grMeterArea = {};
     const float px = Theme::px;

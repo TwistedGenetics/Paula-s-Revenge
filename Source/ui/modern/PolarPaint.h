@@ -34,4 +34,11 @@ void fader (juce::Graphics&, juce::Rectangle<float> channel, juce::Rectangle<flo
 void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak);
 void listRow (juce::Graphics&, juce::Rectangle<float>, const Tokens&, bool on, bool odd = false);
 void graph (juce::Graphics&, juce::Rectangle<float>, const Tokens&, int columns = 8, int rows = 4);
+void trace (juce::Graphics&, const juce::Path&, const Tokens&, juce::Colour);                 // a curve on it
+void graphName (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String&);  // its name, small, top left
+void adsr (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float attack, float decay, float sustain, float release, juce::Colour, const juce::String& name);
+// a page's heading line: what it is, in the accent, and a few quieter words after it
+void pageTitle (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String& title, const juce::String& after = {});
+inline float wordsW (const Tokens& t, const juce::String& s, float px) { return juce::GlyphArrangement::getStringWidth (t.label (css (px)), s); }
+inline int keyW (const Tokens& t, const juce::String& s, float px = 13.0f) { return juce::roundToInt (wordsW (t, s.toUpperCase(), px) + t.s (21)); }   // a key as wide as its words
 }

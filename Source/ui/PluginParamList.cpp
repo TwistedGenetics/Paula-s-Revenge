@@ -4,6 +4,7 @@
 #include "../PluginWindowFront.h"
 #include "BankEdit.h"
 #include "modern/ModernTheme.h"
+#include "modern/PolarGrid.h"
 
 namespace prv::ui
 {
@@ -396,6 +397,38 @@ void PluginParamList::paintListBoxItem (int row, juce::Graphics& g, int w, int h
 
 void PluginParamList::resized()
 {
+    if (modern::live().polar() && modern::appliesTo (*this))
+    {
+        // (PW.7) the approved AU/VST page: its name and keys along the top, five dials across it (LEARN under each); ALL PARAMETERS beside them
+        namespace P = modern::polar; const auto& T = modern::live();
+        auto r = getLocalBounds().toFloat().reduced (T.s (9), T.s (8));
+        headArea = r.removeFromTop (T.s (29)); r.removeFromTop (T.s (5));
+        auto h = headArea.withTrimmedRight (T.s (extraKeyW));
+        allBtn.setBounds (h.removeFromRight ((float) P::keyW (T, allBtn.getButtonText())).toNearestInt()); h.removeFromRight (T.s (4));
+        for (juce::Component* c : { (juce::Component*) &search, (juce::Component*) &learnBtn, (juce::Component*) &list }) c->setVisible (wide);
+        listArea = {};
+        if (wide)
+        {
+            listArea = r.getWidth() > T.s (820) ? r.removeFromRight (r.getWidth() * 0.44f) : r.removeFromBottom (r.getHeight() * 0.5f); if (r.getWidth() > T.s (400)) r.removeFromRight (T.s (8));
+            auto top = listArea.removeFromTop (T.s (27)); listArea.removeFromTop (T.s (4));
+            learnBtn.setBounds (top.removeFromRight ((float) P::keyW (T, learnBtn.getButtonText())).toNearestInt()); top.removeFromRight (T.s (4));
+            search.setBounds (top.toNearestInt()); search.applyFontToAllText (T.label (P::css (13)));
+            list.setRowHeight (T.si (28)); list.setBounds (listArea.toNearestInt());
+        }
+        dialsArea = r;
+        auto a = r; a.removeFromBottom (T.s (18));   // (the hint)
+        const float w = a.getWidth() / (float) kHostDials, lh = T.s (24);
+        const float ch = std::min (a.getHeight(), P::cellH (P::dialMax(), T) + lh + T.s (8)), y0 = a.getY() + (a.getHeight() - ch) * 0.5f;
+        for (int k = 0; k < kHostDials; ++k)
+        {
+            auto c = juce::Rectangle<float> (a.getX() + w * (float) k, y0, w, ch);
+            dialLearn[k]->setBounds (c.removeFromBottom (lh).withSizeKeepingCentre (std::min (c.getWidth() - T.s (6), T.s (70)), lh).toNearestInt());
+            c.removeFromBottom (T.s (4));
+            dials[k]->dialLimit = P::dialMax(); dials[k]->setBounds (c.toNearestInt());
+        }
+        return;
+    }
+    for (auto& d : dials) d->dialLimit = 0;
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat().reduced (px);
     // (its keys share the dials' title row while only the dials are shown: the height is the dials')
@@ -439,6 +472,18 @@ void PluginParamList::paint (juce::Graphics& g)
 {
     namespace M = modern;
     const auto& T = M::live();
+    if (T.polar() && M::appliesTo (*this))
+    {
+        namespace P = M::polar;
+        P::module (g, getLocalBounds().toFloat(), T);
+        auto h = headArea.withRight ((float) allBtn.getX());
+        const auto name = instance() != nullptr ? instance()->getName().toUpperCase() : juce::String ("AU/VST");
+        M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW (ESC CANCELS)" : name + juce::String::fromUTF8 (" \xc2\xb7 HOSTED PARAMETER CONTROLS"), h, T.label (P::css (14)), learnFor >= 0 ? P::col::record : P::col::of (0x56cffa), juce::Justification::centredLeft);
+        if (instance() == nullptr) { g.setColour (P::col::soft); g.setFont (T.label (P::css (13))); g.drawFittedText ("THE PLUG-IN'S PARAMETERS SHOW HERE ONCE IT HAS LOADED", dialsArea.toNearestInt().withHeight (T.si (24)), juce::Justification::centred, 1); }
+        M::paint::text (g, juce::String::fromUTF8 ("FIVE ASSIGNABLE DIALS \xc2\xb7 LEARN, OR RIGHT-CLICK TO CHOOSE A PARAMETER \xc2\xb7 MODULATION AND AUTOMATION STAY IN PAULA"), dialsArea.withTop (dialsArea.getBottom() - T.s (18)), T.label (P::css (11)), P::col::soft, juce::Justification::centredLeft);
+        if (wide) { g.setColour (P::col::input); g.fillRoundedRectangle (listArea, T.s (3)); g.setColour (P::col::inputEdge); g.drawRoundedRectangle (listArea.reduced (0.5f), T.s (3), 1.0f); }
+        return;
+    }
     g.setColour (juce::Colours::black.withAlpha (0.25f));
     g.fillRoundedRectangle (getLocalBounds().toFloat(), Theme::px * 2.0f);
     const float px = Theme::px;

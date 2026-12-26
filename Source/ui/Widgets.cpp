@@ -340,6 +340,7 @@ void Theme::setSkinId (SkinId shownId)
     k.host = id;
     k.presentation = presentationOf (shownId);
     skin = k;
+    PixelFont::polar = shownId == SkinId::Polar || shownId == SkinId::PolarHeritage;   // (PW.7: the approved type)
     PixelFont::smooth = k.smoothType;
     PixelFont::sans = k.sans;
     // the chrome colours everything else draws with
@@ -1315,6 +1316,7 @@ PixSlider::PixSlider (const juce::String& l) : label (l)
 
 juce::Rectangle<float> PixSlider::trough() const
 {
+    if (modern::appliesTo (*this) && modern::live().polar()) return getLocalBounds().toFloat().reduced (modern::live().s (3) - 0.0f, 0).expanded (Theme::px, 0);   // (PW.7: the whole box)
     if (! knob && ! fader && modern::appliesTo (*this))   // (the painter's slot, plus the px the callers take off)
     {
         auto r = getLocalBounds().toFloat();
@@ -1621,6 +1623,31 @@ void PixSlider::paint (juce::Graphics& g)
         const auto tip = c + juce::Point<float> (std::sin (ang) * pr, -std::cos (ang) * pr);
         g.setColour (juce::Colours::white.withAlpha (isEnabled() ? 0.92f : 0.4f));
         g.drawLine (juce::Line<float> (c + (tip - c) * 0.45f, tip), std::max (1.5f, px * 0.7f));
+        return;
+    }
+    if (! knob && ! fader && modern::appliesTo (*this) && modern::live().polar())
+    {
+        // (PW.7) a setting on a line of its own: its name and value in a box, the amount along the box's foot (as the mixer's sends and PAN)
+        namespace P = modern::polar; const auto& T = modern::live();
+        const auto r = getLocalBounds().toFloat().reduced (0.5f, 1.0f);
+        P::field (g, r, T, false);
+        if (isMouseOverOrDragging() && isEnabled()) { g.setColour (P::col::of (0x77b8cf)); g.drawRoundedRectangle (r.reduced (0.5f), T.s (3), 1.0f); }
+        const auto in = r.reduced (T.s (3), T.s (2)); const float h = std::max (2.0f, T.s (2.5f));
+        const auto line = in.withTop (in.getBottom() - h);
+        const float at = line.getX() + line.getWidth() * juce::jlimit (0.0f, 1.0f, value), from = bipolar ? line.getCentreX() : line.getX();
+        g.setColour (P::col::of (0x3dc6f2).withAlpha (isEnabled() ? 0.95f : 0.35f)); g.fillRect (std::min (from, at), line.getY(), std::max (1.0f, std::abs (at - from)), h);
+        if (modLo >= 0.0f)
+        {
+            const auto mc = modColour.isTransparent() ? T.mod : modColour;
+            g.setColour (mc); g.fillRect (line.getX() + line.getWidth() * modLo, line.getY() - h - 1.0f, std::max (2.0f, line.getWidth() * (modHi - modLo)), h);
+            if (modNow >= 0.0f) { g.setColour (juce::Colours::white); g.fillRect (line.getX() + line.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 1.0f, line.getY() - h - 2.0f, 2.0f, h + 2.0f); }
+        }
+        const auto f = T.label (std::min (P::css (12), r.getHeight() / T.scale * 0.66f));
+        auto a = r.reduced (T.s (6), 0).withTrimmedBottom (T.s (2));
+        const auto vt = format (value), nm = label.toUpperCase(); const float vw = juce::GlyphArrangement::getStringWidth (f, vt), nw = juce::GlyphArrangement::getStringWidth (f, nm), room = a.getWidth() - T.s (5);
+        const auto ff = vw + nw > room && room > 0 ? f.withHorizontalScale (std::max (0.62f, room / (vw + nw))) : f;
+        modern::paint::text (g, vt, a, ff, isEnabled() ? P::col::value : T.disabledText, nm.isEmpty() ? juce::Justification::centred : juce::Justification::centredRight);
+        if (nm.isNotEmpty()) modern::paint::text (g, nm, a, ff, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
         return;
     }
     if (! knob && ! fader && modern::appliesTo (*this))
