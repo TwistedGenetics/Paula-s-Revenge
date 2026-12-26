@@ -3,6 +3,7 @@
 #include "Widgets.h"
 #include "ChoiceBox.h"
 #include "modern/ModernTheme.h"
+#include "modern/PolarPaint.h"
 #include "../engine/Modulation.h"
 
 namespace prv::ui
@@ -47,6 +48,11 @@ void ModGraph::tick (int step, float out, bool playing)
 
 juce::Rectangle<float> ModGraph::plotArea() const
 {
+    if (bankSource && modern::live().polar())   // (PW.7: the approved graph - the curve from edge to edge, its handles inside)
+    {
+        const auto& T = modern::live(); const auto all = getLocalBounds().toFloat();
+        return all.withTrimmedTop (std::max (T.s (24), all.getHeight() * 0.14f)).withTrimmedBottom (all.getHeight() * 0.12f).reduced (editsPoints() || gmode == Mode::Env ? T.s (7) : 1.0f, 0);
+    }
     const float px = Theme::px;
     return getLocalBounds().toFloat().reduced (px * 3.0f, px * 2.0f).withTrimmedTop (px * 7.0f);   // (the words along the top)
 }
@@ -357,7 +363,8 @@ void ModGraph::paint (juce::Graphics& g)
     const auto& T = M::live();
     const float px = Theme::px;
     const auto all = getLocalBounds().toFloat();
-    M::paint::well (g, all, T, true);
+    const bool pol = bankSource && T.polar();
+    if (pol) M::polar::graph (g, all, T, 8, 4); else M::paint::well (g, all, T, true);
     const auto a = plotArea();
     // the words along the top: what it is and how it runs
     juce::String head;
@@ -370,15 +377,22 @@ void ModGraph::paint (juce::Graphics& g)
         head = "MSEG  " + juce::String (modParamText (ModSource::Mseg, 0, md.p)) + (md.p[2] > 0.5f ? "  LOOP" : md.p[3] > 0.5f ? "  RETRIG" : "  ONCE");
     else if (gmode == Mode::Steps)
         head = juce::String (modStepCount (md)) + " STEPS  " + modParamText (ModSource::Stepper, 0, md.p) + (md.x.oneShot ? "  ONE-SHOT" : md.p[3] > 0.5f ? "  RETRIG" : "");
-    M::paint::text (g, head, all.withHeight (px * 7.0f).reduced (px * 3.0f, 0).translated (0, px * 1.0f), T.mono (px * 5.5f), T.muted, juce::Justification::centredLeft);
+    if (pol)
+    {
+        const auto kind = gmode == Mode::Lfo ? juce::String (md.x.drawn ? "DRAWN" : modParamText (ModSource::Lfo, 0, md.p)) + " / " + modParamText (md, 1) : juce::String (md.p[5] > 0.5f ? "DAHDSR / ONE-SHOT" : "DAHDSR / GATE");
+        M::paint::text (g, title + juce::String::fromUTF8 (" \xc2\xb7 ") + kind, all.withHeight (T.s (18)).translated (T.s (8), T.s (5)), T.label (M::polar::css (12)), M::polar::col::of (0xaebcc9), juce::Justification::centredLeft);
+    }
+    else M::paint::text (g, head, all.withHeight (px * 7.0f).reduced (px * 3.0f, 0).translated (0, px * 1.0f), T.mono (px * 5.5f), T.muted, juce::Justification::centredLeft);
     if (gmode == Mode::None) return;
     // the grid: quarters across, the middle (bipolar) or the floor
+    if (! pol) {
     g.setColour (T.grid.withAlpha (0.6f));
     for (int i = 1; i < 4; ++i) g.fillRect (a.getX() + a.getWidth() * i / 4.0f, a.getY(), 1.0f, a.getHeight());
     const bool bipolar = gmode == Mode::Lfo && ! md.x.unipolar;
     g.setColour (T.grid);
     if (bipolar) g.fillRect (a.getX(), a.getCentreY(), a.getWidth(), 1.0f);
     g.fillRect (a.getX(), a.getBottom() - 1.0f, a.getWidth(), 1.0f);
+    }
     const auto colour = sourceColour.isTransparent() ? T.mod : sourceColour;
     if (gmode == Mode::Steps)
     {
@@ -402,9 +416,9 @@ void ModGraph::paint (juce::Graphics& g)
             const auto pt = toLocal ((float) i / (float) (drawn.size() - 1), drawn[i]);
             if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
         }
-        M::paint::glowStroke (g, p, colour, T.s (1.5f), T.s (4.0f), 0.18f);
+        if (! pol) M::paint::glowStroke (g, p, colour, T.s (1.5f), T.s (4.0f), 0.18f);
         g.setColour (colour);
-        g.strokePath (p, juce::PathStrokeType (std::max (1.5f, px * 0.7f)));
+        g.strokePath (p, juce::PathStrokeType (pol ? std::max (1.6f, T.s (2.2f)) : std::max (1.5f, px * 0.7f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     if (gmode == Mode::Env)
     {
@@ -414,7 +428,7 @@ void ModGraph::paint (juce::Graphics& g)
             const float x = toLocal (envOff, 0).x;
             g.setColour (T.muted.withAlpha (0.7f));
             for (float y = a.getY(); y < a.getBottom(); y += px * 3.0f) g.fillRect (x, y, 1.0f, px * 1.5f);
-            M::paint::text (g, "OFF", juce::Rectangle<float> (x + px, a.getY(), px * 14.0f, px * 6.0f), T.mono (px * 4.5f), T.muted, juce::Justification::centredLeft);
+            M::paint::text (g, "OFF", juce::Rectangle<float> (x + px, a.getY(), px * 14.0f, px * 6.0f), pol ? T.label (M::polar::css (11)) : T.mono (px * 4.5f), T.muted, juce::Justification::centredLeft);
         }
         const float sus = juce::jlimit (0.0f, 1.0f, md.p[2]);
         for (auto h : { toLocal (envA, 1.0f), toLocal (envD, sus), toLocal (envR, 0.0f) })

@@ -58,6 +58,7 @@ struct Tokens
     bool uppercaseLabels = false;                     // POLAR sets every label in capitals
     juce::String caps (const juce::String& s) const { return uppercaseLabels ? s.toUpperCase() : s; }
 
+    int si (float v) const { return (int) std::round (s (v)); }   // (whole pixels)
     float s (float v) const { return v * scale; }
     static const Tokens& get (Look);
     static Tokens make (Look, float scale);

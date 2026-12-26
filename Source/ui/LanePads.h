@@ -35,7 +35,11 @@ public:
     void editMarker (int start, int end);          // end >= start: made from a highlight (covers start..end)
     void renameBlockAt (int pos);
     int  markerNameAt (float x) const;
-    float markerRowH() const;
+    float markerRowH() const;                      // (where the marker row ends, from the top)
+    float markerRowTop() const;                    // (PW.7: under the approved strip's own title; 0 elsewhere)
+    std::function<void()> onHide;                  // HIDE (POLAR's title row)
+    void resized() override;
+    void visibilityChanged() override { resized(); }
     float scrollH() const;
     juce::Rectangle<float> scrollThumb() const;    // (empty: the whole song fits)
     juce::Rectangle<float> newBlockCell() const;   // (empty: not in view)
@@ -57,6 +61,11 @@ private:
     PaulaProcessor& proc;
     SeqEditor ops { proc };
     std::unique_ptr<juce::TextEditor> nameEdit;
+    PixButton hideBtn { "HIDE", true };
+    bool polar() const;
+    float x0() const;                              // where the first column starts
+    void paintPolar (juce::Graphics&);
+    juce::Colour polarSection (int pos) const;
     int first = 0;            // the first position shown
     int lastKey = -1;
     // a press on the highlight drags it to a new place; a press elsewhere drags out a new highlight

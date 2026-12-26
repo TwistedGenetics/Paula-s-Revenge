@@ -47,6 +47,7 @@ public:
     static float snapV (float v) { return std::round (v * 8.0f) / 8.0f; }     // levels to eighths
     // (PW.6) a bank's source: up to 64 points, placed freely (SHIFT snaps), FREEHAND drawing, its own colour, a marker where it is now
     bool bankSource = false, freehand = false;
+    juce::String title;                             // (PW.7) the source's name, along its top
     juce::Colour sourceColour { 0x00000000 };
     float livePos = -1.0f;
     int maxPoints() const { return bankSource ? kModPoints : kModPointsPool; }

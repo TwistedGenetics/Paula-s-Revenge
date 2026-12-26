@@ -446,6 +446,12 @@ private:
     float trackW() const;
     float lineNumW() const;
     float colX (int trackSlot, int column) const;
+    // (PW.7) POLAR's approved tracker: each track's note, instrument, FX and FX2 in a column of its own, spread over the track's width
+    bool  polarCells() const;
+    int   cellGroups() const { return allTracksShown() ? (noteOnly() ? 1 : 2) : st.showFx2 ? 4 : 3; }
+    juce::Rectangle<float> cellArea (int trackSlot, int group) const;   // group 0 note, 1 instrument, 2 FX, 3 FX2 (x and width only)
+    float rowHeadW() const;                                             // the line numbers' column
+    void  paintPolarHeader (juce::Graphics&);
     int   colChars (int column) const;
 
     int  noteForKey (const juce::KeyPress&) const;

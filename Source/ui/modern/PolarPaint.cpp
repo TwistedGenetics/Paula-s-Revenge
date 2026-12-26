@@ -121,6 +121,7 @@ void choice (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const
 // A knob here is given the whole of its room, band included)
 static float band (float d) { return juce::jlimit (1.6f, 6.0f, d * 0.058f); }
 static float dialRadius (float d, const Tokens&) { return d * 0.5f - band (d) * 0.72f - 0.5f; }
+float dialArea (float dial) { return dial * 1.09f + 1.0f; }
 float ringRadius (float d, const Tokens& t) { return dialRadius (d, t) + band (d) * 0.22f; }
 
 void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, float value, bool bipolar, int steps, State st)

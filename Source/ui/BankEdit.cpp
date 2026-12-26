@@ -18,9 +18,8 @@ juce::String bankSourceName (int k)
 
 juce::Colour bankSourceColour (int k)
 {
-    // (the approved design's twenty)
-    static const juce::uint32 c[kBankSources] = { 0xffbda0ff, 0xff5dd3ed, 0xff7cdbb7, 0xfff0c37b, 0xffdc8fcf, 0xff8caef7, 0xff9cdb7d, 0xfff19a95, 0xffa8a2ff, 0xff79d2df,
-                                                  0xffd0a1f0, 0xffedb793, 0xffc5a0ff, 0xff90cfef, 0xff8be0b2, 0xfff2a3bd, 0xffe8d77d, 0xff91b0ff, 0xffa3dc9d, 0xffe7acec };
+    // (PW.7: the approved POLAR V3 design's twenty)
+    static const juce::uint32 c[kBankSources] = { 0xffb691fa, 0xff5ecded, 0xff78d7b8, 0xffedc075, 0xffe0a7de, 0xff9baef7, 0xffb1d48a, 0xffefad9a, 0xff9f8dfa, 0xff5bc4b2, 0xffdb92d7, 0xffe1ac82, 0xffaf98ed, 0xff93c3ea, 0xff7adbb6, 0xffe7a5c7, 0xffe2cb74, 0xffa0b5ed, 0xff9bdba1, 0xffe6a8e3 };
     return juce::Colour (c[juce::jlimit (0, kBankSources - 1, k)]);
 }
 

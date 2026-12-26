@@ -1365,8 +1365,85 @@ float PixSlider::moduleTextH (float dialPixels)
     return juce::jlimit (17.0f, 20.0f, 13.6f + u * 0.07f);
 }
 
+PixSlider::PolarDial PixSlider::polarDial() const
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live();
+    PolarDial o;
+    auto r = getLocalBounds().toFloat();
+    const float s = T.scale, W = r.getWidth(), H = r.getHeight(), most = P::dialArea (dialLimit > 0 ? dialLimit : P::dialMax()) * s;
+    // the words: 14 px (12 where the room is small); a name that doesn't fit goes a little narrower, then on two lines
+    float css = 14.0f;
+    auto lay = [&]
+    {
+        o.textH = P::css (css); o.tagH = P::css (std::max (10.0f, css - 2.0f)); o.squeeze = 1.0f; o.lines.clear();
+        const auto f = T.label (o.textH); const auto name = T.caps (label);
+        const float w = juce::GlyphArrangement::getStringWidth (f, name);
+        if (w <= W || w <= 0) { o.lines.add (name); return; }
+        if (W / w >= 0.84f) { o.squeeze = W / w; o.lines.add (name); return; }
+        auto words = juce::StringArray::fromTokens (name, " ", ""); juce::String a, b; float best = 1e9f;
+        for (int k = 1; k < words.size(); ++k)
+        {
+            const auto x = words.joinIntoString (" ", 0, k), y = words.joinIntoString (" ", k);
+            const float m = std::max (juce::GlyphArrangement::getStringWidth (f, x), juce::GlyphArrangement::getStringWidth (f, y));
+            if (m < best) { best = m; a = x; b = y; }
+        }
+        if (a.isEmpty()) { o.lines.add (name); o.squeeze = std::max (0.62f, W / w); return; }
+        o.lines.add (a); o.lines.add (b); o.squeeze = juce::jlimit (0.62f, 1.0f, W / best);
+    };
+    const bool tagged = modTag.isNotEmpty() || automated;
+    float d = 0, tagRow = 0;
+    for (float c : { 14.0f, 13.0f, 12.0f, 11.0f })
+    {
+        css = c; lay();
+        const float row = css * 1.42f * s; tagRow = css * 1.2f * s;
+        const float words = (showValue ? row : 0.0f) + row * (o.lines.size() > 1 ? 1.85f : 1.0f);
+        d = std::min ({ most, W, H - words - tagRow - 2.0f * s });
+        if (d < 46.0f * s && c <= 12.0f) { tagRow = 0; d = std::min ({ most, W, H - words - 1.0f }); }   // (no line for it: over the dial's open foot)
+        if (d >= std::min (most, W) * 0.72f || c <= 11.0f) break;
+    }
+    d = std::max (10.0f, d);
+    const float row = css * 1.42f * s, block = d + 2.0f * s + (showValue ? row : 0.0f) + row * (o.lines.size() > 1 ? 1.85f : 1.0f) + tagRow;
+    float y = std::max (0.0f, (H - block) * 0.5f);
+    o.dial = { (W - d) * 0.5f, y, d, d }; y += d + (tagRow > 0 ? 2.0f * s : 0.0f);
+    if (showValue) { o.value = { 0, y, W, row }; y += row; }
+    const float nh = row * (o.lines.size() > 1 ? 1.85f : 1.0f);
+    o.name = { 0, y, W, nh }; y += nh;
+    if (tagged) o.tag = tagRow > 0 ? juce::Rectangle<float> (0, y - 1.0f, W, tagRow) : juce::Rectangle<float> (0, o.dial.getBottom() - css * 1.05f * s, W, css * 1.1f * s);
+    return o;
+}
+
+void PixSlider::paintPolarDial (juce::Graphics& g)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live();
+    const auto o = polarDial();
+    const bool on = isEnabled();
+    modern::State st; st.enabled = on; st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown(); st.focus = hasKeyboardFocus (false);
+    P::knob (g, o.dial, T, value, false, steps > 1 ? steps : 0, st);
+    const auto mc = modColour.isTransparent() ? T.mod : modColour;
+    if (modDepth > 0.0f) P::ring (g, o.dial, T, value, std::min (1.0f, value + modDepth), -1.0f, T.mod);
+    if (modLo >= 0.0f) P::ring (g, o.dial, T, modLo, modHi, modNow, on ? mc : mc.withAlpha (0.35f));
+    auto fit = [&] (const juce::String& s, float h, float room) { auto f = T.label (h); const float w = juce::GlyphArrangement::getStringWidth (f, s); return w > room && w > 0 ? f.withHorizontalScale (std::max (0.6f, room / w)) : f; };
+    if (showValue) { const auto vt = format (value); modern::paint::text (g, vt, o.value, fit (vt, o.textH, o.value.getWidth()), on ? P::col::value : T.disabledText, juce::Justification::centred); }
+    const float lh = o.name.getHeight() / (float) std::max (1, o.lines.size()); int k = 0;
+    for (const auto& l : o.lines)
+        modern::paint::text (g, l, o.name.withY (o.name.getY() + lh * (float) k++).withHeight (lh), T.label (o.textH).withHorizontalScale (o.squeeze), on ? T.text : T.disabledText, juce::Justification::centred);
+    if (! o.tag.isEmpty())
+    {
+        const juce::String s = (automated ? juce::String ("AUTO") : juce::String()) + (automated && modTag.isNotEmpty() ? "  " : "") + modTag;
+        const auto f = fit (s, o.tagH, o.tag.getWidth());
+        const float w = std::min (o.tag.getWidth(), juce::GlyphArrangement::getStringWidth (f, s)), wa = automated ? juce::GlyphArrangement::getStringWidth (f, modTag.isNotEmpty() ? "AUTO  " : "AUTO") : 0.0f;
+        auto a = o.tag.withSizeKeepingCentre (w + 2.0f, o.tag.getHeight());
+        if (o.tag.getY() < o.dial.getBottom()) { g.setColour (juce::Colour (0xff1b212b).withAlpha (0.88f)); g.fillRoundedRectangle (a.expanded (2.0f, 0), 2.0f); }
+        if (automated) modern::paint::text (g, "AUTO", a.removeFromLeft (wa), f, juce::Colour (0xffffc45c), juce::Justification::centredLeft);
+        if (modTag.isNotEmpty()) modern::paint::text (g, modTag, a, f, mc, juce::Justification::centredLeft);
+    }
+}
+
 void PixSlider::paint (juce::Graphics& g)
 {
+    if (knob && ! fader && modern::appliesTo (*this) && modern::live().polar()) { paintPolarDial (g); return; }
     if (rotary && nameBelow && modern::appliesTo (*this))
     {
         // (Mac feedback MF-006 R2, the approved PARAMS concept) the dial, then its name, then its value; the value arc in the
@@ -1987,6 +2064,13 @@ bool PixSlider::inRing (juce::Point<float> p) const
 {
     if (! modern::appliesTo (*this) || ! knob || fader) return false;
     const auto& T = modern::live();
+    if (T.polar())
+    {
+        // (PW.7) the band the drawing puts its ring on: from the face's edge outwards
+        if (! rotary && modLo < 0.0f) return false;
+        const auto o = polarDial().dial; const float q = p.getDistanceFrom (o.getCentre()), rr = modern::polar::ringRadius (o.getWidth(), T);
+        return q >= rr * 0.78f && q <= rr + T.s (8);
+    }
     const float px = Theme::px;
     auto a = getLocalBounds().toFloat();
     if (! rotary)   // (PW.6: a synth page's knob - its ring is there once something moves it)
@@ -2087,11 +2171,11 @@ bool paintModernFold (juce::Graphics& g, juce::Component& c, const juce::String&
     if (! modern::appliesTo (c)) return false;
     // a folded panel: the plate's title row alone, a key to open it
     const auto& t = modern::live();
-    auto r = c.getLocalBounds().toFloat().reduced (t.s (2));
-    modern::paint::plate (g, r, t, {});
-    const auto f = t.polar() ? t.label (24) : t.label (17.5f);
+    auto r = c.getLocalBounds().toFloat().reduced (t.polar() ? 0.0f : t.s (2));
+    if (t.polar()) modern::polar::panel (g, r, t); else modern::paint::plate (g, r, t, {});
+    const auto f = t.polar() ? t.label (modern::polar::css (16)) : t.label (17.5f);
     modern::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8  ") + t.caps (title.substring (0, 1) + title.substring (1).toLowerCase()),
-                         r.reduced (t.s (16), 0), f, c.isMouseOver() ? t.text : t.muted, juce::Justification::centredLeft);
+                         r.reduced (t.s (t.polar() ? 9 : 16), 0), f, c.isMouseOver() ? t.text : t.muted, juce::Justification::centredLeft);
     return true;
 }
 
@@ -2181,8 +2265,24 @@ int LeverSwitch::preferredWidth (float px) const
 
 int LeverSwitch::preferredHeight (float px) const { return (int) std::ceil (px * 8.5f * (float) options.size() + px * 2 + px * 9.5f); }
 
+juce::Rectangle<float> LeverSwitch::polarKey (int k) const
+{
+    // its settings one under another, centred where a dial would be, its name where a dial's name is
+    const auto& T = modern::live();
+    const int n = std::max (1, options.size());
+    const float names = T.s (modern::polar::css (14) * 1.18f) * 2.0f, gap = T.s (3), room = (float) getHeight() - names;
+    const float kh = juce::jlimit (T.s (15), T.s (26), (room - gap * (float) (n - 1)) / (float) n), w = std::min ((float) getWidth() - T.s (6), T.s (104));
+    const float y0 = std::max (0.0f, (room - kh * (float) n - gap * (float) (n - 1)) * 0.5f);
+    return { ((float) getWidth() - w) * 0.5f, y0 + (kh + gap) * (float) k, w, kh };
+}
+
 int LeverSwitch::pickAt (float y) const
 {
+    if (modern::appliesTo (*this) && modern::live().polar())
+    {
+        for (int k = 0; k < options.size(); ++k) if (y < polarKey (k).getBottom() + 1.5f) return k;
+        return std::max (0, options.size() - 1);
+    }
     return juce::jlimit (0, std::max (0, options.size() - 1), (int) ((y - Theme::px) / lineH()));
 }
 
@@ -2194,6 +2294,14 @@ void LeverSwitch::paint (juce::Graphics& g)
         // (UI-4) on a modern synth page: a vertical segmented selector - one key per setting, the chosen one lit - in the
         // lever's own rows (pickAt is unchanged), the name under it
         const auto& T = modern::live();
+        if (T.polar())
+        {
+            modern::State ps; ps.enabled = isEnabled();
+            for (int k = 0; k < options.size(); ++k) { ps.hover = isMouseOver() && polarKey (k).contains (getMouseXYRelative().toFloat()); modern::polar::key (g, polarKey (k), T, options[k].toUpperCase(), k == selected, modern::KeyKind::Normal, ps, 0); }
+            const float ny = polarKey (options.size() - 1).getBottom() + T.s (4);
+            modern::paint::text (g, name.toUpperCase(), { 0.0f, ny, (float) getWidth(), T.s (20) }, T.label (modern::polar::css (14)), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+            return;
+        }
         const float lh = lineH();
         const auto w = std::min ((float) getWidth() - px * 2, std::max (px * 24.0f, (float) preferredWidth (px)));
         const float x0 = ((float) getWidth() - w) * 0.5f;

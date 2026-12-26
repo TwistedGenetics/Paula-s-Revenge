@@ -607,7 +607,7 @@ struct Ui2Test
             // (Beta 3.1: the header has three rows - the marker row, the position number, the block's name)
             const float mh = lane.markerRowH();
             auto head = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), mh + (hh - mh) * 0.3f); };
-            auto mark = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), mh * 0.5f); };
+            auto mark = [&] (int pos) { auto c = lane.columnRect (pos); return juce::Point<float> (c.getCentreX(), (lane.markerRowTop() + mh) * 0.5f); };
             auto click = [&] (juce::Point<float> at, juce::ModifierKeys mods = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier))
             { lane.mouseDown (ev (lane, at, mods, at)); lane.mouseUp (ev (lane, at, mods.withoutMouseButtons(), at)); pump (2); };
 
@@ -8362,7 +8362,7 @@ struct Ui2Test
 
         // (4) a section's name on the arranger: its first position
         startSong(); r.play (kLine * 2);
-        const float my = lane.markerRowH() * 0.5f;
+        const float my = (lane.markerRowTop() + lane.markerRowH()) * 0.5f;
         float mx = -1.0f;
         for (float x = 0.0f; x < (float) lane.getWidth(); x += 2.0f) if (lane.markerNameAt (x) == 2) { mx = x + 1.0f; break; }
         if (mx >= 0.0f) lane.mouseDown (mouseAt (lane, { mx, my }));

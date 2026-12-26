@@ -189,6 +189,8 @@ private:
     int extraCols = 0;
     bool dropDisplay = false;          // (the last resort when even the smallest knobs don't fit: no display on this page)
     bool searching = false, lastFit = true;   // (v1.01 II: the layout tried with bigger and smaller knobs, more columns)
+    void layoutPolar();                // (PW.7) the approved POLAR page: its heading line, modules in rows that fill the page
+    int polarHost = -1; juce::Rectangle<float> polarGraph;   // (the module its display is in, and where)
     void layoutOnce();                 // (a column more than the heights alone ask for: boxes never pack perfectly)
     // (v1.01 II) the panel's own name and line under it; its display (what it plays, drawn from its settings)
     juce::String model, tagline;

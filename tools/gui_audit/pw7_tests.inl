@@ -197,18 +197,19 @@
             auto one = [&] (const char* name, const std::function<void (Rig&)>& go)
             {
                 if (! only.isEmpty() && ! only.contains (name)) return;
+                prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
                 Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
                 pr.replaceSong (std::move (*pw7Song())); pr.updateMixerEffects();
-                auto map = [&] (int bank, int src, int target, int param, float amt) { prv::ui::mapBankSource (pr, bank, src, target, param, amt, prv::ui::ModPage::targetName (pr, target, param)); };
                 const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);
+                auto map = [&] (int bank, int src, int target, int param, float amt) { prv::ui::mapBankSource (pr, bank, src, target, param, amt, target == ins ? juce::String ("ACID: ") + juce::String (ps[(size_t) param].name) : prv::ui::ModPage::targetName (pr, target, param)); };
                 auto find = [&] (const char* n) { for (int i = 0; i < (int) ps.size(); ++i) if (juce::String (ps[(size_t) i].name).containsIgnoreCase (n)) return i; return 1; };
                 map (1, 0, ins, find ("CUTOFF"), 0.42f); map (1, 0, ins, find ("RES"), 0.17f); map (1, prv::kBankEnv0, ins, find ("ACCENT"), 0.25f); map (1, 0, prv::instrumentSlot (1, 0), 0, 0.28f); map (1, prv::kBankDraw0, prv::instrumentSlot (1, 0), 1, 0.30f);
                 map (prv::kChanBank0, 0, prv::kModStripBase, 0, 0.22f);
-                auto& st = pr.editorState; st.instrument = 1; st.block = 0; st.seqPos = 0; st.line = 16; st.showFx2 = true; st.showLane = true; st.sampleFolder = "/tmp/pw7files";
+                auto& st = pr.editorState; st.instrument = 1; st.block = 0; st.seqPos = 0; st.line = 16; st.showFx2 = true; st.showLane = true; st.showSpectrum = false; st.sampleFolder = "/tmp/pw7files";
                 ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (8);
                 go (r); settle(); ed.timerCallback(); pump (4); ed.resized(); ed.timerCallback(); pump (4);
                 snapTo (ed, out, juce::String (name) + "_" + sz + ".png"); line ("   " + juce::String (name) + " " + sz);
-                pr.player.stop(); prv::ui::BankPreview::get().setOn (false);
+                pr.player.stop(); prv::ui::BankPreview::get().setOn (false); prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
             };
             one ("home", [] (Rig&) {});
             one ("home_playing", [] (Rig& r) { r.proc->player.playSong(); r.play (120); });
@@ -216,6 +217,8 @@
             one ("home_edit", [] (Rig& r) { r.proc->editorState.editMode = true; r.ed->refreshAll(); });
             one ("focus_sequence", [] (Rig& r) { r.ed->setFocusSection (F::Sequence); }); one ("focus_arranger", [] (Rig& r) { r.ed->setFocusSection (F::Arranger); });
             one ("focus_block", [] (Rig& r) { r.ed->setFocusSection (F::Block); }); one ("focus_instruments", [] (Rig& r) { r.ed->setFocusSection (F::Instruments); });
+            one ("bigview", [] (Rig& r) { r.proc->editorState.fourTrackView = true; r.ed->refreshAll(); r.ed->resized(); });
+            one ("spectrum", [] (Rig& r) { r.proc->editorState.showSpectrum = true; r.ed->resized(); });
             one ("showall", [] (Rig& r) { r.ed->setSequenceShowAll (true); });
             one ("pattern_focus", [] (Rig& r) { r.ed->panelsBtn.triggerClick(); settle(); });
             one ("automation", [] (Rig& r) { r.ed->autoBtn.triggerClick(); settle(); });
@@ -224,6 +227,8 @@
             one ("rec_options", [] (Rig& r) { if (r.ed->editBtn.onRightClick) r.ed->editBtn.onRightClick(); pump (10); });
             one ("load_kinds", [] (Rig& r) { r.ed->showLoadMenu(); pump (10); });
             one ("params", [] (Rig& r) { r.ed->goNav (N::Params); }); one ("synth", [] (Rig& r) { r.ed->goNav (N::Builtin); });
+            one ("synth_focus", [] (Rig& r) { r.ed->goNav (N::Builtin); settle(); r.ed->bankDock.focusBtn.triggerClick(); settle(); }); one ("synth_dock_closed", [] (Rig& r) { r.ed->goNav (N::Builtin); settle(); r.ed->bankDock.foldBtn.triggerClick(); settle(); });
+            for (const std::string bk : { prv::kSubKey, prv::kReeseKey, prv::kRaveKey, prv::kRomKey, prv::kMorphKey, prv::kTg101Key, prv::kPadKey, prv::kGrainKey, prv::kHelixKey, prv::kCraftyKey, prv::kDrum808Key, prv::kDrum909Key }) one (("eng_" + juce::String (bk).fromFirstOccurrenceOf (":", false, false).toLowerCase()).toRawUTF8(), [bk] (Rig& r) { auto& in = r.proc->song.instruments[1]; in.pluginKey = bk; in.pluginName = juce::String (bk).toStdString(); in.pluginState.clear(); r.ed->refreshAll(); r.ed->goNav (N::Builtin); });
             one ("sample", [] (Rig& r) { r.proc->editorState.instrument = 0; r.ed->refreshAll(); r.ed->goNav (N::Builtin); });
             one ("host", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false } }); r.proc->pluginHost.showWindows = false; r.proc->editorState.instrument = 2; r.ed->refreshAll(); r.ed->setView (V::Synth); pump (4); chooseTestInstrument (r.ed->synthPage, "PRV SYNTH A"); pump (40); });
             one ("fx", [] (Rig& r) { r.ed->goNav (N::InstrFx); }); one ("direct_trackfx", [] (Rig& r) { r.ed->goNav (N::TrackFx); });

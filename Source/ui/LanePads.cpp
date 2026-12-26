@@ -1,4 +1,5 @@
 #include "LanePads.h"
+#include "modern/PolarPaint.h"
 #include "PixelFont.h"
 #include "InlineEdit.h"
 #include "Panels.h"
@@ -11,30 +12,53 @@ ArrangeLane::ArrangeLane (PaulaProcessor& p) : proc (p)
 {
     wheel.maxPerEvent = 2;   // (PG-017; its rate is set from the column's width at each event: a column per column's width moved)
     setOpaque (true);
+    hideBtn.getProperties().set ("prvModern", true);
+    hideBtn.setClickingTogglesState (false); hideBtn.setToggleState (true, juce::dontSendNotification);
+    hideBtn.setWantsKeyboardFocus (false); hideBtn.setMouseClickGrabsKeyboardFocus (false);
+    hideBtn.onClick = [this] { if (onHide) onHide(); };
+    addChildComponent (hideBtn);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);   // (taken in mouseDown, so a click that only scrolls doesn't)
     ops.onDone = [this] (const juce::String& m) { keepVisible (proc.editorState.seqPos); changed (m); };
 }
 
-float ArrangeLane::colW() const    { return PixelFont::textWidth ("0000000", Theme::px); }   // (room for a short section name)
+bool ArrangeLane::polar() const { return modern::live().polar() && Theme::skin.custom() && ! Theme::skin.ledTitles; }
+float ArrangeLane::x0() const { return polar() ? modern::live().s (7) : 0.0f; }
+float ArrangeLane::markerRowTop() const { return polar() ? modern::live().s (34) : 0.0f; }
+void ArrangeLane::resized()
+{
+    hideBtn.setVisible (polar());
+    if (! polar()) return;
+    const auto& t = modern::live();
+    hideBtn.setBounds (juce::Rectangle<float> ((float) getWidth() - t.s (7 + 36), t.s (7), t.s (36), t.s (23)).toNearestInt());
+}
+// (PW.7) POLAR: the approved strip - a title row, then a cell of 112 for each position; a short song's cells share the width
+float ArrangeLane::colW() const
+{
+    if (! polar()) return PixelFont::textWidth ("0000000", Theme::px);   // (room for a short section name)
+    const float cell = modern::live().s (114), room = (float) getWidth() - 2.0f * x0();
+    const int n = (int) proc.song.sequence.size() + 1;
+    return room > cell * (float) n ? std::min (cell * 1.6f, room / (float) n) : cell;
+}
 // (Beta 3.1) the header has three rows: the marker (section) name, the position number, and the block's name
-float ArrangeLane::markerRowH() const { return PixelFont::textHeight (Theme::px) + Theme::px * 2; }
-float ArrangeLane::headerH() const { return PixelFont::textHeight (Theme::px) * 3 + Theme::px * 5; }
-float ArrangeLane::scrollH() const { return Theme::px * 3; }   // (the scroll bar under the clips)
+float ArrangeLane::markerRowH() const { return polar() ? markerRowTop() + modern::live().s (22) : PixelFont::textHeight (Theme::px) + Theme::px * 2; }
+float ArrangeLane::headerH() const { return polar() ? markerRowTop() + modern::live().s (60) : PixelFont::textHeight (Theme::px) * 3 + Theme::px * 5; }
+float ArrangeLane::scrollH() const { return polar() ? modern::live().s (8) : Theme::px * 3; }   // (the scroll bar under the clips)
 juce::Rectangle<float> ArrangeLane::scrollThumb() const
 {
     const int n = (int) proc.song.sequence.size() + 1, vis = visibleColumns();   // (+1: the new-block cell)
     if (n <= vis) return {};
     const float w = (float) getWidth(), y = (float) getHeight() - scrollH();
     const float tw = std::max (Theme::px * 8, w * (float) vis / (float) n);
+    if (polar()) { const float inset = x0(), ww = w - inset * 2, t2 = std::max (modern::live().s (30), ww * (float) vis / (float) n); return { inset + (ww - t2) * (float) first / (float) std::max (1, n - vis), y + modern::live().s (2), t2, modern::live().s (3.5f) }; }
     return { (w - tw) * (float) first / (float) std::max (1, n - vis), y + Theme::px * 0.5f, tw, scrollH() - Theme::px * 1.5f };
 }
 juce::Rectangle<float> ArrangeLane::newBlockCell() const
 {
     const int n = (int) proc.song.sequence.size();
     if (n < first || n >= first + visibleColumns()) return {};
-    return { (float) (n - first) * colW(), headerH(), colW(), (float) getHeight() - headerH() - scrollH() };
+    return { x0() + (float) (n - first) * colW(), headerH(), colW(), (float) getHeight() - headerH() - scrollH() };
 }
 void ArrangeLane::scrollTo (int f)
 {
@@ -46,12 +70,13 @@ int ArrangeLane::tracksShown() const { return juce::jlimit (1, kMaxTracks, proc.
 
 int ArrangeLane::preferredHeight() const
 {
+    if (polar()) return juce::roundToInt (modern::live().s (175));
     return (int) std::ceil (headerH() + (float) std::min (tracksShown(), 8) * Theme::px * 5.0f + Theme::px * 2 + scrollH());   // (more than 8: thinner rows)
 }
 
 int ArrangeLane::visibleColumns() const
 {
-    return std::max (1, (int) ((float) getWidth() / colW()));
+    return std::max (1, (int) (((float) getWidth() - 2.0f * x0() + 1.0f) / colW()));
 }
 
 int ArrangeLane::currentPos() const
@@ -73,11 +98,12 @@ juce::Rectangle<float> ArrangeLane::columnRect (int pos) const
 {
     const int vis = visibleColumns();
     if (pos < first || pos >= first + vis || pos >= (int) proc.song.sequence.size()) return {};
-    return { (float) (pos - first) * colW(), 0.0f, colW(), (float) getHeight() };
+    return { x0() + (float) (pos - first) * colW(), 0.0f, colW(), (float) getHeight() };
 }
 
 int ArrangeLane::columnAt (float x) const
 {
+    x -= x0();
     if (x < 0) return -1;
     const int pos = first + (int) (x / colW());
     return pos < (int) proc.song.sequence.size() && (pos - first) < visibleColumns() ? pos : -1;
@@ -110,8 +136,102 @@ void ArrangeLane::tick()
     repaint();
 }
 
+// the approved sections' colours by their names; another name: the next of the same colours, by its number in the song
+juce::Colour ArrangeLane::polarSection (int pos) const
+{
+    namespace P = modern::polar;
+    static const std::pair<const char*, juce::uint32> named[] = { { "INTRO", 0x47cdec }, { "BUILD", 0x70adea }, { "SECOND DROP", 0xb6a1ed }, { "DROP A", 0xb69af1 }, { "DROP B", 0x5bd6b1 }, { "DROP", 0x5bd6b1 }, { "BREAK", 0xd9bf89 }, { "OUTRO", 0x8ea7d3 }, { "BRIDGE", 0x86b6f4 } };
+    int idx = -1;
+    for (int i = 0; i < (int) proc.song.sections.size(); ++i) if (proc.song.sections[(size_t) i].pos <= pos) idx = i;
+    if (idx < 0) return P::col::of (0x77b6d0);
+    const auto name = juce::String (proc.song.sections[(size_t) idx].name).trim().toUpperCase();
+    for (const auto& [n, c] : named) if (name == n) return P::col::of (c);
+    static const juce::uint32 more[] = { 0x47cdec, 0x70adea, 0x5bd6b1, 0xd9bf89, 0xb6a1ed, 0xe79bb9, 0x8ea7d3, 0xb69af1 };
+    return P::col::of (more[idx % 8]);
+}
+
+void ArrangeLane::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar;
+    const auto& T = modern::live();
+    auto S = [&] (float v) { return T.s (v); };
+    const auto& song = proc.song;
+    const int n = (int) song.sequence.size(), cur = currentPos(), nT = std::max (tracksShown(), 8), selA = ops.selStart(), selB = ops.selEnd();
+    const bool running = proc.player.isPlaying() && proc.player.getMode() == Player::Mode::Song, rec = running && proc.editorState.editMode;
+    g.fillAll (P::col::of (0x111923));
+    {
+        const auto row = juce::Rectangle<float> (S (7), S (7), (float) getWidth() - S (14), S (23));
+        modern::paint::text (g, "SONG ARRANGER", row, T.label (P::css (13)), hasKeyboardFocus (false) ? P::col::of (0xa8eeff) : P::col::of (0x7ed5f3), juce::Justification::centredLeft);
+        modern::paint::text (g, "CLICK A SECTION TO SELECT ITS BLOCK", row.withRight ((float) hideBtn.getX() - S (8)), T.label (P::css (11)), P::col::of (0x9fb4c4), juce::Justification::centredRight);
+    }
+    juce::Graphics::ScopedSaveState keep (g);
+    g.reduceClipRegion (juce::Rectangle<float> (x0(), markerRowTop(), (float) getWidth() - 2 * x0(), (float) getHeight() - markerRowTop()).getSmallestIntegerContainer());
+    const float top = markerRowTop(), bottom = (float) getHeight() - scrollH(), cw = colW();
+    juce::String lastName;
+    for (int pos = first; pos < n && pos < first + visibleColumns() + 1; ++pos)
+    {
+        auto c = juce::Rectangle<float> (x0() + (float) (pos - first) * cw, top, cw - S (2), bottom - top).toNearestInt().toFloat();
+        const bool on = pos == proc.editorState.seqPos, play = running && pos == cur, picked = ops.hasRange() && pos >= selA && pos <= selB;
+        const auto colour = polarSection (pos);
+        g.setColour (on ? P::col::of (0x193443) : picked ? P::col::of (0x1b2f3c) : P::col::of (0x171f29)); g.fillRoundedRectangle (c, S (2));
+        if (on || picked) { g.setColour (on ? P::col::of (0x66d5f5) : P::col::of (0x3f8ca6)); g.drawRoundedRectangle (c.reduced (0.5f), S (2), std::max (1.0f, S (1))); }
+        if (play) { g.setColour (rec ? P::col::record : P::col::of (0x79d9ad)); g.fillRect (c.withWidth (S (3))); }
+        const auto in = c.reduced (S (5), 0);
+        auto word = [&] (const juce::String& s2, float y, float h, const juce::Font& f, juce::Colour k, juce::Justification j) { g.setFont (f); g.setColour (k); g.drawText (s2, juce::Rectangle<float> (in.getX(), top + S (y), in.getWidth(), S (h)), j, true); };
+        const auto name = sectionNameAt (pos);
+        if (name.isNotEmpty()) word (shownName (name).toUpperCase(), 3, 19, T.label (P::css (14)), colour, juce::Justification::centredLeft);
+        const auto num = juce::String (pos).paddedLeft ('0', 3);
+        word (num, 23, 17, T.mono (15.0f), P::col::of (0xb8c9d6), juce::Justification::centredLeft);
+        if (play) word (juce::String::repeatedString (" ", 0) + juce::String::fromUTF8 (rec ? "\xe2\x97\x8f REC" : "\xe2\x96\xb6"), 23, 17, T.label (P::css (11)), rec ? P::col::record : P::col::of (0x9deac0), juce::Justification::centred);
+        const int blk = song.safeBlock (song.sequence[(size_t) pos]);
+        const auto& b = song.blocks[(size_t) blk];
+        word ("BLK " + juce::String (blk).paddedLeft ('0', 3), 23, 17, T.mono (11.5f), P::col::of (0x9eaebe), juce::Justification::centredRight);
+        word (b.name.empty() ? "#" + juce::String (blk).paddedLeft ('0', 3) : shownName (juce::String (b.name)).toUpperCase(), 41, 18, T.label (P::css (13)), b.name.empty() ? P::col::of (0x8b9aa8) : P::col::of (0xdce8ef), juce::Justification::centredLeft);
+        // a bar for each track that plays in this block
+        const float ty = top + S (63), pitch = (bottom - S (4) - ty) / (float) nT, bh = std::max (1.5f, pitch - std::min (S (3), pitch * 0.36f));
+        for (int t = 0; t < std::min (nT, song.numTracks); ++t)
+        {
+            bool notes = false;
+            for (int l = 0; l < b.lines && ! notes; ++l) { const int nn = b.at (l, t).note; notes = nn != 0 && nn != kNoteOff; }
+            if (! notes) continue;
+            g.setColour (colour.withAlpha (t % 3 == 0 ? 0.9f : 0.6f));
+            g.fillRoundedRectangle (in.getX(), ty + pitch * (float) t, in.getWidth(), bh, 1.0f);
+        }
+        if (play)
+        {
+            const float at = juce::jlimit (0.0f, 1.0f, (float) proc.shownPosition().line / (float) std::max (1, b.lines));
+            g.setColour (P::col::of (0xdffaff)); g.fillRect (std::round (in.getX() + in.getWidth() * at), top + S (60), std::max (1.0f, S (1.5f)), bottom - S (3) - top - S (60));
+        }
+        if (const auto cued = proc.player.cuedSong(); running && pos == cued.pos)   // (items 16 + 50: a song jump waits for it)
+        {
+            g.setColour (P::col::hex); g.drawRoundedRectangle (c.reduced (1.0f), S (2), S (2));
+            const auto chip = juce::Rectangle<float> (S (40), S (17)).withCentre (c.withTrimmedTop (S (60)).getCentre());
+            g.setColour (P::col::of (0x111923).withAlpha (0.92f)); g.fillRoundedRectangle (chip, S (3));
+            modern::paint::text (g, cued.now ? "NOW" : "NEXT", chip, T.label (P::css (12)), P::col::hex, juce::Justification::centred);
+        }
+    }
+    if (const auto nb = newBlockCell(); ! nb.isEmpty())
+    {
+        const auto c = nb.withTop (top).withTrimmedRight (S (2)).reduced (0.5f);
+        g.setColour (P::col::of (0x2f3f4d)); g.drawRoundedRectangle (c, S (2), 1.0f);
+        modern::paint::text (g, "+", c, T.label (P::css (20)), P::col::of (0x9fb4c4), juce::Justification::centred);
+    }
+    if (dragging && ! selecting && dropAt >= 0 && ! (dropAt >= selA && dropAt <= selB + 1))
+    {
+        const float x = x0() + (float) (dropAt - first) * cw - S (2);
+        g.setColour (P::col::focus); g.fillRect (x, top, S (3), bottom - top);
+        juce::Path a; const float q = S (6); a.addTriangle (x + S (1.5f) - q, top, x + S (1.5f) + q, top, x + S (1.5f), top + q * 1.2f); a.addTriangle (x + S (1.5f) - q, bottom, x + S (1.5f) + q, bottom, x + S (1.5f), bottom - q * 1.2f); g.fillPath (a);
+    }
+    if (const auto th = scrollThumb(); ! th.isEmpty())
+    {
+        g.setColour (P::col::of (0x1c2733)); g.fillRoundedRectangle (th.withX (x0()).withWidth ((float) getWidth() - 2 * x0()), S (2));
+        g.setColour (scrollDrag ? P::col::focus : P::col::of (0x51687a)); g.fillRoundedRectangle (th, S (2));
+    }
+}
+
 void ArrangeLane::paint (juce::Graphics& g)
 {
+    if (polar()) { paintPolar (g); return; }
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     const auto& song = proc.song;
@@ -276,6 +396,7 @@ void ArrangeLane::mouseDown (const juce::MouseEvent& e)
 {
     dragFrom = dropAt = -1; dragging = selecting = pressedInside = false; scrollDrag = false;
     grabKeyboardFocus();
+    if ((float) e.y < markerRowTop()) return;   // (POLAR's title row: the keyboard, nothing else)
     // (Beta 3.1) the scroll bar: on the thumb, drag; beside it, a page that way
     if ((float) e.y >= (float) getHeight() - scrollH())
     {
@@ -345,8 +466,8 @@ void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
     {
         const int n = (int) proc.song.sequence.size() + 1, vis = visibleColumns();
         const auto th = scrollThumb();
-        const float span = (float) getWidth() - th.getWidth();
-        if (span > 0) scrollTo (juce::roundToInt (((float) e.x - scrollGrab) / span * (float) std::max (1, n - vis)));
+        const float span = (float) getWidth() - 2.0f * x0() - th.getWidth();
+        if (span > 0) scrollTo (juce::roundToInt (((float) e.x - x0() - scrollGrab) / span * (float) std::max (1, n - vis)));
         return;
     }
     if (dragFrom < 0) return;
@@ -366,7 +487,7 @@ void ArrangeLane::mouseDrag (const juce::MouseEvent& e)
 void ArrangeLane::placeDrag()
 {
     const int n = (int) proc.song.sequence.size();
-    const float x = juce::jlimit (0.0f, (float) getWidth() - 1.0f, lastDragX);
+    const float x = juce::jlimit (0.0f, (float) getWidth() - 1.0f, lastDragX - x0());
     if (selecting)
     {
         const int pos = juce::jlimit (0, n - 1, first + (int) (x / colW()));
@@ -409,7 +530,7 @@ void ArrangeLane::mouseUp (const juce::MouseEvent& e)
 void ArrangeLane::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int pos = columnAt ((float) e.x);
-    if (pos < 0 || (float) e.y >= (float) getHeight() - scrollH()) return;
+    if (pos < 0 || (float) e.y >= (float) getHeight() - scrollH() || (float) e.y < markerRowTop()) return;
     if ((float) e.y < markerRowH())
     {
         // (PG-003, corrected in Beta 3.1) on a marker's name: that name is edited. Anywhere else in the marker row: a NEW
@@ -429,9 +550,9 @@ int ArrangeLane::markerNameAt (float x) const
     for (const auto& s : proc.song.sections)
     {
         if (s.pos < first || s.name.empty()) continue;
-        const float x0 = (float) (s.pos - first) * colW();
-        const float w = std::max (colW(), PixelFont::textWidth (shownName (juce::String (s.name)), px) + px * 2);
-        if (x >= x0 && x < x0 + w) return s.pos;
+        const float from = x0() + (float) (s.pos - first) * colW();
+        const float w = polar() ? colW() : std::max (colW(), PixelFont::textWidth (shownName (juce::String (s.name)), px) + px * 2);
+        if (x >= from && x < from + w) return s.pos;
     }
     return -1;
 }
@@ -442,9 +563,9 @@ void ArrangeLane::renameBlockAt (int pos)
     if (pos < first || pos >= n) return;
     const int blk = proc.song.safeBlock (proc.song.sequence[(size_t) pos]);
     const float px = Theme::px;
-    const float x = (float) (pos - first) * colW();
+    const float x = x0() + (float) (pos - first) * colW();
     const float w = std::min (std::max (colW() * 2.5f, PixelFont::textWidth ("000000000000", px)), std::max (colW(), (float) getWidth() - x));
-    const auto area = juce::Rectangle<float> (std::min (x, (float) getWidth() - w), px * 2.0f + PixelFont::textHeight (px) * 2, w, PixelFont::textHeight (px) + px * 2.0f).getSmallestIntegerContainer();
+    const auto area = polar() ? juce::Rectangle<float> (std::min (x, (float) getWidth() - w), markerRowTop() + modern::live().s (38), w, modern::live().s (24)).getSmallestIntegerContainer() : juce::Rectangle<float> (std::min (x, (float) getWidth() - w), px * 2.0f + PixelFont::textHeight (px) * 2, w, PixelFont::textHeight (px) + px * 2.0f).getSmallestIntegerContainer();
     juce::Component::SafePointer<ArrangeLane> safe (this);
     openInlineEdit (nameEdit, *this, area, juce::String (proc.song.blocks[(size_t) blk].name).trim(), 24, [safe, blk] (const juce::String& typed)
     {
@@ -481,9 +602,9 @@ void ArrangeLane::editMarker (int start, int end)
     while (start + span < n && sectionNameAt (start + span).isEmpty()) ++span;
     if (end >= start) span = end - start + 1;
     const float px = Theme::px;
-    const float x = (float) (start - first) * colW();
+    const float x = x0() + (float) (start - first) * colW();
     const float w = juce::jlimit (colW() * 2.0f, std::max (colW() * 2.0f, (float) getWidth() - x), (float) span * colW());
-    const auto area = juce::Rectangle<float> (x, 0.0f, w, PixelFont::textHeight (px) + px * 2.0f).getSmallestIntegerContainer();
+    const auto area = polar() ? juce::Rectangle<float> (x, markerRowTop(), w, modern::live().s (24)).getSmallestIntegerContainer() : juce::Rectangle<float> (x, 0.0f, w, PixelFont::textHeight (px) + px * 2.0f).getSmallestIntegerContainer();
     juce::Component::SafePointer<ArrangeLane> safe (this);
     openInlineEdit (nameEdit, *this, area, fresh ? juce::String() : sectionNameAt (start), 16, [safe, start, fresh, end, before] (const juce::String& typed)
     {

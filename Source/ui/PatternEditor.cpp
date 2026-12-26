@@ -1,4 +1,6 @@
 // Paula's Revenge - the pattern (block) editor
+#include "modern/PolarPaint.h"
+#include <map>
 #include "PatternEditor.h"
 #include "InlineEdit.h"
 #include "SeqEditor.h"
@@ -142,7 +144,7 @@ bool PatternEditor::allTracksShown() const
 {
     return allMode != kAllOff && onlyTrack < 0 && isModern() && modern::live().polar() && ! st.fourTrackView && proc.song.numTracks > 8;
 }
-float PatternEditor::gutter() const { return modern::live().s (tightTracks() ? 4.0f : 14.0f); }
+float PatternEditor::gutter() const { return modern::live().s (tightTracks() || polarCells() ? 4.0f : 14.0f); }
 bool PatternEditor::noteOnly() const
 {
     // (16 CH beside the side panels: note and instrument need 6 characters at 0.8 at least; 1024 x 700 hasn't the room - the note
@@ -177,7 +179,7 @@ juce::Rectangle<float> TrackBankBar::bankRect (int i) const
     if (inlineRow)
     {
         const int n = std::max (1, banks());
-        const float gap = modern::live().s (6);
+        const float gap = modern::live().s (modern::live().polar() ? 2 : 6);
         const float w = ((float) getWidth() - gap * (float) (n - 1)) / (float) n;
         return { (float) i * (w + gap), 0.0f, w, (float) getHeight() };
     }
@@ -202,7 +204,8 @@ void TrackBankBar::paint (juce::Graphics& g)
             {
                 const auto r = bankRect (i).reduced (t.s (1));
                 const float th = juce::jlimit (16.0f, 20.0f, r.getWidth() / t.scale * 0.25f);
-                if (i == cur)
+                if (t.polar()) modern::polar::key (g, r, t, i < pages ? juce::String (i * pg + 1).paddedLeft ('0', 2) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (std::min (nt, (i + 1) * pg)).paddedLeft ('0', 2) : name (i), i == cur, modern::KeyKind::Normal, {}, 0);
+                else if (i == cur)
                 {
                     g.setColour (t.hot); g.fillRoundedRectangle (r, t.s (t.keyRadius));
                     modern::paint::text (g, name (i), r, t.label (th), juce::Colours::white, juce::Justification::centred);
@@ -679,7 +682,16 @@ int PatternEditor::pageTracks() const
 
 bool PatternEditor::isModern() const { return onlyTrack < 0 && modern::appliesTo (*this); }
 bool PatternEditor::scopesShown() const { return isModern() ? st.modernScopes : st.scopes; }
-float PatternEditor::arrowsW() const { return isModern() ? modern::live().s (26) : Theme::px * 10.0f; }
+bool PatternEditor::polarCells() const { return isModern() && modern::live().polar(); }
+float PatternEditor::rowHeadW() const { return modern::live().s (polarCells() ? 36.0f : 82.0f); }
+juce::Rectangle<float> PatternEditor::cellArea (int slot, int group) const
+{
+    static const float weight[4] = { 1.6f, 0.95f, 1.45f, 1.45f };   // (the reference's columns; its VL is part of a command here)
+    const float x = trackLeft (slot) + modern::live().s (3), w = trackW() - modern::live().s (allTracksShown() ? 8 : 13);   // (the meter at the right)
+    float all = 0, before = 0; for (int k = 0; k < cellGroups(); ++k) { all += weight[k]; if (k < group) before += weight[k]; }
+    return { x + w * before / all, 0.0f, w * weight[juce::jlimit (0, 3, group)] / all, 1.0f };
+}
+float PatternEditor::arrowsW() const { return isModern() ? modern::live().s (modern::live().polar() ? 22 : 26) : Theme::px * 10.0f; }
 
 float PatternEditor::trackLeft (int slot) const
 {
@@ -696,6 +708,7 @@ int PatternEditor::slotAt (float x) const
 juce::Rectangle<float> PatternEditor::muteRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
+    if (polarCells()) return h.getWidth() < t.s (88) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (45), h.getY() + t.s (7), t.s (20), t.s (21));
     if (allTracksShown())   // (ALL 16: smaller keys; none - and nothing to click - where even those don't fit: the mixer has them)
         return h.getWidth() < t.s (66) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (44), h.getY() + t.s (6), t.s (20), t.s (20));
     return { h.getRight() - t.s (60) - t.s (4), h.getY() + t.s (5), t.s (28), t.s (24) };
@@ -703,6 +716,7 @@ juce::Rectangle<float> PatternEditor::muteRect (int slot) const
 juce::Rectangle<float> PatternEditor::soloRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
+    if (polarCells()) return h.getWidth() < t.s (88) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (24), h.getY() + t.s (7), t.s (20), t.s (21));
     if (allTracksShown())
         return h.getWidth() < t.s (66) ? juce::Rectangle<float>() : juce::Rectangle<float> (h.getRight() - t.s (22), h.getY() + t.s (6), t.s (20), t.s (20));
     return { h.getRight() - t.s (30) - t.s (4), h.getY() + t.s (5), t.s (28), t.s (24) };
@@ -735,6 +749,16 @@ float PatternEditor::fontPx() const
     {
         // (UI-2) JetBrains Mono at the approved 19.5 px a 1440 x 940 window, smaller only if a track would not hold it
         const auto& t = modern::live();
+        if (polarCells())
+        {
+            // (PW.7) the approved 14 px type; narrower only when the tightest column can't hold its digits
+            const int n = cellGroups(); const int chars[4] = { 3, 2, 3, 3 };
+            float cell = t.s (7.4f);
+            for (int k = 0; k < n; ++k) cell = std::min (cell, (cellArea (0, k).getWidth() - 1.0f) / (float) chars[k]);
+            float p = std::max (t.s (4.0f), cell) / (float) PixelFont::kCellW;
+            if (blockView() > 0 && viewFitsPage()) p = juce::jlimit (std::min (p, t.s (0.62f)), p, viewRowTarget() / 14.0f);
+            return p;
+        }
         const float avail = tightTracks() ? trackW() - gutter() - t.s (4) : trackW() - t.s (14) - t.s (18);   // (16 CH: a slim gutter and meter)
         // (ALL 16: the note and instrument only - 6 characters; the effect mark sits in the gutter - so the text keeps a readable size)
         float px = juce::jlimit (tightTracks() ? 0.8f : 1.0f, t.s (2.0f), avail / (float) (PixelFont::kCellW * (allTracksShown() ? (noteOnly() ? 3 : 6) : (st.showFx2 ? 14 : 10))));   // (16 CH beside the panels: down to 0.8 - the panels' room is the cost)
@@ -929,9 +953,10 @@ float PatternEditor::rowH() const
         const float area = std::max (1.0f, (float) getHeight() - (tabH() + scopeH()) - helpReserve());
         return std::max (tight, area / (float) std::max (1, pageLines()));
     }
+    if (polarCells()) return std::round (modern::live().s (24.0f));
     return isModern() ? std::max (modern::live().s (22.4f), fontPx() * 10.5f) : fontPx() * (PixelFont::kCellH + 3);
 }
-float PatternEditor::tabH() const     { return isModern() ? modern::live().s (64) : fontPx() * 24; }
+float PatternEditor::tabH() const     { return isModern() ? modern::live().s (polarCells() ? 54 : 64) : fontPx() * 24; }
 float PatternEditor::scopeH() const   { return scopesShown() ? (isModern() ? modern::live().s (52) : fontPx() * 20) : 0.0f; }
 float PatternEditor::headerH() const  { return tabH() + scopeH(); }
 
@@ -951,6 +976,7 @@ juce::Rectangle<float> PatternEditor::headerRect (int slot) const
     if (isModern())
     {
         const auto& t = modern::live();
+        if (polarCells()) return { trackLeft (slot), 0.0f, trackW(), t.s (34) };
         return juce::Rectangle<float> (trackLeft (slot), t.s (3), trackW(), t.s (60)).reduced (t.s (4), t.s (3));
     }
     const float cw = fontPx() * PixelFont::kCellW;
@@ -992,7 +1018,7 @@ void PatternEditor::setPanFromX (int t, float x)
 }
 juce::Rectangle<float> PatternEditor::cornerRect() const
 {
-    if (isModern()) return { 0, 0, modern::live().s (82), tabH() };
+    if (isModern()) return { 0, 0, rowHeadW(), tabH() };
     const float px = fontPx();
     const float cw = px * PixelFont::kCellW;
     return juce::Rectangle<float> (0, 0, lineNumW() - cw * 0.75f, headerH()).reduced (px * 0.75f, px);
@@ -1009,11 +1035,17 @@ float PatternEditor::trackW() const
         return std::max (1.0f, ((float) getWidth() - lineNumW() + gutter() - arrowsW()) / (float) std::max (1, visibleTracks()));
     return fontPx() * PixelFont::kCellW * trackChars();
 }
-float PatternEditor::lineNumW() const { return isModern() ? modern::live().s (96) : fontPx() * (PixelFont::kCellW * kLineNumChars + 3); }
+float PatternEditor::lineNumW() const { return polarCells() ? rowHeadW() + gutter() : isModern() ? modern::live().s (96) : fontPx() * (PixelFont::kCellW * kLineNumChars + 3); }
 int   PatternEditor::colChars (int column) const { return column == 0 ? 3 : 1; }
 
 float PatternEditor::colX (int slot, int column) const
 {
+    if (polarCells())
+    {
+        static const int groupOf[9] = { 0, 1, 1, 2, 2, 2, 3, 3, 3 }, inGroup[9] = { 0, 0, 1, 0, 1, 2, 0, 1, 2 }, chars[4] = { 3, 2, 3, 3 };
+        const int gr = groupOf[column]; const float cw = fontPx() * PixelFont::kCellW; const auto a = cellArea (slot, gr);
+        return a.getX() + (a.getWidth() - cw * (float) chars[gr]) * 0.5f + cw * (float) inGroup[column];
+    }
     return lineNumW() + slot * trackW() + kColOffset[column] * fontPx() * PixelFont::kCellW;
 }
 
@@ -1127,9 +1159,64 @@ void PatternEditor::mouseExit (const juce::MouseEvent&)
     if (hoverHeaderTrack >= 0) { hoverHeaderTrack = -1; repaint (0, 0, getWidth(), (int) std::ceil (headerH())); }
 }
 
+// (PW.7) the approved track heads: the number in the track's colour and the name, a line of that colour over it; M and S; the columns' names
+void PatternEditor::paintPolarHeader (juce::Graphics& g)
+{
+    namespace P = modern::polar;
+    const auto& t = modern::live();
+    auto S = [&] (float v) { return t.s (v); };
+    const int nVis = visibleTracks(), first = firstTrack();
+    const float headH = S (34);
+    g.setColour (P::col::of (0x232e39)); g.fillRect (0.0f, 0.0f, (float) getWidth(), headH);
+    g.setColour (P::col::of (0x18212b)); g.fillRect (0.0f, headH, (float) getWidth(), tabH() - headH);
+    if (proc.player.fill.load()) { g.setColour (P::col::hex); g.fillRect (cornerRect()); modern::paint::text (g, "FILL", cornerRect(), t.label (P::css (13)), t.window, juce::Justification::centred); }
+    else modern::paint::text (g, "ROW", cornerRect().withHeight (headH), t.label (P::css (10)), P::col::of (0x93a5b5), juce::Justification::centred);
+    const auto live = proc.player.isPlaying() && st.editMode;
+    for (int s = 0; s < nVis; ++s)
+    {
+        const int tr = first + s;
+        const auto h = headerRect (s).toNearestInt().toFloat();
+        const bool muted = proc.player.mute[tr].load(), on = tr == st.track;
+        const auto col = muted ? P::col::of (0x657783) : t.trackColour[tr % 8];
+        g.setGradientFill (juce::ColourGradient (on ? P::col::of (0x173b4d) : P::col::of (0x34434e), 0, h.getY(), on ? P::col::of (0x15313e) : P::col::of (0x202832), 0, h.getBottom(), false)); g.fillRect (h);
+        if (! muted && flash[tr] > 0.02f) { g.setColour (col.withAlpha (0.20f * flash[tr])); g.fillRect (h); }
+        g.setColour (P::col::of (0x465561)); g.drawRect (h, 1.0f);
+        g.setColour (col); g.fillRect (h.withHeight (std::max (2.0f, S (2))));
+        const auto own = juce::String (proc.song.trackNames[(size_t) tr]);
+        auto a = h.withTrimmedLeft (S (5)).withRight (muteRect (s).isEmpty() ? h.getRight() - S (2) : muteRect (s).getX() - S (3));
+        const auto nf = t.label (P::css (12)); const auto num = juce::String (tr + 1).paddedLeft ('0', 2);
+        const float nw = juce::GlyphArrangement::getStringWidth (nf, num);
+        modern::paint::text (g, num, a.removeFromLeft (nw + S (1)), nf, col, juce::Justification::centredLeft); a.removeFromLeft (S (4));
+        const auto name = own.isNotEmpty() ? own.toUpperCase() : nVis > 8 ? juce::String() : "TRACK " + juce::String (tr + 1);
+        const auto ink = muted ? t.muted : on ? P::col::of (0xbaf3ff) : t.text;
+        auto f = t.label (P::css (15));
+        if (const float w = juce::GlyphArrangement::getStringWidth (f, name); w > a.getWidth() && a.getWidth() > S (8)) f = f.withHorizontalScale (std::max (0.8f, a.getWidth() / w));
+        const float over = juce::GlyphArrangement::getStringWidth (f, name) - a.getWidth();
+        if (over > 1.0f && a.getWidth() > S (8) && (on || tr == hoverHeaderTrack))
+        {
+            // (item 51: a name that doesn't fit moves on the track picked or pointed at)
+            const double speed = S (28), travel = over / speed, pause = 1.5, ph = std::fmod (juce::Time::getMillisecondCounterHiRes() / 1000.0, pause + travel + pause);
+            const float off = ph < pause ? 0.0f : ph < pause + travel ? (float) ((ph - pause) * speed) : over;
+            juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (a.toNearestInt());
+            modern::paint::text (g, name, a.withX (a.getX() - off).withWidth (a.getWidth() + over + S (2)), f, ink, juce::Justification::centredLeft);
+            marqueeShown = true;
+        }
+        else if (a.getWidth() > S (8)) { g.setFont (f); g.setColour (ink); g.drawText (name, a, juce::Justification::centredLeft, true); }
+        if (! muteRect (s).isEmpty()) P::key (g, muteRect (s), t, "M", proc.muteSolo.trackMute[tr], modern::KeyKind::Record, {}, P::css (11));
+        if (! soloRect (s).isEmpty()) P::key (g, soloRect (s), t, "S", proc.muteSolo.trackSolo[tr], modern::KeyKind::Secondary, {}, P::css (11));
+        if (((instrTracks >> tr) & 1u) != 0) { g.setColour (t.accent.withAlpha (0.8f)); g.fillRect (h.withTop (h.getBottom() - std::max (2.0f, S (2)))); }   // (item 22: the picked instrument plays on this track)
+        if (live && on) { g.setColour (P::col::record.withAlpha (recordOutlineAlpha())); g.drawRect (h, S (2)); }
+        static const char* heads[] = { "NOTE", "IN", "FX", "FX2" };
+        for (int k = 0; k < cellGroups(); ++k)
+            if (const auto c = cellArea (s, k); c.getWidth() > S (13)) modern::paint::text (g, k == 2 && ! st.showFx2 ? "FX" : heads[k], c.withY (headH).withHeight (tabH() - headH), t.mono (std::min (13.0f, c.getWidth() / t.scale * 0.5f)), P::col::of (0xa2b3c1), juce::Justification::centred);
+        g.setColour (P::col::of (0x34495a)); g.fillRect (h.getX(), headH, 1.0f, tabH() - headH);
+    }
+}
+
 void PatternEditor::paintModernHeader (juce::Graphics& g)
 {
     marqueeShown = false;
+    if (polarCells()) { paintPolarHeader (g); return; }
     // (UI-2) as approved in UI-1: each track a key with an LED in its colour, its name, M and S, AUTO / pan and its bar,
     // a lit line at its foot; BLK and the block number in the corner, the page of tracks under it
     // (PG-018 / PG-019, Beta 3.1) no pan bar; in the normal view the lower row shows the name, the top row the number
@@ -1265,7 +1352,7 @@ void PatternEditor::paint (juce::Graphics& g)
     {
         // the screen: a well in its bezel (the plate around it is the editor's)
         g.fillAll (tk.bezel);   // (the bezel round it is the editor's, as are the plate and POLAR's lit edge)
-        modern::paint::well (g, bounds, tk, true);
+        if (polarCells()) g.fillAll (modern::polar::col::of (0x121a23)); else modern::paint::well (g, bounds, tk, true);
         paintModernHeader (g);
     }
     else g.fillAll (sk.bg);
@@ -1422,6 +1509,29 @@ void PatternEditor::paint (juce::Graphics& g)
         return d >= amount * 0.6f ? c : sk.bg.interpolatedWith (sk.text, amount);
     };
     const auto stripeCol = atLeast (sk.stripe, 0.10f), bandCol = atLeast (sk.band, 0.22f);
+    // (PW.7) POLAR's cells: the type in the column's own colour - note, instrument, command; an empty one three quiet dots
+    const bool pol = polarCells();
+    enum { kNote, kInst, kFx, kDimWords, kHead, kHeadOn, kPolarColours };
+    juce::GlyphArrangement cells[kPolarColours], chordCells[kChordColours], fillCells;
+    juce::RectangleList<float> dots[4];
+    const auto cellFont = tk.label (juce::jlimit (7.0f, modern::polar::css (14), modern::polar::css (14) * cw / tk.s (7.4f)));
+    std::map<juce::juce_wchar, float> charW;
+    auto cellWord = [&] (juce::GlyphArrangement& ga, const juce::String& w, float x, float y)
+    {
+        const float base = y + (rh + cellFont.getAscent() - cellFont.getDescent()) * 0.5f - tk.s (0.5f);
+        int k = 0;
+        for (auto ch : w)
+        {
+            auto it = charW.find (ch); if (it == charW.end()) it = charW.emplace (ch, juce::GlyphArrangement::getStringWidth (cellFont, juce::String::charToString (ch))).first;
+            if (ch != ' ') ga.addLineOfText (cellFont, juce::String::charToString (ch), x + (float) k * cw + (cw - it->second) * 0.5f, base);
+            ++k;
+        }
+    };
+    auto cellDots = [&] (int slot, int group, float y)
+    {
+        const auto a = cellArea (slot, group); const int n = group == 1 ? 2 : 3; const float d = std::max (1.2f, tk.s (1.6f)), gap = tk.s (3.8f), cxm = a.getCentreX();
+        for (int k = 0; k < n; ++k) dots[juce::jmin (group, 2)].addWithoutMerging ({ cxm + ((float) k - (float) (n - 1) * 0.5f) * gap - d * 0.5f, y + rh * 0.5f - d * 0.5f, d, d });
+    };
     for (int r = 0; r < visRows; ++r)
     {
         const int l = firstRow + r;
@@ -1432,8 +1542,14 @@ void PatternEditor::paint (juce::Graphics& g)
 
         if (mod)
         {
-            rowRect = rowRect.reduced (tk.s (3), 0);
-            if (cursorRow)
+            if (! pol) rowRect = rowRect.reduced (tk.s (3), 0);
+            if (pol && cursorRow)
+            {
+                g.setColour (modern::polar::col::rowActive); g.fillRect (rowRect);
+                g.setColour (modern::polar::col::rowActiveEdge); g.fillRect (rowRect.withHeight (1.0f)); g.fillRect (rowRect.withY (rowRect.getBottom() - 1.0f).withHeight (1.0f));
+            }
+            else if (pol) { if (l % gridLines() == 0) { g.setColour (modern::polar::col::rowBeat); g.fillRect (rowRect); } }
+            else if (cursorRow)
             {
                 g.setColour (tk.accent.withAlpha (tk.polar() ? 0.10f : 0.14f)); g.fillRect (rowRect);
                 g.setColour (tk.accent.withAlpha (0.7f));
@@ -1449,7 +1565,14 @@ void PatternEditor::paint (juce::Graphics& g)
             g.fillRect (rowRect.withHeight (std::max (1.0f, px * 0.4f)).withBottomY (rowRect.getBottom()));
         }
         else if (l % gridLines() == 0) { g.setColour (stripeCol); g.fillRect (rowRect); }   // (GRID: every 2 / 4 / 8 / 16)
-        if (playing && playBlock == blk && playLine == l && ! (st.follow && cursorRow))
+        if (pol && playing && playBlock == blk && playLine == l)
+        {
+            // (the line playing: its own mark, apart from the cursor's; red while it is recorded)
+            const auto pc = st.editMode ? modern::polar::col::record : modern::polar::col::of (0xdaf3ff).withAlpha (0.65f);
+            if (! cursorRow) { g.setColour (st.editMode ? modern::polar::col::of (0x40252f) : modern::polar::col::of (0x253949)); g.fillRect (rowRect); }
+            g.setColour (pc); g.fillRect (rowRect.withHeight (1.0f)); g.fillRect (rowRect.withY (rowRect.getBottom() - 1.0f).withHeight (1.0f));
+        }
+        else if (playing && playBlock == blk && playLine == l && ! (st.follow && cursorRow))
         {
             g.setColour (mod ? tk.text.withAlpha (0.75f) : sk.text);
             g.fillRect (rowRect.withHeight (line));
@@ -1458,7 +1581,7 @@ void PatternEditor::paint (juce::Graphics& g)
 
         if (st.loopBlock == blk && l >= st.loopFrom && l <= st.loopTo)
         {
-            auto lr = rowRect.withWidth (mod ? tk.s (82) - rowRect.getX() : lnw - cw * 0.75f - line);
+            auto lr = rowRect.withWidth (mod ? rowHeadW() - rowRect.getX() : lnw - cw * 0.75f - line);
             const auto hot = mod ? tk.hot : sk.hot, dm = mod ? tk.dim : sk.dim;
             g.setColour (st.loopOn ? hot.withAlpha (mod ? 0.25f : 0.45f) : dm.withAlpha (0.35f));
             g.fillRect (lr);
@@ -1468,7 +1591,12 @@ void PatternEditor::paint (juce::Graphics& g)
             if (l == st.loopTo)   g.fillRect (lr.withHeight (line).withBottomY (lr.getBottom()));
         }
         const float ty = std::round (y + (rh - 7 * px) * 0.5f);
-        if (mod) PixelFont::addText (cursorRow ? lnAccent : (l % gridLines() == 0 ? lnMuted : dimText), juce::String (l).paddedLeft ('0', 3), (tk.s (82) - 3 * cw) * 0.5f, ty, px);
+        if (pol)
+        {
+            const auto rf = tk.mono (std::min (14.5f, rh / tk.scale * 0.72f)); const auto num = juce::String::toHexString (l).toUpperCase().paddedLeft ('0', 2);   // (PW.7: the approved line numbers are hexadecimal, as the commands' own digits are; the foot says the line in decimal)
+            cells[cursorRow ? kHeadOn : kHead].addLineOfText (rf, num, (rowHeadW() - juce::GlyphArrangement::getStringWidth (rf, num)) * 0.5f, y + (rh + rf.getAscent() - rf.getDescent()) * 0.5f);
+        }
+        else if (mod) PixelFont::addText (cursorRow ? lnAccent : (l % gridLines() == 0 ? lnMuted : dimText), juce::String (l).paddedLeft ('0', 3), (tk.s (82) - 3 * cw) * 0.5f, ty, px);
         else PixelFont::addText (text, juce::String (l).paddedLeft ('0', 3), px * 2.5f, ty, px);
 
         for (int s = 0; s < nVis; ++s)
@@ -1479,6 +1607,37 @@ void PatternEditor::paint (juce::Graphics& g)
             const juce::String note = noteName (c.note);
             const juce::String ins = c.instr ? hex2 (c.instr) : "--";
             auto fx = [] (uint8_t cm, uint8_t pa) { return (cm == 0 && pa == 0) ? juce::String ("---") : juce::String::charToString ((juce::juce_wchar) commandChar (cm)) + hex2 (pa); };
+            if (pol)
+            {
+                const bool off = c.muted();
+                if (c.note) cellWord (cells[off ? kDimWords : kNote], note, colX (s, 0), y); else cellDots (s, 0, y);
+                if (! noteAlone) { if (c.instr) cellWord (cells[off ? kDimWords : kInst], ins, colX (s, 1), y); else cellDots (s, 1, y); }
+                const FillWrite* pre2 = nullptr;
+                if (fillHere) if (const auto it = fillShown->at.find (l * kMaxTracks + t); it != fillShown->at.end()) pre2 = &it->second;
+                if (compact)
+                {
+                    // (all 16 tracks: a dot for a command, in the gutter before the note; a fill's preview in amber)
+                    const float dr = std::max (1.5f, tk.s (2.0f));
+                    if (pre2 != nullptr || ! c.fx1Empty() || (st.showFx2 && ! c.fx2Empty())) { g.setColour (pre2 != nullptr ? boardcol::amber : modern::polar::col::fx); g.fillEllipse (trackLeft (s) + tk.s (2), y + rh * 0.5f - dr, dr * 2, dr * 2); }
+                    continue;
+                }
+                for (int k = 0; k < (st.showFx2 ? 2 : 1); ++k)
+                {
+                    const uint8_t cm = k ? c.cmd2 : c.cmd, pa = k ? c.param2 : c.param;
+                    if (pre2 != nullptr && fillShown->fx == k)
+                    {
+                        const auto a = cellArea (s, 2 + k); g.setColour (juce::Colour (0xff4a3510)); g.fillRect (juce::Rectangle<float> (a.getX(), y + 1.0f, a.getWidth(), rh - 2.0f));
+                        cellWord (fillCells, fx (pre2->cmd, pre2->param), colX (s, k ? 6 : 3), y);
+                        continue;
+                    }
+                    if (k ? c.fx2Empty() : c.fx1Empty()) { cellDots (s, 2 + k, y); continue; }
+                    auto* ga = &cells[off ? kDimWords : kFx];
+                    if (! off && cm == kCmdChord && pa > 0) if (const int ch = proc.song.chords[(size_t) pa].colour; ch >= 1 && ch <= kChordColours) ga = &chordCells[ch - 1];
+                    cellWord (*ga, fx (cm, pa), colX (s, k ? 6 : 3), y);
+                }
+                if (off) { g.setColour (tk.trackColour[t % 8].withAlpha (0.8f)); g.fillRect (juce::Rectangle<float> (colX (s, 0), y + rh * 0.5f - 0.5f, colX (s, st.showFx2 ? 8 : 5) + cw - colX (s, 0), std::max (1.0f, tk.s (1.2f)))); }
+                continue;
+            }
             bool barStart = false;
             if (sk.noteBars && l < barRows)
             {
@@ -1571,8 +1730,8 @@ void PatternEditor::paint (juce::Graphics& g)
                 auto cell = cr.expanded (tk.s (3), 0).withTrimmedTop (tk.s (0.5f));
                 juce::Path cp; cp.addRoundedRectangle (cell, tk.s (3));
                 g.setColour (tk.accent.withAlpha (0.16f)); g.fillPath (cp);
-                const float sw = tk.s (st.editMode ? 2.5f : 1.5f);
-                modern::paint::glowStroke (g, cp, st.editMode ? tk.hot : tk.accent, sw, tk.s (3), 0.4f);
+                const float sw = tk.s (st.editMode ? 2.0f : 1.5f);
+                if (! pol) modern::paint::glowStroke (g, cp, st.editMode ? tk.hot : tk.accent, sw, tk.s (3), 0.4f);
                 g.setColour (st.editMode ? tk.hot : tk.accent); g.strokePath (cp, juce::PathStrokeType (sw));
             }
             else
@@ -1588,6 +1747,7 @@ void PatternEditor::paint (juce::Graphics& g)
     // (v0.95) the cursor's track: a wash of its colour down the whole column, edged both sides
     if (st.track >= first && st.track < first + nVis && onlyTrack < 0)
     {
+        if (! pol) {
         const float cx = mod ? trackLeft (st.track - first) : lnw + (float) (st.track - first) * tw - cw * 0.5f;
         auto col = juce::Rectangle<float> (cx, headerH(), mod ? tw : tw - cw * 0.5f, rowsArea());
         const auto tc = mod ? trackCol (st.track) : sk.track[st.track % 16];
@@ -1595,6 +1755,15 @@ void PatternEditor::paint (juce::Graphics& g)
         g.setColour (tc.withAlpha (mod ? 0.35f : 0.75f));
         const float edge = std::max (1.0f, px * 0.5f);
         g.fillRect (col.withWidth (edge)); g.fillRect (col.withWidth (edge).withRightX (col.getRight()));
+        }
+        else
+        {
+            const auto col = juce::Rectangle<float> (trackLeft (st.track - first), hh, tw, rowsArea());
+            const bool rec = playing && st.editMode;
+            g.setColour (rec ? modern::polar::col::of (0x4b2233).withAlpha (0.22f) : modern::polar::col::of (0x20313f).withAlpha (0.30f)); g.fillRect (col);
+            g.setColour (rec ? modern::polar::col::record.withAlpha (recordOutlineAlpha()) : modern::polar::col::of (0x329bbb).withAlpha (0.28f));
+            g.fillRect (col.withWidth (tk.s (2))); g.fillRect (col.withX (col.getRight() - tk.s (rec ? 2 : 1)).withWidth (tk.s (rec ? 2 : 1)));
+        }
     }
 
     // ---- mouse selection
@@ -1647,6 +1816,16 @@ void PatternEditor::paint (juce::Graphics& g)
     }
 
     // the rows' text, clipped to the rows area
+    if (pol)
+    {
+        namespace P = modern::polar;
+        g.setColour (P::col::of (0x465c6f)); g.fillRectList (dots[0]);
+        g.setColour (P::col::inst.withAlpha (0.55f)); g.fillRectList (dots[1]); g.setColour (P::col::fx.withAlpha (0.55f)); g.fillRectList (dots[2]);
+        const juce::Colour ink[kPolarColours] = { P::col::note, P::col::inst, P::col::fx, P::col::of (0x65798a), P::col::of (0x6f8ba0), P::col::of (0xc1f4ff) };
+        for (int k = 0; k < kPolarColours; ++k) { g.setColour (ink[k]); cells[k].draw (g); }
+        for (int k = 0; k < kChordColours; ++k) { g.setColour (chordColours::colour (k + 1)); chordCells[k].draw (g); }
+        g.setColour (juce::Colour (0xffffd58d)); fillCells.draw (g);
+    }
     g.setColour (mod ? tk.dim : sk.dim);
     dimText.fill (g);
     g.setColour (mod ? tk.text : sk.text);
@@ -1676,6 +1855,7 @@ void PatternEditor::paint (juce::Graphics& g)
             const float db = juce::Decibels::gainToDecibels (vu[t], -100.0f);
             const float lvl = juce::jlimit (0.0f, 1.0f, (db + 42.0f) / 39.0f);
             const auto vc = vuColourChoice() == meters::count() - 1 ? trackCol (t) : vuColour (t);
+            if (pol) { modern::polar::meter (g, juce::Rectangle<float> (x + tw - tk.s (compact ? 4 : 7), hh + tk.s (1), tk.s (compact ? 2.5f : 4.0f), bounds.getBottom() - helpH - hh - tk.s (2)), tk, lvl, lvl); continue; }
             // (ALL 16: a slimmer meter at the track's edge, so the note and instrument keep their room)
             modern::paint::meter (g, tightTracks() ? juce::Rectangle<float> (x + tw - tk.s (3), top, tk.s (2.5f), bottom - top)
                                      : compact ? juce::Rectangle<float> (x + tw - tk.s (6), top, tk.s (4), bottom - top) : juce::Rectangle<float> (x + tw - tk.s (12), top, tk.s (6), bottom - top), tk, lvl, lvl, vc);
@@ -1684,16 +1864,23 @@ void PatternEditor::paint (juce::Graphics& g)
         if (helpH > 0)
         {
             auto hr = bounds.withTop (bounds.getBottom() - helpH).reduced (tk.s (6), tk.s (3));
-            modern::paint::key (g, hr, tk, {}, false, modern::KeyKind::Normal, {});
+            if (pol) { g.setColour (modern::polar::col::of (0x1a2530)); g.fillRoundedRectangle (hr, tk.s (3)); g.setColour (modern::polar::col::panelEdge); g.drawRoundedRectangle (hr.reduced (0.5f), tk.s (3), 1.0f); }
+            else modern::paint::key (g, hr, tk, {}, false, modern::KeyKind::Normal, {});
             const auto& c = b.at (st.line, st.track);
             const bool second = st.column >= 6;
             const uint8_t cm = second ? c.cmd2 : c.cmd, pa = second ? c.param2 : c.param;
             juce::String help = (cm == 0 && pa == 0)
                 ? juce::String ("FX ") + (second ? "2" : "1") + ": TYPE 0-F (CLASSIC) OR G-Z (EXTRA), THEN TWO HEX DIGITS"
                 : contextDescribe (st.line, st.track, cm, pa);
-            auto f = tk.polar() ? tk.label (19) : tk.label (15);
+            auto f = tk.polar() ? tk.label (modern::polar::css (13)) : tk.label (15);
             while (f.getHeight() > tk.s (9) && juce::GlyphArrangement::getStringWidth (f, help) > hr.getWidth() - tk.s (20)) f = f.withHeight (f.getHeight() * 0.95f);
             modern::paint::text (g, help, hr.reduced (tk.s (10), 0), f, tk.text, juce::Justification::centredLeft);
+        }
+        if (pol)
+        {
+            // (PW.7) EDIT: a thin red edge; recording: a clear one
+            if (st.editMode) { const bool rec = proc.player.isPlaying(); g.setColour (modern::polar::col::record.withAlpha (rec ? recordOutlineAlpha() : 0.53f)); g.drawRoundedRectangle (bounds.reduced (rec ? 1.0f : 0.5f), rec ? tk.s (3) : 0.0f, rec ? 2.0f : 1.0f); }
+            return;
         }
         if (st.editMode)
         {
@@ -2446,6 +2633,20 @@ bool PatternEditor::cellAt (juce::Point<float> p, int& line, int& track, int& co
     if (slot < 0 || slot >= visibleTracks() || p.y < headerH()) return false;
     line = juce::jlimit (0, blockLines() - 1, lineAtY (p.y));
     track = firstTrack() + slot;
+    if (polarCells())
+    {
+        // (the column whose place is nearest: a click anywhere in a cell takes its first digit, or the digit under it)
+        column = 0;
+        const float cw = px * PixelFont::kCellW;
+        for (int k = cellGroups() - 1; k >= 0; --k)
+            if (const auto a = cellArea (slot, k); p.x >= a.getX() || k == 0)
+            {
+                static const int firstCol[4] = { 0, 1, 3, 6 }, digits[4] = { 1, 2, 3, 3 };
+                column = std::min (numColumns() - 1, firstCol[k] + (k == 0 ? 0 : juce::jlimit (0, digits[k] - 1, (int) std::floor ((p.x - colX (slot, firstCol[k])) / cw))));
+                break;
+            }
+        return true;
+    }
     const float rel = p.x - colX (slot, 0);
     const int ch = (int) std::floor (rel / (px * PixelFont::kCellW));
     column = 0;
@@ -2960,7 +3161,7 @@ void PatternEditor::syncLoop()
 }
 
 // (PG-006, Beta 3) a track's name, typed in its header. An empty name: "TRACK n" again.
-bool PatternEditor::nameRow() const { return isModern() && ! st.fourTrackView; }   // (BIG VIEW: the name stays in the top row, as before)
+bool PatternEditor::nameRow() const { return isModern() && ! polarCells() && ! st.fourTrackView; }   // (BIG VIEW: the name stays in the top row, as before)
 juce::Rectangle<float> PatternEditor::nameRowRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
@@ -2971,6 +3172,7 @@ juce::Rectangle<int> PatternEditor::trackNameRect (int slot) const
 {
     auto h = headerRect (slot);
     if (nameRow()) return nameRowRect (slot).expanded (0, modern::live().s (2)).toNearestInt();   // (PG-019: the box opens where the name is)
+    if (polarCells()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (4), std::max (modern::live().s (30), (muteRect (slot).isEmpty() ? h.getRight() : muteRect (slot).getX()) - h.getX() - modern::live().s (4)), modern::live().s (27)).toNearestInt();
     if (isModern()) return juce::Rectangle<float> (h.getX() + modern::live().s (2), h.getY() + modern::live().s (3), std::max (modern::live().s (14), (muteRect (slot).isEmpty() ? h.getRight() : muteRect (slot).getX()) - h.getX() - modern::live().s (4)), modern::live().s (28)).toNearestInt();
     return h.withHeight (h.getHeight() * 0.5f).toNearestInt();
 }

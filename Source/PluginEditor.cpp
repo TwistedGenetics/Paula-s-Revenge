@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "ui/modern/PolarPaint.h"
 #include "engine/DuckRules.h"
 #include "engine/FxIdentity.h"
 #include "ui/BankEdit.h"   // (MOD-V4 B: the dock's hooks)
@@ -126,12 +127,19 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (enginePage);
     bankDock.onStatus = [this] (const juce::String& m) { setStatus (m); };   // (MOD-V4 B)
     bankDock.onClose = [this] { setMixerModulation (false); };                // (M-5: MIXER MODULATION's CLOSE)
+    bankDock.onSize = [this] (prv::ui::BankDock::Size z)
+    {
+        // (PW.7) the mixer's is folded and opened with MODULATION itself; an instrument's keeps the size picked
+        const bool strips = proc.editorState.view == View::Mixer && mixer.stripsShown();
+        if (strips && (z != prv::ui::BankDock::Size::Folded) != mixerModOpen) { setMixerModulation (z != prv::ui::BankDock::Size::Folded); return; }
+        resized();
+    };
     addChildComponent (bankDock);
     modDockWanted = prv::prefs().getBoolValue ("modDock", false);   // (the earlier opt-in layout's preference: M-5 makes the dock POLAR's default)
     prv::ui::dockShownHook() = [this] (int bank)
     {
         if (! prv::ui::modV4Default()) return modDockWanted;
-        return prv::ui::isMixerBank (bank) ? modulationDockBank() == bank : true;   // (M-5: an instrument's dock is fixed on its pages)
+        return prv::ui::isMixerBank (bank) ? modulationDockBank() == bank && (mixerModOpen || ! mixer.stripsShown()) : true;   // (M-5: an instrument's dock is fixed on its pages)
     };
     prv::ui::dockShowHook() = [this] (int bank, bool on)
     {
@@ -142,7 +150,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     prv::ui::dockSourceHook() = [this] (int bank) { return bankDock.isVisible() && bankDock.bank() == bank ? bankDock.source() : -1; };
     prv::ui::dockPickHook() = [this] (int bank, int source) { if (bankDock.isVisible() && bankDock.bank() == bank) bankDock.selectSource (source); };
-    prv::ui::dockFollowHook() = [this] (int bank) { if (mixerModOpen && proc.editorState.view == View::Mixer && mixer.stripsShown()) followChannel (bank); };
+    prv::ui::dockFollowHook() = [this] (int bank) { if (proc.editorState.view == View::Mixer && mixer.stripsShown()) followChannel (bank); };
     prv::ui::openMatrixHook() = [this] { openMatrix(); };
     prv::ui::openBankHook() = [this] (int bank)
     {
@@ -513,6 +521,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     sequence.jumpClickName = [] { const int m = jumpClickMode(); return juce::String (m == 1 ? "JUMPS NOW" : m == 2 ? "ONLY SELECTS" : "PLAYS IT WHEN THIS BLOCK ENDS"); };
     // (Beta 3) the arranger edits the song: what it changes shows everywhere, and its keys follow the SEQUENCE list's rules
     lane.onChanged = [this] (const juce::String& m) { refreshAll(); if (m.isNotEmpty()) setStatus (m); };
+    lane.onHide = [this] { setLane (false); };
     lane.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
     lane.keyToPage = [this] (const juce::KeyPress& k) { if (proc.editorState.view == View::Pattern) pattern.keyPressed (k); };
     pads.onPadDown = [this] (int ins)
@@ -963,8 +972,9 @@ void PaulaEditor::paintOverChildren (juce::Graphics& g)
             // the arrangement position menu included (owner image p07_18)
             if (const auto menu = choice.panelInParent(); ! menu.isEmpty()) g.excludeClipRegion (menu);
             const float t = 2.0f;
-            g.setColour (prv::ui::Theme::skin.hot);
-            g.drawRect (sec->getBounds().toFloat(), t);
+            g.setColour (polarR2 ? prv::ui::modern::polar::col::focus : prv::ui::Theme::skin.hot);   // (PW.7: the approved cyan)
+            if (polarR2) g.drawRoundedRectangle (sec->getBounds().toFloat().reduced (1.0f), prv::ui::modern::live().s (sec == &lane ? 2.0f : 4.0f), t);
+            else g.drawRect (sec->getBounds().toFloat(), t);
         }
 }
 
@@ -1603,7 +1613,7 @@ void PaulaEditor::followChannel (int bank)
 {
     if (! prv::ui::isChannelBank (bank)) return;
     mixerChannel = bank - prv::kChanBank0;
-    if (mixerModOpen && bankDock.isVisible() && bankDock.bank() != bank) { bankDock.setBank (bank); bankDock.repaint(); }
+    if (bankDock.isVisible() && prv::ui::isChannelBank (bankDock.bank()) && bankDock.bank() != bank) { bankDock.setBank (bank); bankDock.repaint(); }
 }
 
 void PaulaEditor::openMatrix (int bank)
@@ -1773,7 +1783,7 @@ int PaulaEditor::modulationDockBank() const
     {
         // (PW.6) every channel has its own bank: under the strips while MODULATION is open, and always on an insert's page
         if (mixer.page() == prv::ui::MixerPage::Page::Effect) return mixer.songModulatorSectionOpen() ? -1 : prv::ui::bankFor (mixer.effectSlot());
-        return (mixerModOpen || ! v4) && mixer.stripsShown() ? prv::kChanBank0 + mixerChannel : -1;
+        return mixer.stripsShown() ? prv::kChanBank0 + mixerChannel : -1;   // (PW.7, the approved mixer: its heading is always there, folded until MODULATION is opened)
     }
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
@@ -1957,7 +1967,14 @@ void PaulaEditor::resized()
     // (MOD-V4 B) MIXER MODULATION: the mixer bank's dock under the mixer (the mixer's whole view; an instrument's page has its own bank)
     const int dockBank = modulationDockBank();
     const bool mixerDock = prv::ui::isMixerBank (dockBank);
-    auto dockH = [&] { return std::min (bankDock.preferredHeight(), (int) (main.getHeight() * 0.46f)); };
+    auto dockH = [&]
+    {
+        using DS = prv::ui::BankDock::Size;
+        const int h = bankDock.preferredHeight();
+        return bankDock.size() == DS::Folded ? h : std::min (h, (int) (main.getHeight() * (bankDock.size() == DS::Focus ? 0.56f : 0.50f)));
+    };
+    bankDock.heldFolded = polarR2 && st.view == View::Mixer && mixer.stripsShown() && ! mixerModOpen;
+    prv::ui::modern::polar::dialMax() = dockBank >= 0 && bankDock.size() == prv::ui::BankDock::Size::Focus ? (getWidth() >= 1800 ? 76.0f : 66.0f) : getWidth() >= 1800 ? 100.0f : 84.0f;
     bankDock.closable = mixerDock && mixer.stripsShown();
     if (mixerDock)
     {
@@ -2089,7 +2106,7 @@ void PaulaEditor::resized()
     }
     if (laneShown)
     {
-        lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * 0.35f))));
+        lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * (polarR2 ? 0.45f : 0.35f)))));
         if (! polarR2) main.removeFromTop (gap);
     }
     if (polarR2 && st.view == View::Pattern && ! seqSpread) layoutPatternBar (main.removeFromTop ((int) std::round (prv::ui::modern::live().s (42))));

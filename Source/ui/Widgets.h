@@ -298,7 +298,13 @@ public:
         if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || std::abs (now - modNow) > 0.002f) { modLo = lo; modHi = hi; modNow = now; repaint(); }
     }
 
+    // (PW.7) POLAR's approved knob in whatever room it has: the dial, then its value, its name (two lines when it must) and what moves it
+    struct PolarDial { juce::Rectangle<float> dial, value, name, tag; float textH = 16.8f, tagH = 14.4f; juce::StringArray lines; float squeeze = 1.0f; };
+    PolarDial polarDial() const;
+    float dialLimit = 0.0f;   // (0: the design's own size; else the largest this page wants, reference pixels)
+
 private:
+    void paintPolarDial (juce::Graphics&);
     juce::String label;
     float dragStartValue = 0;
     float wheelAccum = 0;
@@ -329,6 +335,7 @@ private:
     juce::String name;
     int pickAt (float y) const;
     float lineH() const;
+    juce::Rectangle<float> polarKey (int k) const;   // (PW.7) a setting's key in POLAR, in whatever room the control has
 };
 
 // SMARTER LAYOUT: a folded sidebar panel - just its title bar (click it to open the panel)

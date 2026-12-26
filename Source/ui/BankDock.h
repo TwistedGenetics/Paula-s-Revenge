@@ -59,6 +59,13 @@ public:
     PixButton previewBtn { "PREVIEW", true };   // (MOD-V4 D, M-10: stopped, the bank's sources run for the markers only - BankPreview)
     PixButton matrixBtn { "MATRIX" };
     PixButton closeBtn { "CLOSE" };             // the mixer's: back to the whole mixer
+    PixButton focusBtn { "FOCUS" };             // (PW.7, the approved dock) a larger graph and settings / BALANCED again
+    PixButton foldBtn { "-" };                  // folded to its heading, or open again
+    enum class Size { Folded, Balanced, Focus };
+    static Size& wanted();                      // how the user keeps it (this computer's preference, never the song's)
+    Size size() const;                          // as it is shown now (the mixer's: folded until MODULATION is open)
+    bool heldFolded = false;                    // (the mixer, its modulation closed)
+    std::function<void (Size)> onSize;          // asked for: the editor lays itself out again
     std::function<void()> onClose;
     bool closable = true;                     // (the mixer with its dock open: CLOSE; an insert's page: fixed)
     void pickShape (int shape);              // (LFO) SHAPE: SINE .. S&H (0 .. 5)
@@ -75,7 +82,7 @@ private:
     std::vector<std::unique_ptr<RouteRow>> rows;
     juce::Viewport routeView;
     juce::Component routeList;
-    juce::Rectangle<float> headArea, lfoWord, drawWord, envWord, fieldsArea, routesArea, routesHead, hintArea;
+    juce::Rectangle<float> sourcesArea, headArea, lfoWord, drawWord, envWord, fieldsArea, routesArea, routesHead, hintArea;
     juce::String lastStatus;
     juce::String shapeKey;                   // what the fields and rows were built for
     void say (const juce::String&);
@@ -85,8 +92,14 @@ private:
     const Modulator& current() const;        // as shown (a source never used: as a new one)
     void editSource (const juce::String& label, bool merge, std::function<void (Modulator&)>);
     void layoutFields();
+    int fieldCols (float width) const;
     DockField& addField (const juce::String& name, DockField::Kind);
     void dragSource (int source, juce::Point<float> inTop, bool done);
+    void mouseDown (const juce::MouseEvent&) override { gripped = false; }
+    void mouseDrag (const juce::MouseEvent&) override;      // its top edge: up a size, down a size
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void askSize (Size);
+    bool gripped = false;
     friend struct Tab;
 };
 } // namespace prv::ui

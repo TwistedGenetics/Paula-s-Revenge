@@ -82,6 +82,11 @@ public:
     bool  onTag (int row, float x) const;
     static double& testClockMs() { static double t = -1.0; return t; }   // tests: the time the scrolling uses (-1 = the real one)
     int  hoverRow = -1;
+    int  hoverTagRow = -1;
+    // (PW.7) POLAR: the approved row, drawn by the list's owner in the row's own box (its face - selected, highlighted - is drawn already)
+    std::function<void (juce::Graphics&, int row, juce::Rectangle<float>)> paintPolarRow;
+    bool isPolarRows() const;
+    float nameWidth (const juce::String&) const;   // a name as this list draws it
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -106,7 +111,6 @@ private:
     ScrollSteps wheel;
     EdgeScroller edgeScroll;
     juce::Point<float> lastDragPos;
-    int hoverTagRow = -1;
     int repeatDir = 0;            // arrow button held: -1 up, +1 down
     int dragRow = -1, dropRow = -1;
     bool reordering = false, rangeDragging = false;
@@ -292,6 +296,7 @@ public:
     void showLayerMenu (int r);              // (v0.95) LAYER: follow a track's notes
     void showLayerTrackMenu (int r, int from);
     void setLayer (int r, int from, int track);   // from -1: off
+    static juce::String polarKind (const Instrument&);   // (PW.7) SAMPLE, BL-3, AU ...
     InstrumentPanel (PaulaProcessor&, std::function<void()> changed, std::function<void (const juce::String&)> status);
     // (PB-002) choosing an instrument doesn't take the keyboard: notes, arrows and Delete stay with the page being edited.
     // Delete never clears an instrument (CLEAR is the right-click's).
@@ -342,6 +347,8 @@ private:
     std::function<void()> changed;
     std::function<void (const juce::String&)> status;
     PixList list;
+    bool polarSample = false;
+    juce::Rectangle<float> polarDetail;      // (PW.7) the line under the list: the instrument picked, and its OUT
     PixButton loadBtn { "LOAD" }, editBtn { "EDIT" }, fxBtn { "EQ/FX" }, paramsBtn { "PARAMS" };
     PixButton eqOnlyBtn { "EQ" }, fxOnlyBtn { "FX" };   // (Test Build 4, POLAR: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE)
     PixButton clearBtn { "CLEAR" }, nameBtn { "NAME" };   // (not on the panel: the right-click's CLEAR and RENAME (Cmd+R); a double-click opens the instrument)

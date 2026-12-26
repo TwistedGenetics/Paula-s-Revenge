@@ -27,6 +27,8 @@ void choice (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce:
 void knob (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value, bool bipolar, int steps, State);
 // the modulation band round a knob: from / to 0..1 on the knob's own travel, live < 0: none
 void ring (juce::Graphics&, juce::Rectangle<float> knob, const Tokens&, float from, float to, float live, juce::Colour);
+inline float& dialMax() { static float v = 84.0f; return v; }   // the largest dial, reference pixels: 84, 100 in a window 1800 wide or more, 66 / 76 with the dock at FOCUS
+float dialArea (float dial);                                  // the room a dial of that size takes with its modulation band
 float ringRadius (float knobDiameter, const Tokens&);         // its middle, from the knob's centre (what a drag has to reach)
 void fader (juce::Graphics&, juce::Rectangle<float> channel, juce::Rectangle<float> cap, const Tokens&, State);
 void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak);

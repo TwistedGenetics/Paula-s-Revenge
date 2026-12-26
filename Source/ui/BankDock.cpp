@@ -4,6 +4,8 @@
 #include "ChoiceBox.h"
 #include "modern/ModernTheme.h"
 #include "../engine/Modulation.h"
+#include "../Prefs.h"
+#include "modern/PolarPaint.h"
 
 namespace prv::ui
 {
@@ -49,61 +51,81 @@ struct BankDock::Tab : juce::Component
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void paint (juce::Graphics& g) override
     {
-        namespace M = modern;
+        // (PW.7) the approved source key: its number in its row, its colour along the foot, how many controls it moves small beside it
+        namespace M = modern; namespace P = M::polar;
         const auto& T = M::live();
-        auto r = getLocalBounds().toFloat().reduced (1.0f);
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
         const auto c = bankSourceColour (index);
         const bool on = dock.sel == index, en = dock.shownBank >= 0;
-        g.setGradientFill (on ? juce::ColourGradient (juce::Colour (0xff3d4260), 0, r.getY(), juce::Colour (0xff283048), 0, r.getBottom(), false)
-                              : juce::ColourGradient (juce::Colour (0xff364653), 0, r.getY(), juce::Colour (0xff202a35), 0, r.getBottom(), false));
-        g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (on ? c : isMouseOver() ? juce::Colour (0xff52d8ff) : juce::Colour (0xff435361));
-        g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
-        g.setColour (c.withAlpha (en ? 1.0f : 0.4f));
-        g.fillRect (r.reduced (2.0f, 0).removeFromBottom (2.5f));
-        const float h = juce::jlimit (9.0f, 20.0f, r.getHeight() * 0.68f);
-        auto f = T.label (h / T.scale);
-        const float room = r.getWidth() - (count > 0 ? h * 1.5f : 4.0f), w = juce::GlyphArrangement::getStringWidth (f, getName());
-        if (w > room && w > 0) f = T.label (h * room / w / T.scale);
-        M::paint::text (g, getName(), r, f, en ? T.text : T.disabledText, juce::Justification::centred);
-        if (count > 0) M::paint::text (g, juce::String (count), r.reduced (4.0f, 0), T.label (h * 0.86f / T.scale), c, juce::Justification::centredRight);
+        const float rad = T.s (3);
+        g.setGradientFill (on ? juce::ColourGradient (P::col::of (0x46415a), 0, r.getY(), P::col::of (0x27293c), 0, r.getBottom(), false)
+                              : juce::ColourGradient (P::col::of (isMouseOver() ? 0x40515e : 0x35434e), 0, r.getY(), P::col::of (0x202a34), 0, r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        if (on) { g.setColour (c.withAlpha (0.10f)); g.fillRoundedRectangle (r, rad); }
+        g.setColour (on ? c : isMouseOver() ? P::col::of (0x77b8cf) : P::col::of (0x465763)); g.drawRoundedRectangle (r, rad, 1.0f);
+        {
+            juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (r.withTop (r.getBottom() - std::max (2.0f, T.s (2))).toNearestInt());
+            g.setColour (c.withAlpha (en ? 1.0f : 0.4f)); g.fillRoundedRectangle (r, rad);
+        }
+        const auto num = getName().fromLastOccurrenceOf (" ", false, false);
+        const auto f = T.label (std::min (P::css (14), r.getHeight() / T.scale * 0.66f)), sf = T.label (std::min (P::css (10), r.getHeight() / T.scale * 0.48f));
+        const auto cs = count > 0 ? juce::String (count) : juce::String();
+        const float w = juce::GlyphArrangement::getStringWidth (f, num), cw = cs.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth (sf, cs) + T.s (3);
+        const float x = r.getCentreX() - (w + cw) * 0.5f;
+        M::paint::text (g, num, juce::Rectangle<float> (x, r.getY(), w + 2.0f, r.getHeight()), f, ! en ? T.disabledText : on ? P::col::of (0xf0eaff) : T.text, juce::Justification::centredLeft);
+        if (cs.isNotEmpty()) M::paint::text (g, cs, juce::Rectangle<float> (x + w + T.s (3), r.getY() - T.s (4), cw + 4.0f, r.getHeight()), sf, c, juce::Justification::centredLeft);
     }
 };
 
 // ---- a control the source moves: its name, its own signed amount, ON, OPEN (its page), X (taken off)
 struct BankDock::RouteRow : juce::Component
 {
+    // (PW.7) the amount as the approved design writes it - a number in the source's colour in a box - turned by dragging, as before
+    struct Amount : PixSlider
+    {
+        Amount() : PixSlider ("AMOUNT") { bipolar = true; }
+        juce::Colour ink;
+        void paint (juce::Graphics& g) override
+        {
+            namespace P = modern::polar; const auto& T = modern::live();
+            const auto r = getLocalBounds().toFloat().reduced (0.5f);
+            P::field (g, r, T, false);
+            if (isMouseOverOrDragging()) { g.setColour (P::col::of (0x77b8cf)); g.drawRoundedRectangle (r.reduced (0.5f), T.s (3), 1.0f); }
+            const auto in = r.reduced (T.s (5), 0); const float mid = in.getCentreX(), at = in.getX() + in.getWidth() * value, h = std::max (1.5f, T.s (2));
+            g.setColour (ink.withAlpha (isEnabled() ? 0.8f : 0.3f)); g.fillRect (std::min (mid, at), r.getBottom() - h - T.s (2), std::max (1.0f, std::abs (at - mid)), h);
+            modern::paint::text (g, format (value), r.withTrimmedBottom (T.s (3)), T.label (std::min (P::css (14), r.getHeight() / T.scale * 0.70f)), isEnabled() ? ink : T.disabledText, juce::Justification::centred);
+        }
+    };
     int route = -1;
     juce::String name;
     bool off = false, missing = false;
-    juce::Colour colour;
-    PixSlider amount { "AMOUNT" };
+    Amount amount;
     PixButton onBtn { "ON", true }, openBtn { "OPEN" }, xBtn { "X" };
     RouteRow()
     {
         for (juce::Component* c : { (juce::Component*) &amount, (juce::Component*) &onBtn, (juce::Component*) &openBtn, (juce::Component*) &xBtn }) addAndMakeVisible (*c);
-        for (auto* b : { &onBtn, &openBtn, &xBtn }) { b->setClickingTogglesState (false); b->textScale = 0.72f; }
+        for (auto* b : { &onBtn, &openBtn, &xBtn }) { b->setClickingTogglesState (false); b->getProperties().set ("prvModern", true); }
         amount.labelChars = 0;
     }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (1);
-        const int h = r.getHeight();
-        xBtn.setBounds (r.removeFromRight (h)); r.removeFromRight (2);
-        openBtn.setBounds (r.removeFromRight (h * 2)); r.removeFromRight (2);
-        onBtn.setBounds (r.removeFromRight (juce::roundToInt (h * 1.5f))); r.removeFromRight (2);
-        for (auto* b : { &xBtn, &openBtn, &onBtn }) fitKeyText (*b, 0.72f);
-        amount.setBounds (r.removeFromRight (r.getWidth() / 2));
+        const auto& T = modern::live();
+        auto r = getLocalBounds();
+        const int kh = std::min (T.si (24), r.getHeight() - 4), gap = T.si (4);
+        auto put = [&] (juce::Component& c, int w, int h) { c.setBounds (r.removeFromRight (w).withSizeKeepingCentre (w, h)); r.removeFromRight (gap); };
+        put (xBtn, T.si (26), kh); put (openBtn, T.si (46), kh); put (onBtn, T.si (34), kh);
+        put (amount, std::min (T.si (74), std::max (40, r.getWidth() / 2)), std::min (T.si (28), r.getHeight() - 2));
     }
     void paint (juce::Graphics& g) override
     {
-        const auto& T = modern::live();
+        namespace P = modern::polar; const auto& T = modern::live();
         auto r = getLocalBounds().toFloat();
-        g.setColour (juce::Colour (0xff313a48)); g.fillRect (r.withHeight (1.0f));
-        const float h = juce::jlimit (10.0f, 17.0f, r.getHeight() * 0.6f);
-        g.setFont (T.label (h / T.scale));
-        g.setColour (missing ? juce::Colour (0xfff0c08c) : off ? T.disabledText : T.text);
-        g.drawFittedText (missing ? name + " (MISSING)" : name, r.withRight ((float) amount.getX()).reduced (3.0f, 0).toNearestInt(), juce::Justification::centredLeft, 2, 0.75f);
+        g.setColour (P::col::of (0x2f3c4a)); g.fillRect (r.withTop (r.getBottom() - 1.0f));
+        const auto a = r.withRight ((float) amount.getX() - T.s (4)); const auto s = missing ? name + " (MISSING)" : name;
+        const auto ink = missing ? P::col::reused : off ? T.disabledText : T.text;
+        auto f = T.label (P::css (14)); const float w = juce::GlyphArrangement::getStringWidth (f, s);
+        if (w * 0.82f <= a.getWidth()) { modern::paint::text (g, s, a, w > a.getWidth() ? f.withHorizontalScale (a.getWidth() / w) : f, ink, juce::Justification::centredLeft); return; }
+        g.setFont (T.label (P::css (12))); g.setColour (ink); g.drawFittedText (s, a.toNearestInt(), juce::Justification::centredLeft, 2, 0.75f);
     }
 };
 
@@ -111,7 +133,12 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
 {
     getProperties().set ("prvModern", true);
     for (int k = 0; k < kBankSources; ++k) { tabs[k] = std::make_unique<Tab> (*this, k); addAndMakeVisible (*tabs[k]); }
-    for (auto* b : { &previewBtn, &matrixBtn, &closeBtn }) { b->setClickingTogglesState (false); b->textScale = 0.8f; }
+    for (auto* b : { &previewBtn, &matrixBtn, &closeBtn, &focusBtn, &foldBtn }) { b->setClickingTogglesState (false); b->getProperties().set ("prvModern", true); }
+    focusBtn.setTooltip ("FOCUS: A LARGER GRAPH AND SETTINGS - BALANCED: THE PAGE'S CONTROLS GET THE ROOM BACK");
+    foldBtn.setTooltip ("FOLD THE MODULATION TO ITS HEADING, OR OPEN IT AGAIN (ITS TOP EDGE CAN BE DRAGGED TOO)");
+    focusBtn.onClick = [this] { askSize (size() == Size::Focus ? Size::Balanced : Size::Focus); };
+    foldBtn.onClick = [this] { askSize (size() == Size::Folded ? Size::Balanced : Size::Folded); };
+    addAndMakeVisible (focusBtn); addAndMakeVisible (foldBtn);
     previewBtn.setToggleState (BankPreview::get().on(), juce::dontSendNotification);
     previewBtn.setTooltip ("PREVIEW: WHILE STOPPED, THE BANK'S SOURCES RUN SO THE RINGS' MARKERS MOVE - NO SOUND, NOTHING SAVED CHANGES");
     previewBtn.onClick = [this]
@@ -137,6 +164,22 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
 }
 
 BankDock::~BankDock() = default;
+
+BankDock::Size& BankDock::wanted() { static Size s = (Size) juce::jlimit (0, 2, prefs().getIntValue ("polarDockSize", 1)); return s; }
+BankDock::Size BankDock::size() const { return heldFolded ? Size::Folded : isMixerBank (shownBank) && closable && wanted() == Size::Folded ? Size::Balanced : wanted(); }
+void BankDock::askSize (Size s)
+{
+    if (! heldFolded || s != Size::Folded) if (! (isMixerBank (shownBank) && closable && s == Size::Folded)) { wanted() = s; prefs().setValue ("polarDockSize", (int) s); }   // (the mixer's is closed, not kept folded everywhere)
+    if (onSize) onSize (s); else resized();
+}
+void BankDock::mouseDrag (const juce::MouseEvent& e)
+{
+    if (gripped || (float) e.getMouseDownY() > modern::live().s (30) || std::abs (e.getDistanceFromDragStartY()) < juce::roundToInt (modern::live().s (26))) return;
+    gripped = true;
+    const int to = juce::jlimit (0, 2, (int) size() + (e.getDistanceFromDragStartY() < 0 ? 1 : -1));
+    if (to != (int) size()) askSize ((Size) to);
+}
+void BankDock::mouseDoubleClick (const juce::MouseEvent& e) { if ((float) e.y < modern::live().s (34)) askSize (size() == Size::Folded ? Size::Balanced : Size::Folded); }
 
 void BankDock::say (const juce::String& s) { lastStatus = s; if (onStatus) onStatus (s); }
 
@@ -186,7 +229,7 @@ void BankDock::refresh()
     }
     const double bpm = (double) std::max (1, proc.song.tempo);
     if (shownBank >= 0) graphView->show (current(), modBankSlot (shownBank, sel), bpm); else graphView->clear();
-    graphView->sourceColour = bankSourceColour (sel);
+    graphView->sourceColour = bankSourceColour (sel); graphView->title = bankSourceName (sel);
     if (buildKey() != shapeKey) rebuild();
     syncValues();
     repaint();
@@ -368,7 +411,8 @@ void BankDock::rebuild()
             if (! rt.valid()) continue;
             auto row = std::make_unique<RouteRow>();
             row->route = r; row->name = juce::String (rt.name).toUpperCase(); row->off = rt.off; row->missing = rt.missing;
-            auto& s = row->amount;
+            row->amount.ink = bankSourceColour (sel);
+            PixSlider& s = row->amount;
             s.bipolar = true;
             s.setName ("AMOUNT " + juce::String (r + 1)); s.setLabel ("");
             s.defaultValue = 0.5f;
@@ -522,7 +566,14 @@ void BankDock::dragSource (int source, juce::Point<float> at, bool done)
     else say ("DRAG " + bankSourceName (source) + " ONTO A CONTROL TO MOVE IT");
 }
 
-int BankDock::preferredHeight() const { return (int) std::round (Theme::px * 74.0f); }
+int BankDock::preferredHeight() const
+{
+    // the approved dock's own sizes: its heading 36, the graph 185 (210 in a window 1800 wide), the settings 103, the hint 25; FOCUS: 50 more
+    const auto& T = modern::live();
+    if (size() == Size::Folded) return T.si (37);
+    const bool wide = getParentWidth() >= 1800;
+    return T.si ((wide ? 378.0f : 353.0f) + (size() == Size::Focus ? 50.0f : 0.0f));
+}
 
 juce::StringArray BankDock::tabNames() const { juce::StringArray s; for (const auto& t : tabs) s.add (t->getName()); return s; }
 juce::Rectangle<int> BankDock::tabBounds (int source) const { return tabs[source]->getBounds(); }
@@ -539,61 +590,78 @@ PixSlider* BankDock::routeAmount (int row) const { return row >= 0 && row < (int
 void BankDock::layoutFields()
 {
     if (fields.empty()) return;
-    const float px = Theme::px;
-    auto r = fieldsArea.reduced (px);
-    // rows of equal boxes, as large as they fit (big, readable words): the fewest rows whose boxes are wide enough
-    const int n = (int) fields.size();
-    int cols = n;
-    while (cols > 3 && r.getWidth() / (float) cols < px * 27.0f) --cols;
-    const int nr = (n + cols - 1) / cols;
-    const float w = r.getWidth() / (float) cols, h = std::min (r.getHeight() / (float) nr, px * 17.0f);
-    for (int i = 0; i < n; ++i)
-        fields[(size_t) i]->setBounds (juce::Rectangle<float> (r.getX() + w * (float) (i % cols), r.getY() + h * (float) (i / cols), w, h).reduced (px * 0.7f, px * 0.5f).toNearestInt());
+    const auto& T = modern::live();
+    const auto r = fieldsArea.reduced (T.s (7), T.s (6));
+    const int cols = fieldCols (fieldsArea.getWidth()), nr = ((int) fields.size() + cols - 1) / cols;
+    const float gx = T.s (6), w = (r.getWidth() - gx * (float) (cols - 1)) / (float) cols, h = r.getHeight() / (float) std::max (2, nr);
+    for (int i = 0; i < (int) fields.size(); ++i)
+        fields[(size_t) i]->setBounds (juce::Rectangle<float> (r.getX() + (w + gx) * (float) (i % cols), r.getY() + h * (float) (i / cols), w, h - T.s (4)).toNearestInt());
+}
+
+// three across, as approved; an envelope's or a drawn shape's more settings: narrower ones, as many as stay readable
+int BankDock::fieldCols (float width) const
+{
+    const auto& T = modern::live(); const int n = (int) fields.size(), most = std::max (3, (int) (width / T.s (100)));
+    int c = 3; while (c < most && (n + c - 1) / c > 2) ++c;
+    return c;
 }
 
 void BankDock::resized()
 {
-    const float px = Theme::px;
-    auto r = getLocalBounds().toFloat().reduced (px * 2.0f, px * 1.5f);
-    headArea = r.removeFromTop (px * 8.5f);
+    const auto& T = modern::live();
+    auto r = getLocalBounds().toFloat().reduced (T.s (6));
+    const bool open = size() != Size::Folded;
     {
-        auto h = headArea;
-        closeBtn.setVisible (isMixerBank (shownBank) && closable && onClose != nullptr);
-        const float w = std::min (h.getWidth() * 0.1f, px * 28.0f);
-        if (closeBtn.isVisible()) closeBtn.setBounds (h.removeFromRight (w).reduced (px * 0.5f, 0).toNearestInt());
-        matrixBtn.setBounds (h.removeFromRight (w).reduced (px * 0.5f, 0).toNearestInt());
-        previewBtn.setBounds (h.removeFromRight (w).reduced (px * 0.5f, 0).toNearestInt());
-        for (auto* b : { &closeBtn, &matrixBtn, &previewBtn }) fitKeyText (*b);
+        auto h = r.removeFromTop (T.s (25));
+        closeBtn.setVisible (false);
+        focusBtn.setButtonText (! open ? "EXPAND" : size() == Size::Focus ? "BALANCED" : "FOCUS");
+        focusBtn.setToggleState (size() == Size::Focus, juce::dontSendNotification);
+        foldBtn.setButtonText (open ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String ("+"));
+        const auto f = T.label (modern::polar::css (12));
+        for (auto* b : { &foldBtn, &focusBtn, &matrixBtn, &previewBtn })
+        {
+            b->setBounds (h.removeFromRight (std::max (T.s (22), juce::GlyphArrangement::getStringWidth (f, b->getButtonText().toUpperCase()) + T.s (17))).toNearestInt());
+            h.removeFromRight (T.s (4));
+        }
         headArea = h;
     }
-    r.removeFromTop (px);
-    const float rowH = px * 8.5f, wordW = px * 16.0f;
-    {
-        auto a = r.removeFromTop (rowH);
-        lfoWord = a.removeFromLeft (wordW);
-        for (int k = 0; k < kBankLfos; ++k) tabs[k]->setBounds (a.removeFromLeft (a.getWidth() / (float) (kBankLfos - k)).reduced (px * 0.4f, px * 0.3f).toNearestInt());
-        auto b = r.removeFromTop (rowH);
-        drawWord = b.removeFromLeft (wordW);
-        const float each = (b.getWidth() - wordW) / 12.0f;
-        for (int k = 0; k < kBankDraws; ++k) tabs[kBankDraw0 + k]->setBounds (b.removeFromLeft (each).reduced (px * 0.4f, px * 0.3f).toNearestInt());
-        envWord = b.removeFromLeft (wordW);
-        for (int k = 0; k < kBankEnvs; ++k) tabs[kBankEnv0 + k]->setBounds (b.removeFromLeft (each).reduced (px * 0.4f, px * 0.3f).toNearestInt());
-    }
-    r.removeFromTop (px);
-    // the body, in the approved proportions: the graph | its settings | the controls it moves
-    const float W = r.getWidth();
-    auto left = r.removeFromLeft (W * 0.375f);
-    hintArea = left.removeFromBottom (px * 5.5f);
-    graphView->setBounds (left.toNearestInt());
-    r.removeFromLeft (px * 2.0f);
-    fieldsArea = r.removeFromLeft (W * 0.335f);
-    r.removeFromLeft (px * 2.0f);
+    for (auto& t : tabs) t->setVisible (open);
+    for (auto& f : fields) f->setVisible (open);
+    graphView->setVisible (open); routeView.setVisible (open);
+    if (! open) return;
+    r.removeFromTop (T.s (5));
+    hintArea = r.removeFromBottom (T.s (15)); r.removeFromBottom (T.s (6));
+    // the approved proportions: the sources 18 (never under 195), the graph over its settings 45, what it moves 37
+    const float gap = T.s (6), W = r.getWidth() - gap * 2, src = std::max (T.s (195), W * 0.18f), mid = (W - src) * 45.0f / 82.0f;
+    sourcesArea = r.removeFromLeft (src); r.removeFromLeft (gap);
+    auto m = r.removeFromLeft (mid); r.removeFromLeft (gap);
     routesArea = r;
+    {
+        auto a = sourcesArea.reduced (T.s (7), T.s (6));
+        const float g = T.s (3), wordH = T.s (17), kh = juce::jlimit (T.s (18), T.s (30), (a.getHeight() - wordH * 3 - g * 8) / 5.0f), spare = std::max (0.0f, a.getHeight() - wordH * 3 - kh * 5 - g * 5) / 2.0f;
+        const float kw = (a.getWidth() - g * 3) / 4.0f;
+        auto bank = [&] (juce::Rectangle<float>& word, int first, int n)
+        {
+            word = a.removeFromTop (wordH); a.removeFromTop (g);
+            for (int k = 0; k < n; ++k)
+            {
+                const float x = a.getX() + (kw + g) * (float) (k % 4), y = a.getY() + (kh + g) * (float) (k / 4);
+                tabs[first + k]->setBounds (juce::Rectangle<float> (x, y, kw, kh).toNearestInt());
+            }
+            a.removeFromTop ((kh + g) * (float) ((n + 3) / 4) - g + spare);
+        };
+        bank (lfoWord, 0, kBankLfos); bank (drawWord, kBankDraw0, kBankDraws); bank (envWord, kBankEnv0, kBankEnvs);
+    }
+    {
+        const int cols = fieldCols (m.getWidth()), nr = std::max (2, ((int) fields.size() + cols - 1) / cols);
+        fieldsArea = m.removeFromBottom (std::min (T.s (8.0f + 47.5f * (float) nr), m.getHeight() * 0.62f)); m.removeFromBottom (T.s (4));
+        graphView->setBounds (m.toNearestInt());
+    }
     layoutFields();
-    auto rr = routesArea.reduced (px);
-    routesHead = rr.removeFromTop (px * 7.5f);
+    auto rr = routesArea.reduced (T.s (6));
+    routesHead = rr.removeFromTop (T.s (24)); rr.removeFromTop (T.s (3));
     routeView.setBounds (rr.toNearestInt());
-    const int lh = juce::roundToInt (px * 9.0f);
+    const int lh = juce::jlimit (T.si (28), T.si (40), rows.empty() ? 1 : routeView.getHeight() / (int) rows.size());
     const bool scroll = lh * (int) rows.size() > routeView.getHeight();
     routeList.setSize (routeView.getWidth() - (scroll ? routeView.getScrollBarThickness() : 0), lh * (int) rows.size());
     int y = 0;
@@ -602,42 +670,35 @@ void BankDock::resized()
 
 void BankDock::paint (juce::Graphics& g)
 {
-    namespace M = modern;
+    namespace M = modern; namespace P = M::polar;
     const auto& T = M::live();
-    const float px = Theme::px;
-    auto all = getLocalBounds().toFloat().reduced (1.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff212632), 0, all.getY(), juce::Colour (0xff1a2029), 0, all.getBottom(), false));
-    g.fillRoundedRectangle (all, px * 1.5f);
-    g.setColour (juce::Colour (0xff71618a));
-    g.drawRoundedRectangle (all, px * 1.5f, 1.2f);
-    auto put = [&] (const juce::String& s, juce::Rectangle<float> r, float h, juce::Colour c, juce::Justification j) { M::paint::text (g, s, r, T.label (h / T.scale), c, j); };
+    const auto all = getLocalBounds().toFloat().reduced (0.5f);
+    g.setGradientFill (juce::ColourGradient (P::col::of (0x252a35), 0, all.getY(), P::col::of (0x1a202a), 0, all.getBottom(), false));
+    g.fillRoundedRectangle (all, T.s (5));
+    g.setColour (P::col::dockEdge); g.drawRoundedRectangle (all, T.s (5), 1.0f);
+    g.setColour (P::col::of (0x8d7fb4)); g.fillRoundedRectangle (juce::Rectangle<float> (T.s (35), T.s (3)).withCentre ({ all.getCentreX(), all.getY() + T.s (1.5f) }), T.s (1.5f));   // (its grip)
+    auto put = [&] (const juce::String& s, juce::Rectangle<float> r, float px, juce::Colour c, juce::Justification j) { M::paint::text (g, s, r, T.label (P::css (px)), c, j); };
     {
-        const auto title = "MODULATION - " + (shownBank >= 0 ? bankName (proc.song, shownBank) : juce::String ("-"));
-        const float h = headArea.getHeight() * 0.78f, w = juce::GlyphArrangement::getStringWidth (T.label (h / T.scale), title) + px * 5.0f;
-        auto a = headArea;
-        put (title, a.removeFromLeft (std::min (a.getWidth(), w)), h, juce::Colour (0xffd1c5ea), juce::Justification::centredLeft);
-        put (shownBank < 0 ? juce::String ("OPEN AN INSTRUMENT'S PAGE OR A MIXER CHANNEL") : shownBank < kMixInstruments ? juce::String ("SHARED ACROSS EDIT / PARAMS / FX 1-4")
-             : shownBank == kMixerBank ? juce::String ("KEPT FROM PW.5: NOTHING NEW IS MAPPED HERE") : juce::String ("THIS CHANNEL'S STRIP AND ITS INSERTS"), a, h * 0.86f, juce::Colour (0xff8795a6), juce::Justification::centredLeft);
+        const auto title = juce::String::fromUTF8 ("MODULATION \xe2\x80\x94 ") + (shownBank < 0 ? juce::String ("-") : shownBank < kMixInstruments
+                               ? insNo (shownBank) + juce::String::fromUTF8 (" \xc2\xb7 ") + juce::String (proc.song.instruments[(size_t) shownBank].name).toUpperCase() : bankName (proc.song, shownBank));
+        auto a = headArea; const float w = juce::GlyphArrangement::getStringWidth (T.label (P::css (15)), title);
+        put (title, a.removeFromLeft (std::min (a.getWidth(), w + T.s (3))), 15, P::col::dockHead, juce::Justification::centredLeft); a.removeFromLeft (T.s (5));
+        put (shownBank < 0 ? juce::String ("OPEN AN INSTRUMENT'S PAGE OR A MIXER CHANNEL") : shownBank < kMixInstruments ? juce::String::fromUTF8 ("SHARED ACROSS EDIT / PARAMS / FX 1\xe2\x80\x93""4")
+             : shownBank == kMixerBank ? juce::String ("KEPT FROM PW.5: NOTHING NEW IS MAPPED HERE") : juce::String ("THIS CHANNEL'S STRIP AND ITS INSERTS"), a, 12, P::col::of (0xa6b3bf), juce::Justification::centredLeft);
     }
-    const float wh = lfoWord.getHeight() * 0.62f;
-    put ("LFO", lfoWord, wh, juce::Colour (0xffa8a9b8), juce::Justification::centredLeft);
-    put ("DRAW", drawWord, wh, juce::Colour (0xffa8a9b8), juce::Justification::centredLeft);
-    put ("ENV", envWord.withTrimmedRight (px * 2.0f), wh, juce::Colour (0xffa8a9b8), juce::Justification::centredRight);
-    for (auto a : { fieldsArea, routesArea })
-    {
-        g.setColour (juce::Colour (0xff151b24)); g.fillRoundedRectangle (a, 3.0f);
-        g.setColour (juce::Colour (0xff394456)); g.drawRoundedRectangle (a, 3.0f, 1.0f);
-    }
+    if (size() == Size::Folded) return;
+    auto box = [&] (juce::Rectangle<float> a, juce::uint32 fill) { g.setColour (P::col::of (fill)); g.fillRoundedRectangle (a, T.s (4)); g.setColour (P::col::of (0x3e4957)); g.drawRoundedRectangle (a.reduced (0.5f), T.s (4), 1.0f); };
+    box (sourcesArea, 0x1a232e); box (fieldsArea, 0x1d2631); box (routesArea, 0x18202a);
+    put ("LFO", lfoWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
+    put ("DRAW", drawWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
+    put ("ENV", envWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
     const bool dr = graphView->editsPoints();
-    put (dr ? (graphView->freehand ? juce::String ("DRAW THE LINE ACROSS THE GRAPH") : juce::String ("DRAG POINTS - DOUBLE-CLICK ADDS - RIGHT-CLICK DELETES")) : juce::String ("DRAG A TAB ONTO A CONTROL, OR RIGHT-CLICK THE CONTROL"),
-         hintArea, hintArea.getHeight() * 0.84f, juce::Colour (0xff8795a6), juce::Justification::centredLeft);
-    put (bankSourceName (sel) + " DESTINATIONS", routesHead, routesHead.getHeight() * 0.8f, T.accent, juce::Justification::centredLeft);
-    put (juce::String ((int) rows.size()) + " OF " + juce::String (kModRoutes), routesHead, routesHead.getHeight() * 0.7f, juce::Colour (0xff8795a6), juce::Justification::centredRight);
-    if (rows.empty())
-    {
-        g.setColour (juce::Colour (0xffa3afbc));
-        g.setFont (T.label (std::min (px * 6.0f, 18.0f) / T.scale));
-        g.drawFittedText ("NO DESTINATIONS YET", routeView.getBounds(), juce::Justification::centredTop, 1);
-    }
+    put (dr ? (graphView->freehand ? juce::String ("DRAW THE LINE ACROSS THE GRAPH") : juce::String::fromUTF8 ("DRAG POINTS \xc2\xb7 DOUBLE-CLICK ADDS \xc2\xb7 RIGHT-CLICK DELETES"))
+            : juce::String::fromUTF8 ("DRAG A SOURCE TO A CONTROL \xc2\xb7 DRAG ITS COLOURED RING TO CHANGE DEPTH \xc2\xb7 RIGHT-CLICK TO INSPECT"),
+         hintArea.withTrimmedLeft (T.s (3)), 11, P::col::of (0xa3b1be), juce::Justification::centredLeft);
+    put (bankSourceName (sel) + juce::String::fromUTF8 (" \xc2\xb7 DESTINATIONS"), routesHead.withTrimmedLeft (T.s (2)), 14, P::col::of (0x63d6f8), juce::Justification::centredLeft);
+    put (rows.size() >= (size_t) kModRoutes ? juce::String ((int) rows.size()) + " OF " + juce::String (kModRoutes) : juce::String ((int) rows.size()), routesHead.withTrimmedRight (T.s (3)), 14, P::col::of (0x63d6f8), juce::Justification::centredRight);
+    g.setColour (P::col::of (0x3a4b59)); g.fillRect (routesHead.withTop (routesHead.getBottom()).withHeight (1.0f));
+    if (rows.empty()) put ("NO DESTINATIONS YET", routeView.getBounds().toFloat().withHeight (T.s (36)), 13, P::col::of (0xa3afbc), juce::Justification::centredLeft);
 }
 } // namespace prv::ui
