@@ -97,7 +97,7 @@ def doing(label, log, mb):
         pass
 
 
-def run(exe, names, folder, label, timeout, extra=None, quiet=False):
+def run(exe, names, folder, label, timeout, extra=None, quiet=False, limit_mb=LIMIT_MB):
     """One process. Returns (passed, checks, failed, words)."""
     os.makedirs(folder, exist_ok=True)
     log = os.path.join(folder, re.sub(r"[^A-Za-z0-9_.-]+", "_", label) + ".txt")
@@ -120,7 +120,7 @@ def run(exe, names, folder, label, timeout, extra=None, quiet=False):
                 looked, m = now, resident(p.pid)
                 memory = max(memory, m)
                 doing(label, log, m)
-                if m > LIMIT_MB: stopped = "it took %d MB of memory (limit %d)" % (m, LIMIT_MB)
+                if m > limit_mb: stopped = "it took %d MB of memory (limit %d)" % (m, limit_mb)
                 elif swapped() > 4000: stopped = "the machine was running out of memory (over 4 GB swapped out; the program itself: %d MB)" % m
                 elif shutil.disk_usage(folder).free < 2 << 30: stopped = "the disk was nearly full"
             if n > 100 << 20: stopped = "it wrote more than 100 MB of log"
@@ -197,13 +197,13 @@ def main():
         tests = [("a good section passes", [first], {}, "passed"), ("an unknown name", ["noSuchSection"], {}, "incomplete"), ("no name at all", [], {}, "incomplete"),
                  ("an exception", [first], {"UI2_PLANT_THROW": first}, "exception"), ("a section that checks nothing", [first], {"UI2_PLANT_EMPTY": first}, "checks failed"),
                  ("a crash", [first], {"UI2_PLANT_END": "access"}, "crash"), ("abort", [first], {"UI2_PLANT_END": "abort"}, "crash"), ("std::terminate", [first], {"UI2_PLANT_END": "terminate"}, "crash"),
-                 ("a run that never ends", [first], {"UI2_PLANT_END": "hang"}, "timed out"), ("a run that takes all the memory", [first], {"UI2_PLANT_END": "memory"}, "too much taken"),
+                 ("a run that never ends", [first], {"UI2_PLANT_END": "hang"}, "timed out"), ("400 MB taken where 200 are allowed", [first], {"UI2_PLANT_END": "memory"}, "too much taken"),
+                 ("a run killed from outside", [first], {"UI2_PLANT_END": "killed"}, "killed by the system" if os.name == "posix" else "crash"),
                  ("a run that floods its log", [first], {"UI2_PLANT_END": "flood"}, "too much taken")]
         good = True
         for i, (what, n, extra, want) in enumerate(tests):
-            got = run(exe, n, os.path.join(o.folder, "self_test"), "%d" % i, 5 if want == "timed out" else 120, extra, True)
-            # (memory: ended by this limit or, where the machine has less than the limit to give, by the system before it. Never a pass either way, and said)
-            right = got[0] == (want == "passed") and OUTCOMES[-1]["kind"] in ((want, "killed by the system") if extra.get("UI2_PLANT_END") == "memory" else (want,))
+            got = run(exe, n, os.path.join(o.folder, "self_test"), "%d" % i, 5 if want == "timed out" else 120, extra, True, 200 if extra.get("UI2_PLANT_END") == "memory" else LIMIT_MB)
+            right = got[0] == (want == "passed") and OUTCOMES[-1]["kind"] == want
             good &= right
             print("%s  self-test: %s -> %s" % ("ok  " if right else "BAD ", what, "passed" if got[0] else "not passed, " + OUTCOMES[-1]["kind"] + " (" + got[3] + ")"))
         print("SELF-TEST " + ("PASSED" if good else "NOT PASSED")); return 0 if good else 1

@@ -22,7 +22,6 @@ permissions:
   statuses: write   # the progress lines
 
 env:
-  OLD: 888064378c6eaa251b10ef03becfeaa7deb2fa50   # the candidate that crashed in run 51931947410
   # what NEW-088 / A8 touch, in the acceptance run's order
   WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
 
@@ -61,7 +60,7 @@ jobs:
           ccache --zero-stats
           { sw_vers; uname -m; xcodebuild -version; clang++ --version; git log -1 --format='%H %s'; } | tee evidence/machine.txt
 
-      # 1. a minute, no app: this window code alone must pass; then the failed run's, for its evidence only
+      # 1. a minute, no app: this window code alone must pass; (the failed run's crashed here 3 of 3 in run 51964168506: shown, not repeated)
       - name: Window code on its own
         timeout-minutes: 8
         run: |
@@ -70,20 +69,19 @@ jobs:
           probe new Source/mac/PluginWindowFront.mm
           s=0; for t in 1 2 3; do echo "--- this window code, try $t"; ./evidence/window_probe_new 300 2>&1 | tee "evidence/probe_new_$t.txt" || s=1; done
           exit $s
-      - name: The failed run's window code on its own (evidence only)
+      # the delivery build's own scripts, tried here on a Mac first: its first gates, and its launch check on a program that stays and on one that doesn't
+      - name: The delivery build's gates
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 8
         run: |
-          git fetch -q --depth 1 origin "$OLD"
-          mkdir -p old/mac && git show "$OLD:Source/mac/PluginWindowFront.mm" > old/mac/PluginWindowFront.mm && git show "$OLD:Source/PluginWindowFront.h" > old/PluginWindowFront.h
-          rm -f evidence/window_probe_old
-          if ! clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/old/mac/PluginWindowFront.mm\"" -framework Cocoa tools/gui_audit/window_probe.mm -o evidence/window_probe_old; then echo "HISTORICAL PROBE: UNAVAILABLE - the old window code did not compile"; exit 0; fi
-          for t in 1 2 3; do
-            s=0; ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1 || s=$?
-            if [ "$s" -ge 128 ]; then k="a crash (exit status $s)"; elif grep -q "EXCEPTION RAISED" "evidence/probe_old_$t.txt"; then k="a macOS exception"; elif [ "$s" = 0 ]; then k="nothing went wrong"; else k="ordinary checks failed, no crash"; fi
-            echo "HISTORICAL PROBE, try $t: $k"; head -60 "evidence/probe_old_$t.txt"; tail -3 "evidence/probe_old_$t.txt"
+          tools/ci/test_ci_gates.sh
+          for t in 60 1; do
+            a="$RUNNER_TEMP/Launch$t.app"; mkdir -p "$a/Contents/MacOS"
+            printf '#include <unistd.h>\nint main() { sleep (%s); }\n' "$t" | clang -x c - -arch arm64 -arch x86_64 -o "$a/Contents/MacOS/Launch"
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string Launch' -c 'Add :CFBundleIdentifier string com.twistedgenetics.test.launch' -c 'Add :CFBundlePackageType string APPL' "$a/Contents/Info.plist"
+            codesign --force --sign - "$a"
           done
+          bash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/Launch60.app"
+          if bash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/Launch1.app"; then echo "::error::the launch check passed a program that ended by itself"; exit 1; fi
 
       - name: Configure
         id: configured
@@ -143,22 +141,6 @@ jobs:
         timeout-minutes: 12
         run: python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
 
-      # the failed run's window file put back into the same program, as a second program (evidence only). Made just now and holding that code, or not at all
-      - name: The failed run's window code in the interface test (evidence only)
-        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          none() { echo "HISTORICAL REPRODUCTION: UNAVAILABLE - $1" | tee evidence/historical.txt; exit 0; }
-          test -s old/mac/PluginWindowFront.mm || none "the old window code could not be fetched"
-          mv guibuild/ui2_test guibuild/ui2_test_new; cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm
-          cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
-          made=yes; cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || made=no
-          cp evidence/PluginWindowFront.new.mm Source/mac/PluginWindowFront.mm
-          if [ "$made" = yes ] && [ -x guibuild/ui2_test ]; then mv guibuild/ui2_test guibuild/ui2_test_old; else made=no; rm -f guibuild/ui2_test; fi
-          mv guibuild/ui2_test_new guibuild/ui2_test
-          if [ "$made" = no ]; then tail -20 evidence/build_gui_old.log; none "the old window code did not compile"; fi
-          if ! grep -aq PrvPutAway_ guibuild/ui2_test_old; then rm guibuild/ui2_test_old; none "the program made does not hold the old window code"; fi
-
       # (kept even if a test fails: the next run then compiles only what changed)
       - name: Keep the compiler cache
         if: ${{ !cancelled() }}
@@ -174,8 +156,7 @@ jobs:
         run: |
           [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]
           vst="$(find guibuild -type d -name '*.vst3' | grep -c .)"; [ "$vst" -ge 2 ] || { echo "::error::the VST3 test plug-ins were not built"; exit 1; }
-          old=; if [ -f guibuild/ui2_test_old ]; then old=guibuild/ui2_test_old; fi
-          find guibuild -type d -name '*.vst3' -prune > programs.txt; printf '%s\n' guibuild/ui2_test $old evidence/ui2_test.sha256 >> programs.txt
+          find guibuild -type d -name '*.vst3' -prune > programs.txt; printf '%s\n' guibuild/ui2_test evidence/ui2_test.sha256 >> programs.txt
           tar czf programs.tgz -T programs.txt; ls -l programs.tgz
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
@@ -196,13 +177,11 @@ jobs:
     if: ${{ !cancelled() && needs.build.outputs.programs == 'success' }}
     runs-on: macos-15
     timeout-minutes: 40
-    continue-on-error: ${{ matrix.part == 'historical' }}
     strategy:
       fail-fast: false
       matrix:
-        # plug-in windows alone and together; the whole test in one process, as the delivery gate runs it; every section alone, in three shares;
-        # historical: the failed run's window code, evidence only
-        part: [ windows, whole, alone-1, alone-2, alone-3, historical ]
+        # plug-in windows alone and together; the whole test in one process, as the delivery gate runs it; every section alone, in three shares
+        part: [ windows, whole, alone-1, alone-2, alone-3 ]
     env:
       PART: ${{ matrix.part }}
       GH_TOKEN: ${{ github.token }}
@@ -225,22 +204,10 @@ jobs:
             windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 3 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 5 || s=1 ;;
             whole) run guibuild/ui2_test "$PART/whole" --together --timeout 1500 || s=1 ;;
             alone-*) run guibuild/ui2_test "$PART/alone" --share "${PART#alone-}/3" || s=1 ;;
-            historical)
-              if [ ! -f guibuild/ui2_test_old ]; then echo "HISTORICAL REPRODUCTION: UNAVAILABLE - see the build job"
-              else
-                upto="$(guibuild/ui2_test_old --list | sed '/^editorPresentation$/q' | paste -sd, -)"
-                for t in 1 2 3; do
-                  run guibuild/ui2_test_old "$PART/try_$t" --only "$upto" --together --timeout 480 || true
-                  # only a crash or an exception in the same section is the same failure
-                  r="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["runs"][0]; same=r["kind"] in ("crash","exception") and r["section"]=="editorPresentation"; print(("REPRODUCED: " if same else "NOT REPRODUCED: ")+r["kind"]+(" in "+r["section"] if r["section"] else "")+", "+str(r["raised"])+" macOS exceptions raised")' "$PART/try_$t/outcomes.json")"
-                  echo "HISTORICAL REPRODUCTION, try $t: $r" | tee -a "$PART/historical.txt"
-                  case "$r" in REPRODUCED*) break ;; esac
-                done
-              fi ;;
           esac 2>&1 | tee "$PART/log.txt"
-          s="${PIPESTATUS[0]}"; [ "$PART" != historical ] || s=0
+          s="${PIPESTATUS[0]}"
           kill "$watch" 2>/dev/null || true
-          if [ "$PART" != historical ]; then n="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1; fi
+          n="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1
           if [ "$s" = 0 ]; then say success "done: $(tail -1 "$PART/log.txt")"; else say failure "$(grep -m1 "^NOT PASSED" "$PART/log.txt" || tail -1 "$PART/log.txt")"; fi
           exit "$s"
       # (the pictures stay behind: the logs, stacks and crash reports are the evidence)
@@ -268,11 +235,11 @@ jobs:
         run: |
           echo "compile: ${{ needs.build.result }}; tests: ${{ needs.test.result }}"
           mkdir -p all
-          for p in build windows whole alone-1 alone-2 alone-3 historical; do
+          for p in build windows whole alone-1 alone-2 alone-3; do
             d="all/mac-preflight-evidence-$p"; echo "=================== $p"
             if [ ! -d "$d" ]; then echo "NOTHING LEFT BY $p - it did not run, or its machine was lost"; continue; fi
             if [ "$p" = build ]; then
-              cat "$d"/machine.txt "$d"/ccache.txt "$d"/historical.txt 2>/dev/null || true
+              cat "$d"/machine.txt "$d"/ccache.txt 2>/dev/null || true
               for f in "$d"/probe_*.txt "$d"/signed_project_test.txt; do [ -f "$f" ] || continue; echo "--- $f"; { head -80 "$f"; echo "[...]"; tail -12 "$f"; } | cut -c1-220; done
             else cat "$(find "$d" -name log.txt | head -1)" 2>/dev/null || echo "no log.txt"; fi
           done
