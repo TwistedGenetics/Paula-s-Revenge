@@ -1,0 +1,10 @@
+PASSED    together                           2266 checks  339.9 s
+    NOT RUN  opening a device: no output device here (the owner's checklist: AUDIO SETTINGS on the PC)
+    NOT RUN  app switching: not on this platform (the Mac's runner, and the owner's checklist)
+    NOT RUN  another display: only one display here (the owner's checklist)
+    NOT RUN  full screen: not on this platform (the Mac's runner, and the owner's checklist)
+    NOT RUN  only the Mac minimises a plug-in's window through the system (the Mac's runner, and the owner's checklist)
+
+2266 checks, 0 failed, in 1 processes
+SECTIONS 1 / 1 PASSED
+EXIT 0

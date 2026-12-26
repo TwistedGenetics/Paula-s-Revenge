@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 10 is the current state.**
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 11 is the current state.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -175,3 +175,73 @@ Everything after that section: real plug-in editors, NEW-075, A8, LEARN (D3), th
 A replacement Mac run needs Jamie's authorisation. Allow 55 to 65 minutes. If NEW-088 is still there it fails again, but it then names the cause and covers the other sections. The PW.6 DMG (run 51800112596) stays the fallback.
 
 Evidence: docs/engineering/evidence/pw7_build_2026-12-26/.
+
+## 11. Build reliability correction (26 Dec 2026)
+Instruction: docs/tasks/PW7_BUILD_RELIABILITY_2026-12-26.md. Code `a75bdad` on `pw/pw7-polar`. **No Mac run was started. Nothing below has run on a Mac yet.** PW.7's interface is unchanged; NEW-079 and NEW-087 stay deferred.
+
+### 1. Root causes
+| Failure | Cause | State |
+|---|---|---|
+| NEW-089, installer test | **Proven.** The test expected an unsigned program to pass the Mac's signature check | Corrected; Mac run needed |
+| NEW-088, plug-in window crash | **Not proven.** Our log dropped the reason | Open; the preflight is built to settle it |
+| NEW-090, tests that could pass without testing | **Proven**, by ChatGPT's review and by running each section alone | Corrected; shown on Linux |
+
+**The best explanation for NEW-088.** When macOS observes a window, it swaps in a class of its own and keeps private data with it. The A8 correction made another class on top of that one, without the data, so macOS could read memory that isn't its own. That would fail only now and then, which fits: many windows opened safely before the crash. It is reasoning from how macOS is known to work, not a measurement.
+
+### 2. What was corrected
+- **Window code:** a window's class is never changed. JUCE's one window class gets the two minimise requests, only if it has none of its own; windows without a "put away" get exactly what would have answered before, any class in between included.
+  - *Checked by reading JUCE 8.0.4:* it makes this class itself, once, has no minimise methods, and clears its link to the window before closing it. The "put away" is owned by the window and goes with it. If the plug-in's window has gone meanwhile, nothing is called.
+  - *Remaining risk:* the app's own window shares the class, so its minimising goes through this code too. The probe checks that.
+- **Installer test:** the test also runs from inside a signed app, with macOS's own `codesign` and `hdiutil`. A valid app must be accepted. Changed, unsigned, signed-again and broken ones must be refused, with the verified installer kept before still whole. The app's rules are not loosened.
+- **Test program:** one list of sections. Unknown names, empty runs, sections without checks, early ends and time-outs all fail.
+- **Crashes:** every macOS exception is printed when it is raised, with name, reason and stack, even one the system swallows, and it fails the section. The last 16 plug-in window operations are printed, and macOS's own crash report is kept.
+- **Isolation:** `run_sections.py` runs each section in its own process. After an exception that process ends; nothing after it is trusted.
+
+### 3. The Mac preflight (.github/workflows/mac-preflight.yml)
+GitHub-hosted, Apple Silicon, test programs only: no app, signing or package. It runs only for a commit marked `[mac preflight]` on an integration branch.
+
+1. **The window code on its own**, about a minute: the failed run's version for evidence, then the new one, which must pass. 300 windows, three times each.
+2. **Installer checks**, bare and from a signed app.
+3. **Plug-in window sections** (the five named, and three beside them): each alone three times, then all in one process five times.
+4. **The whole interface test**, in one process and then section by section. This covers everything that has never run on a Mac.
+5. **The failed run's window code put back**, up to the point of the crash, up to three times. If only that version crashes, the cause is shown. This is evidence and never decides the result.
+
+Logs, crash reports and stacks are kept for 60 days, and the important parts are printed in the log.
+
+### 4. The delivery build (build.yml; diff in the evidence folder)
+| Before | Now |
+|---|---|
+| Any integration push could start it | Starts only from sources that passed the preflight on that branch; otherwise ends in seconds |
+| Compile, engine tests, sign, package, **upload**, then GUI tests | Compile, engine and installer tests, **GUI tests**, sign, start the app, package, verify the DMG, upload |
+| "Check the app starts" never started it | The signed app, and the one taken out of the DMG, must each run for 25 seconds |
+| Everything compiled again each time | Unchanged files come from a compiler cache |
+
+**Limit of the reuse:** the GUI test program needs a JUCE setting the shipped app doesn't have, so its files can't be shared with the app. They are shared between the preflight and the delivery build. The link-time optimisation of each program is still done every time.
+
+Windows keeps its order of steps: its package is still uploaded before its GUI checks. Not in this instruction, so not changed.
+
+### 5. Evidence so far (Linux only)
+| Check | Result |
+|---|---|
+| ui2_test, one process | 2,266 / 2,266 |
+| Each of the 70 sections alone | 69 passed at first; pw6Shots made no checks. Given one, it passes |
+| Planted failures: unknown name, no name, exception, no checks, crash, abort, terminate | All 7 caught |
+| files.project | Passed |
+| Workflows and scripts | Linted (actionlint, shellcheck) |
+| New Mac code | Syntax only, against stand-in headers |
+
+The engine and the app's other sources haven't changed since section 10, so those suites were not repeated.
+
+### 6. Outstanding, all on the Mac
+The probe; both installer runs; the plug-in window sections (with pw7NativeMinimise: yellow button, Cmd+M, full screen); every section after `editorPresentation`; NEW-075, A8, D3, NEW-085; the real start of the app and of the DMG's copy. The new workflow itself has never run, so its first run may show a fault of its own. The runner can't show real vendor plug-ins or the studio.
+
+### 7. The shortest credible route to the DMG
+1. ChatGPT looks at `a75bdad`.
+2. Jamie approves **one preflight** on `integration/pw7-mac-r2`: about 35 to 45 minutes the first time, about 25 once cached. If the window code is at fault, step 1 says so in the first few minutes.
+3. Anything found is corrected, and only the preflight is repeated, each time with approval.
+4. When it passes, ChatGPT reviews readiness and Jamie approves **one delivery build**: about 45 to 60 minutes.
+5. Jamie gets the DMG, SHA-256, run link and section 7's checklist.
+
+These times are estimates; the first run gives real ones. **Cost:** the repository is public, and GitHub's record for run 51931947410 shows 0 billable minutes on every platform.
+
+Evidence: docs/engineering/evidence/pw7_reliability_2026-12-26/. **Fallback:** the PW.6 DMG, run 51800112596, until 25 Mar 2027.

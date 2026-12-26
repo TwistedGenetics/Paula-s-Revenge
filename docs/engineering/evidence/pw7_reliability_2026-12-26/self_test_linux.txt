@@ -1,0 +1,9 @@
+ok    self-test: a good section passes -> passed
+ok    self-test: an unknown name -> not passed (exit status 2; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: no name at all -> not passed (exit status 2; no summary (it stopped early); the plan was not finished; no checks were made)
+ok    self-test: an exception -> not passed (exit status 6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a section that checks nothing -> not passed (exit status 1; 1 checks failed)
+ok    self-test: a crash -> not passed (exit status -11; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: abort -> not passed (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: std::terminate -> not passed (exit status 6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+SELF-TEST PASSED

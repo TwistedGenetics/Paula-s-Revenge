@@ -1,0 +1,267 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 86f66b4..54e6dc4 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -19,6 +19,7 @@ concurrency:
+ 
+ permissions:
+   contents: write   # lets the build publish a GitHub Release
++  actions: read     # lets the Mac job see that its sources passed the preflight
+ 
+ jobs:
+   macos:
+@@ -26,19 +27,52 @@ jobs:
+     # (Windows candidate, owner 14 Dec 2026: "avoid unnecessary macOS rebuilds") a push to an integration branch whose newest
+     # commit says [windows only] builds Windows alone; every other build is unchanged, and the marker means nothing on main,
+     # release/** or a tag (so a skipped macOS job can never stand in for a release's macOS gates; the release job needs it)
+-    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[windows only]')) }}
++    # (owner, 26 Dec 2026) [mac preflight]: mac-preflight.yml runs alone; it too means nothing on main, release/** or a tag
++    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && (contains(github.event.head_commit.message, '[windows only]') || contains(github.event.head_commit.message, '[mac preflight]'))) }}
+     runs-on: macos-15
++    env:
++      CCACHE_DIR: ${{ github.workspace }}/.ccache
++      CCACHE_MAXSIZE: 3G
++      CCACHE_COMPILERCHECK: content
+     steps:
+       - uses: actions/checkout@v4
+ 
++      # (owner, 26 Dec 2026) a full Mac build on an integration branch starts only from sources that passed the Mac preflight on that branch: the same
++      # Source, Tests, tools and CMakeLists.txt. Ends in seconds otherwise. main, release/** and tags are not affected
++      - name: The preflight passed for these sources
++        if: ${{ startsWith(github.ref, 'refs/heads/integration/') }}
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          for sha in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-preflight.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=10" --jq '.workflow_runs[].head_sha'); do
++            git fetch -q --depth 1 origin "$sha" || continue
++            if git diff --quiet "$sha" HEAD -- Source Tests tools CMakeLists.txt; then echo "Mac preflight passed at $sha, the same sources"; exit 0; fi
++          done
++          echo "::error title=Mac preflight::no passed Mac preflight on this branch for these sources - nothing was built"; exit 1
++
+       - name: Cache JUCE download
+         uses: actions/cache@v4
+         with:
+           path: build/_deps
+           key: juce-8.0.4-ort-${{ runner.os }}
+ 
++      # (owner, 26 Dec 2026) what was compiled before and hasn't changed is not compiled again: the test tools' part comes from the preflight's cache on this
++      # branch, the universal part from an earlier full run on it. Only object files whose source, flags and compiler are identical are reused
++      - name: Compiler cache
++        uses: actions/cache/restore@v4
++        with:
++          path: .ccache
++          key: ccache-mac-full-${{ github.run_id }}
++          restore-keys: |
++            ccache-mac-full-
++            ccache-mac-arm64-
++
+       - name: Configure
+-        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
++        run: |
++          command -v ccache > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
++          ccache --zero-stats
++          for l in C CXX OBJC OBJCXX; do echo "CMAKE_${l}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"; export "CMAKE_${l}_COMPILER_LAUNCHER=ccache"; done
++          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+ 
+       - name: Build
+         id: build
+@@ -69,6 +103,10 @@ jobs:
+       - name: Engine tests
+         run: PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
+ 
++      # (NEW-089) the installer checks from a signed app, judged by macOS's own codesign and hdiutil
++      - name: Installer checks (signed)
++        run: bash tools/gui_audit/signed_project_test.sh "$(find build -type f -name prv_project_test -perm +111 | head -1)" "$RUNNER_TEMP"
++
+       # (Beta 2, PR-AUD-001 / -018) the audio lock measured on this platform: measurements, not pass / fail
+       - name: Lock profile
+         if: always()
+@@ -85,6 +123,73 @@ jobs:
+             build/lock-profile.txt
+           if-no-files-found: ignore
+ 
++      # (Beta 3.1) the GUI acceptance tests and the POLAR screenshots on this platform, with the test tools' own build (Apple Silicon only).
++      # (Owner, 26 Dec 2026) a GATE BEFORE signing and packaging: FAILED or INCOMPLETE and nothing is signed, packaged or uploaded but the evidence.
++      # (NEW-031) PASSED only with the summary, every section complete and exit status 0
++      - name: Native GUI checks
++        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
++        timeout-minutes: 60
++        shell: bash
++        run: |
++          set -o pipefail
++          # (PW.5 review, owner 24 Dec 2026) run after a failed gate too, once the app has built, for diagnosis only: the gates are unchanged,
++          # the job still fails, and nothing is signed, packaged or offered as a candidate
++          if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (macOS): diagnostic only::an earlier gate failed - these results diagnose the run; it is not a validated candidate"; echo "**Native GUI checks (macOS): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
++          mkdir -p native-gui
++          cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not configure"; exit 1; }
++          cmake --build guibuild --config Release -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -E "error:" native-gui/guibuild.log | head -40; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not build"; exit 1; }
++          status=0
++          python3 tools/gui_audit/run_sections.py guibuild/ui2_test native-gui/self --self-test || { echo "::error title=Native GUI validation (macOS) NOT RUN::the test runner's own controls failed"; exit 1; }
++          # the whole test in one process, as always; if that is anything but a pass, each section in a process of its own too, so that everything is known at once
++          python3 tools/gui_audit/run_sections.py guibuild/ui2_test native-gui/whole --together --timeout 30 2>&1 | tee native-gui/ui2_test.txt || status=$?
++          if [ "$status" = 0 ]; then verdict=PASSED
++          else
++            if grep -q "no summary\|TIMED OUT" native-gui/ui2_test.txt; then verdict=INCOMPLETE; else verdict=FAILED; fi
++            echo "--- each section on its own (for the diagnosis; the verdict stays $verdict)"
++            python3 tools/gui_audit/run_sections.py guibuild/ui2_test native-gui/alone 2>&1 | tee native-gui/ui2_alone.txt || true
++          fi
++          echo "ui2_test (macOS): $verdict, exit status $status" | tee native-gui/ui2_verdict.txt
++          echo "**Native GUI validation (macOS): $verdict** (ui2_test exit status $status)" >> "$GITHUB_STEP_SUMMARY"
++          for sz in 1440x940 1280x800 1920x1200; do
++            GA_STILL=1 GA_POLAR=after GA_SIZE=$sz ./guibuild/gui_audit native-gui/polar_$sz 22 > native-gui/polar_$sz.log 2>&1 || echo "::warning title=POLAR screenshots (macOS)::gui_audit $sz ended with status $?"
++            grep -E "^MEASURE|^MENU" native-gui/polar_$sz.log || echo "::warning title=POLAR screenshots (macOS)::no measurements at $sz"
++          done
++          GA_STILL=1 GA_POLAR=before GA_SIZE=1440x940 ./guibuild/gui_audit native-gui/polar_before_1440x940 22 > native-gui/polar_before.log 2>&1 || echo "::warning title=POLAR screenshots (macOS)::gui_audit 'before' ended with status $?"
++          grep -E "^MEASURE" native-gui/polar_before.log || echo "::warning title=POLAR screenshots (macOS)::no 'before' measurements"
++          # a few of them into this log as JPEG (base64), so they can be read from the log
++          for f in polar_1440x940/p02_normal_16_banks polar_1440x940/p03_bigview_16_banks polar_1440x940/p06_view_1 polar_1440x940/p10_master_140 polar_1280x800/p03_bigview_16_banks; do
++            if [ -f "native-gui/$f.png" ]; then
++              sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/$f.png" --out "native-gui/log.jpg" > /dev/null
++              echo "BEGIN-IMAGE macos/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"
++            fi
++          done
++          for f in polar_1440x940/p08_menu polar_1440x940/p09_audio_dropdown; do
++            if [ -f "native-gui/$f.png" ]; then echo "BEGIN-IMAGE macos/$f.png"; base64 -b 120 -i "native-gui/$f.png"; echo "END-IMAGE"; fi
++          done
++          # (PG-021) the EQ and FX pages in the window: made by the POLAR run above (p15 / p16, checkpoint 11); into this log
++          for f in p15_pg021_eq p16_pg021_fx; do
++            if [ -f "native-gui/polar_1440x940/$f.png" ]; then
++              sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/polar_1440x940/$f.png" --out "native-gui/log.jpg" > /dev/null
++              echo "BEGIN-IMAGE macos/polar_1440x940/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"
++            else echo "::error title=PG-021 screenshots (macOS)::$f.png was not made"; fi
++          done
++          if [ "$verdict" != PASSED ]; then echo "::error title=Native GUI validation (macOS) $verdict::ui2_test $verdict, exit status $status. A run without its summary is never a pass. Results: the native-gui-macos artifact"; exit 1; fi
++
++      - name: Keep the native GUI results
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: native-gui-macos
++          path: native-gui
++          if-no-files-found: ignore
++
++      - name: Keep the compiler cache
++        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
++        uses: actions/cache/save@v4
++        with:
++          path: .ccache
++          key: ccache-mac-full-${{ github.run_id }}
++
+       # Signed with a Developer ID and notarised when the repo has the secrets (see docs/SIGNING.md);
+       # otherwise ad-hoc, as before (INSTALL.txt then tells you how to clear the quarantine)
+       - name: Sign (and notarise)
+@@ -131,6 +236,8 @@ jobs:
+           # STEMS: ONNX Runtime inside the bundle, and the app finds it
+           test -f "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib"
+           otool -l "$APP" | grep -A2 LC_RPATH | grep -q "@executable_path/../Frameworks"
++          # (owner, 26 Dec 2026) the signature whole, and the app started for real and still running
++          bash tools/gui_audit/launch_check.sh "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app"
+ 
+       - name: Package
+         run: |
+@@ -142,11 +249,6 @@ jobs:
+           cp docs/screenshot.png dist/ 2>/dev/null || true
+           cd dist && ditto -c -k --keepParent . ../TwistedTracker-macOS.zip
+ 
+-      - uses: actions/upload-artifact@v4
+-        with:
+-          name: TwistedTracker-macOS
+-          path: TwistedTracker-macOS.zip
+-
+       # (Beta 3.1 owner-testing build) the same signed app as a disk image too: open it, drag the app onto Applications
+       - name: Disk image
+         run: |
+@@ -161,71 +263,26 @@ jobs:
+             echo "hdiutil: try $try failed; again in 15 s"; sleep 15
+           done
+           hdiutil verify TwistedTracker-macOS.dmg
++          # the app as the owner gets it: taken out of the disk image, byte for byte the one tested, its signature whole, and it starts
++          mkdir -p "$RUNNER_TEMP/image" "$RUNNER_TEMP/fromdmg"
++          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" TwistedTracker-macOS.dmg
++          ditto "$RUNNER_TEMP/image/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
++          hdiutil detach "$RUNNER_TEMP/image" || hdiutil detach -force "$RUNNER_TEMP/image"
++          diff -r "dist/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
++          bash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
+           shasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
+           ls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
+ 
++      # (only reached when every gate above has passed)
+       - uses: actions/upload-artifact@v4
+         with:
+-          name: TwistedTracker-macOS-DMG
+-          path: TwistedTracker-macOS.dmg
+-
+-      # (Beta 3.1) the GUI acceptance tests and the POLAR screenshots on this platform. They run after the packages are
+-      # uploaded, so the packages never depend on them. (A second build of the app with the test tools, Apple Silicon only.)
+-      # (NEW-031) ui2_test is PASSED only with its summary and exit status 0. FAILED (failures) and INCOMPLETE (no summary:
+-      # it stopped early) fail this step, the job and the run (option B, owner, 11 Dec 2026), with an error on the run; the
+-      # packages are already uploaded and the results are kept
+-      - name: Native GUI checks
+-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+-        timeout-minutes: 60
+-        shell: bash
+-        run: |
+-          set -o pipefail
+-          # (PW.5 review, owner 24 Dec 2026) run after a failed gate too, once the app has built, for diagnosis only: the gates are unchanged,
+-          # the job still fails, and nothing is signed, packaged or offered as a candidate
+-          if [ "${{ job.status }}" != "success" ]; then echo "::warning title=Native GUI checks (macOS): diagnostic only::an earlier gate failed - these results diagnose the run; it is not a validated candidate"; echo "**Native GUI checks (macOS): DIAGNOSTIC ONLY - an earlier gate failed; this run is not a validated candidate**" >> "$GITHUB_STEP_SUMMARY"; fi
+-          mkdir -p native-gui
+-          cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > native-gui/guibuild-configure.log 2>&1 || { tail -60 native-gui/guibuild-configure.log; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not configure"; exit 1; }
+-          cmake --build guibuild --config Release -j 4 --target ui2_test gui_audit > native-gui/guibuild.log 2>&1 || { grep -E "error:" native-gui/guibuild.log | head -40; echo "::error title=Native GUI validation (macOS) NOT RUN::the test tools did not build"; exit 1; }
+-          status=0
+-          ./guibuild/ui2_test native-gui/ui2 > native-gui/ui2_test.txt 2>&1 || status=$?
+-          grep -E "^  FAIL|PASSED|ABNORMAL END" native-gui/ui2_test.txt || tail -20 native-gui/ui2_test.txt
+-          if [ "$status" = 0 ] && grep -qE "^[0-9]+ / [0-9]+ PASSED$" native-gui/ui2_test.txt; then verdict=PASSED
+-          elif grep -qE "^[0-9]+ / [0-9]+ PASSED" native-gui/ui2_test.txt; then verdict=FAILED
+-          else verdict=INCOMPLETE; echo "--- ui2_test stopped without its summary; its last 40 lines:"; tail -40 native-gui/ui2_test.txt; fi
+-          echo "ui2_test (macOS): $verdict, exit status $status" | tee native-gui/ui2_verdict.txt
+-          echo "**Native GUI validation (macOS): $verdict** (ui2_test exit status $status)" >> "$GITHUB_STEP_SUMMARY"
+-          for sz in 1440x940 1280x800 1920x1200; do
+-            GA_STILL=1 GA_POLAR=after GA_SIZE=$sz ./guibuild/gui_audit native-gui/polar_$sz 22 > native-gui/polar_$sz.log 2>&1 || echo "::warning title=POLAR screenshots (macOS)::gui_audit $sz ended with status $?"
+-            grep -E "^MEASURE|^MENU" native-gui/polar_$sz.log || echo "::warning title=POLAR screenshots (macOS)::no measurements at $sz"
+-          done
+-          GA_STILL=1 GA_POLAR=before GA_SIZE=1440x940 ./guibuild/gui_audit native-gui/polar_before_1440x940 22 > native-gui/polar_before.log 2>&1 || echo "::warning title=POLAR screenshots (macOS)::gui_audit 'before' ended with status $?"
+-          grep -E "^MEASURE" native-gui/polar_before.log || echo "::warning title=POLAR screenshots (macOS)::no 'before' measurements"
+-          # a few of them into this log as JPEG (base64), so they can be read from the log
+-          for f in polar_1440x940/p02_normal_16_banks polar_1440x940/p03_bigview_16_banks polar_1440x940/p06_view_1 polar_1440x940/p10_master_140 polar_1280x800/p03_bigview_16_banks; do
+-            if [ -f "native-gui/$f.png" ]; then
+-              sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/$f.png" --out "native-gui/log.jpg" > /dev/null
+-              echo "BEGIN-IMAGE macos/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"
+-            fi
+-          done
+-          for f in polar_1440x940/p08_menu polar_1440x940/p09_audio_dropdown; do
+-            if [ -f "native-gui/$f.png" ]; then echo "BEGIN-IMAGE macos/$f.png"; base64 -b 120 -i "native-gui/$f.png"; echo "END-IMAGE"; fi
+-          done
+-          # (PG-021) the EQ and FX pages in the window: made by the POLAR run above (p15 / p16, checkpoint 11); into this log
+-          for f in p15_pg021_eq p16_pg021_fx; do
+-            if [ -f "native-gui/polar_1440x940/$f.png" ]; then
+-              sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/polar_1440x940/$f.png" --out "native-gui/log.jpg" > /dev/null
+-              echo "BEGIN-IMAGE macos/polar_1440x940/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"
+-            else echo "::error title=PG-021 screenshots (macOS)::$f.png was not made"; fi
+-          done
+-          if [ "$verdict" != PASSED ]; then echo "::error title=Native GUI validation (macOS) $verdict::ui2_test $verdict, exit status $status. A run without its summary is never a pass. Results: the native-gui-macos artifact"; exit 1; fi
++          name: TwistedTracker-macOS
++          path: TwistedTracker-macOS.zip
+ 
+-      - name: Keep the native GUI results
+-        if: always()
+-        uses: actions/upload-artifact@v4
++      - uses: actions/upload-artifact@v4
+         with:
+-          name: native-gui-macos
+-          path: native-gui
+-          if-no-files-found: ignore
++          name: TwistedTracker-macOS-DMG
++          path: TwistedTracker-macOS.dmg
+ 
+   windows:
+     name: Windows x64 (standalone app)
+@@ -233,7 +290,7 @@ jobs:
+     # newest commit says [mac only] builds macOS alone (the Mac owner-testing build without Windows minutes). Like [windows only] it
+     # means nothing on main, release/**, a tag, a pull request or a manual run - those always build both, and the release job (main
+     # only) needs both jobs to have passed. Both markers in one commit: Windows still builds (a push never builds nothing)
+-    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && contains(github.event.head_commit.message, '[mac only]') && ! contains(github.event.head_commit.message, '[windows only]')) }}
++    if: ${{ ! (startsWith(github.ref, 'refs/heads/integration/') && (contains(github.event.head_commit.message, '[mac preflight]') || contains(github.event.head_commit.message, '[mac only]') && ! contains(github.event.head_commit.message, '[windows only]'))) }}
+     runs-on: windows-latest
+     defaults:
+       run:
