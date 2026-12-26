@@ -12206,7 +12206,10 @@ int main (int argc, char** argv)
         if (kind == "access") { volatile int* volatile p = nullptr; *p = 1; }
         if (kind == "abort") std::abort();
         if (kind == "terminate") std::terminate();
-        if (kind == "memory") { std::vector<std::vector<char>> v; for (;;) { v.emplace_back ((size_t) 64 << 20, (char) 1); std::this_thread::sleep_for (std::chrono::milliseconds (20)); } }
+        if (kind == "memory") { std::vector<std::vector<char>> v; juce::Random r;   // (5 GB, then it waits: more than the limit, never the whole machine. Random: a Mac squeezes sameness to nothing)
+            std::vector<char> some ((size_t) 1 << 20); for (auto& c : some) c = (char) r.nextInt (256);
+            for (int i = 0; i < 80; ++i) { v.emplace_back ((size_t) 64 << 20); for (size_t at = 0; at < v.back().size(); at += some.size()) std::copy (some.begin(), some.end(), v.back().begin() + (std::ptrdiff_t) at); std::this_thread::sleep_for (std::chrono::milliseconds (60)); }
+            for (;;) std::this_thread::sleep_for (std::chrono::seconds (1));  }
         if (kind == "flood") for (;;) std::fputs (std::string (4000, 'x').append ("\n").c_str(), stdout);
         if (kind == "hang") for (;;) std::this_thread::sleep_for (std::chrono::seconds (1));
         return 2;
