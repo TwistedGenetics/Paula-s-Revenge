@@ -1,0 +1,128 @@
+Run 51931947410 (31e0ec4, integration/pw7-mac), 26 Dec 2026: extracts of the job's failure log (timestamps taken out). FAILED; nothing packaged.
+
+ok   a negative size: ITS LIST OF FILES HAS A SIZE THAT CAN'T BE
+ok   a size past any number: ITS LIST OF FILES HAS A SIZE THAT CAN'T BE
+ok   sizes that run over when added: ITS LIST OF FILES HAS A SIZE THAT CAN'T BE
+ok   a size as a word: ITS LIST OF FILES HAS A SIZE THAT CAN'T BE
+ok   the list without its files: ITS LIST OF FILES IS DAMAGED
+ok   the project file is not JSON: ITS PROJECT FILE IS DAMAGED
+ok   the project file taken out, and off the list: ITS PROJECT FILE IS MISSING
+ok   the project names another song: ITS PROJECT FILE NAMES ANOTHER SONG (Other.prv)
+ok   the project has no identity: ITS PROJECT FILE IS DAMAGED
+ok   the project from a newer version: ITS PROJECT WAS MADE BY A NEWER VERSION OF THE APP
+ok   the project names a file that isn't there: A FILE ITS SONG NEEDS IS MISSING OR DAMAGED (Assets/Wavetables/None.wav)
+ok   the project names other contents for a file: A FILE ITS SONG NEEDS IS MISSING OR DAMAGED (Assets/Wavetables/Metal.wav)
+ok   a needed file nobody mentions: opened, never called complete: Metal.wav (15 LEAD, OSC A)
+ok   the drive goes halfway: said, never called restored: Assets/Breaks/amen.wav IS DAMAGED: IT DOESN'T MATCH THE ARCHIVE'S LIST
+ok   4 of 4 openings at once done, each in a folder of its own
+ok   three archives to one name at once: one made, whole; the others say so
+ok   the disk fails halfway: nothing left
+ok   stopped halfway: nothing left
+ok   no temporary files anywhere
+== R04: installers
+ok   the same app: all 2 files of the app in it are the same as the app that made this archive
+ok   the program the same, one other file different: not verified (Resources/font.ttf differs)
+ok   a file added: not verified (Resources/more is only in one of them)
+ok   one that can't be looked into isn't kept unless asked: NOT VERIFIED: THIS KIND OF INSTALLER CAN'T BE LOOKED INTO, SO IT COULDN'T BE COMPARED
+ok   asked: kept, and NOT VERIFIED (this kind of installer can't be looked into, so it couldn't be compared)
+ok   the kept copy changed since: not used
+     NOT VERIFIED: ALL 1 FILES OF THE APP IN IT ARE THE SAME AS THE APP THAT MADE THIS ARCHIVE, BUT ITS SIGNATURE WASN'T CONFIRMED (SIGNATURE NOT VALID: /USERS/RUNNER/LIBRARY/CACHES/PRV_PROJECT_TEST/TWISTED TRACKER C2FF6DF14A2B49608CEC96649C90CB7B/APP: BUNDLE FORMAT UNRECOGNIZED, INVALID, OR UNSUITABLE)
+FAIL a ZIP of the very program running: VERIFIED (all 1 files of the app in it are the same as the app that made this archive, but its signature wasn't confirmed (signature not valid: /Users/runner/Library/Caches/prv_project_test/Twisted Tracker c2ff6df14a2b49608cec96649c90cb7b/app: bundle format unrecognized, invalid, or unsuitable))
+ok   one byte more in one file: NOT VERIFIED: PRV_PROJECT_TEST DIFFERS
+== WP3-IR2: installers when things go wrong (the Mac's tools played by the test)
+ok   a tool: 0 is good; another answer, no such tool, killed, too slow: none is; 160 kB of talk doesn't hold it up
+ok   control: the same app, signature confirmed: VERIFIED, our own image let go once, one kept
+ok   the signature is refused: NOT VERIFIED: ALL 1 FILES OF THE APP IN IT ARE THE SAME AS THE APP THAT MADE THIS ARCHIVE, BUT ITS SIGNATURE WASN'T CONFIRMED (SIGNATURE NOT VALID: A SEALED RESOURCE IS MISSING); the last one still kept
+ok   the signature tool doesn't start (it says nothing): never 'valid': signature not checked: the Mac's tool couldn't be started; Identifier=com.twisted, Signature=adhoc
+ok   it never ends: signature not checked: it took too long; Identifier=com.twisted, Signature=adhoc
+ok   the image doesn't open: nothing of anyone else's is let go: NOT VERIFIED: THE DISK IMAGE COULDN'T BE OPENED
+ok   it took too long but did mount: let go: NOT VERIFIED: OPENING THE DISK IMAGE TOOK TOO LONG
+ok   another app in it: NOT VERIFIED: PRV_PROJECT_TEST IS ONLY IN ONE OF THEM
+ok   stopped halfway: the last one still kept
+ok   the disk refuses at 'copy': COULDN'T WRITE IN /Users/runner/Library/Caches/prv_project_test/prv-project-test/installer/store/0-test unknown macOS/7f5f66969afa47ce; the last one still kept
+ok   the disk refuses at 'publish': COULDN'T PUT Twisted.dmg IN PLACE; the last one still kept
+ok   its record can't be written: COULDN'T PUT installer.json IN PLACE; the last one still kept, whole
+ok   the picked file changed meanwhile: the copy that was checked is the one kept; the same name replaced in one step, the old one gone
+== item 6: storage places
+ok   nothing set: as it was before the page
+ok   set
+ok   changed: the old folder as it was, nothing in the new one
+ok   a folder that isn't there: refused, the old choice kept (THAT ISN'T A FOLDER, OR IT ISN'T THERE NOW)
+ok   one that can't be written in: THE APP ISN'T ALLOWED TO SAVE FILES THERE
+ok   taken away: said, the choice stays, nothing else is used instead
+ok   a drive that isn't connected: said by its name
+ok   kept in the settings file
+ok   RESTORE ALL DEFAULTS
+ok   WP3-D3: the presets copied, the app's own kept
+ok   ... and again after a change
+ok   the last preset removed in the app: the copy isn't deleted
+178 checks, 1 failed
+FAILED
+
+      Start  6: app.processor
+ 3/21 Test  #6: app.processor ....................   Passed   46.55 sec
+      Start  7: app.pb002
+ 4/21 Test  #7: app.pb002 ........................   Passed    0.38 sec
+...
+[36;1m    sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/$f.png" --out "native-gui/log.jpg" > /dev/null[0m
+[36;1m    echo "BEGIN-IMAGE macos/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"[0m
+[36;1m  fi[0m
+[36;1mdone[0m
+[36;1mfor f in polar_1440x940/p08_menu polar_1440x940/p09_audio_dropdown; do[0m
+[36;1m  if [ -f "native-gui/$f.png" ]; then echo "BEGIN-IMAGE macos/$f.png"; base64 -b 120 -i "native-gui/$f.png"; echo "END-IMAGE"; fi[0m
+[36;1mdone[0m
+[36;1m# (PG-021) the EQ and FX pages in the window: made by the POLAR run above (p15 / p16, checkpoint 11); into this log[0m
+[36;1mfor f in p15_pg021_eq p16_pg021_fx; do[0m
+[36;1m  if [ -f "native-gui/polar_1440x940/$f.png" ]; then[0m
+[36;1m    sips -s format jpeg -s formatOptions 72 -Z 1440 "native-gui/polar_1440x940/$f.png" --out "native-gui/log.jpg" > /dev/null[0m
+[36;1m    echo "BEGIN-IMAGE macos/polar_1440x940/$f"; base64 -b 120 -i native-gui/log.jpg; echo "END-IMAGE"[0m
+[36;1m  else echo "::error title=PG-021 screenshots (macOS)::$f.png was not made"; fi[0m
+[36;1mdone[0m
+[36;1mif [ "$verdict" != PASSED ]; then echo "::error title=Native GUI validation (macOS) $verdict::ui2_test $verdict, exit status $status. A run without its summary is never a pass. Results: the native-gui-macos artifact"; exit 1; fi[0m
+shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+##[warning]an earlier gate failed - these results diagnose the run; it is not a validated candidate
+ui2_test: ABNORMAL END - std::terminate (an uncaught exception of an unknown type)
+--- ui2_test stopped without its summary; its last 40 lines:
+  PASS  PRESSED is darker than NORMAL
+  PASS  EQ lit while the EQ page is up (FX not)
+  PASS  FX lit while the FX page is up (EQ not)
+  PASS  a lit key keeps its place and size (hit area unchanged)
+  PASS  skin 21: not POLAR - its own keys, untouched by Feature Update 5
+  PASS  skin 1: not POLAR - its own keys, untouched by Feature Update 5
+        [run guard] editorReproduction: peak resident 516.6 MB
+TB5. FX PLUG-IN EDITOR DEFECTS (TB4 owner feedback, NEW-037 / NEW-038): reproduced with the window on the screen
+  PASS  the FX page of instrument 01 is on the screen
+  PASS  NEW-037: a plug-in loaded on the FX page - its editor in the page at once, no leaving and coming back
+  PASS  NEW-037: (the owner's way round it: leave the page and come back - the editor is there)
+  PASS  NEW-037: a plug-in that loads in the background (as an AUv3) - its editor in the page once it has loaded
+  PASS  NEW-038: DETACH - the editor in a window of its own, on the screen
+  PASS  NEW-038: its window closed - the editor back in the page (it is in neither: it has disappeared)
+  PASS  NEW-038: a window closing late never takes away the editor ATTACH has just put in the page
+        [run guard] editorPresentation: peak resident 535.8 MB
+TB6. PLUG-IN EDITORS: THE SHARED HOST FOR EFFECTS AND INSTRUMENTS (TB4 owner feedback, NEW-037 / NEW-038 / PG-025), the s6 list
+  PASS  FX: a plug-in loaded - its own editor in the page at once, inside the editor area; the slot's key names it, DETACH shown (s6.3)
+  PASS  FX: an editor that fits is shown at its own size (480 x 220), centred - not stretched (area 2 76 1068 610)
+  PASS  FX: a resizable editor bigger than the area - made smaller by itself, in proportion (700 x 400 in 1068 x 610)
+  PASS  FX: switching between the two occupied slots six times - each time that slot's editor, one editor alive (s6.4)
+  PASS  FX: a plug-in loading in the background - its editor in the page as soon as it has loaded (no leaving the page)
+  PASS  FX: a background load finishing after the slot was given another plug-in - dropped; the slot's editor is the newer one's (s6.20)
+  PASS  FX: DETACH / ATTACH ten times - its own window on the screen, then back in the page; the key says which (s6.6)
+  PASS  FX: only ever one editor of the plug-in (never one in the page and one in a window)
+  PASS  FX: the same processor throughout - never made again; its settings kept (s6.13)
+  PASS  FX: audio processed through every change of presentation (40 blocks; s6.17)
+  PASS  FX: its window closed with its close button - the editor back in the page, the key DETACH again (s6.7)
+  PASS  FX: ... and DETACH opens its window again
+  PASS  FX: a window's close handled after ATTACH - dropped as stale; the editor just attached stays (s6.20)
+  PASS  FX: the page left - its editor goes (the plug-in plays on); back - the editor is there again (s6.8)
+  PASS  FX: a DETACHed editor's window stays while the page is left; back on the page it is still detached (ATTACH)
+  PASS  FX: a detached plug-in replaced - the new one's editor opens in its window (the slot stays detached) (s6.10)
+  PASS  FX: ... then removed - its window goes, the slot is no longer detached, no editor left (s6.10)
+  PASS  FX: an embedded plug-in replaced, UNDO, DEFAULTS - each new processor's editor in the page at once (s6.9)
+  PASS  FX: an embedded plug-in removed - its editor goes with it (s6.9)
+
+ui2_test: ABNORMAL END - std::terminate (an uncaught exception of an unknown type)
+ui2_test: in section: editorPresentation
+ui2_test: checks completed: 1312; the last one printed: FX: an embedded plug-in removed - its editor goes with it (s6.9)
+ui2_test (macOS): INCOMPLETE, exit status 6
+MEASURE after normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 542 rows_area 488.0 row_h 24.00 rows 20.33

@@ -22,3 +22,4 @@ ChatGPT has completed the independent engineering review and approved candidate 
 ## How it was started (record)
 - `635e4dd`, an empty commit on `8880643`, started nothing: GitHub skips a push that changes no files. No run, no cost.
 - `31e0ec4` on `integration/pw7-mac` = `8880643` plus one comment line in CMakeLists.txt. **Run 51931947410**, 10:02:58 UTC, the only one.
+- **Outcome: FAILED** after 51 minutes, no DMG (docs/engineering/PW7_REPORT.md s10). No second run started.

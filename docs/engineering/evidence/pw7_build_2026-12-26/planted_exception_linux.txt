@@ -1,0 +1,9 @@
+The planted exception (Linux, 26 Dec 2026): UI2_PLANT_THROW=editorPresentation, whole run. One counted failure, every later section ran, exit 1.
+  FAIL  section editorPresentation ended early by an exception after "NEW-038: a window closing late never takes away the editor ATTACH has just put in the page": of an unknown type
+2228 / 2229 PASSED - 1 FAILED
+EXIT 1
+run guard] presetBrowsers: run guard] automationManagement: run guard] eqFxPages: run guard] polarGlow: run guard] editorReproduction: run guard] editorPresentation: run guard] nativeEditors: run guard] nativeFloating: run guard] instrumentBackgroundLoad: run guard] expandedEditorView: run guard] macFeedback: run guard] productionWorkflow: run guard] instrumentWorkflow: run guard] focusSweep: run guard] c11Focus: run guard] c06LoadAsk: run guard] c07to10: run guard] modv4Map: run guard] modv4Floating: run guard] m5Shots: run guard] modv4D: run guard] pw6Keys: run guard] pw6Interface: run guard] pw6Threads: run guard] pw6Corrections: run guard] pw6Shots: run guard] pw7Faults: run guard] pw7Look: run guard] pw7Drag: run guard] wp3Pages: run guard] wp3Journeys: run guard] wp3Keys: run guard] wp3Fill: run guard] item45: run guard] keys21: run guard] triplets27: run guard] mute24: run guard] patternLanes: run guard] cloneRange: run guard] fillCommands: run guard] songJumps: run guard] fxLayoutValidation: run guard] performance: run guard] audioThread: run guard] end: 
+
+The same program without it:
+2265 / 2265 PASSED
+EXIT 0

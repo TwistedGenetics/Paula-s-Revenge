@@ -560,6 +560,18 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-089', "files.project expected a bare test program to pass as a signed app on the Mac: the authorised PW.7 run's one engine failure", 'M',
+  'Tests/ProjectTest.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt',
+  'CONFIRMED',
+  "Run 51931947410: 177 of 178 checks passed. The test program is a file in a plain folder, not an app bundle, so the Mac's codesign rightly refused it and the app rightly did not say VERIFIED. The expectation was wrong, and Linux has no codesign to show it.",
+  "Test corrected (974c6bd): on the Mac that refusal is now required, and a small app signed there with the real codesign must be valid, then not valid after one of its files changes. No app behaviour changed. Native NOT RUN.",
+  'G1', status='CORRECTED', fix='974c6bd')
+I('NEW-088', "On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation)", 'H',
+  'Source/mac/PluginWindowFront.mm; tools/gui_audit/run_guard.cpp; tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt',
+  'PROBABLE',
+  "Run 51931947410: after 1312 checks, std::terminate, 'an uncaught exception of an unknown type'. Its name and reason were not recorded, so the ROOT CAUSE IS NOT PROVEN. The same section passed on the Mac at a1446fc. The Mac window code new since then is the A8 correction, which changed the class of a window already on the screen; macOS may do the same to observe it, and the two can clash. Against it: the same swap ran for every plug-in window opened earlier in that section without a fault. It may be a fault a user could meet.",
+  "The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; a section that ends in an exception is a counted failure and the later sections still run (planted control: 1 failure, exit 1, all later sections run). Native NOT RUN: open until a Mac run passes that section.",
+  'G1', status='OPEN')
 I('NEW-087', "In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials", 'L',
   'Source/ui/BankDock.*; Source/ui/MixerPage.cpp',
   'CONFIRMED',
@@ -871,10 +883,12 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
+ "NEW-089":    ("CORRECTED", "PW.7 Mac run 51931947410 (26 Dec 2026): a wrong expectation in the test, corrected. Native NOT RUN."),
+ "NEW-088":    ("OPEN", "PW.7 Mac run 51931947410 (26 Dec 2026): cause not proven; the suspect removed, the reporting corrected. Native NOT RUN."),
  "NEW-087":    ("OPEN", "PW.7 review (26 Dec 2026): FOCUS in the smallest window; BALANCED is fine. For the owner."),
  "NEW-086":    ("CORRECTED", "PW.7 review (26 Dec 2026): a test fault, proven and corrected in the tests. Native NOT RUN."),
  "NEW-085":    ("CORRECTED", "PW.7 review (26 Dec 2026): shown with the correction out (0 of 20) and in (20 of 20). Linux only; native NOT RUN."),
- "NEW-084":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A8. Linux: the order of events; the real check is Mac only, NOT RUN. Owner confirmation pending."),
+ "NEW-084":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A8; how the Mac window is told changed in 974c6bd (NEW-088). Linux: the order of events; the real check is Mac only, NOT RUN. Owner confirmation pending."),
  "NEW-083":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's D3. CANCEL key and Esc. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-082":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A2. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-081":    ("CORRECTED", "PW.7 (26 Dec 2026): LOAD's lists stay open. Linux only; native NOT RUN; owner confirmation pending."),

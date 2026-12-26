@@ -2,26 +2,27 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **87**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **89**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 125 |
+| CONFIRMED | 126 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 7 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
+| PROBABLE | 1 |
 | UNVERIFIED | 1 |
 
 | Status | Count |
 |---|---|
-| CORRECTED | 36 |
+| CORRECTED | 37 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 101 |
+| OPEN | 102 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +212,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-089](#new-089) | files.project expected a bare test program to pass as a signed app on the Mac: the authorised PW.7 run's one engine failure | M | CONFIRMED | G1 | CORRECTED |
+| [NEW-088](#new-088) | On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation) | H | PROBABLE | G1 | OPEN |
 | [NEW-087](#new-087) | In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials | L | CONFIRMED | G2 | OPEN |
 | [NEW-086](#new-086) | ui2_test's drag-a-source check failed now and then at 1440 x 940: it started with the modulation dock folded, as an earlier run had left it on the computer | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-085](#new-085) | A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop | L | CONFIRMED | G2 | CORRECTED |
@@ -1782,6 +1785,23 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-089
+
+**files.project expected a bare test program to pass as a signed app on the Mac: the authorised PW.7 run's one engine failure** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Tests/ProjectTest.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt`
+- **Evidence:** Run 51931947410: 177 of 178 checks passed. The test program is a file in a plain folder, not an app bundle, so the Mac's codesign rightly refused it and the app rightly did not say VERIFIED. The expectation was wrong, and Linux has no codesign to show it.
+- **Plan:** Test corrected (974c6bd): on the Mac that refusal is now required, and a small app signed there with the real codesign must be valid, then not valid after one of its files changes. No app behaviour changed. Native NOT RUN.
+- **Fix:** 974c6bd
+
+## NEW-088
+
+**On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation)** · priority H · PROBABLE · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/mac/PluginWindowFront.mm; tools/gui_audit/run_guard.cpp; tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt`
+- **Evidence:** Run 51931947410: after 1312 checks, std::terminate, 'an uncaught exception of an unknown type'. Its name and reason were not recorded, so the ROOT CAUSE IS NOT PROVEN. The same section passed on the Mac at a1446fc. The Mac window code new since then is the A8 correction, which changed the class of a window already on the screen; macOS may do the same to observe it, and the two can clash. Against it: the same swap ran for every plug-in window opened earlier in that section without a fault. It may be a fault a user could meet.
+- **Plan:** The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; a section that ends in an exception is a counted failure and the later sections still run (planted control: 1 failure, exit 1, all later sections run). Native NOT RUN: open until a Mac run passes that section.
 
 ## NEW-087
 

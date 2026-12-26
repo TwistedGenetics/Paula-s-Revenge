@@ -1,5 +1,7 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 10 is the current state.**
+
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
 **Linux only: native NOT RUN.** No Mac build, package, release or merge. The PW.6 candidate (`a1446fc`, run 51800112596) is untouched and is not re-marked.
@@ -129,3 +131,47 @@ Evidence: docs/engineering/evidence/pw7_2026-12-26/new085_new086.txt.
 - **If a gate fails:** it is investigated and reported. There is no automatic second run.
 - **Fallback:** the PW.6 DMG, run 51800112596, artifact 17855928442, stays available on GitHub until 25 Mar 2027.
 - **Not provable by the runner:** real vendor plug-ins, iCloud, external drives and how it feels in the studio. Those are in section 7.
+
+## 10. The authorised Mac build failed; corrections (26 Dec 2026)
+**Run [51931947410](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51931947410)**, `31e0ec4` on `integration/pw7-mac` (= `8880643` + one comment), 51 minutes. **Two gates failed, so nothing was signed or packaged.** The authorisation is used up; no second run was started.
+
+| Step | Result on the Mac |
+|---|---|
+| Universal build | Passed |
+| Engine tests | **FAILED 20 / 21** (NEW-089) |
+| Native interface checks | **INCOMPLETE**: stopped by a crash after 1,312 checks (NEW-088). Diagnostic only |
+| Sign, start check, package, disk image | Not run |
+
+### NEW-089: cause proven, a fault in the test
+A test hands the app its own test program as if it were an installed app. On the Mac that program is a bare file, not a signed app, so macOS refused its signature, and the app rightly wouldn't call it verified. The test expected the opposite. On the Mac it now expects the refusal, and it also signs a small real app and checks both answers.
+
+### NEW-088: where is known, why is NOT proven
+- **Where:** opening a plug-in window too big for the page (1300 x 900), closing it, or changing slots around it.
+- **Why:** macOS raised an exception and our test program didn't record its name or reason. That was a gap in our reporting.
+- **Suspect:** the A8 minimise correction changed the class of a window already on the screen, which can clash with macOS. It is the main new Mac window code since this section passed at `a1446fc`. **Against it:** the same code ran for every earlier plug-in window in that section without trouble.
+- **It could be a crash a user would meet**, not only a test fault. It stays OPEN.
+
+### Changed since `8880643` (`974c6bd`)
+1. **App, Mac only:** the window keeps its class; the minimise requests are answered another way. What A8 does is meant to be the same.
+2. **Tests:** NEW-089 as above.
+3. **Reporting:** a crash now gives the exception's name, reason and call stack, and the later sections still run. The run still counts as failed.
+
+No limit was loosened and no check removed. NEW-087 and NEW-079 are untouched.
+
+### Results on Linux at `974c6bd`
+| Check | Result |
+|---|---|
+| ui2_test, whole | 2,265 / 2,265 |
+| The same with an exception planted in that section | 1 counted failure, later sections all run, exit 1 |
+| ctest (heritage included) | 45 / 45 |
+| Clang / FMA engine tests | 21 / 21 |
+| Sanitizers | Not repeated |
+| The changed Mac window code | Syntax only, against stand-in headers. **Never compiled or run on a Mac** |
+
+### Still NOT RUN on the Mac
+Everything after that section: real plug-in editors, NEW-075, A8, LEARN (D3), the new POLAR pages, dragging, and the project and storage pages.
+
+### Next
+A replacement Mac run needs Jamie's authorisation. Allow 55 to 65 minutes. If NEW-088 is still there it fails again, but it then names the cause and covers the other sections. The PW.6 DMG (run 51800112596) stays the fallback.
+
+Evidence: docs/engineering/evidence/pw7_build_2026-12-26/.
