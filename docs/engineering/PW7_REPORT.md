@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 13 is the current state.**
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 14 is the current state.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -316,3 +316,31 @@ A fault in my test tool, not the app. The new memory limit read a program's resi
 The whole interface test (NEW-091, cause not known) and everything in section 11.6 that depends on it, then the delivery build's own gates. NEW-089 is now confirmed natively.
 
 **Next:** another preflight, about 25 minutes, then the delivery build if it passes. Needs Jamie's approval, as the approved run has been used.
+
+## 14. The third Mac preflight (26 Dec 2026, 15:40 to 16:36 UTC)
+Authorised by docs/tasks/PW7_FINAL_RECOVERY_2026-12-26.md. **[Run 51969622419](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51969622419) did NOT pass. No delivery build. No DMG.** Source `3ed6e0c`.
+
+**Both workflow corrections were in first:** the delivery build now chooses a preflight by its jobs, artifacts, test evidence and build identity (`tools/ci/select_preflight.sh`), and a dependency mismatch ends it before compiling (`build_identity.sh match`; ChatGPT was right, `diff ... && echo` did not stop). 47 checks, mostly refusals, in `tools/ci/test_ci_gates.sh`; passed on Linux and on the Mac. The memory control is 400 MB against a 200 MB limit.
+
+| Part | Result on the Mac |
+|---|---|
+| Window code, project files, installers, compile, all 12 runner controls | Passed |
+| Plug-in windows: 8 sections, 3 times alone, 5 times together | Passed |
+| Sections alone, shares 1 and 2: 47 sections | Passed |
+| **The whole interface test, finished on a Mac for the first time since PW.6** | **2,294 / 2,297** |
+| Sections alone, share 3 | **No result: the machine froze** as nativeEditors started |
+| The launch check's own test | **Failed:** its test program did not link |
+
+| Failure | Cause | Correction (`e435081`) |
+|---|---|---|
+| POLAR's full paint at 3840 x 2160: 51.4 ms, limit 49.0 | Real, from PW.7: names looked up and characters shaped again for every cell | Looked up and shaped once a paint. Linux: 33.9 to 24.3 ms. Looks the same |
+| SOLO not LOOP's width at 1440 x 940 | Real, one pixel: the width followed the word | SOLO takes LOOP's width |
+| Focus sweep, LIVE: the cursor moved after 1 | The test (NEW-075's race, one step earlier): the pad launched its block and FOLLOW took the cursor | FOLLOW off for that page, so any move is a leak |
+| Launch check's test program | My script fed one input to two compilers | Built from a file |
+| The frozen machine (NEW-091) | **Not known.** The whole machine stopped, not only the test. nativeEditors passed all nine other times in this run | It ran nine times over; now once in each of two jobs |
+
+Linux at `e435081`: ui2_test 2,266 / 2,266; the changed sections three times; engine suites passed except engine.all and beta.journeys, not repeated (no engine source changed). **Native NOT RUN for these corrections.**
+
+**Risk that remains:** a frozen machine can stop a preflight or the delivery build whatever the code does.
+
+**Next:** one more preflight, then the delivery build if it passes. Needs Jamie's approval.

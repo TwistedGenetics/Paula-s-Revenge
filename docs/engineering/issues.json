@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-092",
+   "title": "POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms)",
+   "priority": "M",
+   "location": "Source/ui/modern/ModernTheme.cpp; Source/ui/PatternEditor.cpp",
+   "disposition": "CONFIRMED",
+   "evidence": "Preflight 51969622419. From PW.7: property names looked up afresh thousands of times a paint, and every cell's characters shaped again (42 percent and 22 percent of the pattern page's painting).",
+   "plan": "CORRECTED (e435081): both once a paint. Linux 33.9 to 24.3 ms, the drawing unchanged. Native NOT RUN.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "e435081",
+   "class": "CORRECTED",
+   "class_note": "Preflight 51969622419 (26 Dec 2026). Linux only; native NOT RUN."
+  },
+  {
    "id": "NEW-091",
    "title": "The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost",
    "priority": "H",
@@ -2561,7 +2575,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OPEN",
-   "class_note": "Preflight 51951890448 (26 Dec 2026): cause not known."
+   "class_note": "Preflight 51969622419 (26 Dec 2026): the whole test finished on a Mac; another machine froze as nativeEditors started, which passed nine other times. Cause not known."
   },
   {
    "id": "NEW-090",

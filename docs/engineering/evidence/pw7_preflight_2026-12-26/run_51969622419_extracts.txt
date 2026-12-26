@@ -1,0 +1,105 @@
+whole.txt:NOT PASSED together                           2297 checks  677.7 s  1303 MB  - CHECKS FAILED: exit status 1; 3 checks failed
+whole.txt:    FAIL  POLAR 1440 x 940: item 41: SOLO beside LOOP (same size, before MORE, nothing over it) NO (231 243 44 29), MORE's line yes; on: instrument 01 alone, said, its row marked, the others dimmed, no undo step yes; the mixer's track SOLO waits, a track MUTE still wins yes; CMD adds yes; off again, the mixer's SOLO back yes; another song loaded - none carried over yes
+whole.txt:    FAIL  item 38 sweep, LIVE: LEAK - 1: the pattern's cursor (line 10 -> 0, track 2 -> 2)
+whole.txt:    FAIL  3840 x 2160: the modern paint within 3x the retro skins' (38.5 / 51.4 ms against 11.4 / 13.0 ms)
+whole.txt:SECTIONS 0 / 1 PASSED
+windows.txt:PASSED    editorReproduction #1                 7 checks    2.7 s   154 MB
+windows.txt:PASSED    editorPresentation #1                37 checks   13.1 s   315 MB
+windows.txt:PASSED    nativeEditors #1                     22 checks   14.2 s   244 MB
+windows.txt:PASSED    nativeFloating #1                    16 checks    8.5 s   241 MB
+windows.txt:PASSED    instrumentBackgroundLoad #1           7 checks    3.1 s   215 MB
+windows.txt:PASSED    expandedEditorView #1                12 checks    2.5 s   174 MB
+windows.txt:PASSED    modv4Floating #1                      6 checks    3.2 s   166 MB
+windows.txt:PASSED    pw7Faults #1                         21 checks   39.2 s   348 MB
+windows.txt:PASSED    editorReproduction #2                 7 checks    2.3 s   158 MB
+windows.txt:PASSED    editorPresentation #2                37 checks   14.3 s   303 MB
+windows.txt:PASSED    nativeEditors #2                     22 checks   14.0 s   242 MB
+windows.txt:PASSED    nativeFloating #2                    16 checks    8.2 s   237 MB
+windows.txt:PASSED    instrumentBackgroundLoad #2           7 checks    2.9 s   216 MB
+windows.txt:PASSED    expandedEditorView #2                12 checks    2.1 s   176 MB
+windows.txt:PASSED    modv4Floating #2                      6 checks    3.1 s   163 MB
+windows.txt:PASSED    pw7Faults #2                         21 checks   36.1 s   349 MB
+windows.txt:PASSED    editorReproduction #3                 7 checks    1.9 s   156 MB
+windows.txt:PASSED    editorPresentation #3                37 checks   11.3 s   293 MB
+windows.txt:PASSED    nativeEditors #3                     22 checks   13.6 s   240 MB
+windows.txt:PASSED    nativeFloating #3                    16 checks    8.2 s   230 MB
+windows.txt:PASSED    instrumentBackgroundLoad #3           7 checks    2.9 s   191 MB
+windows.txt:PASSED    expandedEditorView #3                12 checks    2.2 s   172 MB
+windows.txt:PASSED    modv4Floating #3                      6 checks    3.0 s   168 MB
+windows.txt:PASSED    pw7Faults #3                         21 checks   43.2 s   323 MB
+windows.txt:SECTIONS 24 / 24 PASSED
+windows.txt:PASSED    together #1                         128 checks   85.2 s   518 MB
+windows.txt:PASSED    together #2                         128 checks   74.8 s   613 MB
+windows.txt:PASSED    together #3                         128 checks   77.6 s   604 MB
+windows.txt:PASSED    together #4                         128 checks   81.0 s   610 MB
+windows.txt:PASSED    together #5                         128 checks   79.5 s   681 MB
+windows.txt:SECTIONS 5 / 5 PASSED
+alone-1.txt:PASSED    controls (21)                        31 checks    1.0 s   104 MB
+alone-1.txt:PASSED    dpi                                   8 checks    2.3 s   381 MB
+alone-1.txt:PASSED    sequencer                            45 checks    4.0 s   173 MB
+alone-1.txt:PASSED    audioDropdown                        16 checks    2.8 s   228 MB
+alone-1.txt:PASSED    pagedViews                           84 checks    4.3 s   169 MB
+alone-1.txt:PASSED    editorTips                           13 checks    4.2 s   201 MB
+alone-1.txt:PASSED    tableNav                             15 checks    3.6 s   231 MB
+alone-1.txt:PASSED    fxDeviceStandard                     20 checks    4.6 s   199 MB
+alone-1.txt:PASSED    deviceMods                           68 checks    4.5 s   188 MB
+alone-1.txt:PASSED    automationManagement                 23 checks    0.9 s   167 MB
+alone-1.txt:PASSED    editorReproduction                    7 checks    2.1 s   155 MB
+alone-1.txt:PASSED    nativeFloating                       16 checks    7.3 s   231 MB
+alone-1.txt:PASSED    macFeedback                         408 checks   44.0 s   444 MB
+alone-1.txt:PASSED    focusSweep                           19 checks   14.5 s   244 MB
+alone-1.txt:PASSED    c07to10                               4 checks    0.9 s   130 MB
+alone-1.txt:PASSED    m5Shots                               1 checks   11.6 s   277 MB
+alone-1.txt:PASSED    pw6Interface                         30 checks   40.9 s   336 MB
+alone-1.txt:PASSED    pw6Shots                              1 checks   15.3 s   353 MB
+alone-1.txt:PASSED    pw7Drag                               4 checks   28.1 s   180 MB
+alone-1.txt:PASSED    wp3Keys                               4 checks    9.3 s   166 MB
+alone-1.txt:PASSED    keys21                                2 checks    1.5 s   127 MB
+alone-1.txt:PASSED    patternLanes                         19 checks    2.1 s   146 MB
+alone-1.txt:PASSED    songJumps                             8 checks    1.2 s   125 MB
+alone-1.txt:PASSED    audioThread                           3 checks    5.1 s   181 MB
+alone-1.txt:SECTIONS 24 / 24 PASSED
+alone-2.txt:PASSED    controls (22)                        31 checks    1.5 s   109 MB
+alone-2.txt:PASSED    keyboard                             24 checks    2.1 s   174 MB
+alone-2.txt:PASSED    arranger                            270 checks    6.6 s   157 MB
+alone-2.txt:PASSED    audioDevices                          3 checks    1.0 s    13 MB
+alone-2.txt:PASSED    liveCommands                         22 checks    1.1 s   136 MB
+alone-2.txt:PASSED    polarRevision2                       58 checks    4.4 s   219 MB
+alone-2.txt:PASSED    tableBank                           104 checks    3.1 s   188 MB
+alone-2.txt:PASSED    tremoloGate                           7 checks    0.7 s   103 MB
+alone-2.txt:PASSED    wp7Fx                                24 checks    3.2 s   180 MB
+alone-2.txt:PASSED    eqFxPages                            29 checks    3.5 s   230 MB
+alone-2.txt:PASSED    editorPresentation                   37 checks   12.6 s   309 MB
+alone-2.txt:PASSED    instrumentBackgroundLoad              7 checks    2.7 s   204 MB
+alone-2.txt:PASSED    productionWorkflow                  174 checks   90.7 s   625 MB
+alone-2.txt:PASSED    c11Focus                              4 checks    1.7 s   224 MB
+alone-2.txt:PASSED    modv4Map                             11 checks    7.7 s   157 MB
+alone-2.txt:PASSED    modv4D                                2 checks    1.2 s   120 MB
+alone-2.txt:PASSED    pw6Threads                            1 checks    4.4 s   141 MB
+alone-2.txt:PASSED    pw7Faults                            21 checks   33.8 s   347 MB
+alone-2.txt:PASSED    wp3Pages                             66 checks   21.4 s   367 MB
+alone-2.txt:PASSED    wp3Fill                               6 checks    1.6 s   155 MB
+alone-2.txt:PASSED    triplets27                            2 checks    0.7 s   103 MB
+alone-2.txt:PASSED    cloneRange                            4 checks    0.9 s   136 MB
+alone-2.txt:PASSED    fxLayoutValidation                   11 checks  111.8 s   353 MB
+alone-2.txt:SECTIONS 23 / 23 PASSED
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+CI GATES PASSED
+Undefined symbols for architecture x86_64:
+  "_main", referenced from:
+##[group]Run python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
+[36;1mpython3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test[0m
+ok    self-test: a good section passes -> passed
+ok    self-test: an unknown name -> not passed, incomplete (exit status 2; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: no name at all -> not passed, incomplete (exit status 2; no summary (it stopped early); the plan was not finished; no checks were made)
+ok    self-test: an exception -> not passed, exception (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a section that checks nothing -> not passed, checks failed (exit status 1; 1 checks failed)
+ok    self-test: a crash -> not passed, crash (exit status -11; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: abort -> not passed, crash (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: std::terminate -> not passed, crash (exit status -6; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that never ends -> not passed, timed out (TIMED OUT after 5 s; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: 400 MB taken where 200 are allowed -> not passed, too much taken (it took 201 MB of memory (limit 200); no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run killed from outside -> not passed, killed by the system (exit status -9; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
+ok    self-test: a run that floods its log -> not passed, too much taken (it wrote more than 100 MB of log; no summary (it stopped early); 0 of 1 sections complete; the plan was not finished; no checks were made)
