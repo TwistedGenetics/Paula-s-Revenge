@@ -2561,7 +2561,7 @@
    "status": "CORRECTED",
    "fix": "e435081",
    "class": "CORRECTED",
-   "class_note": "Preflight 51981937420: passed in the whole run; 50.0 ms against 49.6 on a machine choked by NEW-091. Confirmation outstanding."
+   "class_note": "PW.7 delivery (26 Dec 2026): passed natively in 51990834841 and 51993812106."
   },
   {
    "id": "NEW-091",
@@ -2575,7 +2575,7 @@
    "status": "CORRECTED",
    "fix": "9af4158",
    "class": "CORRECTED",
-   "class_note": "Preflight 51981937420 (26 Dec 2026): cause found and reproduced on Linux; the tests' fault, not the app's or GitHub's. Native NOT RUN."
+   "class_note": "PW.7 delivery (26 Dec 2026): confirmed natively: no test program left in any job of 51990834841."
   },
   {
    "id": "NEW-090",
@@ -2589,7 +2589,7 @@
    "status": "CORRECTED",
    "fix": "a75bdad",
    "class": "CORRECTED",
-   "class_note": "Build reliability (26 Dec 2026). Linux: every planted failure caught. Native NOT RUN."
+   "class_note": "PW.7 delivery (26 Dec 2026): passed natively (51990834841, 51993812106)."
   },
   {
    "id": "NEW-089",
@@ -2603,7 +2603,7 @@
    "status": "CORRECTED",
    "fix": "974c6bd",
    "class": "CORRECTED",
-   "class_note": "PW.7 Mac run 51931947410 (26 Dec 2026): a wrong expectation in the test, corrected; passed natively in preflight 51964168506."
+   "class_note": "PW.7 delivery (26 Dec 2026): passed natively, 188 / 188 (51990834841, 51993812106)."
   },
   {
    "id": "NEW-088",
@@ -2612,12 +2612,12 @@
    "location": "Source/mac/PluginWindowFront.mm; tools/gui_audit/run_guard.cpp; tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_build_2026-12-26/run_51931947410_failures.txt",
    "disposition": "CONFIRMED",
    "evidence": "Run 51931947410: after 1312 checks, std::terminate, 'an uncaught exception of an unknown type'. Its name and reason were not recorded, so the ROOT CAUSE IS NOT PROVEN. The same section passed on the Mac at a1446fc. The Mac window code new since then is the A8 correction, which changed the class of a window already on the screen; macOS may do the same to observe it, and the two can clash. Against it: the same swap ran for every plug-in window opened earlier in that section without a fault. It may be a fault a user could meet.",
-   "plan": "A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. SHOWN natively in preflight 51964168506: the old file crashed 3 of 3 on plain windows (NSRangeException in -[NSWindow dealloc]: the observer of _windowLayerContext not found, as the class had been changed); the new one passed 900 windows. That this ended run 51931947410 is inferred, not recorded. Preflight 51951890448: the section passed natively 8 times with the new code; open until a whole Mac run passes.",
+   "plan": "A mechanism that fits an intermittent fault, NOT PROVEN: macOS keeps private data with the class it gives an observed window (KVO); the A8 correction made a class on top of that one without such data, which macOS would then read from memory that isn't it. The preflight runs the failed run's window code and the new code side by side. The suspect is removed (974c6bd): the window keeps its class, and the two minimise requests are answered by JUCE's own window class. A crash now prints the Mac exception's name, reason and call stack; an exception ends that section's process and fails it, the other sections run in processes of their own, and macOS's crash report is kept (run_sections.py, --self-test). Any other minimise method between JUCE's class and AppKit's is now honoured. SHOWN natively in preflight 51964168506: the old file crashed 3 of 3 on plain windows (NSRangeException in -[NSWindow dealloc]: the observer of _windowLayerContext not found, as the class had been changed); the new one passed 900 windows. That this ended run 51931947410 is inferred, not recorded. Preflight 51951890448: the section passed natively 8 times with the new code; a whole Mac run passed in 51990834841 and 51993812106.",
    "gate": "G1",
-   "status": "OPEN",
-   "fix": "",
-   "class": "OPEN",
-   "class_note": "Preflight 51951890448 (26 Dec 2026): the new window code passed natively, alone and in the eight window sections; the whole test did not finish. Preflight 51964168506: the old code's crash reproduced on its own, 3 of 3."
+   "status": "CORRECTED",
+   "fix": "974c6bd",
+   "class": "CORRECTED",
+   "class_note": "PW.7 delivery (26 Dec 2026): the window code passed natively in preflight 51990834841 and delivery 51993812106 (PW.7). Owner confirmation pending (A8)."
   },
   {
    "id": "NEW-087",
@@ -2799,7 +2799,7 @@
    "status": "CORRECTED",
    "fix": "pw/mod-v4 after 4d69fcb",
    "class": "CORRECTED",
-   "class_note": "PW.6 second Mac run (25 Dec 2026): a race in the keyboard sweep, proven on Linux; corrected in the test. Diagnosis and correction accepted by the independent review (25 Dec 2026, 16:45); native confirmation OUTSTANDING until the next authorised Mac build; run 51800112596 stays FAILED 2137 / 2138."
+   "class_note": "PW.7 delivery (26 Dec 2026): passed natively, alone and in the whole run (51990834841, 51993812106)."
   },
   {
    "id": "NEW-073",

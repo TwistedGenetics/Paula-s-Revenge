@@ -1,0 +1,21 @@
+This build rests on Mac preflight 51990834841, commit 9e23932b43e0099fd57de0bbb577e3cf7a347bfa: every mandatory job and test passed, every build-relevant file the same (aac872a5dcf0bff887558da5004b4dec8f580755 917 files)
+dependencies: the same as the preflight's, 11 files
+100% tests passed out of 21
+/Users/runner/work/_temp/PrvSigned.app: valid on disk
+188 checks, 0 failed
+signed_project_test: PASSED
+100% tests passed out of 15
+2297 checks, 0 failed, in 1 processes
+ui2_test (macOS): PASSED, exit status 0
+No Developer ID secrets: ad-hoc signing
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: valid on disk
+architectures: x86_64 arm64
+running as: Code Type:       ARM64
+launch check: PASSED (running after 25 s): build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: valid on disk
+architectures: x86_64 arm64
+running as: Code Type:       ARM64
+launch check: PASSED (running after 25 s): /Users/runner/work/_temp/fromdmg/Twisted Tracker.app
+d6cef88419da52888d5a1cb396ebea2831a63a99f588c25edce942217d035a59  TwistedTracker-macOS.dmg
+2d46f77dd1f62fd84b381ae3e71c06e31508fb46dae4a370f40387eb473b11a2  TwistedTracker-macOS.zip

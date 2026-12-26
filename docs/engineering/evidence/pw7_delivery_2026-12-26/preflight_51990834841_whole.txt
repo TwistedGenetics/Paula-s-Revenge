@@ -1,0 +1,308 @@
+﻿2026-12-26T18:47:37.3411440Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {c19d71e8-c098-40e8-9bf5-f1f215680e69}
+Region: westus
+Cloud: MacCloud
+##[endgroup]
+##[group]Operating System
+macOS
+15.8.3
+24H241
+##[endgroup]
+##[group]Runner Image
+Image: macos-15-arm64
+Version: 20261215.0602.1
+Included Software: https://github.com/actions/runner-images/blob/macos-15-arm64/20261215.0602/images/macos/macos-15-arm64-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/macos-15-arm64%2F20261215.0602
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Statuses: write
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Complete job name: whole
+##[group]Run actions/checkout@v4
+with:
+  repository: TwistedGenetics/Paula-s-Revenge
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+Syncing repository: TwistedGenetics/Paula-s-Revenge
+##[group]Getting Git version info
+Working directory is '/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge'
+[command]/opt/homebrew/bin/git version
+git version 2.56.1
+##[endgroup]
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/bbb58a77-6a5c-420a-88d6-66f189f0bfcc/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/bbb58a77-6a5c-420a-88d6-66f189f0bfcc' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+Deleting the contents of '/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge'
+##[group]Initializing the repository
+[command]/opt/homebrew/bin/git init /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.git/
+[command]/opt/homebrew/bin/git remote add origin https://github.com/TwistedGenetics/Paula-s-Revenge
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/opt/homebrew/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9e23932b43e0099fd57de0bbb577e3cf7a347bfa:refs/remotes/origin/integration/pw7-mac-r2
+From https://github.com/TwistedGenetics/Paula-s-Revenge
+ * [new ref]         9e23932b43e0099fd57de0bbb577e3cf7a347bfa -> origin/integration/pw7-mac-r2
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/opt/homebrew/bin/git sparse-checkout disable
+[command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/opt/homebrew/bin/git checkout --progress --force -B integration/pw7-mac-r2 refs/remotes/origin/integration/pw7-mac-r2
+Updating files:  21% (777/3678)
+Updating files:  22% (810/3678)
+Updating files:  23% (846/3678)
+Updating files:  24% (883/3678)
+Updating files:  25% (920/3678)
+Updating files:  26% (957/3678)
+Updating files:  27% (994/3678)
+Updating files:  27% (1007/3678)
+Updating files:  28% (1030/3678)
+Updating files:  29% (1067/3678)
+Updating files:  30% (1104/3678)
+Updating files:  31% (1141/3678)
+Updating files:  32% (1177/3678)
+Updating files:  33% (1214/3678)
+Updating files:  33% (1233/3678)
+Updating files:  34% (1251/3678)
+Updating files:  35% (1288/3678)
+Updating files:  36% (1325/3678)
+Updating files:  37% (1361/3678)
+Updating files:  38% (1398/3678)
+Updating files:  39% (1435/3678)
+Updating files:  40% (1472/3678)
+Updating files:  41% (1508/3678)
+Updating files:  42% (1545/3678)
+Updating files:  43% (1582/3678)
+Updating files:  44% (1619/3678)
+Updating files:  45% (1656/3678)
+Updating files:  46% (1692/3678)
+Updating files:  47% (1729/3678)
+Updating files:  48% (1766/3678)
+Updating files:  49% (1803/3678)
+Updating files:  50% (1839/3678)
+Updating files:  50% (1840/3678)
+Updating files:  51% (1876/3678)
+Updating files:  52% (1913/3678)
+Updating files:  53% (1950/3678)
+Updating files:  54% (1987/3678)
+Updating files:  55% (2023/3678)
+Updating files:  56% (2060/3678)
+Updating files:  57% (2097/3678)
+Updating files:  58% (2134/3678)
+Updating files:  59% (2171/3678)
+Updating files:  60% (2207/3678)
+Updating files:  61% (2244/3678)
+Updating files:  62% (2281/3678)
+Updating files:  62% (2288/3678)
+Updating files:  63% (2318/3678)
+Updating files:  64% (2354/3678)
+Updating files:  65% (2391/3678)
+Updating files:  66% (2428/3678)
+Updating files:  67% (2465/3678)
+Updating files:  68% (2502/3678)
+Updating files:  69% (2538/3678)
+Updating files:  70% (2575/3678)
+Updating files:  71% (2612/3678)
+Updating files:  72% (2649/3678)
+Updating files:  73% (2685/3678)
+Updating files:  74% (2722/3678)
+Updating files:  75% (2759/3678)
+Updating files:  76% (2796/3678)
+Updating files:  77% (2833/3678)
+Updating files:  78% (2869/3678)
+Updating files:  79% (2906/3678)
+Updating files:  80% (2943/3678)
+Updating files:  81% (2980/3678)
+Updating files:  82% (3016/3678)
+Updating files:  83% (3053/3678)
+Updating files:  84% (3090/3678)
+Updating files:  85% (3127/3678)
+Updating files:  85% (3145/3678)
+Updating files:  86% (3164/3678)
+Updating files:  87% (3200/3678)
+Updating files:  88% (3237/3678)
+Updating files:  89% (3274/3678)
+Updating files:  90% (3311/3678)
+Updating files:  91% (3347/3678)
+Updating files:  92% (3384/3678)
+Updating files:  93% (3421/3678)
+Updating files:  94% (3458/3678)
+Updating files:  95% (3495/3678)
+Updating files:  96% (3531/3678)
+Updating files:  97% (3568/3678)
+Updating files:  98% (3605/3678)
+Updating files:  99% (3642/3678)
+Updating files: 100% (3678/3678)
+Updating files: 100% (3678/3678), done.
+Switched to a new branch 'integration/pw7-mac-r2'
+branch 'integration/pw7-mac-r2' set up to track 'origin/integration/pw7-mac-r2'.
+##[endgroup]
+[command]/opt/homebrew/bin/git log -1 --format=%H
+9e23932b43e0099fd57de0bbb577e3cf7a347bfa
+##[group]Run actions/download-artifact@v4
+with:
+  name: mac-preflight-programs
+  merge-multiple: false
+  repository: TwistedGenetics/Paula-s-Revenge
+  run-id: 51990834841
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+Downloading single artifact
+(node:1433) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Preparing to download the following artifacts:
+- mac-preflight-programs (ID: 17929132244, Size: 27956753, Expected Digest: sha256:b8fef9aceffade8c853cb99a5951f6c03cfb1f0ad0dfe138d21c6944fb25265d)
+Redirecting to blob download url: https://productionresultssa32.blob.core.windows.net/actions-results/d599d534-2e6a-87da-9004-9541858d56e1/workflow-job-run-0f464d33-36d5-5f28-9097-b5dbe9f060f8/artifacts/8fc4e7ddb38bae484a6c8aa0aad3bbbf40da22505b0c59fb2da7d00a2b42a8b6.zip
+Starting download of artifact to: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+(node:1433) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+SHA256 digest of downloaded artifact is b8fef9aceffade8c853cb99a5951f6c03cfb1f0ad0dfe138d21c6944fb25265d
+Artifact download completed successfully.
+Total of 1 artifact(s) downloaded
+Download artifact has finished successfully
+##[group]Run tar xzf programs.tgz; mkdir -p "$PART"
+[36;1mtar xzf programs.tgz; mkdir -p "$PART"[0m
+[36;1m[ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built from this commit, no other)[0m
+[36;1msay() { gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$1" -f context="mac preflight / $PART" -f description="$(cut -c1-138 <<< "$2")" > /dev/null 2>&1 || true; }[0m
+[36;1m( while sleep 30; do say pending "$(cat progress.txt 2>/dev/null || echo starting)"; done ) & watch=$![0m
+[36;1mrun() { python3 tools/gui_audit/run_sections.py "$@"; }[0m
+[36;1ms=0[0m
+[36;1mcase "$PART" in[0m
+[36;1m  windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 1 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 1 || s=1 ;;[0m
+[36;1m  whole) run guibuild/ui2_test "$PART/whole" --together --timeout 1500 || s=1 ;;[0m
+[36;1m  alone-*) run guibuild/ui2_test "$PART/alone" --except "$WINDOWS" --share "${PART#alone-}/3" || s=1 ;;[0m
+[36;1mesac 2>&1 | tee "$PART/log.txt"[0m
+[36;1ms="${PIPESTATUS[0]}"[0m
+[36;1mkill "$watch" 2>/dev/null || true[0m
+[36;1msleep 3; left="$(pgrep ui2_test | wc -l | tr -d ' ' || true)"; echo "test programs left running: $left"; [ "$left" = 0 ] || s=1   # (NEW-091)[0m
+[36;1mn="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1[0m
+[36;1mif [ "$s" = 0 ]; then say success "done: $(tail -1 "$PART/log.txt")"; else say failure "$(grep -m1 "^NOT PASSED" "$PART/log.txt" || tail -1 "$PART/log.txt")"; fi[0m
+[36;1mexit "$s"[0m
+shell: /bin/bash -e {0}
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+PASSED    together                           2297 checks  690.5 s  1284 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+
+2297 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+/Users/runner/work/_temp/9499e878-5e2e-4c2f-9c2a-c95f0f7abee6.sh: line 14:  1443 Terminated: 15          ( while sleep 30; do
+    say pending "$(cat progress.txt 2>/dev/null || echo starting)";
+done )
+test programs left running: 0
+##[group]Run actions/upload-artifact@v4
+with:
+  name: mac-preflight-evidence-whole
+  path: whole
+!whole/**/pictures/**
+
+  retention-days: 60
+  if-no-files-found: warn
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+(node:18373) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:18373) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+With the provided path, there will be 3 files uploaded
+Artifact name is valid!
+Root directory input is valid!
+Beginning upload of artifact content to blob storage
+Uploaded bytes 59983
+Finished uploading artifact content to blob storage!
+SHA256 digest of uploaded artifact zip is 5125ae0e985a252a828d3a6d0ac635f85b4302c2ec4566beffcae252e1dd63bc
+Finalizing artifact upload
+Artifact mac-preflight-evidence-whole.zip successfully finalized. Artifact ID 17929243779
+Artifact mac-preflight-evidence-whole has been successfully uploaded! Final size is 59983 bytes. Artifact ID is 17929243779
+Artifact download URL: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51990834841/artifacts/17929243779
+Post job cleanup.
+[command]/opt/homebrew/bin/git version
+git version 2.56.1
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/98984351-6d17-438e-8365-43e308d2ccc5/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/98984351-6d17-438e-8365-43e308d2ccc5' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+Terminate orphan process: pid (17856) (sleep)
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

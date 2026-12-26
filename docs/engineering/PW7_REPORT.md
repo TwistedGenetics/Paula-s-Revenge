@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 15 is the current state.**
+**DELIVERED for Jamie's studio testing (26 Dec 2026): section 16. An owner-testing candidate, not accepted and not a release.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -366,3 +366,15 @@ Linux at `e435081`: ui2_test 2,266 / 2,266; the changed sections three times; en
 **Linux, now with plug-ins installed:** nothing left running; whole test 2,266 / 2,266; all 70 sections alone under heavy load; the timing-prone ones again under heavier load, 32 / 32.
 
 **Next:** a preflight of `9af4158`, then the delivery build if it passes. Needs Jamie's approval, as the source has changed.
+
+## 16. Delivered: the PW.7 DMG (26 Dec 2026, 20:13 UTC)
+Authorised by Jamie at 18:34. **1.01.0-beta.3.1-pw.7**, commit `a364082aba2cf153f9007785b6e7f854aa88e638` (`integration/pw7-mac-r2`); the app's source is unchanged since `e435081`.
+
+- **Preflight [51990834841](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51990834841) PASSED**, every mandatory job: whole interface test 2,297 / 2,297; 62 sections alone; eight plug-in window sections alone and together; installers from a signed app 188 / 188; window code 900 windows. **No test program was left running in any job:** NEW-091 confirmed natively.
+- **Delivery [51993812106](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51993812106) PASSED every macOS gate**, 72 minutes, 0 billable: the same build-relevant files (917) and dependencies as the preflight; engine 21 / 21 (heritage included); profiles 15 / 15; interface test 2,297 / 2,297; signature whole; Apple Silicon and Intel; the app, and the one taken out of the DMG, each started and ran for 25 seconds as Apple Silicon; the DMG verified, mounted, its app identical to the one tested.
+- **DMG:** artifact 17933675500, 64,150,533 bytes, SHA-256 `d6cef88419da52888d5a1cb396ebea2831a63a99f588c25edce942217d035a59`, on GitHub until 26 Mar 2027.
+- **Checklist:** PW7_OWNER_CHECKLIST.md.
+
+**Not proven:** real vendor plug-ins, a second display, external drives, iCloud on a real account, real audio hardware, how it feels in the studio. The Intel half was built but not run. Signed ad hoc, so macOS asks the first time. **Open:** NEW-087 (FOCUS at 1024 x 700), NEW-079 (CHOPPAGE), both deferred by the owner. Owner-reported A2, A8, A9 and D3 stay open until Jamie confirms them.
+
+Not merged to main, not a release. PW.6 (run 51800112596) stays available until 25 Mar 2027.
