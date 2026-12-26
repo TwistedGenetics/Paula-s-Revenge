@@ -125,7 +125,7 @@ void Theme::setSkinId (SkinId shownId)
     // MUTATOR: MUTATOR X's own colours - matte black plates and keys, navy screens, colour A green, colour B cyan
     const Palette mutator   { C (0xff0d0d0d), C (0xff151515), C (0xff1c1c1c), C (0xff000000), C (0xfff2f4f3), C (0xff1f3f28), C (0xff9fb0c0), C (0xff242424), C (0xff3a3a3a), C (0xffffffff) };
     // POLAR: gunmetal slate plates, embossed keys, a lit-blue key that's on (white on it)
-    const Palette polar     { C (0xff12161d), C (0xff252b36), C (0xff2d3440), C (0xff0b0e13), C (0xffdce4ee), C (0xff1a64b8), C (0xff9aa6b7), C (0xff343b48), C (0xff0b0e13), C (0xffffffff) };
+    const Palette polar     { C (0xff101721), C (0xff151a22), C (0xff2d3440), C (0xff0b0e13), C (0xffdce4ee), C (0xff1a64b8), C (0xff9aa6b7), C (0xff343b48), C (0xff0b0e13), C (0xffffffff) };
     switch (id)
     {
         case SkinId::Mutator:

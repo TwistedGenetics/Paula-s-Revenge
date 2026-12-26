@@ -2518,6 +2518,7 @@ void MixerPage::showFxPresets (bool show)
         fxBrowser->setVisible (true);
         fxBrowser->toFront (false);
         resized();
+        if (onPageShown) onPageShown();
         fxBrowser->grabKeyboardFocus();
         if (onStatus) onStatus ("FX PRESETS: TYPE TO SEARCH, PICK A STYLE, SPACE OR AUDITION TO HEAR ONE HERE, ENTER OR LOAD TO KEEP IT; ESC CLOSES");
     }
@@ -2525,6 +2526,7 @@ void MixerPage::showFxPresets (bool show)
     {
         endAudition (true);
         fxBrowser->setVisible (false);
+        if (onPageShown) onPageShown();
         grabKeyboardFocus();
         resized();
         refresh();

@@ -238,7 +238,7 @@ void CommandPalette::paint (juce::Graphics& g)
         const float room = rr.getWidth() - keysW - px * 6;
         while (nm.length() > 2 && PixelFont::textWidth (nm, px) > room) nm = nm.dropLastCharacters (1);
         PixelFont::draw (g, nm, rr.getX() + px * 3, y, px, sk.text);
-        if (it.keys.isNotEmpty()) PixelFont::draw (g, it.keys, rr.getRight() - keysW, y, px, sk.hot);
+        if (it.keys.isNotEmpty()) PixelFont::draw (g, it.keys, rr.getRight() - keysW, y, px, PixelFont::polar ? sk.accentSel : sk.hot);
     }
     if (numMatches() == 0) PixelFont::drawCentred (g, "NOTHING MATCHES", listArea, px, sk.dim);
     g.restoreState();

@@ -416,6 +416,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         const auto o = r.getPosition();
         put (homeBtn, nav.homeSpot.translated (o.x, o.y)); put (mixerBtn, nav.mixerSpot.translated (o.x, o.y)); put (modBtn, nav.modSpot.translated (o.x, o.y));
         for (auto* b : { &homeBtn, &mixerBtn, &modBtn }) b->toFront (false);
+        for (juce::Component* c : std::initializer_list<juce::Component*> { &bouncePanel, &rangePanel, &stemsPanel }) if (c->isVisible()) c->toFront (false);
         if (choice.isVisible()) choice.toFront (false);
         homeBtn.setToggleState (home, juce::dontSendNotification);
     }

@@ -40,7 +40,7 @@ void PixList::plainPolarRow (juce::Graphics& g, int row, juce::Rectangle<float> 
     if (getRowStripe) if (const auto c = getRowStripe (row); ! c.isTransparent()) { g.setColour (c); g.fillRect (r.withWidth (T.s (3))); }
     if (getRowStar) { const auto m = a.removeFromLeft (T.s (16)); if (const auto c = getRowStar (row); ! c.isTransparent()) { juce::Path s; s.addStar (m.getCentre(), 5, T.s (2.6f), T.s (5.8f), 0.0f); g.setColour (c); g.fillPath (s); } }
     if (playing >= 0) { const auto m = a.removeFromLeft (T.s (13)); if (row == playing) { juce::Path t; t.addTriangle (m.getX(), m.getCentreY() - T.s (4), m.getX(), m.getCentreY() + T.s (4), m.getX() + T.s (7), m.getCentreY()); g.setColour (P::col::value); g.fillPath (t); } }
-    const auto words = getRowText (row); const auto f = T.label (P::css (13)); const float w = juce::GlyphArrangement::getStringWidth (f, words);
+    const auto words = getRowText (row).replaceCharacter ((juce::juce_wchar) 7, 'b'); const auto f = T.label (P::css (13)); const float w = juce::GlyphArrangement::getStringWidth (f, words);
     if (paintRowPicture && rowPictureW > 0 && w + rowPictureW + T.s (12) < a.getWidth()) paintRowPicture (g, row, a.removeFromRight (rowPictureW).reduced (0, T.s (4)));
     if (paintRowStatus && rowStatusW > 0) paintRowStatus (g, row, a.removeFromRight (std::min (rowStatusW, std::max (0.0f, a.getWidth() - w - T.s (6)))));
     g.setFont (f); g.setColour (isRowDim (row) ? P::col::of (0x7c8f9f) : row == selected ? P::col::of (0xdff7ff) : T.text); g.drawText (words, a, juce::Justification::centredLeft, true);

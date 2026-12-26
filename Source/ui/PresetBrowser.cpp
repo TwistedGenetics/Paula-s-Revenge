@@ -1,5 +1,6 @@
 // Paula's Revenge - (Test Build 6, WP11) the preset browser (see PresetBrowser.h)
 #include "PresetBrowser.h"
+#include "modern/PolarPage.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -133,6 +134,22 @@ bool PresetBrowser::keyPressed (const juce::KeyPress& k)
 
 void PresetBrowser::paint (juce::Graphics& g)
 {
+    if (PixelFont::polar && modern::live().polar())
+    {
+        // (PW.7) the approved lists page: a heading, the search, the styles, the presets, what the picked one does
+        namespace P = modern::polar; const auto& T2 = modern::live();
+        g.fillAll (T2.window); P::module (g, getLocalBounds().toFloat(), T2); P::pageTitle (g, titleArea, T2, titleText);
+        P::field (g, searchArea, T2, queryText.isNotEmpty()); g.setFont (T2.label (P::css (14))); g.setColour (queryText.isEmpty() ? P::col::of (0x8296a6) : T2.text);
+        g.drawText (queryText.isEmpty() ? juce::String ("TYPE TO SEARCH (NAME, STYLE, WHAT IT DOES)") : queryText + "_", searchArea.reduced (T2.s (10), 0), juce::Justification::centredLeft, true);
+        modern::paint::text (g, juce::String (shown.size()) + " OF " + juce::String (items.size()) + (categoryText != "ALL" ? " IN " + categoryText : juce::String()), countArea, T2.label (P::css (12)), P::col::soft, juce::Justification::centredRight);
+        P::field (g, detailArea, T2); auto r = detailArea.reduced (T2.s (10), T2.s (7)); const auto lines = juce::StringArray::fromLines (detailText());
+        for (int i = 0; i < lines.size() && r.getHeight() > T2.s (12); ++i)
+        {
+            juce::AttributedString a; a.setText (lines[i]); a.setFont (T2.label (P::css (13.5f))); a.setColour (i == 0 ? P::col::of (0x6ad4f5) : lines[i].startsWith ("SUITS") || lines[i].startsWith ("+") ? P::col::soft : T2.text);
+            juce::TextLayout tl; tl.createLayout (a, r.getWidth()); tl.draw (g, r); r.removeFromTop (tl.getHeight() + T2.s (4));
+        }
+        return;
+    }
     const float px = Theme::px;
     const bool modern = M::appliesTo (*this);
     const auto& T = M::live();
@@ -181,6 +198,20 @@ void PresetBrowser::paint (juce::Graphics& g)
 
 void PresetBrowser::resized()
 {
+    if (PixelFont::polar && modern::live().polar())
+    {
+        namespace P = modern::polar; const auto& T2 = modern::live(); const int g7 = T2.si (7), kh = T2.si (30); list.modernRowH = catList.modernRowH = -1;
+        auto a = getLocalBounds().reduced (T2.si (9), T2.si (8)); auto head = a.removeFromTop (kh); a.removeFromTop (g7);
+        for (auto* b : { &closeBtn, &groupBtn }) if (b->isVisible()) { b->setBounds (head.removeFromRight (P::keyW (T2, b->getButtonText()))); head.removeFromRight (T2.si (5)); }
+        countArea = head.removeFromRight (T2.si (230)).toFloat().withTrimmedRight (T2.s (8)); titleArea = head.toFloat();
+        searchArea = a.removeFromTop (T2.si (35)).toFloat(); a.removeFromTop (g7);
+        auto keys = a.removeFromBottom (kh); a.removeFromBottom (g7);
+        for (auto* b : { &loadBtn, &auditionBtn }) if (b->isVisible()) { b->setBounds (keys.removeFromLeft (P::keyW (T2, b->getButtonText()))); keys.removeFromLeft (T2.si (5)); }
+        for (auto* b : { &deleteBtn, &saveBtn }) { b->setBounds (keys.removeFromRight (P::keyW (T2, b->getButtonText()))); keys.removeFromRight (T2.si (5)); }
+        detailArea = a.removeFromBottom (T2.si (92)).toFloat(); a.removeFromBottom (g7);
+        catList.setBounds (a.removeFromLeft (std::max (T2.si (170), a.getWidth() / 5))); a.removeFromLeft (g7); list.setBounds (a);
+        return;
+    }
     const float px = Theme::px;
     const int gap = (int) std::max (2.0f, px * 1.5f);
     const int rowH = (int) (px * 11);

@@ -611,7 +611,8 @@ void NotesPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (sa.reduced (0.5f), 6.0f, dragOver ? 3.0f : 1.0f);
     const auto* e = feedback::entryAtLine (entries, caretLine);
     if (e == nullptr && ! entries.empty()) e = &entries.back();
-    const juce::Font big (juce::FontOptions (19.0f, juce::Font::bold)), small (juce::FontOptions (17.0f, juce::Font::bold));
+    const bool pol = PixelFont::polar;
+    const juce::Font big = pol ? modern::live().label (modern::polar::css (15)) : juce::Font (juce::FontOptions (19.0f, juce::Font::bold)), small = pol ? modern::live().label (modern::polar::css (13)) : juce::Font (juce::FontOptions (17.0f, juce::Font::bold));
     g.setColour (sk.text);
     g.setFont (big);
     g.drawFittedText (e != nullptr ? e->id().replace ("_", " ") + " - IMAGES" : juce::String ("IMAGES"), stripArea.withHeight (40).reduced (10, 4), juce::Justification::centredLeft, 1);

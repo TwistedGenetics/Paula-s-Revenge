@@ -133,7 +133,7 @@ struct TablePage::HelpPanel : public juce::Component
     {
         const auto& pal = Theme::palFor (*this);
         g.fillAll (pal.panel);
-        g.setColour (Theme::skin.hot);
+        g.setColour (PixelFont::polar ? juce::Colour (0xff39707e) : Theme::skin.hot);
         g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.75f));
         PixelFont::drawLeft (g, "TABLE HELP", juce::Rectangle<float> (Theme::px * 4, Theme::px * 3, (float) getWidth(), PixelFont::textHeight (Theme::px * 1.75f) + Theme::px * 4), Theme::px * 1.75f, pal.ink);
     }
@@ -146,7 +146,7 @@ struct TablePage::HelpPanel : public juce::Component
         r.removeFromTop ((int) (px * 2));
         view.setBounds (r);
         content.ink = Theme::palFor (*this).ink;
-        content.head = Theme::skin.hot;
+        content.head = PixelFont::polar ? juce::Colour (0xff6ad4f5) : Theme::skin.hot;
         layoutText();
     }
     bool keyPressed (const juce::KeyPress& k) override

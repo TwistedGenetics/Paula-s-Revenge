@@ -1786,7 +1786,7 @@ int PaulaEditor::modulationDockBank() const
     const bool v4 = prv::ui::modV4Default();  // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default)
     if (! v4 && ! modDockWanted) return -1;   // (the earlier layout: opened by the user)
     const auto& st = proc.editorState;
-    if (st.view == View::Mixer && (mixer.pickingEffect || (v4 && mixer.isBrowsingPlugins()))) return -1;   // (PW.7: LOAD EFFECT has the whole page)
+    if (st.view == View::Mixer && (mixer.pickingEffect || mixer.fxPresetsShowing() || (v4 && mixer.isBrowsingPlugins()))) return -1;   // (PW.7: LOAD EFFECT has the whole page)
     if (st.view == View::Mixer && ! mixer.insetInWindow())   // (MIXER MODULATION: the mixer's bank - V4: its own page, under the strips alone)
     {
         // (PW.6) every channel has its own bank: under the strips while MODULATION is open, and always on an insert's page
@@ -2011,7 +2011,7 @@ void PaulaEditor::resized()
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
     // (PW.6: nor beside the TB6 section opened from SONG MODULATORS - it takes the dock's place, and needs its width)
     const bool sectionPage = prv::ui::modV4Default() && polarR2 && st.view == View::Mixer && mixer.insetInWindow() && mixer.songModulatorSectionOpen();
-    const bool panels = showPanels && ! wideView && ! (st.view == View::Mixer && polarR2 && (mixer.pickingEffect || mixer.isBrowsingPlugins())) && dockBank < 0 && ! sectionPage;
+    const bool panels = showPanels && ! wideView && ! (st.view == View::Mixer && polarR2 && (mixer.pickingEffect || mixer.fxPresetsShowing() || mixer.isBrowsingPlugins())) && dockBank < 0 && ! sectionPage;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
     sequence.wholeBtn.setToggleState ((fold & 7) == 6, juce::dontSendNotification);
