@@ -49,7 +49,7 @@ float PixList::nameWidth (const juce::String& n) const
     if (! isPolarRows()) return PixelFont::textWidth (n, pxText());
     return juce::GlyphArrangement::getStringWidth (modern::live().label (modern::polar::css (14)), n.toUpperCase());
 }
-float PixList::rowHeight() const { return isModern() ? modernRowH : isPolarRows() ? std::round (modern::live().s (29)) : Theme::px * 11; }
+float PixList::rowHeight() const { return isModern() ? modernRowH : isPolarRows() ? std::round (modern::live().s (polarRowH)) : Theme::px * 11; }
 float PixList::barWidth() const { return isModern() || isPolarRows() ? modern::live().s (modern::live().polar() ? 8 : 12) : Theme::px * 9; }
 
 void PixList::paint (juce::Graphics& g)

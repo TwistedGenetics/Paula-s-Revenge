@@ -85,6 +85,7 @@ public:
     int  hoverTagRow = -1;
     // (PW.7) POLAR: the approved row, drawn by the list's owner in the row's own box (its face - selected, highlighted - is drawn already)
     std::function<void (juce::Graphics&, int row, juce::Rectangle<float>)> paintPolarRow;
+    float polarRowH = 31.0f;   // (PW.7) reference pixels
     bool isPolarRows() const;
     void plainPolarRow (juce::Graphics&, int row, juce::Rectangle<float>);
     float nameWidth (const juce::String&) const;   // a name as this list draws it

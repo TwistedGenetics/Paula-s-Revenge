@@ -71,6 +71,7 @@ public:
     // tests
     UtilityStrip& utilityStrip() { return utility; }
     bool isBrowsing() const { return browsing; }
+    bool underTabs = false;   // (PW.7) under LOAD INTO INSTRUMENT's heading and tabs: no heading or CLOSE of its own while picking
     int  choiceCount() const { return (int) choices.size(); }
     void choose (int row);
     void learnKnob (int k);         // 0..3 = L, Q, H, W

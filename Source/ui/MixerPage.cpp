@@ -1904,6 +1904,13 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (c);
 
     effectBtn.onClick = [this] { showEffectMenu(); };
+    fxTiles.onChoose = [this] (int id) { setPickingEffect (false); chooseType ((FxType) id); };
+    fxTiles.onCancel = [this] { setPickingEffect (false); resized(); grabKeyboardFocus(); };
+    addChildComponent (fxTiles);
+    for (int k = 0; k < 2; ++k) { fxKind[k].setClickingTogglesState (false); addChildComponent (fxKind[k]); }
+    fxKind[0].onClick = [this] { showEffectMenu(); };
+    fxKind[1].onClick = [this] { setPickingEffect (false); showPluginList (true); };
+    pluginList.paintPolarRow = [this] (juce::Graphics& g, int r, juce::Rectangle<float> rr) { if (r >= 0 && r < (int) pluginChoices.size()) PluginSearchBar::polarRow (g, rr, pluginChoices[(size_t) r], r == pluginList.selected); };
     presetBtn.onClick = [this] { showFxPresets (! fxPresetsShowing()); };
     presetBtn.onRightClick = [this] { showPresetMenu(); };   // (the quick menu: this effect's factory presets and yours)
     addChildComponent (effectBtn);
@@ -2343,8 +2350,23 @@ bool MixerPage::openPluginWindow (int slot)
 void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
 void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); }   // (... and PRESETS)
 
+void MixerPage::setPickingEffect (bool on)
+{
+    pickingEffect = on; fxTiles.setVisible (on);
+    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (polar() && (on || browsingPlugins)); fxKind[k].setToggleState (k == (on ? 0 : 1), juce::dontSendNotification); }
+    if (on) { browsingPlugins = false; resized(); refreshEffect(); fxTiles.toFront (false); for (auto& b : fxKind) b.toFront (false); fxTiles.grabKeyboardFocus(); }
+}
+
 void MixerPage::showEffectMenu()
 {
+    if (polar())
+    {
+        std::vector<TilePage::Tile> tiles;
+        for (int c = 0; c < (int) FxCategory::Count; ++c) for (auto t : fxTypesIn ((FxCategory) c)) tiles.push_back ({ juce::String (fxName (t)), juce::String (fxCategoryName ((FxCategory) c)) + ": " + effectInfo (t), (int) t });
+        tiles.push_back ({ "EMPTY", "NO EFFECT IN THIS INSERT", (int) FxType::None });
+        fxTiles.open (std::move (tiles), (int) proc.song.mixer.slot (fxSlot).type, "BUILT-IN EFFECTS", "LOAD EFFECT", "SEARCH EFFECTS");
+        setPickingEffect (true); return;
+    }
     juce::Component::SafePointer<MixerPage> safe (this);
     std::vector<MenuItem> groups;
     for (int c = 0; c < (int) FxCategory::Count; ++c)
@@ -3031,6 +3053,7 @@ bool MixerPage::openSongModulatorSection (int mod)
 
 void MixerPage::openEffect (int slot)
 {
+    pickingEffect = false; fxTiles.setVisible (false);
     if (juce::jlimit (0, kTotalSlots - 1, slot) != fxSlot) fxModsExpanded = false;   // (item 1: another effect opens with its knobs)
     fxSlot = juce::jlimit (0, kTotalSlots - 1, slot);
     browsingPlugins = false;
@@ -3258,6 +3281,9 @@ void MixerPage::refreshEffect()
     modulateBtn.setToggleState (learner.armed && learner.what == 2, juce::dontSendNotification);
     learnABtn.setToggleState (learner.armed && learner.what == 0, juce::dontSendNotification);
     learnBBtn.setToggleState (learner.armed && learner.what == 1, juce::dontSendNotification);
+    if (! fx || ! polar()) pickingEffect = false;
+    fxTiles.setVisible (pickingEffect);
+    for (auto& b : fxKind) b.setVisible (fx && polar() && (pickingEffect || browsingPlugins));
     pluginList.setVisible (fx && browsingPlugins);
     pluginSearch.setVisible (fx && browsingPlugins);
     instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && (polar() ? isBuiltinFx (s.type) : ! dockBelow));
@@ -3331,6 +3357,8 @@ void MixerPage::refreshEffect()
 void MixerPage::showPluginList (bool show)
 {
     browsingPlugins = show;
+    if (show) { pickingEffect = false; fxTiles.setVisible (false); }
+    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (show && polar()); fxKind[k].setToggleState (k == 1, juce::dontSendNotification); }
     if (show)
     {
         refreshPluginList();
@@ -3977,8 +4005,10 @@ void MixerPage::paint (juce::Graphics& g)
                                         + "  B: " + (b.valid() ? shortTargetName (b.name, room) : juce::String ("-")); }();
         PixelFont::drawLeft (g, fitL (t, learnInfoArea.getWidth()), learnInfoArea, px, Theme::palFor (*this).ink);
     }
+    if (pickingEffect) return;
     if (browsingPlugins)
     {
+        PluginSearchBar::polarListBox (g, pluginList.getBounds().toFloat(), "PLUG-IN EFFECTS");
         const auto st = proc.pluginHost.scanStatus();
         const juce::String t = proc.pluginHost.isScanning() || st.isNotEmpty() ? st
                              : juce::String ((int) pluginChoices.size()) + (pluginSearch.query.isNotEmpty() || pluginSearch.favouritesOnly ? " FOUND" : " EFFECT PLUG-INS")
@@ -5008,6 +5038,7 @@ juce::String MixerPage::polarTitle (juce::String& after) const
     if (currentPage == Page::Effect)
     {
         const auto& s = proc.song.mixer.slot (fxSlot);
+        if (pickingEffect || browsingPlugins) { after = slotOwner (fxSlot).toUpperCase(); return "LOAD EFFECT" + dot + "INSERT " + juce::String (insertOfSlot (fxSlot) + 1); }
         after = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : s.type == FxType::Plugin ? juce::String ("AU/VST EFFECT") : juce::String (effectInfo (s.type));
         return (isInstrumentSlot (fxSlot) ? ins (instrumentOfSlot (fxSlot)) : slotOwner (fxSlot).toUpperCase()) + dash + "INSERT " + juce::String (insertOfSlot (fxSlot) + 1);
     }
@@ -5030,6 +5061,7 @@ void MixerPage::layoutHeadPolar (juce::Rectangle<int>& r)
     nextBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3); prevBtn.setBounds (top.removeFromRight (T.si (26))); top.removeFromRight (s3 * 3);
     if (currentPage == Page::Effect)
     {
+        if (pickingEffect || browsingPlugins) { for (auto* b : { &defaultsBtn, &bypassBtn, &pluginBtn, &presetBtn, &effectBtn }) b->setBounds ({}); titleArea = top.toFloat(); return; }
         put (defaultsBtn); put (bypassBtn); put (pluginBtn); put (presetBtn);
         effectBtn.setBounds (top.removeFromRight (std::min (P::keyW (T, effectBtn.getButtonText()), top.getWidth() / 2))); top.removeFromRight (s3 * 2);
     }
@@ -5054,14 +5086,20 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
         const int tw = (tabs.getWidth() - s3 * (kInstInserts - 1)) / kInstInserts;
         for (int k = 0; k < kInstInserts; ++k) { fxTabBtn[k].setBounds (k == kInstInserts - 1 ? tabs : tabs.removeFromLeft (tw)); tabs.removeFromLeft (s3); }
     }
+    if (pickingEffect || browsingPlugins)
+    {
+        auto kinds = r.removeFromTop (T.si (32)); r.removeFromTop (T.si (7));
+        P::shareKeys (kinds, T, { &fxKind[0], &fxKind[1] });
+        fxTiles.setBounds (r.expanded (T.si (2), 0).withBottom (getHeight()));
+    }
     if (browsingPlugins)
     {
         auto bottom = r.removeFromBottom (kh); r.removeFromBottom (gap);
         rescanBtn.setBounds (bottom.removeFromLeft (wide (rescanBtn))); bottom.removeFromLeft (gap);
         listCloseBtn.setBounds (bottom.removeFromRight (wide (listCloseBtn))); bottom.removeFromRight (gap);
         listStatusArea = bottom.toFloat();
-        pluginSearch.setBounds (r.removeFromTop (kh)); r.removeFromTop (gap);
-        pluginList.setBounds (r);
+        pluginSearch.setBounds (r.removeFromTop (PluginSearchBar::polarHeight())); r.removeFromTop (gap);
+        pluginList.setBounds (PluginSearchBar::polarList (r));
         return;
     }
     if (s.type == FxType::None) return;

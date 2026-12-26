@@ -29,6 +29,9 @@ public:
     void tick();
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool pol() const;            // (PW.7) the approved POLAR page
+    void layoutPolar();
+    void paintPolar (juce::Graphics&);
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
@@ -116,6 +119,7 @@ private:
     struct HelpPanel;
     std::unique_ptr<HelpPanel> help;
     juce::Rectangle<float> titleArea, insArea, speedArea, gridArea, helpArea, headArea, listArea, searchLabel, slotArea;
+    juce::Rectangle<float> polarBox, polarList;   // (PW.7) the table's module and the bank's
     int  digit = 0;                // typing position in the cell (NOTE: tens/units; VOL: hi/lo; FX: command, hi, lo)
     bool negPending = false;       // NOTE: '-' typed before the number
     int  shownRow = -1;            // the row playing, as drawn

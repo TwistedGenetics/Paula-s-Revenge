@@ -210,6 +210,20 @@ void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     }
 }
 
+void inputMeter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float level, float hold, float threshold)
+{
+    g.setColour (col::of (0x10171f)); g.fillRoundedRectangle (r, t.s (2));
+    const auto in = r.reduced (1.0f); const float w = in.getWidth() * juce::jlimit (0.0f, 1.0f, level);
+    if (w > 1)
+    {
+        juce::ColourGradient c (col::of (0x35c9ef), in.getX(), 0, col::of (0xefd075), in.getX() + w, 0, false); c.addColour (0.8, col::of (0x35c9ef));
+        g.setGradientFill (c); const float step = std::max (4.0f, t.s (7)), on = step * 5.0f / 7.0f;
+        for (float x = 0; x < w; x += step) g.fillRect (in.getX() + x, in.getY(), std::min (on, w - x), in.getHeight());
+    }
+    if (hold > 0.0f) { g.setColour (col::of (0xe8edf1)); g.fillRect (in.getX() + in.getWidth() * std::min (1.0f, hold) - 1.0f, in.getY(), 2.0f, in.getHeight()); }
+    if (threshold >= 0.0f) { g.setColour (col::record); g.fillRect (in.getX() + in.getWidth() * std::min (1.0f, threshold) - 1.0f, in.getY(), 2.0f, in.getHeight()); }
+    border (g, r, t.s (2), hair (t), col::of (0x374653));
+}
 void listRow (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, bool on, bool odd)
 {
     if (on) { g.setColour (col::rowOn); g.fillRoundedRectangle (r, t.s (2)); border (g, r, t.s (2), hair (t), col::rowOnEdge); return; }

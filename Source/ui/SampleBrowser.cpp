@@ -1,5 +1,6 @@
 // Paula's Revenge - sample browser that auditions files as you move through them
 #include "SampleBrowser.h"
+#include "modern/PolarPage.h"
 #include "../engine/BuiltinSynths.h"
 #include "../engine/PadSynth.h"
 #include "../engine/SongOps.h"   // (PW item 17: loadSampleInto)
@@ -30,6 +31,21 @@ SampleBrowser::SampleBrowser (PaulaProcessor& p) : proc (p)
         else loadSelected();
     };
     addAndMakeVisible (list);
+    addChildComponent (search);
+    search.onTextChange = [this] { setFilter (search.getText()); };
+    search.onReturnKey = [this] { grabKeyboardFocus(); };
+    search.onEscapeKey = [this] { if (search.isEmpty()) cancelBtn.triggerClick(); else search.clear(); grabKeyboardFocus(); };
+    {
+        volSlider.rangeLook = true;
+        list.paintPolarRow = [this] (juce::Graphics& g, int r, juce::Rectangle<float> rr)
+        {
+            namespace P = modern::polar; const auto& T = modern::live(); if (r < 0 || r >= (int) entries.size()) return;
+            const auto& e = entries[(size_t) r]; const auto ink = r == list.selected ? P::col::of (0xdff7ff) : T.text;
+            P::cell (g, rr, T, e.isDir ? (e.label.startsWith ("/..") ? juce::String (".. (UP)") : e.file.getFileName().toUpperCase()) : e.file.getFileName(), 0.0f, 0.40f, ink);
+            P::cell (g, rr, T, e.isDir ? juce::String ("folder") : e.file.getFileExtension().substring (1).toUpperCase(), 0.40f, 0.60f, ink);
+            P::cell (g, rr, T, e.isDir ? juce::String() : sizeText (e.file) + (e.file == auditionFile && info.isNotEmpty() ? juce::String::fromUTF8 (" \xc2\xb7 ") + info : juce::String()), 0.60f, 1.0f, ink);
+        };
+    }
 
     auto go = [this] (juce::File::SpecialLocationType t) { setDirectory (juce::File::getSpecialLocation (t)); };
     upBtn.onClick        = [this] { if (dir.getParentDirectory() != dir) setDirectory (dir.getParentDirectory()); };
@@ -138,6 +154,7 @@ void SampleBrowser::setDirectory (const juce::File& d)
 {
     if (! d.isDirectory()) { if (onStatus) onStatus ("CAN'T OPEN " + d.getFullPathName()); return; }
     const auto previous = dir;
+    if (d != dir && filter.isNotEmpty()) { filter.clear(); search.setText ({}, false); }   // (the search is for one folder)
     dir = d;
     prv::rememberFolder (proc.editorState.sampleFolder, "sampleFolder", d);
     entries.clear();
@@ -147,6 +164,7 @@ void SampleBrowser::setDirectory (const juce::File& d)
     {
         const auto f = e.getFile();
         if (f.getFileName().startsWithChar ('.')) continue;
+        if (filter.isNotEmpty() && ! f.getFileName().containsIgnoreCase (filter)) continue;   // (PW.7: SEARCH SAMPLES)
         if (e.isDirectory()) { if (! f.hasFileExtension ("app;vst3;component;bundle")) dirs.add (f); }
         else if (isAudioFile (f)) files.add (f);
     }
@@ -416,7 +434,7 @@ void SampleBrowser::updateFavButtons()
         // the folder's name, shortened to fit at full size (never smaller text)
         juce::String t = f == juce::File() ? "SET FAV " + juce::String (i + 1) : f.getFileName().toUpperCase();
         if (t.isEmpty()) t = f.getFullPathName().toUpperCase();
-        const int fit = std::max (3, (int) ((favBtn[i].getWidth() - px * 4) / (px * PixelFont::kCellW)));
+        const int fit = pol() ? 14 : std::max (3, (int) ((favBtn[i].getWidth() - px * 4) / (px * PixelFont::kCellW)));
         if (t.length() > fit) t = t.substring (0, fit - 2) + "..";
         favBtn[i].setButtonText (t);
     }
@@ -458,6 +476,8 @@ void SampleBrowser::favouriteClicked (int i, juce::ModifierKeys mods)
 
 void SampleBrowser::resized()
 {
+    if (pol()) { layoutPolar(); return; }
+    search.setVisible (false);
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px);
@@ -500,8 +520,65 @@ void SampleBrowser::resized()
     list.setBounds (r);
 }
 
+bool SampleBrowser::pol() const { return PixelFont::polar && modern::live().polar(); }
+juce::String SampleBrowser::sizeText (const juce::File& f)
+{ const auto kb = f.getSize() / 1024; return kb >= 1024 ? juce::String (kb / 1024.0, 1) + " MB" : juce::String (kb) + " KB"; }
+void SampleBrowser::setFilter (const juce::String& t)
+{
+    if (t.trim() == filter) return;
+    filter = t.trim();
+    const auto was = selected < (int) entries.size() ? entries[(size_t) selected].file : juce::File();
+    setDirectory (dir);
+    for (int i = 0; i < (int) entries.size(); ++i) if (entries[(size_t) i].file == was) { selected = list.selected = i; list.ensureVisible (i); }
+    list.repaint();
+}
+void SampleBrowser::layoutPolar()
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const int kh = T.si (30), gap = T.si (7), pad = T.si (9);
+    P::Page page (T, getLocalBounds(), false); auto r = page.r;
+    cancelBtn.setBounds ({});   // (CLOSE is on LOAD INTO INSTRUMENT's line)
+    search.setVisible (true); P::searchBox (search, T, "SEARCH SAMPLES"); search.setBounds (r.removeFromTop (T.si (35))); r.removeFromTop (gap);
+    P::flowKeys (r, T, { &upBtn, &homeBtn, &musicBtn, &desktopBtn, &downloadsBtn, &docsBtn, &volumesBtn, &finderBtn }, kh); r.removeFromTop (gap);
+    auto fav = r.removeFromTop (T.si (32)); r.removeFromTop (gap);
+    updateFavButtons();
+    for (auto& b : favBtn) { b.setBounds (fav.removeFromLeft (std::min (fav.getWidth() / 5, P::keyW (T, b.getButtonText()))).withSizeKeepingCentre (std::min (fav.getWidth() / 4, P::keyW (T, b.getButtonText())), kh)); fav.removeFromLeft (T.si (4)); }
+    pathArea = fav.toFloat();
+    auto load = r.removeFromBottom (kh); r.removeFromBottom (gap); loadBtn.setBounds (load.removeFromLeft (P::keyW (T, loadBtn.getButtonText())));
+    auto play = r.removeFromBottom (kh); r.removeFromBottom (gap);
+    for (auto* b : { &playBtn, &stopBtn, &autoBtn }) { b->setBounds (play.removeFromLeft (P::keyW (T, b->getButtonText()))); play.removeFromLeft (T.si (4)); }
+    volSlider.setBounds (play.removeFromLeft (std::min (play.getWidth(), T.si (450))));
+    waveArea = r.removeFromBottom (juce::jlimit (T.si (90), T.si (190), r.getHeight() * 30 / 100)).toFloat(); r.removeFromBottom (gap);
+    infoArea = r.removeFromBottom (T.si (28)).toFloat(); r.removeFromBottom (gap);
+    filesBox = r.toFloat();
+    auto in = r.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (T.si (34 + 31)); list.setBounds (in);
+}
+void SampleBrowser::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    g.fillAll (T.window);
+    auto path = dir.getFullPathName(); const auto f = T.label (P::css (13));
+    while (path.length() > 8 && juce::GlyphArrangement::getStringWidth (f, path) > pathArea.getWidth() - T.s (16)) path = "..." + path.substring (path.startsWith ("...") ? 4 : 1);
+    P::field (g, pathArea, T); modern::paint::text (g, path, pathArea.reduced (T.s (8), 0), f, P::col::of (0xb4dbe9), juce::Justification::centredLeft);
+    P::module (g, filesBox, T); P::moduleHeading (g, filesBox.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "FILES");
+    const auto lb = list.getBounds().toFloat();
+    P::tableHead (g, { lb.getX(), lb.getY() - T.s (31), lb.getWidth(), T.s (31) }, T, { { "NAME", 0.0f }, { "TYPE", 0.40f }, { "DETAILS", 0.60f } });
+    P::infoLine (g, infoArea, T, auditionFile.exists() && info.isNotEmpty() ? auditionFile.getFileName() + dot + info : info.isNotEmpty() ? info : "UP / DOWN BROWSE" + dot + "ENTER LOADS" + dot + "SPACE PLAYS" + dot + "THE NOTE KEYS PLAY IT AT THEIR PITCHES");
+    P::graph (g, waveArea, T, 8, 1);
+    if (! peaks.empty())
+    {
+        const auto a = waveArea.reduced (T.s (6), T.s (4)); const float mid = a.getCentreY(), half = a.getHeight() * 0.46f, w = a.getWidth() / (float) peaks.size();
+        g.setColour (P::col::of (0x3dc6f2));
+        for (size_t x = 0; x < peaks.size(); ++x) { const float y1 = mid - peaks[x].second * half, y2 = mid - peaks[x].first * half; g.fillRect (a.getX() + (float) x * w, y1, std::max (1.0f, w), std::max (1.0f, y2 - y1)); }
+        const int pos = proc.previewPos.load();
+        if (auditioning && pos >= 0 && auditionLength > 0) { g.setColour (juce::Colours::white); g.fillRect (waveArea.getX() + waveArea.getWidth() * (float) pos / (float) auditionLength - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight()); }
+    }
+    P::graphName (g, waveArea, T, peaks.empty() ? juce::String ("WAVEFORM") : "WAVEFORM" + dot + "CLICK TO PLAY FROM THERE");
+    if (peaks.empty()) modern::paint::text (g, "SELECT A SAMPLE TO HEAR IT", waveArea, T.label (P::css (13)), P::col::soft, juce::Justification::centred);
+}
+
 void SampleBrowser::paint (juce::Graphics& g)
 {
+    if (pol()) { paintPolar (g); return; }
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     g.fillAll (Theme::panel);

@@ -8,10 +8,12 @@
 #include "Widgets.h"
 #include "Panels.h"
 
+struct Ui2Test;
 namespace prv::ui
 {
 class RadioPage : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit)
 public:
     explicit RadioPage (PaulaProcessor&);
     ~RadioPage() override;
@@ -61,6 +63,9 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool pol() const;            // (PW.7) the approved POLAR page
+    void layoutPolar();
+    void paintPolar (juce::Graphics&);
     bool keyPressed (const juce::KeyPress&) override;
     void mouseDown (const juce::MouseEvent&) override { grabKeyboardFocus(); }
 

@@ -1,6 +1,7 @@
 // Paula's Revenge - the TABLE page (see TablePage.h)
 #include "../project/StorageLocations.h"
 #include "TablePage.h"
+#include "modern/PolarPage.h"
 #include "ChoiceBox.h"
 #include "CommandPicker.h"
 #include "../engine/Commands.h"
@@ -871,7 +872,7 @@ void TablePage::refilter()
     listTop = juce::jlimit (0, std::max (0, (int) listed.size() - 1), listTop);
 }
 
-float TablePage::listRowH() const { return std::max (Theme::px * 11.0f, PixelFont::textHeight (Theme::px * 1.25f) + Theme::px * 4); }
+float TablePage::listRowH() const { if (pol()) return std::round (modern::live().s (31)); return std::max (Theme::px * 11.0f, PixelFont::textHeight (Theme::px * 1.25f) + Theme::px * 4); }
 
 void TablePage::ensureSlotVisible()
 {
@@ -956,6 +957,11 @@ float TablePage::rowH() const { return gridRowH > 0 ? gridRowH : textPx() * 10.0
 
 juce::Rectangle<float> TablePage::cellRect (int r, int c) const
 {
+    if (pol())
+    {
+        const float lw = std::min (modern::live().s (68), gridArea.getWidth() * 0.12f), w = (gridArea.getWidth() - lw) / 4.0f;
+        return { gridArea.getX() + lw + w * (float) c, headArea.getBottom() + rowH() * (float) r, w, rowH() };
+    }
     const float tp = textPx(), cw = tp * 6.0f;
     const float rowLabel = cw * 4;
     const float widths[4] = { cw * 5, cw * 4, cw * 5, cw * 5 };
@@ -992,8 +998,122 @@ juce::String TablePage::helpFor() const
     }
 }
 
+bool TablePage::pol() const { return modern::live().polar() && modern::appliesTo (*this); }
+
+// (PW.7) the approved TABLE: the instrument's table as wide as the page, or TABLE BANK - the bank at the left, its table at the right
+void TablePage::layoutPolar()
+{
+    namespace P = modern::polar; const auto& T = modern::live();
+    const bool bank = bankView(); const int kh = T.si (30), gap = T.si (7), pad = T.si (9), headH = T.si (32);
+    P::Page page (T, getLocalBounds());
+    page.key (closeBtn); page.key (helpBtn); page.key (playBtn); page.key (bankViewBtn); page.key (instView);
+    titleArea = page.title();
+    auto r = page.r;
+    if (help != nullptr) help->setBounds (r);
+    if (browser != nullptr) browser->setBounds (r);
+    searchLabel = slotArea = {}; polarList = {}; search.setBounds ({}); listArea = {};
+    auto step = [&] (juce::Rectangle<int>& row, PixButton& down, juce::Rectangle<float>& words, PixButton& up, int w)
+    { down.setBounds (row.removeFromLeft (T.si (27))); row.removeFromLeft (T.si (4)); words = row.removeFromLeft (w).toFloat(); row.removeFromLeft (T.si (4)); up.setBounds (row.removeFromLeft (T.si (27))); row.removeFromLeft (T.si (6)); };
+    if (bank)
+    {
+        auto left = r.removeFromLeft (std::max (T.si (330), r.getWidth() / 3)); r.removeFromLeft (gap);
+        polarList = left.toFloat();
+        auto in = left.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (headH);
+        search.setBounds (in.removeFromTop (T.si (34))); in.removeFromTop (gap);
+        P::searchBox (search, T, "SEARCH NAME, CATEGORY OR NUMBER");
+        P::flowKeys (in, T, { &filterBtn, &emptyBtn }, kh); in.removeFromTop (gap);
+        const int fh = P::flowKeys (in, T, { &addBtn, &editBtn, &cloneBtn, &renameBtn, &catBtn, &deleteBtn, &importBtn, &exportBtn }, kh, false);
+        auto keys = in.removeFromBottom (fh); in.removeFromBottom (gap);
+        P::flowKeys (keys, T, { &addBtn, &editBtn, &cloneBtn, &renameBtn, &catBtn, &deleteBtn, &importBtn, &exportBtn }, kh);
+        listArea = in.toFloat();
+        ensureSlotVisible();
+    }
+    polarBox = r.toFloat();
+    auto in = r.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (headH);
+    {
+        // ON, the speed, what is done with the table; at the end the instrument (the bank: the sound it is heard with)
+        auto bar = in.removeFromTop (kh); in.removeFromTop (gap);
+        const int iw = std::min (T.si (190), bar.getWidth() / 4);
+        const auto whole = bar;
+        insUp.setBounds (bar.removeFromRight (T.si (27))); bar.removeFromRight (T.si (4)); insArea = bar.removeFromRight (iw).toFloat(); bar.removeFromRight (T.si (4)); insDown.setBounds (bar.removeFromRight (T.si (27))); bar.removeFromRight (T.si (8));
+        if (! bank) { onBtn.setBounds (bar.removeFromLeft (P::keyW (T, "ON"))); bar.removeFromLeft (T.si (4)); } else onBtn.setBounds ({});
+        step (bar, speedDown, speedArea, speedUp, T.si (86));
+        const std::initializer_list<PixButton*> keys { &newCmdsBtn, &presetBtn, &copyBtn, &pasteBtn, &clearBtn, &toBankBtn, &toInstBtn };
+        auto one = bar;
+        if (P::flowKeys (one, T, keys, kh, false) > kh) { auto more = in; P::flowKeys (in, T, keys, kh); in.removeFromTop (gap); juce::ignoreUnused (more); }
+    }
+    // the table: ROW, then four columns the same width; its rows as tall as the page allows, up to the approved 29
+    helpArea = in.removeFromBottom (T.si (24)).toFloat(); in.removeFromBottom (T.si (4));
+    gridRowH = std::floor (std::min (T.s (31), (float) in.getHeight() / (float) (kTableRows + 1)));
+    gridPx = Theme::px;
+    gridArea = in.toFloat().withHeight (gridRowH * (float) (kTableRows + 1) + 1.0f);
+    headArea = gridArea.withHeight (gridRowH);
+}
+void TablePage::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const bool bank = bankView(); const auto& t = table();
+    g.fillAll (T.window);
+    P::pageTitle (g, titleArea, T, "TABLE");
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    auto words = [&] (const juce::String& s, juce::Rectangle<float> r, float px, juce::Colour c, juce::Justification j) { g.setFont (T.label (P::css (px))); g.setColour (c); g.drawText (s, r, j, true); };
+    P::module (g, polarBox, T);
+    juce::String head;
+    if (bank)
+    {
+        const auto& b = proc.song.tableBank[(size_t) bankSlot()];
+        head = "BANK TABLE " + hx (bankSlot() + 1) + dot + (b.present() ? (b.name.empty() ? juce::String ("NO NAME") : juce::String (b.name)) : juce::String ("EMPTY SLOT")) + (b.category.empty() ? juce::String() : dot + juce::String (b.category));
+        P::module (g, polarList, T); P::moduleHeading (g, polarList.withHeight (T.s (32)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "TABLE BANK");
+        g.setColour (P::col::input); g.fillRoundedRectangle (listArea, T.s (3)); g.setColour (P::col::of (0x344550)); g.drawRoundedRectangle (listArea.reduced (0.5f), T.s (3), 1.0f);
+        const float lh = listRowH(); const int fits = std::max (1, (int) ((listArea.getHeight() - Theme::px * 4) / lh)); float y = listArea.getY() + Theme::px * 2;
+        if (listed.empty()) words (searchText.isNotEmpty() || categoryFilter.isNotEmpty() ? "NOTHING MATCHES" : "EMPTY - ADD MAKES A TABLE", listArea.reduced (T.s (10), T.s (6)).withHeight (lh), 13, P::col::soft, juce::Justification::centredLeft);
+        for (int k = listTop; k < (int) listed.size() && k < listTop + fits; ++k, y += lh)
+        {
+            const int s = listed[(size_t) k]; const auto& e = proc.song.tableBank[(size_t) s];
+            const auto rr = juce::Rectangle<float> (listArea.getX() + T.s (3), y, listArea.getWidth() - T.s (6), lh - T.s (2));
+            P::listRow (g, rr, T, s == bankSlot());
+            const auto ink = e.present() ? T.text : P::col::of (0x7c8f9f);
+            P::cell (g, rr, T, hx (s + 1), 0.0f, 0.14f, s == bankSlot() ? P::col::value : ink);
+            P::cell (g, rr, T, e.present() ? (e.name.empty() ? juce::String ("(NO NAME)") : juce::String (e.name).toUpperCase()) : juce::String ("-"), 0.14f, 0.68f, ink);
+            P::cell (g, rr, T, juce::String (e.category), 0.68f, 1.0f, P::col::of (0xb4c5d1));
+        }
+    }
+    else head = "INSTRUMENT " + insName (instrument());
+    P::moduleHeading (g, polarBox.withHeight (T.s (32)).reduced (T.s (9), 0).translated (0, T.s (2)), T, head);
+    words (t.speed == 0 ? juce::String ("SPEED: LINE") : "SPEED " + juce::String (t.speed), speedArea, 13, T.text, juce::Justification::centred);
+    P::field (g, insArea, T); words ((bank ? "PLAY WITH " : "") + insName (instrument()), insArea.reduced (T.s (8), 0), 12.5f, T.text, juce::Justification::centredLeft);
+    // the table
+    g.setColour (P::col::input); g.fillRoundedRectangle (gridArea, T.s (3));
+    g.setColour (P::col::of (0x263340)); g.fillRect (headArea);
+    static const char* heads[4] = { "NOTE", "VOL", "FX1", "FX2" };
+    const auto mono = T.mono (std::min (P::css (13.5f), gridRowH / T.scale * 0.68f)); g.setFont (mono);
+    auto rowCell = [&] (float y) { return juce::Rectangle<float> (gridArea.getX(), y, cellRect (0, 0).getX() - gridArea.getX(), gridRowH); };
+    g.setColour (P::col::of (0xa3bed0)); g.drawText ("ROW", rowCell (headArea.getY()), juce::Justification::centred);
+    for (int c = 0; c < 4; ++c) g.drawText (heads[c], cellRect (0, c).withY (headArea.getY()), juce::Justification::centred);
+    const int playing = shownRow >= 0 ? shownRow : playingRow(); const bool active = ! bank || ! listFocus;
+    for (int r = 0; r < kTableRows; ++r)
+    {
+        const auto line = juce::Rectangle<float> (gridArea.getX(), cellRect (r, 0).getY(), gridArea.getWidth(), gridRowH);
+        if (r % 4 == 0) { g.setColour (P::col::rowBeat); g.fillRect (line); }
+        if (r == playing && playing >= 0) { g.setColour (P::col::of (0x5fc98f).withAlpha (0.28f)); g.fillRect (line); }
+        if (r == row && active) { g.setColour (P::col::rowActive); g.fillRect (line); g.setColour (P::col::rowActiveEdge); g.fillRect (line.withHeight (1.0f)); g.fillRect (line.withTop (line.getBottom() - 1.0f)); }
+        else { g.setColour (P::col::of (0x283744)); g.fillRect (line.withTop (line.getBottom() - 1.0f)); }
+        g.setFont (mono); g.setColour (r == row && active ? T.text : P::col::of (0x9db3c4)); g.drawText (hx (r), rowCell (line.getY()), juce::Justification::centred);
+        for (int c = 0; c < 4; ++c)
+        {
+            const auto cr = cellRect (r, c); auto text = cellText (r, c); const bool empty = text.containsOnly ("-");
+            if (r == row && c == col && active) { const auto b = cr.withSizeKeepingCentre (std::min (cr.getWidth() - 4.0f, T.s (92)), cr.getHeight() - T.s (5)); g.setColour (P::col::of (0x1f6078)); g.fillRoundedRectangle (b, T.s (2)); g.setColour (P::col::focus); g.drawRoundedRectangle (b.reduced (0.5f), T.s (2), 1.0f); }
+            if (empty) text = juce::String::repeatedString (juce::String::fromUTF8 ("\xc2\xb7"), c == 1 ? 2 : 3);
+            g.setColour (empty ? P::col::of (0x6f8ba0) : c == 0 ? P::col::note : c == 1 ? P::col::vol : P::col::fx); g.drawText (text, cr, juce::Justification::centred);
+        }
+    }
+    g.setColour (P::col::of (0x344550)); g.drawRoundedRectangle (gridArea.reduced (0.5f), T.s (3), 1.0f);
+    words (bank && listFocus ? juce::String ("UP / DOWN PICK A TABLE") + dot + "TAB OR EDIT CHANGES IT" + dot + "SPACE: HEAR IT" + dot + "&XX IN THE PATTERN PLAYS BANK TABLE XX" : helpFor(), helpArea, 12, P::col::soft, juce::Justification::centredLeft);
+}
+
 void TablePage::paint (juce::Graphics& g)
 {
+    newCmdsBtn.setToggleState (proc.song.tableCommands2, juce::dontSendNotification);
+    if (pol()) { paintPolar (g); return; }
     newCmdsBtn.setToggleState (proc.song.tableCommands2, juce::dontSendNotification);   // (Test Build 6: the song's switch, as it is now)
     const auto& pal = Theme::palFor (*this);
     const auto& sk = Theme::skin;
@@ -1133,6 +1253,7 @@ void TablePage::paint (juce::Graphics& g)
 
 void TablePage::resized()
 {
+    if (pol()) { layoutPolar(); return; }
     const float px = Theme::px;
     auto charsW = [px] (int c) { return (int) (px * 6 * c + px * 4); };
     const int rH = (int) (px * 11), gap = (int) px;
@@ -1306,6 +1427,8 @@ void TablePage::showFxMenu (int r, int which)
     auto* parent = picker->getParentComponent();
     auto area = (parent == this ? getLocalBounds() : parent->getLocalBounds().withTop (getY()).withBottom (getBottom())).reduced ((int) (px * 3));
     const int want = (int) (px * PixelFont::kCellW * 100 + px * 16);
+    picker->place = "TABLE " + hx ((bankView() ? bankSlot() : instrument()) + 1) + " / ROW " + hx (pickRow) + " / FX" + juce::String (pickWhich + 1);
+    if (picker->pol() && parent != this) picker->setBounds (parent->getLocalBounds()); else
     picker->setBounds (area.withSizeKeepingCentre (std::min (area.getWidth(), want), area.getHeight()));
     picker->open (c == 0 && p == 0 ? -1 : c, p);
     picker->setVisible (true);

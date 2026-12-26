@@ -2,6 +2,7 @@
 // or on their own). Used by a plug-in instrument's list and the mixer's effect plug-in list.
 #pragma once
 
+#include "modern/PolarPage.h"
 #include <JuceHeader.h>
 #include "../PluginHost.h"
 #include "../Prefs.h"
@@ -85,8 +86,33 @@ public:
     void setQuery (const juce::String& q) { query = q.toUpperCase(); repaint(); if (onChanged) onChanged(); }
     void setFavouritesOnly (bool on) { favouritesOnly = on; onlyBtn.setToggleState (on, juce::dontSendNotification); if (onChanged) onChanged(); }
 
+    // (PW.7, POLAR) the search on a line of its own, its two keys under it; a list's row in columns
+    static bool pol() { return PixelFont::polar && modern::live().polar(); }
+    static int polarHeight() { const auto& T = modern::live(); return T.si (35) + T.si (7) + T.si (30); }
+    static void polarRow (juce::Graphics& g, juce::Rectangle<float> rr, const juce::PluginDescription& d, bool on)
+    {
+        namespace P = modern::polar; const auto& T = modern::live(); const auto ink = on ? P::col::of (0xdff7ff) : T.text;
+        P::cell (g, rr, T, (isFavourite (d) ? juce::String::fromUTF8 ("\xe2\x98\x85 ") : juce::String()) + d.name, 0.0f, 0.40f, ink);
+        P::cell (g, rr, T, d.manufacturerName, 0.40f, 0.60f, ink);
+        P::cell (g, rr, T, d.pluginFormatName == "AudioUnit" ? juce::String ("AU") : d.pluginFormatName, 0.60f, 1.0f, ink);
+    }
+    static juce::Rectangle<int> polarList (juce::Rectangle<int> r) { const auto& T = modern::live(); auto in = r.reduced (T.si (9), 0).withTrimmedBottom (T.si (9)); in.removeFromTop (T.si (34 + 31)); return in; }
+    static void polarListBox (juce::Graphics& g, juce::Rectangle<float> list, const juce::String& title)
+    {
+        namespace P = modern::polar; const auto& T = modern::live();
+        const auto box = list.withTrimmedTop (-T.s (65)).expanded (T.s (9), 0).withTrimmedBottom (-T.s (9));
+        P::module (g, box, T); P::moduleHeading (g, box.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, title);
+        P::tableHead (g, { list.getX(), list.getY() - T.s (31), list.getWidth(), T.s (31) }, T, { { "NAME", 0.0f }, { "MANUFACTURER", 0.40f }, { "FORMAT", 0.60f } });
+    }
+
     void paint (juce::Graphics& g) override
     {
+        if (pol())
+        {
+            namespace P = modern::polar; const auto& T = modern::live(); P::field (g, textArea, T, query.isNotEmpty());
+            g.setFont (T.label (P::css (14))); g.setColour (query.isEmpty() ? P::col::of (0x8296a6) : T.text);
+            g.drawText (query.isEmpty() ? juce::String ("SEARCH VST / AU") : query + "_", textArea.reduced (T.s (10), 0), juce::Justification::centredLeft, true); return;
+        }
         const float px = Theme::px;
         const auto& pal = Theme::palFor (*this);
         g.setColour (Theme::skin.bg);
@@ -104,6 +130,11 @@ public:
     }
     void resized() override
     {
+        if (pol())
+        {
+            const auto& T = modern::live(); auto a = getLocalBounds(); textArea = a.removeFromTop (T.si (35)).toFloat(); a.removeFromTop (T.si (7));
+            modern::polar::flowKeys (a, T, { &favBtn, &onlyBtn }, T.si (30)); return;
+        }
         const float px = Theme::px;
         const int gap = (int) std::max (2.0f, px * 1.5f);
         auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };

@@ -412,6 +412,8 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
 
 void PaulaEditor::paintModernFront (juce::Graphics& g)
 {
+    if (tabsLaidOut && ! loadTitleArea.isEmpty())   // (PW.7) LOAD INTO INSTRUMENT, over its tabs
+        md::polar::pageTitle (g, loadTitleArea, md::live(), "LOAD INTO INSTRUMENT " + juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2), juce::String (proc.song.instruments[(size_t) proc.editorState.instrument].name).toUpperCase());
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     // (PG-014, Option A, approved) subtle vertical dividers between the transport's adjacent read-outs - BPM | SPD | OCT |

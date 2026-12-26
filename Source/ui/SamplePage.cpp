@@ -1,5 +1,6 @@
 // Paula's Revenge - SAMPLE page
 #include "SamplePage.h"
+#include "modern/PolarPage.h"
 #include "../Prefs.h"
 
 namespace prv::ui
@@ -245,6 +246,12 @@ void SamplePage::refreshButtons()
     stopBtn.setEnabled (busy);
     keepBtn.setEnabled (hasTake());
     againBtn.setEnabled (hasTake());
+    if (pol())
+    {
+        const bool vintage = samplerModel != SamplerModel::Clean;
+        for (auto* b : { &recordBtn }) b->getProperties().set ("prvRecord", busy);
+        if (getWidth() > 0 && (threshSlider.isVisible() != (trigger == RecTrigger::Threshold) || driveSlider.isVisible() != vintage)) layoutPolar();
+    }
     threshSlider.setEnabled (trigger == RecTrigger::Threshold);
     gainSlider.setEnabled (src == PaulaProcessor::SourceInput);
     repaint();
@@ -385,8 +392,89 @@ juce::String SamplePage::stateText() const
 }
 
 // ---------------------------------------------------------------- drawing
+bool SamplePage::pol() const { return PixelFont::polar && modern::live().polar(); }
+
+// (PW.7) the approved RECORD SAMPLE: SOURCE, SAMPLER and CHANNELS side by side, then the level, the take and what is done with it
+void SamplePage::layoutPolar()
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const int kh = T.si (32), gap = T.si (7), pad = T.si (9), head = T.si (34);
+    P::Page page (T, getLocalBounds()); page.key (closeBtn); page.key (settingsBtn); titleArea = page.top; auto r = page.r;
+    if (rateBtns.size() == 5 && samplerModel == SamplerModel::Clean) for (int i = 0; i < 5; ++i) rateBtns[(size_t) i]->setButtonText (i == 0 ? juce::String ("ORIGINAL") : juce::String (kAmigaRates[i]) + " HZ");
+    const float dial = 84.0f * T.scale; const int dialH = juce::roundToInt (dial + T.s (44));
+    const int topH = std::min (r.getHeight() / 2, head + kh * 2 + gap * 2 + dialH + pad);
+    auto top = r.removeFromTop (topH); r.removeFromTop (gap);
+    juce::Rectangle<int> col[3]; for (int i = 0; i < 3; ++i) { const int w = (top.getWidth() - gap * (2 - i)) / (3 - i); col[i] = top.removeFromLeft (w); top.removeFromLeft (gap); polarBox[i] = col[i].toFloat(); col[i] = col[i].reduced (pad, 0).withTrimmedBottom (pad); col[i].removeFromTop (head); }
+    auto place = [&] (PixSlider& s, juce::Rectangle<int> a, bool show)
+    {
+        s.setVisible (show); if (! show) return;
+        s.knob = s.rotary = s.nameBelow = true; s.bipolar = false;
+        s.setBounds (a.withSizeKeepingCentre (std::min (a.getWidth(), T.si (118)), std::min (a.getHeight(), dialH)));
+    };
+    P::shareKeys (col[0].removeFromTop (kh), T, { &inputBtn, &resampleBtn, &radioBtn }); col[0].removeFromTop (gap);
+    monitorBtn.setBounds (col[0].removeFromTop (kh)); col[0].removeFromTop (gap); place (gainSlider, col[0], true);
+    P::shareKeys (col[1].removeFromTop (kh), T, { &cleanBtn, &amigaBtn, &s950Btn });
+    polarSub[0] = col[1].removeFromTop (head).toFloat();
+    std::vector<juce::Component*> rates; for (auto& b : rateBtns) rates.push_back (b.get());
+    P::shareKeys (col[1].removeFromTop (kh), T, rates); col[1].removeFromTop (gap);
+    const bool vintage = samplerModel != SamplerModel::Clean; bits8Btn.setVisible (vintage); bits12Btn.setVisible (vintage);
+    if (vintage)
+    {
+        auto a = col[1]; auto keys = a.removeFromLeft (a.getWidth() / 2); keys = keys.withSizeKeepingCentre (keys.getWidth(), std::min (kh, keys.getHeight()));
+        P::shareKeys (keys, T, { &bits8Btn, &bits12Btn }); place (driveSlider, a, true);
+    }
+    else driveSlider.setVisible (false);
+    P::shareKeys (col[2].removeFromTop (kh), T, { &stereoBtn, &monoBtn, &leftBtn, &rightBtn });
+    polarSub[1] = col[2].removeFromTop (head).toFloat();
+    P::shareKeys (col[2].removeFromTop (kh), T, { &manualBtn, &thresholdBtn, &playbackBtn }); col[2].removeFromTop (gap);
+    place (threshSlider, col[2], trigger == RecTrigger::Threshold);
+    polarBox[3] = r.toFloat();
+    auto in = r.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (head);
+    meterArea = in.removeFromTop (T.si (47)); scaleArea = in.removeFromTop (T.si (20)).toFloat(); in.removeFromTop (T.si (3));
+    auto bar = in.removeFromTop (kh); in.removeFromTop (gap);
+    stopBtn.setBounds (bar.removeFromRight (P::keyW (T, "STOP"))); bar.removeFromRight (T.si (7)); recordBtn.setBounds (bar.removeFromRight (P::keyW (T, "RECORD"))); clockArea = bar;
+    auto low = in.removeFromBottom (kh); in.removeFromBottom (gap);
+    keepBtn.setBounds (low.removeFromRight (P::keyW (T, "KEEP"))); low.removeFromRight (T.si (7)); againBtn.setBounds (low.removeFromRight (P::keyW (T, "AGAIN"))); low.removeFromRight (T.si (7));
+    trimBtn.setBounds (low.removeFromLeft (P::keyW (T, trimBtn.getButtonText()))); low.removeFromLeft (T.si (7)); normBtn.setBounds (low.removeFromLeft (P::keyW (T, normBtn.getButtonText()))); low.removeFromLeft (T.si (12));
+    infoArea = low; waveArea = in;
+    sourceLabel = channelsLabel = triggerLabel = rateLabel = samplerLabel = {};
+}
+void SamplePage::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const auto rs = proc.recorder.state(); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    g.fillAll (T.window);
+    const int ins = proc.editorState.instrument; const auto name = juce::String (proc.song.instruments[(size_t) ins].name).toUpperCase();
+    P::pageTitle (g, titleArea.toFloat(), T, "RECORD SAMPLE" + dot + "INSTRUMENT " + hex2 (ins + 1), name);
+    auto words = [&] (const juce::String& s, juce::Rectangle<float> r, float px, juce::Colour c, juce::Justification j = juce::Justification::centredLeft) { g.setFont (T.label (P::css (px))); g.setColour (c); g.drawText (s, r, j, true); };
+    auto headed = [&] (juce::Rectangle<float> b, const char* t) { P::module (g, b, T); P::moduleHeading (g, b.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, t); };
+    headed (polarBox[0], "SOURCE"); headed (polarBox[1], "SAMPLER"); headed (polarBox[2], "CHANNELS"); headed (polarBox[3], "INPUT LEVEL");
+    P::moduleHeading (g, polarSub[0], T, "RATE"); P::moduleHeading (g, polarSub[1], T, "TRIGGER");
+    auto m = meterArea.toFloat(); const float th = trigger == RecTrigger::Threshold ? (thresholdDb + 60.0f) / 60.0f : -1.0f;
+    for (auto [v, h, n] : { std::tuple<float, float, const char*> { meterL, holdL, "L" }, { meterR, holdR, "R" } })
+    {
+        auto row = m.removeFromTop (T.s (21)); m.removeFromTop (T.s (5)); words (n, row.removeFromLeft (T.s (26)), 12, T.text);
+        const auto clip = row.removeFromRight (T.s (44)); row.removeFromRight (T.s (5));
+        P::inputMeter (g, row, T, toFrac (v), toFrac (h), th);
+        P::field (g, clip, T); if (clipCount > 0) { g.setColour (P::col::record); g.fillRoundedRectangle (clip, T.s (3)); }
+        words ("CLIP", clip, 11, clipCount > 0 ? juce::Colours::white : P::col::of (0x7c8f9f), juce::Justification::centred);
+    }
+    // the scale, each mark at its own level (-60 dB at the left end, 0 at the right)
+    auto sc = scaleArea; sc.removeFromLeft (T.s (26)); sc.removeFromRight (T.s (49));
+    for (int db : { -60, -48, -36, -24, -12, -6, 0 })
+    {
+        const float x = sc.getX() + sc.getWidth() * (float) (db + 60) / 60.0f, w = T.s (50);
+        words (db == 0 ? juce::String ("0 DB") : juce::String (db), db == -60 ? juce::Rectangle<float> (x, sc.getY(), w, sc.getHeight()) : db == 0 ? juce::Rectangle<float> (x - w, sc.getY(), w, sc.getHeight()) : juce::Rectangle<float> (x - w * 0.5f, sc.getY(), w, sc.getHeight()), 11, P::col::of (0xa7b7c5), db == -60 ? juce::Justification::centredLeft : db == 0 ? juce::Justification::centredRight : juce::Justification::centred);
+    }
+    const bool rec = rs == TakeRecorder::State::Recording, armed = rs == TakeRecorder::State::Armed;
+    auto c = clockArea.toFloat(); const auto state = rec ? juce::String::fromUTF8 ("\xe2\x97\x8f RECORDING") : armed ? "ARMED" + dot + (trigger == RecTrigger::Threshold ? "WAITING FOR SIGNAL" : "WAITING") : hasTake() ? juce::String ("TAKE READY") : juce::String ("READY");
+    words (state, c, 13, rec || armed ? P::col::record : T.text); c.removeFromLeft (P::wordsW (T, state, 13) + T.s (12));
+    g.setFont (T.mono (P::css (19))); g.setColour (P::col::of (0x9fe0f5)); g.drawText (clockText(), c, juce::Justification::centredLeft);
+    drawWave (g, waveArea.toFloat());
+    words (stateText(), infoArea.toFloat(), 12, P::col::soft);
+}
+
 void SamplePage::paint (juce::Graphics& g)
 {
+    if (pol()) { paintPolar (g); return; }
     const auto& pal = Theme::palFor (*this);
     const float px = Theme::px;
     g.fillAll (pal.panel);
@@ -448,9 +536,19 @@ void SamplePage::drawWave (juce::Graphics& g, juce::Rectangle<float> area)
 {
     const auto& pal = Theme::palFor (*this);
     const float px = Theme::px;
-    g.setColour (Theme::skin.bg);
-    g.fillRect (area);
-    Theme::bevel (g, area, false, std::max (1.0f, px * 0.5f), pal);
+    const bool polar = pol();
+    if (polar)
+    {
+        namespace P = modern::polar; const auto& T = modern::live();
+        P::graph (g, area, T, 8, 1); P::graphName (g, area, T, "TAKE WAVEFORM");
+        if (proc.recorder.state() == TakeRecorder::State::Recording) { g.setColour (P::col::record); g.drawRoundedRectangle (area.reduced (0.5f), T.s (3), 1.0f); }
+    }
+    else
+    {
+        g.setColour (Theme::skin.bg);
+        g.fillRect (area);
+        Theme::bevel (g, area, false, std::max (1.0f, px * 0.5f), pal);
+    }
     auto a = area.reduced (px * 2);
     const bool showLive = proc.recorder.state() == TakeRecorder::State::Recording && ! live.empty();
     const std::vector<float>* L = showLive ? &live : &takeL;
@@ -463,7 +561,7 @@ void SamplePage::drawWave (juce::Graphics& g, juce::Rectangle<float> area)
     }
     const int w = std::max (1, (int) a.getWidth());
     const size_t n = L->size();
-    g.setColour (showLive ? Theme::skin.hot : Theme::skin.text);
+    g.setColour (polar ? modern::polar::col::of (0x3dc6f2) : showLive ? Theme::skin.hot : Theme::skin.text);
     const float mid = a.getCentreY(), half = a.getHeight() * 0.5f;
     for (int x = 0; x < w; ++x)
     {
@@ -480,6 +578,9 @@ void SamplePage::drawWave (juce::Graphics& g, juce::Rectangle<float> area)
 
 void SamplePage::resized()
 {
+    if (pol()) { layoutPolar(); return; }
+    for (auto* s : { &gainSlider, &driveSlider, &threshSlider }) { s->knob = s->rotary = s->nameBelow = false; s->setVisible (true); }
+    bits8Btn.setVisible (true); bits12Btn.setVisible (true);
     const float px = Theme::px;
     const int rowH = (int) (px * 11), gap = (int) std::max (2.0f, px * 1.5f);
     auto charsW = [px] (int c) { return (int) (px * 6 * c + px * 4); };

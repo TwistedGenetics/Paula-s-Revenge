@@ -1011,6 +1011,11 @@ void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
         // (POLAR Design A R2) "prvRect": the bottom row's keys with straight sides - the key's own lit face when on
         if (getProperties().contains ("prvTab") && getProperties().contains ("prvRect") && t.polar()) modern::paint::key (g, b, t, text, getToggleState(), modern::KeyKind::Normal, st, th);
         else if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
+        else if (getProperties().contains ("prvLeft") && t.polar())   // (PW.7: a small window's answers: their words from the left)
+        {
+            modern::paint::key (g, b, t, {}, getToggleState(), kind, st, th);
+            modern::paint::textFit (g, text, b.reduced (t.s (10), 0), t, false, getToggleState() || st.hover ? modern::polar::col::of (0xdff7ff) : t.text, juce::Justification::centredLeft, th > 0 ? th : t.s (modern::polar::css (13.5f)));
+        }
         else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
         paintBadge (g, b);
         return;
@@ -1325,6 +1330,7 @@ PixSlider::PixSlider (const juce::String& l) : label (l)
 
 juce::Rectangle<float> PixSlider::trough() const
 {
+    if (rangeLook && modern::appliesTo (*this) && modern::live().polar()) { const auto& T = modern::live(); auto r = getLocalBounds().toFloat(); r.removeFromLeft (label.isEmpty() ? T.s (7) : modern::polar::wordsW (T, label.toUpperCase(), 13) + T.s (16)); r.removeFromRight (T.s (46)); return r.expanded (Theme::px, 0); }
     if (modern::appliesTo (*this) && modern::live().polar()) return getLocalBounds().toFloat().reduced (modern::live().s (3) - 0.0f, 0).expanded (Theme::px, 0);   // (PW.7: the whole box)
     if (! knob && ! fader && modern::appliesTo (*this))   // (the painter's slot, plus the px the callers take off)
     {
@@ -1638,6 +1644,19 @@ void PixSlider::paint (juce::Graphics& g)
     {
         // (PW.7) a setting on a line of its own: its name and value in a box, the amount along the box's foot (as the mixer's sends and PAN)
         namespace P = modern::polar; const auto& T = modern::live();
+        if (rangeLook)
+        {
+            const auto t = trough().reduced (Theme::px, 0); const auto f = T.label (P::css (13)); const bool en = isEnabled();
+            modern::paint::text (g, label.toUpperCase(), getLocalBounds().toFloat(), f, en ? T.text : T.disabledText, juce::Justification::centredLeft);
+            modern::paint::text (g, format (value), getLocalBounds().toFloat(), f, en ? P::col::value : T.disabledText, juce::Justification::centredRight);
+            const float h = std::max (4.0f, T.s (7)), x = t.getX() + t.getWidth() * juce::jlimit (0.0f, 1.0f, value);
+            const auto line = t.withSizeKeepingCentre (t.getWidth(), h);
+            g.setColour (P::col::of (0x3b3b3b)); g.fillRoundedRectangle (line, h * 0.5f); g.setColour (P::col::of (0x858585)); g.drawRoundedRectangle (line.reduced (0.5f), h * 0.5f, 1.0f);
+            const auto c = P::col::of (0xb291f5).withMultipliedAlpha (en ? 1.0f : 0.4f);
+            g.setColour (c); g.fillRoundedRectangle (line.withRight (std::max (line.getX() + h, x)), h * 0.5f);
+            g.fillEllipse (juce::Rectangle<float> (T.s (16), T.s (16)).withCentre ({ x, t.getCentreY() }));
+            return;
+        }
         const auto r = getLocalBounds().toFloat().reduced (0.5f, 1.0f);
         P::field (g, r, T, false);
         if (isMouseOverOrDragging() && isEnabled()) { g.setColour (P::col::of (0x77b8cf)); g.drawRoundedRectangle (r.reduced (0.5f), T.s (3), 1.0f); }

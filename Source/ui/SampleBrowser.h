@@ -28,6 +28,11 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool pol() const;            // (PW.7) the approved POLAR page: under LOAD INTO INSTRUMENT's heading and tabs, which the window draws
+    void layoutPolar();
+    void paintPolar (juce::Graphics&);
+    void setFilter (const juce::String&);   // SEARCH SAMPLES: the folder's names that hold these words
+    juce::Component& searchField() { return search; }   // (tests)
     bool keyPressed (const juce::KeyPress&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -49,6 +54,10 @@ private:
     juce::File dir;
     struct Entry { juce::File file; bool isDir; juce::String label; };
     std::vector<Entry> entries;
+    juce::TextEditor search;
+    juce::String filter;
+    juce::Rectangle<float> filesBox;
+    static juce::String sizeText (const juce::File&);
     int selected = 0;
 
     PixList list;

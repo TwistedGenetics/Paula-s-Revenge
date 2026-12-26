@@ -30,15 +30,21 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool pol() const;             // (PW.7) the approved window, as EFFECT COMMANDS'
+    juce::Rectangle<float> window() const;
+    juce::String place;
+    void mouseDown (const juce::MouseEvent& e) override { if (pol() && ! window().contains (e.position) && onCancel) onCancel(); }
     bool keyPressed (const juce::KeyPress&) override;
     void inputAttemptWhenModal() override { if (onCancel) onCancel(); }
     void visibilityChanged() override { if (! isVisible()) { stopTimer(); if (auditioned >= 0 && onAudition) onAudition (0); auditioned = -1; } }
 
 private:
     PixList list;
-    PixButton editBtn { "EDIT CHORDS..." }, cancelBtn { "CANCEL (ESC)" };
+    PixButton cmdBtn { "EFFECT COMMANDS..." }, editBtn { "EDIT CHORDS..." }, cancelBtn { "CANCEL (ESC)" };
     std::vector<int> slotRows;
     std::vector<juce::String> texts;
+    struct Row { juce::String name, notes, note; };
+    std::vector<Row> rowsAt;                       // (PW.7) the columns, whole
     juce::String typed;                            // two hex digits typed jump to that slot
     std::vector<int> colours;                      // each row's group colour
     int auditioned = -1;

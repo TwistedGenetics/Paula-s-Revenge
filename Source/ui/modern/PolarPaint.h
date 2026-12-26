@@ -32,6 +32,7 @@ float dialArea (float dial);                                  // the room a dial
 float ringRadius (float knobDiameter, const Tokens&);         // its middle, from the knob's centre (what a drag has to reach)
 void fader (juce::Graphics&, juce::Rectangle<float> channel, juce::Rectangle<float> cap, const Tokens&, State);
 void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak);
+void inputMeter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float hold, float threshold);   // a level along a line, blue to amber (hold, threshold: 0..1, below 0 none)
 void listRow (juce::Graphics&, juce::Rectangle<float>, const Tokens&, bool on, bool odd = false);
 void graph (juce::Graphics&, juce::Rectangle<float>, const Tokens&, int columns = 8, int rows = 4);
 void trace (juce::Graphics&, const juce::Path&, const Tokens&, juce::Colour);                 // a curve on it

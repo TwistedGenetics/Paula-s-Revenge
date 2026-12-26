@@ -8,6 +8,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include <optional>
 #include <thread>
 #include "PluginProcessor.h"
+#include "ui/TilePage.h"
 #include "ui/AutomationPanel.h"
 #include "ui/BankDock.h"   // (MOD-V4 B)
 #include "ui/ModMatrix.h"
@@ -509,6 +510,7 @@ private:
     // tracker's panels hidden while it shows (restored on leaving), the instrument's bank at the bottom. -1: no dock here
     prv::ui::BankDock bankDock { proc };
     int modulationDockBank() const;
+    juce::Rectangle<int> notesArea (const juce::Component& page) const;   // (PW.7) over HOME: the whole of the pattern's panel, the arranger too
     bool modDockWanted = false;   // (the earlier layout, M-5 off: opened from a control's right-click; an app preference, "modDock")
     bool mixerModOpen = false;    // (M-5) MIXER MODULATION open: the mixer's bank under the strips (not saved)
   public:
@@ -520,6 +522,12 @@ private:
   private:
     prv::ui::PixButton loadTab[5] { prv::ui::PixButton ("SAMPLES", true), prv::ui::PixButton ("SYNTHS", true), prv::ui::PixButton ("VST / AU", true),
                                     prv::ui::PixButton ("MIDI OUT", true), prv::ui::PixButton ("CV OUT", true) };
+    prv::ui::PixButton loadClose { "CLOSE" };          // (PW.7, POLAR) LOAD INTO INSTRUMENT's heading line, over its tabs
+    juce::Rectangle<float> loadTitleArea;
+    bool synthTilesOpen = false;
+  public:
+    prv::ui::TilePage synthTiles;                      // (PW.7) its SYNTHS page
+  private:
     bool tabsLaidOut = false;                         // (the layout had the tabs: redone when that changes)
     prv::ui::ChoiceBox choice;
     prv::ui::HelpPage help;

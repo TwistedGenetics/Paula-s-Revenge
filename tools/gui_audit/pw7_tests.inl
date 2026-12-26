@@ -221,8 +221,12 @@
             one ("spectrum", [] (Rig& r) { r.proc->editorState.showSpectrum = true; r.ed->resized(); });
             one ("showall", [] (Rig& r) { r.ed->setSequenceShowAll (true); });
             one ("pattern_focus", [] (Rig& r) { r.ed->panelsBtn.triggerClick(); settle(); });
-            one ("automation", [] (Rig& r) { r.ed->autoBtn.triggerClick(); settle(); });
-            one ("notes", [] (Rig& r) { r.ed->openNotes (false); });
+            one ("automation", [] (Rig& r)
+            {
+                auto& b = r.proc->song.blocks[0]; prv::AutoLane l; l.target = prv::kModStripBase; l.param = 0; for (auto [p, v] : { std::pair<float, float> { 0, 0.08f }, { 12, 0.42f }, { 25, 0.25f }, { 38, 0.85f }, { 51, 0.60f }, { 63, 0.90f } }) l.points.push_back ({ p, v });
+                b.lanes.push_back (l); r.ed->autoBtn.triggerClick(); settle();
+            });
+            one ("notes", [] (Rig& r) { r.proc->song.notes = "## Mix notes\n- Check kick and sub balance\n- Automate the filter in the second section\n- Export reference mix"; r.ed->openNotes (false); });
             one ("menu", [] (Rig& r) { r.ed->showAppMenu (r.ed.get()); pump (60); });
             one ("rec_options", [] (Rig& r) { if (r.ed->editBtn.onRightClick) r.ed->editBtn.onRightClick(); pump (10); });
             one ("load_kinds", [] (Rig& r) { r.ed->showLoadMenu(); pump (10); });
@@ -241,11 +245,41 @@
             one ("groups", [] (Rig& r) { r.ed->goNav (N::Groups); });
             one ("eq", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().openChannel (0); });
             one ("matrix", [] (Rig& r) { r.ed->openMatrix(); });
-            one ("table", [] (Rig& r) { r.ed->openTable(); }); one ("table_bank", [] (Rig& r) { r.proc->editorState.tableBankView = true; r.ed->openTable(); });
-            one ("radio", [] (Rig& r) { r.ed->radioBtn.triggerClick(); settle(); pump (40); });
-            one ("browser", [] (Rig& r) { r.ed->openLoad (0); }); one ("browser_synths", [] (Rig& r) { r.ed->openLoad (1); });
-            one ("browser_plugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false }, { "PRV SYNTH B", true, 560, 200, false } }); r.ed->openLoad (2); });
+            auto fill = [] (prv::ui::TablePage& t) { const int n[4] = { 0, 7, 12, 7 }; for (int k = 0; k < 4; ++k) { t.setNote (k, n[k]); t.setVol (k, 0x40); } t.setFx (0, 0, 0x0C, 0x40, false); t.row = 0; t.col = 0; };
+            one ("table", [&] (Rig& r) { r.ed->openTable(); fill (r.ed->getTablePage()); });
+            one ("table_bank", [&] (Rig& r)
+            {
+                r.proc->editorState.tableBankView = true; r.ed->openTable(); auto& t = r.ed->getTablePage();
+                struct B { const char* n; const char* c; }; for (const B& b : { B { "ROLLING ARP", "Arp" }, { "BASS PULSE", "Rhythm" }, { "OCTAVE JUMP", "Pitch" }, { "REVERSE CHOP", "FX" }, { "JUNGLE STUTTER", "Rhythm" } }) { t.addBankTable(); t.renameBankTable (b.n); t.setBankCategory (b.c); fill (t); }
+                t.selectBankSlot (0); t.listFocus = true; t.repaint();
+            });
+            auto stationsIn = [] (Rig& r, bool playing)
+            {
+                r.ed->radioBtn.triggerClick(); settle(); pump (40); auto& p = r.ed->radioPage; std::vector<prv::RadioStation> v;
+                struct S { const char* n; const char* t; const char* c; const char* k; int b; };
+                for (const S& s : { S { "Jungle Radio (demo)", "jungle,drum and bass", "GB", "MP3", 128 }, { "Breakbeat FM (demo)", "breakbeat", "GB", "AAC", 128 }, { "Deep Frequency (demo)", "electronic", "DE", "MP3", 192 }, { "Dub Sessions (demo)", "dub,reggae", "GB", "MP3", 128 }, { "Underground Mix (demo)", "house,techno", "NL", "MP3", 128 } })
+                { prv::RadioStation x; x.uuid = s.n; x.name = s.n; x.url = "http://127.0.0.1/none"; x.tags = s.t; x.countryCode = s.c; x.codec = s.k; x.bitrate = s.b; v.push_back (x); }
+                p.problemText.clear(); p.loading = 0; ++p.request; p.setStations (std::move (v), "JUNGLE"); p.list.selected = 0; if (playing) { p.meterL = 0.5f; p.meterR = 0.42f; } p.repaint();
+            };
+            one ("radio", [&] (Rig& r) { stationsIn (r, false); }); one ("direct_radio", [&] (Rig& r) { stationsIn (r, false); }); one ("radio_playing", [&] (Rig& r) { stationsIn (r, true); });
+            auto files = [] { const juce::File d ("/tmp/pw7files"); if (d.getChildFile ("AMEN_172_01.wav").existsAsFile()) return; for (const char* f : { "BREAKS", "BASS", "PADS" }) d.getChildFile (f).createDirectory();
+                for (const char* n : { "AMEN_172_01.wav", "THINK_172_02.wav", "KICK_01.wav", "SNARE_03.wav", "SUB_F_LONG.wav" })
+                { juce::AudioBuffer<float> b (2, 44100 * 2); juce::Random rnd (7); for (int i = 0; i < b.getNumSamples(); ++i) { const float t = (float) i / 44100.0f, e = std::exp (-std::fmod (t, 0.174f) * 14.0f); const float v = e * (0.7f * std::sin (t * 900.0f * e) + 0.3f * (rnd.nextFloat() * 2 - 1)); b.setSample (0, i, v); b.setSample (1, i, v * 0.9f); }
+                  juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatWriter> wr (w.createWriterFor (d.getChildFile (n).createOutputStream().release(), 44100, 2, 16, {}, 0)); if (wr) wr->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); } };
+            one ("browser", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.selectRow (4, true); pump (10); }); one ("browser_synths", [] (Rig& r) { r.ed->openLoad (4); });
+            one ("browser_search", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.search.setText ("172"); pump (4); });
+            one ("load_ask", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.selectRow (4, false); pump (4); r.ed->browser.loadSelected(); pump (6); });
+            one ("fxpicker", [] (Rig& r) { r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showEffectMenu(); settle(); });
+            one ("fxplugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false }, { "PRV FX B", false, 560, 200, false } }); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showPluginList (true); settle(); });
+            one ("browser_midi", [] (Rig& r) { r.ed->openLoad (2); });
+            one ("browser_plugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV SYNTH A", true, 560, 200, false }, { "PRV SYNTH B", true, 560, 200, false } }); r.ed->openLoad (1); });
             one ("sampling", [] (Rig& r) { r.ed->toggleSample(); });
+            auto level = [] (prv::ui::SamplePage& p) { p.meterL = 0.18f; p.meterR = 0.09f; p.holdL = 0.24f; p.holdR = 0.15f; p.repaint(); };
+            auto wave = [] (std::vector<float>& v) { v.resize (44100 * 3); juce::Random rnd (3); for (int i = 0; i < (int) v.size(); ++i) { const float t = (float) i / 44100.0f, e = std::exp (-std::fmod (t, 0.174f) * 12.0f); v[(size_t) i] = e * (0.75f * std::sin (t * 700.0f * e) + 0.25f * (rnd.nextFloat() * 2 - 1)); } };
+            one ("sampling_armed", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; p.setTrigger (prv::RecTrigger::Threshold); p.record(); pump (2); level (p); });
+            one ("sampling_recording", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; p.record(); r.play (60); pump (3); wave (p.live); level (p); });
+            one ("sampling_vintage", [&] (Rig& r) { r.ed->toggleSample(); r.ed->samplePage.setModel (prv::SamplerModel::S950); });
+            one ("sampling_done", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; wave (p.takeL); p.takeR = p.takeL; p.takeRate = 44100; p.refreshButtons(); });
             one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
             one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
             one ("storage", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Locations); });

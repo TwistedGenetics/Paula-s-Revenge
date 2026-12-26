@@ -2340,6 +2340,14 @@ void PatternEditor::placePicker (juce::Component& pk)
     // across the window, from the top of the pattern down
     const float px = Theme::px;
     auto* parent = pk.getParentComponent();
+    if (parent != this && PixelFont::polar && modern::live().polar())
+    {
+        // (PW.7) the approved window: over the whole app, saying where the command goes
+        const auto at = "TRK " + juce::String (pickTrack + 1).paddedLeft ('0', 2) + " / ROW " + juce::String::toHexString (pickLine).toUpperCase().paddedLeft ('0', 2) + (pickGroup == 2 ? " / FX2" : " / FX");
+        if (auto* c = dynamic_cast<CommandPicker*> (&pk)) c->place = at;
+        if (auto* c = dynamic_cast<ChordPicker*> (&pk)) c->place = at;
+        pk.setBounds (parent->getLocalBounds()); return;
+    }
     juce::Rectangle<int> r = parent == this ? getLocalBounds() : parent->getLocalBounds().withTop (getY()).withBottom (getBottom());
     r = r.reduced ((int) (px * 3));
     const int want = (int) (px * PixelFont::kCellW * 100 + px * 16);   // (v1.01: the list and the builder side by side)

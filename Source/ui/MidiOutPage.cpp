@@ -1,5 +1,6 @@
 // Paula's Revenge - a MIDI-out instrument's page
 #include "MidiOutPage.h"
+#include "modern/PolarPage.h"
 #include "ChoiceBox.h"
 
 namespace prv::ui
@@ -521,7 +522,9 @@ void MidiOutPage::paint (juce::Graphics& g)
     const int i = proc.editorState.instrument;
     const juce::String title = "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2)
                              + (browsing ? juce::String (": PICK A MIDI OUTPUT") : juce::String (": MIDI OUT"));
-    PixelFont::drawLeft (g, title, titleArea, px, Theme::palFor (*this).ink);
+    if (browsing && underTabs) { const auto& T = modern::live(); g.fillAll (T.window); modern::polar::module (g, listBox, T); modern::polar::moduleHeading (g, listBox.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "MIDI OUTPUTS"); }
+    else if (PixelFont::polar) modern::polar::pageTitle (g, titleArea, modern::live(), title);
+    else PixelFont::drawLeft (g, title, titleArea, px, Theme::palFor (*this).ink);
     auto fit = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
 
     if (browsing)
@@ -572,6 +575,16 @@ void MidiOutPage::resized()
     const int gap = (int) std::max (2.0f, px * 1.5f);
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     auto r = getLocalBounds().reduced (gap);
+    if (browsing && underTabs)
+    {
+        namespace P = modern::polar; const auto& T = modern::live();
+        P::Page page (T, getLocalBounds(), false); r = page.r; closeBtn.setBounds ({}); titleArea = {};
+        auto bottom = r.removeFromBottom (T.si (30)); r.removeFromBottom (T.si (7));
+        rescanBtn.setBounds (bottom.removeFromLeft (P::keyW (T, rescanBtn.getButtonText()))); bottom.removeFromLeft (T.si (8));
+        cancelBtn.setBounds (bottom.removeFromRight (P::keyW (T, cancelBtn.getButtonText()))); infoArea = bottom.toFloat();
+        listBox = r.toFloat(); auto in = r.reduced (T.si (9), 0).withTrimmedBottom (T.si (9)); in.removeFromTop (T.si (34)); list.setBounds (in);
+        return;
+    }
     auto head = r.removeFromTop (rowH);
     closeBtn.setBounds (head.removeFromRight (charsW (5)));
     titleArea = head.toFloat();

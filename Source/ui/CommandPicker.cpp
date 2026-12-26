@@ -1,5 +1,6 @@
 // Paula's Revenge - right-click EFFECT COMMANDS (mock-up B): the list, and a how-to card for the command picked
 #include "CommandPicker.h"
+#include "modern/PolarPage.h"
 
 namespace prv::ui
 {
@@ -20,6 +21,13 @@ CommandPicker::CommandPicker()
     setWantsKeyboardFocus (true);
     list.getNumRows = [this] { return (int) cmds().size(); };
     list.getRowText = [this] (int r) { return rowTextFor (r); };
+    list.paintPolarRow = [this] (juce::Graphics& g, int r, juce::Rectangle<float> rr)
+    {
+        namespace P = modern::polar; const auto& T = modern::live(); if (r < 0 || r >= (int) cmds().size()) return;
+        const auto t = rowTextFor (r).trim(); const bool on = r == list.selected;
+        g.setFont (T.mono (P::css (14))); g.setColour (on ? P::col::value : P::col::of (0xb5c5d1)); g.drawText (t.upToFirstOccurrenceOf (" ", false, false), rr.withTrimmedLeft (T.s (10)), juce::Justification::centredLeft);
+        g.setFont (T.label (P::css (13.5f))); g.setColour (T.text); g.drawText (t.fromFirstOccurrenceOf (" ", false, false).trim(), rr.withTrimmedLeft (T.s (66)), juce::Justification::centredLeft, true);
+    };
     list.onClick = [this] (int r, const juce::MouseEvent&)
     {
         // # CHORD goes straight to the chord list (its value is a chord, picked there)
@@ -195,8 +203,83 @@ juce::StringArray CommandPicker::wrap (const juce::String& text, int chars)
     return out;
 }
 
+bool CommandPicker::pol() const { return PixelFont::polar && modern::live().polar(); }
+juce::Rectangle<float> CommandPicker::window() const { return pol() ? modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box : getLocalBounds().toFloat(); }
+void CommandPicker::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    P::paintDialog (g, d, T, "EFFECT COMMANDS", {}, place, juce::String::fromUTF8 ("\xe2\x86\x91 \xe2\x86\x93 SELECT COMMAND") + dot + "TYPE ITS LETTER TO JUMP" + dot + "ENTER TO INSERT");
+    const auto lb = list.getBounds().toFloat();
+    P::pane (g, juce::Rectangle<float> (lb.getX() - T.s (4), lb.getY() - T.s (36), lb.getWidth() + T.s (8), lb.getHeight() + T.s (40)), T);
+    P::tableHead (g, { lb.getX() - T.s (3), lb.getY() - T.s (35), lb.getWidth() + T.s (6), T.s (33) }, T, { { "COMMAND / NAME", 0.0f } });
+    digitBoxes.clear(); exampleRows.clear();
+    const auto card = cardArea.expanded (T.s (18), T.s (14)); g.setColour (P::col::of (0x1d2630)); g.fillRoundedRectangle (card, T.s (3)); g.setColour (P::col::of (0x3f4f5c)); g.drawRoundedRectangle (card.reduced (0.5f), T.s (3), 1.0f);
+    const auto& cmds = this->cmds(); if (list.selected < 0 || list.selected >= (int) cmds.size() || cardArea.isEmpty()) return;
+    const auto& c = cmds[(size_t) list.selected]; auto r = cardArea; const auto yellow = P::col::hex;
+    auto name = nameFor ? nameFor (c) : juce::String(); if (name.isEmpty()) name = c.name;
+    const bool chop = name.startsWith ("CHOP "); if (chop) name = name.substring (5) + " (CHOPPAGE)";
+    auto line = [&] (const juce::String& s, float h, float px, juce::Colour col) { const auto f = T.label (P::css (px)); const auto a = r.removeFromTop (T.s (h)); g.setFont (f); g.setColour (col); g.drawText (s, a, juce::Justification::centredLeft, true); };
+    auto lines = [&] (const juce::String& s, float px, juce::Colour col)   // (wrapped to the card's width, never cut short)
+    {
+        juce::AttributedString a; a.setText (s); a.setFont (T.label (P::css (px))); a.setColour (col); a.setJustification (juce::Justification::topLeft); a.setLineSpacing (T.s (3));
+        juce::TextLayout tl; tl.createLayout (a, r.getWidth()); const float h = std::min (tl.getHeight(), std::max (0.0f, r.getHeight())); tl.draw (g, r.withHeight (h)); r.removeFromTop (h + T.s (5));
+    };
+    {
+        auto a = r.removeFromTop (T.s (30)); const auto code = juce::String (c.code); const auto m = T.mono (P::css (18));
+        g.setFont (m); g.setColour (yellow); g.drawText (code, a, juce::Justification::centredLeft); a.removeFromLeft (juce::GlyphArrangement::getStringWidth (m, code) + T.s (12));
+        g.setFont (T.label (P::css (17))); g.setColour (T.text); g.drawText (name, a, juce::Justification::centredLeft, true);
+    }
+    r.removeFromTop (T.s (5)); g.setColour (P::col::of (0x465664)); g.fillRect (r.withHeight (1.0f)); r.removeFromTop (T.s (13));
+    auto over = overviewFor ? overviewFor (c) : juce::String(); if (over.isEmpty()) over = c.overview;
+    lines (over, 13.5f, T.text); r.removeFromTop (T.s (9));
+    // the digits, large, each with what it is under it; beside them what the command will do
+    {
+        struct D { juce::String text, caption; int part; }; std::vector<D> ds; const auto hex = hex2 (param);
+        ds.push_back ({ juce::String (c.code), name.upToFirstOccurrenceOf (" (", false, false), -1 });
+        for (int p = 0; p < (int) parts.size(); ++p) ds.push_back ({ parts[(size_t) p].mask == 0xFF ? hex : parts[(size_t) p].shift == 4 ? hex.substring (0, 1) : hex.substring (1), afterDash (parts[(size_t) p].label).upToFirstOccurrenceOf (" (", false, false), p });
+        const float side = T.s (64), colW = std::min (T.s (163), r.getWidth() * 0.62f / (float) std::max (1, (int) ds.size())); auto row = r.removeFromTop (side + T.s (24)); float x = row.getX();
+        const auto cap = T.label (P::css (11)); const auto big = T.mono (P::css (30));
+        for (const auto& it : ds)
+        {
+            const float w = std::max (side, juce::GlyphArrangement::getStringWidth (big, it.text) + T.s (22)); const auto b = juce::Rectangle<float> (x + (colW - w) * 0.5f, row.getY(), w, side).toNearestInt().toFloat(); const bool typing = it.part >= 0 && it.part == digit;
+            g.setColour (P::col::of (0x121922)); g.fillRoundedRectangle (b, T.s (4)); if (typing) { g.setColour (yellow.withAlpha (0.16f)); g.fillRoundedRectangle (b, T.s (4)); }
+            g.setColour (it.part >= 0 ? yellow.withAlpha (typing ? 1.0f : 0.75f) : P::col::of (0x5b6c7a)); g.drawRoundedRectangle (b.reduced (0.5f), T.s (4), typing ? 2.0f : 1.0f);
+            g.setFont (big); g.setColour (it.part >= 0 ? yellow : P::col::of (0xb5c5d1)); g.drawText (it.text, b, juce::Justification::centred);
+            const float cw = juce::GlyphArrangement::getStringWidth (cap, it.caption), room = colW - T.s (6);
+            modern::paint::text (g, it.caption, { x, b.getBottom() + T.s (4), colW, T.s (20) }, cw > room ? cap.withHorizontalScale (std::max (0.62f, room / cw)) : cap, P::col::of (0xc4d1db), juce::Justification::centred);
+            digitBoxes.push_back (it.part >= 0 ? b : juce::Rectangle<float>()); x += colW;
+        }
+        const auto say = juce::Rectangle<float> (x + T.s (12), row.getY(), row.getRight() - x - T.s (12), T.s (68)); P::field (g, say, T);
+        auto in = say.reduced (T.s (12), T.s (8)); const auto said = juce::String::charToString ((juce::juce_wchar) commandChar (c.cmd)) + hex + " = " + readout().fromFirstOccurrenceOf (" = ", false, false);
+        g.setFont (T.label (P::css (14))); g.setColour (yellow); g.drawFittedText (said, in.removeFromTop (T.s (27)).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+        g.setFont (T.label (P::css (11.5f))); g.setColour (T.text); g.drawFittedText (c.cmd == kCmdChord ? "ENTER: THE CHORD LIST" : "CLICK A DIGIT, TYPE 0-F OR TURN THE MOUSE WHEEL", in.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        r.removeFromTop (T.s (8));
+    }
+    for (const auto& part : parts)
+    {
+        juce::StringArray named; for (const auto& ch : part.choices) { const juce::String n (ch.second); const bool plain = n.length() <= 2 || n.matchesWildcard ("? (*)", true); if (! plain || part.mask == 0xFF) named.add (n); }
+        if (part.choices.empty()) continue;
+        lines (afterDash (part.label) + ": " + (named.isEmpty() ? juce::String::fromUTF8 ("0\xe2\x80\x93" "F") : named.joinIntoString (dot)), 12, P::col::of (0xc4d1db));
+    }
+    r.removeFromTop (T.s (6));
+    if (! examples.empty() && r.getHeight() > T.s (60))
+    {
+        line (juce::String::fromUTF8 ("EXAMPLES \xe2\x80\x94 CLICK ONE TO PUT IT IN"), 22, 12, P::col::of (0xa7b7c5));
+        const float rh = T.s (34); const int n = std::min ((int) examples.size(), std::max (0, (int) ((r.getHeight() - T.s (8)) / rh))); auto box = r.removeFromTop (rh * (float) n + T.s (8)); P::field (g, box, T); float y = box.getY() + T.s (4);
+        for (int k = 0; k < n; ++k, y += rh)
+        {
+            const auto row = juce::Rectangle<float> (box.getX() + T.s (4), y, box.getWidth() - T.s (8), rh); const uint8_t v = examples[(size_t) k];
+            auto say = describe ? describe (c.cmd, v) : juce::String (describeCommand (c.cmd, v)); say = say.fromFirstOccurrenceOf (": ", false, false).upToFirstOccurrenceOf ("  (", false, false);
+            if (v == param) { g.setColour (P::col::of (0x3b3a2c)); g.fillRoundedRectangle (row.reduced (0, 1), T.s (2)); g.setColour (P::col::of (0xbfa24f)); g.drawRoundedRectangle (row.reduced (0.5f, 1.5f), T.s (2), 1.0f); }
+            g.setFont (T.mono (P::css (14))); g.setColour (v == param ? P::col::value : yellow); g.drawText (juce::String::charToString ((juce::juce_wchar) commandChar (c.cmd)) + hex2 (v), row.reduced (T.s (11), 0), juce::Justification::centredLeft);
+            g.setFont (T.label (P::css (13.5f))); g.setColour (T.text); g.drawText (say, row.withTrimmedLeft (T.s (94)), juce::Justification::centredLeft, true); exampleRows.push_back (row);
+        }
+    }
+}
+
 void CommandPicker::paint (juce::Graphics& g)
 {
+    if (pol()) { paintPolar (g); return; }
     Theme::panelBox (g, getLocalBounds().toFloat(), "EFFECT COMMANDS");
     const float px = Theme::px;
     const auto& cmds = this->cmds();
@@ -316,6 +399,19 @@ void CommandPicker::paint (juce::Graphics& g)
 
 void CommandPicker::resized()
 {
+    if (pol())
+    {
+        namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); auto body = d.body.toNearestInt();
+        list.polarRowH = 34;
+        auto l = body.removeFromLeft (std::min (T.si (350), body.getWidth() * 2 / 5)); body.removeFromLeft (T.si (12)); list.setBounds (l.withTrimmedTop (T.si (36)).reduced (T.si (4), 0).withTrimmedBottom (T.si (4)));
+        cardArea = body.toFloat().reduced (T.s (18), T.s (14));
+        auto foot = d.foot.toNearestInt().reduced (T.si (13), 0).withSizeKeepingCentre (d.foot.toNearestInt().getWidth() - T.si (26), T.si (34));
+        auto put = [&] (PixButton& b, bool show) { b.setVisible (show); if (! show) { b.setBounds ({}); return; } b.setBounds (foot.removeFromRight (P::keyW (T, b.getButtonText()) + T.si (10))); foot.removeFromRight (T.si (8)); };
+        put (cancelBtn, true); insertBtn.setToggleState (true, juce::dontSendNotification); insertBtn.setClickingTogglesState (false); put (insertBtn, true); put (clearBtn, onClear != nullptr);
+        put (matchBtn, onSelectMatching != nullptr && foot.getWidth() > T.si (420) + P::keyW (T, matchBtn.getButtonText()));
+        repaint(); return;
+    }
+    insertBtn.setToggleState (false, juce::dontSendNotification);
     const float px = Theme::px;
     auto r = getLocalBounds().reduced ((int) (px * 2));
     r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
@@ -343,6 +439,7 @@ void CommandPicker::resized()
 void CommandPicker::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = e.position;
+    if (pol() && ! window().contains (p)) { if (onClose) onClose(); else if (onCancel) onCancel(); return; }   // (beside the window)
     for (int k = 0; k < (int) exampleRows.size(); ++k)
         if (exampleRows[(size_t) k].contains (p)) { pickExample (k); return; }
     for (int k = 0; k < (int) digitBoxes.size(); ++k)

@@ -62,7 +62,7 @@ private:
     std::set<int> folded;
     Filter filter = Filter::All;
     juce::String counts, key;
-    juce::Rectangle<float> titleArea, countArea;
+    juce::Rectangle<float> titleArea, polarBox, countArea;
     void say (const juce::String& s) { if (onStatus) onStatus (s); }
     juce::String songKey() const;
     void rebuild();

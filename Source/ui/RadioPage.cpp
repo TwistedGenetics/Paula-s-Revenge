@@ -1,5 +1,6 @@
 // Paula's Revenge - INTERNET RADIO page (see RadioPage.h)
 #include "RadioPage.h"
+#include "modern/PolarPage.h"
 #include "ChoiceBox.h"
 #include "../Prefs.h"
 #include "../engine/Recorder.h"
@@ -87,6 +88,17 @@ RadioPage::RadioPage (PaulaProcessor& p) : proc (p)
     };
     list.onDoubleClick = [this] (int r) { playRow (r); };
     addAndMakeVisible (list);
+    {
+        volSlider.rangeLook = true;
+        list.paintPolarRow = [this] (juce::Graphics& g, int r, juce::Rectangle<float> rr)
+        {
+            namespace P = modern::polar; const auto& T = modern::live(); if (r < 0 || r >= (int) stations.size()) return;
+            const auto& s = stations[(size_t) r]; const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+            P::cell (g, rr, T, (isFavourite (s) ? juce::String::fromUTF8 ("\xe2\x98\x85 ") : juce::String()) + s.name, 0.0f, 0.46f, r == list.selected ? P::col::of (0xdff7ff) : T.text);
+            P::cell (g, rr, T, s.tags.replace (",", ", "), 0.46f, 0.70f, T.text);
+            P::cell (g, rr, T, (s.countryCode.isNotEmpty() ? s.countryCode : juce::String ("--")) + dot + s.format() + (s.bitrate > 0 ? dot + juce::String (s.bitrate) + " kbps" : juce::String()), 0.70f, 1.0f, T.text);
+        };
+    }
 
     genresBtn.onClick = [this] { showGenres(); };
     countriesBtn.onClick = [this] { showCountries(); };
@@ -506,8 +518,76 @@ bool RadioPage::keyPressed (const juce::KeyPress& k)
 }
 
 // ---------------------------------------------------------------- drawing
+bool RadioPage::pol() const { return PixelFont::polar && modern::live().polar(); }
+
+// (PW.7) the approved INTERNET RADIO: the search, the stations (with Paula's own genre / country list beside them), NOW PLAYING and GRAB LAST
+void RadioPage::layoutPolar()
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const int kh = T.si (30), gap = T.si (7), pad = T.si (9);
+    P::Page page (T, getLocalBounds()); page.key (closeBtn); titleArea = page.title(); auto r = page.r;
+    searchArea = r.removeFromTop (T.si (35)).toFloat(); r.removeFromTop (gap);
+    auto right = r.removeFromRight (std::max (T.si (260), r.getWidth() / 3)); r.removeFromRight (gap);
+    headArea = r.toFloat();
+    auto in = r.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (T.si (34));
+    P::flowKeys (in, T, { &genresBtn, &countriesBtn, &favsBtn, &recentBtn }, kh); in.removeFromTop (gap);
+    left.setBounds (in.removeFromLeft (std::max (T.si (150), in.getWidth() / 5))); in.removeFromLeft (gap); in.removeFromTop (T.si (31)); list.setBounds (in);
+    nowBox = right.toFloat();
+    auto a = right.reduced (pad, 0).withTrimmedBottom (pad); a.removeFromTop (T.si (34));
+    grabBtn.textScale = 1.0f; grabBtn.setBounds (a.removeFromBottom (kh)); a.removeFromBottom (gap);
+    noteArea = a.removeFromBottom (T.si (18)).toFloat(); a.removeFromBottom (T.si (4));
+    bufferBar = a.removeFromBottom (T.si (25)).toFloat(); a.removeFromBottom (gap);
+    auto keys = a.removeFromBottom (kh); static const char* secs[4] = { "5 S", "10 S", "20 S", "30 S" };
+    for (int k = 0; k < 4; ++k) { bufBtn[k].setButtonText (secs[k]); bufBtn[k].setBounds (keys.removeFromLeft (P::keyW (T, secs[k]))); keys.removeFromLeft (T.si (4)); }
+    bufferBox = a.removeFromBottom (T.si (34)).toFloat(); bufLabel = {};
+    nowArea = a.removeFromTop (T.si (88)).toFloat(); a.removeFromTop (gap);
+    meterArea = a.removeFromTop (T.si (48)).toFloat(); a.removeFromTop (gap);
+    P::flowKeys (a, T, { &playBtn, &starBtn }, kh); a.removeFromTop (gap * 2);
+    volSlider.setBounds (a.removeFromTop (std::min (a.getHeight(), T.si (26))));
+}
+void RadioPage::paintPolar (juce::Graphics& g)
+{
+    namespace P = modern::polar; const auto& T = modern::live(); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    g.fillAll (T.window); P::pageTitle (g, titleArea, T, "INTERNET RADIO");
+    const bool blink = (juce::Time::getMillisecondCounter() / 500) % 2 == 0 && hasKeyboardFocus (false);
+    P::field (g, searchArea, T, query.isNotEmpty());
+    auto words = [&] (const juce::String& s, juce::Rectangle<float> r, float px, juce::Colour c) { g.setFont (T.label (P::css (px))); g.setColour (c); g.drawText (s, r, juce::Justification::centredLeft, true); };
+    words (query.isEmpty() ? juce::String ("TYPE TO SEARCH, THEN ENTER") : query.toUpperCase() + (blink ? "_" : " "), searchArea.reduced (T.s (10), 0), 14, query.isEmpty() ? P::col::of (0x8296a6) : T.text);
+    auto headRow = [&] (juce::Rectangle<float> b, const juce::String& t) { P::moduleHeading (g, b.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, t); };
+    P::module (g, headArea, T);
+    juce::String h = "STATIONS" + dot;
+    if (loading > 0) h << "LOADING" << juce::String ("...").substring (0, 1 + (int) (juce::Time::getMillisecondCounter() / 300) % 3); else h << juce::String ((int) stations.size());
+    headRow (headArea, h);
+    const auto lb = list.getBounds().toFloat();
+    P::tableHead (g, { lb.getX(), lb.getY() - T.s (31), lb.getWidth(), T.s (31) }, T, { { "STATION", 0.0f }, { "GENRE", 0.46f }, { "COUNTRY / FORMAT", 0.70f } });
+    const auto what = genresBtn.getBounds().getUnion (recentBtn.getBounds()).toFloat();
+    words (problemText.isNotEmpty() && loading == 0 ? problemText : listHeading, { what.getRight() + T.s (10), what.getY(), lb.getRight() - what.getRight() - T.s (10), what.getHeight() }, 12, problemText.isNotEmpty() && loading == 0 ? P::col::record : P::col::soft);
+    // NOW PLAYING
+    P::module (g, nowBox, T); headRow (nowBox, "NOW PLAYING");
+    {
+        auto a = nowArea; const auto lines = juce::StringArray::fromLines (nowText()); const bool any = lines.size() > 1;
+        auto name = a.removeFromTop (T.s (30)); g.setFont (T.label (P::css (19))); g.setColour (P::col::of (0x6ad4f5)); g.drawText (lines[0], name, juce::Justification::centredLeft, true);
+        juce::String mid; for (int i = 1; i < lines.size() - 1; ++i) mid << (mid.isEmpty() ? juce::String() : dot) << lines[i];
+        words (mid, a.removeFromTop (T.s (24)), 12, P::col::of (0x9fb4c4)); a.removeFromTop (T.s (3));
+        const bool bad = proc.radio.state() == RadioPlayer::State::Failed;
+        P::infoLine (g, a.removeFromTop (T.s (28)), T, any ? lines[lines.size() - 1] : juce::String ("STOPPED"), bad ? P::col::record : P::col::of (0x9cc9db));
+    }
+    auto m = meterArea;
+    for (auto [v, n] : { std::pair<float, const char*> { meterL, "L" }, { meterR, "R" } })
+    {
+        auto row = m.removeFromTop (T.s (21)); m.removeFromTop (T.s (5)); words (n, row.removeFromLeft (T.s (26)), 12, T.text);
+        P::inputMeter (g, row, T, std::sqrt (juce::jlimit (0.0f, 1.0f, v)), -1.0f, -1.0f);
+    }
+    P::moduleHeading (g, bufferBox, T, "GRAB LAST");
+    P::field (g, bufferBar, T);
+    const double held = proc.radio.grabHeldSeconds(), len = std::max (1, proc.radio.grabSeconds());
+    g.setColour (P::col::of (0x1f6078)); g.fillRect (bufferBar.reduced (1.5f).withWidth ((bufferBar.getWidth() - 3.0f) * (float) juce::jlimit (0.0, 1.0, held / len)));
+    words (juce::String (held, 1) + " OF " + juce::String (proc.radio.grabSeconds()) + " SECONDS HELD", bufferBar.reduced (T.s (9), 0), 12, T.text);
+    words ("STREAMS ARE COPYRIGHTED: CLEAR SAMPLES BEFORE YOU RELEASE THEM", noteArea, 11, P::col::soft);
+}
+
 void RadioPage::paint (juce::Graphics& g)
 {
+    if (pol()) { paintPolar (g); return; }
     const auto& sk = Theme::skin;
     const auto& pal = Theme::palFor (*this);
     const float px = Theme::px;
@@ -594,6 +674,8 @@ void RadioPage::paint (juce::Graphics& g)
 
 void RadioPage::resized()
 {
+    if (pol()) { layoutPolar(); return; }
+    { static const char* secs[4] = { "5", "10", "20", "30" }; for (int k = 0; k < 4; ++k) bufBtn[k].setButtonText (secs[k]); grabBtn.textScale = 1.5f; }
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px);

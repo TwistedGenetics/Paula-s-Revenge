@@ -32,6 +32,7 @@ public:
 
     // tests
     bool isBrowsing() const { return browsing; }
+    bool underTabs = false;   // (PW.7) as SynthPage's
     int  choiceCount() const { return devices.size(); }
     void choose (int row);
     void moveKnob (int k, float v) { knobBar[k].setValue (v, true); }
@@ -71,6 +72,7 @@ private:
     std::map<int, float> ctlValues;              // what each control was last sent (this session)
     void buildControls();
     PaulaProcessor& proc;
+    juce::Rectangle<float> listBox;   // (PW.7)
     bool browsing = false;
     int shown = -1;
     PixList list;

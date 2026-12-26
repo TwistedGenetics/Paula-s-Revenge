@@ -42,6 +42,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     skinBtn.onClick = [this, &st] { if (prv::ui::Theme::skin.custom()) showSkinMenu(); else setSkin (st.skin == 0 ? 1 : 0); };   // (MUTATOR / POLAR: the menu - a click never drops back to WORKBENCH)
     skinBtn.onRightClick = [this] { showSkinMenu(); };
     specBtn.onClick = [this, &st] { st.showSpectrum = specBtn.getToggleState(); resized(); };
+    automation.onClose = [this] { autoBtn.triggerClick(); };
     autoBtn.onClick = [this, &st]
     {
         st.showAutomation = autoBtn.getToggleState();
@@ -694,6 +695,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         loadTab[k].onClick = [this, k] { openLoad (kindOfTab[k]); };
         addChildComponent (loadTab[k]);
     }
+    addChildComponent (loadClose); addChildComponent (synthTiles);
+    loadClose.onClick = [this] { if (synthTilesOpen || proc.editorState.view == View::Browser) { synthTilesOpen = false; browser.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); } else setView (View::Pattern); };
+    synthTiles.onCancel = [this] { synthTilesOpen = false; setView (returnView); };
     instruments.openSampleEditor = [this]
     {
         // EDIT opens the instrument: a sample's editor, a built-in synth's panel, CHOPPAGE's panel in its page, a
@@ -993,6 +997,7 @@ void PaulaEditor::setView (View v)
         if (own (v) && ! own (st.view)) instrPageReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
     }
     if (v == View::Browser && st.view != View::Browser) returnView = st.view;
+    const bool tilesClosed = synthTilesOpen; if (synthTilesOpen) { synthTilesOpen = false; synthTiles.setVisible (false); }
     if (st.view == View::SampleEdit && v != View::SampleEdit) sampleEditor.stop();
     if (st.view == View::Params && v != View::Params) proc.withLock ([&] { proc.player.jamAllOff(); });
     if (st.view == View::Synth && v != View::Synth) proc.withLock ([&] { proc.player.jamAllOff(); });
@@ -1003,7 +1008,7 @@ void PaulaEditor::setView (View v)
     if (v == View::Storage && st.view != View::Storage) storageReturn = st.view == View::Help || st.view == View::Browser ? View::Pattern : st.view;
     auto wide = [] (View w) { return w == View::Storage || w == View::Matrix || w == View::Params || w == View::Synth || w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
-    const bool layoutChange = wide (st.view) != wide (v)
+    const bool layoutChange = tilesClosed || wide (st.view) != wide (v)
                            || (modernUi && (st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
                            || (st.view == View::Mixer) != (v == View::Mixer);   // (NEW-047: the mixer is laid out only while it is the view)
     st.view = v;
@@ -2113,7 +2118,7 @@ void PaulaEditor::resized()
     }
     if (polarR2 && st.view == View::Pattern && ! seqSpread) layoutPatternBar (main.removeFromTop ((int) std::round (prv::ui::modern::live().s (42))));
     // (Beta 3.1) the track banks, when the song has more tracks than a page
-    if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
+    if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (notesArea (*page));
     if (timing.isOpen()) if (auto* page = pageComponent()) timing.setBounds (page->getBounds());   // (D16 DIAGNOSTIC)
     if (groups.isOpen()) if (auto* page = pageComponent()) groups.setBounds (page->getBounds());   // (mixer stage 5)
     if (! polarR2)   // (POLAR revision 2: the banks are keys in the transport row - no row here)
@@ -2148,7 +2153,17 @@ void PaulaEditor::resized()
         const int lit = loadTabShown();
         tabsLaidOut = lit >= 0;
         auto tabbed = main;
-        auto row = tabbed.removeFromTop (rowH); tabbed.removeFromTop (gap);
+        const bool ph = tabsLaidOut && modernUi && prv::ui::modern::live().polar();
+        const auto& PT = prv::ui::modern::live();
+        loadTitleArea = {};
+        if (ph)
+        {
+            tabbed = tabbed.withTrimmedTop (PT.si (2)); auto head = tabbed.removeFromTop (PT.si (29)).reduced (PT.si (2), 0); tabbed.removeFromTop (PT.si (8));
+            loadClose.setBounds (head.removeFromRight (prv::ui::modern::polar::keyW (PT, "CLOSE"))); loadTitleArea = head.toFloat();
+        }
+        loadClose.setVisible (ph); if (synthPage.underTabs != ph) { synthPage.underTabs = ph; } midiPage.underTabs = ph;
+        auto row = tabbed.removeFromTop (ph ? PT.si (32) : rowH); tabbed.removeFromTop (ph ? PT.si (7) : gap);
+        if (ph) row = row.reduced (PT.si (2), 0);
         const int w = (row.getWidth() - gap * 4) / 5;
         static const int tabOfKind[5] = { 0, 2, 3, 4, 1 };
         for (int k = 0; k < 5; ++k)
@@ -2160,6 +2175,9 @@ void PaulaEditor::resized()
         browser.setBounds (tabbed);
         synthPage.setBounds (tabsLaidOut && lit == 1 ? tabbed : main);
         midiPage.setBounds (tabsLaidOut && lit == 2 ? tabbed : main);
+        if (ph) { synthPage.resized(); midiPage.resized(); }
+        synthTiles.setBounds (tabbed); synthTiles.setVisible (synthTilesOpen); if (synthTilesOpen) synthTiles.toFront (false);
+        repaint();
     }
     arrange.setBounds (main);
     samplePage.setBounds (main);
@@ -2171,12 +2189,18 @@ void PaulaEditor::resized()
     }
 }
 
+juce::Rectangle<int> PaulaEditor::notesArea (const juce::Component& page) const
+{
+    if (modernUi && prv::ui::modern::live().polar() && proc.editorState.view == View::Pattern && ! mr.patternPlate.isEmpty()) return mr.patternPlate.getSmallestIntegerContainer();
+    return page.getBounds();
+}
+
 bool PaulaEditor::loadTabsShown() const { return loadTabShown() >= 0; }
 
 int PaulaEditor::loadTabShown() const
 {
     const auto v = proc.editorState.view;
-    if (v == View::Browser) return 0;
+    if (v == View::Browser) return synthTilesOpen ? 4 : 0;
     if (v == View::Synth && synthPage.isBrowsing()) return 1;
     if (v == View::MidiOut && midiPage.isBrowsing()) return 2;
     return -1;
@@ -2470,6 +2494,40 @@ void PaulaEditor::openLoad (int kind)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         const auto& in = proc.song.instruments[(size_t) i];
         const bool has = in.hasData() || in.isPlugin();
+        if (modernUi && prv::ui::modern::live().polar())
+        {
+            // (PW.7) the approved SYNTHS page: large keys; one is picked, LOAD (or a second press) turns the instrument into it
+            struct S { const char* name; const char* detail; const char* key; };
+            static const S all[] = { { "SUB", "A CLICK-FREE SUB BASS: MONO, GLIDE, 808 DROP, DRIVE", prv::kSubKey }, { "REESE", "DETUNED SAWS THAT PHASE, OR A HOOVER: FILTER, WOBBLE", prv::kReeseKey },
+                { "RAVE", "JUNGLE KEYS: STAB, PAD, ORGAN, BLEEP, BELL, HOOVER, MENTASM, PIANO", prv::kRaveKey }, { "ROM", "A ROMPLER: FOUR TONES OF YOUR OWN LOOPED MULTISAMPLES", prv::kRomKey },
+                { "MORPH", "A MORPHING-FILTER SYNTH: VOWELS, PHASES, COMBS ON EVERY NOTE", prv::kMorphKey }, { "ACID", "A BASS LINE WITH ACCENT, SLIDE AND SQUELCH", prv::kAcidKey },
+                { "TG 101", "A CLASSIC MONOSYNTH: SAW, PULSE, SUB, SQUELCHY FILTER, PORTAMENTO, ARPEGGIO", prv::kTg101Key }, { "HELIX", "WAVETABLE SYNTH: TWO TABLES, TWO FILTERS, MACROS, 54 PRESETS", prv::kHelixKey },
+                { "CRAFTY", "A WAVETABLE MONOSYNTH WITH ARP, 64 PRESETS", prv::kCraftyKey }, { "PAD", "FOUR LAYERS: UNISON, SPLITS, VELOCITY LAYERS, LFOS, REVERB", prv::kPadKey },
+                { "GRANULAR", "GRAINS OF WAVETABLES, A SAMPLE OR THE INPUT: FREEZE, LFOS", prv::kGrainKey }, { "808", "DRUM MACHINE: BOOM KICK, SNARE, CLAP, HATS, COWBELL (C = KICK, D = SNARE...)", prv::kDrum808Key },
+                { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
+            std::vector<prv::ui::TilePage::Tile> tiles; int now = -1;
+            for (int k = 0; k < (int) std::size (all); ++k) { tiles.push_back ({ all[k].name, all[k].detail, k }); if (all[k].key != nullptr && in.pluginKey == all[k].key) now = k; }
+            synthTiles.showCancel = false;
+            synthTiles.onChoose = [this, hex] (int k)
+            {
+                if (k < 0 || k >= (int) std::size (all)) return;
+                const auto back = returnView; synthTilesOpen = false; synthTiles.setVisible (false);
+                if (all[k].key == nullptr) { setView (back); makeChoppage(); return; }
+                if (juce::String (all[k].name) != "RAVE") { setView (back); makeBuiltinSynth (all[k].key); return; }
+                juce::Component::SafePointer<PaulaEditor> s2 (this); setView (back);
+                choice.show (*this, "INSTRUMENT " + hex + ": WHICH RAVE SOUND? (EVERY CONTROL CAN BE CHANGED AFTER)",
+                             { "STAB: THE RAVE CHORD STAB (ONE KEY PLAYS A MINOR CHORD)", "PAD: WIDE, SLOW, DRIFTING - THE ROLLING-JUNGLE ATMOSPHERE", "ORGAN: THE HOUSE / HARDCORE ORGAN (DRAWBARS AND A CLICK)",
+                               "BLEEP: BLEEP-AND-BASS TONES (A SINE WITH ECHO)", "BELL: FM ELECTRIC PIANO / BELL, BRIGHT THEN MELLOW", "HOOVER: THE HOOVER STAB - CHORUSED PULSE-SAWS SWOOPING UP",
+                               "MENTASM: THE SCREAM - FALLING INTO EACH NOTE, RACING PULSE WIDTH", "PIANO: THE RAVE / HOUSE PIANO STAB", "BELGIAN: THE BELGIAN TECHNO STAB - DRIVEN, ONE KEY PLAYS A 5TH" },
+                             [s2] (int t) { if (s2 != nullptr && t >= 0 && t < prv::rave::Types) s2->makeBuiltinSynth (prv::kRaveKey, t); });
+            };
+            if (proc.editorState.view != View::Browser) setView (View::Browser);
+            synthTilesOpen = true;
+            synthTiles.open (std::move (tiles), now, "BUILT-IN SYNTHS", "LOAD INTO " + hex, "SEARCH SYNTHS");
+            resized(); synthTiles.grabKeyboardFocus();
+            setStatus ("INSTRUMENT " + hex + (has ? ": PICK A SYNTH, THEN LOAD (IT REPLACES WHAT IS THERE; UNDO BRINGS IT BACK)" : ": PICK A SYNTH, THEN LOAD"));
+            return;
+        }
         choice.show (*this, "INSTRUMENT " + hex + (has ? ": PLAY A BUILT-IN SYNTH INSTEAD? (UNDO BRINGS IT BACK)" : ": A BUILT-IN SYNTH"),
                      { "SUB - A CLICK-FREE SUB BASS (MONO, GLIDE, 808 DROP, DRIVE)",
                        "REESE - DETUNED SAWS THAT PHASE, OR A HOOVER (FILTER, WOBBLE)",
@@ -3319,7 +3377,7 @@ void PaulaEditor::setAutosaveOn (bool on)
 void PaulaEditor::openNotes (bool feedback)
 {
     if (notes.isOpen() && notes.showingFeedback() == feedback) { notes.close(); return; }
-    if (auto* page = pageComponent()) notes.setBounds (page->getBounds());
+    if (auto* page = pageComponent()) notes.setBounds (notesArea (*page));
     notes.open (feedback);
 }
 

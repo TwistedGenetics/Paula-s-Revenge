@@ -85,6 +85,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
 
     list.getNumRows = [this] { return (int) choices.size(); };
     list.getRowText = [this] (int r) { return PluginSearchBar::rowText (choices[(size_t) r]); };
+    list.paintPolarRow = [this] (juce::Graphics& g, int r, juce::Rectangle<float> rr) { if (r >= 0 && r < (int) choices.size()) PluginSearchBar::polarRow (g, rr, choices[(size_t) r], r == list.selected); };
     list.onClick = [this] (int r, const juce::MouseEvent& e)
     {
         list.selected = r; list.repaint();
@@ -627,6 +628,7 @@ void SynthPage::paint (juce::Graphics& g)
         if (browsing)
         {
             const bool narrowed = search.query.isNotEmpty() || search.favouritesOnly;
+            PluginSearchBar::polarListBox (g, list.getBounds().toFloat(), "PLUG-IN INSTRUMENTS");
             say (proc.pluginHost.isScanning() ? proc.pluginHost.scanStatus() : juce::String ((int) choices.size()) + (narrowed ? " FOUND" : " INSTRUMENTS") + dot + "RIGHT-CLICK TO STAR", infoArea, P::col::soft);
             return;
         }
@@ -738,7 +740,8 @@ void SynthPage::layoutPolar()
     const int gap = T.si (6), s3 = T.si (3), kh = T.si (26);
     auto r = getLocalBounds().withTrimmedLeft (T.si (2)).withTrimmedRight (T.si (2)).withTrimmedTop (T.si (2));
     auto w = [&] (const PixButton& b, float size = 13) { return P::keyW (T, b.getButtonText(), size); };
-    auto top = r.removeFromTop (T.si (29)); r.removeFromTop (T.si (8));
+    const bool bare = browsing && underTabs;
+    auto top = bare ? juce::Rectangle<int>() : r.removeFromTop (T.si (29)); if (! bare) r.removeFromTop (T.si (8));
     auto put = [&] (juce::Component& c, int ww) { c.setBounds (top.removeFromRight (std::min (ww, top.getWidth()))); top.removeFromRight (s3); };
     infoBeside = true; polarBox = {}; editorNote = {}; utilLabel = shapeInfo = {}; expandBtn.setBounds ({}); windowBtn.setBounds ({});
     put (closeBtn, w (closeBtn)); if (backBtn.isVisible()) put (backBtn, w (backBtn));
@@ -747,7 +750,7 @@ void SynthPage::layoutPolar()
         titleArea = top.toFloat();
         auto bottom = r.removeFromBottom (kh); r.removeFromBottom (gap);
         rescanBtn.setBounds (bottom.removeFromLeft (w (rescanBtn))); bottom.removeFromLeft (gap); cancelBtn.setBounds (bottom.removeFromRight (w (cancelBtn))); bottom.removeFromRight (gap); infoArea = bottom.toFloat();
-        search.setBounds (r.removeFromTop (kh)); r.removeFromTop (gap); list.setBounds (r);
+        search.setBounds (r.removeFromTop (PluginSearchBar::polarHeight())); r.removeFromTop (gap); list.setBounds (PluginSearchBar::polarList (r));
         return;
     }
     infoArea = {};

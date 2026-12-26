@@ -1,6 +1,7 @@
 // Paula's Revenge - a big-text question with a few answers, over the whole window
 #pragma once
 
+#include "modern/PolarPaint.h"
 #include <JuceHeader.h>
 #include "Widgets.h"
 #include "modern/ModernTheme.h"
@@ -48,6 +49,20 @@ public:
         if (modern::appliesTo (*this))
         {
             const auto& T = modern::live();
+            if (T.polar())
+            {
+                // (PW.7) the approved small window: its heading at the left, a rule, the answers
+                namespace P = modern::polar;
+                g.fillAll (juce::Colours::black.withAlpha (0.30f));
+                g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (box.expanded (T.s (5)).translated (0, T.s (4)), T.s (8));
+                P::panel (g, box, T);
+                const auto f = T.label (P::css (15.5f)); g.setFont (f); g.setColour (P::col::heading);
+                const float w = juce::GlyphArrangement::getStringWidth (f, title.toUpperCase());
+                if (w > titleArea.getWidth()) g.drawFittedText (title.toUpperCase(), titleArea.toNearestInt(), juce::Justification::centredLeft, 3, 0.8f);
+                else g.drawText (title.toUpperCase(), titleArea, juce::Justification::centredLeft, false);
+                g.setColour (P::col::of (0x425464)); g.fillRect (titleArea.getX(), titleArea.getBottom(), titleArea.getWidth(), 1.0f);
+                return;
+            }
             g.fillAll (juce::Colours::black.withAlpha (0.55f));
             modern::paint::plate (g, box, T);
             modern::paint::text (g, title, titleArea, T.label (titleArea.getHeight() * 0.62f), T.accent, juce::Justification::centred, T.letterSpacing);
@@ -64,6 +79,24 @@ public:
         const float px = Theme::px;
         const bool md = modern::appliesTo (*this);
         const auto& T = modern::live();
+        if (md && T.polar())
+        {
+            namespace P = modern::polar; const int gap = T.si (4), pad = T.si (12), kh = T.si (31); const float size = 13.5f;
+            int widest = T.si (300);
+            for (auto& b : buttons) { b->getProperties().set ("prvTextH", T.s (P::css (size))); b->getProperties().set ("prvLeft", true); widest = std::max (widest, juce::roundToInt (P::wordsW (T, b->getButtonText().toUpperCase(), size)) + T.si (34)); }
+            const int n = (int) buttons.size(), most = getWidth() - T.si (40), tw = juce::roundToInt (P::wordsW (T, title.toUpperCase(), 15.5f)) + T.si (6);
+            const int w0 = std::max (widest, std::min (tw, std::max (widest, T.si (560))));
+            const int lines = juce::jlimit (1, 3, (tw + w0 - 1) / std::max (1, w0)), headH = T.si (34) + (lines - 1) * T.si (21);
+            const auto heightFor = [&] (int rows) { return headH + gap * 2 + rows * (kh + gap) + pad * 2 - gap; };
+            const int cols = heightFor (n) > getHeight() - T.si (24) && n > 4 ? 2 : 1, rows = (n + cols - 1) / cols;
+            const int w = std::min (most, w0 * cols + gap * (cols - 1) + pad * 2);
+            box = getLocalBounds().withSizeKeepingCentre (w, std::min (heightFor (rows), getHeight())).toFloat();
+            auto r = box.toNearestInt().reduced (pad); titleArea = r.removeFromTop (headH).toFloat(); r.removeFromTop (gap * 2);
+            const int colW = (r.getWidth() - gap * (cols - 1)) / cols;
+            for (int i = 0; i < n; ++i) buttons[(size_t) i]->setBounds (r.getX() + (i / rows) * (colW + gap), r.getY() + (i % rows) * (kh + gap), colW, kh);
+            return;
+        }
+        for (auto& b : buttons) b->getProperties().remove ("prvLeft");
         // (modern: keys tall enough for the label face at a readable size, and widths measured in that face)
         const float textH = std::max (20.0f, 24.0f * T.scale);   // (big, high-contrast words: the owner's preference)
         const int rowH = md ? (int) std::ceil (textH * 1.75f) : (int) (px * 11), gap = (int) std::max (md ? 6.0f : 2.0f, px * 1.5f);

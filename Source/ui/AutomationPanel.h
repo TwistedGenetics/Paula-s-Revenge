@@ -86,6 +86,12 @@ public:
     const AutoLane* curLane (const Block&, int target, int param) const;
 private:
     PaulaProcessor& proc;
+    PixButton hideBtn { "X" };   // (PW.7, POLAR) the panel's own close key
+public:
+    std::function<void()> onClose;
+    bool pol() const;
+    void layoutPolar();
+private:
     PixList targetList;
     PixButton onlyBtn { "AUTOMATED ONLY", true };
     PixButton shapeBtn[3] { PixButton ("POINTS", true), PixButton ("LINES", true), PixButton ("CURVES", true) };

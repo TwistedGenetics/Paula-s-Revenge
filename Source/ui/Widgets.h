@@ -242,6 +242,7 @@ public:
     float value = 0.5f;
     std::function<void (float)> onChange;
     std::function<juce::String (float)> format = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
+    bool rangeLook = false;                // (PW.7, POLAR) a volume along a thin line with a round handle, its name before it and its value after
     int labelChars = 5;
     float valueChars = 4.5f;
 

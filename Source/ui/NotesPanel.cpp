@@ -1,4 +1,5 @@
 #include "NotesPanel.h"
+#include "modern/PolarPaint.h"
 #include "../project/NotesSync.h"
 #include "../project/StorageLocations.h"
 #include "PixelFont.h"
@@ -465,13 +466,21 @@ void NotesPanel::resized()
     const bool mod = modern::appliesTo (*this);
     const float px = Theme::px;
     const float u = mod ? modern::live().s (1) : px;
-    auto r = getLocalBounds().toFloat().reduced (mod ? u * 12 : px * 3);
-    auto top = r.removeFromTop (mod ? u * 40 : px * 13);
+    const bool pol = mod && modern::live().polar();   // (PW.7: SONG NOTES as approved - a heading, keys as wide as their words, the text)
+    closeBtn.setButtonText (pol && ! feedback ? "BACK TO PATTERN" : "CLOSE");
+    auto r = getLocalBounds().toFloat().reduced (pol ? u * 8 : mod ? u * 12 : px * 3);
+    auto top = r.removeFromTop (pol ? u * 32 : mod ? u * 40 : px * 13);
     const float gap = mod ? u * 8 : px * 2;
-    auto key = [&] (PixButton& b, float chars) { const float w = mod ? u * (chars * 11 + 28) : PixelFont::textWidth (b.getButtonText(), px) + px * 6; b.setBounds (top.removeFromLeft (w).toNearestInt()); top.removeFromLeft (gap); };
-    closeBtn.setBounds (top.removeFromRight (mod ? u * 96 : PixelFont::textWidth ("CLOSE", px) + px * 6).toNearestInt());
+    auto key = [&] (PixButton& b, float chars) { const float w = pol ? (float) modern::polar::keyW (modern::live(), b.getButtonText()) : mod ? u * (chars * 11 + 28) : PixelFont::textWidth (b.getButtonText(), px) + px * 6; b.setBounds (top.removeFromLeft (w).toNearestInt()); top.removeFromLeft (gap); };
+    closeBtn.setBounds (top.removeFromRight (pol ? (float) modern::polar::keyW (modern::live(), closeBtn.getButtonText()) : mod ? u * 96 : PixelFont::textWidth ("CLOSE", px) + px * 6).toNearestInt());
     top.removeFromRight (gap);
-    key (songTab, 10); key (feedbackTab, 20);
+    if (pol)
+    {
+        for (auto* b : { &feedbackTab, &songTab }) { b->setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), b->getButtonText())).toNearestInt()); top.removeFromRight (u * 4); }
+        if (! feedback) { copyBtn.setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), copyBtn.getButtonText())).toNearestInt()); }
+        titleArea = top;
+    }
+    else { titleArea = {}; key (songTab, 10); key (feedbackTab, 20); }
     r.removeFromTop (gap);
     if (feedback)
     {
@@ -490,9 +499,7 @@ void NotesPanel::resized()
     }
     else
     {
-        top = r.removeFromTop (mod ? u * 36 : px * 13);
-        key (copyBtn, 8);
-        r.removeFromTop (gap);
+        if (! pol) { top = r.removeFromTop (mod ? u * 36 : px * 13); key (copyBtn, 8); r.removeFromTop (gap); }
     }
     board.clear();
     copyBtn.setVisible (compare == nullptr);
@@ -565,9 +572,17 @@ void NotesPanel::resized()
 void NotesPanel::paint (juce::Graphics& g)
 {
     const auto& sk = Theme::skin;
-    g.fillAll (sk.bg);
-    g.setColour (sk.rule);
-    g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.5f));
+    if (! titleArea.isEmpty())
+    {
+        namespace P = modern::polar; const auto& T = modern::live(); g.fillAll (T.window); P::panel (g, getLocalBounds().toFloat(), T);
+        P::pageTitle (g, titleArea, T, feedback ? "BUGS & REQUESTS" : "SONG NOTES");
+    }
+    else
+    {
+        g.fillAll (sk.bg);
+        g.setColour (sk.rule);
+        g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.5f));
+    }
     if (! feedback) board.paint (g);
     if (compare != nullptr) return;
     const auto lines = juce::StringArray::fromLines (hint());

@@ -83,6 +83,7 @@ private:
     PaulaProcessor& proc;
     bool feedback = false, loading = false, undoTaken = false, warned = false;
     juce::TextEditor box;
+    juce::Rectangle<float> titleArea;   // (PW.7, POLAR)
     PixButton songTab { "SONG NOTES", true }, feedbackTab { "BUGS & REQUESTS", true }, closeBtn { "CLOSE" };
     PixButton bugBtn { "+ BUG" }, featureBtn { "+ FEATURE" }, guiBtn { "+ GUI" }, copyBtn { "COPY ALL" }, exportBtn { "EXPORT TEXT" };
     PixButton imageBtn { "ADD IMAGE" }, captureBtn { "CAPTURE" }, zipBtn { "EXPORT FEEDBACK ZIP" };

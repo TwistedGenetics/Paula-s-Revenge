@@ -7,10 +7,12 @@
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 
+struct Ui2Test;
 namespace prv::ui
 {
 class SamplePage : public juce::Component
 {
+    friend struct ::Ui2Test;   // (tools/gui_audit)
 public:
     explicit SamplePage (PaulaProcessor&);
     ~SamplePage() override;
@@ -22,6 +24,10 @@ public:
     void tick();                       // ~30 a second: the meter, the clock, the take when it's done
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool pol() const;            // (PW.7) the approved POLAR page
+    void layoutPolar();
+    void paintPolar (juce::Graphics&);
+    juce::Rectangle<float> polarBox[4], polarSub[2], scaleArea;
     bool keyPressed (const juce::KeyPress&) override;
     void mouseDown (const juce::MouseEvent&) override { grabKeyboardFocus(); }
 

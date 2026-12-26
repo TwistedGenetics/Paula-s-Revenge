@@ -1,6 +1,7 @@
 // Paula's Revenge - the mixer: channel strips, channel EQ page, effect editor page
 #pragma once
 
+#include "TilePage.h"
 #include <JuceHeader.h>
 #include <set>
 #include "../PluginProcessor.h"
@@ -557,6 +558,11 @@ private:
 public:
     // tests
     bool isBrowsingPlugins() const { return browsingPlugins; }
+    // (PW.7, POLAR) LOAD EFFECT: BUILT-IN (large keys, searched) or VST / AU (the plug-in list), under one heading
+    TilePage fxTiles;
+    PixButton fxKind[2] { PixButton ("BUILT-IN", true), PixButton ("VST / AU", true) };
+    bool pickingEffect = false;
+    void setPickingEffect (bool);
     void pickPlugin (int row) { choosePlugin (row); }
     int  pluginChoiceCount() const { return (int) pluginChoices.size(); }
     void openPluginList() { showPluginList (true); }
