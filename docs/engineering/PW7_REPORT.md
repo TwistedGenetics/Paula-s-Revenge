@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 14 is the current state.**
+**The authorised Mac build FAILED (26 Dec 2026): no DMG. Section 15 is the current state.**
 
 **Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
@@ -344,3 +344,25 @@ Linux at `e435081`: ui2_test 2,266 / 2,266; the changed sections three times; en
 **Risk that remains:** a frozen machine can stop a preflight or the delivery build whatever the code does.
 
 **Next:** one more preflight, then the delivery build if it passes. Needs Jamie's approval.
+
+## 15. The fourth Mac preflight (26 Dec 2026, 17:22 to 18:17 UTC): the "frozen machine" explained
+**[Run 51981937420](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/51981937420) did NOT pass. No delivery build. No DMG.** Source `e435081`. The infrastructure retry was not used: this is a fault in our tests, not GitHub's.
+
+| Part | Result on the Mac |
+|---|---|
+| Compile, window code, installers, project files, delivery gates, launch check, runner controls | **Passed** |
+| Plug-in windows | **Passed** |
+| **The whole interface test in one process** (the delivery build's own gate) | **Passed, 2,297 / 2,297** |
+| Sections alone, share 1 | 20 / 21: paint time at 3840 x 2160 (59.3 / 50.0 ms, limit 49.6) |
+| Sections alone, share 2 | 20 / 21: CP15's group keys, at two sizes |
+| Sections alone, share 3 | No result: the machine choked |
+
+**One cause, reproduced on Linux (NEW-091).** The app looks at plug-ins in a helper copy of the program it runs in. In the test program, that copy ran the whole test again, which started more. With two plug-ins installed on Linux, one section left nine extra test programs running after it ended. Linux had none installed, so it never showed; a Mac always has Apple's. The app itself handles its helper correctly. The progress lines show the Mac slowing from that section onwards in this run and the one before; the first preflight's stall fits but left no log.
+
+**It explains the share that never finished, and probably the other two:** a shared machine measured slow, and a click checked after a fixed 2 ms (NEW-042). MUTATOR's paint, unchanged, measured 38.5 ms in one run and 59.3 in the next.
+
+**Corrected (`9af4158`, tests only; the app is unchanged since `e435081`):** a helper copy of a test program ends at once; 36 clicks and one background load are waited for; the paint time is the middle of its paints, not their mean. The limit is unchanged.
+
+**Linux, now with plug-ins installed:** nothing left running; whole test 2,266 / 2,266; all 70 sections alone under heavy load; the timing-prone ones again under heavier load, 32 / 32.
+
+**Next:** a preflight of `9af4158`, then the delivery build if it passes. Needs Jamie's approval, as the source has changed.

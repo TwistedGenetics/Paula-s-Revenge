@@ -1,0 +1,87 @@
+CI GATES PASSED
+launch check: PASSED (running after 25 s): /Users/runner/work/_temp/Launch60.app
+launch check: NOT PASSED - the app ended by itself after 1 s (exit status 0)
+PASSED    together                           2297 checks  703.9 s  1344 MB
+SECTIONS 1 / 1 PASSED
+PASSED    editorReproduction                    7 checks    3.6 s   163 MB
+PASSED    editorPresentation                   37 checks   16.7 s   292 MB
+PASSED    nativeEditors                        22 checks   16.4 s   244 MB
+PASSED    nativeFloating                       16 checks    9.5 s   234 MB
+PASSED    instrumentBackgroundLoad              7 checks    3.5 s   223 MB
+PASSED    expandedEditorView                   12 checks    3.0 s   188 MB
+PASSED    modv4Floating                         6 checks    4.1 s   179 MB
+PASSED    pw7Faults                            21 checks   43.5 s   351 MB
+SECTIONS 8 / 8 PASSED
+PASSED    together                            128 checks   77.2 s   613 MB
+SECTIONS 1 / 1 PASSED
+PASSED    controls (21)                        31 checks    1.2 s   104 MB
+PASSED    dpi                                   8 checks    2.7 s   347 MB
+PASSED    sequencer                            45 checks    4.4 s   214 MB
+PASSED    audioDropdown                        16 checks    2.5 s   181 MB
+PASSED    pagedViews                           84 checks    3.9 s   193 MB
+PASSED    editorTips                           13 checks    3.7 s   175 MB
+PASSED    tableNav                             15 checks    3.5 s   225 MB
+PASSED    fxDeviceStandard                     20 checks    4.7 s   192 MB
+PASSED    deviceMods                           68 checks    4.5 s   202 MB
+PASSED    automationManagement                 23 checks    0.9 s   105 MB
+PASSED    macFeedback                         408 checks   36.1 s   389 MB
+PASSED    focusSweep                           19 checks   13.4 s   247 MB
+PASSED    c07to10                               4 checks    1.0 s   128 MB
+PASSED    modv4D                                2 checks    1.1 s   121 MB
+PASSED    pw6Threads                            1 checks    3.9 s   140 MB
+PASSED    pw7Look                              24 checks   21.0 s   386 MB
+PASSED    wp3Journeys                          27 checks   32.0 s   615 MB
+PASSED    item45                                4 checks    1.4 s   125 MB
+PASSED    mute24                                2 checks    0.7 s   101 MB
+PASSED    fillCommands                          8 checks    1.2 s   136 MB
+NOT PASSED performance                           2 checks    6.2 s   283 MB  - CHECKS FAILED: exit status 1; 1 checks failed
+    FAIL  3840 x 2160: the modern paint within 3x the retro skins' (59.3 / 50.0 ms against 13.2 / 11.3 ms)
+SECTIONS 20 / 21 PASSED
+PASSED    controls (22)                        31 checks    1.8 s   109 MB
+PASSED    keyboard                             24 checks    2.4 s   179 MB
+PASSED    arranger                            270 checks    6.6 s   174 MB
+PASSED    audioDevices                          3 checks    1.2 s    13 MB
+PASSED    liveCommands                         22 checks    1.3 s   162 MB
+PASSED    polarRevision2                       58 checks    4.7 s   236 MB
+PASSED    tableBank                           104 checks    3.7 s   210 MB
+PASSED    tremoloGate                           7 checks    1.0 s   120 MB
+PASSED    wp7Fx                                24 checks    4.1 s   136 MB
+PASSED    eqFxPages                            29 checks    3.8 s   201 MB
+NOT PASSED productionWorkflow                  174 checks   93.0 s   656 MB  - CHECKS FAILED: exit status 1; 2 checks failed
+    FAIL  CP15 review: a group's, a return's and the master's EQ key opens its EQ-only page (a point added, named undo, < > round the groups, undone); a return's G keys under PAN (into group 2, a sending group greyed and refused, back to the master); a looping group send not raised; saved (1280 x 800) NOT BACK
+    FAIL  CP15 review: a group's, a return's and the master's EQ key opens its EQ-only page (a point added, named undo, < > round the groups, undone); a return's G keys under PAN (into group 2, a sending group greyed and refused, back to the master); a looping group send not raised; saved (2560 x 1440) NOT BACK
+PASSED    c11Focus                              4 checks    2.2 s   172 MB
+PASSED    modv4Map                             11 checks    8.4 s   163 MB
+PASSED    pw6Keys                               2 checks   44.2 s   473 MB
+PASSED    pw6Corrections                       10 checks   13.4 s   224 MB
+PASSED    pw7Drag                               4 checks   28.5 s   178 MB
+PASSED    wp3Keys                               4 checks    9.1 s   161 MB
+PASSED    keys21                                2 checks    1.7 s   127 MB
+PASSED    patternLanes                         19 checks    2.2 s   147 MB
+PASSED    songJumps                             8 checks    1.3 s   125 MB
+PASSED    audioThread                           3 checks    5.1 s   160 MB
+SECTIONS 20 / 21 PASSED
+--- alone-3's progress lines
+2026-12-26T17:35:18Z focusAudit: focusAudit, 152 MB, disk 43 GB free, 5 of 5 so far passed
+2026-12-26T17:35:50Z modCapacity: modCapacity, 73 MB, disk 43 GB free, 7 of 7 so far passed
+2026-12-26T17:36:21Z modCapacity: modCapacity, 75 MB, disk 43 GB free, 7 of 7 so far passed
+2026-12-26T17:36:53Z presetBrowsers: presetBrowsers, 73 MB, disk 43 GB free, 8 of 8 so far passed
+2026-12-26T17:37:24Z presetBrowsers: presetBrowsers, 93 MB, disk 43 GB free, 8 of 8 so far passed
+2026-12-26T17:38:00Z presetBrowsers: presetBrowsers, 95 MB, disk 43 GB free, 8 of 8 so far passed
+2026-12-26T17:38:34Z presetBrowsers: presetBrowsers, 82 MB, disk 43 GB free, 8 of 8 so far passed
+2026-12-26T17:39:08Z presetBrowsers: presetBrowsers, 87 MB, disk 43 GB free, 8 of 8 so far passed
+2026-12-26T17:39:41Z polarGlow: polarGlow, 72 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:40:13Z polarGlow: polarGlow, 75 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:40:48Z polarGlow: polarGlow, 83 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:41:24Z polarGlow: polarGlow, 86 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:41:59Z polarGlow: polarGlow, 87 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:42:35Z polarGlow: polarGlow, 94 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:43:13Z polarGlow: polarGlow, 74 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:43:51Z polarGlow: polarGlow, 79 MB, disk 43 GB free, 9 of 9 so far passed
+2026-12-26T17:44:26Z instrumentWorkflow: instrumentWorkflow, 63 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:45:02Z instrumentWorkflow: instrumentWorkflow, 73 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:45:42Z instrumentWorkflow: instrumentWorkflow, 74 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:46:18Z instrumentWorkflow: instrumentWorkflow, 83 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:46:58Z instrumentWorkflow: instrumentWorkflow, 76 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:47:39Z instrumentWorkflow: instrumentWorkflow, 78 MB, disk 43 GB free, 10 of 10 so far passed
+2026-12-26T17:48:25Z instrumentWorkflow: instrumentWorkflow, 78 MB, disk 43 GB free, 10 of 10 so far passed

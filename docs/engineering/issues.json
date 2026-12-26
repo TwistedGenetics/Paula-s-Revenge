@@ -2561,21 +2561,21 @@
    "status": "CORRECTED",
    "fix": "e435081",
    "class": "CORRECTED",
-   "class_note": "Preflight 51969622419 (26 Dec 2026). Linux only; native NOT RUN."
+   "class_note": "Preflight 51981937420: passed in the whole run; 50.0 ms against 49.6 on a machine choked by NEW-091. Confirmation outstanding."
   },
   {
    "id": "NEW-091",
-   "title": "The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost",
+   "title": "Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering",
    "priority": "H",
-   "location": ".github/workflows/mac-preflight.yml; tools/gui_audit/run_sections.py; docs/engineering/PW7_REPORT.md s12",
-   "disposition": "OBSERVED",
-   "evidence": "Run 51951890448 (26 Dec 2026): neither the runner's own time limits nor GitHub's cancel got an answer. Cause not known; the interface sections new since PW.6 had never run on a Mac.",
-   "plan": "The preflight is split into short jobs on machines of their own, with memory, disk, log and stall limits, live progress and a report job. Open until the whole test has finished on a Mac.",
+   "location": "tools/gui_audit/ui2_test.cpp; tools/gui_audit/gui_audit.cpp; docs/engineering/PW7_REPORT.md s15",
+   "disposition": "CONFIRMED",
+   "evidence": "Preflights 51951890448, 51969622419, 51981937420. The app scans in a helper copy of its own program (--prv-scan); the app answers that, the test programs did not. Reproduced on Linux with two plug-ins installed: nine test programs left after one section.",
+   "plan": "CORRECTED (9af4158), tests only: a helper copy of a test program ends at once. Linux: none left. Native NOT RUN.",
    "gate": "G1",
-   "status": "OPEN",
-   "fix": "",
-   "class": "OPEN",
-   "class_note": "Preflight 51969622419 (26 Dec 2026): the whole test finished on a Mac; another machine froze as nativeEditors started, which passed nine other times. Cause not known."
+   "status": "CORRECTED",
+   "fix": "9af4158",
+   "class": "CORRECTED",
+   "class_note": "Preflight 51981937420 (26 Dec 2026): cause found and reproduced on Linux; the tests' fault, not the app's or GitHub's. Native NOT RUN."
   },
   {
    "id": "NEW-090",

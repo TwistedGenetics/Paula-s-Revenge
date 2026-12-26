@@ -14,7 +14,7 @@
                     RealWindow w (r);
                     ed.setView (V::Pattern); if (f == 3 && ! ed.laneOn()) ed.setLane (true);
                     st.block = 1; st.line = 6; st.seqPos = 1; st.follow = playing == 1; ed.refreshAll(); pump (4);
-                    if (playing) { ed.playSongBtn.triggerClick(); pump (8); }
+                    if (playing) { ed.playSongBtn.triggerClick(); settle(); pump (8); }
                     const auto notes = prv::writeSong (pr.song);
                     std::vector<juce::Point<float>> spots { { 0.02f, 0.5f }, { 0.3f, 0.06f }, { 0.5f, 0.985f }, { 0.985f, 0.5f } };
                     for (size_t s = 0; s < spots.size(); ++s)
@@ -38,7 +38,7 @@
                         ++tried; if (! ok) wrong.add (juce::String (playing ? "playing" : "stopped") + ", from " + from[f] + ", spot " + juce::String ((int) s) + ": " + went + "(wanted " + want + "), keyboard " + juce::String ((int) st.focus));
                     }
                     if (! prv::writeSong (pr.song).matches (notes.getData(), notes.getSize())) wrong.add (juce::String ("the song changed, from ") + from[f]);
-                    ed.stopBtn.triggerClick(); pump (3);
+                    ed.stopBtn.triggerClick(); settle(); pump (3);
                 }
             check (tried == 48 && wrong.isEmpty(), "PW6-A2: Up / Down step the block after a click anywhere in BLOCK - its title and a folded one's too - coming from the pattern, SEQUENCE, INSTRUMENTS, the ARRANGER and a menu, playing and stopped; they stop at the first and last; no note and no song position changes: "
                    + juce::String (tried) + " cases" + (wrong.isEmpty() ? juce::String() : ", WRONG: " + wrong.joinIntoString ("; ")));
@@ -60,7 +60,7 @@
             check (pw != nullptr && calls.contains ("attach") && calls.contains ("minimise action"), "the plug-in's window is attached to the app's and its minimise is ours: " + calls.joinIntoString (", "));
             if (pw != nullptr)
             {
-                ed.setView (V::Pattern); ed.playSongBtn.triggerClick(); pump (6);
+                ed.setView (V::Pattern); ed.playSongBtn.triggerClick(); settle(); pump (6);
                 auto* content = pw->getContentComponent(); bool ok = true; juce::String seen;
                 for (int k = 0; k < 6; ++k)
                 {
@@ -465,7 +465,7 @@
             one ("browser_saved", [] (Rig& r) { auto d = prv::instrumentFolder(); d.createDirectory(); juce::Array<juce::File> made; for (const char* n : { "Amen Kit", "Acid Roller", "Deep Sub", "Atmos Pad" }) { auto f = d.getChildFile (juce::String (n) + ".prvi"); if (! f.existsAsFile()) { f.create(); made.add (f); } } r.ed->instruments.showLoadInstrument (1); settle(); for (auto& f : made) f.deleteFile(); });
             one ("fx2", [] (Rig& r) { r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (1, 1)), prv::FxType::Compressor); }); r.proc->updateMixerEffects(); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().fxTabBtn[1].onClick(); settle(); });
             one ("fx_host", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false } }); r.proc->pluginHost.showWindows = false; auto& mx = r.ed->getMixer(); r.ed->goNav (N::InstrFx); settle(); mx.fxTabBtn[3].onClick(); settle(); if (mx.pickingEffect) mx.pickCancelBtn.triggerClick(); settle(); chooseTestEffect (mx, "PRV FX A"); pump (40); });
-            one ("inst_more", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->instruments.moreBtn.triggerClick(); pump (30); });
+            one ("inst_more", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->instruments.moreBtn.triggerClick(); settle(); pump (30); });
             one ("synth_popup", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->goNav (N::Builtin); settle(); if (auto* s = r.ed->getEnginePage().sliderFor (find2 ("CUTOFF")); s != nullptr && s->onRightClick) s->onRightClick(); pump (30); });
             one ("fxpicker", [] (Rig& r) { r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showEffectMenu(); settle(); });
             one ("fxplugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false }, { "PRV FX B", false, 560, 200, false } }); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showPluginList (true); settle(); });

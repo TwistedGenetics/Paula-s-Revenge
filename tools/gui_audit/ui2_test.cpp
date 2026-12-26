@@ -175,11 +175,11 @@ struct Ui2Test
         check (bad == 0, "all " + juce::String ((int) chrome.size()) + " window keys are modern, wired and reachable (" + juce::String (inMenu) + " in MORE at this width"
                          + (inList > 0 ? ", " + juce::String (inList) + " through AUDIO's list or the grouped menu" : juce::String()) + ")");
         // transport
-        ed.playSongBtn.triggerClick(); pump (20);
+        ed.playSongBtn.triggerClick(); settle(); pump (20);
         check (pl.isPlaying() && pl.getMode() == prv::Player::Mode::Song, "> SONG plays the song");
-        ed.stopBtn.triggerClick(); pump (20);
+        ed.stopBtn.triggerClick(); settle(); pump (20);
         check (! pl.isPlaying(), "STOP stops");
-        const bool e0 = st.editMode; ed.editBtn.triggerClick(); pump (20);
+        const bool e0 = st.editMode; ed.editBtn.triggerClick(); settle(); pump (20);
         check (st.editMode != e0, "EDIT toggles edit mode");
         ed.tempoBox.setValue (140, true); check (r.proc->song.tempo == 140, "BPM box sets the tempo");
         ed.octBox.setValue (4, true); check (st.octave == 4, "OCT box sets the octave");
@@ -253,7 +253,7 @@ struct Ui2Test
         pe.mouseDown (mouseAt (pe, { pe.colX (0, 0) + 2, y })); pe.mouseUp (mouseAt (pe, { pe.colX (0, 0) + 2, y }));
         check (st.line == (int) pe.getViewTop() + 5 && st.track == pe.firstTrack(), "a click on a cell moves the cursor to it");
         // genuine analysis data in the spectrum and the meters
-        st.track = 0; if (! pl.isPlaying()) { ed.playSongBtn.triggerClick(); pump (20); }
+        st.track = 0; if (! pl.isPlaying()) { ed.playSongBtn.triggerClick(); settle(); pump (20); }
         if (! pl.isPlaying()) { line ("        (> SONG did not start it here: seqPos " + juce::String (st.seqPos) + ", seq " + juce::String ((int) r.proc->song.sequence.size()) + ", block " + juce::String (st.block) + ")"); r.proc->withLock ([&] { pl.playSong (0); }); }
         for (int k = 0; k < 40; ++k) { r.play (4); ed.refreshMeters(); }
         line ("        (playing " + juce::String ((int) pl.isPlaying()) + ", out " + juce::String (pl.uiOutL.load(), 4) + ")");
@@ -287,7 +287,7 @@ struct Ui2Test
         check (ed.cpuPercent() >= 0, "CPU read-out: " + juce::String (ed.cpuPercent()) + "%");
         ed.stopBtn.triggerClick();
         // the skin key opens the skin menu (never drops back to WORKBENCH on a click)
-        ed.skinBtn.triggerClick(); pump (20);
+        ed.skinBtn.triggerClick(); settle(); pump (20);
         check (st.skin == skin, "the MUTATOR / POLAR tab keeps the skin (it opens the menu)");
         juce::PopupMenu::dismissAllActiveMenus(); ed.getChoice().choose (-1); pump (20);
     }
@@ -327,9 +327,9 @@ struct Ui2Test
             // A- / A+ still zoom
             ed.setSize (1920, 1080); pump (5);
             const int h0 = ed.playSongBtn.getHeight();
-            ed.zoomIn.triggerClick(); pump (5);
+            ed.zoomIn.triggerClick(); settle(); pump (5);
             const int h1 = ed.playSongBtn.getHeight();
-            ed.zoomOut.triggerClick(); pump (5);
+            ed.zoomOut.triggerClick(); settle(); pump (5);
             check (h1 > h0 && ed.playSongBtn.getHeight() == h0, "A+ / A- zoom the modern layout (" + juce::String (h0) + " -> " + juce::String (h1) + " px keys)");
             // the minimum (D7)
             auto* c = ed.getConstrainer();
@@ -419,9 +419,11 @@ struct Ui2Test
     static double paintMs (PaulaEditor& ed, int n)
     {
         juce::Image img (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
-        const double t0 = juce::Time::getMillisecondCounterHiRes();
-        for (int i = 0; i < n; ++i) { juce::Graphics g (img); ed.paintEntireComponent (g, true); }
-        return (juce::Time::getMillisecondCounterHiRes() - t0) / n;
+        // (the middle one of n paints, not their mean: on a shared machine one interrupted paint moved the mean by half - MUTATOR, unchanged, 38.5 and 59.3 ms)
+        std::vector<double> ms;
+        for (int i = 0; i < n; ++i) { const double t0 = juce::Time::getMillisecondCounterHiRes(); juce::Graphics g (img); ed.paintEntireComponent (g, true); ms.push_back (juce::Time::getMillisecondCounterHiRes() - t0); }
+        std::sort (ms.begin(), ms.end());
+        return ms[ms.size() / 2];
     }
     // (Beta 2) dialogs and right-click menus (one component: ChoiceBox) by keyboard, in a retro and a modern skin
     static void dialogKeys()
@@ -1778,7 +1780,7 @@ struct Ui2Test
                 r.proc->withLock ([&] { song.tempo = 99; });
                 bool opened = false;
                 { const auto m2 = ed.buildAppMenu(); for (juce::PopupMenu::MenuItemIterator it (m2); it.next();) if (it.getItem().text == "Recent Projects") for (juce::PopupMenu::MenuItemIterator j (*it.getItem().subMenu); j.next();) if (j.getItem().text.startsWith (f.getFileName()) && j.getItem().action) { j.getItem().action(); opened = true; } }
-                pump (5);
+                waitUntil ([&] { return song.tempo == 174; }, 10000.0); pump (5);   // (the song opens in the background)
                 check (opened && song.tempo == 174, "choosing it there opens it (the tempo is the saved one again)");
                 f.deleteFile();
                 check (! PaulaEditor::recentSongs().contains (f.getFullPathName()), "a file that no longer exists is not offered");
@@ -1892,7 +1894,7 @@ struct Ui2Test
             {
                 if (skin == 24 && d[0] != 1440) continue;
                 ed.setSize (d[0], d[1]); pump (5);
-                if (d[2] == 1 && st.uiZoom == 0) { ed.zoomIn.triggerClick(); pump (5); }
+                if (d[2] == 1 && st.uiZoom == 0) { ed.zoomIn.triggerClick(); settle(); pump (5); }
                 const juce::String sz = sk + juce::String (d[0]) + " x " + juce::String (d[1]) + (d[2] ? " A+" : "") + ": ";
                 st.instrument = 0; ed.refreshAll();
                 ip.openParams(); ed.resized(); pump (5);   // (PARAMS laid out afresh: its page area)
@@ -1928,7 +1930,7 @@ struct Ui2Test
                 if (! fx) what << " (page " << mx.getBounds().toString() << ", the dock " << ed.bankDock.getBounds().toString() << (ed.bankDock.isVisible() ? "" : " hidden") << ", panels "
                                << (int) ed.sequence.isVisible() << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << ")";
                 check (fx && clean (mx, what), sz + "its insert 1's page (DELAY) focused - from PARAMS' top across the window above the dock (the instrument's bank), the panels hidden; < > kept; no CLOSE / BACK; nothing overlapping or outside" + what);
-                if (d[2] == 1) { ed.zoomOut.triggerClick(); pump (5); }
+                if (d[2] == 1) { ed.zoomOut.triggerClick(); settle(); pump (5); }
             }
             if (skin == 24) continue;
             ed.setSize (1440, 940); pump (5);
@@ -2837,9 +2839,9 @@ struct Ui2Test
             const auto all = song.mixer.mods;
             check (! dp.addModulator (targets[0]) && song.mixer.mods == all && dp.statusText().contains ("ALL 32"), "all 32 in use: ADD refused, the reason given, nothing changed" + sz);
             // fold
-            dp.foldKey().triggerClick(); pump (2);
+            dp.foldKey().triggerClick(); settle(); pump (2);
             check (dp.collapsed() && dp.preferredHeight() <= (int) (prv::ui::Theme::px * 16), "the section folds to its header" + sz);
-            dp.foldKey().triggerClick(); pump (2);
+            dp.foldKey().triggerClick(); settle(); pump (2);
             if (out != juce::File() && size.x == 1440)
             {
                 dp.selectTab (prv::DeviceTab::Env1); pump (3);
@@ -3344,7 +3346,7 @@ struct Ui2Test
             ed.tableNavBtn.onClick(); pump (5);
             const auto undoHelp = r.proc->history.undoCount();
             const auto songBeforeHeld = std::make_unique<decltype (song.tableBank)> (song.tableBank); const auto& songBefore = *songBeforeHeld;   // (NEW-031: on the heap)
-            tp.helpButton().triggerClick(); pump (3);
+            tp.helpButton().triggerClick(); settle(); pump (3);
             auto* hp = tp.helpPanel();
             const auto text = tp.helpText();
             bool allCmds = true;
@@ -4744,7 +4746,7 @@ struct Ui2Test
             ed.tableNavBtn.onClick(); pump (4); ed.tablePage.setBankView (true); ed.tablePage.addBankTable(); pump (3);
             shot ("tb4_fu5_table_bank_polar.png");
             ed.tablePage.showHelp (true); pump (3); shot ("tb4_fu5_table_help_polar.png"); ed.tablePage.showHelp (false);
-            ed.mixerBtn.triggerClick(); pump (4); shot ("tb4_fu5_mixer_polar.png");
+            ed.mixerBtn.triggerClick(); settle(); pump (4); shot ("tb4_fu5_mixer_polar.png");
             const auto keyB = ed.instruments.eqOnlyBtn.getBounds();
             ed.instruments.eqOnlyBtn.setToggleState (true, juce::dontSendNotification); ed.instruments.resized();
             check (ed.instruments.eqOnlyBtn.getBounds() == keyB, "a lit key keeps its place and size (hit area unchanged)");
@@ -6662,7 +6664,7 @@ struct Ui2Test
             pv.setOn (false);
             const float off0 = reach (0).now;
             const bool previewKey = dk.previewBtn.isVisible() && ! dk.previewBtn.getToggleState();
-            dk.previewBtn.triggerClick(); pump (2);
+            dk.previewBtn.triggerClick(); settle(); pump (2);
             const bool keyOn = pv.on() && dk.previewBtn.getToggleState();
             float lfoLo = 1e9f, lfoHi = -1e9f, envHi = 0.0f;
             for (int k = 0; k < 40; ++k)
@@ -6688,7 +6690,7 @@ struct Ui2Test
             pr.withLock ([&] { pr.player.playSong (0, 0); }); r.play (2);
             const bool playingOwn = ! pv.live (pr, prv::kChanBank0);
             pr.withLock ([&] { pr.player.stop(); }); r.play (1);
-            dk.previewBtn.triggerClick(); pump (2);
+            dk.previewBtn.triggerClick(); settle(); pump (2);
             const bool offAgain = ! pv.on();
             check (previewKey && keyOn && moved && silent && same && playingOwn && offAgain,
                    "MOD-V4 D, M-10: PREVIEW (the dock's key " + juce::String (previewKey && keyOn ? "yes" : "NO") + ") - stopped, LFO 1's marker moves " + juce::String (lfoLo, 2) + " .. " + juce::String (lfoHi, 2)
@@ -7047,7 +7049,7 @@ struct Ui2Test
                 w.key ('i', MK (MK::commandModifier | MK::shiftModifier)); settle();
                 expect (pr.player.instSolo.load() != 0, "Cmd+Shift+I still SOLO"); w.key ('i', MK (MK::commandModifier | MK::shiftModifier)); settle();
             }
-            ed.stopBtn.triggerClick(); pump (5);
+            ed.stopBtn.triggerClick(); settle(); pump (5);
             juce::ignoreUnused (song);
         }
         check (c02, "PW6-C02: Cmd+I as a real key - on dragged notes, after clicks elsewhere, on the note under the cursor; an empty cell refused; Cmd+Shift+I still SOLO: " + (c02 ? juce::String ("yes") : "NO - " + c02why.joinIntoString ("; ")));
@@ -7867,7 +7869,7 @@ struct Ui2Test
             st.editMode = true; st.seqPos = 0; st.block = song.sequence[0]; st.line = 10; st.track = 1; st.column = 0;
             st.follow = playing == 1;
             ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (5);
-            if (playing > 0) { ed.playSongBtn.triggerClick(); pump (20); }
+            if (playing > 0) { ed.playSongBtn.triggerClick(); settle(); pump (20); }
             // a real click on a control inside the BLOCK section (its LINES box), as the window delivers it: FocusClicks first
             auto& bp = ed.blockPanel;
             juce::Component* inside = &bp;
@@ -7885,7 +7887,7 @@ struct Ui2Test
             const juce::String state = "focus " + juce::String ((int) st.focus) + ", blocks " + juce::String (nBlocks) + ", block " + juce::String (b0) + " -> Down " + juce::String (afterDown) + " -> Up " + juce::String (afterUp)
                                        + ", line " + juce::String (l0) + " -> " + juce::String (st.line) + ", notes " + (cellsOf (song) == c0 ? "unchanged" : "CHANGED") + ", clicked " + juce::String (typeid (*inside).name());
             check (blockOk, juce::String (playing == 0 ? "stopped" : playing == 1 ? "playing, FOLLOW on" : "playing, FOLLOW off") + ": BLOCK section - Down / Up step the block (" + (blockOk ? "yes" : "NO") + "; " + state + ")");
-            if (playing > 0) { ed.stopBtn.triggerClick(); pump (5); }
+            if (playing > 0) { ed.stopBtn.triggerClick(); settle(); pump (5); }
         }
         // INSTRUMENTS: a click in the list, then Delete (and the Mac's Delete key, Backspace): asked, CANCEL keeps it, CLEAR clears it
         {
@@ -11569,7 +11571,7 @@ struct Ui2Test
             const bool saved = prv::readSong (mb.getData(), mb.getSize(), *back, err) && back->mixer.trackDest[1] == 3 && back->mixer.trackDest[0] == 0;
             // track 16, in ALL 16
             mx.setStripView (2); mx.resized(); pump (2);
-            key (15, 7)->triggerClick(); pump (2);
+            key (15, 7)->triggerClick(); settle(); pump (2);
             const bool sixteen = song.mixer.trackDest[15] == 8 && key (15, 7)->getToggleState();
             check (toG1 && dSame < 1e-5f && pk > 1e-3f && dCtl > 1e-3f && replaced && backToMaster && tip && undone && redone && saved && sixteen,
                    juce::String ("item 13: G1 sends track 1 to group 1 (one undo step) - the sound not doubled (unity group against the master path ")
@@ -11607,20 +11609,20 @@ struct Ui2Test
             // the G keys: itself greyed; G3 - group 1 goes to group 3; then group 3's G1 greyed (a loop); G3 again: the master
             auto key = [&] (int g, int k) { return mx.stripGroupKey (g0 + g, k); };
             const bool selfGrey = ! key (0, 0)->isEnabled() && key (0, 2)->isEnabled();
-            key (0, 2)->triggerClick(); pump (2);
+            key (0, 2)->triggerClick(); settle(); pump (2);
             const bool toG3 = song.mixer.group[0].dest == 3 && key (0, 2)->getToggleState() && r.proc->history.nextUndoLabel() == "GROUP 1 GOES TO GROUP 3";
             const bool loopGrey = ! key (2, 0)->isEnabled();
             const bool refused = ! mx.toggleGroupDest (2, 0) && song.mixer.group[2].dest == 0;
-            key (0, 2)->triggerClick(); pump (2);
+            key (0, 2)->triggerClick(); settle(); pump (2);
             const bool back = song.mixer.group[0].dest == 0 && ! key (0, 2)->getToggleState();
             // name, MUTE, SOLO, PRE, fader, balance, an insert's slot
             mx.renameGroupStrip (1, "bass");
             const bool named = song.mixer.group[1].name == "BASS" && r.proc->history.nextUndoLabel() == "GROUP 2 NAME";
             mx.refresh(); pump (2);
             const bool nameShown = mx.stripName (g0 + 1) == "BASS" && mx.stripName (g0 + 2) == "GROUP 3";
-            mx.stripMuteKey (g0)->triggerClick(); pump (2);
+            mx.stripMuteKey (g0)->triggerClick(); settle(); pump (2);
             const bool muted = song.mixer.group[0].mute && mx.stripMuteKey (g0)->getToggleState();
-            mx.stripMuteKey (g0)->triggerClick(); pump (2);
+            mx.stripMuteKey (g0)->triggerClick(); settle(); pump (2);
             const juce::String undoMute = r.proc->history.nextUndoLabel();
             const bool soloOk = [&] { r.proc->muteSolo.toggleGroupSolo (0, false); r.proc->applyMuteSolo(); const bool on = r.proc->muteSolo.groupSolo[0] && ! r.proc->player.mute[0].load() && r.proc->player.mute[1].load();
                                       r.proc->muteSolo.toggleGroupSolo (0, false); r.proc->applyMuteSolo(); return on; }();
@@ -11774,7 +11776,7 @@ struct Ui2Test
                 mx.showStrips(); if (wnt.strip >= g0) mx.showGroupsView (true); pump (2);
                 auto* k = eqKeyOf (wnt.strip);
                 if (k == nullptr) { pagesOk = false; why << " no EQ key on strip " << wnt.strip; continue; }
-                k->triggerClick(); pump (3);
+                k->triggerClick(); settle(); pump (3);
                 bool hidden = mx.trackEqOnly() && mx.eqGraph.isVisible() && mx.eqChannel() == wnt.ch;
                 for (int i = 0; i < 8; ++i) hidden = hidden && ! mx.channelInsertKey (i).isVisible();
                 hidden = hidden && mx.pageTitle().contains (wnt.name) && (float) mx.eqGraph.getWidth() > mx.getWidth() * 0.9f;
@@ -11786,9 +11788,9 @@ struct Ui2Test
             }
             // < > round the groups (8 then back to 1)
             mx.openChannel (prv::kEqChannelGroup0 + 7); pump (2);
-            mx.nextBtn.triggerClick(); pump (2);
+            mx.nextBtn.triggerClick(); settle(); pump (2);
             const bool round = mx.eqChannel() == prv::kEqChannelGroup0;
-            mx.prevBtn.triggerClick(); pump (2);
+            mx.prevBtn.triggerClick(); settle(); pump (2);
             const bool roundBack = mx.eqChannel() == prv::kEqChannelGroup0 + 7;
             // undo the master's point: gone
             r.proc->history.undo(); ed.refreshAll(); pump (2);
@@ -11802,7 +11804,7 @@ struct Ui2Test
                 auto* k = mx.stripGroupKey (16, g);
                 placed = placed && k != nullptr && k->isVisible() && k->getY() >= rp.getBottom() && k->getBottom() <= rf.getY();
             }
-            mx.stripGroupKey (16, 1)->triggerClick(); pump (2);
+            mx.stripGroupKey (16, 1)->triggerClick(); settle(); pump (2);
             const bool intoG2 = song.mixer.ret[0].dest == 2 && mx.stripGroupKey (16, 1)->getToggleState() && r.proc->history.nextUndoLabel() == "SEND A'S RETURN GOES TO GROUP 2";
             const juce::String tipG2 = mx.stripGroupKey (16, 1)->getProperties()["prvTip"].toString();
             const bool g3Grey = ! mx.stripGroupKey (16, 2)->isEnabled() && mx.stripGroupKey (16, 2)->getProperties()["prvTip"].toString().contains ("a loop");
@@ -11820,7 +11822,7 @@ struct Ui2Test
             auto back = std::make_unique<prv::Song>(); juce::String err; juce::StringArray notes;
             const bool saved = prv::loadSongFile (f, *back, err, notes) && back->mixer.ret[0].dest == 2 && back->mixer.group[0].eq.points() == 1 && back->mixer.ret[1].eq.points() == 1;
             f.deleteFile();
-            mx.stripGroupKey (16, 1)->triggerClick(); pump (2);
+            mx.stripGroupKey (16, 1)->triggerClick(); settle(); pump (2);
             const bool backToMaster = song.mixer.ret[0].dest == 0 && r.proc->history.nextUndoLabel() == "SEND A'S RETURN GOES TO MASTER";
             check (pagesOk && round && roundBack && undone && placed && intoG2 && tipG2.containsIgnoreCase ("only output") && g3Grey && g3Refused && sendRefused && saved && backToMaster,
                    "CP15 review: a group's, a return's and the master's EQ key opens its EQ-only page (a point added, named undo, < > round the groups, undone); a return's G keys under PAN "
@@ -11858,9 +11860,9 @@ struct Ui2Test
                 mx.eqBypassBtn.setToggleState (true, juce::dontSendNotification); mx.eqBypassBtn.onClick(); pump (2);
                 const bool byp = pg.eq().bypass && ! pg.eq().heard() && pg.eq().points() == 1 && r.proc->history.nextUndoLabel() == pg.owner + "EQ BYPASS ON";
                 mx.eqBypassBtn.setToggleState (false, juce::dontSendNotification); mx.eqBypassBtn.onClick(); pump (2);
-                mx.eqBBtn.triggerClick(); pump (2);
+                mx.eqBBtn.triggerClick(); settle(); pump (2);
                 const bool onB = pg.eq().onB && pg.eq().points() == 0 && mx.eqBBtn.getToggleState() && r.proc->history.nextUndoLabel() == pg.owner + "EQ B";
-                mx.eqABtn.triggerClick(); pump (2);
+                mx.eqABtn.triggerClick(); settle(); pump (2);
                 const bool backA = ! pg.eq().onB && pg.eq().band[0] == withA.band[0] && pg.eq().points() == 1;
                 const bool copied = runMenu (mx.eqABMenuItems(), "COPY A TO B") && pg.eq().altUsed() && pg.eq().alt[0] == pg.eq().band[0];
                 if (! (keys && byp && onB && backA && copied)) { allOk = false; why << " [" << (pg.owner.isEmpty() ? juce::String ("INSTRUMENT 01") : pg.owner.trim()) << ": keys " << (int) keys << " bypass " << (int) byp
@@ -11908,7 +11910,7 @@ struct Ui2Test
             const float want[3][3] = { { 0.1f, 0.11f, 0.33f }, { 0.2f, 0.22f, 0.33f }, { 0.4f, 0.44f, 0.33f } };
             for (int pt = 0; pt < 3; ++pt)
             {
-                if (pt > 0) { mx.meterBtn.triggerClick(); pump (2); }
+                if (pt > 0) { mx.meterBtn.triggerClick(); settle(); pump (2); }
                 for (int strip : { 0, 16, 18 }) mx.tickStripsWith (hm);
                 const float a = mx.stripMeterLevel (0), b = mx.stripMeterLevel (16), c = mx.stripMeterLevel (18);
                 seen << " [" << pt << ": " << a << " " << b << " " << c << "]";
@@ -11916,7 +11918,7 @@ struct Ui2Test
                 if (pt == 1 && w == 1440) snapTo (ed, out, "cp16_item39_meter_pre_fader_polar.png");
             }
             const bool namedInput = mx.meterBtn.getButtonText() == "METER: INPUT" && mx.meterBtn.getToggleState() && r.proc->player.meterPointsWanted.load();
-            mx.meterBtn.triggerClick(); pump (2);
+            mx.meterBtn.triggerClick(); settle(); pump (2);
             const bool backPost = mx.meterPoint() == 0 && ! r.proc->player.meterPointsWanted.load() && mx.meterBtn.getButtonText() == "METER: POST";
             // the group strips too (GROUPS view): PRE shows a group's pre-fader level
             prv::Player::Meters g = hm; g.group[0] = 0.05f; g.groupPre[0] = 0.15f; g.groupIn[0] = 0.25f;
@@ -12191,6 +12193,9 @@ static void catchXErrors()
 
 int main (int argc, char** argv)
 {
+    // (NEW-091, 26 Dec 2026) the app looks at plug-ins in helper copies of the program it runs in (--prv-scan). In a test program that copy ran the whole test again,
+    // which scanned again...: on a Mac, which always has plug-ins to look at, they piled up until the machine stopped answering. A helper finds nothing and ends
+    for (int i = 1; i < argc; ++i) if (juce::String (argv[i]) == "--prv-scan") return 0;
    #if JUCE_LINUX
     catchXErrors();
    #endif
