@@ -207,6 +207,7 @@ jobs:
           esac 2>&1 | tee "$PART/log.txt"
           s="${PIPESTATUS[0]}"
           kill "$watch" 2>/dev/null || true
+          sleep 3; left="$(pgrep ui2_test | wc -l | tr -d ' ' || true)"; echo "test programs left running: $left"; [ "$left" = 0 ] || s=1   # (NEW-091)
           n="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1
           if [ "$s" = 0 ]; then say success "done: $(tail -1 "$PART/log.txt")"; else say failure "$(grep -m1 "^NOT PASSED" "$PART/log.txt" || tail -1 "$PART/log.txt")"; fi
           exit "$s"
