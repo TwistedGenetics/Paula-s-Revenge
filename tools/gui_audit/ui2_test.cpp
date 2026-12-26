@@ -7161,7 +7161,7 @@ struct Ui2Test
             const auto back = prv::ui::bankRoutesOn (song, 1, ins, param);
             const bool undone = back.size() == 1 && std::abs (back[0].amount - a0) < 1e-5f;
             check (mapped && marked && nothing && ring && undone, "PW.6 drag and drop" + at + ": DRAW 2's tab dragged onto a knob with the mouse - mapped, one undo step " + juce::String (mapped ? "yes" : "NO") + ", the knob says so (" + (k != nullptr ? k->modTag : juce::String ("-")) + ") "
-                   + (marked ? "yes" : "NO") + "; let go on nothing: nothing " + (nothing ? "yes" : "NO") + "; its ring dragged: the depth " + juce::String (a0, 2) + " > " + juce::String (a1, 2) + ", the value kept " + (ring ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO"));
+                   + (marked ? "yes" : "NO") + "; let go on nothing: nothing " + (nothing ? "yes" : "NO") + "; its ring dragged: the depth " + juce::String (a0, 2) + " > " + juce::String (a1, 2) + ", the value kept " + (ring ? "yes" : "NO") + "; undone " + (undone ? "yes" : "NO") + (mapped ? juce::String() : " [dock " + juce::String ((int) dk.size()) + " " + dk.getBounds().toString() + ", tab " + dk.tabBounds (src).toString() + ", knob " + (k != nullptr ? k->getBounds().toString() + " showing " + juce::String ((int) k->isShowing()) : juce::String ("none")) + ", view " + juce::String ((int) st.view) + ", window " + ed.getScreenBounds().toString() + "]"));
             // several sources on one control: each its own depth, the one picked in the dock is the one the ring drags
             prv::ui::mapBankSource (pr, 1, 0, ins, param, 0.4f, "SUB: X"); prv::ui::mapBankSource (pr, 1, prv::kBankEnv0 + 2, ins, param, -0.2f, "SUB: X");
             dk.selectSource (prv::kBankEnv0 + 2); tick();
