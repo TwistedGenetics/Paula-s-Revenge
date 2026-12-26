@@ -1144,7 +1144,8 @@ static void popupOf (juce::Component& target, std::vector<std::pair<juce::String
     juce::PopupMenu m;
     for (size_t i = 0; i < items.size(); ++i) m.addItem ((int) i + 1, items[i].first);
     auto shared = std::make_shared<decltype (items)> (std::move (items));
-    prv::ui::styleMenu (m); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
+    prv::ui::styleMenu (m); auto at = juce::PopupMenu::Options().withTargetComponent (&target); if (modern::appliesTo (target) && modern::live().polar() && target.getTopLevelComponent() != nullptr && target.getTopLevelComponent()->getLocalPoint (&target, juce::Point<int>()).y > target.getTopLevelComponent()->getHeight() / 2) at = at.withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::upwards);   // (PW.7: as approved, over the window)
+    m.showMenuAsync (at, [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
 }
 
 std::vector<std::pair<juce::String, std::function<void()>>> SequencePanel::editMenuItems()
@@ -2780,23 +2781,26 @@ bool InstrumentPanel::loadInstrument (int r, const juce::File& f)
     return true;
 }
 
+void InstrumentPanel::browseInstrument (int r)
+{
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    chooser = std::make_unique<juce::FileChooser> ("Load an instrument", instrumentFolder(), juce::String ("*") + kInstrumentExt);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, r] (const juce::FileChooser& fc)
+    {
+        if (safe != nullptr && fc.getResult().existsAsFile()) safe->loadInstrument (r, fc.getResult());
+    });
+}
+
 void InstrumentPanel::showLoadInstrument (int r)
 {
+    if (onShowSaved && onShowSaved (r)) return;
     juce::Component::SafePointer<InstrumentPanel> safe (this);
     auto files = instrumentFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + kInstrumentExt);
     std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
     std::vector<MenuItem> items;
     for (const auto& f : files)
         items.push_back ({ f.getFileNameWithoutExtension().toUpperCase(), [safe, r, f] { if (safe != nullptr) safe->loadInstrument (r, f); } });
-    items.push_back ({ "ANOTHER FILE...", [safe, r]
-    {
-        if (safe == nullptr) return;
-        safe->chooser = std::make_unique<juce::FileChooser> ("Load an instrument", instrumentFolder(), juce::String ("*") + kInstrumentExt);
-        safe->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, r] (const juce::FileChooser& fc)
-        {
-            if (safe != nullptr && fc.getResult().existsAsFile()) safe->loadInstrument (r, fc.getResult());
-        });
-    } });
+    items.push_back ({ "ANOTHER FILE...", [safe, r] { if (safe != nullptr) safe->browseInstrument (r); } });
     items.push_back ({ "SHOW THE INSTRUMENTS FOLDER", [] { auto d = instrumentFolder(); d.createDirectory(); d.revealToUser(); } });
     showMenu ("LOAD INTO INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2)
               + (files.isEmpty() ? juce::String (" (NONE SAVED YET)") : juce::String()), std::move (items));

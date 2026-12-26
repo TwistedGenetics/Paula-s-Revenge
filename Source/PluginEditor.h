@@ -102,6 +102,7 @@ public:
     // LOAD's tabs (and the instrument list's right-click): 0 SAMPLES (the browser), 1 VST / AU (the instrument
     // plug-ins), 2 MIDI OUT (the outputs), 3 CV OUT (asks first: it turns the instrument into one), 4 SYNTHS
     // (the built-in synths: SUB, GRANULAR)
+    bool showSavedInstruments (int instrument);       // (PW.7, POLAR) LOAD > SAVED INSTRUMENT as a page
     void openLoad (int kind);
     // (Production Workflow item 57) REPLACE - KEEP SETTINGS: what replaces instrument i's sound source - a sample file, a built-in synth,
     // a VST / AU synth (the processor's replaceKeepingSettings does it); from the instrument's right-click and MORE

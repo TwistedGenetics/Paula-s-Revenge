@@ -492,7 +492,7 @@ LOAD in the instrument panel opens a browser in place of the pattern. Every samp
 | `Alt` + a letter | Jump to the next name starting with it |
 | `Esc` | Close |
 
-**In POLAR**, LOAD has five tabs: **SAMPLES**, **SYNTHS**, **VST / AU**, **MIDI OUT** and **CV OUT**. **SEARCH SAMPLES** shows only the files and folders here whose names hold what you type. SYNTHS shows every built-in synth as a large key: a press picks it, a second press, `Enter` or **LOAD INTO** loads it. An effect slot's **EFFECT...** opens the same kind of page for effects, with **BUILT-IN** and **VST / AU** tabs, a search and CANCEL.
+**In POLAR**, LOAD has five tabs: **SAMPLES**, **SYNTHS**, **VST / AU**, **MIDI OUT** and **CV OUT**. **SEARCH SAMPLES** shows only the files and folders here whose names hold what you type. **SAVED INSTRUMENT** (LOAD's first question, or MORE > LOAD INSTRUMENT...) lists your saved instruments, with a search, **ANOTHER FILE...** and **SHOW THE FOLDER**. SYNTHS shows every built-in synth as a large key: a press picks it, a second press, `Enter` or **LOAD INTO** loads it. An effect slot's **EFFECT...** opens the same kind of page for effects, with **BUILT-IN** and **VST / AU** tabs, a search and CANCEL.
 
 Shortcut buttons cover Home, Music, Desktop, Downloads, Documents and Drives; FINDER… opens the normal Mac file dialog.
 

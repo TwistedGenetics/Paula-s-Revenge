@@ -699,6 +699,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (loadClose); addChildComponent (synthTiles);
     loadClose.onClick = [this] { if (synthTilesOpen || proc.editorState.view == View::Browser) { synthTilesOpen = false; browser.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); } else setView (View::Pattern); };
     synthTiles.onCancel = [this] { synthTilesOpen = false; setView (returnView); };
+    instruments.onShowSaved = [this] (int i) { return showSavedInstruments (i); };
+    synthTiles.extra[0].setButtonText ("ANOTHER FILE..."); synthTiles.extra[1].setButtonText ("SHOW THE FOLDER");
+    synthTiles.extra[0].onClick = [this] { const int i = proc.editorState.instrument; synthTilesOpen = false; setView (returnView); instruments.browseInstrument (i); };
+    synthTiles.extra[1].onClick = [] { auto d = prv::instrumentFolder(); d.createDirectory(); d.revealToUser(); };
     instruments.openSampleEditor = [this]
     {
         // EDIT opens the instrument: a sample's editor, a built-in synth's panel, CHOPPAGE's panel in its page, a
@@ -2174,7 +2178,7 @@ void PaulaEditor::resized()
         {
             loadTab[k].setBounds (k < 4 ? row.removeFromLeft (w) : row); row.removeFromLeft (gap);
             loadTab[k].setVisible (tabsLaidOut);
-            loadTab[k].setToggleState (lit >= 0 && k == tabOfKind[lit], juce::dontSendNotification);
+            loadTab[k].setToggleState (lit >= 0 && lit < 5 && k == tabOfKind[lit], juce::dontSendNotification);
         }
         browser.setBounds (tabbed);
         synthPage.setBounds (tabsLaidOut && lit == 1 ? tabbed : main);
@@ -2204,7 +2208,7 @@ bool PaulaEditor::loadTabsShown() const { return loadTabShown() >= 0; }
 int PaulaEditor::loadTabShown() const
 {
     const auto v = proc.editorState.view;
-    if (v == View::Browser) return synthTilesOpen ? 4 : 0;
+    if (v == View::Browser) return synthTilesOpen ? (synthTiles.asRows ? 5 : 4) : 0;   // (5: SAVED INSTRUMENTS, under the same tabs)
     if (v == View::Synth && synthPage.isBrowsing()) return 1;
     if (v == View::MidiOut && midiPage.isBrowsing()) return 2;
     return -1;
@@ -2488,6 +2492,30 @@ void PaulaEditor::replaceKeepSettings (int i)
     });
 }
 
+// (PW.7) the approved SAVED INSTRUMENTS: the folder's instruments as a list, with a search; LOAD (or a double-click) takes one
+bool PaulaEditor::showSavedInstruments (int i)
+{
+    if (! modernUi || ! prv::ui::modern::live().polar()) return false;
+    auto files = prv::instrumentFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + prv::kInstrumentExt);
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
+    const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
+    std::vector<prv::ui::TilePage::Tile> rows;
+    for (int k = 0; k < files.size(); ++k) rows.push_back ({ files[k].getFileName(), "SAVED INSTRUMENT", k });
+    synthTiles.showCancel = false; synthTiles.asRows = true;
+    synthTiles.onChoose = [this, files, i] (int k)
+    {
+        if (k < 0 || k >= files.size()) return;
+        const auto back = returnView; synthTilesOpen = false; synthTiles.setVisible (false);
+        setView (back); instruments.loadInstrument (i, files[k]);
+    };
+    if (proc.editorState.view != View::Browser) setView (View::Browser);
+    synthTilesOpen = true;
+    synthTiles.open (std::move (rows), files.isEmpty() ? -1 : 0, "SAVED INSTRUMENTS (.PRVI)", "LOAD INTO " + hex, "SEARCH SAVED INSTRUMENTS");
+    resized(); synthTiles.grabKeyboardFocus();
+    setStatus ("INSTRUMENT " + hex + ": PICK ONE OF YOUR INSTRUMENTS, THEN LOAD (UNDO BRINGS BACK WHAT WAS THERE)");
+    return true;
+}
+
 void PaulaEditor::openLoad (int kind)
 {
     const int i = proc.editorState.instrument;
@@ -2511,7 +2539,7 @@ void PaulaEditor::openLoad (int kind)
                 { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
             std::vector<prv::ui::TilePage::Tile> tiles; int now = -1;
             for (int k = 0; k < (int) std::size (all); ++k) { tiles.push_back ({ all[k].name, all[k].detail, k }); if (all[k].key != nullptr && in.pluginKey == all[k].key) now = k; }
-            synthTiles.showCancel = false;
+            synthTiles.showCancel = false; synthTiles.asRows = false;
             synthTiles.onChoose = [this, hex] (int k)
             {
                 if (k < 0 || k >= (int) std::size (all)) return;

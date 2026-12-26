@@ -249,6 +249,15 @@
             check (open && all == t.numTiles() && found >= 1 && found < all && notYet && loaded && pr.song.instruments[2].pluginKey != prv::kReeseKey,
                    "PW.7 LOAD, SYNTHS: " + juce::String (all) + " keys, a search finds " + juce::String (found) + "; a press picks " + juce::String (notYet ? "yes" : "NO") + ", LOAD loads " + (loaded ? "yes" : "NO") + ", UNDO");
         }
+        {   // LOAD > SAVED INSTRUMENT: the same page as a list; one saved here, found by the search, loaded, undone
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; fresh (r); auto& t = ed.synthTiles;
+            const juce::String name = "PW7 LOOK " + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)); const auto file = prv::instrumentFolder().getChildFile (name + prv::kInstrumentExt);
+            ed.instruments.saveInstrument (1, name); pr.editorState.instrument = 4; ed.refreshAll(); ed.instruments.showLoadInstrument (4); tick (r);
+            const bool open = file.existsAsFile() && t.isVisible() && t.asRows && ed.loadTabShown() == 5 && t.numShown() >= 1; t.searchField().setText (name); pump (4); const int found = t.numShown();
+            if (found == 1) t.mouseDown (mouseAt (t, t.rowBounds (0).getCentre())); const bool notYet = ! pr.song.instruments[4].isPlugin(); t.loadBtn.triggerClick(); settle(); tick (r);
+            const bool loaded = pr.song.instruments[4].pluginKey == prv::kAcidKey && ! t.isVisible(); pr.history.undo(); tick (r); file.deleteFile();
+            check (open && found == 1 && notYet && loaded && ! pr.song.instruments[4].isPlugin(), "PW.7 LOAD, SAVED INSTRUMENTS: a list " + juce::String (open ? "yes" : "NO") + ", the search finds the one saved (" + juce::String (found) + "), a press picks it, LOAD loads it " + (loaded ? "yes" : "NO") + ", UNDO");
+        }
         for (const char* key : { prv::kAcidKey, "" })   // NEW-081: a list opened from LOAD stays, over a synth and over a MIDI OUT
         {
             Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; fresh (r); prv_test::addTestPlugins (pr.pluginHost, { { "PRV SYNTH A", true, 560, 200, false } });
@@ -257,6 +266,13 @@
             ed.openLoad (tab); for (int i = 0; i < 12; ++i) { ed.timerCallback(); pump (2); }
             const bool stays = pr.editorState.view == (tab == 1 ? V::Synth : V::MidiOut);
             check (stays && (tab == 2 || midi), "NEW-081: LOAD's " + juce::String (tab == 1 ? "VST / AU" : "MIDI OUT") + " list stays open over a " + (tab == 1 ? "MIDI OUT" : "synth") + " instrument");
+        }
+        {   // NEW-085: a tip that is up over a control takes neither the source dropped on it nor a press
+            Rig r (22, 1440, 940); auto& ed = *r.ed; fresh (r); RealWindow w (r); ed.goNav (N::Builtin); tick (r); juce::TooltipWindow* tip = &ed.tips;
+            prv::ui::PixSlider* k = nullptr; for (int i = 0; i < 12 && k == nullptr; ++i) if (auto* s = ed.getEnginePage().sliderFor (i); s != nullptr && s->knob && s->getWidth() > 0 && prv::ui::modTargetAt (ed, ed.getLocalPoint (s, s->getLocalBounds().getCentre()).toFloat()).valid()) k = s;
+            bool covered = false, found = false;
+            if (tip != nullptr && k != nullptr) { const auto at = ed.getLocalPoint (k, k->getLocalBounds().getCentre()); tip->displayTip (ed.localPointToGlobal (at), "A TIP"); tip->setBounds (juce::Rectangle<int> (160, 60).withCentre (at)); tip->setVisible (true); tip->toFront (false); covered = tip->getBounds().contains (at) && tip->isVisible(); found = prv::ui::modTargetAt (ed, at.toFloat()).valid(); }
+            check (covered && found, "NEW-085: a tip up over a dial (" + juce::String (covered ? "yes" : "NO") + (covered ? "" : tip == nullptr ? ": no tip window" : k == nullptr ? ": no dial" : ": " + tip->getBounds().toString() + " visible " + juce::String ((int) tip->isVisible())) + ") - a source dropped there still finds the dial " + juce::String (found ? "yes" : "NO"));
         }
         {   // RECORD SAMPLE: armed or recording, the choices wait for STOP
             Rig r (22, 1440, 940); auto& ed = *r.ed; fresh (r); ed.toggleSample(); auto& p = ed.samplePage; const auto t0 = p.trigger; p.setTrigger (prv::RecTrigger::Threshold); tick (r);
@@ -322,6 +338,7 @@
                 juce::PopupMenu::dismissAllActiveMenus(); pump (4); shown.reset(); line ("   " + juce::String (name) + " " + sz);
                 pr.player.stop(); prv::ui::BankPreview::get().setOn (false); prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
             };
+            auto find2 = [] (const char* n) { const auto& ps = prv::builtinParams (prv::kAcidKey); for (int i = 0; i < (int) ps.size(); ++i) if (juce::String (ps[(size_t) i].name).containsIgnoreCase (n)) return i; return 1; };
             one ("home", [] (Rig&) {});
             one ("home_playing", [] (Rig& r) { r.proc->player.playSong(); r.play (120); });
             one ("home_recording", [] (Rig& r) { r.proc->editorState.editMode = true; r.proc->player.playSong(); r.play (120); r.ed->refreshAll(); });
@@ -380,6 +397,11 @@
             one ("browser", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.selectRow (4, true); pump (10); }); one ("browser_synths", [] (Rig& r) { r.ed->openLoad (4); });
             one ("browser_search", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.search.setText ("172"); pump (4); });
             one ("load_ask", [&] (Rig& r) { files(); r.ed->openLoad (0); r.ed->browser.setDirectory (juce::File ("/tmp/pw7files")); r.ed->browser.selectRow (4, false); pump (4); r.ed->browser.loadSelected(); pump (6); });
+            one ("browser_saved", [] (Rig& r) { auto d = prv::instrumentFolder(); d.createDirectory(); juce::Array<juce::File> made; for (const char* n : { "Amen Kit", "Acid Roller", "Deep Sub", "Atmos Pad" }) { auto f = d.getChildFile (juce::String (n) + ".prvi"); if (! f.existsAsFile()) { f.create(); made.add (f); } } r.ed->instruments.showLoadInstrument (1); settle(); for (auto& f : made) f.deleteFile(); });
+            one ("fx2", [] (Rig& r) { r.proc->withLock ([&] { prv::initFxSlot (r.proc->song.mixer.slot (prv::instrumentSlot (1, 1)), prv::FxType::Compressor); }); r.proc->updateMixerEffects(); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().fxTabBtn[1].onClick(); settle(); });
+            one ("fx_host", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false } }); r.proc->pluginHost.showWindows = false; auto& mx = r.ed->getMixer(); r.ed->goNav (N::InstrFx); settle(); mx.fxTabBtn[3].onClick(); settle(); if (mx.pickingEffect) mx.pickCancelBtn.triggerClick(); settle(); chooseTestEffect (mx, "PRV FX A"); pump (40); });
+            one ("inst_more", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->instruments.moreBtn.triggerClick(); pump (30); });
+            one ("synth_popup", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->goNav (N::Builtin); settle(); if (auto* s = r.ed->getEnginePage().sliderFor (find2 ("CUTOFF")); s != nullptr && s->onRightClick) s->onRightClick(); pump (30); });
             one ("fxpicker", [] (Rig& r) { r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showEffectMenu(); settle(); });
             one ("fxplugins", [] (Rig& r) { prv_test::addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 560, 200, false }, { "PRV FX B", false, 560, 200, false } }); r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showPluginList (true); settle(); });
             one ("browser_midi", [] (Rig& r) { r.ed->openLoad (2); });

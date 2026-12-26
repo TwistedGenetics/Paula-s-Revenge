@@ -51,7 +51,7 @@ private:
 class TipWindow : public juce::TooltipWindow
 {
 public:
-    explicit TipWindow (juce::Component* parent) : juce::TooltipWindow (parent, 600) { setLookAndFeel (&look); }
+    explicit TipWindow (juce::Component* parent) : juce::TooltipWindow (parent, 600) { setLookAndFeel (&look); setInterceptsMouseClicks (false, false); }   // (NEW-085: a tip never takes the press or the drop meant for the control under it)
     ~TipWindow() override { setLookAndFeel (nullptr); }
     static bool active() { return Theme::presentationOf (Theme::skin.id) != Theme::Presentation::Vintage; }
     juce::String getTipFor (juce::Component& c) override

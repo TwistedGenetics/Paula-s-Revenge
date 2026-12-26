@@ -341,6 +341,8 @@ public:
     int  applyInstrumentPurgeNow();
     void askSaveInstrument (int instrument);   // SAVE INSTRUMENT...: asks for the name
     std::vector<std::pair<juce::String, std::function<void()>>> moreItems();   // (PG-010) MORE's lines
+    void browseInstrument (int instrument);                             // (ANOTHER FILE...)
+    std::function<bool (int instrument)> onShowSaved;                  // (PW.7, POLAR) the approved SAVED INSTRUMENTS page (true: shown)
     void showLoadInstrument (int instrument);                          // the folder's instruments, a menu
     static juce::String fileNameFor (const juce::String& name);       // "REESE HIT" -> "REESE HIT.prvi" (safe for files)
 
