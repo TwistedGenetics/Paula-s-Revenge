@@ -1,0 +1,19 @@
+NEW-085 / NEW-086, 26 Dec 2026, Linux
+
+== pw7Drag (the correction taken out, then put back)
+  PASS  NEW-085: a tip up over a dial (yes) - a source dropped there still finds the dial yes
+PW.7 NEW-085: SOURCES DRAGGED ONTO DIALS UNDER A TIP, AND THE ASSIGNMENT AFTERWARDS
+  PASS  NEW-085 (1280 x 800): a tip that came up by itself (424 302 283 71) over a dial, the source dragged there with the mouse: without the correction 0 of 10 mapped (none expected), with it 10 of 10; the tip up in 10 and 10
+  PASS  NEW-085 (1280 x 800): assigned yes; the ring sets the depth, the dial's value kept yes; the matrix shows the same depth yes, its change is on the dial yes; REMOVE there clears both yes; UNDO brings both back yes
+  PASS  NEW-085 (1440 x 940): a tip that came up by itself (425 350 315 77) over a dial, the source dragged there with the mouse: without the correction 0 of 10 mapped (none expected), with it 10 of 10; the tip up in 10 and 10
+  PASS  NEW-085 (1440 x 940): assigned yes; the ring sets the depth, the dial's value kept yes; the matrix shows the same depth yes, its change is on the dial yes; REMOVE there clears both yes; UNDO brings both back yes
+
+== pw6Interface before the check was corrected, by the dock size saved on the computer (each run twice)
+saved 0 (folded): 4 fails, the drop aimed at 1070, 448.85 - the signature of the 'intermittent' failure
+saved 2 (FOCUS):  2 fails, both at 1024 x 700
+saved 1 (normal): 0 fails
+== after
+saved 0: 0 fails; saved 2: 0 fails; forced folded (UI2_DOCK=0): 4 fails again, 'at the start: the dock 0'
+
+== pw6Interface, 24 runs, four at a time on two cores
+before the waits were corrected: 6 matrix ON / OFF and 1 plug-in window failure in 24 runs; after: 24 of 24 clean

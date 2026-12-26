@@ -1,6 +1,6 @@
 # PW.7 — The approved POLAR interface, the WP3 review corrections and the PW.6 studio faults (26 Dec 2026)
 
-**For the independent engineering review.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
+**Reviewed by ChatGPT on 26 Dec 2026: provisionally accepted for Mac studio testing, NEW-085 to be verified first. That is done: section 9.** Branch `pw/pw7-polar`, from `pw/wp3-storage` `d2dd69d`; code `23953e0`.
 Authorised by docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md; brief and references in docs/design/approved-polar-v3-2026-12-25/.
 **Linux only: native NOT RUN.** No Mac build, package, release or merge. The PW.6 candidate (`a1446fc`, run 51800112596) is untouched and is not re-marked.
 
@@ -72,7 +72,7 @@ They measure different places. A track's meter reads that track after its own fa
 | Mac, Windows | **NOT RUN** |
 
 - Many existing layout checks described the older POLAR (key positions, dial limits, row heights, FADERS' contents). They now describe the approved one, each with its reason beside it. No sound, timing or safety limit was loosened.
-- **An intermittent failure.** In two of the first five whole runs, the drag-a-source check failed at 1440 x 940, with the matrix checks that follow from it; alone it always passed. NEW-085 is the likely cause, not a proven one. The check now prints whether a tip was showing.
+- **The intermittent failure is explained (section 9):** it was the test, not the modulation, and not NEW-085 as this report first suggested.
 - "Before" images are from the start of PW.7; 36 states have one.
 
 ## 6. Limits and what isn't proven
@@ -100,4 +100,32 @@ They measure different places. A track's meter reads that track after its own fa
 | 14 | PW-WP3's twelve checks (PW_WP3_PACKAGE_REPORT.md s7) | As written there |
 
 ## 8. Next
-ChatGPT's independent review. Then one consolidated Mac build (PW-WP3, PW.7 and NEW-075 together), only when Jamie authorises it; the last one took about 56 minutes. First check on it: pw7NativeMinimise.
+One consolidated Mac build, only when Jamie authorises it (section 9). First check on it: pw7NativeMinimise.
+
+## 9. After the review: NEW-085 verified, the candidate ready (26 Dec 2026)
+**Candidate: `8880643` on `pw/pw7-polar`, 1.01.0-beta.3.1-pw.7.** Since the reviewed `23953e0` only tests and the version label changed; the app's source is the same.
+
+### What was found
+1. **NEW-085 is real, and the correction works.** Real mouse events, with tips that came up by themselves over a dial, at 1280 x 800 and 1440 x 940: with the correction taken out **0 of 20** drags landed; with it **20 of 20**.
+2. **It was not the cause of the intermittent failure.** That failure came back with the correction in and no tip showing. The cause is **NEW-086, a fault in the tests**: the modulation dock's size is remembered on the computer, an earlier run had left it folded, and a folded dock has no tab to drag. With the folded size saved it fails every time; with the normal size it never does. Every run now starts from the normal size.
+3. Under deliberate overload, two other checks clicked before the last action had finished. They now wait for the event. No limit was loosened, and no app code changed.
+4. **NEW-087 (open, small):** in the smallest window, 1024 x 700, the dock's FOCUS size leaves no room for the mixer's faders or a plug-in's dials. BALANCED is fine. Not changed, as the layout is approved.
+
+### Results
+| Check | Result |
+|---|---|
+| Assign, depth by the ring, depth in the matrix, REMOVE, UNDO; dial and matrix agree throughout | Pass at both sizes (pw7Drag) |
+| ui2_test, whole | **2,265 / 2,265** |
+| The interface section, 24 runs, four at once on two cores | 24 of 24 clean (before: 7 failures in 24 runs) |
+| The eight sections new to the Mac, under the Mac display's rules (simulated on Linux) | All pass. A8's real check is NOT RUN here |
+| The GUI tests through Clang | Compile without errors |
+| ctest, heritage, Clang / FMA, sanitizers | **Not repeated:** the app's source hasn't changed since section 5 |
+
+Evidence: docs/engineering/evidence/pw7_2026-12-26/new085_new086.txt.
+
+### The Mac build, when authorised
+- **In it:** the POLAR interface; PW-WP3's storage and archives with IR1-IR3; the PW.6 corrections (A2, A8, D3, NEW-078, NEW-081); NEW-085; and the native checks of NEW-075, A8 and LEARN.
+- **How:** the usual workflow, unchanged: one commit on a new `integration/pw7-mac` branch, Mac only. The last run took 56 minutes; allow about 60 to 65, as there are more interface checks. Its cost is that many macOS runner minutes on the GitHub plan.
+- **If a gate fails:** it is investigated and reported. There is no automatic second run.
+- **Fallback:** the PW.6 DMG, run 51800112596, artifact 17855928442, stays available on GitHub until 25 Mar 2027.
+- **Not provable by the runner:** real vendor plug-ins, iCloud, external drives and how it feels in the studio. Those are in section 7.

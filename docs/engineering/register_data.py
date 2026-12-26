@@ -560,12 +560,24 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-087', "In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials", 'L',
+  'Source/ui/BankDock.*; Source/ui/MixerPage.cpp',
+  'CONFIRMED',
+  "Found in the NEW-085 / NEW-086 check (UI2_DOCK=2). FOCUS gives the dock most of the page. BALANCED, the size a new user gets, is fine there, and FOCUS is fine in the larger windows checked.",
+  "Not changed: the layout is approved. For the owner, if he ever uses FOCUS in a window that small.",
+  'G2', status='OPEN')
+I('NEW-086', "ui2_test's drag-a-source check failed now and then at 1440 x 940: it started with the modulation dock folded, as an earlier run had left it on the computer", 'L',
+  'tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_2026-12-26/new085_new086.txt',
+  'CONFIRMED',
+  "The dock's size is a preference kept on the computer. The runs that photograph the folded dock left it folded; the next run's first page then had no tab to drag. With the folded size saved the check fails every time with the same signature; with the normal size it passes every time. First put down to NEW-085 (likely, not proven): that was wrong. The modulation itself was not at fault.",
+  "CORRECTED in the tests (8880643): every run starts from the normal size, and the photographs put the user's size back. Three checks that waited a fixed time now wait for the event; no limit was loosened. 24 of 24 runs clean on an overloaded machine. Native NOT RUN.",
+  'G2', status='CORRECTED', fix='8880643')
 I('NEW-085', "A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop", 'L',
   'Source/ui/Tooltips.h TipWindow; Source/ui/ModDrop.h modTargetAt',
   'CONFIRMED',
-  "Found in PW.7 from an intermittent failure of ui2_test's drag check at 1440 x 940 (runs 3 and 5 of 5 whole runs; it passed alone every time). Shown directly: with a tip up over a dial, the drop finds no control. A hand rarely meets it, as a tip goes away soon after the button is pressed. That the intermittent failure was this is likely, not proven: the check now prints whether a tip was up.",
-  "CORRECTED in PW.7: a tip never takes a press or a drop. ui2_test pw7Look, which fails without the correction. Linux only; native NOT RUN.",
-  'G2', status='CORRECTED', fix='pw/pw7-polar')
+  "Found in PW.7 while looking into NEW-086, a different fault. A hand rarely meets it, as a tip goes away soon after the button is pressed.",
+  "CORRECTED in PW.7 (23953e0): a tip never takes a press or a drop. ui2_test pw7Drag, real mouse events and tips that came up by themselves, at 1280 x 800 and 1440 x 940: with the correction taken out 0 of 20 drags land, with it 20 of 20; then depth by the ring, depth in the matrix, REMOVE and UNDO, the dial and the matrix agreeing throughout. Linux only; native NOT RUN.",
+  'G2', status='CORRECTED', fix='23953e0')
 I('NEW-084', "In a full-screen window, minimising a hosted plug-in's window put the whole app in the Dock and it could not be brought back (owner, PW.6 studio test A8)", 'H',
   'Source/PluginHost.cpp; Source/PluginWindowFront.*; Source/mac/PluginWindowFront.mm',
   'CONFIRMED',
@@ -859,7 +871,9 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
- "NEW-085":    ("CORRECTED", "PW.7 (26 Dec 2026): a tip never takes a press or a drop. Linux only; native NOT RUN."),
+ "NEW-087":    ("OPEN", "PW.7 review (26 Dec 2026): FOCUS in the smallest window; BALANCED is fine. For the owner."),
+ "NEW-086":    ("CORRECTED", "PW.7 review (26 Dec 2026): a test fault, proven and corrected in the tests. Native NOT RUN."),
+ "NEW-085":    ("CORRECTED", "PW.7 review (26 Dec 2026): shown with the correction out (0 of 20) and in (20 of 20). Linux only; native NOT RUN."),
  "NEW-084":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A8. Linux: the order of events; the real check is Mac only, NOT RUN. Owner confirmation pending."),
  "NEW-083":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's D3. CANCEL key and Esc. Linux only; native NOT RUN; owner confirmation pending."),
  "NEW-082":    ("CORRECTED", "PW.7 (26 Dec 2026): the owner's A2. Linux only; native NOT RUN; owner confirmation pending."),

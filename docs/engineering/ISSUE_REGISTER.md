@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **85**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **87**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 123 |
+| CONFIRMED | 125 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 7 |
@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **85**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 35 |
+| CORRECTED | 36 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 100 |
+| OPEN | 101 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-087](#new-087) | In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials | L | CONFIRMED | G2 | OPEN |
+| [NEW-086](#new-086) | ui2_test's drag-a-source check failed now and then at 1440 x 940: it started with the modulation dock folded, as an earlier run had left it on the computer | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-085](#new-085) | A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-084](#new-084) | In a full-screen window, minimising a hosted plug-in's window put the whole app in the Dock and it could not be brought back (owner, PW.6 studio test A8) | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-083](#new-083) | Esc did not always cancel LEARN on a hosted plug-in's page while the plug-in's own window had the keyboard (owner, PW.6 studio test D3, NOT SURE) | M | CONFIRMED | G2 | CORRECTED |
@@ -1781,14 +1783,31 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
+## NEW-087
+
+**In the smallest window (1024 x 700) the modulation dock's FOCUS size leaves no room for the mixer's faders, or for a hosted plug-in's dials** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/ui/BankDock.*; Source/ui/MixerPage.cpp`
+- **Evidence:** Found in the NEW-085 / NEW-086 check (UI2_DOCK=2). FOCUS gives the dock most of the page. BALANCED, the size a new user gets, is fine there, and FOCUS is fine in the larger windows checked.
+- **Plan:** Not changed: the layout is approved. For the owner, if he ever uses FOCUS in a window that small.
+
+## NEW-086
+
+**ui2_test's drag-a-source check failed now and then at 1440 x 940: it started with the modulation dock folded, as an earlier run had left it on the computer** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp; docs/engineering/evidence/pw7_2026-12-26/new085_new086.txt`
+- **Evidence:** The dock's size is a preference kept on the computer. The runs that photograph the folded dock left it folded; the next run's first page then had no tab to drag. With the folded size saved the check fails every time with the same signature; with the normal size it passes every time. First put down to NEW-085 (likely, not proven): that was wrong. The modulation itself was not at fault.
+- **Plan:** CORRECTED in the tests (8880643): every run starts from the normal size, and the photographs put the user's size back. Three checks that waited a fixed time now wait for the event; no limit was loosened. 24 of 24 runs clean on an overloaded machine. Native NOT RUN.
+- **Fix:** 8880643
+
 ## NEW-085
 
 **A modulation source dropped on a control whose tooltip was up did nothing: the tip took the drop** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/Tooltips.h TipWindow; Source/ui/ModDrop.h modTargetAt`
-- **Evidence:** Found in PW.7 from an intermittent failure of ui2_test's drag check at 1440 x 940 (runs 3 and 5 of 5 whole runs; it passed alone every time). Shown directly: with a tip up over a dial, the drop finds no control. A hand rarely meets it, as a tip goes away soon after the button is pressed. That the intermittent failure was this is likely, not proven: the check now prints whether a tip was up.
-- **Plan:** CORRECTED in PW.7: a tip never takes a press or a drop. ui2_test pw7Look, which fails without the correction. Linux only; native NOT RUN.
-- **Fix:** pw/pw7-polar
+- **Evidence:** Found in PW.7 while looking into NEW-086, a different fault. A hand rarely meets it, as a tip goes away soon after the button is pressed.
+- **Plan:** CORRECTED in PW.7 (23953e0): a tip never takes a press or a drop. ui2_test pw7Drag, real mouse events and tips that came up by themselves, at 1280 x 800 and 1440 x 940: with the correction taken out 0 of 20 drags land, with it 20 of 20; then depth by the ring, depth in the matrix, REMOVE and UNDO, the dial and the matrix agreeing throughout. Linux only; native NOT RUN.
+- **Fix:** 23953e0
 
 ## NEW-084
 
