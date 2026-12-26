@@ -1,10 +1,14 @@
 name: Mac preflight
 
 # (Owner, 26 Dec 2026: "implement targeted macOS preflight testing" on GitHub-hosted runners) The native Mac checks BEFORE a full universal build: Apple
-# Silicon only, the two test programs only, no app, no signing, no packages. A push to an integration branch whose newest commit says [mac preflight]
-# runs this alone; build.yml then stands aside, and it starts a full Mac build on an integration branch only for sources that passed here.
+# Silicon only, the test programs only, no app, no signing, no packages. A push to an integration branch whose newest commit says [mac preflight] runs this
+# alone; build.yml then stands aside, and it starts a full Mac build on an integration branch only for exactly the files that passed here.
 # Every start needs the owner's approval, as any Mac run does. Both runs use the same integration branch, so that the full build can use this one's
 # compiler cache (GitHub keeps caches apart by branch).
+#
+# (Run 51951890448: one long job; its machine stopped answering and every log went with it.) So: the programs are compiled once, in one job, and tested in
+# several short ones, each on a machine of its own; what each is doing is posted as a commit status every half minute; and "Report", on Linux, prints
+# everything the others left, whatever happened to them.
 on:
   push:
     branches: [ 'integration/**' ]
@@ -15,20 +19,25 @@ concurrency:
 
 permissions:
   contents: read
+  statuses: write   # the progress lines
+
+env:
+  OLD: 888064378c6eaa251b10ef03becfeaa7deb2fa50   # the candidate that crashed in run 51931947410
+  # what NEW-088 / A8 touch, in the acceptance run's order
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
 
 jobs:
-  macos:
-    name: Mac preflight (Apple Silicon, tests only)
+  build:
+    name: Compile (Apple Silicon), window code, project files
     if: ${{ contains(github.event.head_commit.message, '[mac preflight]') }}
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 50
+    outputs:
+      programs: ${{ steps.pack.outcome }}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
       CCACHE_COMPILERCHECK: content
-      OLD: 888064378c6eaa251b10ef03becfeaa7deb2fa50   # the candidate that crashed in run 51931947410
-      # what NEW-088 / A8 touch, in the acceptance run's order
-      WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +63,7 @@ jobs:
 
       # 1. a minute, no app: this window code alone must pass; then the failed run's, for its evidence only
       - name: Window code on its own
+        timeout-minutes: 8
         run: |
           set -o pipefail
           probe() { rm -f "evidence/window_probe_$1"; clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/$2\"" -framework Cocoa tools/gui_audit/window_probe.mm -o "evidence/window_probe_$1"; }
@@ -63,6 +73,7 @@ jobs:
       - name: The failed run's window code on its own (evidence only)
         if: ${{ !cancelled() }}
         continue-on-error: true
+        timeout-minutes: 8
         run: |
           git fetch -q --depth 1 origin "$OLD"
           mkdir -p old/mac && git show "$OLD:Source/mac/PluginWindowFront.mm" > old/mac/PluginWindowFront.mm && git show "$OLD:Source/PluginWindowFront.h" > old/PluginWindowFront.h
@@ -107,6 +118,7 @@ jobs:
       # 2. NEW-089: as the engine tests run it, and from a signed app, judged by macOS
       - name: Project files, compatibility and installers
         if: ${{ !cancelled() && steps.project.outcome == 'success' }}
+        timeout-minutes: 12
         run: |
           s=0
           ctest --test-dir build -R '^files\.(project|robustness)$' --no-tests=error --output-on-failure || s=1
@@ -125,7 +137,29 @@ jobs:
           shasum -a 256 guibuild/ui2_test | cut -d' ' -f1 | tee evidence/ui2_test.sha256
           ccache --show-stats | tee evidence/ccache.txt
 
-      # (kept even if a test fails below: the next run then compiles only what changed)
+      - name: The runner's own controls
+        id: controls
+        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        timeout-minutes: 12
+        run: python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
+
+      # the failed run's window file put back into the same program, as a second program (evidence only). Made just now and holding that code, or not at all
+      - name: The failed run's window code in the interface test (evidence only)
+        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          none() { echo "HISTORICAL REPRODUCTION: UNAVAILABLE - $1" | tee evidence/historical.txt; exit 0; }
+          test -s old/mac/PluginWindowFront.mm || none "the old window code could not be fetched"
+          mv guibuild/ui2_test guibuild/ui2_test_new; cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm
+          cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
+          made=yes; cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || made=no
+          cp evidence/PluginWindowFront.new.mm Source/mac/PluginWindowFront.mm
+          if [ "$made" = yes ] && [ -x guibuild/ui2_test ]; then mv guibuild/ui2_test guibuild/ui2_test_old; else made=no; rm -f guibuild/ui2_test; fi
+          mv guibuild/ui2_test_new guibuild/ui2_test
+          if [ "$made" = no ]; then tail -20 evidence/build_gui_old.log; none "the old window code did not compile"; fi
+          if ! grep -aq PrvPutAway_ guibuild/ui2_test_old; then rm guibuild/ui2_test_old; none "the program made does not hold the old window code"; fi
+
+      # (kept even if a test fails: the next run then compiles only what changed)
       - name: Keep the compiler cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@v4
@@ -133,61 +167,112 @@ jobs:
           path: .ccache
           key: ccache-mac-arm64-${{ github.run_id }}
 
-      - name: The runner's own controls
-        id: controls
-        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
-        run: python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
-
-      # 3. the plug-in windows, with this window code: each section alone, then all in one process
-      - name: Plug-in windows
+      # the programs, for the jobs below: the one just built and checked, by its SHA-256
+      - name: Hand over the programs
+        id: pack
         if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
         run: |
-          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built above, no other)
-          s=0
-          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows --only "$WINDOWS" --repeat 3 || s=1
-          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows_together --only "$WINDOWS" --together --repeat 5 || s=1
-          exit $s
-
-      # 4. everything, as the delivery gate will run it (one process), then each section alone
-      - name: The whole interface test
-        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
-        run: |
-          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built above, no other)
-          s=0
-          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/whole --together --timeout 30 || s=1
-          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/alone || s=1
-          exit $s
-
-      # 5. NEW-088's cause: the same program with only the failed run's window file put back, over the sections of that run up to the crash. Evidence, never a
-      # gate. A program is run only if it was made just now and holds that code; if it can't be made, that is said. Only a crash or an exception in the
-      # same section counts as the same failure: a failed check, a time-out or a crash elsewhere is named as what it is
-      - name: The failed run's window code again (evidence only)
-        if: ${{ !cancelled() && steps.controls.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          none() { echo "HISTORICAL REPRODUCTION: UNAVAILABLE - $1"; echo "**Historical reproduction: UNAVAILABLE** - $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-          test -s old/mac/PluginWindowFront.mm || none "the old window code could not be fetched"
-          upto="$(guibuild/ui2_test --list | sed '/^editorPresentation$/q' | paste -sd, -)"
-          cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm
-          rm -f guibuild/ui2_test; cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
-          made=yes; cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || made=no
-          cp evidence/PluginWindowFront.new.mm Source/mac/PluginWindowFront.mm
-          if [ "$made" = no ]; then rm -f guibuild/ui2_test; tail -20 evidence/build_gui_old.log; none "the old window code did not compile"; fi
-          test -x guibuild/ui2_test || none "no program was made"
-          grep -aq PrvPutAway_ guibuild/ui2_test || none "the program made does not hold the old window code"
-          mv guibuild/ui2_test guibuild/ui2_test_old
-          for t in 1 2 3; do
-            python3 tools/gui_audit/run_sections.py guibuild/ui2_test_old "evidence/old_code_$t" --only "$upto" --together --timeout 30 || true
-            r="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["runs"][0]; same=r["kind"] in ("crash","exception") and r["section"]=="editorPresentation"; print(("REPRODUCED: " if same else "NOT REPRODUCED: ")+r["kind"]+(" in "+r["section"] if r["section"] else "")+", "+str(r["raised"])+" macOS exceptions raised")' "evidence/old_code_$t/outcomes.json")"
-            echo "HISTORICAL REPRODUCTION, try $t: $r"; echo "- Historical reproduction, try $t: $r" >> "$GITHUB_STEP_SUMMARY"
-            case "$r" in REPRODUCED*) break ;; esac
-          done
-
-      - name: Keep the evidence
-        if: always()
-        uses: actions/upload-artifact@v4
+          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]
+          vst="$(find guibuild -type d -name '*.vst3' | grep -c .)"; [ "$vst" -ge 2 ] || { echo "::error::the VST3 test plug-ins were not built"; exit 1; }
+          old=; if [ -f guibuild/ui2_test_old ]; then old=guibuild/ui2_test_old; fi
+          find guibuild -type d -name '*.vst3' -prune > programs.txt; printf '%s\n' guibuild/ui2_test $old evidence/ui2_test.sha256 >> programs.txt
+          tar czf programs.tgz -T programs.txt; ls -l programs.tgz
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
         with:
-          name: mac-preflight
+          name: mac-preflight-programs
+          path: programs.tgz
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-preflight-evidence-build
           path: evidence
           retention-days: 60
-          if-no-files-found: warn
+
+  test:
+    name: ${{ matrix.part }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.programs == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    continue-on-error: ${{ matrix.part == 'historical' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # plug-in windows alone and together; the whole test in one process, as the delivery gate runs it; every section alone, in three shares;
+        # historical: the failed run's window code, evidence only
+        part: [ windows, whole, alone-1, alone-2, alone-3, historical ]
+    env:
+      PART: ${{ matrix.part }}
+      GH_TOKEN: ${{ github.token }}
+      PRV_PROGRESS: ${{ github.workspace }}/progress.txt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-preflight-programs
+      - name: Test
+        timeout-minutes: 32
+        run: |
+          tar xzf programs.tgz; mkdir -p "$PART"
+          [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built from this commit, no other)
+          say() { gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$1" -f context="mac preflight / $PART" -f description="$(cut -c1-138 <<< "$2")" > /dev/null 2>&1 || true; }
+          ( while sleep 30; do say pending "$(cat progress.txt 2>/dev/null || echo starting)"; done ) & watch=$!
+          run() { python3 tools/gui_audit/run_sections.py "$@"; }
+          s=0
+          case "$PART" in
+            windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 3 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 5 || s=1 ;;
+            whole) run guibuild/ui2_test "$PART/whole" --together --timeout 1500 || s=1 ;;
+            alone-*) run guibuild/ui2_test "$PART/alone" --share "${PART#alone-}/3" || s=1 ;;
+            historical)
+              if [ ! -f guibuild/ui2_test_old ]; then echo "HISTORICAL REPRODUCTION: UNAVAILABLE - see the build job"
+              else
+                upto="$(guibuild/ui2_test_old --list | sed '/^editorPresentation$/q' | paste -sd, -)"
+                for t in 1 2 3; do
+                  run guibuild/ui2_test_old "$PART/try_$t" --only "$upto" --together --timeout 480 || true
+                  # only a crash or an exception in the same section is the same failure
+                  r="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["runs"][0]; same=r["kind"] in ("crash","exception") and r["section"]=="editorPresentation"; print(("REPRODUCED: " if same else "NOT REPRODUCED: ")+r["kind"]+(" in "+r["section"] if r["section"] else "")+", "+str(r["raised"])+" macOS exceptions raised")' "$PART/try_$t/outcomes.json")"
+                  echo "HISTORICAL REPRODUCTION, try $t: $r" | tee -a "$PART/historical.txt"
+                  case "$r" in REPRODUCED*) break ;; esac
+                done
+              fi ;;
+          esac 2>&1 | tee "$PART/log.txt"
+          s="${PIPESTATUS[0]}"; [ "$PART" != historical ] || s=0
+          kill "$watch" 2>/dev/null || true
+          if [ "$PART" != historical ]; then n="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1; fi
+          if [ "$s" = 0 ]; then say success "done: $(tail -1 "$PART/log.txt")"; else say failure "$(grep -m1 "^NOT PASSED" "$PART/log.txt" || tail -1 "$PART/log.txt")"; fi
+          exit "$s"
+      # (the pictures stay behind: the logs, stacks and crash reports are the evidence)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-preflight-evidence-${{ matrix.part }}
+          path: |
+            ${{ matrix.part }}
+            !${{ matrix.part }}/**/pictures/**
+          retention-days: 60
+
+  report:
+    name: Report
+    needs: [ build, test ]
+    if: ${{ always() && contains(github.event.head_commit.message, '[mac preflight]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: mac-preflight-evidence-*
+          path: all
+      - name: Everything the Macs left
+        run: |
+          echo "compile: ${{ needs.build.result }}; tests: ${{ needs.test.result }}"
+          mkdir -p all
+          for p in build windows whole alone-1 alone-2 alone-3 historical; do
+            d="all/mac-preflight-evidence-$p"; echo "=================== $p"
+            if [ ! -d "$d" ]; then echo "NOTHING LEFT BY $p - it did not run, or its machine was lost"; continue; fi
+            if [ "$p" = build ]; then
+              cat "$d"/machine.txt "$d"/ccache.txt "$d"/historical.txt 2>/dev/null || true
+              for f in "$d"/probe_*.txt "$d"/signed_project_test.txt; do [ -f "$f" ] || continue; echo "--- $f"; { head -80 "$f"; echo "[...]"; tail -12 "$f"; } | cut -c1-220; done
+            else cat "$(find "$d" -name log.txt | head -1)" 2>/dev/null || echo "no log.txt"; fi
+          done

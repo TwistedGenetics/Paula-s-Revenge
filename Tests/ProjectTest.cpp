@@ -465,7 +465,7 @@ static void installers()
         const auto me = runningApp(); const auto z1 = d.getChildFile ("app.zip"), z2 = d.getChildFile ("app2.zip"); juce::int64 total = 0; for (const auto& f : me.findChildFiles (File::findFiles, true)) total += f.getSize();
         if (total < ((juce::int64) 1 << 30))
         {
-            for (auto z : { z1, z2 }) { ZipWriter w; String h; w.open (z, why); bool first = true; for (const auto& f : me.findChildFiles (File::findFiles, true)) { juce::MemoryBlock mb; f.loadFileAsData (mb); if (z == z2 && first) mb.append ("!", 1); first = false; w.add (filesafe::relativePath (f, me), mb.getData(), mb.getSize(), false, h, why); } w.finish (why); }
+            for (auto z : { z1, z2 }) { ZipWriter w; String h; w.open (z, why); bool first = true; for (const auto& f : me.findChildFiles (File::findFiles, true)) { juce::MemoryBlock mb; f.loadFileAsData (mb); if (z == z2 && first) mb.append ("!", 1); first = false; w.add ((me.hasFileExtension ("app") ? me.getFileName() + "/" : String()) + filesafe::relativePath (f, me), mb.getData(), mb.getSize(), false, h, why); } w.finish (why); }
             // (links and empty folders in a build folder can't be in this ZIP: compared where there are none)
             bool plain = true; for (const auto& f : me.findChildFiles (File::findFilesAndDirectories, true)) plain = plain && ! f.isSymbolicLink() && ! (f.isDirectory() && f.getNumberOfChildFiles (File::findFilesAndDirectories) == 0);
             if (plain) { const bool ok1 = addInstaller (z1, false, i, why); if (! ok1) std::printf ("     %s\n", why.toRawUTF8()); 
