@@ -92,12 +92,13 @@
             RealWindow w (r); ed.setView (V::Mixer); mx.showStrips(); mx.setStripWidth (1); mx.compactBtn.triggerClick(); settle();
             auto* more = mx.stripMoreKey (0); const auto words = more->getButtonText(); const bool lit = more->getToggleState(), bare = more->getProperties()["prvBadge"].toString().isEmpty(), none = mx.stripMoreKey (2)->getButtonText() == "+ 5 EMPTY" && ! mx.stripMoreKey (2)->getToggleState();
             prv::ui::mapBankSource (pr, prv::ui::bankFor (prv::trackSlot (0, 5)), 0, prv::trackSlot (0, 5), 0, 0.3f, "TRACK 1 DELAY"); { prv::AutoLane l; l.target = prv::trackSlot (0, 6); l.param = 0; l.fxId = pr.song.mixer.slot (l.target).fxId; l.points.push_back ({ 0, 0.5f }); pr.withLock ([&] { pr.song.blocks[0].lanes.push_back (l); }); }
+            mx.setStripWidth (2); mx.refresh(); const auto narrow = mx.stripMoreKey (0)->getButtonText() + mx.stripMoreKey (0)->getProperties()["prvBadge"].toString(); mx.setStripWidth (1);
             mx.refresh(); const auto badge = more->getProperties()["prvBadge"].toString();
             w.click (w.at (*more)); settle(); auto& c = *mx.slotChooser; const bool open = c.isVisible(); const int rem = c.shown().count ("REMOVE"), empties = c.shown().count ("+ EMPTY - LOAD EFFECT");
             const int u0 = pr.history.undoCount(); if (auto* k = c.shown().find ("REMOVE", 1)) k->triggerClick(); settle(); const bool gone = pr.song.mixer.slot (prv::trackSlot (0, 1)).type == X::None && c.isVisible() && c.shown().count ("+ EMPTY - LOAD EFFECT") == empties + 1 && pr.history.undoCount() == u0 + 1; pr.history.undo(); mx.refresh();
             w.key (juce::KeyPress::escapeKey); settle(); const bool shut = ! c.isVisible() && mx.stripsShown();
             w.click (w.at (*more)); settle(); if (auto* k = c.shown().find ("DELAY", 1)) k->triggerClick(); settle();
-            check (words.contains ("2") && lit && bare && none && badge == "AM" && open && rem == 8 && empties == 5 && gone && shut && mx.effectSlot() == prv::trackSlot (0, 5) && ! mx.stripsShown(),
+            check (words.contains ("2") && lit && bare && none && badge == "AM" && narrow == "+2 AM" && open && rem == 8 && empties == 5 && gone && shut && mx.effectSlot() == prv::trackSlot (0, 5) && ! mx.stripsShown(),
                    "PW.8 mixer: COMPACT's key says \"" + words + "\", marks what is automated and modulated (" + badge + "), and opens the channel's eight slots: REMOVE is one undo step " + (gone ? "yes" : "NO") + ", Esc shuts it " + (shut ? "yes" : "NO") + ", a slot opens its effect");
         }
         for (auto* k : kept) prv::prefs().removeValue (k);

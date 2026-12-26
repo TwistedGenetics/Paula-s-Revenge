@@ -1384,8 +1384,10 @@ public:
         if (n > 0) words = { "SLOTS " + range + dot + juce::String (n) + " FX", range + dot + juce::String (n) + " FX", range + dot + juce::String (n), "+" + juce::String (n) };
         else words = { "+ " + juce::String (kChannelInserts - page.stripPlan().slots) + " EMPTY", "+ " + juce::String (kChannelInserts - page.stripPlan().slots) };
         auto t = words[words.size() - 1]; for (const auto& w : words) if (modern::polar::wordsW (T, w, 13) <= room) { t = w; break; }
+        auto marks = juce::String (a ? "A" : "") + (m ? "M" : "");
+        if (marks.isNotEmpty() && modern::polar::wordsW (T, words[1], 13) > room) { t = "+" + juce::String (n) + " " + marks; marks = {}; }   // (a narrow strip: the marks in the words, not over them)
         moreBtn.setButtonText (t); moreBtn.setToggleState (n > 0, juce::dontSendNotification);
-        setSlotBadge (moreBtn, juce::String (a ? "A" : "") + (m ? "M" : ""));
+        setSlotBadge (moreBtn, marks);
     }
     // (a window too short for the design: the strips scroll together, and each keeps its name in sight)
     void stick (int scroll)
@@ -5228,6 +5230,7 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
         pluginList.setBounds (PluginSearchBar::polarList (r));
         return;
     }
+    if (s.type != FxType::None || fxView())   // (an empty mixer insert: nothing to put on that line)
     {
         auto foot = r.removeFromBottom (T.si (25)); r.removeFromBottom (gap);
         if (fxView() && sigOpen) { sigPathArea = r.removeFromBottom (T.si (25)).toFloat(); r.removeFromBottom (gap); }
@@ -5363,6 +5366,7 @@ void MixerPage::paintEffectPolar (juce::Graphics& g)
         const float y = room ? c.y - T.s (4) : c.y - T.s (24);
         modern::paint::text (g, "DOUBLE-CLICK AN EMPTY INSERT TO LOAD", { fxInfoArea.getX(), y, fxInfoArea.getWidth(), T.s (26) }, T.label (P::css (18)), P::col::of (0x57c9ed), juce::Justification::centred);
         modern::paint::text (g, juce::String::fromUTF8 ("Built-in effects, VST3 and Audio Units in one loader \xc2\xb7 RETURN loads into the insert picked"), { fxInfoArea.getX(), y + T.s (28), fxInfoArea.getWidth(), T.s (22) }, T.label (P::css (13)), P::col::of (0xa5b4bf), juce::Justification::centred);
+        if (! sigPathArea.isEmpty()) paintSignalPath (g);
         return;
     }
     for (const auto& m : fxModules)
