@@ -7,21 +7,21 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 129 |
+| CONFIRMED | 130 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 8 |
+| OBSERVED | 7 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
 
 | Status | Count |
 |---|---|
-| CORRECTED | 39 |
+| CORRECTED | 40 |
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 103 |
+| OPEN | 102 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -212,7 +212,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
-| [NEW-091](#new-091) | The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost | H | OBSERVED | G1 | OPEN |
+| [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-089](#new-089) | files.project expected a bare test program to pass as a signed app on the Mac: the authorised PW.7 run's one engine failure | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-088](#new-088) | On the Mac, ui2_test ended with an uncaught exception while a large plug-in window was opened, closed or its slot changed (editorPresentation) | H | CONFIRMED | G1 | OPEN |
@@ -1799,11 +1799,12 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-091
 
-**The first Mac preflight never finished the whole interface test: the machine stopped answering and its log was lost** · priority H · OBSERVED · gate G1 · **OPEN**
+**Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering** · priority H · CONFIRMED · gate G1 · **CORRECTED**
 
-- **Location (verified):** `.github/workflows/mac-preflight.yml; tools/gui_audit/run_sections.py; docs/engineering/PW7_REPORT.md s12`
-- **Evidence:** Run 51951890448 (26 Dec 2026): neither the runner's own time limits nor GitHub's cancel got an answer. Cause not known; the interface sections new since PW.6 had never run on a Mac.
-- **Plan:** The preflight is split into short jobs on machines of their own, with memory, disk, log and stall limits, live progress and a report job. Open until the whole test has finished on a Mac.
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp; tools/gui_audit/gui_audit.cpp; docs/engineering/PW7_REPORT.md s15`
+- **Evidence:** Preflights 51951890448, 51969622419, 51981937420. The app scans in a helper copy of its own program (--prv-scan); the app answers that, the test programs did not. Reproduced on Linux with two plug-ins installed: nine test programs left after one section.
+- **Plan:** CORRECTED (9af4158), tests only: a helper copy of a test program ends at once. Linux: none left. Native NOT RUN.
+- **Fix:** 9af4158
 
 ## NEW-090
 
