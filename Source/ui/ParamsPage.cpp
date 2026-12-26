@@ -1003,7 +1003,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         utility.volR = at[2].cells[0].toNearestInt() - o; utility.outR = at[2].cells[1].toNearestInt() - o; utility.widthR = at[2].cells[2].toNearestInt() - o; utility.monoR = at[2].cells[3].toNearestInt() - o;
         auto keys = rowOf (at[2].extra, 0, 1);
         utility.steepR = (pm ? keys : keys.removeFromLeft ((keys.getWidth() - s3) / 2)) - o; if (! pm) { keys.removeFromLeft (s3); amigaBtn.setBounds (keys); }
-        utility.setBounds (ub); utility.resized(); utility.toBack();   // (under PAN and AMIGA L/R, which share its module)
+        utility.setBounds (ub); utility.resized(); utility.toBack(); utility.setInterceptsMouseClicks (false, true);   // (under PAN and AMIGA L/R, which share its module)
         if (! pm) dials ({ &pan }, { {}, {}, {}, { at[2].cells[4] } });
     }
     // ---- AMPLITUDE ENVELOPE: its ON key and POLY / MONO over it

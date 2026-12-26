@@ -26,7 +26,10 @@ inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<Modu
 {
     const int n = (int) mods.size();
     GridPlan best;
-    if (n == 0 || area.getWidth() < 20 || area.getHeight() < 20) { best.fits = true; return best; }
+    if (n == 0 || area.getWidth() < 20 || area.getHeight() < 20) {   // (a page not laid out yet: every module and control still has a place, an empty one)
+        best.fits = true; best.dial = smallest; best.at.resize ((size_t) n); for (int k = 0; k < n; ++k) best.at[(size_t) k].cells.resize ((size_t) std::max (0, mods[(size_t) k].cells));
+        return best;
+    }
     const float head = t.s (headH), foot = t.s (6), side = t.s (9), graphGap = t.s (7);
     struct Try { std::vector<int> first; std::vector<int> lines; std::vector<float> needH; bool beside = false; };
     Try pick; float pickDial = 0; float pickScore = 1e9f;
@@ -122,7 +125,10 @@ inline GridPlan planModules (juce::Rectangle<float> area, const std::vector<Modu
             {
                 const int left = m.cells - c, across = (left + (own - line) - 1) / (own - line);
                 const float lh = in.getHeight() / (float) own, cw = in.getWidth() / (float) across;
-                for (int i = 0; i < across; ++i, ++c) p.cells.push_back ({ in.getX() + cw * (float) i, in.getY() + lh * (float) line, cw, lh });
+                for (int i = 0; i < across; ++i, ++c) {   // (whole pixels, each cell ending where the next begins)
+                    const float x0 = std::round (in.getX() + cw * (float) i), x1 = std::round (in.getX() + cw * (float) (i + 1)), y0 = std::round (in.getY() + lh * (float) line), y1 = std::round (in.getY() + lh * (float) (line + 1));
+                    p.cells.push_back ({ x0, y0, x1 - x0, y1 - y0 });
+                }
             }
         }
         yy += h + gap;

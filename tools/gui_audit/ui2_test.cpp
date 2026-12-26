@@ -154,7 +154,8 @@ struct Ui2Test
             bool inAudio = false;
             for (int id : { 1, 2, 3, 4, 5, 6, 101, 102, 103, 104 }) inAudio = inAudio || ed.audioMenuKey (id) == b;
             const bool moved = (ed.audioBtn.isVisible() && inAudio)
-                            || (ed.isPolarR2() && (b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn));
+                            || (ed.isPolarR2() && (b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn
+                                                 || b == &ed.newBtn || b == &ed.saveAsBtn || b == &ed.helpBtn));   // (PW.7, the approved top bar: NEW, SAVE AS and HELP are the menu's)
             if (moved) ++inList;
             if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over || moved)) { ++bad; line ("        " + b->getButtonText()); }
         }
@@ -167,7 +168,7 @@ struct Ui2Test
                 names.add (it.getItem().text);
                 if (it.getItem().subMenu != nullptr) for (juce::PopupMenu::MenuItemIterator j (*it.getItem().subMenu); j.next();) names.add (j.getItem().text);
             }
-            for (auto* n : { "Save MOD...", "Render WAV...", "Export Samples...", "Larger (A+)" }) if (! names.contains (n)) { ++bad; line (juce::String ("        not in the menu: ") + n); }
+            for (auto* n : { "Save MOD...", "Render WAV...", "Export Samples...", "Larger (A+)", "New Project", "Save As...", "Help" }) if (! names.contains (n)) { ++bad; line (juce::String ("        not in the menu: ") + n); }
             if (! ed.audioBtn.isVisible() || ! ed.audioBtn.onClick) { ++bad; line ("        AUDIO"); }
         }
         check (bad == 0, "all " + juce::String ((int) chrome.size()) + " window keys are modern, wired and reachable (" + juce::String (inMenu) + " in MORE at this width"
@@ -230,11 +231,12 @@ struct Ui2Test
             const auto nr = pe.nameRowRect (1);
             st.track = pe.firstTrack();
             pe.mouseDown (mouseAt (pe, { nr.getRight() - 2, nr.getCentreY() })); pe.mouseUp (mouseAt (pe, { nr.getRight() - 2, nr.getCentreY() }));
-            check (pe.nameRow() && r.proc->song.trackPan[(size_t) t0] == panWas && st.track == t0 && pe.panDragTrack < 0,
+            check ((pe.nameRow() || pe.polarCells()) && r.proc->song.trackPan[(size_t) t0] == panWas && st.track == t0 && pe.panDragTrack < 0,
                    "the header's lower row (PAN's, before) shows the name: a click there selects track " + juce::String (t0 + 1) + " and pans nothing");
             const auto hdr = pe.headerRect (1);
-            check (nr.getY() > pe.muteRect (1).getBottom() - 1 && nr.getBottom() <= hdr.getBottom() && pe.headerH() == pe.tabH() + pe.scopeH(),
-                   "... below M and S, inside the same header (no taller: " + juce::String (pe.tabH(), 1) + " px)");
+            // (PW.7, the approved head: the name beside M and S, on their row)
+            check ((pe.polarCells() ? nr.getRight() <= pe.muteRect (1).getX() && nr.getX() > hdr.getX() : nr.getY() > pe.muteRect (1).getBottom() - 1) && nr.getBottom() <= hdr.getBottom() && pe.headerH() == pe.tabH() + pe.scopeH(),
+                   (pe.polarCells() ? juce::String ("... beside M and S") : juce::String ("... below M and S")) + ", inside the same header (no taller: " + juce::String (pe.tabH(), 1) + " px)");
             pe.mouseDoubleClick (mouseAt (pe, nr.getCentre())); pump (2);
             const bool box = pe.trackNameEdit != nullptr && pe.trackNameEdit->isVisible() && pe.trackNameEdit->getBounds().getCentreY() >= juce::roundToInt (nr.getY());
             if (pe.trackNameEdit != nullptr) { pe.trackNameEdit->setText ("LONG BASS RESAMP", false); pe.trackNameEdit->onReturnKey(); }
@@ -1627,16 +1629,17 @@ struct Ui2Test
                    "(the checkpoint 3 layout comes back whole when revision 2 is off: - / + keys, model keys, A- / A+)");
             PaulaEditor::polarR2Enabled = true; ed.resized(); pump (5);
             // (PW.6: the owner-approved navigation bar is permanent - its row comes off the height recovered, and nothing else does)
-            const int navRow = juce::roundToInt (prv::ui::modern::live().s (32.0f));
+            // (PW.7: as do the approved line of tools over the pattern and the line of figures under it)
+            const int navRow = juce::roundToInt (prv::ui::modern::live().s (32.0f) + ed.mr.tools.getHeight() + ed.mr.patternFoot.getHeight());
             check (ed.isPolarR2() && ed.nav.isVisible() && hAfter8 + navRow - hBefore8 >= 95 && hAfter16 + navRow - hBefore16 >= 125,
-                   "the navigation bar's " + juce::String (navRow) + " px apart, pattern height at 1440 x 940: 8 tracks " + juce::String (hBefore8) + " -> " + juce::String (hAfter8) + " px (+" + juce::String (hAfter8 - hBefore8) + "), 16 tracks "
+                   "the navigation bar's and the approved tool and figure lines' " + juce::String (navRow) + " px apart, pattern height at 1440 x 940: 8 tracks " + juce::String (hBefore8) + " -> " + juce::String (hAfter8) + " px (+" + juce::String (hAfter8 - hBefore8) + "), 16 tracks "
                    + juce::String (hBefore16) + " -> " + juce::String (hAfter16) + " px (+" + juce::String (hAfter16 - hBefore16) + ")");
             // ---- the transport row
             show (16, false, 9);
-            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 4 && oneRow ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox })
-                   && ed.bankBar.getX() >= ed.mixerBtn.getRight() && ed.bankBar.getRight() <= ed.trkBox.getX(),
-                   "16 tracks, normal view: two banks (1-8, 9-16) and (the owner's, 14 Dec 2026) 16 CH and FULL in the transport row, between MIXER and TRK");
-            check (noOverlap ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox }, ed.getWidth()),
+            check (ed.bankBar.isVisible() && ed.bankBar.banks() == 4 && oneRow ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox })
+                   && oneRow ({ &ed.trkBox, &ed.bankBar }) && ed.bankBar.getX() >= ed.trkBox.getRight() && ed.bankBar.getBottom() <= pat.getY() && ed.bankBar.getY() > ed.mixerBtn.getBottom(),
+                   "16 tracks, normal view: two banks (1-8, 9-16) and (the owner's, 14 Dec 2026) 16 CH and FULL on the pattern's own line, after TRK (PW.7, the approved place)");
+            check (noOverlap ({ &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.followBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox }, ed.getWidth()) && noOverlap ({ &ed.trkBox, &ed.bankBar }, ed.getWidth()),
                    "... nothing in the row overlaps or leaves the window");
             ed.bankBar.mouseDown (mouseAt (ed.bankBar, ed.bankBar.bankRect (0).getCentre())); pump (3);
             check (pat.firstTrack() == 0 && st.track == 1, "a click on 1-8 shows tracks 1-8, the cursor on the same place there");
@@ -1787,7 +1790,7 @@ struct Ui2Test
             }
             st.blockView = 0;
             ed.setLane (true); show (16, false, 9);
-            check (ed.getLane().isVisible() && ed.getLane().getBottom() <= pat.getY() && ed.bankBar.getBounds().getCentreY() < ed.getLane().getY(), "ARRANGER open: above the pattern; the banks stay in the transport row");
+            check (ed.getLane().isVisible() && ed.getLane().getBottom() <= ed.bankBar.getY() && ed.bankBar.getBottom() <= pat.getY(), "ARRANGER open: above the pattern and its own line, where the banks stay");
             ed.setLane (false);
             st.showSpectrum = false; show (16, false, 9); const int noSpec = pat.getHeight();
             st.showSpectrum = true; show (16, false, 9);
@@ -1799,11 +1802,12 @@ struct Ui2Test
             Rig r (22, w, h);
             auto& ed = *r.ed; auto& st = r.proc->editorState;
             r.proc->withLock ([&] { r.proc->song.numTracks = 16; }); st.fourTrackView = true; st.track = 13; ed.refreshAll(); ed.resized(); pump (5);
-            std::vector<juce::Component*> tr { &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.followBtn, &ed.homeBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox, &ed.mixerBtn, &ed.bankBar, &ed.trkBox };
-            bool same = true; for (auto* c : tr) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - tr[0]->getBounds().getCentreY()) <= 2;
+            std::vector<juce::Component*> tr { &ed.playSongBtn, &ed.playBlockBtn, &ed.stopBtn, &ed.editBtn, &ed.loopBtn, &ed.followBtn, &ed.tempoBox, &ed.speedBox, &ed.octBox, &ed.stepBox };
+            std::vector<juce::Component*> nv { &ed.homeBtn, &ed.mixerBtn }, pb { &ed.trkBox, &ed.bankBar };   // (PW.7: the approved navigation row, the pattern's own line)
+            bool same = std::abs (nv[0]->getBounds().getCentreY() - nv[1]->getBounds().getCentreY()) <= 2 && std::abs (pb[0]->getBounds().getCentreY() - pb[1]->getBounds().getCentreY()) <= 2 && nv[0]->isVisible() && nv[1]->isVisible() && pb[1]->isVisible() && noOverlap (nv, ed.getWidth()) && noOverlap (pb, ed.getWidth()); for (auto* c : tr) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - tr[0]->getBounds().getCentreY()) <= 2;
             const float minBank = ed.bankBar.bankRect (0).getWidth() / prv::ui::modern::live().scale;
             check (same && noOverlap (tr, ed.getWidth()) && ed.bankBar.banks() == 4 && minBank >= 44.0f,
-                   juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with four banks, FOLLOW and HOME (items 44 / 53), nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
+                   juce::String (ed.getWidth()) + " x " + juce::String (ed.getHeight()) + " (asked for " + juce::String (w) + " x " + juce::String (h) + "), BIG VIEW, 16 tracks: one transport row with FOLLOW, HOME by MIXER (items 44 / 53), four banks on the pattern's line, nothing overlapping (a bank is " + juce::String (minBank, 0) + " wide at the layout's scale)");
             std::vector<juce::Component*> bottom; for (auto* b : { &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn }) if (b->isVisible()) bottom.push_back (b);
             bottom.push_back (&ed.audioBtn); bottom.push_back (&ed.radioBtn); bottom.push_back (&ed.viewMoreBtn);   // (PG-016: RADIO is always in the row)
             bool sameB = true; for (auto* c : bottom) sameB = sameB && c->isVisible() && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
@@ -1906,15 +1910,16 @@ struct Ui2Test
                 auto panelsAway = [&] { return ! ed.sequence.isVisible() && ! ed.blockPanel.isVisible() && ! ed.instruments.isVisible(); };
                 ip.openEqFx(); pump (5);
                 juce::String what;
-                const bool beside = st.view == V::Mixer && mx.insetInWindow() && inPlace() && ! ed.bankDock.isVisible()
-                                 && ed.sequence.isVisible() && ed.blockPanel.isVisible() && ed.instruments.isVisible();
+                // (PW.7, the approved EQ page: as the instrument's other pages - across the window over its bank's dock)
+                juce::ignoreUnused (inPlace);
+                const bool beside = st.view == V::Mixer && mx.insetInWindow() && focusedPlace() && panelsAway();
                 const bool keys = ! keyShown (mx, "CLOSE") && ! keyShown (mx, "BACK") && ! ed.mixerBtn.getToggleState() && ! ed.spectrum.isVisible();
                 if (! (beside && keys))
                     what << " (view " << (int) st.view << " inset " << (int) mx.insetInWindow() << " params " << paramsArea.toString() << " panels " << (int) ed.sequence.isVisible()
                          << (int) ed.blockPanel.isVisible() << (int) ed.instruments.isVisible() << " CLOSE " << (int) keyShown (mx, "CLOSE") << " BACK " << (int) keyShown (mx, "BACK")
                          << " MIXER " << (int) ed.mixerBtn.getToggleState() << " spectrum " << (int) ed.spectrum.isVisible() << ")";
                 check (beside && keys && clean (mx, what), sz + "EQ/FX (the instrument's EQ page) from PARAMS' top to its right edge " + mx.getBounds().toString() + " (PARAMS " + paramsArea.toString() + ")"
-                       + " beside the SEQUENCE, BLOCK and INSTRUMENTS panels, no dock; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
+                       + " across the window above its bank, the panels hidden; no CLOSE / BACK; MIXER not lit; nothing overlapping or outside" + what);
                 mx.openEffect (prv::instrumentSlot (0, 0)); pump (5);   // (as a click on its insert 1)
                 what.clear();
                 const bool fx = mx.insetInWindow() && focusedPlace() && panelsAway()
@@ -1929,17 +1934,17 @@ struct Ui2Test
             // ---- navigation: Tab, the instruments panel's keys, Esc, MIXER
             ip.openSampleEditor(); pump (5);
             ed.cycleInstrumentPages (1); pump (5);
-            const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ed.instruments.isVisible() && ! ed.bankDock.isVisible();
+            const bool tab1 = st.view == V::Mixer && mx.insetInWindow() && ! ed.instruments.isVisible() && ed.bankDock.isVisible();
             ed.cycleInstrumentPages (1); pump (5);
             const bool tab2 = st.view == V::Params && ! ed.instruments.isVisible() && ed.bankDock.isVisible() && ed.bankDock.bank() == st.instrument;   // (PW.6: the instrument's bank docked)
             ed.cycleInstrumentPages (-1); pump (5);
             const bool tab3 = st.view == V::Mixer && mx.insetInWindow();
-            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX beside the panels (the EQ page: no dock), then PARAMS with the instrument's bank docked; Shift+Tab back to EQ/FX");
+            check (tab1 && tab2 && tab3, "POLAR: Tab from EDIT gives EQ/FX, then PARAMS, each with the instrument's bank docked; Shift+Tab back to EQ/FX");
             ip.openParams(); pump (5);
             const bool toParams = st.view == V::Params;
             ip.openEqFx(); pump (5);
             ip.openSampleEditor(); pump (5);
-            check (toParams && st.view == V::SampleEdit && ed.instruments.isVisible(), "POLAR: from EQ/FX the panel's PARAMS and EDIT keys open their pages (the navigation that replaces CLOSE / BACK)");
+            check (toParams && st.view == V::SampleEdit, "POLAR: from EQ/FX the PARAMS and EDIT keys open their pages (the navigation that replaces CLOSE / BACK)");
             ip.openParams(); pump (5); ip.openEqFx(); pump (5);
             mx.openEffect (prv::instrumentSlot (0, 1)); pump (5);
             mx.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); pump (5);
@@ -2455,7 +2460,7 @@ struct Ui2Test
                    "the TABLE's command list: HOP, then registry entries a table runs, under the registry's own names" + sz);
             tp.showFxMenu (2, 0); pump (3);
             check (tp.picker != nullptr && tp.picker->isVisible() && tp.picker->getParentComponent() == &ed && ed.getLocalBounds().contains (tp.picker->getBounds())
-                   && tp.picker->getBounds().getY() >= tp.getY() && ed.getIndexOfChildComponent (tp.picker.get()) > ed.getIndexOfChildComponent (&tp)
+                   && (tp.picker->pol() ? ed.getLocalBounds().toFloat().contains (tp.picker->window()) && tp.picker->getBounds() == ed.getLocalBounds() : tp.picker->getBounds().getY() >= tp.getY()) && ed.getIndexOfChildComponent (tp.picker.get()) > ed.getIndexOfChildComponent (&tp)
                    && tp.picker->entries == &tl && tp.picker->cmds().size() == tl.size(),
                    "right-click on FX1 opens the pattern's EFFECT COMMANDS window over the window (in front, from the page's top), listing the table's commands" + sz);
             int e9 = -1;
@@ -2561,7 +2566,7 @@ struct Ui2Test
                     tops.insert (b.getY());
                     const float d = mx.param[i]->dialPx * prv::ui::Theme::px;
                     if (dial < 0) { dial = d; cellW = b.getWidth(); cellH = b.getHeight(); }
-                    same = same && std::abs (d - dial) < 0.01f && b.getWidth() == cellW && b.getHeight() == cellH;
+                    juce::ignoreUnused (cellW, cellH); same = same && std::abs (d - dial) < 0.01f;   // (PW.7: two modules on a page - one dial size, each module's cells as wide as it shares)
                 }
                 for (size_t i = 0; i < boxes.size(); ++i) for (size_t j = i + 1; j < boxes.size(); ++j) apart = apart && ! boxes[i].intersects (boxes[j]);
                 framed = framed && ! mx.fxKnobGrid.isEmpty();
@@ -2570,17 +2575,17 @@ struct Ui2Test
                 if (t == prv::FxType::Vast) rowsVast = (int) tops.size();
                 const float units = dial / prv::ui::Theme::px;
                 unitsOf[t] = units;
-                limits = limits && units <= prv::ui::MixerPage::kFxDialMax + 0.01f && units >= prv::ui::MixerPage::kFxDialMin * 0.5f - 0.01f;
+                // (PW.7, the approved design: 84 pixels, 100 in a window 1800 wide or more; smaller only where a page has no room for them)
+                limits = limits && dial <= prv::ui::modern::polar::dialMax() * prv::ui::modern::live().scale + 0.5f && dial >= 36.0f * prv::ui::modern::live().scale;
             }
             juce::String table;
             for (auto& [t, u] : unitsOf) table << juce::String (prv::fxName (t)) << " " << juce::String (u, 1) << "  ";
-            check (same && limits, "each effect's knobs one size, every effect between " + juce::String (prv::ui::MixerPage::kFxDialMin * 0.5f, 0) + " (window-shrunk minimum) and "
-                   + juce::String (prv::ui::MixerPage::kFxDialMax, 0) + " units: " + table + sz);
+            check (same && limits, "each effect's knobs one size, none over the approved " + juce::String (prv::ui::modern::polar::dialMax(), 0) + " pixels, in font units: " + table + sz);
             check (unitsOf[prv::FxType::Dimension] >= unitsOf[prv::FxType::Filter] - 0.01f && unitsOf[prv::FxType::Filter] >= unitsOf[prv::FxType::Vast] - 0.01f,
                    "fewer controls, knobs never smaller (DIMENSION >= FILTER >= VAST): " + table + sz);
             if (! c.beside) check (aboveDock, "the effect's page above the fixed dock (instrument 01's bank), the panels hidden while it's open (M-5)" + sz);
-            if (c.beside) check (unitsOf[prv::FxType::Dimension] > unitsOf[prv::FxType::Vast] + 0.4f && unitsOf[prv::FxType::Dimension] > 12.0f,
-                                       "at 1440 x 940 DIMENSION's 3 knobs are larger than VAST's 12 and than D4-B's old 12 units (D1): " + table + sz);
+            if (c.beside) check (unitsOf[prv::FxType::Dimension] >= unitsOf[prv::FxType::Vast] - 0.01f && unitsOf[prv::FxType::Vast] > 12.0f,
+                                       "at 1440 x 940 VAST's 12 knobs have the approved size too, larger than D4-B's old 12 units (D1): " + table + sz);
             check (apart && inside && framed && clearOfMods && rowsVast >= 1, "controls in rows (VAST on " + juce::String (rowsVast) + "), none overlapping, all inside the page, clear of the modulation section, a module round them" + sz);
             check (prv::ui::MixerPage::fxAccent (prv::FxType::Delay, juce::Colours::cyan) != prv::ui::MixerPage::fxAccent (prv::FxType::Reverb, juce::Colours::cyan)
                    && prv::ui::MixerPage::fxAccent (prv::FxType::Filter, juce::Colours::cyan) == juce::Colours::cyan,
@@ -2609,7 +2614,7 @@ struct Ui2Test
             const bool tog = ps[(size_t) i].toggle;
             shown &= tog ? mx.paramToggle[i]->isVisible() : mx.param[i]->isVisible();
             const auto b = tog ? mx.paramToggle[i]->getBounds() : mx.param[i]->getBounds();
-            if (! tog) sameSize &= b.getWidth() == mx.param[0]->getWidth() && b.getHeight() == mx.param[0]->getHeight();
+            if (! tog) sameSize &= std::abs (mx.param[i]->dialPx - mx.param[0]->dialPx) < 0.01f;
             for (const auto& o : boxes) apart &= ! o.intersects (b);
             boxes.push_back (b);
         }
@@ -3481,7 +3486,7 @@ struct Ui2Test
             auto& ed = *r.ed; auto& st = r.proc->editorState; auto& song = r.proc->song; auto& ip = ed.instruments; auto& mx = ed.mixer;
             const juce::String sz = " (POLAR, " + juce::String (size.x) + " x " + juce::String (size.y) + ")";
             st.instrument = 0; ed.refreshAll(); ed.resized(); pump (3);
-            std::vector<juce::Component*> keys { &ip.loadBtn, &ip.editBtn, &ip.paramsBtn, &ip.eqOnlyBtn, &ip.fxOnlyBtn, &ip.loopBtn, &ip.moreBtn };
+            std::vector<juce::Component*> keys { &ip.editBtn, &ip.paramsBtn, &ip.eqOnlyBtn, &ip.fxOnlyBtn, &ip.loopBtn, &ip.moreBtn };
             bool order = true, inside = true, apart = true;
             for (size_t i = 0; i < keys.size(); ++i)
             {
@@ -3489,12 +3494,13 @@ struct Ui2Test
                 if (i > 0) order = order && keys[i]->getX() > keys[i - 1]->getX() && keys[i]->getY() == keys[0]->getY();
                 for (size_t j = i + 1; j < keys.size(); ++j) apart = apart && ! keys[i]->getBounds().intersects (keys[j]->getBounds());
             }
-            check (order && inside && apart && ! ip.fxBtn.isVisible(), "the instrument keys: LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE in one row, inside the panel, none overlapping; no EQ/FX" + sz);
+            inside = inside && ip.loadBtn.isVisible() && ip.getLocalBounds().contains (ip.loadBtn.getBounds()) && ip.loadBtn.getBottom() <= ip.editBtn.getY();   // (PW.7, the approved panel: LOAD beside its heading)
+            check (order && inside && apart && ! ip.fxBtn.isVisible(), "the instrument keys: LOAD by the heading, EDIT | PARAMS | EQ | FX | LOOP | MORE in one row, inside the panel, none overlapping; no EQ/FX" + sz);
             const auto seqBounds = ed.sequence.getBounds();
             ip.eqOnlyBtn.onClick(); pump (4);
             check (st.view == V::Mixer && mx.eqView() && mx.eqGraph.isVisible() && ! mx.chInsert[0].isVisible() && ! mx.macroBar[0]->isVisible()
-                   && mx.eqGraph.getWidth() >= mx.getWidth() * 85 / 100 && ed.sequence.getBounds() == seqBounds && ed.instruments.isVisible(),
-                   "EQ: the EQ and its spectrum full width, no effects or routing beside them; SEQUENCE, BLOCK and INSTRUMENTS where they were" + sz);
+                   && mx.eqGraph.getWidth() >= mx.getWidth() * 85 / 100 && ! ed.instruments.isVisible() && ed.bankDock.isVisible() && ed.bankDock.bank() == 0 && mx.getBottom() <= ed.bankDock.getY(),
+                   "EQ: the EQ and its spectrum full width, no effects or routing beside them, the instrument's modulation under it" + sz);
             if (size.x == 1440 && out != juce::File()) { auto img = ed.createComponentSnapshot (ed.getLocalBounds()); juce::FileOutputStream os (out.getChildFile ("tb4_eq_page_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
             // a built-in effect in slot 2: the FX page opens on it (the first slot holding one), its controls as knobs
             r.proc->withLock ([&] { song.mixer.inst[0][1].type = prv::FxType::Delay; });
@@ -3510,7 +3516,7 @@ struct Ui2Test
                 {
                     ++knobs;
                     const auto b = mx.param[i]->getBounds();
-                    knobsOk = knobsOk && mx.param[i]->rotary && b.getWidth() <= b.getHeight() * 2 && mx.getLocalBounds().contains (b);
+                    knobsOk = knobsOk && mx.param[i]->rotary && mx.param[i]->dialPx * prv::ui::Theme::px <= (float) std::min (b.getWidth(), b.getHeight()) && mx.getLocalBounds().contains (b);
                     for (int j = i + 1; j < prv::kFxParams; ++j) if (mx.param[j]->isVisible()) knobsOk = knobsOk && ! b.intersects (mx.param[j]->getBounds());
                 }
             check (knobs >= 2 && knobsOk, "the built-in effect's controls are knobs (" + juce::String (knobs) + "), inside the page, none overlapping" + sz);
@@ -4139,7 +4145,7 @@ struct Ui2Test
         using V = PaulaProcessor::EditorState::View;
         Rig r (22, 1440, 940);
         r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); pump (40);
-        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX MID", false, 760, 400, false, juce::Colour (0xff505030) },
+        addTestPlugins (r.proc->pluginHost, { { "PRV FX A", false, 480, 220, false }, { "PRV FX MID", false, 760, 400, false, juce::Colour (0xff505030) }, { "PRV FX BIG", false, 1500, 900, false, juce::Colour (0xff305030) },
                                               { "PRV SYNTH MID", true, 760, 440, false, juce::Colour (0xff305050) }, { "PRV SYNTH A", true, 560, 200, false } });
         auto& ed = *r.ed; auto& st = r.proc->editorState; auto& ip = ed.instruments; auto& mx = ed.mixer; auto& sp = ed.synthPage;
         auto& song = r.proc->song;
@@ -4154,50 +4160,34 @@ struct Ui2Test
         const auto normalArea = area.getBounds();
         const auto normalLayout = layoutOf (mx);
         const bool fitsNormally = area.editor() != nullptr && ! mx.editorExpanded() && mx.expandBtn.isVisible() && ! mx.expandBtn.getToggleState();
-        const auto tries0 = area.expandTries;
+        // (PW.7, the approved insert page has the window to itself: there is nothing to expand into - an editor that doesn't fit it goes to its own window)
         chooseTestEffect (mx, "PRV FX MID"); pump (6);
         auto* fxMid = &r.proc->pluginAt (slot)->instance();
         auto* eMid = area.editor();
-        check (fitsNormally && normalArea.getHeight() < 400 && mx.editorExpanded() && mx.expandBtn.getToggleState() && area.expandTries > tries0
-                   && eMid != nullptr && eMid->isVisible() && eMid->getWidth() == 760 && eMid->getHeight() == 400 && pluginWindowFor (fxMid) == nullptr && ! area.tooBig(),
-               "FX (NEW-041): a 760 x 400 editor that doesn't fit the normal page (" + juce::String (normalArea.getWidth()) + " x " + juce::String (normalArea.getHeight())
-               + "), just loaded - the expanded view by itself (EXPAND lit), the editor in it at its own size; no window");
-        const auto bigArea = area.getBounds();
-        bool kept = true;
-        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.expandBtn, &mx.bypassBtn, &mx.sigPathBtn })
+        check (fitsNormally && normalArea.getWidth() >= 760 && normalArea.getHeight() >= 400 && ! mx.editorExpanded() && eMid != nullptr && eMid->isVisible() && eMid->getWidth() == 760 && eMid->getHeight() == 400
+                   && area.getLocalBounds().contains (eMid->getBoundsInParent()) && pluginWindowFor (fxMid) == nullptr && ! area.tooBig(),
+               "FX (NEW-041): a 760 x 400 editor fits the approved page (" + juce::String (normalArea.getWidth()) + " x " + juce::String (normalArea.getHeight()) + ") as it is: at its own size, not stretched or cropped; no window");
+        bool kept = true, apart = true;
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.fxTabBtn[1], &mx.fxTabBtn[2], &mx.detachBtn, &mx.bypassBtn, &mx.sigPathBtn, &mx.effectBtn, &mx.presetBtn, &mx.pluginBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn })
             kept = kept && inside (*c, mx);
         for (int k = 0; k < prv::kInstMacros; ++k) kept = kept && inside (*mx.macroBar[k], mx) && inside (*mx.macroBtn[k], mx);
-        bool folded = true;
-        for (auto* c : std::initializer_list<juce::Component*> { &mx.effectBtn, &mx.presetBtn, &mx.pluginBtn, &mx.defaultsBtn, &mx.learnABtn, &mx.learnBBtn, &mx.modulateBtn, &mx.instSpectrum })
-            folded = folded && ! c->isVisible();
-        bool apart = true;
-        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.detachBtn, &mx.expandBtn, &mx.bypassBtn, &mx.sigPathBtn, mx.macroBar[0].get() })
-            apart = apart && ! c->getBounds().intersects (bigArea);
-        check (mx.expandBtn.getToggleState() && bigArea.getHeight() >= normalArea.getHeight() * 3 / 2 && kept && folded && apart,
-               "FX EXPAND: the editor area " + juce::String (bigArea.getWidth()) + " x " + juce::String (bigArea.getHeight()) + " (from " + juce::String (normalArea.getHeight())
-               + " high); slots, DETACH, EXPAND, BYPASS, the four MACROs and SIGNAL PATH stay, none over it; EFFECT / PRESETS / PLUG-IN, DEFAULTS, LEARN, MODULATE, spectrum folded");
-        auto* e = area.editor();
-        check (e != nullptr && e->getWidth() == 760 && e->getHeight() == 400 && area.getLocalBounds().contains (e->getBoundsInParent()),
-               "FX EXPAND: the 760 x 400 editor now in the page at its own size, not stretched or cropped");
+        const auto editorAt = mx.getLocalArea (eMid, eMid->getLocalBounds());
+        for (auto* c : std::initializer_list<juce::Component*> { &mx.fxTabBtn[0], &mx.bypassBtn, &mx.sigPathBtn, &mx.learnABtn, mx.macroBar[0].get() }) apart = apart && ! c->getBounds().intersects (editorAt);
+        check (kept && apart && layoutOf (mx) == normalLayout, "FX: with it in the page every control stays - the slots, DETACH, EFFECT, PRESETS, PLUG-IN, BYPASS, DEFAULTS, LEARN, MODULATE, the MACROs, SIGNAL PATH - none under it, the page laid out as with a small one");
         snap (mx, ed, out, "tb9_fx_expanded_polar.png");
         const bool b0 = song.mixer.slot (slot).bypass;
         mx.bypassBtn.onClick(); pump (2);
         const bool bypassWorks = song.mixer.slot (slot).bypass != b0;
         mx.bypassBtn.onClick(); pump (2);
         mx.fxTabBtn[1].onClick(); pump (2);
-        const bool keptOnSwitch = mx.expandBtn.getToggleState();
         ed.setView (V::Pattern); pump (2); ip.fxOnlyBtn.onClick(); pump (3); mx.fxTabBtn[0].onClick(); pump (3);
-        check (bypassWorks && keptOnSwitch && mx.editorExpanded() && area.editor() != nullptr, "FX EXPAND: BYPASS works from its new place; the view stays expanded across slots and leaving the page");
-        mx.expandBtn.onClick(); pump (6);
-        check (layoutOf (mx) == normalLayout && area.getBounds() == normalArea, "FX: EXPAND off - every control of the page exactly where it was, shown as it was (normal layout unchanged)");
-        auto* wMid = pluginWindowFor (fxMid);
-        check (area.editor() == nullptr && area.tooBig() && mx.slotDetached (slot) && wMid != nullptr && wMid->isVisible() && mx.detachBtn.getButtonText() == "ATTACH"
-                   && &r.proc->pluginAt (slot)->instance() == fxMid,
-               "FX (NEW-041): ... and the editor that only fits expanded: in its own window, visible (never cropped, never out of reach); the page says why; the plug-in the same");
-        mx.detachBtn.onClick(); pump (6);   // ATTACH: it fits the expanded view - the page expands by itself and takes it
-        check (mx.editorExpanded() && area.editor() != nullptr && area.editor()->getWidth() == 760 && pluginWindowFor (fxMid) == nullptr && ! mx.slotDetached (slot)
-                   && &r.proc->pluginAt (slot)->instance() == fxMid,
-               "FX (NEW-041): ATTACH - back in the page by the expanded view (EXPAND lit again), at its own size; the plug-in the same");
+        check (bypassWorks && area.editor() != nullptr && &r.proc->pluginAt (slot)->instance() == fxMid, "FX: BYPASS works; the editor is back after another slot and another page, the plug-in the same");
+        chooseTestEffect (mx, "PRV FX BIG"); pump (6);
+        auto* fxBig = &r.proc->pluginAt (slot)->instance(); auto* wBig = pluginWindowFor (fxBig);
+        check (area.editor() == nullptr && area.tooBig() && ! mx.editorExpanded() && mx.slotDetached (slot) && wBig != nullptr && wBig->isVisible() && mx.detachBtn.getButtonText() == "ATTACH",
+               "FX (NEW-041): an editor bigger than the page: in its own window, visible (never cropped, never out of reach)");
+        mx.detachBtn.onClick(); pump (6);
+        check (area.editor() == nullptr && pluginWindowFor (fxBig) != nullptr && &r.proc->pluginAt (slot)->instance() == fxBig, "FX (NEW-041): ATTACH can't take it: its window stays, the plug-in the same");
         // ---- the instrument page
         // (the normal page measured with an instrument whose editor fits it: instrument 04)
         st.instrument = 3; ed.refreshAll(); ed.setView (V::Synth); pump (3);
@@ -4687,7 +4677,7 @@ struct Ui2Test
             Rig r (skin);
             auto& ed = *r.ed;
             const auto& t = M::live();
-            check (t.polar() && t.onRim == juce::Colour (0xff00d6ff) && t.recRim == juce::Colour (0xffff3b3b), "POLAR's tokens: selected cyan #00D6FF, REC red #FF3B3B");
+            check (t.polar() && t.onRim == juce::Colour (0xff32d0f1) && t.recRim == juce::Colour (0xffff5971), "POLAR's tokens: the approved selected cyan #32D0F1, REC red #FF5971 (PW.7)");
             const auto onMid = t.onTop.interpolatedWith (t.onFoot, 0.5f);
             check (contrast (t.text, t.keyMid) >= 7.0f && contrast (juce::Colour (0xffe6f4ff), onMid) >= 7.0f && contrast (t.disabledText, t.keyMid) >= 1.8f,
                    "label contrast: normal " + juce::String (contrast (t.text, t.keyMid), 1) + ":1, selected " + juce::String (contrast (juce::Colour (0xffe6f4ff), onMid), 1)
@@ -4719,14 +4709,16 @@ struct Ui2Test
             if (out != juce::File()) { juce::FileOutputStream os (out.getChildFile ("tb4_fu5_button_states_polar.png")); os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
             // read back: the outline at each key's left edge, middle height (1 px inside the edge)
             // (the outline is drawn over the shape's edge: its pixel is the one just left of the key's x)
-            auto edgeAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getX() - 1, (int) b.getCentreY()); };
-            auto haloAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getX() - (int) (5 * sc), (int) b.getCentreY()); };
+            // (PW.7: the approved key's outline is inside its shape, and its light falls inwards)
+            auto brightest = [&] (int x, int y) { auto c = img.getPixelAt (x, y); for (int d : { -1, 1 }) if (const auto o = img.getPixelAt (x + d, y); o.getBrightness() > c.getBrightness()) c = o; return c; };
+            auto edgeAt = [&] (int i) { const auto b = where[(size_t) i]; return brightest (juce::roundToInt (b.getX()), (int) b.getCentreY()); };
+            auto haloAt = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt (juce::roundToInt (b.getX() + 3 * sc), (int) b.getCentreY()); };
             auto cyanish = [] (juce::Colour c) { return c.getBlue() > 150 && c.getGreen() > 120 && c.getRed() < 120; };
-            const auto bg = haloAt (0);   // (NORMAL, same row as SELECTED: no glow there)
+            const auto bg = img.getPixelAt (juce::roundToInt (where[3].getX() + 14 * sc), (int) where[3].getCentreY());   // (SELECTED's own face, past its light)
             check (cyanish (edgeAt (3)) && ! cyanish (edgeAt (0)) && ! cyanish (edgeAt (6)), "SELECTED has the cyan outline; NORMAL and DISABLED don't");
-            check (haloAt (3).getBlue() > bg.getBlue() + 8 && std::abs ((int) haloAt (6).getBlue() - (int) haloAt (9).getBlue()) <= 3, "SELECTED glows outside its edge; DISABLED has no glow (as the empty slot beside it)");
-            check (edgeAt (1).getBlue() > edgeAt (0).getBlue() + 15 && ! (haloAt (1).getBlue() > haloAt (3).getBlue()), "HOVER: a lighter outline than NORMAL, a weaker glow than SELECTED");
-            const auto ring = img.getPixelAt ((int) where[7].getX() - (int) std::ceil (2.5f * sc), (int) where[7].getCentreY());
+            check (haloAt (3).getBlue() > bg.getBlue() + 8 && std::abs ((int) haloAt (6).getBlue() - (int) haloAt (9).getBlue()) <= 3, "SELECTED is lit inside its edge; DISABLED has no glow (as the empty slot beside it)");
+            check (edgeAt (1).getBlue() > edgeAt (0).getBlue() + 15 && ! (haloAt (1).getBlue() > haloAt (3).getBlue()), "HOVER: a lighter outline than NORMAL, without SELECTED's light");
+            const auto ring = brightest (juce::roundToInt (where[7].getX() - 2 * sc), (int) where[7].getCentreY());
             check (ring.getRed() > 150 && ring.getGreen() > 150 && ring.getBlue() > 150, "FOCUS: an ice-white ring outside the key, apart from the cyan selection");
             check (edgeAt (5).getRed() > 180 && edgeAt (5).getBlue() < 120, "REC keeps its red outline");
             const auto mid = [&] (int i) { const auto b = where[(size_t) i]; return img.getPixelAt ((int) b.getCentreX(), (int) (b.getY() + b.getHeight() * 0.2f)); };
@@ -4824,15 +4816,25 @@ struct Ui2Test
 
     static bool macClean (juce::Component& page, juce::String& what)   // (nothing overlapping, nothing outside the page)
     {
-        std::vector<juce::Component*> kids;
-        for (auto* c : page.getChildren()) if (c->isVisible() && ! c->getBounds().isEmpty()) kids.push_back (c);
+        std::vector<juce::Rectangle<int>> kids;
+        std::function<void (juce::Component&, juce::Point<int>)> take = [&] (juce::Component& p, juce::Point<int> at)
+        {
+            for (auto* c : p.getChildren())
+            {
+                if (! c->isVisible() || c->getBounds().isEmpty()) continue;
+                bool self = true, sub = true; c->getInterceptsMouseClicks (self, sub);
+                if (! self && sub) take (*c, at + c->getPosition());   // (a group that holds controls and is none itself - PARAMS' UTILITY: its controls count)
+                else kids.push_back (c->getBounds() + at);
+            }
+        };
+        take (page, {});
         int bad = 0;
         for (size_t i = 0; i < kids.size(); ++i)
         {
-            const auto b = kids[i]->getBounds();
+            const auto b = kids[i];
             if (! page.getLocalBounds().contains (b)) { ++bad; what << " out:" << b.toString(); }
             for (size_t j = i + 1; j < kids.size(); ++j)
-                if (b.intersects (kids[j]->getBounds())) { ++bad; what << " [" << b.toString() << " x " << kids[j]->getBounds().toString() << "]"; }
+                if (b.intersects (kids[j])) { ++bad; what << " [" << b.toString() << " x " << kids[j].toString() << "]"; }
         }
         return bad == 0;
     }
@@ -4857,13 +4859,13 @@ struct Ui2Test
             const juce::String sz = juce::String (d[0]) + " x " + juce::String (d[1]) + ": ";
             // (after LFO DEPTH in reading order: beside it, or - when the row is full - first on the next row)
             const auto dp = mx.param[6]->getBounds();
-            const bool after = sel != nullptr && ((sel->getBounds().getY() == dp.getY() && dp.getRight() <= sel->getBounds().getX() + 2)
-                                                  || (sel->getBounds().getY() > dp.getBottom() && sel->getBounds().getX() <= mx.param[0]->getBounds().getX() + 2));
+            // (PW.7, the approved page: the shape is in the module of what moves the sound, with LFO DEPTH)
+            bool after = false; if (sel != nullptr) for (const auto& m : mx.fxModules) after = after || (m.box.expanded (1.0f).contains (sel->getBounds().toFloat()) && m.box.expanded (1.0f).contains (dp.toFloat()));
             const bool shown = sel != nullptr && sel->isVisible() && ! sel->getBounds().isEmpty() && ! mx.param[prv::kMorphLfoShape]->isVisible()
                                && mx.fxKnobGrid.contains (sel->getBounds()) && mx.param[6]->isVisible() && after;
             juce::String what;
             const bool clean = macClean (mx, what);   // (before the message is built: argument order is unspecified, so the overlaps are printed)
-            check (shown && clean, sz + "the selector shown in the knobs' module right after LFO DEPTH (no LFO SHAPE knob), nothing overlapping" + what
+            check (shown && clean, sz + "the selector shown in the module that holds LFO DEPTH (no LFO SHAPE knob), nothing overlapping" + what
                    + (sel ? " " + sel->getBounds().toString() : juce::String()) + " (LFO DEPTH " + dp.toString() + ", first knob " + mx.param[0]->getBounds().toString()
                    + ", module " + mx.fxKnobGrid.toString() + ", after " + juce::String ((int) after)
                    + (sel ? ", visible " + juce::String ((int) sel->isVisible()) : juce::String()) + ", LFO SHAPE knob " + juce::String ((int) mx.param[prv::kMorphLfoShape]->isVisible())
@@ -4951,20 +4953,31 @@ struct Ui2Test
                 paintAll();
                 int n = 0; bool full = true, clear = true;
                 for (auto* f : faders()) { ++n; full &= f->lastFit == 1.0f; clear &= f->lastFit == 1.0f || (f->lastCapR <= f->lastMeterL - 0.5f && f->lastCapL >= f->lastScaleR); }
-                check (n >= 11 && (d[0] >= 1280 ? full : clear), sz + view + ": every fader (" + juce::String (n) + ") "
-                       + (d[0] >= 1280 ? "drawn at full size, exactly as before" : "clear of its meter and marks (at this size the cap overlapped here too)") + " (MF-002)");
+                check (n >= (juce::String (view) == "4 WIDE" ? 7 : 11) && (d[0] >= 1280 ? full : clear), sz + view + ": every fader (" + juce::String (n) + ") "
+                       + (d[0] >= 1280 ? "drawn at the approved full size" : "clear of its meter and marks (at this size the cap overlapped here too)") + " (MF-002)");
             };
             fullSize ("1-8");
-            check (mx.stripTabKey (0).isVisible() && mx.stripTabKey (1).isVisible() && mx.stripTabKey (2).isVisible() && ! mx.stripPageBtn.isVisible()
-                   && mx.stripTabKey (1).getButtonText() == "9-16" && mx.stripTabKey (2).getButtonText() == "ALL 16",
-                   sz + "the tabs 1-8 | 9-16 | ALL 16 in place of the TRACKS key");
+            // (PW.7: the approved mixer's keys - 4 WIDE, 8 CHANNELS, ALL 16 and < 01-08 > - in place of the tabs)
+            check (! mx.stripTabKey (0).isVisible() && mx.widthKey[0].isVisible() && mx.widthKey[1].isVisible() && mx.widthKey[2].isVisible() && mx.bankPrev.isVisible() && mx.bankNext.isVisible() && ! mx.stripPageBtn.isVisible()
+                   && mx.widthKey[0].getButtonText() == "4 WIDE" && mx.widthKey[1].getButtonText() == "8 CHANNELS" && mx.widthKey[2].getButtonText() == "ALL 16",
+                   sz + "4 WIDE | 8 CHANNELS | ALL 16 and the bank's < > in place of the TRACKS key");
             auto shownTracks = [&] { juce::String t; for (int i = 0; i < 16; ++i) if (mx.stripAt (i)->isVisible()) t << (i + 1) << " "; return t.trim(); };
-            auto exclusive = [&] (int v) { return mx.stripTabKey (v).getToggleState() && mx.stripTabKey ((v + 1) % 3).getToggleState() == false && mx.stripTabKey ((v + 2) % 3).getToggleState() == false; };
-            check (mx.stripView() == 0 && exclusive (0) && shownTracks() == "1 2 3 4 5 6 7 8", sz + "1-8: tracks 1-8, its tab lit alone");
-            mx.stripTabKey (1).onClick(); pump (5);
-            check (mx.stripView() == 1 && exclusive (1) && shownTracks() == "9 10 11 12 13 14 15 16", sz + "9-16: tracks 9-16");
+            auto exclusive = [&] (int w) { bool ok = true; for (int k = 0; k < 3; ++k) ok = ok && mx.widthKey[k].getToggleState() == (k == w); return ok; };
+            check (mx.stripView() == 0 && exclusive (1) && ! mx.bankPrev.isEnabled() && shownTracks() == "1 2 3 4 5 6 7 8", sz + "8 CHANNELS: tracks 1-8, its key lit alone, < greyed at the start");
+            mx.bankNext.onClick(); pump (5);
+            check (mx.stripView() == 1 && exclusive (1) && ! mx.bankNext.isEnabled() && shownTracks() == "9 10 11 12 13 14 15 16", sz + "> : tracks 9-16, > greyed at the end");
             fullSize ("9-16");
-            mx.stripTabKey (2).onClick(); pump (5);
+            {
+                // 4 WIDE: four tracks, the returns and the master; > steps by four; back to 8 CHANNELS where it was
+                mx.widthKey[0].onClick(); pump (5);
+                const auto first = shownTracks(); const bool lit = exclusive (0);
+                mx.bankNext.onClick(); pump (5); const auto second = shownTracks(); const bool end = ! mx.bankNext.isEnabled();
+                mx.bankPrev.onClick(); mx.bankPrev.onClick(); mx.bankPrev.onClick(); pump (5); const auto start = shownTracks();
+                check (lit && first == "9 10 11 12" && second == "13 14 15 16" && end && start == "1 2 3 4", sz + "4 WIDE: " + first + " | > " + second + " | < < < " + start);
+                fullSize ("4 WIDE");
+                mx.widthKey[1].onClick(); pump (5);
+            }
+            mx.widthKey[2].onClick(); pump (5);
             const bool all = mx.stripView() == 2 && exclusive (2) && shownTracks().length() > 0 && shownTracks() == "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16";
             // one width for every strip (tracks, returns, master), all inside the page, in order, not overlapping
             int w0 = -1, minW = 1 << 30, x = -1; bool sameW = true, order = true;
@@ -5012,7 +5025,8 @@ struct Ui2Test
             // 8 tracks: no tabs (as before)
             r.proc->withLock ([&] { r.proc->song.numTracks = 8; });
             mx.refresh(); mx.showStrips(); pump (5);
-            check (! mx.stripTabKey (0).isVisible() && ! mx.stripPageBtn.isVisible() && shownTracks() == "1 2 3 4 5 6 7 8", sz + "8 tracks: no tabs, tracks 1-8");
+            mx.widthKey[1].onClick(); pump (5);
+            check (! mx.widthKey[2].isVisible() && ! mx.bankNext.isEnabled() && ! mx.stripPageBtn.isVisible() && shownTracks() == "1 2 3 4 5 6 7 8", sz + "8 tracks: no ALL 16, nothing to step to, tracks 1-8");
         }
         // MUTATOR: its TRACKS key and two views as before; ALL refused
         {
@@ -5189,7 +5203,7 @@ struct Ui2Test
         {
             const int w0 = (int) eq.spectrumColumns().size();
             ed.setSize (1024, 700); pump (5);
-            tone (sig, 48000, { { 1000.0, 0.5 } }); feed (10);
+            tone (sig, 48000, { { 1000.0, 0.5 } }); feed (20);   // (as many as the first reading above)
             const int w1 = (int) eq.spectrumColumns().size();
             check (w1 != w0 && std::abs (colAt (1000.0) - (-6.02f)) < 1.0f, "resized: " + juce::String (w0) + " -> " + juce::String (w1) + " columns, 1 kHz still " + juce::String (colAt (1000.0), 2) + " dB");
             ed.setSize (1440, 940); pump (5);
@@ -5252,8 +5266,8 @@ struct Ui2Test
             if (docked) check (! ed.instruments.isVisible() && ed.bankDock.isVisible() && ed.bankDock.bank() == 0 && pp.getBottom() <= ed.bankDock.getY() && pp.getWidth() > ed.getWidth() * 9 / 10,
                                sz + "across the window above the instrument's bank (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
             else
-            check (ed.sequence.isVisible() && ed.instruments.isVisible() && pp.getRight() <= ed.getWidth() && pp.getX() >= ed.instruments.getRight(),
-                   sz + "beside the SEQUENCE, BLOCK and INSTRUMENTS panels (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
+            check (! ed.sequence.isVisible() && ! ed.instruments.isVisible() && pp.getWidth() > ed.getWidth() * 9 / 10 && pp.getBottom() <= ed.getHeight(),   // (PW.7: the approved PARAMS has the window's width)
+                   sz + "across the window (the knobs at " + juce::String (juce::roundToInt (pp.polarZ * 100.0f)) + "% of the concept's size)");
             // every control shown, inside the page, rotaries at the FX dial (or less only if the page is short)
             int shown = 0, bad = 0; juce::String what;
             for (auto* c : pp.polarControls())
@@ -5264,16 +5278,15 @@ struct Ui2Test
             bool rot = true;
             for (auto* sl : { &pp.atk, &pp.cutoff, &pp.fRel, &pp.pan, &pp.utility.width, &pp.utility.vol }) rot &= sl->rotary && sl->knob && sl->nameBelow;
             const float fxDial = prv::ui::MixerPage::fxDialUnits * prv::ui::Theme::px;
-            check (rot && pp.dialPx >= fxDial * 1.2f && pp.dialLargePx >= fxDial * 1.5f && pp.atk.nameTextH >= 17.0f,
+            check (rot && pp.dialPx >= fxDial * 1.2f && pp.dialPx <= prv::ui::modern::polar::dialMax() * prv::ui::modern::live().scale + 0.5f,
                    sz + "the concept's knobs, " + juce::String (pp.dialPx / fxDial, 2) + "x and (CUT, RES, VOL) " + juce::String (pp.dialLargePx / fxDial, 2)
-                   + "x the FX page's dial; names and values " + juce::String (pp.atk.nameTextH, 1) + " units");
+                   + "x D4-B's dial, none over the approved size");
             // the modules fill the page: no stretch of empty plate (the owner's second screenshot), nothing cramped
             auto filled = [&]
             {
                 juce::Rectangle<float> box; float area = 0;
                 for (int m = 0; m < 6; ++m) if (! pp.moduleArea (m).isEmpty()) { box = box.isEmpty() ? pp.moduleArea (m) : box.getUnion (pp.moduleArea (m)); area += pp.moduleArea (m).getWidth() * pp.moduleArea (m).getHeight(); }
-                const float keysTop = (float) std::min (pp.playBtn.getY(), pp.onBtn.getY());
-                const float room = (float) pp.getWidth() * (keysTop - box.getY());
+                const float room = (float) pp.getWidth() * ((float) pp.getHeight() - box.getY());   // (PW.7: the page's keys are on its heading's line)
                 return room > 0 ? area / room : 0.0f;
             };
             // the modules hold their controls
@@ -6177,10 +6190,10 @@ struct Ui2Test
             const bool normalMixer = ! dk.isVisible() && ! ed.mixerModulationOpen();
             mx.showMods(); mx.refresh(); pump (3);
             mx.modPageView().mixerModBtn.triggerClick(); settle(); ed.resized(); pump (5);
-            const bool fromModPage = ed.mixerModulationOpen() && dk.isVisible() && prv::ui::isChannelBank (dk.bank()) && mx.stripsShown() && dk.closeBtn.isVisible();   // (PW.6: a channel's own)
-            dk.closeBtn.triggerClick(); settle(); ed.resized(); pump (3);
+            const bool fromModPage = ed.mixerModulationOpen() && dk.isVisible() && prv::ui::isChannelBank (dk.bank()) && mx.stripsShown() && mx.pickMod.isVisible() && mx.pickMod.getButtonText() == "HIDE MODULATION";   // (PW.6: a channel's own)
+            mx.pickMod.triggerClick(); settle(); ed.resized(); pump (3);
             const bool closedAgain = ! ed.mixerModulationOpen() && ! dk.isVisible();
-            check (normalMixer && fromModPage && closedAgain, "M-5: the normal mixer has no dock " + juce::String (normalMixer ? "yes" : "NO") + "; the MODULATION page's MIXER MODULATION opens the mixer's bank under the strips (CLOSE shown) "
+            check (normalMixer && fromModPage && closedAgain, "M-5: the normal mixer has no dock " + juce::String (normalMixer ? "yes" : "NO") + "; the MODULATION page's MIXER MODULATION opens the mixer's bank under the strips (HIDE MODULATION shown) "
                    + (fromModPage ? "yes" : "NO") + "; CLOSE: the mixer as it was " + (closedAgain ? "yes" : "NO"));
             // MIXER MODULATION: the dock under the whole mixer holds the mixer's bank; a mixer ENV says and sets what triggers it
             prv::ui::dockShowHook() (prv::kChanBank0, true); ed.setView (V::Mixer); mx.showStrips(); mx.refresh(); ed.resized(); pump (5);
@@ -7088,7 +7101,9 @@ struct Ui2Test
                 { N::MasterFx, V::Mixer, Pg::Effect, prv::SlotOwner::Master, prv::kChanBank0 + prv::kChanBankMaster } };
             for (const auto& g : to)
             {
-                w.click (w.at (ed.nav.key (g.go))); tick();
+                if (ed.nav.key (g.go).isVisible()) w.click (w.at (ed.nav.key (g.go)));
+                else { asked.clear(); w.click (w.at (ed.nav.mixFx)); settle(); if (! pick (N::nameOf (g.go))) bad.add (juce::String (N::nameOf (g.go)) + " not in MIXER FX's list"); }   // (PW.7: the approved MIXER FX list)
+                tick();
                 bool ok = st.view == g.view && ed.nav.isVisible() && ed.nav.key (g.go).getToggleState() && st.instrument == 1 && st.track == 2 && pr.player.isPlaying();
                 if (g.view == V::Mixer) ok = ok && mx.page() == g.page && (g.owner == prv::SlotOwner::None || prv::slotPlace (mx.effectSlot()).owner == g.owner);
                 ok = ok && (g.bank < 0 ? ! dk.isVisible() : dk.isVisible() && dk.bank() == g.bank && dk.getBottom() <= H && dk.getRight() <= W && dk.getY() > ed.nav.getBottom());
@@ -7097,11 +7112,15 @@ struct Ui2Test
             mx.showGroupsView (false);
             ed.stopBtn.triggerClick(); settle();
             bool whole = true;
-            for (int k = 0; k < N::Count; ++k) whole = whole && ed.nav.getLocalBounds().contains (ed.nav.key (k).getBounds()) && (k == 0 || ed.nav.key (k).getX() >= ed.nav.key (k - 1).getRight());
+            for (int k = 0; k < N::Count; ++k) if (auto& b = ed.nav.key (k); b.isVisible())
+            {
+                whole = whole && ed.nav.getLocalBounds().contains (b.getBounds()) && b.getWidth() > 20;
+                for (int j = 0; j < k; ++j) if (auto& c = ed.nav.key (j); c.isVisible()) whole = whole && ! c.getBounds().intersects (b.getBounds());
+            }
             const bool why = ! ed.nav.key (N::Hosted).isEnabled() && ed.nav.key (N::Hosted).getTooltip().contains ("BUILT-IN");
             ed.nav.inst.triggerClick(); settle();
             const bool listed = title == "INSTRUMENT" && pick ("01"); tick();
-            const bool followed = st.instrument == 0 && ! ed.nav.key (N::Builtin).isEnabled();
+            const bool followed = st.instrument == 0 && ed.nav.key (N::Builtin).isEnabled() && ! ed.nav.key (N::Hosted).isVisible();   // (PW.7: EDIT opens a sample's editor)
             ed.pickNavInstrument (1); tick();
             check (bad.isEmpty() && whole && why && listed && followed, "PW.6 navigation bar" + at + ": nine pages by real clicks while the song plays, the instrument and track kept, each page's own bank docked " + (bad.isEmpty() ? juce::String ("yes") : "NO: " + bad.joinIntoString ("; "))
                    + "; every key whole and in its row " + (whole ? "yes" : "NO") + "; AU/VST EDIT greyed with its reason " + (why ? "yes" : "NO") + "; the instrument picked at the right " + (listed && followed ? "yes" : "NO"));
@@ -7205,7 +7224,7 @@ struct Ui2Test
             w.click (w.at (*f4, 0.75f, 0.9f)); tick();
             const bool follows = dk.isVisible() && dk.bank() == prv::kChanBank0 + 4;
             snapTo (ed, out, "pw6_mixer_follow_" + juce::String (W) + ".png");
-            w.click (w.at (dk.closeBtn)); settle(); tick();
+            w.click (w.at (mx.pickMod)); settle(); tick();   // (PW.7: the strip line's HIDE MODULATION)
             const float t2 = mx.stripFaderTravel (0);
             check (none && follows && t1 > 20.0f && std::abs (t2 - t0) < 0.5f && ! dk.isVisible(), "PW.6 mixer" + at + ": no dock until asked for " + juce::String (none ? "yes" : "NO") + "; touching track 5's strip shows its own bank " + (follows ? "yes" : "NO")
                    + "; the faders' travel " + juce::String (t0, 0) + " px, " + juce::String (t1, 0) + " with the dock, " + juce::String (t2, 0) + " after CLOSE");
@@ -7229,11 +7248,12 @@ struct Ui2Test
                     auto* key = keys[(size_t) prv::insertOfSlot (slot)];
                     asked.clear(); title.clear();
                     if (shift) { juce::ModifierKeys::currentModifiers = juce::ModifierKeys (juce::ModifierKeys::shiftModifier); mx.clickInsert (slot, true); juce::ModifierKeys::currentModifiers = {}; pump (6); }   // (the key's own reading of SHIFT is below)
-                    else w.click (w.at (*key));
+                    else { if (! key->isVisible()) { w.click (w.at (*mx.stripMoreKey (o.strip))); settle(); pump (2); } w.click (w.at (*key)); }   // (a short window: "+n" opens all eight)
                     settle(); pump (6);
                 };
                 const bool wasOn = ! song.mixer.slot (slotB).bypass;
-                press (slotE, false); const bool chooser = title.startsWith ("EFFECT FOR ") && asked.size() > 3; if (answer) { auto f = answer; f (-1); } pump (2);
+                press (slotE, false); const bool chooser = mx.effectSlot() == slotE && mx.fxTiles.isShowing() && mx.fxTiles.numShown() > 3;   // (PW.7: the approved LOAD EFFECT page)
+                if (mx.pickCancelBtn.isShowing()) w.click (w.at (mx.pickCancelBtn)); settle(); pump (2);
                 press (slotB, false); const bool builtin = mx.page() == Pg::Effect && mx.effectSlot() == slotB && dk.isVisible();
                 press (slotP, false); auto* pw = pluginWindowFor (fx);
                 const bool window = fx != nullptr && pw != nullptr && pw->isVisible() && mx.page() == Pg::Strips;
@@ -10082,10 +10102,11 @@ struct Ui2Test
             Rig r (22);
             auto& ed = *r.ed; auto& proc = *r.proc;
             ed.setView (PaulaEditor::View::Mixer); pump (5);
-            const bool keyShown = ed.getMixer().groupsBtn.isVisible() && ed.getMixer().groupsBtn.getWidth() > 0;
+            // (PW.7: GROUPS is beside MIXER in the approved navigation row)
+            auto& groupsKey = ed.nav.key (prv::ui::PolarNav::Groups); const bool keyShown = groupsKey.isVisible() && groupsKey.getWidth() > 0;
             // (owner testing corrections 22 Dec 2026: under POLAR the key shows the mixer's GROUPS view - tested in productionWorkflow; the
             // page is opened here directly, its behaviour unchanged)
-            ed.getMixer().groupsBtn.triggerClick(); settle();
+            groupsKey.triggerClick(); settle();
             const bool viewShown = ed.getMixer().groupsViewShown();
             ed.getMixer().showGroupsView (false);
             ed.openGroupsPage(); settle();
@@ -10294,8 +10315,8 @@ struct Ui2Test
             const int rightLimit = ed.bankBar.isVisible() ? ed.bankBar.getX() : ed.trkBox.getX();
             const bool followRow = ed.followBtn.isVisible() && std::abs (midY (ed.followBtn) - midY (ed.loopBtn)) <= 2 && ed.followBtn.getX() >= ed.loopBtn.getRight()
                                    && ed.followBtn.getRight() <= ed.tempoBox.getX();
-            const bool homeRow = ed.homeBtn.isVisible() && std::abs (midY (ed.homeBtn) - midY (ed.mixerBtn)) <= 2 && ed.homeBtn.getX() >= ed.mixerBtn.getRight()
-                                 && ed.homeBtn.getRight() <= rightLimit && ed.homeBtn.getButtonText() == "HOME";
+            const bool homeRow = ed.homeBtn.isVisible() && std::abs (midY (ed.homeBtn) - midY (ed.mixerBtn)) <= 2 && ed.homeBtn.getRight() <= ed.mixerBtn.getX()   // (PW.7: first in the approved navigation row)
+                                 && rightLimit > 0 && ed.homeBtn.getButtonText() == "HOME";
             const bool notInBottom = ed.followBtn.getY() < ed.viewBtn.getY() - ed.viewBtn.getHeight();
             // FOLLOW works as before: its key and Cmd+F
             const bool f0 = st.follow;
@@ -10382,7 +10403,7 @@ struct Ui2Test
             ed.setView (V::Pattern); ed.refreshAll(); pump (3);
             ed.setFocusSection (F::Sequence); pump (2);
             std::vector<prv::ui::MenuItem> items;
-            for (int i = 0; i < 14; ++i) items.push_back ({ "MENU ITEM " + juce::String (i + 1), [] {} });
+            for (int i = 0; i < 14; ++i) items.push_back ({ "MENU ITEM " + juce::String (i + 1) + " - LONG ENOUGH FOR THE MENU TO REACH OVER THE SEQUENCE LIST'S EDGE WHATEVER THE SIZE OF ITS WORDS, AS THE OWNER'S DID, ON EVERY ONE OF THESE WINDOW SIZES", [] {} });
             prv::ui::showMenu ("POSITION 029: BLOCK 038", std::move (items));
             pump (5);
             const auto panel = ed.choice.panelInParent(), seq = ed.sequence.getBounds();
@@ -10390,7 +10411,7 @@ struct Ui2Test
             const bool crosses = panel.getX() < x && panel.getRight() > x && panel.getBottom() > seq.getY() && panel.getY() < seq.getBottom();
             const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f);
             int y0 = std::max (panel.getY() + 4, seq.getY() + 4), y1 = std::min (panel.getBottom() - 4, seq.getBottom() - 4), red = 0, n = 0;
-            const auto hot = prv::ui::Theme::skin.hot;
+            const auto hot = prv::ui::modern::polar::col::focus;
             for (int y = y0; y < y1; y += 3, ++n)
             {
                 const auto c = img.getPixelAt (x, y);
@@ -10405,7 +10426,7 @@ struct Ui2Test
             // the line itself is still drawn where no menu is
             const auto img2 = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f);
             const auto c2 = img2.getPixelAt (x, seq.getCentreY());
-            check (std::abs (c2.getRed() - hot.getRed()) < 24 && std::abs (c2.getGreen() - hot.getGreen()) < 24, "item 18: with the menu closed the focus line is there again");
+            check (std::abs (c2.getRed() - hot.getRed()) < 24 && std::abs (c2.getGreen() - hot.getGreen()) < 24 && std::abs (c2.getBlue() - hot.getBlue()) < 24, "item 18: with the menu closed the focus line is there again");
         }
         check (crossings > 0, "item 18: at least one window size where the menu reaches over the focus line (" + juce::String (crossings) + ")");
         // item 4: the zero line - a silent stereo sample; POLAR draws a light line across each channel's lane (the wave is cyan / blue)
@@ -10579,6 +10600,7 @@ struct Ui2Test
                 mx.setStripView (0); mx.resized(); pump (2);
             }
             // (CP16 review s3 - s5) FULL / FADERS through the toolbar keys in 1-8, 9-16, ALL 16 and GROUPS: FULL all 8 inserts, FADERS none;
+            // (PW.7: the approved FADERS leaves the sends, PAN and G1-G8 to FULL and COMPACT as well)
             // both keep the name, EQ, sends (tracks, groups), PAN, G1-G8 (all but the master), the fader, its meter and M / S; the faders level
             // across every shown strip; FADERS gives the insert rack's room to the faders; the insert rows stay compact whatever the window;
             // switching changes nothing in the song (its bytes, the undo list, the change count) and doesn't stop playback
@@ -10612,13 +10634,14 @@ struct Ui2Test
                             for (auto* b : mx.stripInsertKeys (st)) vis += b->isVisible() && strip->getLocalBounds().contains (b->getBounds());
                             const bool insOk = (mode == 0 ? vis == 8 : vis == 0) && ! mx.stripMoreKey (st)->isVisible();
                             bool sendsOk = true, gOk = true;
-                            if (isTrack || isGroup) for (int sd = 0; sd < 2; ++sd) sendsOk = sendsOk && mx.stripSendBar (st, sd)->isVisible() && mx.stripSendBar (st, sd)->getHeight() >= 8;
-                            if (! isMaster) for (int g = 0; g < prv::kGroups; ++g) gOk = gOk && mx.stripGroupKey (st, g)->isVisible() && mx.stripGroupKey (st, g)->getHeight() >= 8;
-                            const bool panOk = isMaster || mx.stripPanBounds (st).getHeight() >= 8;
+                            if (mode == 0 && (isTrack || isGroup)) for (int sd = 0; sd < 2; ++sd) sendsOk = sendsOk && mx.stripSendBar (st, sd)->isVisible() && mx.stripSendBar (st, sd)->getHeight() >= 8;
+                            if (mode == 0 && ! isMaster) for (int g = 0; g < prv::kGroups; ++g) gOk = gOk && mx.stripGroupKey (st, g)->isVisible() && mx.stripGroupKey (st, g)->getHeight() >= 8;
+                            const bool panOk = isMaster || mode == 1 || mx.stripPanBounds (st).getHeight() >= 8;
                             const bool msOk = isMaster || (mx.stripMuteKey (st)->isVisible() && mx.stripMuteKey (st)->getHeight() >= 8);
                             const auto fb = mx.stripFaderBounds (st);
                             if (fy < 0) { fy = fb.getY(); fh = fb.getHeight(); }
-                            const bool level = fb.getY() == fy && fb.getHeight() == fh;
+                            // (PW.7: in the approved mixer a strip with fewer rows - a return, the master - has a longer fader; the faders end level, the tracks' begin level)
+                            const bool level = fb.getBottom() == fy + fh && (fb.getY() == fy || ! isTrack);
                             if ((! insOk || ! sendsOk || ! gOk || ! panOk || ! msOk || ! level || mx.stripMeterHeight (st) < mx.stripFaderTravel (st) - 1.0f) && keysOk)
                             {
                                 keysOk = false;
@@ -10633,18 +10656,18 @@ struct Ui2Test
                         travel[mode][v] = tMin;
                     }
                 }
-                rowsOk = insRow <= (int) std::lround (px * 6.5f) + 1 && insRow >= 10;
+                rowsOk = insRow <= (int) std::lround (prv::ui::modern::live().s (28)) + 1 && insRow >= 10;   // (PW.7: the approved 28 pixels, never more)
                 bool longer = true;
                 for (int v = 0; v < 4; ++v)
                 {
                     nums << " " << vName[v] << " " << juce::roundToInt (travel[0][v]) << " / " << juce::roundToInt (travel[1][v]);
                     longer = longer && travel[1][v] >= travel[0][v] + 8.0f * (float) insRow * 0.9f && travel[0][v] >= px * 39.0f;
                 }
-                check (keysOk, "CP16 review s4: FULL (8 inserts) and FADERS (none) by the toolbar keys in 1-8, 9-16, ALL 16 and GROUPS - names, EQ, sends, PAN, "
-                               "G1-G8, faders, meters and M / S kept, faders level" + sz + why);
+                check (keysOk, "CP16 review s4: FULL (8 inserts) and FADERS (none) by the toolbar keys in 1-8, 9-16, ALL 16 and GROUPS - names, faders, "
+                               "meters and M / S kept, FULL with EQ, sends, PAN, G1-G8, faders level" + sz + why);
                 check (longer, "CP16 review s4 / s5: FADERS gives the insert rack's room to the faders - travel FULL / FADERS px:" + nums + sz);
                 check (rowsOk, "CP16 review s3: the insert rows stay compact whatever the window - " + juce::String (insRow) + " px = "
-                               + juce::String (insRow / px, 1) + " units (at most 6.5)" + sz);
+                               + juce::String (insRow / px, 1) + " units (at most the approved 28 pixels)" + sz);
                 mx.showGroupsView (false); mx.setStripView (0); mx.fullKey().triggerClick(); settle();
                 const auto bytes1 = prv::writeSong (song);
                 const bool same = bytes0 == bytes1 && r.proc->history.undoCount() == undo0 && r.proc->history.changeId() == change0 && r.proc->player.isPlaying();
@@ -11545,9 +11568,9 @@ struct Ui2Test
             ed.setView (V::Mixer); ed.refreshAll(); pump (5);
             mx.setStripView (0); pump (2);
             const auto trackStrip = mx.stripAt (0)->getBounds(), trackFader = mx.stripFaderBounds (0);
-            const bool besideDuck = mx.groupsBtn.getX() > mx.duckBtn.getRight() && mx.groupsBtn.getX() - mx.duckBtn.getRight() < 20
-                                    && mx.lowEndBtn.getX() > mx.groupsBtn.getRight();
-            mx.groupsBtn.triggerClick(); pump (3);
+            auto& groupsKey = ed.nav.key (prv::ui::PolarNav::Groups);   // (PW.7: beside MIXER in the approved navigation row)
+            const bool besideDuck = groupsKey.isVisible() && ed.getLocalArea (&groupsKey, groupsKey.getLocalBounds()).getX() >= ed.mixerBtn.getRight() && ! mx.groupsBtn.isVisible();
+            groupsKey.triggerClick(); settle(); pump (3);
             const int g0 = prv::ui::MixerPage::kFirstGroupStrip;
             int shownGroups = 0, shownTracks = 0;
             for (int g = 0; g < prv::kGroups; ++g) shownGroups += mx.stripAt (g0 + g)->isVisible();
@@ -11555,7 +11578,7 @@ struct Ui2Test
             const bool retMaster = mx.stripAt (16)->isVisible() && mx.stripAt (17)->isVisible() && mx.stripAt (18)->isVisible();
             const auto gStrip = mx.stripAt (g0)->getBounds(), gFader = mx.stripFaderBounds (g0);
             const bool sameSize = gStrip == trackStrip && gFader == trackFader;
-            const bool lit = mx.groupsBtn.getToggleState() && mx.groupsViewShown();
+            ed.refreshAll(); const bool lit = groupsKey.getToggleState() && mx.groupsViewShown();
             bool order = true; for (int g = 1; g < prv::kGroups; ++g) order = order && mx.stripAt (g0 + g)->getX() > mx.stripAt (g0 + g - 1)->getX();
             order = order && mx.stripAt (16)->getX() > mx.stripAt (g0 + 7)->getX() && mx.stripAt (18)->getX() > mx.stripAt (17)->getX();
             snap (mx, ed, out, "pw15_groups_view_polar.png");
@@ -11590,13 +11613,13 @@ struct Ui2Test
             int64_t mc = 0;
             const bool meter = r.proc->heardMeters (mc).group[0] > 0.0f;   // (the strip's meter reads this shared, heard source - stages 10 / 11)
             r.proc->withLock ([&] { r.proc->player.stop(); });
-            mx.groupsBtn.triggerClick(); pump (2);
+            ed.mixerBtn.triggerClick(); settle(); pump (2);
             const bool backToTracks = ! mx.groupsViewShown() && mx.stripAt (0)->isVisible() && ! mx.stripAt (g0)->isVisible() && mx.stripView() == 0;
             check (besideDuck && shownGroups == 8 && shownTracks == 0 && retMaster && sameSize && lit && order && selfGrey && toG3 && loopGrey && refused && back && named
                    && muted && undoMute == "GROUP 1 UNMUTED" && soloOk && pre && slotOk && meter && backToTracks && nameShown,
-                   juce::String ("owner testing P2: GROUPS (beside DUCK) shows 8 group strips, SEND A, SEND B and the master in that order - the track strip's own size and fader; "
+                   juce::String ("owner testing P2: GROUPS (beside MIXER) shows 8 group strips, SEND A, SEND B and the master in that order - the track strip's own size and fader; "
                    "itself greyed, G3 routes group 1 (one undo step), a loop greyed and refused, G3 again: the master; rename, MUTE, SOLO, PRE, an insert's own slot, its meter; "
-                   "GROUPS again: back to the tracks (") + juce::String (shownGroups) + " groups, " + juce::String (shownTracks) + " tracks"
+                   "MIXER: back to the tracks (") + juce::String (shownGroups) + " groups, " + juce::String (shownTracks) + " tracks"
                    + (sameSize ? ", same size" : ", SIZE " + gStrip.toString() + " vs " + trackStrip.toString()) + (selfGrey ? "" : ", SELF NOT GREY") + (toG3 ? "" : ", G3 FAILED")
                    + (loopGrey ? "" : ", LOOP NOT GREY") + (refused ? "" : ", LOOP ALLOWED") + (back ? "" : ", NOT BACK") + (named ? "" : ", NOT NAMED") + (muted ? "" : ", NOT MUTED")
                    + (soloOk ? "" : ", SOLO") + (pre ? "" : ", PRE") + (slotOk ? "" : ", SLOT") + (meter ? "" : ", METER") + (backToTracks ? "" : ", NOT BACK TO TRACKS") + ")");
@@ -11615,7 +11638,7 @@ struct Ui2Test
             for (int k = 0; k < prv::kChannelInserts; ++k) hidden = hidden && ! mx.channelInsertKey (k).isVisible();
             hidden = hidden && ! mx.chSend[0].isVisible() && ! mx.chSend[1].isVisible() && ! mx.chPre[0].isVisible() && ! mx.chFader.isVisible()
                      && ! mx.chClearA.isVisible() && ! mx.chClearB.isVisible() && mx.chAutoBox.isEmpty() && mx.chInsertsBox.isEmpty();
-            const bool kept = mx.eqGraph.isVisible() && mx.ptType.isVisible() && mx.eqSpecBtn.isVisible() && mx.eqFlatBtn.isVisible() && mx.ptFreq.isVisible()
+            const bool kept = mx.eqGraph.isVisible() && mx.ptType.isVisible() && mx.eqSpecBtn.isVisible() && mx.eqFlatBtn.isVisible() && mx.eqDial[0].isVisible() && mx.eqDial[1].isVisible() && mx.eqDial[2].isVisible()
                               && mx.prevBtn.isVisible() && mx.nextBtn.isVisible();
             const float wide = (float) mx.eqGraph.getWidth() / (float) mx.getWidth();
             mx.nextBtn.onClick(); pump (3);
@@ -12192,6 +12215,8 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    // (PW.7) the mixer opens COMPACT and 4 WIDE until the user picks; the sections written before it check FULL and 8 channels. PW.7's own check the new start
+    prv::ui::MixerPage::approvedDefaults() = juce::String (std::getenv ("UI2_ONLY") != nullptr ? std::getenv ("UI2_ONLY") : "").startsWith ("pw7Shots");
     line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
     if (const char* only = std::getenv ("UI2_ONLY"))
     {

@@ -639,6 +639,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     {
         // (PG-021) on an instrument's own EQ / FX page in the page area, MIXER opens the MIXER itself
         if (proc.editorState.view == View::Mixer && mixer.insetInWindow()) { mixer.showStrips(); return; }
+        if (polarR2 && modernUi && proc.editorState.view == View::Mixer && mixer.groupsViewShown()) { mixer.showStrips(); mixer.showGroupsView (false); refreshAll(); return; }   // (PW.7: GROUPS is its own place in the row)
         setView (proc.editorState.view == View::Mixer ? View::Pattern : View::Mixer);
     };
     // (PG-009) ARRANGER: straight from the main window. From another page it comes back to the pattern with the arranger open.

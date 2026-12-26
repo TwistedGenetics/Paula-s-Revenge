@@ -1110,15 +1110,16 @@ bool PatternEditor::setInstrumentTracks (uint32_t tracks)
 PatternEditor::ShownName PatternEditor::shownTrackName (int slot, double now) const
 {
     ShownName out;
-    if (! isModern() || ! modern::live().polar() || ! tightTracks() || ! nameRow() || slot < 0 || slot >= visibleTracks()) return out;
+    const bool cells = polarCells();
+    if (! isModern() || ! modern::live().polar() || (! cells && (! tightTracks() || ! nameRow())) || slot < 0 || slot >= visibleTracks()) return out;
     const auto& t = modern::live();
     const int tr = firstTrack() + slot;
     const auto own = juce::String (proc.song.trackNames[(size_t) tr]);
     if (own.isEmpty()) return out;                                    // ("TRACK 12" cut says nothing: the number shows)
     const auto nr = nameRowRect (slot);
     const auto whole = t.caps (own);
-    auto fit = t.label (18);
-    if (const float w = juce::GlyphArrangement::getStringWidth (fit, whole); w > nr.getWidth()) fit = fit.withHorizontalScale (std::max (0.82f, nr.getWidth() / w));
+    auto fit = cells ? polarNameFont (nr.getWidth(), whole) : t.label (18);
+    if (const float w = juce::GlyphArrangement::getStringWidth (fit, whole); ! cells && w > nr.getWidth()) fit = fit.withHorizontalScale (std::max (0.82f, nr.getWidth() / w));
     const float w = juce::GlyphArrangement::getStringWidth (fit, whole);
     if (w <= nr.getWidth()) return out;                               // (it fits: drawn whole, as before)
     if (tr == st.track || tr == hoverHeaderTrack)
@@ -1183,25 +1184,19 @@ void PatternEditor::paintPolarHeader (juce::Graphics& g)
         g.setColour (P::col::of (0x465561)); g.drawRect (h, 1.0f);
         g.setColour (col); g.fillRect (h.withHeight (std::max (2.0f, S (2))));
         const auto own = juce::String (proc.song.trackNames[(size_t) tr]);
-        auto a = h.withTrimmedLeft (S (5)).withRight (muteRect (s).isEmpty() ? h.getRight() - S (2) : muteRect (s).getX() - S (3));
-        const auto nf = t.label (P::css (12)); const auto num = juce::String (tr + 1).paddedLeft ('0', 2);
-        const float nw = juce::GlyphArrangement::getStringWidth (nf, num);
-        modern::paint::text (g, num, a.removeFromLeft (nw + S (1)), nf, col, juce::Justification::centredLeft); a.removeFromLeft (S (4));
-        const auto name = own.isNotEmpty() ? own.toUpperCase() : nVis > 8 ? juce::String() : "TRACK " + juce::String (tr + 1);
-        const auto ink = muted ? t.muted : on ? P::col::of (0xbaf3ff) : t.text;
-        auto f = t.label (P::css (15));
-        if (const float w = juce::GlyphArrangement::getStringWidth (f, name); w > a.getWidth() && a.getWidth() > S (8)) f = f.withHorizontalScale (std::max (0.8f, a.getWidth() / w));
-        const float over = juce::GlyphArrangement::getStringWidth (f, name) - a.getWidth();
-        if (over > 1.0f && a.getWidth() > S (8) && (on || tr == hoverHeaderTrack))
+        const auto num = juce::String (tr + 1).paddedLeft ('0', 2); const auto nf = t.label (P::css (12));
+        modern::paint::text (g, num, h.withTrimmedLeft (S (5)), nf, col, juce::Justification::centredLeft);
+        const auto a = nameRowRect (s); const auto name = own.isNotEmpty() ? own.toUpperCase() : nVis > 8 ? juce::String() : "TRACK " + juce::String (tr + 1);
+        const auto ink = muted ? t.muted : on ? P::col::of (0xbaf3ff) : t.text; const auto f = polarNameFont (a.getWidth(), name);
+        const auto shown = shownTrackName (s, juce::Time::getMillisecondCounterHiRes() / 1000.0);   // (item 51: a name that doesn't fit moves on the track picked or pointed at)
+        if (a.getWidth() <= S (8)) {}
+        else if (shown.scrolling)
         {
-            // (item 51: a name that doesn't fit moves on the track picked or pointed at)
-            const double speed = S (28), travel = over / speed, pause = 1.5, ph = std::fmod (juce::Time::getMillisecondCounterHiRes() / 1000.0, pause + travel + pause);
-            const float off = ph < pause ? 0.0f : ph < pause + travel ? (float) ((ph - pause) * speed) : over;
             juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (a.toNearestInt());
-            modern::paint::text (g, name, a.withX (a.getX() - off).withWidth (a.getWidth() + over + S (2)), f, ink, juce::Justification::centredLeft);
+            modern::paint::text (g, shown.text, a.withX (a.getX() - shown.offset).withWidth (juce::GlyphArrangement::getStringWidth (f, shown.text) + S (4)), f, ink, juce::Justification::centredLeft);
             marqueeShown = true;
         }
-        else if (a.getWidth() > S (8)) { g.setFont (f); g.setColour (ink); g.drawText (name, a, juce::Justification::centredLeft, true); }
+        else { g.setFont (f); g.setColour (ink); g.drawText (shown.cut ? shown.text : name, a, juce::Justification::centredLeft, true); }
         if (! muteRect (s).isEmpty()) P::key (g, muteRect (s), t, "M", proc.muteSolo.trackMute[tr], modern::KeyKind::Record, {}, P::css (11));
         if (! soloRect (s).isEmpty()) P::key (g, soloRect (s), t, "S", proc.muteSolo.trackSolo[tr], modern::KeyKind::Secondary, {}, P::css (11));
         if (((instrTracks >> tr) & 1u) != 0) { g.setColour (t.accent.withAlpha (0.8f)); g.fillRect (h.withTop (h.getBottom() - std::max (2.0f, S (2)))); }   // (item 22: the picked instrument plays on this track)
@@ -3170,9 +3165,19 @@ void PatternEditor::syncLoop()
 
 // (PG-006, Beta 3) a track's name, typed in its header. An empty name: "TRACK n" again.
 bool PatternEditor::nameRow() const { return isModern() && ! polarCells() && ! st.fourTrackView; }   // (BIG VIEW: the name stays in the top row, as before)
+juce::Font PatternEditor::polarNameFont (float width, const juce::String& name) const
+{
+    const auto f = modern::live().label (modern::polar::css (15)); const float w = juce::GlyphArrangement::getStringWidth (f, name);
+    return w > width && width > 8 ? f.withHorizontalScale (std::max (0.8f, width / w)) : f;
+}
 juce::Rectangle<float> PatternEditor::nameRowRect (int slot) const
 {
     const auto& t = modern::live(); auto h = headerRect (slot);
+    if (polarCells())   // (PW.7: beside its number, up to M)
+    {
+        const float x = h.getX() + t.s (10) + juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (12)), "00"), end = muteRect (slot).isEmpty() ? h.getRight() - t.s (2) : muteRect (slot).getX() - t.s (3);
+        return { x, h.getY() + t.s (2), std::max (0.0f, end - x), t.s (31) };
+    }
     return { h.getX() + t.s (10), h.getY() + t.s (29), std::max (t.s (8), h.getWidth() - t.s (18)), t.s (20) };
 }
 

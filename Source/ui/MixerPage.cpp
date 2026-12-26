@@ -281,9 +281,10 @@ void FaderMeter::paint (juce::Graphics& g)
         for (auto [d, w] : { std::pair<float, const char*> { 6.0f, "+6" }, { 0.0f, "0" }, { -6.0f, "-6" }, { -12.0f, "-12" }, { -24.0f, "-24" }, { -48.0f, "-48" }, { -60.0f, "-INF" } })
         {
             const float y = yAt (dbToPos (d)); if (y - last < sf.getHeight() * 0.72f) continue; last = y;
+            if (sf.getHeight() < 8.5f) { g.setColour (P::col::of (0x5b6c7a)); g.fillRect (trough.getX() - 3.0f, std::round (y), 3.0f, 1.0f); continue; }   // (too narrow for figures: a mark)
             modern::paint::text (g, juce::String (w).replace ("-INF", juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e")).replace ("-", juce::String::fromUTF8 ("\xe2\x88\x92")), { 0.0f, y - T.s (8), std::min (T.s (32), r.getWidth() * 0.24f), T.s (16) }, sf, P::col::of (0xa2b3c1), juce::Justification::centredRight);
         }
-        const float cw = std::min (T.s (28), trough.getWidth()), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
+        const float cw = std::min (T.s (28), trough.getWidth() - 2.0f), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
         lastFit = cw / T.s (28); lastCapL = trough.getCentreX() - cw * 0.5f; lastCapR = lastCapL + cw; lastScaleR = std::min (T.s (32), r.getWidth() * 0.24f); lastMeterL = r.getRight() - mw;
         P::fader (g, trough.withSizeKeepingCentre (std::max (3.0f, T.s (4)), trough.getHeight() + ch * 0.6f), juce::Rectangle<float> (cw, ch).withCentre ({ trough.getCentreX(), y }), T, st);
         const auto mc = modColour.isTransparent() ? T.mod : modColour;
@@ -562,13 +563,14 @@ public:
         moreBtn.onClick = [this]
         {
             // (PW.7, POLAR) "+ 6 EMPTY": an effect for the first empty one; "+ 2 MORE" (a short window): FULL
-            if (! pol()) { page.setInsertsOpen (! page.insertsOpen()); return; }
+            if (! pol() || folded) { page.setInsertsOpen (! page.insertsOpen()); return; }
             if (moreBtn.getToggleState()) { page.fullKey().triggerClick(); return; }
             if (const int k = firstEmpty(); k >= 0) page.clickInsert (slotIndex (k), false);
         };   // (all the strips together: their faders stay level)
         addChildComponent (moreBtn);
         for (int s = 0; s < kSends; ++s)
         {
+            setTip (&sendPt[s], juce::String ("SEND ") + (s == 0 ? "A" : "B") + ": TAKEN AFTER THE FADER (POST) OR BEFORE IT (PRE)");
             sendPt[s].onClick = [this, s]
             {
                 // (PW.7) PRE / POST the fader, beside the send: a track's or a group's, one undo step
@@ -1292,7 +1294,7 @@ public:
         auto nm = kind == Kind::Track ? juce::String (page.processor().song.trackNames[(size_t) index]).toUpperCase() : kind == Kind::Group ? juce::String (page.processor().song.mixer.group[index].name).toUpperCase() : nameBtn.getButtonText().toUpperCase();
         const bool tall = r.getHeight() >= T.s (40);
         if (nm.isEmpty()) nm = tall ? (kind == Kind::Track ? "TRACK " : "GROUP ") + juce::String (index + 1) : overLine();
-        const auto small = T.label (P::css (12)); auto f = T.label (std::min (P::css (19), r.getWidth() / T.scale * 0.30f));
+        const auto small = T.label (P::css (12)); auto f = T.label (std::min ({ P::css (19), r.getWidth() / T.scale * 0.30f, r.getHeight() / T.scale * 0.80f }));
         if (const float w = juce::GlyphArrangement::getStringWidth (f, nm); w > r.getWidth() - T.s (6)) f = f.withHorizontalScale (std::max (0.62f, (r.getWidth() - T.s (6)) / w));
         const auto ink = muteBtn.getToggleState() ? T.muted : inkOf();
         if (! tall) { g.setFont (f); g.setColour (ink); g.drawText (nm, r, juce::Justification::centred, true); return; }
@@ -1313,26 +1315,46 @@ public:
         for (int k = 0; k < kChannelInserts; ++k) { if (! page.compactMode() || ((mask >> k) & 1u)) show.push_back (k); else ++empties; }
         // every row's height is the design's (28), closed up together where a window is short; then the inserts and the group keys step aside: the
         // sends, PAN and the fader are what a short mixer (its modulation open under it) is for
-        const float headH = T.s (60), faderLeast = T.s (120), dbH = T.s (30), tagH = T.s (22);
-        auto need = [&] (float row, bool racks) { float h = headH * (racks ? 1.0f : 0.72f) + dbH * row / T.s (28) + row; if (! faders) { if (racks) h += row * (float) (1 + kDesignRows (page)) + (row * 0.9f) * 2 + T.s (13); h += row * 3 + (float) (racks ? 12 : 5) * (float) g; } h += tagH + (float) g * 4; return h; };
+        const bool openAll = page.insertsOpen() && ! faders; int design = kDesignRows (page); folded = false; bool aside = false;
+        const float headH = T.s (60), faderLeast = T.s (page.compactMode() ? 120.0f : 150.0f), dbH = T.s (30), tagH = T.s (22);
+        auto need = [&] (float row, bool racks) { float h = headH * (racks ? 1.0f : 0.72f) + dbH * row / T.s (28) + row; if (! faders) { if (racks) h += row * (float) (1 + design) + (aside ? 0.0f : (row * 0.9f) * 2 + T.s (13)); if (! aside) h += row * 3 + (float) (racks ? 12 : 5) * (float) g; } h += tagH + (float) g * 4; return h; };
         float row = T.s (28); bool racks = true;
         const float H = (float) r.getHeight();
         while (row > T.s (19) && need (row, true) + faderLeast > H) row -= 0.5f;
-        if (need (row, true) + std::min (faderLeast, H * 0.22f) > H) { racks = false; row = T.s (28); while (row > T.s (19) && need (row, false) + T.s (90) > H) row -= 0.5f; }
+        if (! faders && need (row, true) + std::min (faderLeast, H * 0.22f) > H)
+        {
+            // (a short window) the inserts fold to what fits and a "+n" key; it opens all eight, the sends, PAN and the group keys aside meanwhile
+            const int whole = design; const float spare = H - std::min (faderLeast, H * 0.22f);
+            if (openAll) { aside = folded = true; design = kChannelInserts + 1; row = T.s (28); while (row > T.s (16) && need (row, true) + T.s (60) > H) row -= 0.5f; }
+            else while (design > 0 && need (row, true) > spare) --design;
+            if (openAll || design >= 3) folded = true; else design = whole;
+        }
+        if (! folded && need (row, true) + std::min (faderLeast, H * 0.22f) > H) { racks = false; row = T.s (28); while (row > T.s (19) && need (row, false) + T.s (90) > H) row -= 0.5f; }
+        // (the shortest: its name on one line, the two sends and PAN side by side - the fader keeps its travel)
+        tight = ! racks && need (row, false) + T.s (84) > H; if (tight) row = T.s (20);
         racksShown = racks && ! faders;
         const int rh = (int) row; rowHeight = racksShown ? rh : 0;
         auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (g); return x; };
         auto size = [&] (PixButton& b, float css) { b.getProperties().set ("prvTextH", modern::polar::css (std::min (css, (float) rh / T.scale * 0.5f))); };
-        nameBtn.setBounds (take ((int) (headH * (racks ? 1.0f : 0.72f))));
+        nameBtn.setBounds (take (tight ? T.si (23) : (int) (headH * (racks ? 1.0f : 0.72f))));
+        const bool abreast = tight && ! faders && dest && r.getWidth() >= T.si (108), pair = tight && ! faders && sends && ! abreast;   // (narrow: the two sends abreast, PAN below)
+        auto line = abreast || pair ? take (rh) : juce::Rectangle<int>(); const int third = pair ? (line.getWidth() - T.si (2)) / 2 : sends ? (line.getWidth() - T.si (4)) / 3 : line.getWidth();
         nameBtn.getProperties().set ("prvOwnFace", true); nameBtn.decorate = [this] (juce::Graphics& gg, juce::Rectangle<float>, const Theme::Palette&) { if (pol()) paintName (gg); };
         eqBtn.setVisible (racksShown); for (auto& b : slotBtn) b.setVisible (false); moreBtn.setVisible (false); shownSlots = kChannelInserts; fitsAll = true; expanded = sendsAside = false;
         if (racksShown)
         {
             eqBtn.setBounds (take (rh)); size (eqBtn, 13);
-            const int most = kDesignRows (page) - (page.compactMode() ? 1 : 0);
+            if (folded) { show.clear(); empties = 0; for (int k = 0; k < kChannelInserts; ++k) if (openAll || ! page.compactMode() || ((mask >> k) & 1u)) show.push_back (k); else ++empties; }
+            const int most = openAll && folded ? kChannelInserts : design - (page.compactMode() || folded ? 1 : 0);
             int n = 0; for (int k : show) { if (n >= most) { ++empties; continue; } slotBtn[k].setBounds (take (rh)); size (slotBtn[k], 13); slotBtn[k].setVisible (true); ++n; }
             const int over = (int) show.size() - n;
-            if (page.compactMode() || over > 0)
+            if (folded && (over > 0 || openAll))
+            {
+                int hidden = 0; for (size_t i = (size_t) n; i < show.size(); ++i) hidden += ((mask >> show[i]) & 1u) ? 1 : 0;
+                moreBtn.setButtonText (openAll ? juce::String ("LESS") : "+" + juce::String (over) + (hidden > 0 ? " (" + juce::String (hidden) + ")" : juce::String()));
+                moreBtn.setBounds (take (rh)); size (moreBtn, 13); moreBtn.setVisible (true); moreBtn.setToggleState (openAll || hidden > 0, juce::dontSendNotification);
+            }
+            else if (page.compactMode() || over > 0)
             {
                 const int left = kChannelInserts - (int) show.size();
                 moreBtn.setButtonText (over > 0 ? "+ " + juce::String (over) + " MORE" : "+ " + juce::String (left) + " EMPTY");
@@ -1341,15 +1363,16 @@ public:
         }
         for (int s = 0; s < kSends; ++s)
         {
-            send[s].setVisible (sends && ! faders); sendPt[s].setVisible (sends && ! faders);
-            if (! sends || faders) continue;
+            send[s].setVisible (sends && ! faders && ! aside); sendPt[s].setVisible (sends && ! faders && ! aside);
+            if (! sends || faders || aside) continue;
+            if (abreast || pair) { sendPt[s].setVisible (false); send[s].setBounds (line.removeFromLeft (third)); line.removeFromLeft (T.si (2)); send[s].textH = 0; continue; }
             auto l = take (rh); const bool two = l.getWidth() >= T.si (92); sendPt[s].setVisible (two);
             if (two) { sendPt[s].setBounds (l.removeFromRight (l.getWidth() >= T.si (130) ? T.si (43) : T.si (35))); l.removeFromRight (T.si (2)); size (sendPt[s], 12); }
             send[s].setBounds (l); send[s].textH = 0;
         }
-        pan.setVisible (dest && ! faders); if (dest && ! faders) pan.setBounds (take (rh));
-        destArea = {}; for (auto& b : groupBtn) b.setVisible (dest && racksShown);
-        if (dest && racksShown)
+        pan.setVisible (dest && ! faders && ! aside); if (dest && ! faders && ! aside) pan.setBounds (abreast ? line : take (rh));
+        destArea = {}; for (auto& b : groupBtn) b.setVisible (dest && racksShown && ! aside);
+        if (dest && racksShown && ! aside)
         {
             destArea = r.removeFromTop (T.si (13)).toFloat(); r.removeFromTop (T.si (2));
             const int gh = (int) ((float) rh * 0.89f), w = (r.getWidth() - T.si (2) * 3) / 4;
@@ -1365,7 +1388,7 @@ public:
         fader.setBounds (r);
     }
     static int kDesignRows (const MixerPage& p) { return p.compactMode() ? p.mostLoaded() + 1 : kChannelInserts; }   // (the same number of insert rows in every strip's reckoning: the rows stay level)
-    juce::uint32 mask = 0; bool hadTag = false, racksShown = true; juce::Rectangle<float> destArea, tagArea;
+    juce::uint32 mask = 0; bool hadTag = false, racksShown = true, tight = false, folded = false; juce::Rectangle<float> destArea, tagArea;
     PixButton sendPt[kSends] { PixButton ("POST"), PixButton ("POST") };
     juce::String destWords() const
     {
@@ -2064,7 +2087,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         resized(); repaint();
     };
     // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
-    editorArea.canExpand = [this] { return ! expanded && fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin; };
+    editorArea.canExpand = [this] { return ! polar() && ! expanded && fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin; };
     editorArea.expandPage = [this] (bool on) { setEditorExpanded (on); };
 
     showStrips();

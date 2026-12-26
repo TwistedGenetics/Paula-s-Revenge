@@ -126,6 +126,7 @@ public:
     // (PG-018 / PG-019) MUTATOR and POLAR, normal view: the header's lower row (PAN's, before) shows the track's name
     bool nameRow() const;
     juce::Rectangle<float> nameRowRect (int slot) const;
+    juce::Font polarNameFont (float width, const juce::String& name) const;   // (PW.7)
     void setBlockView (int divisions);
     std::function<void()> onViewChanged;   // (the window lays out again: FULL may take the spectrum's room)
     int  blockView() const { return onlyTrack >= 0 ? 0 : st.blockView; }
