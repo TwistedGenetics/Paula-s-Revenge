@@ -1,1 +1,1 @@
-Second Mac preflight, of 1d5d8ce, 1.01.0-beta.3.1-pw.7 (owner, 26 Dec 2026, 14:53: one preflight, then one delivery build only if it passes)
+Mac preflight of 3ed6e0c, 1.01.0-beta.3.1-pw.7 (owner, 26 Dec 2026, 15:25: one preflight, then one delivery build if it passes)
