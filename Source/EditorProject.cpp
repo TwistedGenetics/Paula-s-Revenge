@@ -710,7 +710,7 @@ void ProjectControl::collect()
     if (choices.mixdown) holdPlugins (job->held, *song, job->rate, proc.pluginFactory(), proc.synthFactory(), job->notMade[0], job->fx[0], job->syn[0]);
     if (choices.stems) holdPlugins (job->held2, *song, job->rate, proc.pluginFactory(), proc.synthFactory(), job->notMade[1], job->fx[1], job->syn[1]);
     a.song = song;
-    prefs().setValue ("archiveBeingMade", a.target.getSiblingFile ("." + a.target.getFileName() + ".part").getFullPathName()); prefs().saveIfNeeded();
+    prefs().setValue ("archiveBeingMade", (a.part = archivePart (a.target)).getFullPathName()); prefs().saveIfNeeded();
     Diagnostics::get().log ("COLLECT ALL & SAVE: " + a.target.getFullPathName());
     jobHidden = false; shownPart = -1;
     job->go (false);
@@ -848,8 +848,8 @@ void ProjectControl::archiveOpened (const OpenedArchive& a, bool loaded)
     c.lines.push_back ({ a.info.name + " is in its own new folder. The archive wasn't changed.", 21 });
     c.fields.push_back ({ "FOLDER", storage::pretty (a.folder), "SHOW IT", [a] { a.folder.revealToUser(); } });
     c.lines.push_back ({ "Every file matches the archive's list", 19, boardcol::text, true, 2 });
-    if (a.info.missing.isEmpty()) c.lines.push_back ({ "Everything of the song's own is here", 19, boardcol::text, true, 2 });
-    else c.lines.push_back ({ "The archive was made without: " + a.info.missing.joinIntoString ("; "), 19, boardcol::amber });
+    if (a.complete()) c.lines.push_back ({ "Everything of the song's own is here", 19, boardcol::text, true, 2 });
+    else c.lines.push_back ({ "NOT EVERYTHING IS HERE. Missing: " + a.missing.joinIntoString ("; "), 19, boardcol::amber });
     juce::StringArray notHere, other;
     for (const auto& p : a.info.plugins)
     {
@@ -963,14 +963,15 @@ void ProjectControl::startUp()
     const auto p = prefs().getValue ("archiveBeingMade");
     if (p.isEmpty() || ! juce::File::isAbsolutePath (p)) return;
     const juce::File f (p);
-    if (! f.existsAsFile() || ! f.getFileName().startsWith (".") || ! f.getFileName().endsWith (".zip.part")) { prefs().removeValue ("archiveBeingMade"); return; }
+    if (! f.existsAsFile() || ! f.getFileName().startsWith (".") || ! f.getFileName().contains (".zip") || ! f.getFileName().endsWith (".part")) { prefs().removeValue ("archiveBeingMade"); return; }
+    if (archiveIsBeingMade (f)) return;   // (another copy of the app is writing it now)
     juce::WeakReference<ProjectControl> w (this);
     juce::Timer::callAfterDelay (1500, [w, f]
     {
         if (w == nullptr || w->ed.choice.isShowing()) return;   // (the crash's own question first: this one waits for the next start)
         Sheet::Content c;
         c.title = "AN ARCHIVE WASN'T FINISHED";
-        c.lines.push_back ({ "The app stopped while it was making " + f.getFileName().substring (1).upToLastOccurrenceOf (".part", false, false) + ".", 20 });
+        c.lines.push_back ({ "The app stopped while it was making " + f.getFileName().substring (1).upToLastOccurrenceOf (".zip", true, false) + ".", 20 });
         c.lines.push_back ({ "Its unfinished file (" + sizeText (f.getSize()) + ") is of no use. Your song and your files weren't touched.", 19 });
         c.keys.push_back ({ "REMOVE IT", [w, f] { if (w != nullptr) { f.deleteFile(); prefs().removeValue ("archiveBeingMade"); w->sheet.close(); w->say ("REMOVED: " + f.getFileName().toUpperCase()); } }, true });
         c.keys.push_back ({ "LEAVE IT", [w] { if (w != nullptr) { prefs().removeValue ("archiveBeingMade"); w->sheet.close(); } }, false, true });

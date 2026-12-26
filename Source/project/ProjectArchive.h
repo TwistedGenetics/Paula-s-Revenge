@@ -25,6 +25,7 @@ struct ArchiveJob
     std::shared_ptr<const Song> song;            // the copy it is all made from
     juce::String name;                           // the project's (and the folder's in the ZIP)
     juce::File target;                           // the ZIP: a name that isn't used yet
+    juce::File part;                             // where it is written first (archivePart (target)); this job's alone
     Project project;                             // the song's project, if it has one
     std::vector<PluginNeed> plugins;
     ArchiveChoices with;
@@ -54,6 +55,8 @@ struct ArchiveResult
 };
 juce::int64 archiveEstimate (const ArchiveJob&, const std::vector<AssetReport>&, juce::int64 songBytes);
 ArchiveResult makeArchive (const ArchiveJob&);
+juce::File archivePart (const juce::File& target);                 // a new name at every call
+bool archiveIsBeingMade (const juce::File& part);                 // by any copy of the app that is running
 juce::String archiveFolderCheck (const juce::File& folder);        // unfinished archives (".<name>.zip.part") left by a crash: their names, "" none
 
 // ---- the other way
@@ -68,6 +71,11 @@ struct ArchiveInfo
 };
 bool readArchive (const juce::File& zip, ArchiveInfo&, juce::String& why);
 // into a new folder in `parent` (never over anything): unpacked beside it, every file checked against the list, then put in place whole
-struct OpenedArchive { bool ok = false; juce::String why; juce::File folder, song; ArchiveInfo info; };
+struct OpenedArchive
+{
+    bool ok = false; juce::String why; juce::File folder, song; ArchiveInfo info;
+    juce::StringArray missing;                   // what the song needs that isn't in the folder (looked for there, not only what the list says)
+    bool complete() const { return ok && missing.isEmpty(); }
+};
 OpenedArchive openArchive (const juce::File& zip, const juce::File& parent, const std::function<bool (double)>& progress = {});
 } // namespace prv

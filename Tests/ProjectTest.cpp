@@ -14,10 +14,14 @@
 #include <chrono>
 #include <cmath>
 #include <random>
+#include <atomic>
+#include <set>
+#include <thread>
 #if ! JUCE_WINDOWS
  #include <unistd.h>
  #include <csignal>
  #include <sys/resource.h>
+ #include <sys/wait.h>
 #endif
 
 using namespace prv;
@@ -398,6 +402,44 @@ static void archives()
     tamper ("a file slipped in", [] (auto&, auto& f) { f.push_back ({ "Dark Bristol Roller/extra.sh", juce::MemoryBlock ("x", 1) }); });
     tamper ("a second project slipped in", [] (auto&, auto& f) { f.push_back ({ "Other/Manifest.json", juce::MemoryBlock ("{}", 2) }); });
     tamper ("made by a newer version", [] (auto& m, auto&) { m.setProperty ("format", 9); });
+    // (WP3-IR3) sizes and contents that can't be, with the list and the hashes made to agree so that only the check itself can catch them
+    auto item = [] (juce::DynamicObject& m, const String& end) -> juce::DynamicObject* { for (auto& x : *m.getProperty ("files").getArray()) if (x["path"].toString().endsWith (end)) return x.getDynamicObject(); return nullptr; };
+    auto rewrite = [&] (juce::DynamicObject& m, std::vector<std::pair<String, juce::MemoryBlock>>& fs, const String& end, const std::function<String (const String&)>& fn)
+    { for (auto& [n, mb] : fs) if (n.endsWith ("/" + end)) { const auto t = fn (mb.toString()); mb = juce::MemoryBlock (t.toRawUTF8(), t.getNumBytesAsUTF8()); auto* e = item (m, end); e->setProperty ("bytes", (juce::int64) mb.getSize()); e->setProperty ("sha256", sha256Of (mb.getData(), mb.getSize())); } };
+    auto project = [&] (const String& label, const std::function<void (juce::DynamicObject&)>& fn) { tamper (label, [&] (auto& m, auto& fs) { rewrite (m, fs, Project::kFileName, [&] (const String& t) { auto v = juce::JSON::parse (t); fn (*v.getDynamicObject()); return juce::JSON::toString (v); }); }); };
+    tamper ("a negative size", [&] (auto& m, auto&) { item (m, "Song Notes.md")->setProperty ("bytes", -5); });
+    tamper ("a size past any number", [&] (auto& m, auto&) { item (m, "Song Notes.md")->setProperty ("bytes", 1e300); });
+    tamper ("sizes that run over when added", [&] (auto& m, auto&) { item (m, "Song Notes.md")->setProperty ("bytes", std::numeric_limits<juce::int64>::max()); });
+    tamper ("a size as a word", [&] (auto& m, auto&) { item (m, "Song Notes.md")->setProperty ("bytes", "12"); });
+    tamper ("the list without its files", [] (auto& m, auto&) { m.removeProperty ("files"); });
+    tamper ("the project file is not JSON", [&] (auto& m, auto& fs) { rewrite (m, fs, Project::kFileName, [] (const String&) { return String ("{ half a"); }); });
+    tamper ("the project file taken out, and off the list", [&] (auto& m, auto& fs) { for (size_t i = 0; i < fs.size(); ++i) if (fs[i].first.endsWith (Project::kFileName)) { fs.erase (fs.begin() + (long) i); break; } auto* l = m.getProperty ("files").getArray(); for (int i = l->size(); --i >= 0;) if ((*l)[i]["path"].toString().endsWith (Project::kFileName)) l->remove (i); });
+    project ("the project names another song", [] (auto& o) { o.setProperty ("song", "Other.prv"); });
+    project ("the project has no identity", [] (auto& o) { o.setProperty ("project", ""); });
+    project ("the project from a newer version", [] (auto& o) { o.setProperty ("format", 99); });
+    project ("the project names a file that isn't there", [] (auto& o) { (*o.getProperty ("assets").getArray())[0].getDynamicObject()->setProperty ("file", "Assets/Wavetables/None.wav"); });
+    project ("the project names other contents for a file", [] (auto& o) { (*o.getProperty ("assets").getArray())[0].getDynamicObject()->setProperty ("sha256", String::repeatedString ("0", 64)); });
+    {   // an asset the project forgets, with nothing said in the list: opened, and named as missing
+        ZipReader z; String w; z.open (zip, w); std::vector<std::pair<String, juce::MemoryBlock>> fs; juce::var m; for (const auto& e : z.entries()) { juce::MemoryBlock mb; z.readAll (e, mb, 1 << 28, w); if (e.path.endsWith ("/Manifest.json")) m = juce::JSON::parse (mb.toString()); else fs.push_back ({ e.path, mb }); }
+        rewrite (*m.getDynamicObject(), fs, Project::kFileName, [] (const String& t) { auto v = juce::JSON::parse (t); v["assets"].getArray()->remove (0); return juce::JSON::toString (v); });
+        const auto t = juce::JSON::toString (m); fs.push_back ({ "Dark Bristol Roller/Manifest.json", juce::MemoryBlock (t.toRawUTF8(), t.getNumBytesAsUTF8()) }); const auto f = there.getChildFile ("t2.zip"); ZipWriter wr; String h; wr.open (f, w); for (const auto& [n, mb] : fs) wr.add (n, mb.getData(), mb.getSize(), false, h, w); wr.finish (w);
+        const auto x = openArchive (f, fresh ("into")), full = openArchive (zip, fresh ("into2")); check (x.ok && ! x.complete() && x.missing.size() == 1 && full.complete(), "a needed file nobody mentions: opened, never called complete: " + x.missing.joinIntoString (", "));
+    }
+    {   // the drive goes away halfway through the unpacking
+        const auto into = fresh ("into"); int n = 0; const auto x = openArchive (zip, into, [&] (double) { if (++n == 4) into.deleteRecursively(); return true; }); check (! x.ok && ! into.getChildFile ("Dark Bristol Roller").exists(), "the drive goes halfway: said, never called restored: " + x.why);
+    }
+    {   // two of the same at once: each in its own folder
+        const auto into = fresh ("into"); OpenedArchive a[4]; std::vector<std::thread> t; for (auto& r1 : a) t.emplace_back ([&into, &zip, &r1] { r1 = openArchive (zip, into); }); for (auto& x : t) x.join(); int okd = 0; std::set<String> seen; for (auto& r1 : a) if (r1.ok) { ++okd; seen.insert (r1.folder.getFullPathName()); Project one; if (Project::ofSong (r1.song, one) != Project::Read::Ok) okd = -99; }
+        check (okd == 4 && (int) seen.size() == okd && ! leftovers (into), String (okd) + " of 4 openings at once done, each in a folder of its own");
+        ArchiveResult b[3]; t.clear(); for (auto& r1 : b) t.emplace_back ([&j, &out, &r1] { auto k = j; k.target = out.getChildFile ("at once.zip"); r1 = makeArchive (k); }); for (auto& x : t) x.join(); int made = 0; for (auto& r1 : b) made += r1.ok; ArchiveInfo i; String w; check (made == 1 && readArchive (out.getChildFile ("at once.zip"), i, w) && ! leftovers (out), "three archives to one name at once: one made, whole; the others say so");
+    }
+    #if JUCE_LINUX
+    {   // a part file that another copy of the app is writing is told from one left by a crash
+        const auto part = archivePart (out.getChildFile ("live.zip")); int up[2], down[2]; pipe (up); pipe (down); const auto pid = fork();
+        if (pid == 0) { auto k = j; k.target = out.getChildFile ("live.zip"); k.part = part; bool told = false; k.progress = [&] (int, double) { if (! told) { told = true; char c = 1; if (write (up[1], &c, 1) != 1 || read (down[0], &c, 1) < 0) {} } return false; }; makeArchive (k); _exit (0); }
+        char c = 0; const bool got = read (up[0], &c, 1) == 1; const bool live = archiveIsBeingMade (part); if (write (down[1], &c, 1) != 1) {} int st = 0; waitpid (pid, &st, 0); check (got && live && ! archiveIsBeingMade (part), "an archive being made by another copy of the app is seen as that; afterwards not"); for (int q : { up[0], up[1], down[0], down[1] }) close (q);
+    }
+    #endif
     { const auto into = fresh ("into"); filesafe::faultHook() = [] (const String& w, const File& f) { return w == "unpack" && f.getFileName() == "Song Notes.md"; }; const auto x = openArchive (zip, into); filesafe::faultHook() = nullptr; check (! x.ok && into.getNumberOfChildFiles (File::findFilesAndDirectories) == 0, "the disk fails halfway: nothing left"); }
     { const auto into = fresh ("into"); int n = 0; const auto x = openArchive (zip, into, [&] (double) { return ++n < 4; }); check (! x.ok && x.why == "STOPPED" && into.getNumberOfChildFiles (File::findFilesAndDirectories) == 0, "stopped halfway: nothing left"); }
     check (! leftovers (root), "no temporary files anywhere");
@@ -427,7 +469,96 @@ static void installers()
             else std::printf ("     NOT RUN: the program's own folder has links in it here\n");
         }
     }
+    std::printf ("== WP3-IR2: installers when things go wrong (the Mac's tools played by the test)\n");
+    #if ! JUCE_WINDOWS
+    {
+        const auto a = runTool ({ "/bin/sh", "-c", "echo out; echo err >&2" }, 5000), b = runTool ({ "/bin/sh", "-c", "exit 3" }, 5000), c = runTool ({ "/no/such/tool" }, 5000), e = runTool ({ "/bin/sh", "-c", "kill -9 $$" }, 5000), t = runTool ({ "/bin/sleep", "20" }, 150), big = runTool ({ "/bin/sh", "-c", "i=0; while [ $i -lt 4000 ]; do echo 0123456789012345678901234567890123456789; i=$((i+1)); done" }, 20000);
+        check (a.good() && a.output.contains ("out") && a.output.contains ("err") && b.finished && b.exitCode == 3 && ! b.good() && ! c.good() && ! e.good() && t.started && ! t.finished && ! t.good() && big.good() && big.output.length() > 160000, "a tool: 0 is good; another answer, no such tool, killed, too slow: none is; 160 kB of talk doesn't hold it up");
+    }
+    #endif
+    {
+        const auto me = d.getChildFile ("app"); juce::ignoreUnused (me); const auto dmg = d.getChildFile ("Twisted.dmg"); dmg.replaceWithText ("image one");
+        struct Play { int attach = 0, verify = 0; bool attachStarts = true, attachEnds = true, verifyStarts = true, verifyEnds = true, mounts = true, sameApp = true; int detached = 0; String detachedAt, mountedAt; std::function<void()> during; } pl;
+        installerTools() = [&pl] (const juce::StringArray& c, int) -> ToolRun
+        {
+            if (c[1] == "attach") { const File m (c[c.size() - 1]); pl.mountedAt = m.getFullPathName(); if (pl.during) pl.during(); if (pl.mounts) { const auto a = m.getChildFile ("Twisted Tracker.app"); if (pl.sameApp) runningApp().copyDirectoryTo (a); else { a.createDirectory(); a.getChildFile ("x").replaceWithText ("x"); } } return { pl.attachStarts, pl.attachEnds, pl.attachEnds ? pl.attach : -1, {} }; }
+            if (c[1] == "detach") { ++pl.detached; pl.detachedAt = c[2]; return { true, true, 0, {} }; }
+            if (c[1] == "--verify") return { pl.verifyStarts, pl.verifyEnds, pl.verifyEnds ? pl.verify : -1, pl.verify != 0 ? "a sealed resource is missing" : "" };
+            return { true, true, 0, "Identifier=com.twisted\nSignature=adhoc\n" };
+        };
+        juce::int64 mine = 0; bool plain = true; for (const auto& f : runningApp().findChildFiles (File::findFilesAndDirectories, true)) { mine += f.getSize(); plain = plain && ! f.isSymbolicLink(); }
+        auto folders = [] { int n = 0; for (const auto& f : installerStore().findChildFiles (File::findDirectories, false)) n += f.getNumberOfChildFiles (File::findDirectories); return n; };
+        if (plain && mine < ((juce::int64) 1 << 30))
+        {
+            bool r = addInstaller (dmg, false, i, why); if (! r) std::printf ("     %s\n", why.toRawUTF8());
+            check (r && i.verified && i.signing.startsWith ("signature valid; Identifier=com.twisted") && storedInstaller (true).verified && pl.detached == 1 && pl.detachedAt == pl.mountedAt && folders() == 1, "control: the same app, signature confirmed: VERIFIED, our own image let go once, one kept");
+            const auto good = storedInstaller (true); const auto goodSha = good.sha256; dmg.replaceWithText ("image two");
+            auto still = [&] { const auto n = storedInstaller (true); return n.valid() && n.sha256 == goodSha && n.verified && folders() == 1; };
+            pl = {}; pl.verify = 1; check (! addInstaller (dmg, false, i, why) && still() && i.signing.startsWith ("signature not valid"), "the signature is refused: " + why + "; the last one still kept");
+            pl = {}; pl.verifyStarts = pl.verifyEnds = false; check (! addInstaller (dmg, false, i, why) && still() && ! i.signing.contains ("valid"), "the signature tool doesn't start (it says nothing): never 'valid': " + i.signing);
+            pl = {}; pl.verifyEnds = false; check (! addInstaller (dmg, false, i, why) && still() && ! i.signing.contains ("valid"), "it never ends: " + i.signing);
+            pl = {}; pl.attach = 1; pl.mounts = false; check (! addInstaller (dmg, false, i, why) && still() && pl.detached == 0, "the image doesn't open: nothing of anyone else's is let go: " + why);
+            pl = {}; pl.attachEnds = false; check (! addInstaller (dmg, false, i, why) && still() && pl.detached == 1 && pl.detachedAt == pl.mountedAt, "it took too long but did mount: let go: " + why);
+            pl = {}; pl.sameApp = false; check (! addInstaller (dmg, false, i, why) && still(), "another app in it: " + why);
+            pl = {}; { bool stopNow = false; pl.during = [&] { stopNow = true; }; check (! addInstaller (dmg, true, i, why, [&] { return stopNow; }) && why == "STOPPED" && still(), "stopped halfway: the last one still kept"); }
+            for (const char* step : { "copy", "publish" }) { pl = {}; filesafe::faultHook() = [step] (const String& w, const File& f) { return w == step && f.getFileName() != "installer.json"; }; check (! addInstaller (dmg, true, i, why) && still(), String ("the disk refuses at '") + step + "': " + why + "; the last one still kept"); filesafe::faultHook() = nullptr; }
+            pl = {}; filesafe::faultHook() = [] (const String& w, const File& f) { return w == "publish" && f.getFileName() == "installer.json"; }; check (! addInstaller (dmg, true, i, why) && still(), "its record can't be written: " + why + "; the last one still kept, whole"); filesafe::faultHook() = nullptr;
+            // the picked file is changed while it is looked into: what is kept is what was looked at
+            pl = {}; const auto two = sha256Of (dmg); pl.during = [&] { dmg.replaceWithText ("swapped"); }; r = addInstaller (dmg, false, i, why); check (r && i.sha256 == two && storedInstaller (true).sha256 == two && sha256Of (dmg) != two && folders() == 1, "the picked file changed meanwhile: the copy that was checked is the one kept; the same name replaced in one step, the old one gone");
+        }
+        else std::printf ("     NOT RUN: the program's own folder is too big or has links here\n");
+        installerTools() = nullptr;
+    }
     installerStore() = root.getChildFile ("none");
+}
+
+static void neverOver()
+{
+    std::printf ("== WP3-IR1: a name taken meanwhile is never written over\n");
+    const auto d = fresh ("over"); String why;
+    auto make = [&] (bool folder) { const auto f = d.getChildFile ("mine"); f.deleteRecursively(); if (folder) { f.createDirectory(); f.getChildFile ("a.txt").replaceWithText ("mine"); } else f.replaceWithText ("mine"); return f; };
+    for (bool folder : { false, true })
+        for (int way = 0; way < 3; ++way)   // 0: the system's own step; 1: without it; 2: nor hard links
+        {
+            if (folder && way == 2) continue;
+            const String label = String (folder ? "a folder" : "a file") + (way == 0 ? "" : way == 1 ? ", no exclusive rename" : ", no exclusive rename and no links");
+            auto hook = [way] (const String& w, const File&) { return (w == "no step" && way > 0) || (w == "no link" && way > 1); };
+            const auto to = d.getChildFile ("to"); to.deleteRecursively();
+            filesafe::faultHook() = hook; auto from = make (folder);
+            check (filesafe::putNew (from, to) && ! from.exists() && (folder ? to.getChildFile ("a.txt") : to).loadFileAsString() == "mine", label + ": control, put in place");
+            from = make (folder); if (folder) to.getChildFile ("a.txt").replaceWithText ("theirs"); else to.replaceWithText ("theirs");
+            check (! filesafe::putNew (from, to) && (folder ? to.getChildFile ("a.txt") : to).loadFileAsString() == "theirs" && from.exists(), label + ": there already: refused, both kept");
+            to.deleteRecursively();
+            filesafe::faultHook() = [hook, folder] (const String& w, const File& t) { if (w == "claim") { if (folder) { t.createDirectory(); t.getChildFile ("a.txt").replaceWithText ("theirs"); } else t.replaceWithText ("theirs"); } return hook (w, t); };
+            if (way > 0) check (! filesafe::putNew (from, to) && (folder ? to.getChildFile ("a.txt") : to).loadFileAsString() == "theirs" && from.exists(), label + ": it comes there at the last moment: refused, both kept");
+            // (a folder's name taken by a file, and the other way round)
+            to.deleteRecursively(); if (folder) to.replaceWithText ("theirs"); else to.createDirectory();
+            filesafe::faultHook() = hook; check (! filesafe::putNew (from, to) && to.exists() && from.exists(), label + ": the name taken by the other kind: refused");
+            filesafe::faultHook() = nullptr;
+        }
+    {   // the exclusive copy stops partway: only our own unfinished file goes
+        const auto to = d.getChildFile ("to"); to.deleteRecursively(); const auto from = make (false);
+        filesafe::faultHook() = [] (const String& w, const File&) { return w == "no step" || w == "no link" || w == "claimed copy"; };
+        check (! filesafe::putNew (from, to) && ! to.exists() && from.existsAsFile(), "the disk refuses inside the claimed name: nothing left under it"); filesafe::faultHook() = nullptr;
+    }
+    {   // many jobs for one name at once: one gets it, whole; nobody's working file is touched by another
+        const auto to = d.getChildFile ("race.wav"); std::vector<std::thread> t; std::atomic<int> won { 0 }; std::atomic<int> bad { 0 };
+        for (int round = 0; round < 25; ++round)
+        {
+            to.deleteFile(); won = 0; t.clear();
+            for (int k = 0; k < 6; ++k) t.emplace_back ([&, k] { const auto src = d.getChildFile ("src" + String (k)); src.replaceWithText (String::repeatedString (String (k), 20000)); String w; if (filesafe::copyNew (src, to, w)) ++won; });
+            for (auto& x : t) x.join();
+            const auto got = to.loadFileAsString(); if (won != 1 || got.length() != 20000 || ! got.containsOnly (got.substring (0, 1))) ++bad;
+        }
+        check (bad == 0 && ! leftovers (d), "six copies to one name at once, 25 times: exactly one wins, whole, nothing left");
+        t.clear(); std::atomic<int> fine { 0 };
+        for (int k = 0; k < 6; ++k) t.emplace_back ([&, k] { for (int i = 0; i < 25; ++i) { String w; if (filesafe::writeText (d.getChildFile ("same.json"), String::repeatedString (String (k), 5000), w)) ++fine; } });
+        for (auto& x : t) x.join();
+        const auto got = d.getChildFile ("same.json").loadFileAsString(); check (fine == 150 && got.length() == 5000 && got.containsOnly (got.substring (0, 1)) && ! leftovers (d), "six writers of one file at once: every write whole");
+    }
+    std::set<String> names; for (int i = 0; i < 1000; ++i) names.insert (filesafe::staging (d.getChildFile ("x.zip"), ".part").getFileName()); check (names.size() == 1000, "a working name is never used twice");
+    { juce::var v; juce::int64 n = 0, t = std::numeric_limits<juce::int64>::max() - 5; check (filesafe::parseJson ("{\"a\":[1,{\"b\":\"[[[[\"}]}", v) && ! filesafe::parseJson (String::repeatedString ("[", 200000), v) && ! filesafe::parseJson ("{\"a\":", v), "JSON: ours reads; 200 000 nested lists and a cut one are refused"); 
+      check (filesafe::wholeNumber (juce::var ((juce::int64) 5000000000), n) && n == 5000000000 && ! filesafe::wholeNumber (juce::var (-1), n) && ! filesafe::wholeNumber (juce::var (1e300), n) && ! filesafe::wholeNumber (juce::var ("7"), n) && filesafe::addTo (t, 5) && ! filesafe::addTo (t, 1), "sizes: whole numbers from 0; a sum never runs over"); }
 }
 
 static void places()
@@ -454,7 +585,7 @@ int main()
 {
     root = File::getSpecialLocation (File::tempDirectory).getChildFile ("prv-project-test"); root.deleteRecursively(); root.createDirectory();
     notes::journalFolder() = root.getChildFile ("journal");
-    hashes(); notesRules(); projects(); zips(); archives(); installers(); places();
+    hashes(); neverOver(); notesRules(); projects(); zips(); archives(); installers(); places();
     if (juce::SystemStats::getEnvironmentVariable ("PRV_KEEP", {}).isEmpty()) root.deleteRecursively();
     std::printf ("%d checks, %d failed\n%s\n", checks, failures, failures == 0 ? "PASSED" : "FAILED");
     return failures == 0 ? 0 : 1;

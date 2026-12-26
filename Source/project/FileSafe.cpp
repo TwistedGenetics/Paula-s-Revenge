@@ -1,6 +1,7 @@
 // Paula's Revenge - (PW-WP3) see FileSafe.h
 #include "FileSafe.h"
 #include <thread>
+#include <system_error>
 #include "../AutosaveFile.h"
 #include <cstring>
 #if JUCE_WINDOWS
@@ -22,7 +23,11 @@
 
 namespace prv
 {
-void letGo (std::function<void()> fn) { std::thread ([fn = std::move (fn)] { JUCE_AUTORELEASEPOOL { fn(); } }).detach(); }
+bool letGo (std::function<void()> fn)
+{
+    try { std::thread ([fn = std::move (fn)] { JUCE_AUTORELEASEPOOL { fn(); } }).detach(); return true; }
+    catch (const std::system_error&) { return false; }
+}
 
 // ---------------------------------------------------------------------------- SHA-256 (FIPS 180-4)
 void Sha256::block (const uint8_t* p)
@@ -148,24 +153,93 @@ bool writeTemp (const juce::File& tmp, const void* data, size_t n, juce::String&
     return true;
 }
 
+juce::File staging (const juce::File& to, const juce::String& what) { return to.getSiblingFile ("." + to.getFileName() + "." + juce::Uuid().toString().substring (0, 12) + what); }
+
+#if ! JUCE_WINDOWS
+// a file system without a rename that refuses a name already taken (exFAT, some network drives). The name is claimed by a step that itself
+// fails when anything is there, so nothing can come in between: a folder by mkdir (and rename only ever replaces an empty folder); a file
+// by a hard link, and where there are none by an exclusive create, filled through that very handle and read back - never by its name
+static bool putNewByClaim (const juce::File& from, const juce::File& to)
+{
+    const auto a = from.getFullPathName(), b = to.getFullPathName();
+    if (planted ("claim", to)) {}
+    if (from.isDirectory())
+    {
+        if (mkdir (b.toRawUTF8(), 0777) != 0) return false;
+        if (::rename (a.toRawUTF8(), b.toRawUTF8()) == 0) return true;
+        rmdir (b.toRawUTF8());   // (ours, and only while it is still empty)
+        return false;
+    }
+    if (! planted ("no link", to)) { if (link (a.toRawUTF8(), b.toRawUTF8()) == 0) { from.deleteFile(); return true; } if (errno == EEXIST) return false; }
+    const auto want = sha256Of (from);
+    juce::FileInputStream in (from);
+    if (want.isEmpty() || ! in.openedOk()) return false;
+    const int fd = ::open (b.toRawUTF8(), O_CREAT | O_EXCL | O_RDWR, 0644);
+    if (fd < 0) return false;
+    struct stat mine {};
+    bool ok = fstat (fd, &mine) == 0 && ! planted ("claimed copy", to);
+    juce::HeapBlock<char> buf (1 << 18);
+    while (ok)
+    {
+        const int n = in.read (buf.get(), 1 << 18);
+        if (n == 0) break;
+        ok = n > 0 && ! in.getStatus().failed();
+        for (int done = 0; ok && done < n;) { const auto w = ::write (fd, buf.get() + done, (size_t) (n - done)); if (w > 0) done += (int) w; else if (w < 0 && errno == EINTR) continue; else ok = false; }
+    }
+    ok = ok && fsync (fd) == 0;
+    ok = ::close (fd) == 0 && ok;
+    ok = ok && sha256Of (to) == want;
+    if (ok) { from.deleteFile(); return true; }
+    struct stat there {};   // (only our own unfinished file is taken away, never one that has come in its place)
+    if (stat (b.toRawUTF8(), &there) == 0 && there.st_dev == mine.st_dev && there.st_ino == mine.st_ino) to.deleteFile();
+    return false;
+}
+#endif
+
 bool putNew (const juce::File& from, const juce::File& to)
 {
     if (planted ("publish", to)) return false;
    #if JUCE_WINDOWS
     return MoveFileExW (from.getFullPathName().toWideCharPointer(), to.getFullPathName().toWideCharPointer(), 0) != 0;   // (never over a file that is there)
    #else
-    const auto a = from.getFullPathName(), b = to.getFullPathName();
-    #if JUCE_MAC
-    if (renamex_np (a.toRawUTF8(), b.toRawUTF8(), RENAME_EXCL) == 0) return true;
-    #else
-    if (syscall (SYS_renameat2, AT_FDCWD, a.toRawUTF8(), AT_FDCWD, b.toRawUTF8(), RENAME_NOREPLACE) == 0) return true;
-    #endif
-    if (errno != ENOTSUP && errno != EINVAL && errno != ENOSYS) return false;
-    // (a file system without that step: a hard link fails if the name is taken; a folder is looked for first)
-    if (from.existsAsFile()) { if (link (a.toRawUTF8(), b.toRawUTF8()) == 0) { from.deleteFile(); return true; } if (errno == EEXIST) return false; }
-    if (to.exists()) return false;
-    return autosave_detail::replaceAtomically (from, to);
+    if (! planted ("no step", to))
+    {
+        const auto a = from.getFullPathName(), b = to.getFullPathName();
+        #if JUCE_MAC
+        if (renamex_np (a.toRawUTF8(), b.toRawUTF8(), RENAME_EXCL) == 0) return true;
+        #else
+        if (syscall (SYS_renameat2, AT_FDCWD, a.toRawUTF8(), AT_FDCWD, b.toRawUTF8(), RENAME_NOREPLACE) == 0) return true;
+        #endif
+        if (errno != ENOTSUP && errno != EINVAL && errno != ENOSYS) return false;
+    }
+    return putNewByClaim (from, to);
    #endif
+}
+
+bool parseJson (const juce::String& text, juce::var& out)
+{
+    int deep = 0; bool quoted = false, escaped = false;
+    for (auto p = text.getCharPointer(); ! p.isEmpty();)
+    {
+        const auto c = p.getAndAdvance();
+        if (quoted) { if (escaped) escaped = false; else if (c == '\\') escaped = true; else if (c == '"') quoted = false; continue; }
+        if (c == '"') quoted = true;
+        else if (c == '{' || c == '[') { if (++deep > 64) return false; }
+        else if (c == '}' || c == ']') --deep;
+    }
+    return juce::JSON::parse (text, out).wasOk() && ! out.isVoid();
+}
+bool wholeNumber (const juce::var& v, juce::int64& out)
+{
+    if (! v.isInt() && ! v.isInt64()) return false;   // (a fraction, a power of ten, a word, true: none of ours)
+    out = (juce::int64) v;
+    return out >= 0;
+}
+bool addTo (juce::int64& total, juce::int64 n)
+{
+    if (n < 0 || total > std::numeric_limits<juce::int64>::max() - n) return false;
+    total += n;
+    return true;
 }
 
 bool replace (const juce::File& tmp, const juce::File& to) { return ! planted ("publish", to) && autosave_detail::replaceAtomically (tmp, to); }
@@ -192,7 +266,7 @@ bool exchange (const juce::File& tmp, const juce::File& to, bool& swapped)
 
 bool writeFile (const juce::File& to, const void* data, size_t n, juce::String& why)
 {
-    const auto tmp = to.getSiblingFile ("." + to.getFileName() + ".saving");
+    const auto tmp = staging (to, ".saving");
     if (! writeTemp (tmp, data, n, why)) return false;
     if (! replace (tmp, to)) { tmp.deleteFile(); why = "COULDN'T PUT " + to.getFileName() + " IN PLACE"; return false; }
     return true;
@@ -201,8 +275,7 @@ bool writeText (const juce::File& to, const juce::String& t, juce::String& why) 
 
 bool copyNew (const juce::File& from, const juce::File& to, juce::String& why, const StopFn& stop, juce::String* sha)
 {
-    const auto tmp = to.getSiblingFile ("." + to.getFileName() + ".copying");
-    tmp.deleteFile();
+    const auto tmp = staging (to, ".copying");
     why = {};
     juce::String h;
     {

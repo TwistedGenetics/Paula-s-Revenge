@@ -183,8 +183,7 @@ bool collectAsset (const AssetNeed& n, const juce::File& from, const juce::File&
         if (n.kind != AssetNeed::Kind::Cycles) { juce::String h; if (! filesafe::copyNew (from, to, why, stop, &h)) return false; if (h != a.sha) { to.deleteFile(); why = from.getFileName() + " CHANGED WHILE IT WAS COPIED"; return false; } }
         else
         {
-            const auto tmp = dir.getChildFile ("." + to.getFileName() + ".copying");
-            tmp.deleteRecursively();
+            const auto tmp = filesafe::staging (to, ".copying");
             if (! tmp.createDirectory()) { why = "COULDN'T MAKE " + tmp.getFullPathName(); return false; }
             for (const auto& p : a.parts)
             {

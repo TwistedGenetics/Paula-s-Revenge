@@ -48,6 +48,10 @@ juce::int64 archiveEstimate (const ArchiveJob& j, const std::vector<AssetReport>
     return n;
 }
 
+static juce::String lockName (const juce::File& part) { return "prv-archive-" + sha256Of (part.getFullPathName()).substring (0, 24); }
+juce::File archivePart (const juce::File& target) { return filesafe::staging (target, ".part"); }
+bool archiveIsBeingMade (const juce::File& part) { juce::InterProcessLock l (lockName (part)); return ! l.enter (0); }
+
 ArchiveResult makeArchive (const ArchiveJob& j)
 {
     ArchiveResult r;
@@ -56,7 +60,9 @@ ArchiveResult makeArchive (const ArchiveJob& j)
     const StopFn stop = [&] { return stopped; };
     juce::String why;
     // whatever happens, only a finished archive stays: the part file and the working folder go when this ends
-    const auto part = j.target.getSiblingFile ("." + j.target.getFileName() + ".part");
+    const auto part = j.part != juce::File() ? j.part : archivePart (j.target);
+    juce::InterProcessLock mine (lockName (part));   // (goes with the app if that stops: another copy can tell an abandoned part file from one being written)
+    mine.enter (0);
     const auto work = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Twisted Tracker " + juce::Uuid().toString());
     struct Clear { juce::File a, b; ~Clear() { a.deleteFile(); b.deleteRecursively(); } } clear { part, work };
     auto fail = [&] (const juce::String& w) { r.ok = false; r.stopped = stopped || w == "STOPPED"; r.why = r.stopped ? juce::String ("STOPPED") : w; return r; };
@@ -290,7 +296,7 @@ ArchiveResult makeArchive (const ArchiveJob& j)
 juce::String archiveFolderCheck (const juce::File& dir)
 {
     juce::StringArray n;
-    for (const auto& f : dir.findChildFiles (juce::File::findFiles, false, ".*.zip.part")) n.add (f.getFileName());
+    for (const auto& f : dir.findChildFiles (juce::File::findFiles, false, ".*.zip*.part")) n.add (f.getFileName());
     return n.joinIntoString (", ");
 }
 
@@ -302,16 +308,18 @@ static bool openManifest (const ZipReader& z, juce::var& m, juce::String& top, j
     if (e == nullptr) { why = "IT ISN'T A TWISTED TRACKER PROJECT ARCHIVE"; return false; }
     juce::MemoryBlock mb;
     if (! z.readAll (*e, mb, kMostManifest, why)) return false;
-    m = juce::JSON::parse (mb.toString());
+    if (! filesafe::parseJson (mb.toString(), m) || ! m.isObject()) { why = "ITS LIST OF FILES IS DAMAGED"; return false; }
     top = e->path.upToFirstOccurrenceOf ("/", false, false);
     if ((int) m["format"] > kManifestFormat) { why = "IT WAS MADE BY A NEWER VERSION OF THE APP"; return false; }
-    if ((int) m["format"] < 1 || m["files"].getArray() == nullptr || m["song"].toString().isEmpty()) { why = "ITS LIST OF FILES IS DAMAGED"; return false; }
+    if (! m["format"].isInt() || (int) m["format"] < 1 || m["files"].getArray() == nullptr || m["song"].toString().isEmpty()) { why = "ITS LIST OF FILES IS DAMAGED"; return false; }
+    juce::int64 total = 0, n = 0;
+    for (const auto& f : *m["files"].getArray()) if (! f.isObject() || ! filesafe::wholeNumber (f["bytes"], n) || ! filesafe::addTo (total, n)) { why = "ITS LIST OF FILES HAS A SIZE THAT CAN'T BE"; return false; }
     return true;
 }
 static ArchiveInfo infoOf (const juce::var& m)
 {
     ArchiveInfo i { m["name"].toString(), m["song"].toString(), m["version"].toString(), m["commit"].toString(), m["platform"].toString(), m["created"].toString(), stringsOf (m["missing"]), pluginsOf (m["plugins"]), 0, 0, false, false };
-    for (const auto& f : *m["files"].getArray()) { i.bytes += (juce::int64) f["bytes"]; ++i.files; }
+    for (const auto& f : *m["files"].getArray()) { i.bytes += (juce::int64) f["bytes"]; ++i.files; }   // (checked by openManifest)
     i.hasInstaller = m["installer"].isObject(); i.installerVerified = (bool) m["installer"]["verified"];
     return i;
 }
@@ -335,24 +343,23 @@ OpenedArchive openArchive (const juce::File& f, const juce::File& parent, const 
     struct Item { const ZipReader::Entry* e; juce::String path, sha; };
     std::vector<Item> items;
     std::set<juce::String> listed;
-    juce::int64 total = 0;
+    juce::int64 total = 0, listedSize = 0;
     for (const auto& x : *m["files"].getArray())
     {
         const auto path = x["path"].toString();
         const auto* e = z.find (top + "/" + path);
-        if (e == nullptr || e->folder || e->size != (juce::int64) x["bytes"] || x["sha256"].toString().length() != 64 || ! listed.insert (e->path).second) return fail ("ITS FILES DON'T MATCH ITS LIST (" + path + ")");
+        if (e == nullptr || e->folder || ! filesafe::wholeNumber (x["bytes"], listedSize) || e->size != listedSize || x["sha256"].toString().length() != 64 || ! listed.insert (e->path).second) return fail ("ITS FILES DON'T MATCH ITS LIST (" + path + ")");
         items.push_back ({ e, path, x["sha256"].toString() });
-        total += e->size;
+        if (! filesafe::addTo (total, e->size)) return fail ("IT CLAIMS TO UNPACK TO AN IMPOSSIBLE SIZE");
     }
     for (const auto& e : z.entries()) if (! e.folder && e.path != top + "/" + kManifest && listed.count (e.path) == 0) return fail ("IT HOLDS A FILE THAT ISN'T ON ITS LIST (" + e.path + ")");
     const auto song = m["song"].toString();
     if (song.containsChar ('/') || listed.count (top + "/" + song) == 0) return fail ("ITS SONG IS MISSING");
     const auto room = parent.getBytesFreeOnVolume();
-    if (room > 0 && total + (32 << 20) > room) return fail ("NOT ENOUGH ROOM: IT NEEDS " + size (total).toUpperCase());
+    if (room > 0 && total > room - (32 << 20)) return fail ("NOT ENOUGH ROOM: IT NEEDS " + size (total).toUpperCase());
 
-    const auto target = filesafe::unusedName (parent.getChildFile (top));
-    const auto tmp = parent.getChildFile ("." + target.getFileName() + ".opening");
-    tmp.deleteRecursively();
+    auto target = filesafe::unusedName (parent.getChildFile (top));
+    const auto tmp = filesafe::staging (target, ".opening");
     if (! tmp.createDirectory()) return fail ("COULDN'T MAKE A FOLDER IN " + parent.getFullPathName());
     struct Clear { juce::File f; ~Clear() { if (f != juce::File()) f.deleteRecursively(); } } clear { tmp };
     juce::int64 done = 0;
@@ -372,15 +379,44 @@ OpenedArchive openArchive (const juce::File& f, const juce::File& parent, const 
         }
         if (h.hex() != i.sha || sha256Of (to) != i.sha) return fail (i.path + " IS DAMAGED: IT DOESN'T MATCH THE ARCHIVE'S LIST");
     }
+    auto s = std::make_unique<Song>();
     {
-        auto s = std::make_unique<Song>(); juce::String err; juce::MemoryBlock mb;
+        juce::String err; juce::MemoryBlock mb;
         if (! tmp.getChildFile (song).loadFileAsData (mb) || ! readSong (mb.getData(), mb.getSize(), *s, err) || s->incompleteFile) return fail ("ITS SONG DOESN'T OPEN" + (err.isNotEmpty() ? ": " + err.toUpperCase() : juce::String()));
     }
     // (a project of its own from here on: two copies of one archive never take each other's unfinished saves for theirs)
     Project p;
-    if (Project::read (tmp, p) == Project::Read::Ok) { if (p.openedFrom.isEmpty()) p.openedFrom = p.id; p.id = juce::Uuid().toDashedString(); if (! filesafe::writeText (tmp.getChildFile (Project::kFileName), p.toJson(), why)) return fail (why); }
+    // every archive of ours has a project file that names this song and only files on the list: anything else isn't called restored
+    switch (Project::read (tmp, p))
+    {
+        case Project::Read::Ok: break;
+        case Project::Read::Newer: return fail ("ITS PROJECT WAS MADE BY A NEWER VERSION OF THE APP");
+        case Project::Read::None: return fail ("ITS PROJECT FILE IS MISSING");
+        case Project::Read::Damaged: case Project::Read::NotHere: return fail ("ITS PROJECT FILE IS DAMAGED");
+    }
+    std::map<juce::String, juce::String> shas;
+    for (const auto& i : items) shas[i.path] = i.sha;
+    if (p.song != song) return fail ("ITS PROJECT FILE NAMES ANOTHER SONG (" + p.song + ")");
+    if (const auto h = m["songSha256"].toString(); h.isNotEmpty() && h != shas[song]) return fail ("ITS SONG ISN'T THE ONE ITS LIST NAMES");
+    for (const auto& a : p.assets)
+    {
+        const auto has = [&] (const juce::String& path, const juce::String& sha) { const auto it = shas.find (path); return it != shas.end() && it->second == sha; };
+        bool ok = ! a.parts.empty() || has (a.file, a.sha);
+        for (const auto& q : a.parts) ok = ok && has (a.file + "/" + q.name, q.sha);
+        if (! ok) return fail ("A FILE ITS SONG NEEDS IS MISSING OR DAMAGED (" + a.file + ")");
+    }
+    // (what the song needs, looked for in this folder: said by name when it isn't there, whatever the list says)
+    for (const auto& n : assetsNeeded (*s)) { bool have = false; for (const auto& a : p.assets) have = have || a.id == n.id; if (! have) r.missing.add (n.name() + " (" + n.usedBy + ")"); }
+    if (r.missing.isEmpty() && ! r.info.missing.isEmpty()) r.missing = r.info.missing;
+    if (p.openedFrom.isEmpty()) p.openedFrom = p.id;
+    p.id = juce::Uuid().toDashedString();
+    if (! filesafe::writeText (tmp.getChildFile (Project::kFileName), p.toJson(), why)) return fail (why);
     if (stopped) return fail ("STOPPED");
-    if (! filesafe::putNew (tmp, target)) return fail ("COULDN'T PUT THE FOLDER IN PLACE");
+    for (int tries = 0; ! filesafe::putNew (tmp, target); ++tries)
+    {
+        if (! target.exists() || tries == 20) return fail ("COULDN'T PUT THE FOLDER IN PLACE");
+        target = filesafe::unusedName (parent.getChildFile (top));   // (the name was taken meanwhile: the next one)
+    }
     clear.f = juce::File();
     r.folder = target;
     r.song = target.getChildFile (song);

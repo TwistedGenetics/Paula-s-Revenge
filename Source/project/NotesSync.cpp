@@ -149,7 +149,8 @@ bool writeJournal (const Journal& j)
 }
 Journal readJournal (const juce::String& id)
 {
-    const auto v = juce::JSON::parse (journalOf (id));
+    juce::var v;
+    if (journalOf (id).getSize() > 65536 || ! filesafe::parseJson (journalOf (id).loadFileAsString(), v)) return {};
     Journal j;
     if (v["project"].toString() == id) { j.project = id; j.before = v["before"].toString(); j.now = v["now"].toString(); }
     return j;
@@ -162,7 +163,7 @@ Commit commit (const juce::File& f, const juce::String& text, const juce::String
     const auto t = norm (text) + "\n";
     const auto want = hashOf (t);
     if (! fits (norm (text))) { why = "THE NOTES ARE LONGER THAN A SONG CAN HOLD"; return Commit::Failed; }
-    const auto tmp = f.getSiblingFile ("." + f.getFileName() + ".saving");
+    const auto tmp = filesafe::staging (f, ".saving");
     if (! filesafe::writeTemp (tmp, t.toRawUTF8(), t.getNumBytesAsUTF8(), why)) return Commit::Failed;
     const auto now = read (f);   // (looked at again, as late as can be)
     if (expected.isEmpty())

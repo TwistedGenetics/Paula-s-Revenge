@@ -133,6 +133,7 @@ bool ZipReader::open (const juce::File& f, juce::String& why)
     auto refuse = [&] (const juce::String& w) { why = w; d->list.clear(); return false; };
     if (n > (mz_uint) kMaxEntries) return refuse ("IT HOLDS TOO MANY FILES");
     std::set<juce::String> names;
+    juce::int64 packed = 0, all = 0;
     for (mz_uint i = 0; i < n; ++i)
     {
         mz_zip_archive_file_stat st {};
@@ -150,6 +151,8 @@ bool ZipReader::open (const juce::File& f, juce::String& why)
         if (st.m_is_encrypted || ! st.m_is_supported) return refuse ("IT IS LOCKED OR PACKED IN A WAY THE APP CAN'T READ");
         if (! names.insert (filesafe::nameKey (e.path)).second) return refuse ("IT HOLDS THE SAME NAME TWICE (" + e.path.substring (0, 80) + ")");
         if (! e.folder && (e.size < 0 || e.packed < 0 || e.packed > f.getSize() || e.size > e.packed * 1040 + 4096)) return refuse ("IT CLAIMS TO UNPACK TO AN IMPOSSIBLE SIZE (" + e.path.substring (0, 80) + ")");
+        // (files that share their packed bytes would unpack to far more than the file holds)
+        if (! e.folder && (! filesafe::addTo (packed, e.packed) || packed > f.getSize() || ! filesafe::addTo (all, e.size))) return refuse ("IT CLAIMS TO UNPACK TO AN IMPOSSIBLE SIZE");
         d->list.push_back (e);
     }
     // (a name used both as a file and as a folder holding others)

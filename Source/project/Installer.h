@@ -10,6 +10,7 @@ namespace prv
 struct Installer
 {
     juce::File file;                              // the app's own copy
+    juce::String folder;                          // where in the store: a new one for each file kept, so a new one never touches the last
     juce::String name, sha256, version, commit, platform, architecture;
     juce::String signing;                         // what the system says about its signature ("" = nothing known)
     juce::String how;                             // what was compared, in words
@@ -30,5 +31,9 @@ Installer storedInstaller (bool checkFile = false);   // the one kept for the ve
 // `evenUnverified`, and `out.how` says why it isn't verified
 bool addInstaller (const juce::File&, bool evenUnverified, Installer& out, juce::String& why, const StopFn& stop = {});
 // (its parts, for the tests) every file under two folders, links and executable bits included, the same? how: how many, or the first difference
+// a tool of the system: what it said counts only when it started, ended by itself and answered 0
+struct ToolRun { bool started = false, finished = false; int exitCode = -1; juce::String output; bool good() const { return started && finished && exitCode == 0; } };
+ToolRun runTool (const juce::StringArray& command, int ms);
+std::function<ToolRun (const juce::StringArray& command, int ms)>& installerTools();   // (tests play hdiutil and codesign here)
 bool sameTree (const juce::File& a, const juce::File& b, juce::String& how, const StopFn& stop = {});
 } // namespace prv

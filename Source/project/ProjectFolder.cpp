@@ -52,8 +52,8 @@ juce::String Project::toJson() const
 }
 bool Project::fromJson (const juce::String& t)
 {
-    const auto v = juce::JSON::parse (t);
-    if (! v.isObject() || v["project"].toString().isEmpty() || v["song"].toString().isEmpty()) return false;
+    juce::var v;
+    if (! filesafe::parseJson (t, v) || ! v.isObject() || v["project"].toString().isEmpty() || v["song"].toString().isEmpty()) return false;
     id = v["project"].toString().substring (0, 80);
     song = v["song"].toString();
     if (filesafe::unsafeName (song).isNotEmpty() || song.containsChar ('/')) return false;
@@ -79,7 +79,9 @@ Project::Read Project::read (const juce::File& folder, Project& p)
     }
     if (f.getSize() > (4 << 20)) return Read::Damaged;
     const auto text = f.loadFileAsString();
-    if ((int) juce::JSON::parse (text)["format"] > kFormat) return Read::Newer;   // (left alone: opened as an ordinary song)
+    juce::var j;
+    if (! filesafe::parseJson (text, j)) return Read::Damaged;
+    if ((int) j["format"] > kFormat) return Read::Newer;   // (left alone: opened as an ordinary song)
     Project q;
     if (! q.fromJson (text)) return Read::Damaged;
     q.folder = folder;
@@ -137,8 +139,7 @@ MadeProject makeProject (const MakeProject& m, const StopFn& stop)
     auto name = juce::File::createLegalFileName (m.name).trim().trimCharactersAtEnd (". ");
     if (name.isEmpty() || filesafe::unsafeName (name).isNotEmpty()) name = "Song";
     const auto target = filesafe::unusedName (m.parent.getChildFile (name));
-    const auto tmp = m.parent.getChildFile ("." + target.getFileName() + ".making");
-    tmp.deleteRecursively();
+    const auto tmp = filesafe::staging (target, ".making");
     if (! tmp.createDirectory()) return fail ("COULDN'T MAKE A FOLDER IN " + m.parent.getFullPathName());
     struct Clear { juce::File f; ~Clear() { if (f != juce::File()) f.deleteRecursively(); } } clear { tmp };
     Project p;
@@ -215,7 +216,8 @@ bool keepSave (const juce::File& saved, const juce::File& dir, const juce::Strin
 void beforeSongSave (SaveExtras& x)
 {
     if (! x.project.valid() || ! x.project.notesFile) return;
-    notes::writeJournal ({ x.project.id, notes::hashOf (x.notesBefore), notes::hashOf (x.notesNow) });
+    // (without it a stop between the song and its notes is asked about at the next opening instead of being finished by itself)
+    if (! notes::writeJournal ({ x.project.id, notes::hashOf (x.notesBefore), notes::hashOf (x.notesNow) })) x.said.add ("THE NOTES' SAFETY RECORD COULDN'T BE WRITTEN (IS THE DISK FULL?)");
 }
 
 void afterSongSave (SaveExtras& x, const Song& song, const juce::File& saved, const StopFn& stop)

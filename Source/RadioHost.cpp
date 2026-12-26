@@ -1,6 +1,7 @@
 // Paula's Revenge - INTERNET RADIO: the directory and the player (see RadioHost.h)
 #include "RadioHost.h"
 #include "Prefs.h"
+#include "project/FileSafe.h"
 
 namespace prv
 {
@@ -240,11 +241,12 @@ void RadioDirectory::run (std::function<void (const std::shared_ptr<State>&, Rad
     auto state = st;
     auto n = netForJobs();
     ++state->running;
-    juce::Thread::launch ([state, n, job = std::move (job)]
+    // (NEW-080: not juce::Thread::launch - its thread object can delete itself while startThread is still using it)
+    if (! letGo ([state, n, job = std::move (job)]
     {
         if (state->alive.load()) job (state, *n);
         --state->running;
-    });
+    })) --state->running;
 }
 
 void RadioDirectory::fetch (Kind k, const juce::String& what, Done done)
