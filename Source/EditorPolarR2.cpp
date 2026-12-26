@@ -296,6 +296,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSectionHeader ("HELP & SUPPORT");
     item (m, "Help", [safe] { if (safe) safe->toggleHelp(); }, false, true, "F1");
     item (m, "All Commands...", [safe] { if (safe) safe->showPalette(); }, false, true, cmd + "K");
+    item (m, "Keyboard Shortcuts...", [safe] { if (safe) safe->showShortcuts(); });
     item (m, "Feedback Notes", [safe] { if (safe) safe->openNotes (true); });
     item (m, "FX Command Reference...", [safe] { if (safe) { auto& s = safe->proc.editorState; safe->pattern.openCommandMenu (s.line, s.track, 1); } });
     item (m, "Diagnostics...", [safe] { if (safe) safe->saveDiagnostics(); });

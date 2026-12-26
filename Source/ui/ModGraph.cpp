@@ -12,6 +12,14 @@ ModGraph::ModGraph()
 {
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
+    const int divs[3] = { 8, 16, 32 };
+    for (int k = 0; k < 3; ++k) gridKey[k].onClick = [this, d = divs[k]] { draw.grid = d; showDrawKeys(); if (onStatus) onStatus (juce::String (d) + " DIVISIONS TO THE CYCLE: ITS POINTS STAY WHERE THEY ARE"); if (onDrawEdit) onDrawEdit(); };
+    snapKey.onClick = [this] { draw.snap = ! draw.snap; showDrawKeys(); if (onStatus) onStatus (draw.snap ? "SNAP ON: POINTS YOU MOVE OR ADD GO TO THE GRID" : "SNAP OFF: POINTS GO ANYWHERE"); if (onDrawEdit) onDrawEdit(); };
+    snapLevelKey.onClick = [this] { draw.snapLevel = ! draw.snapLevel; showDrawKeys(); if (onStatus) onStatus (draw.snapLevel ? "Y SNAP ON: LEVELS IN EIGHTHS" : "Y SNAP OFF"); if (onDrawEdit) onDrawEdit(); };
+    for (auto* b : { &gridKey[0], &gridKey[1], &gridKey[2], &snapKey, &snapLevelKey })
+    {
+        b->setClickingTogglesState (false); b->setWantsKeyboardFocus (false); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvTextH", modern::polar::css (13)); addChildComponent (*b);
+    }
 }
 
 void ModGraph::show (const Modulator& m, int index, double bpm)
@@ -27,13 +35,14 @@ void ModGraph::show (const Modulator& m, int index, double bpm)
         default:                 gmode = Mode::None; break;
     }
     if (! same) { rebuild(); repaint(); }
+    showDrawKeys();
 }
 
 void ModGraph::clear()
 {
     if (gmode == Mode::None && modIndex < 0) return;
     gmode = Mode::None; modIndex = -1; md = Modulator {}; drawn.clear(); envOff = -1.0f;
-    repaint();
+    showDrawKeys(); repaint();
 }
 
 void ModGraph::tick (int step, float out, bool playing)
@@ -48,6 +57,11 @@ void ModGraph::tick (int step, float out, bool playing)
 
 juce::Rectangle<float> ModGraph::plotArea() const
 {
+    if (drawEditor())   // (PW.8 B: the scale at its left, the divisions under it)
+    {
+        const auto& T = modern::live();
+        return getLocalBounds().toFloat().withTrimmedTop (toolsRow().getHeight() + T.s (12)).withTrimmedBottom (footRow().getHeight() + T.s (21)).withTrimmedLeft (T.s (42)).withTrimmedRight (T.s (13));
+    }
     if (bankSource && modern::live().polar())   // (PW.7: the approved graph - the curve from edge to edge, its handles inside)
     {
         const auto& T = modern::live(); const auto all = getLocalBounds().toFloat();
@@ -77,7 +91,8 @@ void ModGraph::rebuild()
         drawn.resize ((size_t) n);
         for (int i = 0; i < n; ++i)
         {
-            double ph = (double) i / (double) (n - 1) + md.p[4];
+            double ph = (double) i / (double) (n - 1) + (drawEditor() ? 0.0 : (double) md.p[4]);   // (DRAW: from its first point, where its points are; PHASE moves the marker)
+            if (drawEditor()) { drawn[(size_t) i] = (float) modShapeAt (md.x, ph); continue; }
             if (md.x.oneShot) { if (ph > 1.0) ph -= 1.0; } else ph -= std::floor (ph);
             const float v = modLfoFinish (md.x, modLfoWave (md, ph, 0.75f), 1.0f);
             drawn[(size_t) i] = bi ? 0.5f * (v + 1.0f) : v;
@@ -112,7 +127,7 @@ bool ModGraph::editsPoints() const
 int ModGraph::pointAt (juce::Point<float> p) const
 {
     if (! editsPoints()) return -1;
-    const float r = Theme::px * 4.0f;
+    const float r = drawEditor() ? modern::live().s (13) : Theme::px * 4.0f;
     int best = -1; float bestD = r * r;
     for (int i = 0; i < shape().numPts; ++i)
     {
@@ -183,30 +198,6 @@ void ModGraph::movePoint (int i, float t, float v, bool merge)
     edit (gmode == Mode::Mseg ? "MSEG POINT" : "LFO POINT", merge, [i, t, v] (Modulator& m) { if (i < m.x.numPts) { m.x.pts[i].t = t; m.x.pts[i].v = v; } });
 }
 
-void ModGraph::drawFreehand (float t0, float v0, float t1, float v1, bool merge)
-{
-    if (! editsPoints()) return;
-    edit ("LFO DRAWN", merge, [t0, v0, t1, v1, merge] (Modulator& m)
-    {
-        auto& s = m.x;
-        if (! merge || s.numPts != kModPoints)
-        {
-            // the wave as it is, in 64 even places: what isn't drawn over stays
-            ModExt was = s;
-            for (int k = 0; k < kModPoints; ++k) { const float t = (float) k / (float) (kModPoints - 1); s.pts[k] = { t, (float) modShapeAt (was, t), 0.0f }; }
-            s.numPts = kModPoints; s.sustainPt = -1;
-        }
-        int a = juce::roundToInt (juce::jlimit (0.0f, 1.0f, t0) * (kModPoints - 1)), b = juce::roundToInt (juce::jlimit (0.0f, 1.0f, t1) * (kModPoints - 1));
-        const int step = b >= a ? 1 : -1;
-        for (int k = a;; k += step)
-        {
-            const float f = a == b ? 1.0f : (float) (k - a) / (float) (b - a);
-            s.pts[k].v = juce::jlimit (0.0f, 1.0f, v0 + (v1 - v0) * f);
-            if (k == b) break;
-        }
-    });
-}
-
 void ModGraph::bendSegment (int i, float c, bool merge)
 {
     if (! editsPoints() || i < 0 || i >= shape().numPts - 1) return;
@@ -271,16 +262,11 @@ void ModGraph::showPointMenu (int i)
 
 void ModGraph::mouseDown (const juce::MouseEvent& e)
 {
+    if (drawEditor()) { drawDown (e); return; }
     snapping = e.mods.isShiftDown() == bankSource;
     dragPoint = dragSeg = dragHandle = dragStepIdx = -1;
     dragMerged = false;
     dragFrom = e.position;
-    drawing = false;
-    if (editsPoints() && bankSource && freehand && ! e.mods.isPopupMenu())
-    {
-        drawFreehand (tAt (e.position.x), vAt (e.position.y), tAt (e.position.x), vAt (e.position.y), false);
-        drawing = true; return;
-    }
     if (editsPoints())
     {
         const int p = pointAt (e.position);
@@ -312,9 +298,9 @@ void ModGraph::mouseDown (const juce::MouseEvent& e)
 
 void ModGraph::mouseDrag (const juce::MouseEvent& e)
 {
+    if (drawEditor()) { drawDrag (e); return; }
     snapping = e.mods.isShiftDown() == bankSource;
     const auto a = plotArea();
-    if (drawing) { drawFreehand (tAt (dragFrom.x), vAt (dragFrom.y), tAt (e.position.x), vAt (e.position.y), true); dragFrom = e.position; return; }
     if (dragPoint >= 0) { movePoint (dragPoint, tAt (e.position.x), vAt (e.position.y), dragMerged); dragMerged = true; return; }
     if (dragSeg >= 0)
     {
@@ -344,13 +330,20 @@ void ModGraph::mouseDrag (const juce::MouseEvent& e)
 
 void ModGraph::mouseUp (const juce::MouseEvent&)
 {
-    drawing = false;
+    freeDrawing = false; if (told.isNotEmpty()) { told.clear(); repaint(); }
     dragPoint = dragSeg = dragHandle = dragStepIdx = -1;
 }
 
 void ModGraph::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! editsPoints() || (bankSource && freehand)) return;
+    if (drawEditor())
+    {
+        if (draw.free || e.mods.isPopupMenu() || ! plotArea().expanded (modern::live().s (6)).contains (e.position)) return;
+        if (pointAt (e.position) >= 0) return;
+        if (const int d = slopeAt (e.position); d >= 0) { bendSlope (d, 0.0f, false); return; }
+        addDrawPoint (tAt (e.position.x), vAt (e.position.y)); return;
+    }
+    if (! editsPoints()) return;
     snapping = e.mods.isShiftDown() == bankSource;
     const int p = pointAt (e.position);
     if (p >= 0) removePoint (p);
@@ -364,6 +357,7 @@ void ModGraph::paint (juce::Graphics& g)
     const float px = Theme::px;
     const auto all = getLocalBounds().toFloat();
     const bool pol = bankSource && T.polar();
+    if (drawEditor()) { paintDraw (g); return; }
     if (pol) M::polar::graph (g, all, T, 8, 4); else M::paint::well (g, all, T, true);
     const auto a = plotArea();
     // the words along the top: what it is and how it runs
@@ -446,7 +440,7 @@ void ModGraph::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
         g.setColour (juce::Colours::white); g.fillEllipse (juce::Rectangle<float> (px * 3.0f, px * 3.0f).withCentre (at));
     }
-    if (editsPoints() && ! (bankSource && freehand))
+    if (editsPoints())
     {
         for (int i = 0; i < shape().numPts; ++i)
         {
@@ -457,6 +451,313 @@ void ModGraph::paint (juce::Graphics& g)
             g.setColour (colour); g.drawEllipse (r, std::max (1.0f, px * 0.5f));
             if (sus) M::paint::text (g, "S", r.translated (0, -px * 4.5f).expanded (px * 2.0f, 0), T.mono (px * 4.5f), T.accent, juce::Justification::centred);
         }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ (PW.8 B) a bank's DRAW 1-4
+bool ModGraph::drawEditor() const { return bankSource && gmode == Mode::Lfo && md.x.drawn && md.x.numPts >= 2 && modern::live().polar(); }
+
+// the engine's curve is slow-then-fast above 0, whichever way the slope runs; what is seen is the opposite on a rising slope
+float ModGraph::bendOf (const ModExt& x, int i) { return i < 0 || i + 1 >= x.numPts ? 0.0f : x.pts[i + 1].v >= x.pts[i].v ? 0.0f - x.pts[i].curve : x.pts[i].curve; }
+void ModGraph::setBend (ModExt& x, int i, float b)
+{
+    if (i < 0 || i + 1 >= x.numPts) return;
+    b = juce::jlimit (-1.0f, 1.0f, b); if (std::abs (b) < 0.005f) b = 0.0f;   // (0 is exactly straight)
+    x.pts[i].curve = b == 0.0f ? 0.0f : x.pts[i + 1].v >= x.pts[i].v ? -b : b;
+}
+bool ModGraph::slopeFlat (int i) const { return i < 0 || i + 1 >= shape().numPts || std::abs (shape().pts[i + 1].v - shape().pts[i].v) < 0.001f; }
+
+juce::Point<float> ModGraph::diamondPos (int i) const
+{
+    const float t = (shape().pts[i].t + shape().pts[i + 1].t) * 0.5f;
+    return toLocal (t, (float) modShapeAt (shape(), t));
+}
+int ModGraph::slopeAt (juce::Point<float> p) const
+{
+    if (! drawEditor()) return -1;
+    int best = -1; float bestD = modern::live().s (13); bestD *= bestD;
+    for (int i = 0; i + 1 < shape().numPts; ++i)
+        if (! slopeFlat (i) && shape().pts[i + 1].t - shape().pts[i].t > 0.006f)
+            if (const float d = diamondPos (i).getDistanceSquaredFrom (p); d <= bestD) { bestD = d; best = i; }
+    return best;
+}
+void ModGraph::pickSlope (int i)
+{
+    i = juce::jlimit (0, std::max (0, shape().numPts - 2), i);
+    if (i == draw.slope) return;
+    draw.slope = i; repaint(); if (onDrawEdit) onDrawEdit();
+}
+void ModGraph::bendSlope (int i, float b, bool merge)
+{
+    if (! drawEditor() || slopeFlat (i)) return;
+    pickSlope (i);
+    edit ("LFO CURVE", merge, [i, b] (Modulator& m) { setBend (m.x, i, b); });
+    if (onDrawEdit) onDrawEdit();
+}
+
+int ModGraph::addDrawPoint (float t, float v)
+{
+    if (! drawEditor()) return -1;
+    const auto& x = shape(); const int n = x.numPts;
+    t = snappedT (t); v = snappedV (v);
+    if (n >= maxPoints()) { if (onStatus) onStatus (juce::String (maxPoints()) + " POINTS ALREADY - REMOVE ONE FIRST"); return -1; }
+    int at = 1; while (at < n && x.pts[at].t <= t) ++at;
+    if (at >= n || t - x.pts[at - 1].t < 1e-4f || x.pts[at].t - t < 1e-4f) return -1;   // (one point a place)
+    edit ("LFO POINT ADDED", false, [at, t, v] (Modulator& m)
+    {
+        auto& s = m.x; if (s.numPts >= kModPoints) return;
+        // each side keeps its share of the slope's bend (a point put on the line leaves the line as it was)
+        const float c = s.pts[at - 1].curve, part = (t - s.pts[at - 1].t) / (s.pts[at].t - s.pts[at - 1].t);
+        for (int i = s.numPts; i > at; --i) s.pts[i] = s.pts[i - 1];
+        s.pts[at] = { t, v, c * (1.0f - part) }; s.pts[at - 1].curve = c * part;
+        ++s.numPts;
+    });
+    draw.slope = std::min (at - 1, shape().numPts - 2); repaint(); if (onDrawEdit) onDrawEdit();
+    return at;
+}
+
+void ModGraph::placeDrawPoint (int i, float t, float v, bool merge)
+{
+    const auto& x = shape(); const int n = x.numPts;
+    if (! drawEditor() || i < 0 || i >= n) return;
+    if (! merge) { pointBends[0] = bendOf (x, i - 1); pointBends[1] = bendOf (x, i); }
+    t = snappedT (t); v = snappedV (v);
+    if (i == 0) t = 0.0f; else if (i == n - 1) t = 1.0f;
+    else
+    {
+        const float lo = x.pts[i - 1].t, hi = x.pts[i + 1].t, least = std::min (0.002f, (hi - lo) * 0.25f);
+        if (draw.snap) { if (t <= lo + 1e-4f || t >= hi - 1e-4f) t = x.pts[i].t; }   // (no room on the grid there: it stays in time)
+        else t = juce::jlimit (lo + least, hi - least, t);
+    }
+    if (merge && t == x.pts[i].t && v == x.pts[i].v) return;
+    edit ("LFO POINT", merge, [i, t, v, b0 = pointBends[0], b1 = pointBends[1]] (Modulator& m)
+    {
+        auto& s = m.x; if (i >= s.numPts) return;
+        s.pts[i].t = t; s.pts[i].v = v;
+        setBend (s, i - 1, b0); setBend (s, i, b1);   // (a slope that turned over still bends the way it did)
+    });
+}
+
+void ModGraph::drawLine (float t0, float v0, float t1, float v1, bool merge)
+{
+    if (! drawEditor()) return;
+    t0 = juce::jlimit (0.0f, 1.0f, t0); t1 = juce::jlimit (0.0f, 1.0f, t1);
+    struct At { float t, v; };
+    std::vector<At> put;
+    auto level = [&] (float t) { return snappedV (std::abs (t1 - t0) < 1e-6f ? v1 : v0 + (v1 - v0) * juce::jlimit (0.0f, 1.0f, (t - t0) / (t1 - t0))); };
+    // the places the pencil went over: every division when it snaps, else no closer than the 64 points a shape holds allow
+    const int steps = draw.snap ? draw.grid : kModPoints - 1;
+    const int a = juce::roundToInt (t0 * (float) steps), b = juce::roundToInt (t1 * (float) steps);
+    for (int k = std::min (a, b); k <= std::max (a, b); ++k) { const float t = (float) k / (float) steps; put.push_back ({ t, k == b ? snappedV (v1) : level (t) }); }
+    const float lo = std::min (t0, t1), hi = std::max (t0, t1);
+    bool full = false;
+    edit ("LFO DRAWN", merge, [&, put, lo, hi] (Modulator& m)
+    {
+        auto& s = m.x;
+        for (int i = 0; i < s.numPts; ++i) if (s.pts[i].t > lo && s.pts[i].t < hi) s.pts[i].v = level (s.pts[i].t);   // (points already there: kept, on the line drawn over them)
+        for (const auto& q : put)
+        {
+            int at = 0; while (at < s.numPts && s.pts[at].t < q.t - 1e-4f) ++at;
+            if (at < s.numPts && std::abs (s.pts[at].t - q.t) <= 1e-4f) { s.pts[at].v = q.v; continue; }
+            if (s.numPts >= kModPoints)
+            {
+                // no more points: the nearest one takes the level, so the line still follows the hand
+                const int near = at >= s.numPts ? s.numPts - 1 : at > 0 && q.t - s.pts[at - 1].t < s.pts[at].t - q.t ? at - 1 : at;
+                s.pts[near].v = q.v; full = true; continue;
+            }
+            for (int i = s.numPts; i > at; --i) s.pts[i] = s.pts[i - 1];
+            s.pts[at] = { q.t, q.v, 0.0f }; ++s.numPts;
+            if (at > 0 && at + 1 < s.numPts) { const float c = s.pts[at - 1].curve, part = (q.t - s.pts[at - 1].t) / (s.pts[at + 1].t - s.pts[at - 1].t); s.pts[at - 1].curve = c * part; s.pts[at].curve = c * (1.0f - part); }   // (as a point added)
+        }
+        for (int i = 0; i + 1 < s.numPts; ++i) if (s.pts[i].t >= put.front().t - 1e-4f && s.pts[i + 1].t <= put.back().t + 1e-4f) s.pts[i].curve = 0.0f;   // (what was drawn is straight from place to place; the rest as it was)
+    });
+    if (full && onStatus) onStatus (juce::String (kModPoints) + " POINTS, THE MOST A SHAPE HOLDS: THE NEAREST ONES FOLLOW THE PENCIL (SNAP ON USES FEWER)");
+    draw.slope = slopePicked(); if (onDrawEdit) onDrawEdit();
+}
+
+juce::StringArray ModGraph::shapeNames() { return { "TRIANGLE", "RAMP UP", "RAMP DOWN", "PULSE", "STEPS" }; }
+void ModGraph::presetShape (ModExt& x, int which)
+{
+    modDefaultShape (x, ModSource::Lfo); x.sustainPt = -1; x.smooth = false;
+    auto set = [&] (std::initializer_list<ModPoint> p) { for (auto& q : x.pts) q = ModPoint {}; x.numPts = 0; for (const auto& q : p) x.pts[x.numPts++] = q; };
+    const float e = 1.0f / 32.0f;   // (an edge is one division of 32 wide: no click)
+    if (which == 1) set ({ { 0, 0, 0 }, { 1, 1, 0 } });
+    if (which == 2) set ({ { 0, 1, 0 }, { 1, 0, 0 } });
+    if (which == 3) set ({ { 0, 0, 0 }, { 0.25f, 0, 0 }, { 0.25f + e, 1, 0 }, { 0.75f, 1, 0 }, { 0.75f + e, 0, 0 }, { 1, 0, 0 } });
+    if (which == 4) set ({ { 0, 0.15f, 0 }, { 0.25f - e, 0.15f, 0 }, { 0.25f, 0.35f, 0 }, { 0.5f - e, 0.35f, 0 }, { 0.5f, 0.7f, 0 }, { 0.75f - e, 0.7f, 0 }, { 0.75f, 0.4f, 0 }, { 1.0f - e, 0.4f, 0 }, { 1, 0.15f, 0 } });
+}
+int ModGraph::presetOf (const ModExt& x)
+{
+    if (x.smooth) return -1;
+    for (int k = 0; k < shapeNames().size(); ++k)
+    {
+        ModExt p; presetShape (p, k); bool same = p.numPts == x.numPts;
+        for (int i = 0; same && i < p.numPts; ++i) same = p.pts[i] == x.pts[i];
+        if (same) return k;
+    }
+    return -1;
+}
+
+juce::Rectangle<float> ModGraph::toolsRow() const { return getLocalBounds().toFloat().withHeight (modern::live().s (31)); }
+juce::Rectangle<float> ModGraph::footRow() const { const auto r = getLocalBounds().toFloat(); return r.withTop (r.getBottom() - (r.getHeight() < modern::live().s (150) ? 0.0f : modern::live().s (21))); }
+
+void ModGraph::showDrawKeys()
+{
+    const bool on = drawEditor(); const int divs[3] = { 8, 16, 32 };
+    snapKey.setButtonText (draw.snap ? "SNAP ON" : "SNAP OFF"); snapLevelKey.setButtonText (draw.snapLevel ? "Y SNAP ON" : "Y SNAP OFF");
+    snapKey.setToggleState (draw.snap, juce::dontSendNotification); snapLevelKey.setToggleState (draw.snapLevel, juce::dontSendNotification);
+    for (int k = 0; k < 3; ++k) gridKey[k].setToggleState (draw.grid == divs[k], juce::dontSendNotification);
+    const auto& T = modern::live(); auto r = toolsRow().reduced (T.s (6), T.s (4));
+    for (auto* b : { &snapLevelKey, &snapKey, &gridKey[2], &gridKey[1], &gridKey[0] })
+    {
+        const juce::String widest = b == &snapLevelKey ? "Y SNAP OFF" : b == &snapKey ? "SNAP OFF" : "16";
+        b->setVisible (on); b->setBounds (r.removeFromRight (modern::polar::wordsW (T, widest, 13) + T.s (15)).toNearestInt());
+        r.removeFromRight (b == &snapKey ? T.s (15) : T.s (4));
+    }
+    if (on) repaint();
+}
+
+void ModGraph::resized() { rebuild(); showDrawKeys(); }
+
+bool ModGraph::drawDown (const juce::MouseEvent& e)
+{
+    dragPoint = dragSeg = -1; dragMerged = false; freeDrawing = false; dragFrom = e.position;
+    if (! plotArea().expanded (modern::live().s (14)).contains (e.position)) return false;
+    const int p = pointAt (e.position), d = p >= 0 ? -1 : slopeAt (e.position);
+    if (e.mods.isPopupMenu())
+    {
+        if (p > 0 && p < shape().numPts - 1)
+        {
+            edit ("LFO POINT REMOVED", false, [p] (Modulator& m) { auto& s = m.x; for (int k = p; k + 1 < s.numPts; ++k) s.pts[k] = s.pts[k + 1]; s.pts[s.numPts - 1] = ModPoint {}; --s.numPts; s.pts[p - 1].curve = 0.0f; });   // (the slope over the gap: straight)
+            draw.slope = std::min (p - 1, shape().numPts - 2); if (onDrawEdit) onDrawEdit();
+        }
+        else if (d >= 0) bendSlope (d, 0.0f, false);
+        else if (p < 0) showPointMenu (-1);
+        return true;
+    }
+    if (draw.free) { freeDrawing = true; drawLine (tAt (e.position.x), vAt (e.position.y), tAt (e.position.x), vAt (e.position.y), false); return true; }
+    if (p >= 0) { dragPoint = p; pickSlope (std::min (p, shape().numPts - 2)); }
+    else if (d >= 0) { dragSeg = d; pickSlope (d); }
+    return p >= 0 || d >= 0;
+}
+
+void ModGraph::drawDrag (const juce::MouseEvent& e)
+{
+    const float t = tAt (e.position.x), v = vAt (e.position.y);
+    auto pct = [this] (float u) { const int n = juce::roundToInt ((md.x.unipolar ? u : u * 2.0f - 1.0f) * 100.0f); return (n > 0 ? "+" : "") + juce::String (n) + "%"; };
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    if (freeDrawing) { drawLine (tAt (dragFrom.x), vAt (dragFrom.y), t, v, true); dragFrom = e.position; return; }
+    if (dragPoint >= 0)
+    {
+        placeDrawPoint (dragPoint, t, v, dragMerged); dragMerged = true;
+        const auto& q = shape().pts[dragPoint];
+        told = "POINT " + juce::String (dragPoint + 1) + dot + juce::String (q.t * (float) draw.grid, draw.snap ? 0 : 2) + "/" + juce::String (draw.grid) + dot + pct (q.v); repaint(); return;
+    }
+    if (dragSeg >= 0)
+    {
+        // the diamond goes with the hand: the bend whose middle is at that level, by the engine's own curve
+        const auto& a = shape().pts[dragSeg]; const auto& b = shape().pts[dragSeg + 1];
+        ModExt two; two.numPts = 2; two.smooth = shape().smooth; two.pts[0] = { 0, a.v, 0 }; two.pts[1] = { 1, b.v, 0 };
+        float lo = -1.0f, hi = 1.0f;
+        for (int k = 0; k < 22; ++k) { const float mid = (lo + hi) * 0.5f; setBend (two, 0, mid); if ((float) modShapeAt (two, 0.5) < v) lo = mid; else hi = mid; }
+        float bend = std::round ((lo + hi) * 50.0f) / 100.0f;
+        bendSlope (dragSeg, bend, dragMerged); dragMerged = true;
+        told = "SLOPE " + juce::String (dragSeg + 1) + dot + (bend > 0 ? "+" : "") + juce::String (juce::roundToInt (bend * 100.0f)) + "%"; repaint();
+    }
+}
+
+void ModGraph::mouseMove (const juce::MouseEvent& e)
+{
+    if (! drawEditor()) return;
+    const auto a = plotArea(); const bool in = a.contains (e.position);
+    setMouseCursor (! in ? juce::MouseCursor::NormalCursor : draw.free ? juce::MouseCursor::CrosshairCursor : pointAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : slopeAt (e.position) >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::CrosshairCursor);
+    const float t = in && draw.snap ? snappedT (tAt (e.position.x)) : -1.0f;
+    if (t != hoverT) { hoverT = t; repaint(); }
+}
+void ModGraph::mouseExit (const juce::MouseEvent&) { if (hoverT >= 0.0f) { hoverT = -1.0f; repaint(); } }
+
+void ModGraph::paintDraw (juce::Graphics& g)
+{
+    namespace M = modern; namespace P = M::polar;
+    const auto& T = M::live(); const auto all = getLocalBounds().toFloat(), a = plotArea(), top = toolsRow(), foot = footRow();
+    const auto colour = sourceColour.isTransparent() ? T.mod : sourceColour;
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    auto put = [&] (const juce::String& s, juce::Rectangle<float> r, float px, juce::Colour c, juce::Justification j) { M::paint::text (g, s, r, T.label (P::css (px)), c, j); };
+    P::graph (g, all, T, 1, 1);
+    {
+        juce::Graphics::ScopedSaveState keep (g); juce::Path clip; clip.addRoundedRectangle (all.reduced (1.0f), T.s (3)); g.reduceClipRegion (clip);
+        g.setColour (P::col::of (0x1b2530)); g.fillRect (top); g.setColour (P::col::of (0x394654)); g.fillRect (top.withTop (top.getBottom() - 1.0f));
+        if (! foot.isEmpty()) { g.setColour (P::col::of (0x18212b)); g.fillRect (foot); g.setColour (P::col::of (0x33424e)); g.fillRect (foot.withHeight (1.0f)); }
+    }
+    const float word = P::wordsW (T, "CYCLE GRID", 11), keys = (float) gridKey[0].getX() - T.s (6);
+    put (title + dot + modParamText (md, 1), top.withTrimmedLeft (T.s (8)).withRight (keys - word - T.s (4)), 13, colour, juce::Justification::centredLeft);
+    put ("CYCLE GRID", top.withLeft (keys - word - 2.0f).withRight (keys), 11, P::col::of (0xaebdca), juce::Justification::centredRight);
+    g.setColour (P::col::of (0x445261)); g.fillRect ((float) snapKey.getX() - T.s (8), top.getCentreY() - T.s (9), 1.0f, T.s (18));
+    // the divisions of the cycle: its quarters strongest, their halves, then the rest - numbered as far as there is room
+    g.setColour (P::col::graph); g.fillRect (a);
+    const int n = draw.grid, every = std::max (1, (int) std::ceil ((float) n / (a.getWidth() / T.s (27))));
+    int step = 1; while (step < every) step *= 2;
+    for (int i = 0; i <= n; ++i)
+    {
+        const float x = a.getX() + a.getWidth() * (float) i / (float) n; const bool major = i % (n / 4) == 0, mid = i % (n / 8) == 0;
+        g.setColour (P::col::of (major ? 0x4a6373 : mid ? 0x30424f : 0x24323e)); const float w = major ? std::max (1.0f, T.s (1.6f)) : 1.0f; g.fillRect (x - w * 0.5f, a.getY(), w, a.getHeight());
+        if (i % step == 0) put (juce::String (i), juce::Rectangle<float> (T.s (30), T.s (16)).withCentre ({ x, a.getBottom() + T.s (11) }), 12, P::col::of (major ? 0xaec3d2 : 0x7f95a5), juce::Justification::centred);
+    }
+    for (int i = 0; i <= 8; ++i)
+    {
+        const float y = a.getBottom() - a.getHeight() * (float) i / 8.0f, w = i == 4 ? std::max (1.0f, T.s (1.5f)) : 1.0f;
+        g.setColour (P::col::of (i == 4 ? 0x496472 : i % 2 == 0 ? 0x344552 : 0x222f3c)); g.fillRect (a.getX(), y - w * 0.5f, a.getWidth(), w);
+        if (i % 2 == 0 && (i % 4 == 0 || a.getHeight() > T.s (64))) put (juce::String (md.x.unipolar ? i * 125 / 10 : (i - 4) * 25) + "%", { a.getX() - T.s (43), y - T.s (8), T.s (36), T.s (16) }, 12, P::col::of (0x9fb2c1), juce::Justification::centredRight);
+    }
+    g.setColour (P::col::of (0x52606b)); g.drawRect (a, 1.0f);
+    if (hoverT >= 0.0f && ! livePlaying) { g.setColour (colour.withAlpha (0.45f)); const float x = toLocal (hoverT, 0).x; for (float y = a.getY(); y < a.getBottom(); y += 6.0f) g.fillRect (x, y, 1.0f, 3.0f); }
+    // the line, as the engine reads it: each slope from its own points
+    const auto& x = shape(); const int sel = slopePicked();
+    auto slope = [&] (juce::Path& p, int i, bool start)
+    {
+        const auto& u = x.pts[i]; const auto& w = x.pts[i + 1];
+        if (start) p.startNewSubPath (toLocal (u.t, u.v)); else p.lineTo (toLocal (u.t, u.v));
+        const int parts = x.smooth || u.curve != 0.0f ? juce::jlimit (4, 48, (int) ((w.t - u.t) * a.getWidth() / 3.0f)) : 1;
+        for (int k = 1; k < parts; ++k) { const float t = u.t + (w.t - u.t) * (float) k / (float) parts; p.lineTo (toLocal (t, (float) modShapeAt (x, t))); }
+        p.lineTo (toLocal (w.t, w.v));
+    };
+    {
+        juce::Path fill; fill.startNewSubPath (a.getX(), a.getBottom()); for (int i = 0; i + 1 < x.numPts; ++i) slope (fill, i, false); fill.lineTo (a.getRight(), a.getBottom()); fill.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.20f), 0, a.getY(), colour.withAlpha (0.02f), 0, a.getBottom(), false)); g.fillPath (fill);
+        juce::Path line; for (int i = 0; i + 1 < x.numPts; ++i) slope (line, i, i == 0);
+        g.setColour (colour); g.strokePath (line, juce::PathStrokeType (std::max (1.5f, T.s (1.9f)), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        juce::Path one; slope (one, sel, true);
+        g.setColour (colour.withAlpha (0.22f)); g.strokePath (one, juce::PathStrokeType (T.s (7), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (colour); g.strokePath (one, juce::PathStrokeType (std::max (2.0f, T.s (2.9f)), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    for (int i = 0; i + 1 < x.numPts; ++i)
+    {
+        if (slopeFlat (i) || x.pts[i + 1].t - x.pts[i].t <= 0.006f) continue;
+        const auto c = diamondPos (i); const float r = T.s (i == sel ? 6.5f : 5.5f);
+        juce::Path d; d.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y);
+        g.setColour (i == sel ? P::col::of (0xdcfff8) : P::col::of (0x15313a)); g.fillPath (d); g.setColour (colour); g.strokePath (d, juce::PathStrokeType (std::max (1.2f, T.s (1.5f))));
+    }
+    for (int i = 0; i < x.numPts; ++i)
+    {
+        const float d = T.s (x.numPts > 40 ? 8.0f : 11.6f); const auto r = juce::Rectangle<float> (d, d).withCentre (pointPos (i));
+        g.setColour (P::col::of (0xd9fff7)); g.fillEllipse (r); g.setColour (colour); g.drawEllipse (r, std::max (1.4f, T.s (2)));
+    }
+    drawnPos = livePos;
+    if (livePlaying && livePos >= 0.0f)
+    {
+        const float t = livePos - std::floor (livePos); const auto at = toLocal (t, (float) modShapeAt (x, t));   // (where the engine is in the shape, PHASE included)
+        g.setColour (juce::Colour (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
+        g.setColour (juce::Colours::white); g.fillEllipse (juce::Rectangle<float> (T.s (8), T.s (8)).withCentre (at));
+    }
+    if (foot.isEmpty()) return;
+    auto f = foot.reduced (T.s (8), 0);
+    {
+        const auto c = P::col::of (0xa1b3c3); auto m = f.removeFromLeft (T.s (15));
+        const auto r = juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ m.getX() + T.s (5), m.getCentreY() }); g.setColour (P::col::of (0xdaf7ef)); g.fillEllipse (r); g.setColour (colour); g.drawEllipse (r, std::max (1.2f, T.s (1.8f)));
+        put ("POINT", f.removeFromLeft (P::wordsW (T, "POINT", 12) + T.s (10)), 12, c, juce::Justification::centredLeft);
+        m = f.removeFromLeft (T.s (17)); const juce::Point<float> q { m.getX() + T.s (6), m.getCentreY() }; const float h = T.s (5.5f); juce::Path d; d.addQuadrilateral (q.x, q.y - h, q.x + h, q.y, q.x, q.y + h, q.x - h, q.y); g.setColour (colour); g.strokePath (d, juce::PathStrokeType (std::max (1.0f, T.s (1.3f))));
+        put ("CURVE HANDLE", f.removeFromLeft (P::wordsW (T, "CURVE HANDLE", 12) + T.s (8)), 12, c, juce::Justification::centredLeft);
+        put (told.isNotEmpty() ? told : juce::String (n) + " DIVISIONS PER CYCLE", f, 12, told.isNotEmpty() ? P::col::of (0xd9fff7) : c, juce::Justification::centredRight);
     }
 }
 } // namespace prv::ui

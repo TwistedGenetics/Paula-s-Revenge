@@ -3065,6 +3065,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         const auto mm = k.getModifiers();
         const auto v = proc.editorState.view;
         const bool space = k.getKeyCode() == juce::KeyPress::spaceKey, ret = k.getKeyCode() == juce::KeyPress::returnKey;
+        if (ret && ! mm.isAnyModifierKeyDown() && v == View::Mixer && ! keyFromPluginWindow && mixer.loadIntoEmpty()) return true;   // (PW.8 D: an empty insert is picked)
         if ((space || ret) && ! mm.isCommandDown() && ! mm.isCtrlDown() && ! mm.isAltDown()
             && v != View::Pattern && v != View::Help)
         {
@@ -4368,7 +4369,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     {
         for (auto* ch : c.getChildren())
         {
-            if (! ch->isVisible() || ch == &palette) continue;
+            if (! ch->isVisible() || ch == &palette || ch == &shortcuts) continue;
             if (auto* b = dynamic_cast<prv::ui::PixButton*> (ch); b != nullptr && b->isEnabled())
             {
                 const auto t = b->getButtonText().replaceCharacter ('\n', ' ').trim();
@@ -4507,6 +4508,9 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     }
     return out;
 }
+
+// (PW.8 C) a reference, over the window: nothing in it runs; closed, the keyboard is back where it was
+void PaulaEditor::showShortcuts() { shortcuts.open (*this); }
 
 void PaulaEditor::showPalette()
 {

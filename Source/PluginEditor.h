@@ -39,6 +39,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/CvPage.h"
 #include "ui/RadioPage.h"
 #include "ui/CommandPalette.h"
+#include "ui/ShortcutSheet.h"
 #include "ui/NotesPanel.h"
 #include "ui/ProjectControl.h"
 #include "ui/TimingPanel.h"
@@ -455,6 +456,7 @@ private:
     prv::ui::CrtOverlay crtOverlay;
     prv::ui::DragReadout dragReadout;   // the value beside whatever is being dragged
     prv::ui::CommandPalette palette;    // Cmd+K
+    prv::ui::ShortcutSheet shortcuts;   // (PW.8 C) Help > Keyboard Shortcuts...
     prv::ui::FoldBar seqFold { "SEQUENCE" }, blockFold { "BLOCK" }, instFold { "INSTRUMENTS" };
     // (PB-002, Beta 3.1) section-specific keyboard focus
     struct FocusClicks : juce::MouseListener { PaulaEditor* ed = nullptr; void mouseDown (const juce::MouseEvent&) override; } focusClicks;
@@ -494,6 +496,7 @@ public:
     // Cmd+K
     void showPalette();
     prv::ui::CommandPalette& getPalette() { return palette; }
+    void showShortcuts();
     std::vector<prv::ui::PaletteItem> paletteItems();
     std::function<void (std::vector<prv::ui::PaletteItem>&)> addAppCommands;   // the app's menu commands (the standalone app sets it)
     bool scopesOn() const { return pattern.scopesShown(); }

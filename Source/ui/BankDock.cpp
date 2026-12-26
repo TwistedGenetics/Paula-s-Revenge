@@ -1,5 +1,6 @@
 // Paula's Revenge - (Modulation V4, PW.6) the modulation dock (BankDock.h)
 #include "BankDock.h"
+#include <map>
 #include "BankEdit.h"
 #include "ChoiceBox.h"
 #include "modern/ModernTheme.h"
@@ -20,7 +21,33 @@ namespace
         const auto t = effectiveTrigger (m, bank);
         m.x.trig = t;
     }
+    // (PW.8 B) how each DRAW is being edited - its grid, SNAP, mode and picked slope - while the app runs; never the song's
+    struct DrawEdits { uint64_t song = 0; std::map<int, ModGraph::DrawEdit> of; };
+    DrawEdits& drawEdits() { static DrawEdits d; return d; }
 }
+
+// (PW.8 B) the picked slope's bend, -100 % .. +100 %: dragged or clicked along its line; double-click: straight
+struct BankDock::BendBar : juce::Component
+{
+    explicit BendBar (BankDock& d) : dock (d) { setMouseClickGrabsKeyboardFocus (false); setName ("SLOPE"); }
+    BankDock& dock; juce::Colour ink; float bend = 0; bool merge = false;
+    juce::Rectangle<float> track() const { return getLocalBounds().toFloat().reduced (modern::live().s (8), 0); }
+    void put (const juce::MouseEvent& e) { const auto t = track(); dock.setSlopeBend (std::round (juce::jlimit (-1.0f, 1.0f, (e.position.x - t.getX()) / std::max (1.0f, t.getWidth()) * 2.0f - 1.0f) * 100.0f) / 100.0f, merge); merge = true; }
+    void mouseDown (const juce::MouseEvent& e) override { merge = false; if (isEnabled() && e.getNumberOfClicks() == 1) put (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { if (isEnabled() && e.getNumberOfClicks() == 1) put (e); }
+    void mouseDoubleClick (const juce::MouseEvent&) override { if (isEnabled()) dock.setSlopeBend (0.0f, true); }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void paint (juce::Graphics& g) override
+    {
+        namespace P = modern::polar; const auto& T = modern::live(); const auto t = track(); const float y = t.getCentreY(), x = t.getX() + t.getWidth() * (bend + 1.0f) * 0.5f, h = T.s (5);
+        const auto c = ink.withAlpha (isEnabled() ? 1.0f : 0.35f);
+        g.setColour (P::col::of (0x3a4652)); g.fillRoundedRectangle (t.getX(), y - h * 0.5f, t.getWidth(), h, h * 0.5f);
+        g.setColour (c); g.fillRoundedRectangle (std::min (x, t.getCentreX()), y - h * 0.5f, std::abs (x - t.getCentreX()), h, h * 0.5f);
+        g.setColour (P::col::of (0x8fa2b1)); g.fillRect (t.getCentreX() - 0.5f, y - T.s (6), 1.0f, T.s (12));
+        g.setColour (isMouseOverOrDragging() && isEnabled() ? c.brighter (0.4f) : c); g.fillEllipse (juce::Rectangle<float> (T.s (15), T.s (15)).withCentre ({ x, y }));
+    }
+};
 
 // ---- a source's tab: its colour along the foot, how many controls it moves; clicked: shown; dragged: mapped where it is let go
 struct BankDock::Tab : juce::Component
@@ -158,12 +185,19 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
     graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn) { editSource (label, merge, fn); };
     graphView->onStatus = [this] (const juce::String& s) { say (s); };
     addAndMakeVisible (*graphView);
+    graphView->onDrawEdit = [this] { drawEdits().of[(int) editingKey] = graphView->draw; syncSlope(); repaint(); };
+    bendBar = std::make_unique<BendBar> (*this); addChildComponent (*bendBar);
+    for (auto* b : { &bendLess, &bendMore, &bendDown, &bendLinear, &bendUp }) { b->setClickingTogglesState (false); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvTextH", modern::polar::css (13)); addChildComponent (*b); }
+    bendLess.onClick = [this] { setSlopeBend (graphView->slopeBend() - 0.1f, false); }; bendMore.onClick = [this] { setSlopeBend (graphView->slopeBend() + 0.1f, false); };
+    bendDown.onClick = [this] { setSlopeBend (-0.75f, false); }; bendLinear.onClick = [this] { setSlopeBend (0.0f, false); }; bendUp.onClick = [this] { setSlopeBend (0.75f, false); };
     routeView.setViewedComponent (&routeList, false);
     routeView.setScrollBarsShown (true, false);
     addAndMakeVisible (routeView);
 }
 
 BankDock::~BankDock() = default;
+juce::Component& BankDock::slopeBar() const { return *bendBar; }
+float BankDock::slopeBarShows() const { return bendBar->bend; }
 
 BankDock::Size& BankDock::wanted() { static Size s = (Size) juce::jlimit (0, 2, prefs().getIntValue ("polarDockSize", 1)); return s; }
 BankDock::Size BankDock::size() const { return isMixerBank (shownBank) && closable && wanted() == Size::Folded ? Size::Balanced : wanted(); }
@@ -228,6 +262,12 @@ void BankDock::refresh()
         tabs[k]->repaint();
     }
     const double bpm = (double) std::max (1, proc.song.tempo);
+    if (auto& de = drawEdits(); editingKey != shownBank * kBankSources + sel || de.song != proc.songInstance)
+    {
+        // each DRAW is edited its own way (another song: from the start again)
+        if (de.song != proc.songInstance) { de.song = proc.songInstance; de.of.clear(); }
+        editingKey = shownBank * kBankSources + sel; const auto it = de.of.find ((int) editingKey); graphView->draw = it != de.of.end() ? it->second : ModGraph::DrawEdit {};
+    }
     if (shownBank >= 0) graphView->show (current(), modBankSlot (shownBank, sel), bpm); else graphView->clear();
     graphView->sourceColour = bankSourceColour (sel); graphView->title = bankSourceName (sel);
     if (buildKey() != shapeKey) rebuild();
@@ -341,18 +381,18 @@ void BankDock::rebuild()
                 choice ("EDIT MODE", [safe]
                 {
                     std::vector<MenuItem> v;
-                    for (bool fr : { false, true }) v.push_back ({ fr ? "FREEHAND: DRAW THE LINE" : "POINTS: DRAG, DOUBLE-CLICK TO ADD, RIGHT-CLICK TO DELETE", [safe, fr] { if (safe) { safe->graphView->freehand = fr; safe->syncValues(); safe->repaint(); } } });
+                    for (bool fr : { false, true }) v.push_back ({ fr ? "FREE DRAW: DRAW THE LINE ACROSS THE GRAPH" : "POINTS: DRAG, DOUBLE-CLICK TO ADD, RIGHT-CLICK TO DELETE", [safe, fr] { if (safe) { safe->graphView->draw.free = fr; safe->graphView->onDrawEdit(); safe->syncValues(); } } });
                     return v;
                 });
-                choice ("CURVE", [safe]
+                choice ("SHAPE", [safe]
                 {
-                    std::vector<MenuItem> v;
-                    for (bool sm : { false, true }) v.push_back ({ sm ? "SMOOTH" : "LINEAR", [safe, sm] { if (safe) safe->editSource (sm ? "SMOOTH" : "LINEAR", false, [sm] (Modulator& x) { x.x.smooth = sm; }); } });
+                    // a shape to start from (one undo step); and PW.6's smoothing of the whole line, kept for the songs that have it
+                    std::vector<MenuItem> v; const auto names = ModGraph::shapeNames();
+                    for (int k = 0; k < names.size(); ++k) v.push_back ({ names[k], [safe, k, nm = names[k]] { if (safe) { safe->editSource ("SHAPE " + nm, false, [k] (Modulator& x) { ModGraph::presetShape (x.x, k); }); safe->graphView->draw.slope = 0; safe->graphView->onDrawEdit(); } } });
+                    const bool sm = safe && safe->current().x.smooth;
+                    v.push_back ({ sm ? "SMOOTHED LINE: OFF" : "SMOOTHED LINE: ON (EASED IN AND OUT OF EVERY POINT)", [safe, sm] { if (safe) safe->editSource (sm ? "LINEAR" : "SMOOTH", false, [sm] (Modulator& x) { x.x.smooth = ! sm; }); } });
                     return v;
                 });
-                auto& rs = addField ("RESET CURVE", DockField::Kind::Key);
-                rs.setText ("RESET CURVE");
-                rs.onClick = [this] { graphView->resetShape(); };
             }
         }
         const auto trig = effectiveTrigger (m, shownBank);
@@ -403,6 +443,12 @@ void BankDock::rebuild()
             os.onClick = [this] { const bool on = current().p[5] <= 0.5f; editSource (on ? "ONE-SHOT ON" : "ONE-SHOT OFF", false, [on] (Modulator& x) { x.p[5] = on ? 1.0f : 0.0f; }); };
         }
         auto& sb = addField ("SOURCE", DockField::Kind::Key);
+        if (lfo && m.x.drawn)
+        {
+            auto& rs = addField ("RESET CURVE", DockField::Kind::Key);
+            rs.setText ("RESET SHAPE");
+            rs.onClick = [this] { graphView->resetShape(); graphView->draw.slope = 0; graphView->onDrawEdit(); };
+        }
         sb.onClick = [this] { const bool off = ! current().x.bypass; editSource (off ? "OFF" : "ON", false, [off] (Modulator& x) { x.x.bypass = off; }); say (bankSourceName (sel) + (off ? " OFF: IT MOVES NOTHING (ITS ROUTES ARE KEPT)" : " ON")); };
 
         for (int r = 0; r < kModRoutes; ++r)
@@ -454,12 +500,11 @@ void BankDock::syncValues()
             else for (int i = 0; i < (int) ps.size() && i < kModParams; ++i) if (n == juce::String (ps[(size_t) i].name)) f->setValue (m.p[i]);
             f->repaint();
         }
-        else if (n == "SHAPE") f->setText (modParamText (m, 0));
+        else if (n == "SHAPE") { const int k = m.x.drawn ? ModGraph::presetOf (m.x) : -1; f->setText (! m.x.drawn ? modParamText (m, 0) : k >= 0 ? ModGraph::shapeNames()[k] : m.x.smooth ? "DRAWN, SMOOTHED" : "DRAWN"); }
         else if (n == "RATE MODE") f->setText (m.p[2] > 0.5f ? "SYNC" : "HZ");
         else if (n == "RATE") f->setText (modParamText (m, 1));
         else if (n == "POLARITY") f->setText (m.x.unipolar ? "UNIPOLAR" : "BIPOLAR");
-        else if (n == "EDIT MODE") f->setText (graphView->freehand ? "FREEHAND" : "POINTS");
-        else if (n == "CURVE") f->setText (m.x.smooth ? "SMOOTH" : "LINEAR");
+        else if (n == "EDIT MODE") f->setText (graphView->draw.free ? "FREE DRAW" : "POINTS");
         else if (n == "TRIGGER") f->setText (triggerName (effectiveTrigger (m, shownBank)));
         else if (n == "FROM") f->setText (triggerText().fromFirstOccurrenceOf (" ", false, false));
         else if (n == "ONE-SHOT") f->setText ("ONE-SHOT", m.p[5] > 0.5f);
@@ -467,6 +512,16 @@ void BankDock::syncValues()
     }
     for (auto& r : rows) if (m.route[r->route].valid()) r->amount.setValue ((m.route[r->route].amount + 1.0f) * 0.5f);
     if (shownBank >= 0) graphView->show (m, modBankSlot (shownBank, sel), (double) std::max (1, proc.song.tempo));
+    syncSlope();
+}
+
+void BankDock::setSlopeBend (float b, bool merge) { graphView->bendSlope (graphView->slopePicked(), juce::jlimit (-1.0f, 1.0f, b), merge); }
+void BankDock::syncSlope()
+{
+    if (! slopeShown()) return;
+    const float b = graphView->slopeBend(); const bool ok = ! graphView->slopeFlat (graphView->slopePicked());
+    bendBar->ink = bankSourceColour (sel); if (bendBar->bend != b || bendBar->isEnabled() != ok) { bendBar->bend = b; bendBar->setEnabled (ok); bendBar->repaint(); repaint (slopeArea.getSmallestIntegerContainer()); }
+    for (auto* k : { &bendLess, &bendMore, &bendDown, &bendLinear, &bendUp }) k->setEnabled (ok);
 }
 
 void BankDock::tick()
@@ -594,6 +649,17 @@ void BankDock::layoutFields()
     const auto r = fieldsArea.reduced (T.s (7), T.s (6));
     const int cols = fieldCols (fieldsArea.getWidth()), nr = ((int) fields.size() + cols - 1) / cols;
     const float gx = T.s (6), w = (r.getWidth() - gx * (float) (cols - 1)) / (float) cols, h = r.getHeight() / (float) std::max (2, nr);
+    if (graphView->drawEditor() && nr == 2 && (int) fields.size() < cols * 2)
+    {
+        // (PW.8 B, as approved) SHAPE takes the room to spare on the second line
+        int at = 0; const int wide = cols * 2 - (int) fields.size() + 1;
+        for (auto& f : fields)
+        {
+            const int span = f->getName() == "SHAPE" ? wide : 1;
+            f->setBounds (juce::Rectangle<float> (r.getX() + (w + gx) * (float) (at % cols), r.getY() + h * (float) (at / cols), w * (float) span + gx * (float) (span - 1), h - T.s (4)).toNearestInt()); at += span;
+        }
+        return;
+    }
     for (int i = 0; i < (int) fields.size(); ++i)
         fields[(size_t) i]->setBounds (juce::Rectangle<float> (r.getX() + (w + gx) * (float) (i % cols), r.getY() + h * (float) (i / cols), w, h - T.s (4)).toNearestInt());
 }
@@ -601,8 +667,8 @@ void BankDock::layoutFields()
 // three across, as approved; an envelope's or a drawn shape's more settings: narrower ones, as many as stay readable
 int BankDock::fieldCols (float width) const
 {
-    const auto& T = modern::live(); const int n = (int) fields.size(), most = std::max (3, (int) (width / T.s (100)));
-    int c = 3; while (c < most && (n + c - 1) / c > 2) ++c;
+    const auto& T = modern::live(); const int n = (int) fields.size(), most = std::max (3, (int) (width / T.s (graphView->drawEditor() ? 84.0f : 100.0f)));
+    int c = graphView->drawEditor() ? std::min (5, most) : 3; while (c < most && (n + c - 1) / c > 2) ++c;
     return c;
 }
 
@@ -628,7 +694,7 @@ void BankDock::resized()
     for (auto& t : tabs) t->setVisible (open);
     for (auto& f : fields) f->setVisible (open);
     graphView->setVisible (open); routeView.setVisible (open);
-    if (! open) return;
+    if (! open) { for (juce::Component* c : { (juce::Component*) bendBar.get(), (juce::Component*) &bendLess, (juce::Component*) &bendMore, (juce::Component*) &bendDown, (juce::Component*) &bendLinear, (juce::Component*) &bendUp }) c->setVisible (false); return; }
     r.removeFromTop (T.s (5));
     hintArea = r.removeFromBottom (T.s (15)); r.removeFromBottom (T.s (6));
     // the approved proportions: the sources 18 (never under 195), the graph over its settings 45, what it moves 37
@@ -660,6 +726,20 @@ void BankDock::resized()
     layoutFields();
     auto rr = routesArea.reduced (T.s (6));
     routesHead = rr.removeFromTop (T.s (24)); rr.removeFromTop (T.s (3));
+    {
+        const bool on = slopeShown(); for (juce::Component* c : { (juce::Component*) bendBar.get(), (juce::Component*) &bendLess, (juce::Component*) &bendMore, (juce::Component*) &bendDown, (juce::Component*) &bendLinear, (juce::Component*) &bendUp }) c->setVisible (on);
+        slopeArea = {};
+        if (on)
+        {
+            const bool tip = rr.getHeight() > T.s (215); const float kh = T.s (26);
+            slopeArea = rr.removeFromBottom (T.s (18) + T.s (20) + T.s (17) + T.s (5) + kh * 2 + T.s (6) + (tip ? T.s (34) : 0.0f)); rr.removeFromBottom (T.s (5));
+            auto a = slopeArea.reduced (T.s (8), T.s (7)); slopeHead = a.removeFromTop (T.s (20)); slopeName = a.removeFromTop (T.s (17)); a.removeFromTop (T.s (5));
+            auto l = a.removeFromTop (kh); a.removeFromTop (T.s (6)); bendLess.setBounds (l.removeFromLeft (T.s (30)).toNearestInt()); bendMore.setBounds (l.removeFromRight (T.s (30)).toNearestInt()); bendBar->setBounds (l.reduced (T.s (2), 0).toNearestInt());
+            l = a.removeFromTop (kh); const float w = (l.getWidth() - T.s (8)) / 3.0f; for (auto* b : { &bendDown, &bendLinear, &bendUp }) { b->setBounds (l.removeFromLeft (w).toNearestInt()); l.removeFromLeft (T.s (4)); }
+            slopeTip = tip ? a.withTrimmedTop (T.s (3)) : juce::Rectangle<float>();
+        }
+        syncSlope();
+    }
     routeView.setBounds (rr.toNearestInt());
     const int lh = juce::jlimit (T.si (28), T.si (40), rows.empty() ? 1 : routeView.getHeight() / (int) rows.size());
     const bool scroll = lh * (int) rows.size() > routeView.getHeight();
@@ -692,8 +772,17 @@ void BankDock::paint (juce::Graphics& g)
     put ("LFO", lfoWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
     put ("DRAW", drawWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
     put ("ENV", envWord, 11, P::col::of (0xa5b0be), juce::Justification::centredLeft);
+    if (slopeShown())
+    {
+        const int k = graphView->slopePicked(), pc = juce::roundToInt (graphView->slopeBend() * 100.0f);
+        box (slopeArea, 0x202833);
+        put ("SELECTED SLOPE", slopeHead, 14, P::col::of (0xbdeee5), juce::Justification::centredLeft); put ((pc > 0 ? "+" : "") + juce::String (pc) + "%", slopeHead, 17, bankSourceColour (sel), juce::Justification::centredRight);
+        put ("POINT " + juce::String (k + 1) + juce::String::fromUTF8 (" \xe2\x86\x92 POINT ") + juce::String (k + 2) + (graphView->slopeFlat (k) ? " (LEVEL: NOTHING TO BEND)" : ""), slopeName, 13, P::col::of (0x9db0bd), juce::Justification::centredLeft);
+        if (! slopeTip.isEmpty()) { g.setFont (T.label (P::css (12))); g.setColour (P::col::of (0xa8b5c2)); g.drawFittedText ("Each slope has its own bend. Drag its diamond up or down, or pick it and set it here.", slopeTip.toNearestInt(), juce::Justification::topLeft, 2, 0.8f); }
+        put (juce::String (graphView->numPoints()) + juce::String::fromUTF8 (" POINTS \xc2\xb7 ") + juce::String (graphView->numPoints() - 1) + " SLOPES", hintArea.withTrimmedRight (T.s (3)), 11, P::col::of (0xa3b1be), juce::Justification::centredRight);
+    }
     const bool dr = graphView->editsPoints();
-    put (dr ? (graphView->freehand ? juce::String ("DRAW THE LINE ACROSS THE GRAPH") : juce::String::fromUTF8 ("DRAG POINTS \xc2\xb7 DOUBLE-CLICK ADDS \xc2\xb7 RIGHT-CLICK DELETES"))
+    put (dr ? (graphView->draw.free ? juce::String::fromUTF8 ("FREE DRAW \xc2\xb7 CLICK AND DRAG ACROSS THE GRAPH \xc2\xb7 SWITCH TO POINTS TO REFINE ITS SLOPES") : juce::String::fromUTF8 ("DRAG POINTS \xc2\xb7 DOUBLE-CLICK ADDS \xc2\xb7 RIGHT-CLICK DELETES \xc2\xb7 DRAG DIAMONDS TO BEND"))
             : juce::String::fromUTF8 ("DRAG A SOURCE TO A CONTROL \xc2\xb7 DRAG ITS COLOURED RING TO CHANGE DEPTH \xc2\xb7 RIGHT-CLICK TO INSPECT"),
          hintArea.withTrimmedLeft (T.s (3)), 11, P::col::of (0xa3b1be), juce::Justification::centredLeft);
     put (bankSourceName (sel) + juce::String::fromUTF8 (" \xc2\xb7 DESTINATIONS"), routesHead.withTrimmedLeft (T.s (2)), 14, P::col::of (0x63d6f8), juce::Justification::centredLeft);

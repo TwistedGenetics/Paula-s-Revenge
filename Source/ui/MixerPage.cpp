@@ -15,6 +15,7 @@
 #include "InlineEdit.h"   // (Production Workflow item 11)
 #include "FxSlotMenu.h"   // (Production Workflow items 5 + 36)
 #include "MeterColours.h"
+#include "SlotChooser.h"
 #include "BankEdit.h"   // (MOD-V4 B: MAP MODULATION on the strips' controls)
 #include "modern/ModernTheme.h"
 #include "../engine/Effects.h"
@@ -287,6 +288,7 @@ void FaderMeter::paint (juce::Graphics& g)
         const float cw = std::min (T.s (28), trough.getWidth() - 2.0f), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
         lastFit = cw / T.s (28); lastCapL = trough.getCentreX() - cw * 0.5f; lastCapR = lastCapL + cw; lastScaleR = std::min (T.s (32), r.getWidth() * 0.24f); lastMeterL = r.getRight() - mw;
         P::fader (g, trough.withSizeKeepingCentre (std::max (3.0f, T.s (4)), trough.getHeight() + ch * 0.6f), juce::Rectangle<float> (cw, ch).withCentre ({ trough.getCentreX(), y }), T, st);
+        if (const float y0 = y + ch * 0.5f, y1 = trough.getBottom() + ch * 0.3f; y1 > y0) { g.setColour (P::col::of (0x28c3ec)); g.fillRect (juce::Rectangle<float> (std::max (1.5f, T.s (2)), y1 - y0).withCentre ({ trough.getCentreX(), (y0 + y1) * 0.5f })); }   // (PW.8 A: up to its cap)
         const auto mc = modColour.isTransparent() ? T.mod : modColour;
         if (modLo >= 0.0f)
         {
@@ -562,10 +564,9 @@ public:
         // (mixer stage 6) where all 8 inserts don't fit: "+n" shows the rest in every strip (the faders give up the room) and LESS folds them
         moreBtn.onClick = [this]
         {
-            // (PW.7, POLAR) "+ 6 EMPTY": an effect for the first empty one; "+ 2 MORE" (a short window): FULL
-            if (! pol() || folded) { page.setInsertsOpen (! page.insertsOpen()); return; }
-            if (moreBtn.getToggleState()) { page.fullKey().triggerClick(); return; }
-            if (const int k = firstEmpty(); k >= 0) page.clickInsert (slotIndex (k), false);
+            // (PW.8 A, POLAR) COMPACT's key for inserts 4-8: this channel's eight slots, to open, fill or empty
+            if (pol()) { page.openSlotChooser (slotIndex (0)); return; }
+            page.setInsertsOpen (! page.insertsOpen());
         };   // (all the strips together: their faders stay level)
         addChildComponent (moreBtn);
         for (int s = 0; s < kSends; ++s)
@@ -923,7 +924,7 @@ public:
             slotBtn[k].setAlpha (s.type != FxType::None && s.bypass ? 0.45f : 1.0f);
             slotBtn[k].setToggleState (s.active(), juce::dontSendNotification);
         }
-        if (pol() && (loadedMask() != mask)) resized();
+        showOverflow();
         if (! pol() && shownSlots < kChannelInserts)
         {
             int hiddenFx = 0;
@@ -1069,7 +1070,7 @@ public:
             else bar.setMod (bar.value * std::max (0.0f, 1.0f + br.lo), bar.value * std::max (0.0f, 1.0f + br.hi), bar.value * std::max (0.0f, 1.0f + br.now), handle);   // (a multiplier)
         };
         one (send[0], BankCtl::SendA); one (send[1], BankCtl::SendB); one (pan, BankCtl::Pan);
-        if (pol() && (fader.modTag.isNotEmpty() || fader.automated) != hadTag) { resized(); repaint(); }
+        if (pol() && fader.modTag + (fader.automated ? "A" : "") != tagShown) { tagShown = fader.modTag + (fader.automated ? "A" : ""); repaint (tagArea.getSmallestIntegerContainer()); }
     }
 
     // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)
@@ -1108,15 +1109,15 @@ public:
                 g.setColour (P::col::of (on ? 0x39d0f2 : 0x44636d)); g.drawRoundedRectangle (r.reduced (on ? 1.0f : 0.5f), rad, on ? 2.0f : 1.0f);
                 g.setColour (inkOf()); g.fillRect (r.withHeight (T.s (3)));
                 g.setColour (P::col::of (0x111a24)); g.fillRoundedRectangle (dbArea, T.s (3));
-                const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e DB") : FaderMeter::dbText (currentDb()).replace ("+", "") + " DB";
+                const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e dB") : FaderMeter::dbText (currentDb()) + " dB";
                 M::paint::text (g, level, dbArea, T.label (std::min ({ P::css (18), dbArea.getHeight() / T.scale * 0.76f, dbArea.getWidth() / T.scale * 0.30f })), P::col::of (0x59cbed), juce::Justification::centred);
                 if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));
                 if (! destArea.isEmpty()) M::paint::textFit (g, destWords(), destArea, T, false, P::col::of (0xa4b2be), juce::Justification::centred, T.s (P::css (10)));
-                if (! tagArea.isEmpty())
+                if (! spacerArea.isEmpty()) { g.setColour (P::col::of (0x39414b)); g.fillRoundedRectangle (spacerArea, T.s (3)); g.setColour (P::col::of (0x47505a)); g.drawRoundedRectangle (spacerArea.reduced (0.5f), T.s (3), 1.0f); }
+                if (fader.modTag.isNotEmpty() || fader.automated)
                 {
                     const auto tag = (fader.automated ? juce::String ("AUTO") + (fader.modTag.isNotEmpty() ? "  " : "") : juce::String()) + fader.modTag;
-                    P::key (g, tagArea, T, {}, false, M::KeyKind::Normal, {}, 0);
-                    M::paint::textFit (g, tag, tagArea.reduced (T.s (4), 0), T, false, fader.modTag.isEmpty() ? juce::Colour (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
+                    M::paint::textFit (g, tag, tagArea, T, false, fader.modTag.isEmpty() ? juce::Colour (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
                 }
                 return;
             }
@@ -1281,14 +1282,13 @@ public:
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
 
     bool pol() const { return modern::appliesTo (page) && modern::live().polar(); }
-    juce::uint32 loadedMask() const { juce::uint32 m = 0; for (int k = 0; k < kChannelInserts; ++k) if (page.processor().song.mixer.slot (slotIndex (k)).type != FxType::None) m |= 1u << k; return m; }
-    int firstEmpty() const { const auto m = loadedMask(); for (int k = 0; k < kChannelInserts; ++k) if (((m >> k) & 1u) == 0) return k; return -1; }
     juce::Colour inkOf() const { const auto& T = modern::live(); return kind == Kind::Track || kind == Kind::Group ? T.trackColour[index % 8] : kind == Kind::Return ? modern::polar::col::of (index == 0 ? 0x78d7b8 : 0xe5a0c7) : modern::polar::col::of (0xb391fa); }
     juce::String overLine() const { return kind == Kind::Track ? "TRK " + juce::String (index + 1).paddedLeft ('0', 2) : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("RETURN") : juce::String ("MASTER"); }
     void paintName (juce::Graphics& g)
     {
         namespace P = modern::polar; const auto& T = modern::live();
         auto r = nameBtn.getLocalBounds().toFloat();
+        if (stuck) { g.setColour (P::col::of (0x202a34)); g.fillRect (r); }
         g.setColour (P::col::of (nameBtn.isOver() ? 0x172736 : 0x111c27)); g.fillRoundedRectangle (r, T.s (2));
         if (page.pickedStrip() == eqChannel()) { g.setColour (P::col::of (0x30c9eb)); g.drawRoundedRectangle (r.reduced (0.5f), T.s (2), 1.0f); }
         auto nm = kind == Kind::Track ? juce::String (page.processor().song.trackNames[(size_t) index]).toUpperCase() : kind == Kind::Group ? juce::String (page.processor().song.mixer.group[index].name).toUpperCase() : nameBtn.getButtonText().toUpperCase();
@@ -1302,93 +1302,101 @@ public:
         modern::paint::text (g, overLine(), r.withY (y).withHeight (h1), small, P::col::of (0x9caeba), juce::Justification::centred);
         g.setFont (f); g.setColour (ink); g.drawText (nm, r.withY (y + h1 + T.s (2)).withHeight (h2), juce::Justification::centred, true);
     }
-    // (PW.7) the approved strip: its name, EQ and the inserts in use, the sends with PRE / POST beside them, PAN, where it goes and G1-G8, the fader
-    // with its scale and meters, its level, what moves it, M and S
+    // (PW.8 A, docs/design/approved-polar-mixer-alignment-2026-12-26) the approved strip: every strip on show has the same rows at the same
+    // places, whatever is in it (the page reckons them once, StripPlan). COMPACT: inserts 1-3 and one key for 4-8; FULL: all eight; FADERS: none
+    // of them, nor the sends and routing. What a return or the master has no use for is a plain grey area of the same size
     void layoutPolar()
     {
-        const auto& T = modern::live();
+        const auto& T = modern::live(); const auto& p = page.stripPlan();
         auto r = getLocalBounds().reduced (T.si (6), T.si (5)).withTrimmedTop (T.si (3));
-        const int g = T.si (3);
-        const bool faders = page.fadersMode(), track = kind == Kind::Track, sends = track || kind == Kind::Group, dest = kind != Kind::Master;
-        mask = loadedMask(); hadTag = fader.modTag.isNotEmpty() || fader.automated;
-        std::vector<int> show; int empties = 0;
-        for (int k = 0; k < kChannelInserts; ++k) { if (! page.compactMode() || ((mask >> k) & 1u)) show.push_back (k); else ++empties; }
-        // every row's height is the design's (28), closed up together where a window is short; then the inserts and the group keys step aside: the
-        // sends, PAN and the fader are what a short mixer (its modulation open under it) is for
-        const bool openAll = page.insertsOpen() && ! faders; int design = kDesignRows (page); folded = false; bool aside = false;
-        const float headH = T.s (60), faderLeast = T.s (page.compactMode() ? 120.0f : 150.0f), dbH = T.s (30), tagH = T.s (22);
-        auto need = [&] (float row, bool racks) { float h = headH * (racks ? 1.0f : 0.72f) + dbH * row / T.s (28) + row; if (! faders) { if (racks) h += row * (float) (1 + design) + (aside ? 0.0f : (row * 0.9f) * 2 + T.s (13)); if (! aside) h += row * 3 + (float) (racks ? 12 : 5) * (float) g; } h += tagH + (float) g * 4; return h; };
-        float row = T.s (28); bool racks = true;
-        const float H = (float) r.getHeight();
-        while (row > T.s (19) && need (row, true) + faderLeast > H) row -= 0.5f;
-        if (! faders && need (row, true) + std::min (faderLeast, H * 0.22f) > H)
-        {
-            // (a short window) the inserts fold to what fits and a "+n" key; it opens all eight, the sends, PAN and the group keys aside meanwhile
-            const int whole = design; const float spare = H - std::min (faderLeast, H * 0.22f);
-            if (openAll) { aside = folded = true; design = kChannelInserts + 1; row = T.s (28); while (row > T.s (16) && need (row, true) + T.s (60) > H) row -= 0.5f; }
-            else while (design > 0 && need (row, true) > spare) --design;
-            if (openAll || design >= 3) folded = true; else design = whole;
-        }
-        if (! folded && need (row, true) + std::min (faderLeast, H * 0.22f) > H) { racks = false; row = T.s (28); while (row > T.s (19) && need (row, false) + T.s (90) > H) row -= 0.5f; }
-        // (the shortest: its name on one line, the two sends and PAN side by side - the fader keeps its travel)
-        tight = ! racks && need (row, false) + T.s (84) > H; if (tight) row = T.s (20);
-        racksShown = racks && ! faders;
-        const int rh = (int) row; rowHeight = racksShown ? rh : 0;
+        const int g = T.si (3), rh = p.row, wide = r.getWidth();
+        const bool sends = kind == Kind::Track || kind == Kind::Group, dest = kind != Kind::Master;
+        rowHeight = p.racks ? rh : 0;
         auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (g); return x; };
-        auto size = [&] (PixButton& b, float css) { b.getProperties().set ("prvTextH", modern::polar::css (std::min (css, (float) rh / T.scale * 0.5f))); };
-        nameBtn.setBounds (take (tight ? T.si (23) : (int) (headH * (racks ? 1.0f : 0.72f))));
-        const bool abreast = tight && ! faders && dest && r.getWidth() >= T.si (108), pair = tight && ! faders && sends && ! abreast;   // (narrow: the two sends abreast, PAN below)
-        auto line = abreast || pair ? take (rh) : juce::Rectangle<int>(); const int third = pair ? (line.getWidth() - T.si (2)) / 2 : sends ? (line.getWidth() - T.si (4)) / 3 : line.getWidth();
+        auto size = [&] (PixButton& b, float css) { b.getProperties().set ("prvTextH", modern::polar::css (std::min (css, (float) rh / T.scale * 0.64f))); };
+        nameBtn.setBounds (take (p.head)); nameRow = nameBtn.getBounds();
         nameBtn.getProperties().set ("prvOwnFace", true); nameBtn.decorate = [this] (juce::Graphics& gg, juce::Rectangle<float>, const Theme::Palette&) { if (pol()) paintName (gg); };
-        eqBtn.setVisible (racksShown); for (auto& b : slotBtn) b.setVisible (false); moreBtn.setVisible (false); shownSlots = kChannelInserts; fitsAll = true; expanded = sendsAside = false;
-        if (racksShown)
+        shownSlots = kChannelInserts; fitsAll = true; expanded = sendsAside = false;
+        eqBtn.setVisible (p.racks); moreBtn.setVisible (p.racks && p.slots < kChannelInserts);
+        for (int k = 0; k < kChannelInserts; ++k) slotBtn[k].setVisible (p.racks && k < p.slots);
+        if (p.racks)
         {
             eqBtn.setBounds (take (rh)); size (eqBtn, 13);
-            if (folded) { show.clear(); empties = 0; for (int k = 0; k < kChannelInserts; ++k) if (openAll || ! page.compactMode() || ((mask >> k) & 1u)) show.push_back (k); else ++empties; }
-            const int most = openAll && folded ? kChannelInserts : design - (page.compactMode() || folded ? 1 : 0);
-            int n = 0; for (int k : show) { if (n >= most) { ++empties; continue; } slotBtn[k].setBounds (take (rh)); size (slotBtn[k], 13); slotBtn[k].setVisible (true); ++n; }
-            const int over = (int) show.size() - n;
-            if (folded && (over > 0 || openAll))
-            {
-                int hidden = 0; for (size_t i = (size_t) n; i < show.size(); ++i) hidden += ((mask >> show[i]) & 1u) ? 1 : 0;
-                moreBtn.setButtonText (openAll ? juce::String ("LESS") : "+" + juce::String (over) + (hidden > 0 ? " (" + juce::String (hidden) + ")" : juce::String()));
-                moreBtn.setBounds (take (rh)); size (moreBtn, 13); moreBtn.setVisible (true); moreBtn.setToggleState (openAll || hidden > 0, juce::dontSendNotification);
-            }
-            else if (page.compactMode() || over > 0)
-            {
-                const int left = kChannelInserts - (int) show.size();
-                moreBtn.setButtonText (over > 0 ? "+ " + juce::String (over) + " MORE" : "+ " + juce::String (left) + " EMPTY");
-                moreBtn.setBounds (take (rh)); size (moreBtn, 13); moreBtn.setVisible (over > 0 || left > 0); moreBtn.setToggleState (over > 0, juce::dontSendNotification);
-            }
+            for (int k = 0; k < p.slots; ++k) { slotBtn[k].setBounds (take (rh)); size (slotBtn[k], 13); }
+            if (p.slots < kChannelInserts) { moreBtn.setBounds (take (rh)); size (moreBtn, 13); }
         }
-        for (int s = 0; s < kSends; ++s)
+        spacerArea = {}; destArea = {};
+        for (int s = 0; s < kSends; ++s) { send[s].setVisible (sends && p.racks); sendPt[s].setVisible (false); }
+        pan.setVisible (dest && p.racks); for (auto& b : groupBtn) b.setVisible (dest && p.racks);
+        if (p.racks)
         {
-            send[s].setVisible (sends && ! faders && ! aside); sendPt[s].setVisible (sends && ! faders && ! aside);
-            if (! sends || faders || aside) continue;
-            if (abreast || pair) { sendPt[s].setVisible (false); send[s].setBounds (line.removeFromLeft (third)); line.removeFromLeft (T.si (2)); send[s].textH = 0; continue; }
-            auto l = take (rh); const bool two = l.getWidth() >= T.si (92); sendPt[s].setVisible (two);
-            if (two) { sendPt[s].setBounds (l.removeFromRight (l.getWidth() >= T.si (130) ? T.si (43) : T.si (35))); l.removeFromRight (T.si (2)); size (sendPt[s], 12); }
-            send[s].setBounds (l); send[s].textH = 0;
-        }
-        pan.setVisible (dest && ! faders && ! aside); if (dest && ! faders && ! aside) pan.setBounds (abreast ? line : take (rh));
-        destArea = {}; for (auto& b : groupBtn) b.setVisible (dest && racksShown && ! aside);
-        if (dest && racksShown && ! aside)
-        {
-            destArea = r.removeFromTop (T.si (13)).toFloat(); r.removeFromTop (T.si (2));
-            const int gh = (int) ((float) rh * 0.89f), w = (r.getWidth() - T.si (2) * 3) / 4;
-            for (int l = 0; l < 2; ++l) { auto gr = r.removeFromTop (gh); r.removeFromTop (T.si (2)); for (int c = 0; c < 4; ++c) { auto& b = groupBtn[l * 4 + c]; b.setBounds (c < 3 ? gr.removeFromLeft (w) : gr); if (c < 3) gr.removeFromLeft (T.si (2)); b.setButtonText ((w < T.si (17) ? "" : "G") + juce::String (l * 4 + c + 1)); size (b, w < T.si (22) ? 9.5f : 12.0f); } }
+            const int routeTop = r.getY();
+            auto panRow = [&] { pan.setBounds (take (rh)); };
+            if (kind == Kind::Return) panRow();
+            const int gapTop = r.getY();
+            if (sends)
+                for (int s = 0; s < kSends; ++s)
+                {
+                    auto l = take (rh); const bool two = wide >= T.si (92); sendPt[s].setVisible (two);
+                    if (two) { sendPt[s].setBounds (l.removeFromRight (wide >= T.si (130) ? T.si (43) : T.si (35))); l.removeFromRight (T.si (2)); size (sendPt[s], 12); }
+                    send[s].setBounds (l); send[s].textH = 0;
+                }
+            else for (int s = 0; s < kSends; ++s) take (rh);
+            if (kind == Kind::Return) spacerArea = juce::Rectangle<int> (r.getX(), gapTop, wide, r.getY() - g - gapTop).toFloat();
+            else if (dest) panRow(); else take (rh);
+            const auto label = r.removeFromTop (T.si (13)); r.removeFromTop (T.si (2));
+            if (dest) destArea = label.toFloat();
+            const int w = (wide - T.si (2) * 3) / 4;
+            for (int l = 0; l < 2; ++l)
+            {
+                auto gr = r.removeFromTop (p.groupKey); r.removeFromTop (T.si (2));
+                for (int c = 0; c < 4 && dest; ++c)
+                {
+                    auto& b = groupBtn[l * 4 + c]; b.setBounds (c < 3 ? gr.removeFromLeft (w) : gr); if (c < 3) gr.removeFromLeft (T.si (2));
+                    b.setButtonText ((w >= T.si (15) ? "G" : "") + juce::String (l * 4 + c + 1)); size (b, 12);
+                }
+            }
+            if (! dest) spacerArea = juce::Rectangle<int> (r.getX(), routeTop, wide, r.getY() - T.si (2) - routeTop).toFloat();
         }
         auto low = [&] (int h) { auto x = r.removeFromBottom (h); r.removeFromBottom (g); return x; };
         auto ms = low (rh);
         muteBtn.setVisible (kind != Kind::Master); soloBtn.setVisible (sends);
         if (sends) { muteBtn.setBounds (ms.removeFromLeft ((ms.getWidth() - T.si (2)) / 2)); ms.removeFromLeft (T.si (2)); soloBtn.setBounds (ms); } else if (kind == Kind::Return) muteBtn.setBounds (ms);
         size (muteBtn, 13); size (soloBtn, 13);
-        tagArea = hadTag ? low ((int) tagH).toFloat() : juce::Rectangle<float>();
-        dbArea = low (juce::roundToInt (dbH * row / T.s (28))).toFloat();
+        dbArea = low (p.db).toFloat();
+        tagArea = r.removeFromBottom (p.tag).toFloat();   // (what moves the fader, in words: always there, so nothing shifts when something does)
         fader.setBounds (r);
+        showOverflow();
+        stick (page.stripScroll());
     }
-    static int kDesignRows (const MixerPage& p) { return p.compactMode() ? p.mostLoaded() + 1 : kChannelInserts; }   // (the same number of insert rows in every strip's reckoning: the rows stay level)
-    juce::uint32 mask = 0; bool hadTag = false, racksShown = true, tight = false, folded = false; juce::Rectangle<float> destArea, tagArea;
+    // COMPACT's one key for inserts 4-8: how many of them hold an effect, and whether any of those is automated or modulated
+    void showOverflow()
+    {
+        if (! pol() || ! moreBtn.isVisible()) return;
+        const auto& song = page.processor().song; int n = 0; bool a = false, m = false;
+        for (int k = page.stripPlan().slots; k < kChannelInserts; ++k)
+        {
+            if (song.mixer.slot (slotIndex (k)).type == FxType::None) continue;
+            ++n; const auto b = fxSlotBadge (song, slotIndex (k)); a = a || b.contains ("A"); m = m || b.contains ("M");
+        }
+        const auto& T = modern::live(); const float room = (float) moreBtn.getWidth() - T.s (a || m ? 48 : 8);
+        juce::StringArray words; const auto range = juce::String (page.stripPlan().slots + 1) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (kChannelInserts), dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+        if (n > 0) words = { "SLOTS " + range + dot + juce::String (n) + " FX", range + dot + juce::String (n) + " FX", range + dot + juce::String (n), "+" + juce::String (n) };
+        else words = { "+ " + juce::String (kChannelInserts - page.stripPlan().slots) + " EMPTY", "+ " + juce::String (kChannelInserts - page.stripPlan().slots) };
+        auto t = words[words.size() - 1]; for (const auto& w : words) if (modern::polar::wordsW (T, w, 13) <= room) { t = w; break; }
+        moreBtn.setButtonText (t); moreBtn.setToggleState (n > 0, juce::dontSendNotification);
+        setSlotBadge (moreBtn, juce::String (a ? "A" : "") + (m ? "M" : ""));
+    }
+    // (a window too short for the design: the strips scroll together, and each keeps its name in sight)
+    void stick (int scroll)
+    {
+        const int lip = nameRow.getY() - modern::live().si (3);
+        stuck = scroll > lip; nameBtn.setTopLeftPosition (nameRow.getX(), stuck ? nameRow.getY() + scroll - lip : nameRow.getY());
+        if (stuck) nameBtn.toFront (false);
+        nameBtn.repaint();
+    }
+    juce::Rectangle<int> nameRow; bool stuck = false;
+    juce::Rectangle<float> destArea, tagArea, spacerArea;
     PixButton sendPt[kSends] { PixButton ("POST"), PixButton ("POST") };
     juce::String destWords() const
     {
@@ -1550,6 +1558,7 @@ public:
     std::unique_ptr<juce::TextEditor> nameEdit;   // (item 11)
     PixButton slotBtn[kChannelInserts] { PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---"), PixButton ("---") };
     PixButton moreBtn { "+5" };      // (mixer stage 6)
+    juce::String tagShown;
     int  inOver = 0;                 // (item 39: frames left showing an input overload)
     bool expanded = false, fitsAll = true, sendsAside = false;
     int rowHeight = 0;   // (CP15 review s2) this layout's row height, px (tests)
@@ -1563,6 +1572,41 @@ public:
     PixButton muteBtn { "M", true }, soloBtn { "S", true };
     juce::Rectangle<float> dbArea;
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> spare;
+};
+
+// the strips' window on the page (POLAR): their height, how far down it is looking, and its bar when they are taller than it
+struct MixerPage::StripDeck : juce::Component, juce::ScrollBar::Listener
+{
+    explicit StripDeck (MixerPage& p) : page (p) { bar.setAutoHide (false); bar.addListener (this); addChildComponent (bar); setInterceptsMouseClicks (false, true); setWantsKeyboardFocus (false); }
+    void show (juce::Rectangle<int> area, int height, bool clips)
+    {
+        const bool under = page.dockBelow; const int was = content;
+        setPaintingIsUnclipped (! clips); setInterceptsMouseClicks (clips, true);
+        content = height; barW = clips && height > area.getHeight() ? modern::live().si (12) : 0;
+        setBounds (area); bar.setVisible (barW > 0);
+        const int most = std::max (0, content - area.getHeight());
+        // (MODULATION opened under a short mixer: the sends, PAN and faders - what it moves - are what comes into view; closed: the top again)
+        if (under != wasUnder || was == 0) at = under ? most : 0;
+        wasUnder = under; at = juce::jlimit (0, most, at);
+        if (barW > 0)
+        {
+            bar.setBounds (getWidth() - barW + modern::live().si (3), 0, barW - modern::live().si (3), getHeight()); bar.toFront (false);
+            bar.setRangeLimits (0.0, (double) content, juce::dontSendNotification); bar.setCurrentRange ((double) at, (double) getHeight(), juce::dontSendNotification); bar.setSingleStepSize (modern::live().s (24));
+        }
+    }
+    int scroll() const { return at; }
+    int stripsWidth() const { return getWidth() - barW; }
+    void scrollTo (int y)
+    {
+        y = juce::jlimit (0, std::max (0, content - getHeight()), y); if (y == at) return;
+        at = y; bar.setCurrentRange ((double) at, (double) getHeight(), juce::dontSendNotification);
+        for (auto& s : page.strips) if (s->isVisible()) { s->setTopLeftPosition (s->getX(), -at); s->stick (at); }
+    }
+    void scrollBarMoved (juce::ScrollBar*, double start) override { scrollTo (juce::roundToInt (start)); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    { if (barW > 0) scrollTo (at - juce::roundToInt (w.deltaY * 256.0f)); else juce::Component::mouseWheelMove (e, w); }
+    MixerPage& page; juce::ScrollBar bar { true };
+    int content = 0, at = 0, barW = 0; bool wasUnder = false;
 };
 
 // ---------------------------------------------------------------------------
@@ -1662,7 +1706,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     for (int w = 0; w < 3; ++w) { widthKey[w].setClickingTogglesState (false); widthKey[w].onClick = [this, w] { setStripWidth (w); }; addChildComponent (widthKey[w]); }
     bankPrev.onClick = [this] { stepStripBank (-1); }; bankNext.onClick = [this] { stepStripBank (1); };
     compactBtn.setClickingTogglesState (false); compactBtn.onClick = [this] { setCompact (true); };
-    setTip (&compactBtn, "COMPACT\nEvery strip with the effects it has - its empty insert places as one key (click it for an effect)");
+    setTip (&compactBtn, "COMPACT\nEvery strip with its inserts 1-3 and one key for 4-8 (how many hold an effect; click it for all eight)");
     pickEq.onClick = [this] { openChannel (stripPicked); };
     pickFx.onClick = [this]
     {
@@ -1734,7 +1778,11 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Master, 0));
     // (owner testing corrections 22 Dec 2026, priority 2) the 8 groups' strips - shown on the GROUPS view (POLAR), with the returns and the master
     for (int g = 0; g < kGroups; ++g) strips.push_back (std::make_unique<MixStrip> (*this, MixStrip::Kind::Group, g));
-    for (auto& s : strips) addChildComponent (*s);
+    // (PW.8 A) the strips on a deck of their own: in POLAR it is their window on the page, and scrolls them together where a window is too
+    // short for the design's rows; in another skin it is the whole page and never in the way
+    deck = std::make_unique<StripDeck> (*this);
+    addAndMakeVisible (*deck);
+    for (auto& s : strips) deck->addChildComponent (*s);
 
     // ---- channel page
     // the EQ: the graph's points, and the selected point's controls under it
@@ -1903,7 +1951,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         if (auto* pe = proc.pluginAt (fxSlot))
             proc.pluginHost.openEditor (pe->instance(), slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + ": "
                                                + juce::String (proc.song.mixer.slot (fxSlot).pluginName));
-        else if (onStatus) onStatus ("THIS PLUG-IN ISN'T LOADED - PICK ANOTHER WITH PLUG-IN...");
+        else if (onStatus) onStatus (polar() ? "THIS PLUG-IN ISN'T LOADED - RIGHT-CLICK ITS SLOT: REPLACE" : "THIS PLUG-IN ISN'T LOADED - PICK ANOTHER WITH PLUG-IN...");
     };
     pluginList.getNumRows = [this] { return (int) pluginChoices.size(); };
     pluginList.getRowText = [this] (int r) { return PluginSearchBar::rowText (pluginChoices[(size_t) r]); };
@@ -2046,11 +2094,13 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         addChildComponent (*paramToggle[i]);
     }
     // (Test Build 4, PG-022) the FX page: its slots (4 since mixer stage 6), DETACH / ATTACH, SIGNAL PATH, the plug-in's editor in the page
-    for (int k = 0; k < kInstInserts; ++k)
+    for (int k = 0; k < kChannelInserts; ++k)
     {
         fxTabBtn[k].setClickingTogglesState (false);
-        fxTabBtn[k].onClick = [this, k] { if (chInstrument >= 0) openInstrumentFx (chInstrument, k); };
-        fxTabBtn[k].onRightClick = [this, k] { if (chInstrument >= 0) slotMenu (instrumentSlot (chInstrument, k)); };   // (items 5 + 36)
+        fxTabBtn[k].onClick = [this, k] { if (! pickingEffect && ! browsingPlugins && tabSlot (k) >= 0) { if (fxView()) openInstrumentFx (chInstrument, k); else openEffect (tabSlot (k)); } };
+        fxTabBtn[k].onRightClick = [this, k] { if (tabSlot (k) >= 0) slotMenu (tabSlot (k)); };   // (items 5 + 36)
+        // (PW.8 D, docs/design/approved-polar-direct-insert-loading-2026-12-26) an empty one double-clicked: the effects to load into it
+        fxTabBtn[k].onDoubleClick = [this, k] { if (polar() && tabSlot (k) == fxSlot) loadIntoEmpty(); };
         addChildComponent (fxTabBtn[k]);
     }
     detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! slotDetached (fxSlot)); };   // (M-9: OPEN - its window, where it was)
@@ -2371,6 +2421,12 @@ bool MixerPage::openPluginWindow (int slot)
     if (onStatus) onStatus (juce::String (proc.song.mixer.slot (slot).pluginName).toUpperCase() + ": ITS WINDOW IS IN FRONT (SHIFT-CLICK: ITS DIALS AND MODULATION HERE)");
     return true;
 }
+
+// (PW.8 D) the slots of the insert page shown, whoever they belong to (POLAR; another skin: an instrument's, as before)
+int MixerPage::tabCount() const { return currentPage != Page::Effect ? 0 : fxView() ? kInstInserts : polar() ? insertCount (slotPlace (fxSlot).owner) : 0; }
+int MixerPage::tabSlot (int k) const { if (k < 0 || k >= tabCount()) return -1; const auto p = slotPlace (fxSlot); return slotNumber (p.owner, p.index, k); }
+bool MixerPage::emptySlotShown() const { return polar() && currentPage == Page::Effect && ! pickingEffect && ! browsingPlugins && ! fxPresetsShowing() && proc.song.mixer.slot (fxSlot).type == FxType::None; }
+bool MixerPage::loadIntoEmpty() { if (! emptySlotShown()) return false; showEffectMenu(); return true; }
 
 void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
 void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); }   // (... and PRESETS)
@@ -2860,14 +2916,14 @@ void MixerPage::refreshFxChrome()
     // (TB4 owner feedback, NEW-037) the three slots' names and DETACH, kept up to date as effects are loaded, replaced or
     // removed (they were only set when the page opened: a plug-in just loaded was still "1: EMPTY", with no DETACH)
     const bool fxPage = fxView();
-    if (fxPage)
-        for (int k = 0; k < kInstInserts; ++k)
+    if (tabCount() > 0)
+        for (int k = 0; k < tabCount(); ++k)
         {
-            const auto& sl = proc.song.mixer.inst[chInstrument][k];
-            setSlotBadge (fxTabBtn[k], fxSlotBadge (proc.song, instrumentSlot (chInstrument, k)));
-            fxTabBtn[k].setButtonText (juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
-            fxTabBtn[k].setToggleState (k == fxTab(), juce::dontSendNotification);
-            fxTabBtn[k].onAccent = k == fxTab() ? Theme::skin.accentSel : juce::Colours::transparentBlack;
+            const auto& sl = proc.song.mixer.slot (tabSlot (k));
+            setSlotBadge (fxTabBtn[k], fxSlotBadge (proc.song, tabSlot (k)));
+            fxTabBtn[k].setButtonText ((polar() && sl.type == FxType::None ? "+ " : "") + juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
+            fxTabBtn[k].setToggleState (tabSlot (k) == fxSlot, juce::dontSendNotification);
+            fxTabBtn[k].onAccent = tabSlot (k) == fxSlot ? Theme::skin.accentSel : juce::Colours::transparentBlack;
         }
     detachBtn.setVisible (fxPage && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin);
     detachBtn.setButtonText (detachText());
@@ -3099,6 +3155,8 @@ void MixerPage::openEffect (int slot)
 void MixerPage::updateVisibility()
 {
     const bool strip = currentPage == Page::Strips, ch = currentPage == Page::Channel, fx = currentPage == Page::Effect, mods = currentPage == Page::Mods;
+    deck->setVisible (strip);
+    if (! strip && slotChooser != nullptr) slotChooser->close();
     resetAllBtn.setVisible (strip);
     modsBtn.setVisible (strip);
     groupsBtn.setVisible (strip && onOpenGroups != nullptr);
@@ -3167,11 +3225,11 @@ void MixerPage::updateVisibility()
     const bool fxPage = fxView();
     if (fxPage) chInstrument = instrumentOfSlot (fxSlot);   // (the MACROs are this instrument's)
     for (int k = 0; k < kInstMacros; ++k) { macroBar[k]->setVisible ((insPage && ! eqView()) || fxPage); macroBtn[k]->setVisible ((insPage && ! eqView()) || fxPage); }
-    for (int k = 0; k < kInstInserts; ++k) fxTabBtn[k].setVisible (fxPage);
+    for (int k = 0; k < kChannelInserts; ++k) fxTabBtn[k].setVisible (k < tabCount());
     sigPathBtn.setVisible (fxPage);
     refreshFxChrome();
     learner.cancel();
-    effectBtn.setVisible (fx); presetBtn.setVisible (fx);
+    effectBtn.setVisible (fx && ! polar()); presetBtn.setVisible (fx);
     for (auto* c : std::initializer_list<juce::Component*> { &pluginBtn, &rescanBtn, &editPluginBtn, &listCloseBtn, &pluginList,
                                                              &learnTrackBox, &learnABtn, &learnBBtn })
         c->setVisible (false);   // (the effect page shows the ones it needs)
@@ -3204,6 +3262,7 @@ void MixerPage::refresh()
     if (currentPage == Page::Channel && chTrack < kMixTracks && chTrack >= nt) chTrack = 0;
 
     for (auto& s : strips) if (s->isVisible()) s->refresh();
+    if (slotChooser != nullptr) slotChooser->refresh();
     if (currentPage == Page::Strips && duckOn)
     {
         for (int t = 0; t < kMixTracks; ++t)
@@ -3301,7 +3360,7 @@ void MixerPage::refreshEffect()
     const bool isPlugin = s.type == FxType::Plugin;
     const bool fx = currentPage == Page::Effect;
     pluginBtn.setToggleState (isPlugin || browsingPlugins, juce::dontSendNotification);
-    pluginBtn.setVisible (fx);
+    pluginBtn.setVisible (fx && ! polar());
     const bool learnable = fx && ! browsingPlugins && s.type != FxType::None;
     learnTrackBox.setVisible (learnable); learnABtn.setVisible (learnable); learnBBtn.setVisible (learnable);
     modulateBtn.setVisible (learnable);
@@ -3773,6 +3832,7 @@ bool MixerPage::keyPressed (const juce::KeyPress& k)
             return true;
         }
     }
+    if (k == juce::KeyPress::returnKey && loadIntoEmpty()) return true;   // (PW.8 D: as a double-click on it)
     if (k == juce::KeyPress::escapeKey)
     {
         if (paramList.isVisible() && paramList.cancelLearn()) return true;   // (R03: Esc: LEARN off, the page stays)
@@ -4655,12 +4715,7 @@ bool MixerPage::toggleGroupDest (int g, int target)
 void MixerPage::setCompact (bool on)
 {
     stripCompact = on; prefs().setValue ("mixerCompactView", on); prefs().saveIfNeeded();
-    if (on) { stripFaders = true; setFadersMode (false); if (onStatus) onStatus ("MIXER: COMPACT - EVERY STRIP WITH THE EFFECTS IT HAS (FULL: ALL 8 PLACES)"); }
-}
-int MixerPage::mostLoaded() const
-{
-    int most = 0; for (const auto& st : strips) if (st->isVisible()) { int n = 0; for (int k = 0; k < kChannelInserts; ++k) n += proc.song.mixer.slot (st->slotIndex (k)).type != FxType::None; most = std::max (most, n); }
-    return most;
+    if (on) { stripFaders = true; setFadersMode (false); if (onStatus) onStatus ("MIXER: COMPACT - INSERTS 1-3 AND ONE KEY FOR 4-8 (FULL: ALL EIGHT)"); }
 }
 int MixerPage::stripWidthNow() const
 {
@@ -4778,6 +4833,43 @@ void MixerPage::layoutStripsPolar (juce::Rectangle<int> r)
     layoutStrips (r);
 }
 
+// (PW.8 A) one reckoning for every strip on show: the design's rows (29 down to 20 in a shorter window), the fader what is left. Nothing in a
+// strip enters into it. Where even the smallest rows leave the fader under 140, the strips keep that height and scroll together
+void MixerPage::planStrips (int room)
+{
+    const auto& T = modern::live(); const int g = T.si (3);
+    plan.racks = ! stripFaders; plan.slots = compactMode() ? 3 : kChannelInserts; plan.tag = T.si (14);
+    auto fixed = [&] (int row)
+    {
+        plan.row = row; plan.db = row; plan.head = juce::roundToInt ((float) row * 2.1f); plan.groupKey = juce::roundToInt ((float) row * 0.83f);
+        int h = T.si (5) * 2 + T.si (3) + plan.head + g + plan.tag + g + (row + g) + row + g;
+        if (plan.racks) h += (1 + plan.slots + (plan.slots < kChannelInserts ? 1 : 0) + kSends + 1) * (row + g) + T.si (13) + T.si (2) + 2 * (plan.groupKey + T.si (2));
+        return h;
+    };
+    const auto* top = getTopLevelComponent(); const int least = T.si (20), want = T.si (172);
+    int row = juce::jlimit (least, T.si (29), juce::roundToInt ((float) (top != nullptr ? top->getHeight() : getHeight()) * 0.026f));   // (as the design: from the window's height)
+    while (row > least && fixed (row) + want > room) --row;
+    plan.height = std::max (room, fixed (row) + T.si (140));
+}
+int MixerPage::stripScroll() const { return deck != nullptr ? deck->scroll() : 0; }
+
+void MixerPage::scrollStrips (int y) { deck->scrollTo (y); }
+juce::Rectangle<float> MixerPage::stripSpacer (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->spacerArea : juce::Rectangle<float>(); }
+juce::Rectangle<float> MixerPage::stripDestWords (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->destArea : juce::Rectangle<float>(); }
+juce::Component& MixerPage::stripWindow() const { return *deck; }
+
+void MixerPage::openSlotChooser (int slot)
+{
+    if (slotChooser == nullptr)
+    {
+        slotChooser = std::make_unique<SlotChooser> (proc);
+        slotChooser->onClick = [this] (int s, bool shift) { clickInsert (s, shift); };
+        slotChooser->onMenu = [this] (int s) { slotMenu (s); };
+        slotChooser->onRemove = [this] (int s) { for (auto& m : slotMenuItems (s)) if (m.name.startsWith ("REMOVE")) { m.action(); break; } };
+    }
+    auto* top = getTopLevelComponent(); slotChooser->open (top != nullptr ? *top : *this, slot, slotOwner (slot).toUpperCase());
+}
+
 void MixerPage::layoutStrips (juce::Rectangle<int> r)
 {
     const float px = Theme::px;
@@ -4830,10 +4922,13 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     if (shown.empty()) return;
     if (polar())
     {
-        const float g5 = modern::live().s (5), ww = ((float) r.getWidth() - g5 * (float) (shown.size() - 1)) / (float) shown.size(); float xx = (float) r.getX();
-        for (auto* s : shown) { s->setBounds (juce::roundToInt (xx), r.getY(), juce::roundToInt (xx + ww) - juce::roundToInt (xx), r.getHeight()); s->resized(); xx += ww + g5; }
+        planStrips (r.getHeight());
+        deck->show (r, plan.height, true);
+        const float g5 = modern::live().s (5), ww = ((float) deck->stripsWidth() - g5 * (float) (shown.size() - 1)) / (float) shown.size(); float xx = 0;
+        for (auto* s : shown) { s->setBounds (juce::roundToInt (xx), -deck->scroll(), juce::roundToInt (xx + ww) - juce::roundToInt (xx), plan.height); s->resized(); xx += ww + g5; }
         return;
     }
+    deck->show (getLocalBounds(), 0, false);
     // a little space between the tracks (or groups), the returns and the master
     const int groups = 2;
     const int n = (int) shown.size();
@@ -5068,7 +5163,7 @@ juce::String MixerPage::polarTitle (juce::String& after) const
     {
         const auto& s = proc.song.mixer.slot (fxSlot);
         if (pickingEffect || browsingPlugins) { after = slotOwner (fxSlot).toUpperCase(); return "LOAD EFFECT" + dot + "INSERT " + juce::String (insertOfSlot (fxSlot) + 1); }
-        after = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : s.type == FxType::Plugin ? juce::String ("AU/VST EFFECT") : juce::String (effectInfo (s.type));
+        after = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : s.type == FxType::Plugin ? juce::String ("AU/VST EFFECT") : s.type == FxType::None ? juce::String ("EMPTY") : juce::String (effectInfo (s.type));
         return (isInstrumentSlot (fxSlot) ? ins (instrumentOfSlot (fxSlot)) : slotOwner (fxSlot).toUpperCase()) + dash + "INSERT " + juce::String (insertOfSlot (fxSlot) + 1);
     }
     if (currentPage == Page::Channel)
@@ -5092,8 +5187,7 @@ void MixerPage::layoutHeadPolar (juce::Rectangle<int>& r)
     if (currentPage == Page::Effect)
     {
         if (pickingEffect || browsingPlugins) { for (auto* b : { &defaultsBtn, &bypassBtn, &pluginBtn, &presetBtn, &effectBtn }) b->setBounds ({}); nextBtn.setBounds ({}); prevBtn.setBounds ({}); titleArea = top.toFloat(); return; }
-        put (defaultsBtn); put (bypassBtn); put (pluginBtn); put (presetBtn);
-        effectBtn.setBounds (top.removeFromRight (std::min (P::keyW (T, effectBtn.getButtonText()), top.getWidth() / 2))); top.removeFromRight (s3 * 2);
+        put (defaultsBtn); put (bypassBtn); put (presetBtn); top.removeFromRight (s3 * 2);   // (PW.8 D: no EFFECT or PLUG-IN key - the slots do it)
     }
     titleArea = top.toFloat();
 }
@@ -5111,11 +5205,12 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
     const auto& s = proc.song.mixer.slot (fxSlot);
     auto wide = [&] (PixButton& b, float size = 12) { return P::keyW (T, b.getButtonText(), size); };
     if (pickingEffect || browsingPlugins) for (auto& b : fxTabBtn) b.setBounds ({});
-    else if (fxView())
+    else if (const int nt = tabCount(); nt > 0)
     {
-        auto tabs = r.removeFromTop (T.si (31)); r.removeFromTop (gap);
-        const int tw = (tabs.getWidth() - s3 * (kInstInserts - 1)) / kInstInserts;
-        for (int k = 0; k < kInstInserts; ++k) { fxTabBtn[k].setBounds (k == kInstInserts - 1 ? tabs : tabs.removeFromLeft (tw)); tabs.removeFromLeft (s3); }
+        // (PW.8 D) the owner's slots - an instrument's four, a mixer channel's eight - on every insert page: the effect is picked, loaded and managed here
+        auto tabs = r.removeFromTop (T.si (37)); r.removeFromTop (gap);
+        const int tw = (tabs.getWidth() - s3 * (nt - 1)) / nt;
+        for (int k = 0; k < nt; ++k) { fxTabBtn[k].getProperties().set ("prvTextH", P::css (nt > 4 ? 13.0f : 15.0f)); fxTabBtn[k].setBounds (k == nt - 1 ? tabs : tabs.removeFromLeft (tw)); tabs.removeFromLeft (s3); }
     }
     if (pickingEffect || browsingPlugins)
     {
@@ -5133,7 +5228,6 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
         pluginList.setBounds (PluginSearchBar::polarList (r));
         return;
     }
-    if (s.type == FxType::None) return;
     {
         auto foot = r.removeFromBottom (T.si (25)); r.removeFromBottom (gap);
         if (fxView() && sigOpen) { sigPathArea = r.removeFromBottom (T.si (25)).toFloat(); r.removeFromBottom (gap); }
@@ -5157,6 +5251,7 @@ void MixerPage::layoutEffectPolar (juce::Rectangle<int> r)
         }
         learnInfoArea = foot.toFloat().withTrimmedLeft (T.s (6));
     }
+    if (s.type == FxType::None) { fxInfoArea = r.toFloat(); return; }   // (an empty one: the panel says how to fill it)
     if (s.type == FxType::Plugin)
     {
         editPluginBtn.setBounds ({}); expandBtn.setBounds ({});
@@ -5256,7 +5351,18 @@ void MixerPage::paintEffectPolar (juce::Graphics& g)
     }
     if (s.type == FxType::None)
     {
-        modern::paint::text (g, "EMPTY: PICK AN EFFECT, A PRESET OR A PLUG-IN ABOVE", getLocalBounds().toFloat().withTrimmedTop (T.s (90)).withHeight (T.s (40)), T.label (P::css (14)), P::col::soft, juce::Justification::centred);
+        P::module (g, fxInfoArea, T);
+        modern::paint::text (g, "INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + juce::String::fromUTF8 (" \xc2\xb7 EMPTY"), fxInfoArea.withHeight (T.s (30)).withTrimmedLeft (T.s (9)), T.label (P::css (14)), P::col::of (0x55c5ec), juce::Justification::centredLeft);
+        const auto c = fxInfoArea.getCentre(); const bool room = fxInfoArea.getHeight() > T.s (150);
+        if (room)
+        {
+            const auto b = juce::Rectangle<float> (T.s (49), T.s (49)).withCentre ({ c.x, c.y - T.s (38) }); juce::Path o, d; o.addRoundedRectangle (b, T.s (5)); const float dash[] = { T.s (4), T.s (3) };
+            juce::PathStrokeType (1.0f).createDashedStroke (d, o, dash, 2); g.setColour (P::col::of (0x537281)); g.fillPath (d);
+            g.setColour (P::col::of (0x53c9ef)); g.fillRect (juce::Rectangle<float> (T.s (14), T.s (2.6f)).withCentre (b.getCentre())); g.fillRect (juce::Rectangle<float> (T.s (2.6f), T.s (14)).withCentre (b.getCentre()));
+        }
+        const float y = room ? c.y - T.s (4) : c.y - T.s (24);
+        modern::paint::text (g, "DOUBLE-CLICK AN EMPTY INSERT TO LOAD", { fxInfoArea.getX(), y, fxInfoArea.getWidth(), T.s (26) }, T.label (P::css (18)), P::col::of (0x57c9ed), juce::Justification::centred);
+        modern::paint::text (g, juce::String::fromUTF8 ("Built-in effects, VST3 and Audio Units in one loader \xc2\xb7 RETURN loads into the insert picked"), { fxInfoArea.getX(), y + T.s (28), fxInfoArea.getWidth(), T.s (22) }, T.label (P::css (13)), P::col::of (0xa5b4bf), juce::Justification::centred);
         return;
     }
     for (const auto& m : fxModules)

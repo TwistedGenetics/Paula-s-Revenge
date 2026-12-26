@@ -10,6 +10,7 @@
 
 #include <JuceHeader.h>
 #include "../engine/ModTypes.h"
+#include "Widgets.h"
 #include <functional>
 #include <vector>
 
@@ -46,12 +47,38 @@ public:
     static float snapT (float t) { return std::round (t * 16.0f) / 16.0f; }   // positions to sixteenths
     static float snapV (float v) { return std::round (v * 8.0f) / 8.0f; }     // levels to eighths
     // (PW.6) a bank's source: up to 64 points, placed freely (SHIFT snaps), FREEHAND drawing, its own colour, a marker where it is now
-    bool bankSource = false, freehand = false;
+    bool bankSource = false;
     juce::String title;                             // (PW.7) the source's name, along its top
     juce::Colour sourceColour { 0x00000000 };
     float livePos = -1.0f;
     int maxPoints() const { return bankSource ? kModPoints : kModPointsPool; }
-    void drawFreehand (float t0, float v0, float t1, float v1, bool merge);   // the line drawn over that stretch (as the mouse does)
+    // (PW.8 B, docs/design/approved-polar-draw-lfo-2026-12-26) a bank's DRAW 1-4: a grid over the cycle, SNAP in time and in level, a bend of its
+    // own for every slope, FREE DRAW. DrawEdit is how the source is being edited - this computer's, never the song's: nothing in it changes a
+    // point or the sound. A bend is as it looks: + up, - down, whichever way the slope runs (the engine's curve is slow-then-fast: bendOf)
+    struct DrawEdit { int grid = 16; bool snap = true, snapLevel = false, free = false; int slope = 0; };
+    DrawEdit draw;
+    std::function<void()> onDrawEdit;               // DrawEdit changed here (the slope picked, a grid or snap key)
+    bool drawEditor() const;                        // the DRAW editor is what is shown
+    static float bendOf (const ModExt&, int slope);
+    static void  setBend (ModExt&, int slope, float bend);
+    bool  slopeFlat (int slope) const;
+    float slopeBend() const { return bendOf (shape(), slopePicked()); }
+    int   slopePicked() const { return juce::jlimit (0, std::max (0, shape().numPts - 2), draw.slope); }
+    int   numPoints() const { return shape().numPts; }
+    void  pickSlope (int slope);
+    void  bendSlope (int slope, float bend, bool merge);
+    int   slopeAt (juce::Point<float> local) const; // a slope's diamond under the mouse (-1 none)
+    juce::Point<float> pointPos (int i) const { return toLocal (shape().pts[i].t, shape().pts[i].v); }
+    juce::Point<float> diamondPos (int slope) const;
+    int   addDrawPoint (float t, float v);          // as a double-click: snapped, in order, one a place; its slope keeps its line's bend on both sides
+    void  placeDrawPoint (int i, float t, float v, bool merge);   // as a drag: the ends stay at 0 and 1, never past a neighbour, its slopes' bends as they were
+    void  drawLine (float t0, float v0, float t1, float v1, bool merge);   // FREE DRAW over that stretch
+    float snappedT (float t) const { return draw.snap ? std::round (juce::jlimit (0.0f, 1.0f, t) * (float) draw.grid) / (float) draw.grid : juce::jlimit (0.0f, 1.0f, t); }
+    float snappedV (float v) const { return draw.snapLevel ? std::round (juce::jlimit (0.0f, 1.0f, v) * 8.0f) / 8.0f : juce::jlimit (0.0f, 1.0f, v); }
+    static juce::StringArray shapeNames();          // SHAPE's drawn starting points
+    static void presetShape (ModExt&, int which);
+    static int  presetOf (const ModExt&);           // -1: a shape of its own
+    PixButton gridKey[3] { PixButton ("8", true), PixButton ("16", true), PixButton ("32", true) }, snapKey { "SNAP ON", true }, snapLevelKey { "Y SNAP OFF", true };
     bool snapping = true;                           // (Shift held while dragging: free)
 
     // what is drawn (tests): the curve's values across the graph (0 .. 1 up), and the ENV preview's note-off point (0 .. 1)
@@ -60,11 +87,13 @@ public:
     juce::Rectangle<float> plotArea() const;
 
     void paint (juce::Graphics&) override;
-    void resized() override { rebuild(); }
+    void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
 private:
     Mode gmode = Mode::None;
@@ -74,7 +103,7 @@ private:
     std::vector<float> drawn;      // the curve, one value per column
     float envOff = -1.0f;          // ENV: where the note ends in the preview (0 .. 1), -1 none
     float envA = 0, envD = 0, envR = 0;   // ENV: where the attack, decay and release end (0 .. 1 across)
-    float drawnPos = -1.0f; bool drawing = false;
+    float drawnPos = -1.0f;
     int liveStep = -1; float liveOut = 0; bool livePlaying = false;
     // the drag
     int dragPoint = -1, dragSeg = -1, dragHandle = -1, dragStepIdx = -1;
@@ -89,5 +118,15 @@ private:
     ModExt& shape() { return md.x; }
     const ModExt& shape() const { return md.x; }
     void showPointMenu (int i);
+    // the DRAW editor
+    juce::Rectangle<float> toolsRow() const, footRow() const;
+    void showDrawKeys();
+    void paintDraw (juce::Graphics&);
+    bool drawDown (const juce::MouseEvent&);
+    void drawDrag (const juce::MouseEvent&);
+    float pointBends[2] {};        // (a drag: its two slopes' bends as they were)
+    float hoverT = -1.0f;
+    bool freeDrawing = false;
+    juce::String told;             // the foot's words while something is moved
 };
 } // namespace prv::ui

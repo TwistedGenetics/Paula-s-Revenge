@@ -69,6 +69,15 @@ public:
     bool closable = true;                     // (the mixer with its dock open: CLOSE; an insert's page: fixed)
     void pickShape (int shape);              // (LFO) SHAPE: SINE .. S&H (0 .. 5)
 
+    // (PW.8 B) the picked slope's own bend, at the foot of the destinations while a DRAW is shown
+    bool slopeShown() const { return size() != Size::Folded && graphView->drawEditor(); }
+    PixButton bendLess { "-" }, bendMore { "+" }, bendDown { "BEND DOWN" }, bendLinear { "LINEAR" }, bendUp { "BEND UP" };
+    struct BendBar;
+    std::unique_ptr<BendBar> bendBar;
+    juce::Component& slopeBar() const;            // (tests: its bar, and the bend it shows)
+    float slopeBarShows() const;
+    void setSlopeBend (float bend, bool merge);   // as the keys and the bar do
+
 private:
     PaulaProcessor& proc;
     int shownBank = -1, sel = 0;
@@ -83,6 +92,9 @@ private:
     juce::Component routeList;
     juce::Rectangle<float> sourcesArea, headArea, lfoWord, drawWord, envWord, fieldsArea, routesArea, routesHead, hintArea;
     juce::String lastStatus;
+    juce::Rectangle<float> slopeArea, slopeHead, slopeName, slopeTip;
+    void syncSlope();
+    juce::int64 editingKey = -1;             // whose DrawEdit the graph has
     juce::String shapeKey;                   // what the fields and rows were built for
     void say (const juce::String&);
     juce::String buildKey() const;

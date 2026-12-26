@@ -18,6 +18,7 @@
 namespace prv::ui
 {
 class PresetBrowser;
+class SlotChooser;
 // A small horizontal value bar with its label and value written on it ("A 35%")
 class MiniBar : public juce::Component
 {
@@ -83,6 +84,7 @@ public:
     juce::Colour modColour { 0x00000000 }; juce::String modTag; bool automated = false;   // (PW.6)
     bool modHandle = false;
     std::function<juce::String (float total, bool first)> onModDrag;
+    float yOfDb (float d) const { const auto t = troughArea(); return t.getBottom() - t.getHeight() * dbToPos (d); }   // (tests: where that level is on it)
     bool polarFader() const;   // (PW.7) the approved strip's scale, channel and meters
     juce::Rectangle<float> modHandleArea() const;   // (tests too)
     void setMod (float lo, float hi, bool handle, float now = -1.0f)
@@ -246,7 +248,15 @@ public:
     void setStripWidth (int w);                                 // (this computer's preference)
     void stepStripBank (int by);
     void pickStrip (int channel);                               // the channel the row over the strips is about (an EQ channel's number)
-    int  mostLoaded() const;                                    // the most effects any strip on show has (COMPACT: every strip's rows are reckoned with it)
+    // (PW.8 A) the rows of every strip on show, reckoned once for all of them; and how far down the strips are scrolled (a window too short for them)
+    struct StripPlan { int row = 0, head = 0, db = 0, groupKey = 0, tag = 0, slots = 8, height = 0; bool racks = true; };
+    const StripPlan& stripPlan() const { return plan; }
+    int  stripScroll() const;
+    juce::Rectangle<float> stripSpacer (int i) const;           // (tests: its grey area, in the strip - empty: none)
+    juce::Rectangle<float> stripDestWords (int i) const;        // (tests)
+    juce::Component& stripWindow() const;                       // (tests)
+    void scrollStrips (int y);
+    void openSlotChooser (int slot);                            // that channel's eight slots over the window: open, fill or empty one
     int  pickedStrip() const { return stripPicked; }
     PixButton widthKey[3] { PixButton ("4 WIDE", true), PixButton ("8 CHANNELS", true), PixButton ("ALL 16", true) }, bankPrev { "<" }, bankNext { ">" }, compactBtn { "COMPACT", true };
     PixButton pickEq { "EQ" }, pickFx { "FX" }, pickMod { "MODULATE" };
@@ -259,6 +269,10 @@ public:
     float stripMeterHeight (int strip) const;   // (CP15 review s2) the strip's row height (px) - 0 for none
     void replaceEffect (int slot);   // (Production Workflow items 5 + 36) its page, then the effect list (another effect in its place)
     void effectPresets (int slot);   // ... its page, then its PRESET menu (save / load)
+    int  tabCount() const;                        // (PW.8 D) the insert page's slots: how many, and which slot each is
+    int  tabSlot (int k) const;
+    bool emptySlotShown() const;                  // an empty one is picked: RETURN (or a double-click on it) loads into it
+    bool loadIntoEmpty();
     void clickInsert (int slot, bool shift);      // (PW6-C03) as clicking an insert's key
     bool openPluginWindow (int slot);             // (PW6-C03) its plug-in's own window, opened or in front (false: not loaded)
     void slotMenu (int slot);                   // (items 5 + 36) the shared FX-slot right-click menu (strips, channel inserts, effect tabs)
@@ -324,6 +338,11 @@ private:
     int stripWidth = -1, stripBank4 = 0, groupBank4 = 0, stripPicked = 0;   // (stripWidth -1: not picked yet - by the window's width)
     juce::Rectangle<float> toolBox, pickArea, bankArea;
     void layoutStripsPolar (juce::Rectangle<int>);
+    void planStrips (int room);
+    StripPlan plan;
+    struct StripDeck;
+    std::unique_ptr<StripDeck> deck;
+    std::unique_ptr<SlotChooser> slotChooser;
     void setCompact (bool);
     int  meterPt = 0;
     PixButton stripPageBtn { "TRACKS 9-16" };   // (v0.94) more than 8 tracks: their strips 8 at a time
@@ -403,7 +422,7 @@ private:
     // (Test Build 4) the FX page
     InsView insView = InsView::Combined;
     bool sigOpen = true;
-    PixButton fxTabBtn[kInstInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true), PixButton ("4", true) };
+    PixButton fxTabBtn[kChannelInserts] { PixButton ("1", true), PixButton ("2", true), PixButton ("3", true), PixButton ("4", true), PixButton ("5", true), PixButton ("6", true), PixButton ("7", true), PixButton ("8", true) };
     PixButton detachBtn { "DETACH" }, sigPathBtn { "SIGNAL PATH" };
     PixButton expandBtn { "EXPAND", true };   // (Checkpoint 13 review: the expanded editor view; lit while on)
     bool expanded = false;

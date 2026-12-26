@@ -6,6 +6,7 @@
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
 #include "ChoiceBox.h"
+#include "BankEdit.h"
 #include "../engine/FxIdentity.h"
 
 namespace prv::ui
@@ -52,6 +53,14 @@ inline FxSlotRefs fxSlotRefs (const Song& song, int slot, bool leftOver = false)
     for (const auto& in : mx.instMacro) for (const auto& k : in) for (const auto& rt : k.route) if (fxSlotRefMatches (mx, slot, rt.target, rt.fxId, leftOver)) ++r.routes;
     return r;
 }
+// (PW.8 A) its own modulation bank - or PW.5's mixer-wide one - moves something in it (the routes themselves: BankEdit.h)
+inline bool fxSlotBankModulated (const Song& song, int slot)
+{
+    for (int b : { bankFor (slot), kMixerBank })
+        if (const auto* bank = b >= 0 && (b != kMixerBank || ! isInstrumentSlot (slot)) ? bankOf (song, b) : nullptr)
+            for (const auto& src : bank->src) for (const auto& r : src.route) if (r.valid() && ! r.off && fxSlotRefMatches (song.mixer, slot, r.target, r.fxId, false)) return true;
+    return false;
+}
 // (mixer stage 6) the slot key's mark: A = its effect is automated (a lane or an AUTO knob), M = modulated (a modulator or MACRO route)
 inline juce::String fxSlotBadge (const Song& song, int slot)
 {
@@ -59,7 +68,7 @@ inline juce::String fxSlotBadge (const Song& song, int slot)
     const auto r = fxSlotRefs (song, slot);
     juce::String b;
     if (r.lanes + r.knobs > 0) b << "A";
-    if (r.routes > 0) b << "M";
+    if (r.routes > 0 || fxSlotBankModulated (song, slot)) b << "M";
     return b;
 }
 inline void setSlotBadge (juce::Component& key, const juce::String& badge)

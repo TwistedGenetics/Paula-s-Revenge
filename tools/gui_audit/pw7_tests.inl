@@ -480,6 +480,7 @@
             one ("sampling_done", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; wave (p.takeL); p.takeR = p.takeL; p.takeRate = 44100; p.setTrigger (prv::RecTrigger::Manual); p.setModel (prv::SamplerModel::Clean); p.refreshButtons(); });
             one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
             one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
+            #include "pw8_shots.inl"
             // the pages the approved design does not draw: they take its controls, lists and boxes
             one ("x_help", [] (Rig& r) { r.ed->setView (V::Help); }); one ("x_chords", [] (Rig& r) { r.ed->openChords (1); }); one ("x_live", [] (Rig& r) { r.ed->openLive(); }); one ("x_break", [] (Rig& r) { r.ed->openBreak(); });
             one ("x_cv", [] (Rig& r) { r.ed->setView (V::CvSources); }); one ("x_palette", [] (Rig& r) { r.ed->showPalette(); pump (6); }); one ("x_presets", [] (Rig& r) { r.ed->openTable(); r.ed->getTablePage().showPresets (true); });
