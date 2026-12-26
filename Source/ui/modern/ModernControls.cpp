@@ -1,4 +1,5 @@
 // Paula's Revenge - the modern component library (see ModernControls.h)
+#include "../PolarMenu.h"
 #include "ModernControls.h"
 
 namespace prv::ui::modern
@@ -75,7 +76,7 @@ void Dropdown::mouseUp (const juce::MouseEvent&)
     juce::PopupMenu m;
     for (int i = 0; i < items.size(); ++i) m.addItem (i + 1, items[i], true, items[i] == text);
     juce::Component::SafePointer<Dropdown> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
+    prv::ui::styleMenu (m); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
     {
         if (safe == nullptr || r <= 0) return;
         safe->text = safe->items[r - 1];

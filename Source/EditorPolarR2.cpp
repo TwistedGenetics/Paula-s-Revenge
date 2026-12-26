@@ -13,6 +13,7 @@
 //   - the status read-out: in the title row, right of the song (two lines). REPORTED DEVIATION: the reference has no status
 //     region; the specification says to keep it "through existing status region or accessible context".
 // The height the two removed rows and the bank row took goes to the pattern.
+#include "ui/PolarMenu.h"
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
@@ -129,7 +130,7 @@ void PaulaEditor::showAudioModelMenu (juce::Component* drawInside)
     juce::Component::SafePointer<PaulaEditor> safe (this);
     auto opts = juce::PopupMenu::Options().withTargetComponent (&audioBtn);
     if (drawInside != nullptr) opts = opts.withParentComponent (drawInside);
-    m.showMenuAsync (opts, [safe] (int r)
+    prv::ui::styleMenu (m); m.showMenuAsync (opts, [safe] (int r)
     {
         if (safe != nullptr && r > 0) safe->audioMenuChosen (r);
     });
@@ -308,7 +309,7 @@ void PaulaEditor::showAppMenu (juce::Component* drawInside)
     // (one column where the screen is tall enough for it; a second only when it is not)
     auto opts = juce::PopupMenu::Options().withTargetComponent (&menuBtn).withMaximumNumColumns (2);
     if (drawInside != nullptr) opts = opts.withParentComponent (drawInside);
-    buildAppMenu().showMenuAsync (opts);
+    auto m = buildAppMenu(); prv::ui::styleMenu (m); m.showMenuAsync (opts);
     setStatus ("MENU - EVERY COMMAND BY NAME IS STILL ON " +
               #if JUCE_MAC
                juce::String ("CMD+K")

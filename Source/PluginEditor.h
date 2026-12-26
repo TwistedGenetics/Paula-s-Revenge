@@ -8,6 +8,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include <optional>
 #include <thread>
 #include "PluginProcessor.h"
+#include "ui/PolarMenu.h"
 #include "ui/TilePage.h"
 #include "ui/AutomationPanel.h"
 #include "ui/BankDock.h"   // (MOD-V4 B)
@@ -522,6 +523,7 @@ private:
   private:
     prv::ui::PixButton loadTab[5] { prv::ui::PixButton ("SAMPLES", true), prv::ui::PixButton ("SYNTHS", true), prv::ui::PixButton ("VST / AU", true),
                                     prv::ui::PixButton ("MIDI OUT", true), prv::ui::PixButton ("CV OUT", true) };
+    juce::SharedResourcePointer<prv::ui::PolarMenuLook> polarMenuLook;
     prv::ui::PixButton loadClose { "CLOSE" };          // (PW.7, POLAR) LOAD INTO INSTRUMENT's heading line, over its tabs
     juce::Rectangle<float> loadTitleArea;
     bool synthTilesOpen = false;

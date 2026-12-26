@@ -1,4 +1,5 @@
 // Paula's Revenge - side panels
+#include "PolarMenu.h"
 #include "../project/StorageLocations.h"
 #include "Panels.h"
 #include "BankEdit.h"   // (MOD-V4 B)
@@ -1143,7 +1144,7 @@ static void popupOf (juce::Component& target, std::vector<std::pair<juce::String
     juce::PopupMenu m;
     for (size_t i = 0; i < items.size(); ++i) m.addItem ((int) i + 1, items[i].first);
     auto shared = std::make_shared<decltype (items)> (std::move (items));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
+    prv::ui::styleMenu (m); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
 }
 
 std::vector<std::pair<juce::String, std::function<void()>>> SequencePanel::editMenuItems()

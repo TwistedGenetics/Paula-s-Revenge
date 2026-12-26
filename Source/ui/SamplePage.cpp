@@ -468,7 +468,7 @@ void SamplePage::paintPolar (juce::Graphics& g)
     const bool rec = rs == TakeRecorder::State::Recording, armed = rs == TakeRecorder::State::Armed;
     auto c = clockArea.toFloat(); const auto state = rec ? juce::String::fromUTF8 ("\xe2\x97\x8f RECORDING") : armed ? "ARMED" + dot + (trigger == RecTrigger::Threshold ? "WAITING FOR SIGNAL" : "WAITING") : hasTake() ? juce::String ("TAKE READY") : juce::String ("READY");
     words (state, c, 13, rec || armed ? P::col::record : T.text); c.removeFromLeft (P::wordsW (T, state, 13) + T.s (12));
-    g.setFont (T.mono (P::css (19))); g.setColour (P::col::of (0x9fe0f5)); g.drawText (clockText().replace ("ARMED ", ""), c, juce::Justification::centredLeft);
+    g.setFont (T.mono (P::css (19))); g.setColour (P::col::of (0x9fe0f5)); g.drawText (clockText().replace ("ARMED ", "").replace ("REC ", ""), c, juce::Justification::centredLeft);
     drawWave (g, waveArea.toFloat());
     words (stateText(), infoArea.toFloat(), 12, P::col::soft);
 }

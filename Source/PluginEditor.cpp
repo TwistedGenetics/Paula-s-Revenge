@@ -2011,7 +2011,7 @@ void PaulaEditor::resized()
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
     // (PW.6: nor beside the TB6 section opened from SONG MODULATORS - it takes the dock's place, and needs its width)
     const bool sectionPage = prv::ui::modV4Default() && polarR2 && st.view == View::Mixer && mixer.insetInWindow() && mixer.songModulatorSectionOpen();
-    const bool panels = showPanels && ! wideView && dockBank < 0 && ! sectionPage;
+    const bool panels = showPanels && ! wideView && ! (st.view == View::Mixer && polarR2 && (mixer.pickingEffect || mixer.isBrowsingPlugins())) && dockBank < 0 && ! sectionPage;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
     sequence.wholeBtn.setToggleState ((fold & 7) == 6, juce::dontSendNotification);

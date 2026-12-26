@@ -194,6 +194,7 @@
         for (const auto& sz : sizes)
         {
             const int W = sz.upToFirstOccurrenceOf ("x", false, false).getIntValue(), H = sz.fromFirstOccurrenceOf ("x", false, false).getIntValue();
+            std::unique_ptr<RealWindow> shown;
             auto one = [&] (const char* name, const std::function<void (Rig&)>& go)
             {
                 if (! only.isEmpty() && ! only.contains (name)) return;
@@ -213,7 +214,7 @@
                     { juce::Graphics g (img); for (int i = 0; i < dt.getNumComponents(); ++i) { auto* c = dt.getComponent (i); if (c == ed.getTopLevelComponent() || ! c->isVisible() || c->getWidth() < 4) continue; const auto p = c->getScreenPosition() - at; g.drawImageAt (c->createComponentSnapshot (c->getLocalBounds(), true, 1.0f), p.x, p.y); } }
                     auto f = out.getChildFile (juce::String (name) + "_" + sz + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
                 }
-                juce::PopupMenu::dismissAllActiveMenus(); pump (4); line ("   " + juce::String (name) + " " + sz);
+                juce::PopupMenu::dismissAllActiveMenus(); pump (4); shown.reset(); line ("   " + juce::String (name) + " " + sz);
                 pr.player.stop(); prv::ui::BankPreview::get().setOn (false); prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced;
             };
             one ("home", [] (Rig&) {});
@@ -232,7 +233,7 @@
                 b.lanes.push_back (l); r.ed->autoBtn.triggerClick(); settle();
             });
             one ("notes", [] (Rig& r) { r.proc->song.notes = "## Mix notes\n- Check kick and sub balance\n- Automate the filter in the second section\n- Export reference mix"; r.ed->openNotes (false); });
-            one ("menu", [] (Rig& r) { r.ed->showAppMenu (r.ed.get()); pump (60); });
+            one ("menu", [&] (Rig& r) { shown = std::make_unique<RealWindow> (r); settle(); r.ed->showAppMenu(); pump (30); });
             one ("rec_options", [] (Rig& r) { if (r.ed->editBtn.onRightClick) r.ed->editBtn.onRightClick(); pump (10); });
             one ("load_kinds", [] (Rig& r) { r.ed->showLoadMenu(); pump (10); });
             one ("params", [] (Rig& r) { r.ed->goNav (N::Params); }); one ("params_sample", [] (Rig& r) { r.proc->editorState.instrument = 0; r.ed->refreshAll(); r.ed->goNav (N::Params); }); one ("synth", [] (Rig& r) { r.ed->goNav (N::Builtin); });
@@ -287,6 +288,13 @@
             one ("sampling_done", [&] (Rig& r) { r.ed->toggleSample(); auto& p = r.ed->samplePage; wave (p.takeL); p.takeR = p.takeL; p.takeRate = 44100; p.setTrigger (prv::RecTrigger::Manual); p.setModel (prv::SamplerModel::Clean); p.refreshButtons(); });
             one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
             one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
+            // the pages the approved design does not draw: they take its controls, lists and boxes
+            one ("x_help", [] (Rig& r) { r.ed->setView (V::Help); }); one ("x_chords", [] (Rig& r) { r.ed->openChords (1); }); one ("x_live", [] (Rig& r) { r.ed->openLive(); }); one ("x_break", [] (Rig& r) { r.ed->openBreak(); });
+            one ("x_cv", [] (Rig& r) { r.ed->setView (V::CvSources); }); one ("x_palette", [] (Rig& r) { r.ed->showPalette(); pump (6); }); one ("x_presets", [] (Rig& r) { r.ed->openTable(); r.ed->getTablePage().showPresets (true); });
+            one ("x_fxpresets", [] (Rig& r) { r.ed->goNav (N::InstrFx); settle(); r.ed->getMixer().showFxPresets (true); }); one ("x_duck", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().duckBtn.triggerClick(); settle(); });
+            one ("x_lowend", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showStrips(); r.ed->getMixer().lowEndBtn.triggerClick(); settle(); }); one ("x_bounce", [] (Rig& r) { r.ed->showBouncePanel(); pump (6); }); one ("x_notes_bugs", [] (Rig& r) { r.ed->openNotes (true); });
+            one ("x_tablehelp", [] (Rig& r) { r.ed->openTable(); r.ed->getTablePage().showHelp (true); }); one ("x_storage_project", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Project); }); one ("x_storage_archive", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Archive); });
+            one ("x_visuals", [] (Rig& r) { r.ed->openVisuals(); }); one ("x_songmods", [] (Rig& r) { r.ed->setView (V::Mixer); r.ed->getMixer().showMods(); r.ed->getMixer().refresh(); });
             one ("storage", [] (Rig& r) { r.ed->openStorage (prv::ui::StoragePage::Tab::Locations); });
         }
     }

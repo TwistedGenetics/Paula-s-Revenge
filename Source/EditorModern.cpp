@@ -4,6 +4,7 @@
 // window's own controls: every key here is the one the retro layout shows, with the same callback, so the commands,
 // the keyboard and the saved state are untouched. Only the layout and the drawing differ. The other 21 skins keep
 // PaulaEditor::resized()'s retro layout; the other pages (mixer, params...) keep theirs until UI-3 to UI-5.
+#include "ui/PolarMenu.h"
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
@@ -105,7 +106,7 @@ void PaulaEditor::showOverflow (PixButton& from, const std::vector<PixButton*>& 
     juce::Component::SafePointer<PaulaEditor> safe (this);
     std::vector<juce::Component::SafePointer<PixButton>> ks;
     for (auto* k : keys) ks.emplace_back (k);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from), [safe, ks] (int r)
+    prv::ui::styleMenu (m); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from), [safe, ks] (int r)
     {
         if (safe == nullptr || r <= 0 || ks[(size_t) r - 1] == nullptr) return;
         ks[(size_t) r - 1]->triggerClick();
