@@ -215,6 +215,20 @@
             const float face = d.first >= 1800 ? 100.0f : 84.0f, area = prv::ui::modern::polar::dialArea (face);
             check (n >= 10 && std::abs (most - area) < 1.5f && most - least < 1.5f, "PW.7 dials" + at + ": BL-3's " + juce::String (n) + " all one size, " + juce::String (juce::roundToInt (least)) + " .. " + juce::String (juce::roundToInt (most)) + " with the ring (approved: " + juce::String (area, 0) + ", a " + juce::String (face, 0) + " pixel dial)");
         }
+        for (auto d : { std::pair<int, int> { 1024, 700 }, { 1280, 800 }, { 1440, 940 }, { 1920, 1080 }, { 2056, 1224 } })
+        {   // NEW-078: every digit of the last command clear of the track's meter, with the panels open
+            juce::String bad;
+            for (int fx2 = 0; fx2 < 2; ++fx2)
+                for (int all = 0; all < 2; ++all)
+                {
+                    Rig r (22, d.first, d.second); auto& ed = *r.ed; fresh (r); auto& st = r.proc->editorState; st.showFx2 = fx2 == 1; ed.pattern.setAllTracks (all == 1 ? prv::ui::PatternEditor::kAll16Ch : 0); ed.refreshAll(); ed.resized(); pump (4); auto& p = ed.pattern;
+                    if (p.noteOnly()) continue;   // (16 tracks in a small window: no command columns)
+                    const auto& T = prv::ui::modern::live(); const int last = p.cellGroups() - 1, n = last >= 2 ? 3 : 2; const auto c = p.cellArea (0, last);
+                    const float text = (float) n * p.fontPx() * (float) prv::ui::PixelFont::kCellW, right = c.getCentreX() + text * 0.5f, meter = p.trackLeft (0) + p.trackW() - T.s (p.allTracksShown() ? 4.0f : 7.0f);
+                    if (right > meter || text > c.getWidth() + 0.5f) bad << " [" << (all ? "16" : "8") << (fx2 ? " FX2" : " FX1") << ": text to " << juce::String (right, 1) << ", meter at " << juce::String (meter, 1) << "]";
+                }
+            check (bad.isEmpty(), "NEW-078 (" + juce::String (d.first) + " x " + juce::String (d.second) + "): the last command's digits whole and clear of the meter, 8 and 16 tracks, FX1 alone and with FX2" + bad);
+        }
         {   // the strip's PRE / POST key: one undo step each way
             Rig r (22, 1440, 940); auto& ed = *r.ed; auto& mx = ed.getMixer(); fresh (r); ed.setView (V::Mixer); mx.showStrips(); tick (r);
             prv::ui::PixButton* key = nullptr; for (auto* c : mx.stripAt (0)->getChildren()) if (auto* b = dynamic_cast<prv::ui::PixButton*> (c); b != nullptr && b->isVisible() && b->getButtonText() == "POST") { key = b; break; }
