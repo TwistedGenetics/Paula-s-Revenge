@@ -678,6 +678,11 @@ void PluginHost::putAway (Window& w)
     const bool hadKeys = w.getPeer() != nullptr && w.getPeer()->isFocused();
     w.awayAt = w.getPosition();
     w.away = true;
+    if (auto* peer = w.getPeer())
+    {
+        auto* top = appWindow != nullptr ? appWindow->getTopLevelComponent() : nullptr;
+        letPluginWindowGo (peer->getNativeHandle(), top != nullptr && top->getPeer() != nullptr ? top->getPeer()->getNativeHandle() : nullptr);
+    }
     w.setVisible (false);
     if (hadKeys && appWindow != nullptr)
         if (auto* top = appWindow->getTopLevelComponent(); top != nullptr && top->isShowing()) top->toFront (true);

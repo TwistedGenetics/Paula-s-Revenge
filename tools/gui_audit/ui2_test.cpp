@@ -12,6 +12,7 @@
 #include <chrono>
 #include <functional>
 #include <typeinfo>
+#include "../../Source/PluginWindowFront.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Diagnostics.h"
@@ -6979,7 +6980,7 @@ struct Ui2Test
                 const int b1 = st.block, l1 = st.line, s1 = st.seqPos;
                 w.key (K::upKey); r.play (1); ed.timerCallback(); pump (2);
                 // in a click's section the arrows do that section's job: BLOCK steps the block (where there is one), the pattern moves the cursor
-                const bool onPattern = spot == 2 || spot == 3;   // (its title folds BLOCK away: the keyboard is the pattern's again)
+                const bool onPattern = spot == 2;   // (PW.7: its title gives BLOCK the keyboard too; it folded BLOCK away)
                 const int nb = (int) r.proc->song.blocks.size(), lines = r.proc->song.blocks[(size_t) st.block].lines;
                 const bool ok = onPattern ? fs == 0 && b1 == b0 && (((l1 - l0) % lines + lines) % lines) >= 1 && (((l1 - l0) % lines + lines) % lines) <= 3 && l1 != l0 && ! (st.follow && r.proc->player.isPlaying())
                                           : fs == 3 && b1 == std::min (b0 + 1, nb - 1) && st.block == std::max (0, b1 - 1) && (b0 == nb - 1 || playing == 1 || playing == 2 || st.seqPos == s0);
@@ -7034,6 +7035,7 @@ struct Ui2Test
     // (PW.6) the unified interface used as a hand uses it, in a real window: the corrections C03 / C04, UI-01, the navigation bar, a tab
     // dragged onto a control, the ring, the matrix, OPEN, the hosted dials, AUTO marks, the mixer's dock - at the size given
     #include "wp3_tests.inl"
+    #include "pw7_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12222,6 +12224,7 @@ int main (int argc, char** argv)
         if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
         if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
         if (s == "pw6Threads") Ui2Test::pw6Threads();
+        if (s == "pw7Faults") { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); }
         if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
         if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
         if (s == "wp3Audio") Ui2Test::wp3Audio (out);   // (R05: a timing study, on its own; never part of the acceptance run)
@@ -12298,6 +12301,7 @@ int main (int argc, char** argv)
     prv_test::runGuardSection ("pw6Threads"); Ui2Test::pw6Threads();
     prv_test::runGuardSection ("pw6Corrections"); Ui2Test::pw6Corrections (out);
     prv_test::runGuardSection ("pw6Shots"); Ui2Test::pw6Shots (out);
+    prv_test::runGuardSection ("pw7Faults"); Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise();
     prv_test::runGuardSection ("wp3Pages"); for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);   // (PW-WP3)
     prv_test::runGuardSection ("wp3Journeys"); Ui2Test::wp3Journeys (out);
     prv_test::runGuardSection ("wp3Keys"); Ui2Test::wp3Keys();                              // (item 21 F1)

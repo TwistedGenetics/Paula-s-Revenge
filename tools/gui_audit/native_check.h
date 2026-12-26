@@ -40,4 +40,9 @@ juce::String focusState (juce::Component& appWindow);   // (NEW-043) the system'
                                                         // (Windows: GetFocus / foreground / active window; elsewhere empty)
 bool setFullScreen (juce::Component& window, bool on);   // the Mac's own full screen for that window (false: not done here)
 bool isFullScreen (juce::Component& window);
+// (PW.7, A8) the Mac's own minimising: a press of the window's yellow button, or the system's request (Cmd+M). Elsewhere: false / nothing
+bool canMinimise();
+void minimise (juce::Component& window, bool byRequest);
+struct AppState { bool shown = false, minimised = false, onActiveSpace = false, fullScreen = false; juce::String said; };
+AppState appWindow (juce::Component& window);
 }

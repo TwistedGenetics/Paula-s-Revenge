@@ -27,6 +27,7 @@ public:
     // (PW.6) the dials: k 0 .. 4
     void learnDial (int k);                  // the next control moved in its window becomes dial k (again: stops)
     int  learningDial() const { return learnFor; }
+    PixButton& dialLearnKey (int k) { return *dialLearn[(size_t) juce::jlimit (0, kHostDials - 1, k)]; }   // LEARN / CHANGE; CANCEL while it listens
     void assignDial (int k, int paramIndex); // (-1: cleared) one undo step
     int  dialParameter (int k) const;        // the parameter's index now (-1: none learned; -2: the plug-in no longer has it)
     PixSlider& dial (int k) { return *dials[(size_t) juce::jlimit (0, kHostDials - 1, k)]; }
@@ -55,7 +56,7 @@ public:
 private:
     PaulaProcessor& proc;
     int tgt = -1, picked = -1;
-    bool learn = false;
+    bool learn = false, watching = false;
     juce::TextEditor search;
     PixButton learnBtn { "LEARN", true };
     juce::ListBox list;

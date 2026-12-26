@@ -62,6 +62,9 @@ juce::String focusState (juce::Component& appWindow)
 }
 bool setFullScreen (juce::Component&, bool) { return false; }
 bool isFullScreen (juce::Component&) { return false; }
+bool canMinimise() { return false; }
+void minimise (juce::Component&, bool) {}
+AppState appWindow (juce::Component&) { return {}; }
 
 bool captureWindow (juce::Component& window, const juce::File& png)
 {

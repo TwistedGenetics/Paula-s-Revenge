@@ -1,6 +1,7 @@
 // Paula's Revenge - (Modulation V4, MOD-V4 C) a hosted plug-in's exposed parameters (PluginParamList.h)
 #include "PluginParamList.h"
 #include "DockField.h"
+#include "../PluginWindowFront.h"
 #include "BankEdit.h"
 #include "modern/ModernTheme.h"
 
@@ -197,7 +198,7 @@ void PluginParamList::syncDials()
         d.setEnabled (p >= 0);
         d.setLabel (p >= 0 ? PluginHost::parameterName (*inst, p) : "PARAM " + juce::String (k + 1));
         dialLearn[k]->setToggleState (learnFor == k, juce::dontSendNotification);
-        dialLearn[k]->setButtonText (learnFor == k ? "MOVE IT..." : p == -1 ? "LEARN" : "CHANGE");
+        dialLearn[k]->setButtonText (learnFor == k ? "CANCEL" : p == -1 ? "LEARN" : "CHANGE");
         dialLearn[k]->setEnabled (inst != nullptr);
         if (p < 0) { d.setValue (0.0f); d.setMod (-1, -1, -1); d.setModSource ({}, {}, false, false); continue; }
         const float now = inst->getParameters()[p]->getValue(), base = hostedBase (proc.song, tgt, p);
@@ -220,7 +221,12 @@ void PluginParamList::setLearn (bool on)
     auto& w = proc.pluginHost.paramWatch;
     w.learnFrom = on ? instance() : nullptr;
     if (! on) learnFor = -1;
-    if (onStatus) onStatus (on ? juce::String ("LEARN: MOVE A CONTROL IN THE PLUG-IN'S WINDOW") : juce::String ("LEARN OFF"));
+    // (PW.7, D3) Esc cancels wherever the keyboard is, the plug-in's own editor included (the Mac; an editor in another process isn't seen: CANCEL)
+    if (on) watchEscape ([safe = juce::Component::SafePointer<PluginParamList> (this)] { return safe != nullptr && safe->cancelLearn(); });
+    else if (watching) watchEscape ({});
+    watching = on;
+    learnBtn.setButtonText (on ? "CANCEL" : "LEARN");
+    if (onStatus) onStatus (on ? juce::String ("LEARN: MOVE A CONTROL IN THE PLUG-IN'S WINDOW - CANCEL OR ESC STOPS IT") : juce::String ("LEARN OFF"));
 }
 
 void PluginParamList::restartLearn()

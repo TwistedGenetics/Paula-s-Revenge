@@ -104,4 +104,22 @@ bool isFullScreen (juce::Component& window)
     NSWindow* w = nsWindowOf (window);
     return w != nil && ([w styleMask] & NSWindowStyleMaskFullScreen) != 0;
 }
+
+bool canMinimise() { return true; }
+void minimise (juce::Component& window, bool byRequest)
+{
+    NSWindow* w = nsWindowOf (window);
+    if (w == nil) return;
+    if (byRequest) { [w performMiniaturize: nil]; return; }
+    if (NSButton* b = [w standardWindowButton: NSWindowMiniaturizeButton]) [b performClick: nil];
+}
+AppState appWindow (juce::Component& window)
+{
+    AppState s;
+    NSWindow* w = nsWindowOf (window);
+    if (w == nil) { s.said = "no window"; return s; }
+    s.shown = [w isVisible]; s.minimised = [w isMiniaturized]; s.onActiveSpace = [w isOnActiveSpace]; s.fullScreen = ([w styleMask] & NSWindowStyleMaskFullScreen) != 0;
+    s.said = juce::String ("shown ") + juce::String ((int) s.shown) + ", minimised " + juce::String ((int) s.minimised) + ", space " + juce::String ((int) s.onActiveSpace) + ", full screen " + juce::String ((int) s.fullScreen) + ", key " + juce::String ((int) [w isKeyWindow]);
+    return s;
+}
 }

@@ -456,6 +456,7 @@ public:
 private:
     struct TitleClicks : juce::MouseListener { PaulaEditor* ed = nullptr; void mouseDown (const juce::MouseEvent&) override; } titleClicks;
     void showSidebarMenu();
+    bool cancelLearning();                   // a hosted plug-in's LEARN, if one is armed
     int foldBeforeShowAll = 0;
     bool seqSpread = false;   // SHOW ALL spread the sequence over the main area
 public:

@@ -719,9 +719,10 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (dragReadout);
     // SMARTER LAYOUT: the sidebar panels fold to their titles
     for (auto* f : { &seqFold, &blockFold, &instFold }) { addChildComponent (*f); f->onRightClick = [this] { showSidebarMenu(); }; }
-    seqFold.onClick   = [this] { foldPanel (1, false); };
-    blockFold.onClick = [this] { foldPanel (2, false); };
-    instFold.onClick  = [this] { foldPanel (4, false); };
+    // (a folded section opened by its title: it has the keyboard, as after any click in it)
+    seqFold.onClick   = [this] { foldPanel (1, false); setFocusSection (PaulaProcessor::FocusSection::Sequence); };
+    blockFold.onClick = [this] { foldPanel (2, false); setFocusSection (PaulaProcessor::FocusSection::Block); };
+    instFold.onClick  = [this] { foldPanel (4, false); setFocusSection (PaulaProcessor::FocusSection::Instruments); };
     titleClicks.ed = this;
     sequence.onShowAll = [this] (bool on) { setSequenceShowAll (on); };
     sequence.addMouseListener (&titleClicks, false);
@@ -762,6 +763,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     // with a plug-in's window in front, the computer keyboard still plays (and edits) here
     proc.pluginHost.onWindowKey = [this] (const juce::KeyPress& k)
     {
+        if (k.getKeyCode() == juce::KeyPress::escapeKey && cancelLearning()) return true;   // (PW.7, D3)
         if (k.getKeyCode() == juce::KeyPress::escapeKey || k.getKeyCode() == juce::KeyPress::tabKey) return false;
         // (PB-010, Test Build 4) as with the page: a side section (SEQUENCE / ARRANGER / BLOCK) that was last clicked never
         // takes a key typed in a plug-in's window (Backspace there took a song position out)
@@ -2875,8 +2877,11 @@ void PaulaEditor::showTouchedAutomationMenu()
     prv::ui::showMenu ("AUTOMATION: THE LAST CONTROL MOVED", std::move (items));
 }
 
+bool PaulaEditor::cancelLearning() { return synthPage.pluginParamList().cancelLearn() || mixer.pluginParamList().cancelLearn(); }
+
 bool PaulaEditor::keyPressed (const juce::KeyPress& k)
 {
+    if (k.getKeyCode() == juce::KeyPress::escapeKey && cancelLearning()) return true;   // (PW.7, D3: Esc in Paula always cancels LEARN)
     // (Test Build 4, issue #3) Cmd+Alt+A: the last control moved - its automation's menu. The host's own fallback where a
     // plug-in's window keeps the right-click for itself (the host hears a plug-in window's keys first)
     if (k.getModifiers().isCommandDown() && k.getModifiers().isAltDown() && ! k.getModifiers().isShiftDown()
@@ -4149,6 +4154,10 @@ void PaulaEditor::setSkin (int id)
 void PaulaEditor::TitleClicks::mouseDown (const juce::MouseEvent& e)
 {
     if (ed == nullptr || e.mods.isPopupMenu()) return;
+    // (PW.7, the owner's test A2: "the block steps every time" after a click anywhere in BLOCK) in POLAR a click on a section's title gives it the
+    // keyboard like a click anywhere else in it. It used to fold the section away, and the arrows then moved the pattern. Folding is in the menu:
+    // DISPLAY & APPEARANCE > Side Panels
+    if (ed->polarR2) return;
     const float titleH = prv::ui::PixelFont::textHeight (prv::ui::Theme::px) + prv::ui::Theme::px * 2;
     if (e.position.y > titleH) return;
     const int bit = e.eventComponent == &ed->sequence ? 1 : e.eventComponent == &ed->blockPanel ? 2 : e.eventComponent == &ed->instruments ? 4 : 0;
@@ -4168,7 +4177,7 @@ void PaulaEditor::foldPanel (int bit, bool folded)
     resized();
     repaint();
     const juce::String name = bit == 1 ? "SEQUENCE" : bit == 2 ? "BLOCK" : "INSTRUMENTS";
-    setStatus (name + (folded ? " FOLDED - CLICK ITS TITLE TO OPEN IT (RIGHT-CLICK: TABS)" : " OPEN - CLICK ITS TITLE TO FOLD IT"));
+    setStatus (name + (folded ? " FOLDED - CLICK ITS TITLE TO OPEN IT (RIGHT-CLICK: TABS)" : polarR2 ? " OPEN (MENU > SIDE PANELS FOLDS IT)" : " OPEN - CLICK ITS TITLE TO FOLD IT"));
 }
 
 void PaulaEditor::setSequenceShowAll (bool on)

@@ -259,6 +259,13 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
         item (sp, "Track Scopes", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); }, scopesOn());
         m.addSubMenu ("Spectrum / Scopes", sp);
     }
+    {
+        juce::PopupMenu side;   // (what a click on a section's title did before PW.7)
+        for (auto [bit, name] : { std::pair<int, const char*> { 1, "Fold Sequence" }, { 2, "Fold Block" }, { 4, "Fold Instruments" } })
+            item (side, name, [safe, bit = bit] { if (safe) safe->foldPanel (bit, (safe->proc.editorState.sidebarFold & bit) == 0); }, (st.sidebarFold & bit) != 0);
+        item (side, "One Panel at a Time", [safe] { if (safe) safe->setSidebarTabs (! safe->sidebarTabs()); }, st.sidebarTabs);
+        m.addSubMenu ("Side Panels", side);
+    }
     item (m, "Grid Settings...", [safe] { if (safe) safe->chooseGrid(); });
     item (m, "CRT Effect", [safe] { if (safe) safe->setCrt (! safe->crtOn()); }, crtOn());
 
