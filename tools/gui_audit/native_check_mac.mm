@@ -1,5 +1,10 @@
 // (TB4 owner feedback, native validation) the Mac: the NSView hosting a plug-in's editor, and its DETACHed window, as the
 // window server has them; a window captured as on the screen (screencapture -l, native views included)
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <execinfo.h>
+#import <objc/objc-exception.h>
 #import <Cocoa/Cocoa.h>
 #include "native_check.h"
 
@@ -122,6 +127,26 @@ AppState appWindow (juce::Component& window)
     s.said = juce::String ("shown ") + juce::String ((int) s.shown) + ", minimised " + juce::String ((int) s.minimised) + ", space " + juce::String ((int) s.onActiveSpace) + ", full screen " + juce::String ((int) s.fullScreen) + ", key " + juce::String ((int) [w isKeyWindow]);
     return s;
 }
+static std::atomic<int> raised { 0 };
+static objc_exception_preprocessor before = nullptr;
+static id onRaise (id e)
+{
+    if ([e isKindOfClass: [NSException class]])
+    {
+        const int n = ++raised;
+        if (n <= 20)
+        {
+            NSException* x = (NSException*) e;
+            std::printf ("\n  EXCEPTION RAISED (%d): %s: %s\n", n, [[x name] UTF8String], [x reason] != nil ? [[x reason] UTF8String] : "no reason");
+            void* frames[40]; const int got = backtrace (frames, 40);
+            if (char** names = backtrace_symbols (frames, got)) { for (int i = 1; i < got; ++i) std::printf ("      %.170s\n", names[i]); std::free (names); }
+            std::fflush (stdout);
+        }
+    }
+    return before != nullptr ? before (e) : e;   // (the system's own: it records the call stack)
+}
+void watchExceptions() { if (before == nullptr) before = objc_setExceptionPreprocessor (onRaise); }
+int exceptionsRaised() { return raised.load(); }
 std::string whatWasThrown (std::exception_ptr e)
 {
     if (e == nullptr) return "nothing";

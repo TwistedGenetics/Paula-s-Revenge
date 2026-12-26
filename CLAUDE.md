@@ -75,6 +75,18 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   reliability / compatibility / performance validation; deferred appearance work last. Never drop, silently remove or falsely mark a
   roadmap requirement complete.
 
+## Build reliability (owner with ChatGPT, 26 Dec 2026; docs/tasks/PW7_BUILD_RELIABILITY_2026-12-26.md; permanent)
+- Native platform-specific changes need native platform-specific verification. Linux success is never represented as macOS success.
+- **Preflight first:** a full Mac build on an integration branch starts only from sources that passed `.github/workflows/mac-preflight.yml` on that branch (a commit
+  saying `[mac preflight]`); build.yml checks it. Debug with the preflight (Apple Silicon, tests only), never with full universal builds.
+- Paid packaging builds are delivery operations, not speculative debugging. Never repeat a failed one automatically. Every Mac run, the preflight included, needs the
+  owner's approval. GitHub-hosted runners only: nothing is ever to be installed or set up on the owner's MacBook.
+- ChatGPT independently reviews readiness before a delivery build.
+- Native GUI validation is a gate BEFORE signing and packaging. Never bypass, weaken or remove an acceptance gate.
+- No zero-test, skipped, crashed, timed-out or incomplete run may pass: unknown section names, sections without checks, missing summaries and macOS exceptions (also swallowed ones)
+  fail. Judge ui2_test with `tools/gui_audit/run_sections.py`; after an exception the process ends, and what would have followed is never taken as valid.
+- Intermittent failures need investigation and evidence, never a rerun until green. Keep the last known usable build.
+
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
   ISSUE_REGISTER.md (1,400 lines), PAULA_BETA_FEEDBACK_REGISTER.md, WORKLOG.md, STATUS_REGISTER.md, ENGINEERING_ISSUE_REGISTER.md.
@@ -93,7 +105,7 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Keep replies short. Show diffs or targeted edits, never whole files.
 - Commits are made as `Jamie <noreply@anthropic.com>`.
 - Never merge to main, change another Twisted Genetics repo (DSP-Lab is read-only) or change repository visibility. Never add
-  self-hosted runners, workflows, repositories or infrastructure.
+  self-hosted runners, workflows, repositories or infrastructure (mac-preflight.yml: owner, 26 Dec 2026).
 - Never commit or bundle copyrighted samples (no Roland samples), and never use the name "SH-101".
 - Don't push to an `integration/**` branch while its build is running (the new push cancels it). Create a new integration
   branch with a commit no other branch has, or no build starts.

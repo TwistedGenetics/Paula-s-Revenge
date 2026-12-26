@@ -12,5 +12,6 @@ namespace prv_test
 {
     void installRunGuard (const char* program);
     void runGuardSection (const char* section);                 // prints the resource line
+    void runGuardDoing (const char* what);                      // the last few operations, for the end message only
     void runGuardProgress (const char* lastCheck, int checks);  // remembered for the end message only
 }

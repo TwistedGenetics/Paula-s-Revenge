@@ -459,6 +459,9 @@ static void installers()
     const bool kept = addInstaller (setup, true, i, why); if (! kept) std::printf ("     %s\n", why.toRawUTF8()); check (kept && ! i.verified && storedInstaller (true).valid() && ! storedInstaller().verified, "asked: kept, and NOT VERIFIED (" + i.how + ")");
     i.file.replaceWithText ("somethinG"); check (! storedInstaller (true).valid(), "the kept copy changed since: not used");
     {   // a ZIP of the program that is running, and the same with one byte more in a file
+        #if JUCE_MAC
+        if (! runningApp().hasFileExtension ("app")) std::printf ("     (run from a plain folder: the signed app's own checks are in the signed run)\n");
+        #endif
         const auto me = runningApp(); const auto z1 = d.getChildFile ("app.zip"), z2 = d.getChildFile ("app2.zip"); juce::int64 total = 0; for (const auto& f : me.findChildFiles (File::findFiles, true)) total += f.getSize();
         if (total < ((juce::int64) 1 << 30))
         {
@@ -467,6 +470,8 @@ static void installers()
             bool plain = true; for (const auto& f : me.findChildFiles (File::findFilesAndDirectories, true)) plain = plain && ! f.isSymbolicLink() && ! (f.isDirectory() && f.getNumberOfChildFiles (File::findFilesAndDirectories) == 0);
             if (plain) { const bool ok1 = addInstaller (z1, false, i, why); if (! ok1) std::printf ("     %s\n", why.toRawUTF8()); 
                #if JUCE_MAC
+                if (me.hasFileExtension ("app")) check (ok1 && i.verified && i.signing.startsWith ("signature valid"), "a ZIP of this signed app: VERIFIED by the Mac's own codesign (" + i.how + "; " + i.signing + ")");
+                else
                 // (NEW-089) here the program is a file in a plain folder, not a signed app: the Mac's own codesign must refuse it, and so must the app, though every file is the same
                 check (! ok1 && ! i.verified && i.how.startsWith ("all ") && i.how.contains ("signature not valid"), "a ZIP of the very program running, not a signed app: the same files, and NOT VERIFIED (" + i.how + ")");
                #else
@@ -529,6 +534,48 @@ static void installers()
     }
     installerStore() = root.getChildFile ("none");
 }
+
+#if JUCE_MAC
+// (NEW-089; owner / ChatGPT, 26 Dec 2026) nothing played: this program inside a signed app of its own (tools/gui_audit/signed_project_test.sh), looked into by the
+// Mac's own hdiutil and codesign, as the app does with its own disk image. Only when it was started from such an app
+static void signedInstallers()
+{
+    const auto me = runningApp();
+    if (! me.hasFileExtension ("app")) { std::printf ("== NEW-089: the signed app - NOT RUN here (started from a plain folder)\n"); return; }
+    std::printf ("== NEW-089: a signed app, looked into by macOS itself\n");
+    const auto d = fresh ("signed"); installerStore() = d.getChildFile ("store"); installerTools() = nullptr; String why, said;
+    const auto tool = [] (const StringArray& c) { const auto r = runTool (c, 120000); if (! r.good()) std::printf ("     %s: %s\n", c.joinIntoString (" ").toRawUTF8(), r.output.toRawUTF8()); return r.good(); };
+    // each image: a copy of this app, changed as asked
+    const auto image = [&] (const String& name, const std::function<bool (const File&)>& change)
+    {
+        const auto from = d.getChildFile (name), a = from.getChildFile (me.getFileName()), out = d.getChildFile (name + ".dmg"); from.createDirectory();
+        bool ok = tool ({ "/usr/bin/ditto", me.getFullPathName(), a.getFullPathName() }) && change (a);
+        for (int t = 0; ok && t < 4; ++t) { if (tool ({ "/usr/bin/hdiutil", "create", "-volname", name, "-srcfolder", from.getFullPathName(), "-ov", "-format", "UDZO", out.getFullPathName() })) return out; juce::Thread::sleep (3000); }
+        check (false, "the test's own disk image was made: " + name); return File();
+    };
+    const auto sign = [&] (const File& a) { return tool ({ "/usr/bin/codesign", "--force", "--deep", "--sign", "-", a.getFullPathName() }); };
+    const auto note = [] (const File& a) { return a.getChildFile ("Contents/Resources/note.txt"); };
+    check (signatureOf (me, said), "this app itself: " + said);
+    Installer i;
+    const auto good = image ("good", [] (const File&) { return true; });
+    const bool ok = addInstaller (good, false, i, why); const auto sha = i.sha256;
+    check (ok && i.verified && i.signing.startsWith ("signature valid") && storedInstaller (true).verified, "a valid signed app in a disk image: accepted, VERIFIED (" + i.how + "; " + i.signing + ") " + why);
+    const auto still = [&] { const auto n = storedInstaller (true); return ok && n.valid() && n.verified && n.sha256 == sha && sha256Of (n.file) == sha; };
+    struct Case { const char* name; std::function<bool (const File&)> change; bool validSignature; };
+    for (const auto& c : std::vector<Case> {
+        { "changed", [&] (const File& a) { return note (a).replaceWithText ("changed after signing"); }, false },
+        { "unsigned", [&] (const File& a) { return tool ({ "/usr/bin/codesign", "--remove-signature", a.getFullPathName() }); }, false },
+        { "resigned", [&] (const File& a) { return note (a).replaceWithText ("another app") && sign (a); }, true } })
+    {
+        const auto dmg = image (c.name, c.change); String s; const bool v = signatureOf (d.getChildFile (c.name).getChildFile (me.getFileName()), s);
+        check (v == c.validSignature, String (c.name) + ": macOS says " + s);
+        check (! addInstaller (dmg, false, i, why) && ! i.verified && still(), String (c.name) + ": refused (" + why + "); the verified one kept before is still there, whole");
+    }
+    const auto junk = d.getChildFile ("junk.dmg"); junk.replaceWithText ("not an image");
+    check (! addInstaller (junk, false, i, why) && still(), "not a disk image at all: refused (" + why + "); the verified one is still there");
+    installerStore() = root.getChildFile ("none");
+}
+#endif
 
 static void neverOver()
 {
@@ -603,7 +650,11 @@ int main()
 {
     root = File::getSpecialLocation (File::tempDirectory).getChildFile ("prv-project-test"); root.deleteRecursively(); root.createDirectory();
     notes::journalFolder() = root.getChildFile ("journal");
-    hashes(); neverOver(); notesRules(); projects(); zips(); archives(); installers(); places();
+    hashes(); neverOver(); notesRules(); projects(); zips(); archives(); installers();
+   #if JUCE_MAC
+    signedInstallers();
+   #endif
+    places();
     if (juce::SystemStats::getEnvironmentVariable ("PRV_KEEP", {}).isEmpty()) root.deleteRecursively();
     std::printf ("%d checks, %d failed\n%s\n", checks, failures, failures == 0 ? "PASSED" : "FAILED");
     return failures == 0 ? 0 : 1;

@@ -1,0 +1,141 @@
+name: Mac preflight
+
+# (Owner, 26 Dec 2026: "implement targeted macOS preflight testing" on GitHub-hosted runners) The native Mac checks BEFORE a full universal build: Apple
+# Silicon only, the two test programs only, no app, no signing, no packages. A push to an integration branch whose newest commit says [mac preflight]
+# runs this alone; build.yml then stands aside, and it starts a full Mac build on an integration branch only for sources that passed here.
+# Every start needs the owner's approval, as any Mac run does. Both runs use the same integration branch, so that the full build can use this one's
+# compiler cache (GitHub keeps caches apart by branch).
+on:
+  push:
+    branches: [ 'integration/**' ]
+
+concurrency:
+  group: preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Mac preflight (Apple Silicon, tests only)
+    if: ${{ contains(github.event.head_commit.message, '[mac preflight]') }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+      CCACHE_COMPILERCHECK: content
+      OLD: 888064378c6eaa251b10ef03becfeaa7deb2fa50   # the candidate that crashed in run 51931947410
+      # what NEW-088 / A8 touch, in the acceptance run's order
+      WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE download
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-ort-${{ runner.os }}
+
+      - name: Compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-mac-arm64-${{ github.run_id }}
+          restore-keys: ccache-mac-arm64-
+
+      - name: Tools
+        run: |
+          mkdir -p evidence
+          command -v ccache > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
+          ccache --zero-stats
+          { sw_vers; uname -m; xcodebuild -version; clang++ --version; git log -1 --format='%H %s'; } | tee evidence/machine.txt
+
+      # 1. a minute, no app: the window code alone, the version that was in the failed run first (for its evidence; it may fail), then this one (it must pass)
+      - name: Window code on its own
+        run: |
+          set -o pipefail
+          git fetch --depth 1 origin "$OLD"
+          mkdir -p old/mac && git show "$OLD:Source/mac/PluginWindowFront.mm" > old/mac/PluginWindowFront.mm && git show "$OLD:Source/PluginWindowFront.h" > old/PluginWindowFront.h
+          probe() { clang++ -std=c++20 -O2 -DWINDOW_FILE="\"$PWD/$2\"" -framework Cocoa tools/gui_audit/window_probe.mm -o "evidence/window_probe_$1"; }
+          probe old old/mac/PluginWindowFront.mm; probe new Source/mac/PluginWindowFront.mm
+          for t in 1 2 3; do s=0; ./evidence/window_probe_old 300 > "evidence/probe_old_$t.txt" 2>&1 || s=$?; echo "--- the failed run's window code, try $t: exit status $s"; head -70 "evidence/probe_old_$t.txt"; tail -3 "evidence/probe_old_$t.txt"; done
+          for t in 1 2 3; do echo "--- this window code, try $t"; ./evidence/window_probe_new 300 2>&1 | tee "evidence/probe_new_$t.txt"; done
+
+      - name: Configure
+        if: ${{ !cancelled() }}   # (a fault in the probe above never hides the rest)
+        run: |
+          CC="-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache"
+          cmake -B build -S . $CC > evidence/configure.log 2>&1 || { tail -60 evidence/configure.log; exit 1; }
+          cmake -B guibuild -S tools/gui_audit -DJUCE_DIR="$PWD/build/_deps/juce-src" $CC > evidence/configure_gui.log 2>&1 || { tail -60 evidence/configure_gui.log; exit 1; }
+
+      - name: Build the installer test
+        if: ${{ !cancelled() }}   # (a fault in the probe above never hides the rest)
+        run: cmake --build build -j 4 --target prv_project_test > evidence/build_project.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_project.log | head -40; exit 1; }
+
+      # 2. NEW-089: as the engine tests run it, and from a signed app, judged by macOS
+      - name: Installer checks
+        if: ${{ !cancelled() }}
+        run: |
+          s=0
+          ctest --test-dir build -R '^files\.project$' --no-tests=error --output-on-failure || s=1
+          bash tools/gui_audit/signed_project_test.sh "$(find build -type f -name prv_project_test -perm +111 | head -1)" evidence || s=1
+          exit $s
+
+      - name: Build the interface test
+        id: gui
+        if: ${{ !cancelled() }}
+        run: |
+          cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" evidence/build_gui.log | head -40; exit 1; }
+          ccache --show-stats | tee evidence/ccache.txt
+
+      # (kept even if a test fails below: the next run then compiles only what changed)
+      - name: Keep the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-mac-arm64-${{ github.run_id }}
+
+      - name: The runner's own controls
+        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        run: python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/self --self-test
+
+      # 3. the plug-in windows, with this window code: each section alone, then all in one process
+      - name: Plug-in windows
+        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        run: |
+          s=0
+          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows --only "$WINDOWS" --repeat 3 || s=1
+          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/windows_together --only "$WINDOWS" --together --repeat 5 || s=1
+          exit $s
+
+      # 4. everything, as the delivery gate will run it (one process), then each section alone
+      - name: The whole interface test
+        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        run: |
+          s=0
+          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/whole --together --timeout 30 || s=1
+          python3 tools/gui_audit/run_sections.py guibuild/ui2_test evidence/alone || s=1
+          exit $s
+
+      # 5. NEW-088's cause: the same program with only the failed run's window file put back, over the sections of that run up to the crash. Evidence,
+      # never a gate: whatever it does, it neither passes nor fails this candidate
+      - name: The failed run's window code again (evidence only)
+        if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
+        run: |
+          cp Source/mac/PluginWindowFront.mm evidence/PluginWindowFront.new.mm && cp old/mac/PluginWindowFront.mm Source/mac/PluginWindowFront.mm
+          cmake --build guibuild -j 4 --target ui2_test > evidence/build_gui_old.log 2>&1 || { tail -20 evidence/build_gui_old.log; echo "::warning::the old window code did not build"; }
+          upto="$(guibuild/ui2_test --list | sed '/^editorPresentation$/q' | paste -sd, -)"
+          for t in 1 2 3; do python3 tools/gui_audit/run_sections.py guibuild/ui2_test "evidence/old_code_$t" --only "$upto" --together --timeout 30 || { echo "REPRODUCED with the failed run's window code, try $t"; break; }; done
+          cp evidence/PluginWindowFront.new.mm Source/mac/PluginWindowFront.mm
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-preflight
+          path: evidence
+          retention-days: 60
+          if-no-files-found: warn

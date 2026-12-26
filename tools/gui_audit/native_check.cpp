@@ -85,5 +85,7 @@ std::string whatWasThrown (std::exception_ptr e)
     catch (const std::exception& x) { return x.what(); }
     catch (...) { return "of an unknown type"; }
 }
+void watchExceptions() {}
+int exceptionsRaised() { return 0; }
 }
 #endif

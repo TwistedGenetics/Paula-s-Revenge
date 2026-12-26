@@ -38,6 +38,8 @@ namespace
     char section[160] = "(before the first section)";
     char lastCheck[240] = "(none)";
     int checksDone = 0;
+    char doing[16][120] = {};
+    unsigned doingCount = 0;
 
     void copyText (char* dst, std::size_t n, const char* src)
     {
@@ -49,6 +51,7 @@ namespace
     void where()
     {
         std::printf ("%s: in section: %s\n%s: checks completed: %d; the last one printed: %s\n", program, section, program, checksDone, lastCheck);
+        for (unsigned i = doingCount > 16 ? doingCount - 16 : 0; i < doingCount; ++i) std::printf ("%s: operation %u%s: %s\n", program, i + 1, i + 1 == doingCount ? " (the last)" : "", doing[i % 16]);
         std::fflush (stdout);
     }
 
@@ -179,6 +182,7 @@ namespace
         void* frames[28]; const int n = backtrace (frames, 28);
         if (char** names = backtrace_symbols (frames, n)) for (int i = 1; i < n; ++i) std::printf ("  %.150s\n", names[i]);
         std::fflush (stdout);
+        std::signal (SIGABRT, SIG_DFL); std::abort();   // (not _Exit: so that macOS writes its own crash report, with every thread, as well)
        #endif
         std::_Exit (6);
     }
@@ -237,6 +241,8 @@ void runGuardSection (const char* name)
    #endif
     std::fflush (stdout);
 }
+
+void runGuardDoing (const char* what) { copyText (doing[doingCount++ % 16], sizeof (doing[0]), what); }
 
 void runGuardProgress (const char* last, int checks)
 {

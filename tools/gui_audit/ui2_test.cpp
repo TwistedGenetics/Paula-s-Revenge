@@ -73,8 +73,7 @@ static bool waitUntil (const std::function<bool()>& cond, double limitMs = 60000
 static juce::String report;
 static int failures = 0, checks = 0;
 static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
-static juce::String lastSaid;
-static void check (bool ok, const juce::String& what) { lastSaid = what.substring (0, 120); ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
+static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
 
 // (NEW-031) the test song, made on the heap: a Song is ~265 KB with the TABLE BANK, and a test function holding a few of
 // them (or a whole PaulaProcessor) outgrew Windows' 1 MB main-thread stack - audioDropdown's frame was 1.4 MB (GCC
@@ -3592,6 +3591,7 @@ struct Ui2Test
     }
     static int chooseTestEffect (prv::ui::MixerPage& mx, const juce::String& name)
     {
+        prv_test::runGuardDoing (("choose plug-in " + name).toRawUTF8());
         mx.refreshPluginList();
         for (int i = 0; i < (int) mx.pluginChoices.size(); ++i)
             if (mx.pluginChoices[(size_t) i].name == name) { mx.choosePlugin (i); return i; }
@@ -3842,8 +3842,10 @@ struct Ui2Test
             auto* fxBig = fxAt (mx.effectSlot());
             const bool bigWindow = pluginWindowFor (fxBig) != nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.slotDetached (mx.effectSlot())
                                    && ! mx.editorExpanded();   // (PW.7: the page is the whole window already - nothing to expand first)
+            prv_test::runGuardDoing ("the large window is up; closing it");
             if (auto* w = pluginWindowFor (fxBig)) w->closeButtonPressed();
             pump (4);
+            prv_test::runGuardDoing ("the large window has been closed");
             check (bigWindow && pluginWindowFor (fxBig) == nullptr && mxEd() == nullptr && mx.pluginEditorArea().tooBig() && mx.detachBtn.getButtonText() == "DETACH",
                    "FX: an editor too big for the page that can't be resized - just loaded, in its own window at once; closed, the page says so (never cropped or scaled)");
             mx.fxTabBtn[0].onClick(); pump (2); mx.fxTabBtn[1].onClick(); pump (2);
@@ -7576,6 +7578,7 @@ struct Ui2Test
     // with and without it, the matrix - at the owner's size and two smaller ones
     static void pw6Shots (const juce::File& out)
     {
+        juce::StringArray made, poor;   // (26 Dec 2026: it made pictures and checked nothing)
         line ("PW.6. THE UNIFIED MODULATION INTERFACE (POLAR): SCREENSHOTS");
         using V = PaulaProcessor::EditorState::View;
         for (auto size : { juce::Point<int> { 1440, 940 }, juce::Point<int> { 1280, 800 }, juce::Point<int> { 1024, 700 } })
@@ -7583,7 +7586,8 @@ struct Ui2Test
             Rig r (22, size.x, size.y);
             auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; auto& mx = ed.getMixer(); auto& st = pr.editorState; auto& dk = ed.bankDock;
             const juce::String sz = "_" + juce::String (size.x) + ".png";
-            auto shot = [&] (const char* name) { ed.resized(); pump (5); ed.timerCallback(); pump (2); snapTo (ed, out, "pw6_" + juce::String (name) + sz); };
+            auto shot = [&] (const char* name) { ed.resized(); pump (5); ed.timerCallback(); pump (2); const auto f = out.getChildFile ("pw6_" + juce::String (name) + sz); f.deleteFile(); snapTo (ed, out, f.getFileName());
+                const auto pic = juce::ImageFileFormat::loadFrom (f); if (! pic.isValid() || pic.getWidth() < size.x || f.getSize() < 20000) poor.add (f.getFileName()); made.add (f.getFileName()); };
             pr.withLock ([&] {
                 prv::makeBuiltin (song.instruments[1], prv::kSubKey);
                 prv::initFxSlot (song.mixer.slot (prv::instrumentSlot (0, 0)), prv::FxType::Drive);
@@ -7625,6 +7629,7 @@ struct Ui2Test
             prv::ui::dockShowHook() (prv::kChanBank0, true); shot ("mixer_dock");
             ed.openMatrix(); shot ("matrix");
         }
+        check (made.size() >= 30 && poor.isEmpty(), "PW.6 pages at three sizes: " + juce::String (made.size()) + " pictures made, each whole and at least the page's width" + (poor.isEmpty() ? juce::String() : "; NOT: " + poor.joinIntoString (", ")));
     }
     static void c07to10 (const juce::File& out)
     {
@@ -12203,9 +12208,10 @@ int main (int argc, char** argv)
         if (kind == "terminate") std::terminate();
         return 2;
     }
+    const bool list = argc > 1 && juce::String (argv[1]) == "--list";   // (--list: the acceptance run's sections, one a line; nothing is run)
     juce::ScopedJuceInitialiser_GUI init;
-    const juce::File out (argc > 1 ? argv[1] : "/tmp/ui2_test");
-    out.createDirectory();
+    const juce::File out (list ? "/tmp" : argc > 1 ? argv[1] : "/tmp/ui2_test");
+    if (! list) out.createDirectory();
     if (std::getenv ("UI2_PROFILE"))
     {
         // (a breakdown of the whole-window paint by component)
@@ -12233,149 +12239,122 @@ int main (int argc, char** argv)
     // has no tab to drag): every run starts from the size a new user gets. UI2_DOCK=0..2 starts from another one, to show it
     prv::ui::BankDock::wanted() = (prv::ui::BankDock::Size) (std::getenv ("UI2_DOCK") != nullptr ? juce::jlimit (0, 2, std::atoi (std::getenv ("UI2_DOCK"))) : 1);
     prv::ui::MixerPage::approvedDefaults() = juce::String (std::getenv ("UI2_ONLY") != nullptr ? std::getenv ("UI2_ONLY") : "").startsWith ("pw7Shots");
-    line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
-    if (const char* only = std::getenv ("UI2_ONLY"))
+    if (! list) line ("TWISTED TRACKER (PAULA'S REVENGE) - UI-2 ACCEPTANCE TESTS (tools/gui_audit/ui2_test.cpp)");
+    // Every section, in the acceptance run's order: the whole run, UI2_ONLY and --list all read this one list, so none can be left out of one of them.
+    // `accept` false: development only (pictures, a dump, a study), never part of the acceptance run
+    struct Section { const char* name; bool accept; std::function<void()> run; };
+    const std::vector<Section> sections
     {
-        // (development) one section on its own: UI2_ONLY=editorReproduction. Never set by the workflow's run
-        const juce::String s (only);
-        prv_test::runGuardSection (only);
-        if (s == "editorReproduction") Ui2Test::editorReproduction();
-        if (s == "modCapacity") Ui2Test::modCapacity (out);   // (Test Build 6, D8)
-        if (s == "deviceMods") Ui2Test::deviceMods (out);     // (Test Build 6, WP8)
-        if (s == "wp7Fx") Ui2Test::wp7Fx (out);               // (Test Build 6, WP7)
-        if (s == "presetBrowsers") Ui2Test::presetBrowsers (out);   // (Test Build 6, WP9-11)
-        if (s == "editorPresentation") Ui2Test::editorPresentation (out);
-        if (s == "nativeEditors") Ui2Test::nativeEditors (out);
-        if (s == "nativeFloating") Ui2Test::nativeFloating (out);
-        if (s == "instrumentBackgroundLoad") Ui2Test::instrumentBackgroundLoad();
-        if (s == "expandedEditorView") Ui2Test::expandedEditorView (out);
-        if (s == "eqFxPages") Ui2Test::eqFxPages (out);
-        if (s == "audioDevices") Ui2Test::audioDevices();   // (Windows candidate)
-        if (s == "audioThread") Ui2Test::audioThread();   // (TB6 WP15: the WORKBENCH timing finding, run on its own under load)
-        if (s == "macFeedback") Ui2Test::macFeedback (out);   // (Mac feedback MF-001..MF-006)
-        if (s == "mf007Spectra") Ui2Test::mf007Spectra (out);   // (Mac feedback MF-007)
-        if (s == "productionWorkflow") Ui2Test::productionWorkflow (out);   // (Production Workflow Programme)
-        if (s == "instrumentWorkflow") Ui2Test::instrumentWorkflow (out);   // (CP21: items 28, 29, 41, 57, 32)
-        if (s == "focusSweep") Ui2Test::focusSweep();   // (PW-WP1, item 38)
-        if (s == "c11Focus") Ui2Test::c11Focus();       // (PW.4 C11)
-        if (s == "c06LoadAsk") Ui2Test::c06LoadAsk();   // (PW.4 C06)
-        if (s == "c07to10") Ui2Test::c07to10 (out);     // (PW.4 C07-C10)
-        if (s == "modv4Map") Ui2Test::modv4Map (out);   // (MOD-V4 B)
-        if (s == "modv4Floating") Ui2Test::modv4Floating (out);   // (MOD-V4 C)
-        if (s == "pw6Keys") Ui2Test::pw6Keys (out);              // (PW6-C01 / C02)
-        if (s == "pw6Interface") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second);
-        if (s == "pw6Threads") Ui2Test::pw6Threads();
-        if (s == "pw7Faults") { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); }
-        if (s == "pw7Look") Ui2Test::pw7Look (out);
-        if (s == "pw7Drag") Ui2Test::pw7Drag (out);
-        if (s == "pw7Shots") { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); }   // (evidence: on its own)
-        if (s == "wp3Pages") for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second);
-        if (s == "wp3Journeys") Ui2Test::wp3Journeys (out);
-        if (s == "wp3Audio") Ui2Test::wp3Audio (out);   // (R05: a timing study, on its own; never part of the acceptance run)
-        if (s == "wp3Keys") Ui2Test::wp3Keys();
-        if (s == "wp3Fill") Ui2Test::wp3Fill (out);
-        if (s == "pw6Corrections") Ui2Test::pw6Corrections (out);   // (PW.6 final corrections)
-        if (s == "pw6Shots") Ui2Test::pw6Shots (out);             // (PW.6)
-        if (s == "m5Shots") Ui2Test::m5Shots (out);               // (M-5)
-        if (s == "modv4D") Ui2Test::modv4D (out);                 // (MOD-V4 D)
-        if (s == "item45") Ui2Test::item45 (out);                 // (Production Workflow item 45)
-        if (s == "keys21") Ui2Test::keys21 (out);                 // (Production Workflow item 21: K1-K10)
-        if (s == "triplets27") Ui2Test::triplets27 (out);         // (Production Workflow item 27, option 1)
-        if (s == "mute24") Ui2Test::mute24 (out);                 // (Production Workflow item 24, option A)
-        if (s == "patternLanes") Ui2Test::patternLanes (out);   // (PW-WP1, items 23 + 49)
-        if (s == "cloneRange") Ui2Test::cloneRange (out);       // (PW-WP1, item 42)
-        if (s == "fillCommands") Ui2Test::fillCommands (out);   // (PW-WP1, item 48)
-        if (s == "songJumps") Ui2Test::songJumps (out);         // (PW-WP2, items 16 + 50)
-        if (s == "shortcutInventory") Ui2Test::shortcutInventory (out);   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
-        if (s == "fxLayoutValidation") Ui2Test::fxLayoutValidation();     // (Production Workflow item 1)
-        if (s == "integratedEqFx") Ui2Test::integratedEqFx();             // (PG-021; M-5)
-        if (s == "fxDeviceStandard") Ui2Test::fxDeviceStandard();   // (TB11; its rule changed by PW D1)
-        line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED (UI2_ONLY=" + s + ")" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
-        return failures == 0 ? 0 : 1;
-    }
-    // (NEW-088) a section that ends in an exception is a failure, said with its reason - and the sections after it still run, so one native run shows
-    // everything there is to see. Never a pass: the summary counts it. UI2_PLANT_THROW=<section> shows that it works
-    auto section = [] (const char* name, const std::function<void()>& run)
-    {
-        prv_test::runGuardSection (name);
-        try { if (const char* p = std::getenv ("UI2_PLANT_THROW"); p != nullptr && juce::String (p) == name) throw 1; run(); }
-        catch (...)
-        {
-            prv::ui::menuHook() = nullptr; juce::ModifierKeys::currentModifiers = {}; juce::Desktop::getInstance().setGlobalScaleFactor (1.0f);
-            check (false, juce::String ("section ") + name + " ended early by an exception after \"" + lastSaid + "\": " + juce::String (prv_native::whatWasThrown (std::current_exception())));
-        }
+        { "controls (21)", true, [&] { Ui2Test::controls (21); } },
+        { "controls (22)", true, [&] { Ui2Test::controls (22); } },
+        { "resizing", true, [&] { Ui2Test::resizing(); } },
+        { "dpi", true, [&] { Ui2Test::dpi (out); } },
+        { "keyboard", true, [&] { Ui2Test::keyboard(); } },
+        { "dialogKeys", true, [&] { Ui2Test::dialogKeys(); } },
+        { "sequencer", true, [&] { Ui2Test::sequencer(); } },
+        { "arranger", true, [&] { Ui2Test::arranger(); } },
+        { "scrolling", true, [&] { Ui2Test::scrolling(); } },
+        { "audioDropdown", true, [&] { Ui2Test::audioDropdown(); } },
+        { "audioDevices", true, [&] { Ui2Test::audioDevices(); } },
+        { "integratedEqFx", true, [&] { Ui2Test::integratedEqFx(); } },
+        { "pagedViews", true, [&] { Ui2Test::pagedViews(); } },
+        { "liveCommands", true, [&] { Ui2Test::liveCommands(); } },
+        { "instrumentsAndPurge", true, [&] { Ui2Test::instrumentsAndPurge(); } },
+        { "editorTips", true, [&] { Ui2Test::editorTips(); } },
+        { "polarRevision2", true, [&] { Ui2Test::polarRevision2(); } },
+        { "focusAudit", true, [&] { Ui2Test::focusAudit(); } },
+        { "tableNav", true, [&] { Ui2Test::tableNav(); } },
+        { "tableBank", true, [&] { Ui2Test::tableBank (out); } },
+        { "tableCommandEntry", true, [&] { Ui2Test::tableCommandEntry(); } },
+        { "fxDeviceStandard", true, [&] { Ui2Test::fxDeviceStandard(); } },
+        { "tremoloGate", true, [&] { Ui2Test::tremoloGate (out); } },
+        { "modCapacity", true, [&] { Ui2Test::modCapacity (out); } },
+        { "deviceMods", true, [&] { Ui2Test::deviceMods (out); } },
+        { "wp7Fx", true, [&] { Ui2Test::wp7Fx (out); } },
+        { "presetBrowsers", true, [&] { Ui2Test::presetBrowsers (out); } },
+        { "automationManagement", true, [&] { Ui2Test::automationManagement(); } },
+        { "eqFxPages", true, [&] { Ui2Test::eqFxPages (out); } },
+        { "polarGlow", true, [&] { Ui2Test::polarGlow (out); } },
+        { "editorReproduction", true, [&] { Ui2Test::editorReproduction(); } },
+        { "editorPresentation", true, [&] { Ui2Test::editorPresentation (out); } },
+        { "nativeEditors", true, [&] { Ui2Test::nativeEditors (out); } },
+        { "nativeFloating", true, [&] { Ui2Test::nativeFloating (out); } },   // (owner, 24 Dec 2026: the product's floating presentation on the real plug-ins)
+        { "instrumentBackgroundLoad", true, [&] { Ui2Test::instrumentBackgroundLoad(); } },
+        { "expandedEditorView", true, [&] { Ui2Test::expandedEditorView (out); } },
+        { "macFeedback", true, [&] { Ui2Test::macFeedback (out); } },   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
+        { "productionWorkflow", true, [&] { Ui2Test::productionWorkflow (out); } },   // (Production Workflow Programme, 20 Dec 2026)
+        { "instrumentWorkflow", true, [&] { Ui2Test::instrumentWorkflow (out); } },   // (CP21: items 28, 29, 41, 57, 32)
+        { "focusSweep", true, [&] { Ui2Test::focusSweep(); } },   // (PW-WP1, item 38)
+        { "c11Focus", true, [&] { Ui2Test::c11Focus(); } },   // (PW.4 C11: the failed test 36)
+        { "c06LoadAsk", true, [&] { Ui2Test::c06LoadAsk(); } },   // (PW.4 C06: the failed test 14)
+        { "c07to10", true, [&] { Ui2Test::c07to10 (out); } },   // (PW.4 C07-C10)
+        { "modv4Map", true, [&] { Ui2Test::modv4Map (out); } },   // (MOD-V4 B)
+        { "modv4Floating", true, [&] { Ui2Test::modv4Floating (out); } },   // (MOD-V4 C)
+        { "m5Shots", true, [&] { Ui2Test::m5Shots (out); } },   // (M-5)
+        { "modv4D", true, [&] { Ui2Test::modv4D (out); } },   // (MOD-V4 D)
+        { "pw6Keys", true, [&] { Ui2Test::pw6Keys (out); } },   // (PW6-C01 / C02)
+        { "pw6Interface", true, [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second); } },   // (PW.6)
+        { "pw6Threads", true, [&] { Ui2Test::pw6Threads(); } },
+        { "pw6Corrections", true, [&] { Ui2Test::pw6Corrections (out); } },
+        { "pw6Shots", true, [&] { Ui2Test::pw6Shots (out); } },
+        { "pw7Faults", true, [&] { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); } },
+        { "pw7Look", true, [&] { Ui2Test::pw7Look (out); } },
+        { "pw7Drag", true, [&] { Ui2Test::pw7Drag (out); } },
+        { "wp3Pages", true, [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); } },   // (PW-WP3)
+        { "wp3Journeys", true, [&] { Ui2Test::wp3Journeys (out); } },
+        { "wp3Keys", true, [&] { Ui2Test::wp3Keys(); } },   // (item 21 F1)
+        { "wp3Fill", true, [&] { Ui2Test::wp3Fill (out); } },   // (item 48)
+        { "item45", true, [&] { Ui2Test::item45 (out); } },   // (Production Workflow item 45)
+        { "keys21", true, [&] { Ui2Test::keys21 (out); } },   // (Production Workflow item 21)
+        { "triplets27", true, [&] { Ui2Test::triplets27 (out); } },   // (Production Workflow item 27)
+        { "mute24", true, [&] { Ui2Test::mute24 (out); } },   // (Production Workflow item 24)
+        { "patternLanes", true, [&] { Ui2Test::patternLanes (out); } },   // (PW-WP1, items 23 + 49)
+        { "cloneRange", true, [&] { Ui2Test::cloneRange (out); } },   // (PW-WP1, item 42)
+        { "fillCommands", true, [&] { Ui2Test::fillCommands (out); } },   // (PW-WP1, item 48)
+        { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
+        { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
+        { "performance", true, [&] { Ui2Test::performance(); } },
+        { "audioThread", true, [&] { Ui2Test::audioThread(); } },
+        { "mf007Spectra", false, [&] { Ui2Test::mf007Spectra (out); } },   // (Mac feedback MF-007)
+        { "pw7Shots", false, [&] { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); } },   // (evidence: on its own)
+        { "wp3Audio", false, [&] { Ui2Test::wp3Audio (out); } },   // (R05: a timing study, on its own; never part of the acceptance run)
+        { "shortcutInventory", false, [&] { Ui2Test::shortcutInventory (out); } },   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
     };
-    section ("controls (21)", [&] { Ui2Test::controls (21); });
-    section ("controls (22)", [&] { Ui2Test::controls (22); });
-    section ("resizing", [&] { Ui2Test::resizing(); });
-    section ("dpi", [&] { Ui2Test::dpi (out); });
-    section ("keyboard", [&] { Ui2Test::keyboard(); });
-    section ("dialogKeys", [&] { Ui2Test::dialogKeys(); });
-    section ("sequencer", [&] { Ui2Test::sequencer(); });
-    section ("arranger", [&] { Ui2Test::arranger(); });
-    section ("scrolling", [&] { Ui2Test::scrolling(); });
-    section ("audioDropdown", [&] { Ui2Test::audioDropdown(); });
-    section ("audioDevices", [&] { Ui2Test::audioDevices(); });
-    section ("integratedEqFx", [&] { Ui2Test::integratedEqFx(); });
-    section ("pagedViews", [&] { Ui2Test::pagedViews(); });
-    section ("liveCommands", [&] { Ui2Test::liveCommands(); });
-    section ("instrumentsAndPurge", [&] { Ui2Test::instrumentsAndPurge(); });
-    section ("editorTips", [&] { Ui2Test::editorTips(); });
-    section ("polarRevision2", [&] { Ui2Test::polarRevision2(); });
-    section ("focusAudit", [&] { Ui2Test::focusAudit(); });
-    section ("tableNav", [&] { Ui2Test::tableNav(); });
-    section ("tableBank", [&] { Ui2Test::tableBank (out); });
-    section ("tableCommandEntry", [&] { Ui2Test::tableCommandEntry(); });
-    section ("fxDeviceStandard", [&] { Ui2Test::fxDeviceStandard(); });
-    section ("tremoloGate", [&] { Ui2Test::tremoloGate (out); });
-    section ("modCapacity", [&] { Ui2Test::modCapacity (out); });
-    section ("deviceMods", [&] { Ui2Test::deviceMods (out); });
-    section ("wp7Fx", [&] { Ui2Test::wp7Fx (out); });
-    section ("presetBrowsers", [&] { Ui2Test::presetBrowsers (out); });
-    section ("automationManagement", [&] { Ui2Test::automationManagement(); });
-    section ("eqFxPages", [&] { Ui2Test::eqFxPages (out); });
-    section ("polarGlow", [&] { Ui2Test::polarGlow (out); });
-    section ("editorReproduction", [&] { Ui2Test::editorReproduction(); });
-    section ("editorPresentation", [&] { Ui2Test::editorPresentation (out); });
-    section ("nativeEditors", [&] { Ui2Test::nativeEditors (out); });
-    section ("nativeFloating", [&] { Ui2Test::nativeFloating (out); });   // (owner, 24 Dec 2026: the product's floating presentation on the real plug-ins)
-    section ("instrumentBackgroundLoad", [&] { Ui2Test::instrumentBackgroundLoad(); });
-    section ("expandedEditorView", [&] { Ui2Test::expandedEditorView (out); });
-    section ("macFeedback", [&] { Ui2Test::macFeedback (out); });   // (Mac feedback MF-001..MF-006, 14 Dec 2026)
-    section ("productionWorkflow", [&] { Ui2Test::productionWorkflow (out); });   // (Production Workflow Programme, 20 Dec 2026)
-    section ("instrumentWorkflow", [&] { Ui2Test::instrumentWorkflow (out); });   // (CP21: items 28, 29, 41, 57, 32)
-    section ("focusSweep", [&] { Ui2Test::focusSweep(); });                        // (PW-WP1, item 38)
-    section ("c11Focus", [&] { Ui2Test::c11Focus(); });                            // (PW.4 C11: the failed test 36)
-    section ("c06LoadAsk", [&] { Ui2Test::c06LoadAsk(); });                        // (PW.4 C06: the failed test 14)
-    section ("c07to10", [&] { Ui2Test::c07to10 (out); });                          // (PW.4 C07-C10)
-    section ("modv4Map", [&] { Ui2Test::modv4Map (out); });                        // (MOD-V4 B)
-    section ("modv4Floating", [&] { Ui2Test::modv4Floating (out); });              // (MOD-V4 C)
-    section ("m5Shots", [&] { Ui2Test::m5Shots (out); });                          // (M-5)
-    section ("modv4D", [&] { Ui2Test::modv4D (out); });                            // (MOD-V4 D)
-    section ("pw6Keys", [&] { Ui2Test::pw6Keys (out); });                          // (PW6-C01 / C02)
-    section ("pw6Interface", [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::pw6Interface (out, d.first, d.second); });   // (PW.6)
-    section ("pw6Threads", [&] { Ui2Test::pw6Threads(); });
-    section ("pw6Corrections", [&] { Ui2Test::pw6Corrections (out); });
-    section ("pw6Shots", [&] { Ui2Test::pw6Shots (out); });
-    section ("pw7Faults", [&] { Ui2Test::pw7Faults (out); Ui2Test::pw7NativeMinimise(); });
-    section ("pw7Look", [&] { Ui2Test::pw7Look (out); });
-    section ("pw7Drag", [&] { Ui2Test::pw7Drag (out); });
-    section ("wp3Pages", [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); });   // (PW-WP3)
-    section ("wp3Journeys", [&] { Ui2Test::wp3Journeys (out); });
-    section ("wp3Keys", [&] { Ui2Test::wp3Keys(); });                              // (item 21 F1)
-    section ("wp3Fill", [&] { Ui2Test::wp3Fill (out); });                          // (item 48)
-    section ("item45", [&] { Ui2Test::item45 (out); });                            // (Production Workflow item 45)
-    section ("keys21", [&] { Ui2Test::keys21 (out); });                            // (Production Workflow item 21)
-    section ("triplets27", [&] { Ui2Test::triplets27 (out); });                    // (Production Workflow item 27)
-    section ("mute24", [&] { Ui2Test::mute24 (out); });                            // (Production Workflow item 24)
-    section ("patternLanes", [&] { Ui2Test::patternLanes (out); });               // (PW-WP1, items 23 + 49)
-    section ("cloneRange", [&] { Ui2Test::cloneRange (out); });                   // (PW-WP1, item 42)
-    section ("fillCommands", [&] { Ui2Test::fillCommands (out); });               // (PW-WP1, item 48)
-    section ("songJumps", [&] { Ui2Test::songJumps (out); });                     // (PW-WP2, items 16 + 50)
-    section ("fxLayoutValidation", [&] { Ui2Test::fxLayoutValidation(); });         // (Production Workflow item 1, CP1 review)
-    section ("performance", [&] { Ui2Test::performance(); });
-    section ("audioThread", [&] { Ui2Test::audioThread(); });
-    line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
+    if (list) { for (const auto& x : sections) if (x.accept) std::printf ("%s\n", x.name); return 0; }
+    // UI2_ONLY=a,b,c: those sections, in this order, in this one process. A name that isn't there is an error, never an empty pass (owner / ChatGPT, 26 Dec 2026)
+    juce::StringArray wanted;
+    const char* only = std::getenv ("UI2_ONLY");
+    if (only != nullptr)
+    {
+        wanted = juce::StringArray::fromTokens (only, ",", ""); wanted.trim(); wanted.removeEmptyStrings();
+        for (const auto& w : wanted)
+            if (std::none_of (sections.begin(), sections.end(), [&] (const Section& x) { return w == x.name; }))
+            { line ("ui2_test: UNKNOWN SECTION \"" + w + "\" - nothing was run (ui2_test --list names them)"); return 2; }
+        if (wanted.isEmpty()) { line ("ui2_test: UI2_ONLY names no section - nothing was run"); return 2; }
+    }
+    std::vector<const Section*> plan;
+    if (only != nullptr) { for (const auto& w : wanted) for (const auto& x : sections) if (w == x.name) plan.push_back (&x); }
+    else for (const auto& x : sections) if (x.accept) plan.push_back (&x);
+    prv::pluginWindowTrace() = [] (const char* t) { prv_test::runGuardDoing ((juce::String ("plug-in window: ") + t).toRawUTF8()); };
+    prv_native::watchExceptions();
+    int finished = 0;
+    for (const auto* x : plan)
+    {
+        // An exception is NOT caught here: the run guard says what it was and where it was raised, and the process ends - after one, nothing the
+        // app shows can be trusted. The other sections are run in processes of their own (run_sections.py). UI2_PLANT_THROW=<section>: a planted one
+        prv_test::runGuardSection (x->name);
+        const int before = checks, failedBefore = failures, raisedBefore = prv_native::exceptionsRaised();
+        if (const char* p = std::getenv ("UI2_PLANT_THROW"); p != nullptr && juce::String (p) == x->name) throw std::runtime_error ("planted (UI2_PLANT_THROW)");
+        if (const char* p = std::getenv ("UI2_PLANT_EMPTY"); p == nullptr || juce::String (p) != x->name) x->run();
+        // (the Mac) raised and then swallowed by the system or by JUCE's message loop: still a fault until it has been looked at
+        if (const int n = prv_native::exceptionsRaised() - raisedBefore; n > 0) check (false, juce::String (x->name) + ": " + juce::String (n) + " macOS exception(s) raised in this section and swallowed - see EXCEPTION RAISED above");
+        if (checks == before && x->accept) check (false, juce::String (x->name) + ": the section made no checks at all");
+        ++finished;
+        line (juce::String ("SECTION ") + x->name + ": COMPLETE, " + juce::String (checks - before) + " checks, " + juce::String (failures - failedBefore) + " failed");
+    }
+    line ("SECTIONS " + juce::String (finished) + " / " + juce::String ((int) plan.size()) + " COMPLETE");
+    line (juce::String (checks - failures) + " / " + juce::String (checks) + " PASSED" + (only != nullptr ? juce::String (" (UI2_ONLY=") + only + ")" : juce::String())
+          + (failures ? " - " + juce::String (failures) + " FAILED" : juce::String()));
     prv_test::runGuardSection ("end");
     out.getChildFile ("ui2_test.txt").replaceWithText (report);
     return failures == 0 ? 0 : 1;

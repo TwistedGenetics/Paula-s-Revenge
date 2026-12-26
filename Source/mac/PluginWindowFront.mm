@@ -53,8 +53,15 @@ static char putAwayKey;
 static void minimiseOrPutAway (id self, SEL cmd, id sender)
 {
     if (PrvPluginWindowPutAway* t = objc_getAssociatedObject (self, &putAwayKey)) { [t putAway: sender]; return; }
-    using Fn = void (*) (id, SEL, id);
-    if (auto f = (Fn) [NSWindow instanceMethodForSelector: cmd]) f (self, cmd, sender);
+    // what would have answered had we not been here: the first answer above the class that was given ours (never a subclass's own, which may have
+    // called us; never simply NSWindow's, as a class in between may have its own)
+    bool passed = false;
+    for (Class c = object_getClass (self); c != Nil; c = class_getSuperclass (c))
+    {
+        const IMP f = class_getMethodImplementation (c, cmd);
+        if (f == (IMP) minimiseOrPutAway) { passed = true; continue; }
+        if (passed) { ((void (*) (id, SEL, id)) f) (self, cmd, sender); return; }
+    }
 }
 
 void onPluginWindowMinimise (void* pluginWindow, std::function<void()> putAway)
@@ -74,8 +81,10 @@ void onPluginWindowMinimise (void* pluginWindow, std::function<void()> putAway)
     // (`class`, not object_getClass: the window's own class even while it is observed. Never NSWindow itself: only a class made for the app)
     if (Class own = [pw class]; own != [NSWindow class] && own != [NSPanel class])
     {
-        class_addMethod (own, @selector (miniaturize:), (IMP) minimiseOrPutAway, "v@:@");          // (added once: a second time changes nothing)
-        class_addMethod (own, @selector (performMiniaturize:), (IMP) minimiseOrPutAway, "v@:@");
+        // (only ever added: a class that has its own is left as it is. The second window finds ours there already)
+        for (SEL s : { @selector (miniaturize:), @selector (performMiniaturize:) })
+            if (! class_addMethod (own, s, (IMP) minimiseOrPutAway, "v@:@") && class_getMethodImplementation (own, s) != (IMP) minimiseOrPutAway)
+                trace ("minimise not taken");
     }
    #if ! __has_feature (objc_arc)
     [t release];

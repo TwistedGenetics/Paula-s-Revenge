@@ -49,4 +49,7 @@ struct AppState { bool shown = false, minimised = false, onActiveSpace = false, 
 AppState appWindow (juce::Component& window);
 // (NEW-088) an exception in words; the Mac's own (NSException) by its name, reason and where it was raised
 std::string whatWasThrown (std::exception_ptr);
+// the Mac: from here on every NSException is said when it is raised (name, reason, where), also one that AppKit or a message loop then swallows
+void watchExceptions();
+int exceptionsRaised();   // how many so far; elsewhere 0
 }
