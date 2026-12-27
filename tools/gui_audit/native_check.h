@@ -43,6 +43,9 @@ juce::String focusState (juce::Component& appWindow);   // (NEW-043) the system'
 bool setFullScreen (juce::Component& window, bool on);   // the Mac's own full screen for that window (false: not done here)
 bool isFullScreen (juce::Component& window);
 // (PW.7, A8) the Mac's own minimising: a press of the window's yellow button, or the system's request (Cmd+M). Elsewhere: false / nothing
+juce::String windowsAt (juce::Point<float> screen);   // (NEW-093) the Mac: every program's windows at a point of the screen, front first, with owner, layer and place. Elsewhere: empty
+bool onlyOthersOver (juce::Component& window, juce::Point<float> screen);   // ... true: something is over the window there, and none of it is this program's. Elsewhere: false
+void raiseAboveAll (juce::Component& window);   // ... that window above every program's, till it closes. Elsewhere: nothing
 bool canMinimise();
 void minimise (juce::Component& window, bool byRequest);
 struct AppState { bool shown = false, minimised = false, onActiveSpace = false, fullScreen = false; juce::String said; };

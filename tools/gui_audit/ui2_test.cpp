@@ -6948,7 +6948,21 @@ struct Ui2Test
                 if (auto* c = dt.getComponent (i); c != r.ed.get() && c->isVisible() && c->getPeer() != nullptr && c->getPeer()->getBounds().toFloat().contains (g)) return false;
             return true;
         }
-        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; at *= scale; if (macRules() && ! reaches (at)) { ++dropped; return; } peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
+        void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; at *= scale; if (m.isAnyMouseButtonDown()) sayCovered (at); if (macRules() && ! reaches (at)) { ++dropped; return; } peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
+        // (Mac preflight 52098351126, NEW-093) a press where another window is on top never reaches ours - JUCE asks the system, whoever's window it is.
+        // Said with what is there: our own windows by name, and on the Mac every program's (prv_native::windowsAt)
+        void sayCovered (juce::Point<float> physical)
+        {
+            const bool ours = macRules() ? reaches (physical) : peer->contains (physical.toInt(), true); if (ours || ! peer->getBounds().withZeroOrigin().toFloat().contains (physical)) return;
+            const auto g = peer->localToGlobal (physical); juce::String who; auto& dt = juce::Desktop::getInstance();
+            for (int i = 0; i < dt.getNumComponents(); ++i) if (auto* c = dt.getComponent (i); c != r.ed.get() && c->isVisible() && c->getPeer() != nullptr && c->getPeer()->getBounds().toFloat().contains (g)) who << " [ours: " << typeid (*c).name() << " '" << c->getName() << "' " << c->getPeer()->getBounds().toString() << "]";
+            covered = "a press at " + g.toInt().toString() + " didn't reach the app's window " + peer->getBounds().toString() + "; over it:" + (who.isEmpty() ? juce::String (" none of ours") : who) + prv_native::windowsAt (g);
+            // another program's window: ours goes above it, for these clicks are ours alone and no person is there to move it. One of our own over it is
+            // a finding: nothing is moved, the press is lost and the check fails with this line
+            if (prv_native::onlyOthersOver (*r.ed, g)) { prv_native::raiseAboveAll (*r.ed); pump (40); covered << (peer->contains (physical.toInt(), true) ? " - ours raised above it" : " - ours raised, STILL COVERED"); }
+            if (coveredSaid++ < 12) line ("        [COVERED] " + covered);
+        }
+        juce::String covered; inline static int coveredSaid = 0;
         void click (juce::Point<float> at, bool right = false)
         {
             const auto down = juce::ModifierKeys (right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
@@ -12339,6 +12353,7 @@ int main (int argc, char** argv)
         { "pw8rDraw", true, [&] { Ui2Test::pw8rDraw(); } },
         { "pw8rMixer", true, [&] { Ui2Test::pw8rMixer(); } },
         { "pw8rWindow", true, [&] { Ui2Test::pw8rWindow(); } },
+        { "pw8rCovered", true, [&] { Ui2Test::pw8rCovered(); } },
         { "pw8rTransport", true, [&] { Ui2Test::pw8rTransport(); } },
         { "wp3Pages", true, [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); } },   // (PW-WP3)
         { "wp3Journeys", true, [&] { Ui2Test::wp3Journeys (out); } },

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <execinfo.h>
+#include <unistd.h>
 #import <objc/objc-exception.h>
 #import <Cocoa/Cocoa.h>
 #include "native_check.h"
@@ -145,6 +146,40 @@ static id onRaise (id e)
     }
     return before != nullptr ? before (e) : e;   // (the system's own: it records the call stack)
 }
+juce::String windowsAt (juce::Point<float> p)
+{
+    juce::String s; int n = 0;
+    if (CFArrayRef list = CGWindowListCopyWindowInfo (kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID))
+    {
+        for (NSDictionary* w in (__bridge NSArray*) list)
+        {
+            CGRect r; if (! CGRectMakeWithDictionaryRepresentation ((__bridge CFDictionaryRef) w[(__bridge NSString*) kCGWindowBounds], &r) || ! CGRectContainsPoint (r, CGPointMake (p.x, p.y))) continue;
+            NSString* o = w[(__bridge NSString*) kCGWindowOwnerName];
+            s << " [the system: " << (o != nil ? juce::String::fromUTF8 ([o UTF8String]) : juce::String ("?")) << ", pid " << [w[(__bridge NSString*) kCGWindowOwnerPID] intValue] << ", layer " << [w[(__bridge NSString*) kCGWindowLayer] intValue]
+              << ", " << (int) r.origin.x << " " << (int) r.origin.y << " " << (int) r.size.width << " " << (int) r.size.height << "]";
+            if (++n == 6) break;
+        }
+        CFRelease (list);
+    }
+    return s + " (this program: pid " + juce::String ((int) getpid()) + ")";
+}
+bool onlyOthersOver (juce::Component& c, juce::Point<float> p)
+{
+    NSWindow* own = nsWindowOf (c); if (own == nil) return false;
+    const long mine = (long) [own windowNumber]; int others = 0; bool ours = false, reached = false;
+    if (CFArrayRef list = CGWindowListCopyWindowInfo (kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID))
+    {
+        for (NSDictionary* w in (__bridge NSArray*) list)   // (front first)
+        {
+            if ([w[(__bridge NSString*) kCGWindowNumber] longValue] == mine) { reached = true; break; }
+            CGRect r; if (! CGRectMakeWithDictionaryRepresentation ((__bridge CFDictionaryRef) w[(__bridge NSString*) kCGWindowBounds], &r) || ! CGRectContainsPoint (r, CGPointMake (p.x, p.y))) continue;
+            if ([w[(__bridge NSString*) kCGWindowOwnerPID] intValue] == (int) getpid()) ours = true; else ++others;
+        }
+        CFRelease (list);
+    }
+    return reached && others > 0 && ! ours;
+}
+void raiseAboveAll (juce::Component& c) { if (NSWindow* w = nsWindowOf (c)) { [w setLevel: NSScreenSaverWindowLevel]; [w orderFrontRegardless]; } }
 void watchExceptions() { if (before == nullptr) before = objc_setExceptionPreprocessor (onRaise); }
 int exceptionsRaised() { return raised.load(); }
 std::string whatWasThrown (std::exception_ptr e)

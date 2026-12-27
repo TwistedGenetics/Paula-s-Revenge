@@ -167,6 +167,7 @@ def run(exe, names, folder, label, timeout, extra=None, quiet=False, limit_mb=LI
         print("%-9s %-34s %4d checks  %5.1f s  %4d MB%s" % ("PASSED" if not why else "NOT PASSED", label[:34], checks, took, memory, "" if not why else "  - " + kind.upper() + ": " + "; ".join(why)))
         for l in fails: print("  " + l[:1200])
         for l in re.findall(r"^\s*(NOT RUN.*)$", text, re.M): print("    " + l[:200])
+        for l in re.findall(r"^\s*(\[COVERED\].*)$", text, re.M): print("    " + l[:900])   # (NEW-093: a click another window took, and whose)
         if status is None or summary is None:
             m = re.search(r"^.*(EXCEPTION RAISED|ABNORMAL END).*$", text, re.M)
             print("\n".join("    | " + l[:240] for l in (text[max(0, m.start() - 1500):][:9000] if m else text[-3500:]).split("\n")))
