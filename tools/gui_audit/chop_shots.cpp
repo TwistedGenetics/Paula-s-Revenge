@@ -43,7 +43,7 @@ int main (int argc, char** argv)
     int bad = 0;
     for (int skin = first; skin <= last; ++skin)
     {
-        ed->setSkin (skin);
+        prv::ui::Theme::retiredSkins = skin != 22; ed->setSkin (skin);   // (POLAR only: the others for the archive and their own checks)
         pump (400);
         auto* panel = findPanel (*ed, ed.get());
         if (panel == nullptr) { std::printf ("skin %d: CHOPPAGE panel not found\n", skin); ++bad; continue; }

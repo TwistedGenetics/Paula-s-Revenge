@@ -1278,6 +1278,7 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
     e.darkSkin = st.getProperty ("dark", true);
     e.skin = juce::jlimit (0, prv::ui::Theme::kSkins - 1, (int) st.getProperty ("skin", e.darkSkin ? 1 : 0));
     if (e.darkSkin != prv::ui::Theme::skinIsDark (e.skin)) e.skin = e.darkSkin ? 1 : 0;   // (an older DARK setting wins)
+    e.skin = prv::ui::Theme::allowedSkin (e.skin); e.darkSkin = prv::ui::Theme::skinIsDark (e.skin);   // (POLAR only: whatever was saved)
     e.crt = st.getProperty ("crt", false);
     e.scopes = st.getProperty ("scopes", true);
     e.modernScopes = st.getProperty ("modernScopes", false);

@@ -103,6 +103,9 @@ static std::unique_ptr<prv::Song> song()
     return held;
 }
 
+// (owner, 27 Dec 2026: POLAR only) POLAR is worn exactly as the app ships it, with the retired skins shut out; one of those is let in only for a test of its own
+static void wear (PaulaEditor& ed, int skin) { prv::ui::Theme::retiredSkins = skin != (int) prv::ui::Theme::SkinId::Polar; ed.setSkin (skin); }
+
 struct Rig
 {
     std::unique_ptr<PaulaProcessor> proc;
@@ -115,7 +118,7 @@ struct Rig
         proc->prepareToPlay (48000, 480);
         proc->replaceSong (std::move (*song()));
         ed.reset (dynamic_cast<PaulaEditor*> (proc->createEditor()));
-        ed->setSkin (skin);
+        wear (*ed, skin);
         ed->setSize (w, h);
         proc->editorState.view = PaulaProcessor::EditorState::View::Pattern;
         ed->refreshAll(); ed->resized(); pump (50);
@@ -162,7 +165,9 @@ struct Ui2Test
             for (int id : { 1, 2, 3, 4, 5, 6, 101, 102, 103, 104 }) inAudio = inAudio || ed.audioMenuKey (id) == b;
             const bool moved = (ed.audioBtn.isVisible() && inAudio)
                             || (ed.isPolarR2() && (b == &ed.zoomOut || b == &ed.zoomIn || b == &ed.saveModBtn || b == &ed.renderWavBtn || b == &ed.exportSamplesBtn
-                                                 || b == &ed.newBtn || b == &ed.saveAsBtn || b == &ed.helpBtn));   // (PW.7, the approved top bar: NEW, SAVE AS and HELP are the menu's)
+                                                 || b == &ed.newBtn || b == &ed.saveAsBtn || b == &ed.helpBtn
+                                                 || b == &ed.skinBtn));   // (POLAR only, owner, 27 Dec 2026: no skin to choose, no key)
+              // (PW.7, the approved top bar: NEW, SAVE AS and HELP are the menu's)
             if (moved) ++inList;
             if (! prv::ui::modern::appliesTo (*b) || ! (b->onClick || b->getClickingTogglesState()) || ! (b->isVisible() || over || moved)) { ++bad; line ("        " + b->getButtonText()); }
         }
@@ -292,9 +297,9 @@ struct Ui2Test
         check (vu > 0.01f, "the pattern's VU meters show the tracks");
         check (ed.cpuPercent() >= 0, "CPU read-out: " + juce::String (ed.cpuPercent()) + "%");
         ed.stopBtn.triggerClick();
-        // the skin key opens the skin menu (never drops back to WORKBENCH on a click)
-        ed.skinBtn.triggerClick(); settle(); pump (20);
-        check (st.skin == skin, "the MUTATOR / POLAR tab keeps the skin (it opens the menu)");
+        // the skin key: MUTATOR's opens the skin menu (never drops back to WORKBENCH on a click); POLAR has none (POLAR only: nothing to choose)
+        if (skin == 22) check (! ed.skinBtn.isVisible() && st.skin == 22, "POLAR has no skin key: nothing to choose");
+        else { ed.skinBtn.triggerClick(); settle(); pump (20); check (st.skin == skin, "the MUTATOR tab keeps the skin (it opens the menu)"); }
         juce::PopupMenu::dismissAllActiveMenus(); ed.getChoice().choose (-1); pump (20);
     }
 
@@ -1733,7 +1738,7 @@ struct Ui2Test
             // ---- the bottom row
             {
                 // (item 44, CP5: FOLLOW moved to the transport row beside LOOP - checked there below and in the PW section)
-                std::vector<juce::Component*> row { &ed.audioBtn, &ed.viewBtn, &ed.panelsBtn, &ed.skinBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
+                std::vector<juce::Component*> row { &ed.audioBtn, &ed.viewBtn, &ed.panelsBtn, &ed.specBtn, &ed.fx2Btn, &ed.autoBtn, &ed.recAutoBtn, &ed.radioBtn, &ed.viewMoreBtn };
                 bool same = true; for (auto* c : row) same = same && c->isVisible() && std::abs (c->getBounds().getCentreY() - row[0]->getBounds().getCentreY()) <= 2;
                 check (same && noOverlap (row, ed.getWidth()) && row[0]->getBottom() <= ed.getHeight(), "AUDIO, the view keys, RADIO (PG-016) and MORE are in one bottom row at 1440 x 940, none overlapping (PG-020: the four options in AUDIO)");
                 bool inMore = true; for (auto* b : { &ed.grooveBtn, &ed.liveBtn }) inMore = inMore && ! b->isVisible() && std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), b) != ed.viewOverflow.end();
@@ -1824,8 +1829,8 @@ struct Ui2Test
             bool sameB = true; for (auto* c : bottom) sameB = sameB && c->isVisible() && std::abs (c->getBounds().getCentreY() - ed.audioBtn.getBounds().getCentreY()) <= 2;
             if (! (sameB && noOverlap (bottom, ed.getWidth()))) for (auto* c : bottom) line ("        " + c->getBounds().toString());
             const bool radioOut = std::find (ed.viewOverflow.begin(), ed.viewOverflow.end(), &ed.radioBtn) == ed.viewOverflow.end();
-            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 10,
-                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the ten keys shown (RADIO among them), the rest in MORE (FOLLOW: transport row, item 44)");
+            check (sameB && noOverlap (bottom, ed.getWidth()) && ed.audioBtn.isVisible() && ed.viewMoreBtn.isVisible() && radioOut && (int) bottom.size() + (int) ed.viewOverflow.size() - 2 == 9 && ! ed.skinBtn.isVisible(),
+                   "... one bottom row; " + juce::String ((int) bottom.size()) + " of the nine keys shown (RADIO among them; no skin key: POLAR only), the rest in MORE (FOLLOW: transport row, item 44)");
         }
         // ---- the other skins are as they were
         for (int skin : { 21, 0 })
@@ -1837,9 +1842,9 @@ struct Ui2Test
             const bool audioOk = skin == 21 ? (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible()) : (ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible());
             check (! ed.isPolarR2() && ed.tempoBox.steppersShown() && audioOk && ! ed.masterDial.isVisible() && ed.bankBar.isVisible() && ed.bankBar.getY() > ed.mixerBtn.getBottom(),
                    juce::String (skin == 21 ? "MUTATOR" : "WORKBENCH") + " is not changed by revision 2: - / + keys, " + (skin == 21 ? "AUDIO (PG-020)" : "model keys") + ", the banks bar in its own row");
-            ed.setSkin (22); ed.resized(); pump (5);
+            wear (ed, 22); ed.resized(); pump (5);
             const bool on = ed.isPolarR2() && ! ed.tempoBox.steppersShown();
-            ed.setSkin (skin); ed.resized(); pump (5);
+            wear (ed, skin); ed.resized(); pump (5);
             const bool audioBack = skin == 21 ? (ed.audioBtn.isVisible() && ! ed.a500Btn.isVisible()) : (ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible());
             check (on && ! ed.isPolarR2() && ed.tempoBox.steppersShown() && audioBack && ed.zoomIn.isVisible() && ! ed.masterDial.isVisible(), "... and comes back whole after a visit to POLAR");
         }
@@ -2205,9 +2210,9 @@ struct Ui2Test
             bool back = true;
             for (int via : { 21, 22 })
             {
-                ed.setSkin (via); ed.resized(); pump (5);
+                wear (ed, via); ed.resized(); pump (5);
                 const bool there = ed.audioBtn.isVisible() && ! ed.ledBtn.isVisible();
-                ed.setSkin (0); ed.resized(); pump (5);
+                wear (ed, 0); ed.resized(); pump (5);
                 back = back && there && ed.ledBtn.isVisible() && ed.steppedBtn.isVisible() && ed.a500Btn.isVisible() && ! ed.audioBtn.isVisible();
             }
             check (back, "... and after MUTATOR and POLAR the keys are back and AUDIO is gone");
@@ -2438,9 +2443,9 @@ struct Ui2Test
             check (! r.ed->tableNavBtn.isVisible(), "skin " + juce::String (skin) + ": no TABLE key (POLAR-first; Cmd+9 and the instrument's right-click as before)");
         }
         {
-            Rig r (22); r.ed->setSkin (0); r.ed->resized(); pump (5);
+            Rig r (22); wear (*r.ed, 0); r.ed->resized(); pump (5);
             const bool gone = ! r.ed->tableNavBtn.isVisible();
-            r.ed->setSkin (22); r.ed->resized(); pump (5);
+            wear (*r.ed, 22); r.ed->resized(); pump (5);
             check (gone && r.ed->tableNavBtn.isVisible(), "POLAR to a retro skin and back: the key goes and comes back with POLAR");
         }
     }
@@ -4764,7 +4769,7 @@ struct Ui2Test
         {
             Rig r (skin);
             const auto& t = M::live();
-            check (! t.polar() || skin == 22, "skin " + juce::String (skin) + ": not POLAR - its own keys, untouched by Feature Update 5");
+            check (! (t.polar() && prv::ui::Theme::skin.id == prv::ui::Theme::SkinId::Polar), "skin " + juce::String (skin) + ": not POLAR - its own keys, untouched by Feature Update 5");
         }
     }
     // ---------------------------------------------------------------- MF: the POLAR Mac feedback (14 Dec 2026, MF-001..MF-006)
@@ -7105,6 +7110,7 @@ struct Ui2Test
     #include "pw7_tests.inl"
     #include "pw8_tests.inl"
     #include "pw8r_tests.inl"
+    #include "polar_only_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -9415,7 +9421,7 @@ struct Ui2Test
             }
             check (bankOk, "item 22: with 16 tracks the bank holding track 12 (9-16) is outlined for 01 (" + bankWhy + ")");
             // MUTATOR: none of it
-            ed.setSkin (21); ed.resized(); pump (3); ed.tickActivity();
+            wear (ed, 21); ed.resized(); pump (3); ed.tickActivity();
             check (! ins.activityShown() && ins.list.rowStatusW == 0 && pat.instrumentTracks() == 0 && ins.list.getRowTooltip (0).isEmpty(),
                    "items 22 + 54: MUTATOR - no status zone, no outline, no tooltip (as before)");
         }
@@ -9828,11 +9834,11 @@ struct Ui2Test
             ed.setSize (1440, 940); pump (5);
             // the channel page: 8 keys in the page (a retro skin's - under POLAR the channel page is the EQ only since the owner testing
             // corrections, item 12: none there, the EQ instead); an instrument's: 4
-            ed.setSkin (0); pump (3);
+            wear (ed, 0); pump (3);
             ed.mixer.openChannel (0); pump (3);
             bool ch8 = true; for (int k = 0; k < 8; ++k) ch8 = ch8 && inPage (ed.mixer.channelInsertKey (k));
             ch8 = ch8 && ed.mixer.channelInsertKey (6).getProperties()["prvBadge"].toString() == "A" && ed.mixer.channelInsertKey (6).getButtonText().contains ("MULTI");
-            ed.setSkin (22); pump (3);
+            wear (ed, 22); pump (3);
             ed.mixer.openChannel (0); pump (3);
             bool eqOnly = ed.mixer.trackEqOnly() && ed.mixer.eqGraph.isVisible();
             for (int k = 0; k < 8; ++k) eqOnly = eqOnly && ! ed.mixer.channelInsertKey (k).isVisible();
@@ -12145,10 +12151,12 @@ struct Ui2Test
                 line ("        " + juce::String (d.first) + " x " + juce::String (d.second) + "  " + juce::String (skin == 0 ? names[0] : skin == 1 ? names[1] : skin == 21 ? names[3] : names[4]).paddedRight (' ', 10)
                       + "  whole-window paint " + juce::String (ms[k - 1], 1) + " ms   tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms");
             }
-            const bool within = ms[2] < 3.0 * std::max (ms[0], ms[1]) + 10.0 && ms[3] < 3.0 * std::max (ms[0], ms[1]) + 10.0;
-            check (within,
-                   juce::String (d.first) + " x " + juce::String (d.second) + ": the modern paint within 3x the retro skins' (" + juce::String (ms[2], 1) + " / " + juce::String (ms[3], 1)
-                   + " ms against " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms)" + (within ? juce::String() : " - each paint by skin (22 = POLAR, 21 = MUTATOR):" + each));
+            // (owner, 27 Dec 2026, NEW-094) POLAR is the app's look and is judged, by the same limit as before. MUTATOR is retired: measured against that limit and
+            // said, over it or not, but it doesn't stop a studio beta. Never a pass, never left out
+            const double limit = 3.0 * std::max (ms[0], ms[1]) + 10.0; const bool within = ms[3] < limit;
+            const juce::String size = juce::String (d.first) + " x " + juce::String (d.second), against = " ms, limit " + juce::String (limit, 1) + " (three times the retro skins' " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms, and 10)";
+            check (within, size + ": POLAR's whole paint within its limit: " + juce::String (ms[3], 1) + against + (within ? juce::String() : " - each paint by skin (22 = POLAR, 21 = MUTATOR):" + each));
+            line ("  EXTENDED (not judged for a studio beta)  " + size + ": MUTATOR's whole paint, a retired skin: " + juce::String (ms[2], 1) + against + (ms[2] < limit ? " - within" : " - OVER THE LIMIT (NEW-094); each paint:" + each));
         }
     }
 
@@ -12391,6 +12399,7 @@ int main (int argc, char** argv)
         { "fillCommands", true, [&] { Ui2Test::fillCommands (out); } },   // (PW-WP1, item 48)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
+        { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
         { "mf007Spectra", false, [&] { Ui2Test::mf007Spectra (out); } },   // (Mac feedback MF-007)
