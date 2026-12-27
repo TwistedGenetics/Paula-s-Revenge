@@ -9,6 +9,8 @@
 #include "../engine/GearMaps.h"
 #include "AkaiPanel.h"
 
+struct Ui2Test;
+
 namespace prv::ui
 {
 class MidiOutPage : public juce::Component
@@ -35,6 +37,7 @@ public:
     bool underTabs = false;   // (PW.7) as SynthPage's
     int  choiceCount() const { return devices.size(); }
     void choose (int row);
+    void useDevice (const juce::String& name);
     void moveKnob (int k, float v) { knobBar[k].setValue (v, true); }
     void learnCc (int k);
     void learnTrackKnob (int k);    // 0 = A (V), 1 = B (J) for the TRACK box's track
@@ -59,6 +62,7 @@ public:
     AkaiPanel& akai() { return *akaiPanel; }   // (the S1000 editor)
 
 private:
+    friend struct ::Ui2Test;   // (tools/gui_audit)
     std::unique_ptr<PixButton> paramBtn[kInstrumentKnobs];
     std::unique_ptr<AkaiPanel> akaiPanel;
     juce::String akaiStatus;
@@ -78,7 +82,7 @@ private:
     PixList list;
     juce::StringArray devices;
     PixButton rescanBtn { "RESCAN" }, cancelBtn { "CANCEL" };
-    PixButton changeBtn { "CHANGE DEVICE..." }, sampleBtn { "BACK TO A SAMPLE" }, panicBtn { "PANIC" }, closeBtn { "CLOSE" };
+    PixButton changeBtn { "CHANGE DEVICE..." }, instrBtn { "BACK TO INSTRUMENT" }, panicBtn { "PANIC" }, closeBtn { "CLOSE" };
     NumberBox chanBox { "CHANNEL", 1, 16, 1 }, bendBox { "BEND", 1, 48, 2 }, delayBox { "DELAY", -50, 200, 0 }, trackBox { "TRACK", 1, 16, 1 };
     PixButton chordsBtn { "CHORDS..." };
     PixButton onBtn { "ON", true }, clockBtn { "SEND MIDI CLOCK", true };

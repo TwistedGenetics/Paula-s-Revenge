@@ -39,4 +39,17 @@ inline void askLoadInto (const Instrument& current, int instrument, const juce::
     items.push_back ({ "CANCEL - NOTHING LOADED, INSTRUMENT " + hex + " AS IT IS", std::move (cancelled) });
     showMenu ("INSTRUMENT " + hex + " HOLDS " + instrumentHolds (current) + ": LOAD " + what.toUpperCase() + " INTO IT?", std::move (items));
 }
+
+// (PW.9, owner, 27 Dec 2026: nothing takes a loaded synth away without asking) the same question where nothing of the old instrument
+// can be kept: a recording kept, an instrument file, MIDI OUT, CV OUT. Asked for a synth, a plug-in, MIDI OUT or CV OUT - a sample goes
+// as it always did there, one undo step
+inline void askReplaceSynth (const Instrument& current, int instrument, const juce::String& what, std::function<void()> yes, std::function<void()> cancelled)
+{
+    if (! current.isPlugin() || ! menuHook()) { if (yes) yes(); return; }
+    const auto hex = juce::String::toHexString (instrument + 1).toUpperCase().paddedLeft ('0', 2);
+    std::vector<MenuItem> items;
+    items.push_back ({ "REPLACE " + instrumentHolds (current) + " (UNDO BRINGS IT BACK)", std::move (yes) });
+    items.push_back ({ "CANCEL - INSTRUMENT " + hex + " AS IT IS", std::move (cancelled) });
+    showMenu ("INSTRUMENT " + hex + " HOLDS " + instrumentHolds (current) + ": PUT " + what.toUpperCase() + " IN ITS PLACE?", std::move (items));
+}
 } // namespace prv::ui

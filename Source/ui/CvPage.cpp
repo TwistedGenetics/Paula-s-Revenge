@@ -86,18 +86,15 @@ CvOutPage::CvOutPage (PaulaProcessor& p) : proc (p)
         proc.withLock ([&] { inst().switchedOff = off; proc.player.setInstrumentOn (i, -1); if (off) if (auto* c = proc.cvAt (i)) c->allNotesOff (0); });
         refresh();
     };
-    sampleBtn.onClick = [this]
+    instrBtn.onClick = [this]
     {
-        const int i = proc.editorState.instrument;
-        setTuner (false);
-        proc.history.instrument (i, "BACK TO A SAMPLE");
-        proc.withLock ([&] { auto& in = inst(); in.plugin = in.cvOut = false; in.switchedOff = false; in.pluginKey.clear(); in.pluginName.clear(); });
-        proc.updateMixerEffects();
-        if (onChanged) onChanged();
-        if (onClose) onClose();
+        // (PW.9, owner, 27 Dec 2026) only a way back: it was BACK TO A SAMPLE, which emptied the instrument. Nothing here touches it -
+        // a synth goes only by LOAD, REPLACE or CLEAR, which ask, and undo brings it back
+        setTuner (false);   // (its page, the tuner off)
+        refresh();
     };
     for (juce::Component* c : std::initializer_list<juce::Component*> { &pitchBox, &gateBox, &velBox, &modBox, &scaleBox, &gateVBox, &octBox, &bendBox, &inputBox,
-                                &tunerBtn, &calBtn, &clearBtn, &sourcesBtn, &chordsBtn, &sampleBtn, &closeBtn, &onBtn })
+                                &tunerBtn, &calBtn, &clearBtn, &sourcesBtn, &chordsBtn, &instrBtn, &closeBtn, &onBtn })
         addAndMakeVisible (c);
     proc.cvTuneInput = juce::jlimit (0, kCvOutputs, prv::prefs().getIntValue ("cvTuneInput", 0));
 }
@@ -428,7 +425,7 @@ void CvOutPage::resized()
     }
     auto bottom = r.removeFromBottom (rowH);
     r.removeFromBottom (gap);
-    sampleBtn.setBounds (bottom.removeFromLeft (charsW (16))); bottom.removeFromLeft (gap);
+    instrBtn.setBounds (bottom.removeFromLeft (charsW (19))); bottom.removeFromLeft (gap);
     sourcesBtn.setBounds (bottom.removeFromLeft (charsW (13))); bottom.removeFromLeft (gap);
     chordsBtn.setBounds (bottom.getWidth() >= charsW (9) ? bottom.removeFromLeft (charsW (9)) : juce::Rectangle<int>());
     tunerArea = r.toFloat();

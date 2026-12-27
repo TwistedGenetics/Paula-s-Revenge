@@ -4104,15 +4104,15 @@ struct Ui2Test
             if (std::getenv ("UI2_DEBUG")) std::printf ("DBG replace %s stale %u/%u ed %p vis %d show %d bounds %s place %d ep %d\n", synthAt (3) ? synthAt (3)->getName().toRawUTF8() : "-", host.staleAsyncLoads, stale0, (void*) sp.pluginEditorArea().editor(), (int) sp.pluginEditorArea().isVisible(), (int) sp.pluginEditorArea().isShowing(), sp.pluginEditorArea().getBounds().toString().toRawUTF8(), sp.pluginEditorArea().currentPlace(), (int) sp.editorPage());
             check (synthAt (3) != nullptr && synthAt (3)->getName() == "PRV SYNTH A" && host.staleAsyncLoads > stale0 && sp.pluginEditorArea().editor() != nullptr,
                    "replaced while it loads: the newer plug-in is the instrument; the older load is dropped when it finishes (stale)");
-            // cancelled: back to a sample while it loads - nothing is kept of it
+            // cancelled: the instrument cleared while it loads - nothing is kept of it
             st.instrument = 4; ed.refreshAll(); sp.tick(); pump (2);
             const auto stale1 = host.staleAsyncLoads;
             const int alive0 = TestPluginCounters::instancesAlive.load();
             pick (sp, "PRV SYNTH ASYNC");
-            sp.sampleBtn.onClick();
+            ed.instruments.clearInstrument();
             pump (40);
             check (! song.instruments[4].isPlugin() && synthAt (4) == nullptr && host.staleAsyncLoads > stale1 && TestPluginCounters::instancesAlive.load() == alive0,
-                   "cancelled (BACK TO A SAMPLE while it loads): when it finishes it is let go at once - no instrument, no plug-in left alive");
+                   "cancelled (the instrument cleared while it loads): when it finishes it is let go at once - no instrument, no plug-in left alive");
             // a load that fails: said, silent, no retrying
             st.instrument = 5; ed.refreshAll(); ed.setView (V::Synth); pump (2);
             const int made1 = prv_test::TestPluginCounters::instancesMade.load();
@@ -4234,7 +4234,7 @@ struct Ui2Test
                + "), just loaded into a sample instrument - the expanded view by itself (EXPAND lit), the editor in it at its own size; no window");
         const auto bigI2 = ia.getBounds();
         bool keptI = inside (sp.changeBtn, sp) && inside (sp.knobsBtn, sp) && inside (sp.onBtn, sp) && inside (sp.expandBtn, sp) && inside (sp.detachBtn, sp) && inside (sp.closeBtn, sp);
-        bool foldedI = ! sp.outBox.isVisible() && ! sp.shapeBtn.isVisible() && ! sp.utility.isVisible() && ! sp.fxRow.isVisible() && ! sp.sampleBtn.isVisible();
+        bool foldedI = ! sp.outBox.isVisible() && ! sp.shapeBtn.isVisible() && ! sp.utility.isVisible() && ! sp.fxRow.isVisible() && ! sp.instrBtn.isVisible();
         check (sp.editorExpanded() && bigI2.getHeight() >= normalI.getHeight() * 3 / 2 && keptI && foldedI && ia.editor() != nullptr && ia.editor()->getWidth() == 760,
                "INSTRUMENT EXPAND: the editor area " + juce::String (bigI2.getWidth()) + " x " + juce::String (bigI2.getHeight()) + " (from " + juce::String (normalI.getHeight())
                + " high): the 760 x 440 editor at its own size; CHANGE PLUG-IN, KNOBS AND AUTO, ON, EXPAND, DETACH, CLOSE stay; the rows under them folded");
@@ -7111,6 +7111,7 @@ struct Ui2Test
     #include "pw8_tests.inl"
     #include "pw8r_tests.inl"
     #include "polar_only_tests.inl"
+    #include "pw9_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12399,6 +12400,7 @@ int main (int argc, char** argv)
         { "fillCommands", true, [&] { Ui2Test::fillCommands (out); } },   // (PW-WP1, item 48)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
+        { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } },
         { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },

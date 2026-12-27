@@ -40,6 +40,7 @@ public:
     enum class Op { Cut, Copy, Paste, Delete, Crop, Silence, Reverse, Normalise, FadeIn, FadeOut,
                     GainUp, GainDown, LoopToSel, ToMono };
     void apply (Op);
+    bool copyToNewInstrument();       // (PW.9) the highlight, or all of it, as a new instrument
     void undo();
     void redo();
     void selectAll();

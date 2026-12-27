@@ -1,5 +1,6 @@
 // Paula's Revenge - SAMPLE page
 #include "SamplePage.h"
+#include "LoadAsk.h"
 #include "modern/PolarPage.h"
 #include "../Prefs.h"
 
@@ -41,7 +42,7 @@ SamplePage::SamplePage (PaulaProcessor& p) : proc (p)
     playbackBtn.onClick = [this] { setTrigger (RecTrigger::WithPlayback); };
     recordBtn.onClick = [this] { record(); };
     stopBtn.onClick = [this] { stop(); };
-    keepBtn.onClick = [this] { keep(); };
+    keepBtn.onClick = [this] { askKeep(); };
     againBtn.onClick = [this] { again(); };
     trimBtn.onClick = [this] { savePrefs(); };
     normBtn.onClick = [this] { savePrefs(); };
@@ -336,6 +337,16 @@ void SamplePage::tick()
     }
     if (rs != TakeRecorder::State::Idle || recordBtn.getToggleState()) refreshButtons();
     repaint (meterArea.getUnion (clockArea).getUnion (waveArea));
+}
+
+// (PW.9) KEEP into an instrument that is a synth, a plug-in, MIDI OUT or CV OUT asks before the take goes in its place
+void SamplePage::askKeep()
+{
+    if (! hasTake()) return;
+    const int i = proc.editorState.instrument;
+    juce::Component::SafePointer<SamplePage> safe (this);
+    askReplaceSynth (proc.song.instruments[(size_t) i], i, "THIS TAKE", [safe, i] { if (safe != nullptr) { safe->proc.editorState.instrument = i; safe->keep(); } },
+                     [safe] { if (safe != nullptr) safe->status ("NOT KEPT YET - PICK ANOTHER INSTRUMENT, THEN KEEP"); });
 }
 
 bool SamplePage::keep()
@@ -638,7 +649,7 @@ bool SamplePage::keyPressed (const juce::KeyPress& k)
     const int code = k.getKeyCode();
     if (k.getModifiers().isCommandDown()) return false;
     if (code == juce::KeyPress::escapeKey) { if (onClose) onClose(); return true; }
-    if (code == juce::KeyPress::returnKey) { keep(); return true; }
+    if (code == juce::KeyPress::returnKey) { askKeep(); return true; }
     if (code == juce::KeyPress::backspaceKey || code == juce::KeyPress::deleteKey) { if (hasTake()) again(); return true; }
     const auto ch = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
     if (ch == 'r') { record(); return true; }

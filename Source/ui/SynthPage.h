@@ -51,7 +51,7 @@ public:
     void setKnobsOpen (bool open);
     bool knobsOpen() const { return knobsShown; }
     // (Checkpoint 13 review) the expanded editor view: EXPAND folds the info lines, OUTPUT / BEND, FILTER AND ENVELOPES,
-    // UTILITY, its FX row and BACK TO A SAMPLE / CHORDS away to give the editor their room (EXPAND is in the title row; ON moves
+    // UTILITY, its FX row and BACK TO INSTRUMENT / CHORDS away to give the editor their room (EXPAND is in the title row; ON moves
     // beside it); EXPAND again: the page exactly as it was. Kept while the app runs
     void setEditorExpanded (bool on);
     bool editorExpanded() const { return expanded; }
@@ -109,7 +109,7 @@ public:
 private:
     std::vector<juce::PluginDescription> choices;
     PixButton rescanBtn { "RESCAN" }, cancelBtn { "CANCEL" };
-    PixButton windowBtn { "OPEN PLUG-IN WINDOW" }, changeBtn { "CHANGE PLUG-IN..." }, sampleBtn { "BACK TO A SAMPLE" }, closeBtn { "CLOSE" };
+    PixButton windowBtn { "OPEN PLUG-IN WINDOW" }, changeBtn { "CHANGE PLUG-IN..." }, instrBtn { "BACK TO INSTRUMENT" }, closeBtn { "CLOSE" };
     NumberBox outBox { "OUTPUT", 0, 16, 0 }, bendBox { "BEND", 1, 48, 2 }, trackBox { "TRACK", 1, 16, 1 };
     PixButton learnK[kInstrumentKnobs] { PixButton ("LEARN"), PixButton ("LEARN"), PixButton ("LEARN"), PixButton ("LEARN") };
     PixButton clearK[kInstrumentKnobs] { PixButton ("CLEAR"), PixButton ("CLEAR"), PixButton ("CLEAR"), PixButton ("CLEAR") };

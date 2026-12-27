@@ -2761,6 +2761,15 @@ bool InstrumentPanel::saveInstrument (int r, const juce::String& name)
     return true;
 }
 
+// (PW.9) an instrument file over a synth, a plug-in, MIDI OUT or CV OUT asks first
+void InstrumentPanel::askLoadInstrument (int r, const juce::File& f)
+{
+    if (r < 0 || r >= kMaxInstruments) return;
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    askReplaceSynth (proc.song.instruments[(size_t) r], r, "THE INSTRUMENT " + f.getFileNameWithoutExtension(), [safe, r, f] { if (safe != nullptr) safe->loadInstrument (r, f); },
+                     [safe] { if (safe != nullptr) safe->status ("NOTHING LOADED - THE INSTRUMENT IS AS IT WAS"); });
+}
+
 bool InstrumentPanel::loadInstrument (int r, const juce::File& f)
 {
     if (r < 0 || r >= kMaxInstruments) return false;
@@ -2788,7 +2797,7 @@ void InstrumentPanel::browseInstrument (int r)
     chooser = std::make_unique<juce::FileChooser> ("Load an instrument", instrumentFolder(), juce::String ("*") + kInstrumentExt);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, r] (const juce::FileChooser& fc)
     {
-        if (safe != nullptr && fc.getResult().existsAsFile()) safe->loadInstrument (r, fc.getResult());
+        if (safe != nullptr && fc.getResult().existsAsFile()) safe->askLoadInstrument (r, fc.getResult());
     });
 }
 
@@ -2800,7 +2809,7 @@ void InstrumentPanel::showLoadInstrument (int r)
     std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
     std::vector<MenuItem> items;
     for (const auto& f : files)
-        items.push_back ({ f.getFileNameWithoutExtension().toUpperCase(), [safe, r, f] { if (safe != nullptr) safe->loadInstrument (r, f); } });
+        items.push_back ({ f.getFileNameWithoutExtension().toUpperCase(), [safe, r, f] { if (safe != nullptr) safe->askLoadInstrument (r, f); } });
     items.push_back ({ "ANOTHER FILE...", [safe, r] { if (safe != nullptr) safe->browseInstrument (r); } });
     items.push_back ({ "SHOW THE INSTRUMENTS FOLDER", [] { auto d = instrumentFolder(); d.createDirectory(); d.revealToUser(); } });
     showMenu ("LOAD INTO INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2)

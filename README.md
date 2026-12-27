@@ -570,12 +570,13 @@ EDIT in the instrument panel (or double-click the little waveform) opens a full-
 * **Zoom:** mouse wheel or ZOOM +/-, FIT SEL, FIT ALL. Click or drag the overview strip to move around. Zoomed right in, you see each sample as a step, the way Paula plays it.
 * **DRAW:** draw the waveform with the mouse.
 * **Edit:** CUT, COPY, PASTE, DELETE, CROP, SILENCE, REVERSE, MAX VOL (normalise), VOL −/+ (3 dB), FADE IN, FADE OUT, TO MONO. Edits work on the selection, or the whole sample if nothing is selected. Loop points, START / END and slices move with the audio when you cut, paste, resample or stretch.
+* **Copy a part to a new instrument:** highlight it, then `Cmd+D` (or right-click, or **TOOLS...** → **COPY TO A NEW INSTRUMENT**). It goes in the first free slot with this instrument's settings and effects, and the loop, slices and START / END that fall inside it. This sample stays as it is. UNDO takes the copy away. With nothing highlighted, the whole sample is copied.
 * **TOOLS...**: GAIN (any dB), NORMALISE, REMOVE DC, TRIM SILENCE (both ends), INSERT SILENCE (at the cursor), CROSSFADE LOOP (blends the end of the loop into what comes before its start, so the jump back is smooth), PITCH (± semitones, resampled: higher is shorter), SWAP LEFT / RIGHT, START / END from the selection or back to the whole sample, and SAVE SAMPLE. Each is an undo step.
 * **SAVE...** writes the sample to a WAV wherever you choose (16-bit, stereo kept, at the rate C-3 plays it at, so it sounds the same anywhere). The folder is remembered.
 * **START / END:** the **START** and **END** handles at the middle of the waveform set the part that plays (notes on the keys start at START) — drag them in and the rest is shaded and silent, but nothing is deleted (drag them out again for all of it). They're separate from the loop's **LOOP** / **LOOP END** handles at the top; a loop is cut at END. `9xx` offsets count from START, and SAVE MOD writes just START to END. Saved in the song, undoable.
 * **Loop:** **LOOP** turns the instrument's loop on (the selection, or the whole sample) and off. Drag the **S** and **E** handles at the top of the waveform to move the start and end; you hear the loop while you drag. LOOP / TO type exact values, SET LOOP loops the selection. **PING-PONG** plays the loop forwards then backwards instead of jumping back to the start (saved in songs; SAVE MOD stores it as a normal loop).
 * **Play:** PLAY plays from the cursor, ▶ SEL plays just the selection, REPEAT loops whatever's playing.
-* Keys: `Space` stops whatever is playing (the song too); when nothing is, it plays the sample, `Cmd+X/C/V`, `Cmd+A`, `Delete`, `Cmd+Z` / `Cmd+Shift+Z`, `←` `→` scroll, `↑` `↓` zoom, `Esc` close.
+* Keys: `Space` stops whatever is playing (the song too); when nothing is, it plays the sample, `Cmd+X/C/V`, `Cmd+D` (the highlight to a new instrument), `Cmd+A`, `Delete`, `Cmd+Z` / `Cmd+Shift+Z`, `←` `→` scroll, `↑` `↓` zoom, `Esc` close.
 * UNDO/REDO share the one history with every other page.
 
 
@@ -702,7 +703,9 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Return` | **Play and record**: plays the block with EDIT switched on; press again to stop, and EDIT goes off · `Shift+Return` the song · `Cmd+Return` plays the block from the cursor line (no record) |
 | Arrows | Move · `Shift+↑/↓` 4 lines · `Shift+←/→` track |
 | `Tab` / `Shift+Tab` | Next / previous track (in the pattern). On an instrument's pages: **EDIT → EQ/FX → PARAMS → the pattern**, and round again (`Shift+Tab` back) |
-| `PgUp` / `PgDn`, `Home` / `End` | Jump |
+| `Alt+←/→` | **The tracks before / after** (1-8, 9-16): the cursor keeps its line and column |
+| `Alt+Shift+←/→` | **The part of the block before / after** in VIEW 1/2, 1/4 or 1/8; otherwise 16 lines |
+| `PgUp` / `PgDn`, `Home` / `End` | The same as `Alt+Shift+←/→`; the first / last line (on a MacBook: `Fn` with the arrows) |
 | `[` `]` | Octave down / up — on every page (PARAMS, plug-in, MIDI out, sample editor, CHORDS, SAMPLE, mixer), also with a plug-in's own window in front |
 | `-` `=` | Previous / next instrument |
 | `Delete` (⌫) | Clear the selection, or the field under the cursor |
@@ -1362,7 +1365,7 @@ On TABLE, grains of the same note line up with each other, so with SPRAY and SPR
 Any instrument slot can play one of your instrument plug-ins instead of a sample:
 
 * Pick the instrument, press **LOAD** and the **VST / AU** tab (or right-click the instrument → **LOAD A VST / AU SYNTH...**), and double-click a plug-in in the list — type to search; RESCAN looks again after you install more. (PARAMS → **PLUG-IN / MIDI OUT...** gets there too.) The instrument list shows a note sign in front of the name.
-* **EDIT** (or OPEN PLUG-IN WINDOW) opens the plug-in's own window. **CHANGE PLUG-IN...** swaps it, **BACK TO A SAMPLE** turns the slot back into a normal sample instrument.
+* **EDIT** (or OPEN PLUG-IN WINDOW) opens the plug-in's own window. **CHANGE PLUG-IN...** swaps it. **BACK TO INSTRUMENT** only goes back to the instrument's own page: it never changes it. To make the slot a sample again, load a sample into it or CLEAR it; both ask first, and UNDO brings the synth back.
 * **FILTER AND ENVELOPES...** opens the PARAMS page for the plug-in: the same **VOL ENVELOPE**, **FILTER** (low / high / band-pass, cutoff, resonance, KEY) and **FILTER ENVELOPE** as a sample has, on the plug-in's sound. They start with each note the song or your keyboard plays on it (from where they are, so there's no click) and release when its last note ends — use VOL ENVELOPE to give a pad a slow fade-in or a drone a release, or the filter envelope for a pluck on any synth. **BACK TO THE PLUG-IN** returns. The button is lit, and the text next to it says what's on (`VOL ENV + LOW 2.0K`), while any of them is on. (They play with the plug-in as a whole, so with several notes at once they follow the newest one.)
 * **EQ** and **FX** on its bottom rows: its own EQ and effects (see Instrument EQ and effects).
 * **OUTPUT** picks the mixer strip it plays into. **AUTO** means the track that played its latest note (and for what you play on the keys, the track the cursor is on), so that track's EQ, inserts and sends apply — the same in the song, in RENDER WAV and when you bounce a highlighted part.

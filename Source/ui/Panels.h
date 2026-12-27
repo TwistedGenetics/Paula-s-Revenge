@@ -331,6 +331,7 @@ public:
     void soloInstrument (int instrument, bool additive);   // (item 41) SOLO by instrument: the key, MORE's line, tests
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back
     bool saveInstrument (int instrument, const juce::String& name);   // (the name prompt's answer; tests)
+    void askLoadInstrument (int instrument, const juce::File&);
     bool loadInstrument (int instrument, const juce::File&);
     void renameInstrument (int instrument);                 // (PG-006) its name in a box in its row
     juce::Rectangle<int> nameZone (int row) const;         // where a row's name is (in this panel)

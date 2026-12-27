@@ -262,11 +262,15 @@ void TrackBankBar::mouseDown (const juce::MouseEvent& e)
         }
 }
 
-void PatternEditor::showOtherHalf()
+void PatternEditor::showOtherHalf() { stepTracks (1); }
+
+void PatternEditor::stepTracks (int dir)
 {
-    // the next page of tracks (from the last, back to the first), the cursor on the same place there
+    // the page of tracks after / before (from the last, back to the first), the cursor on the same place there: its line, its column
     const int nt = proc.song.numTracks, pg = pageTracks();
-    const int first = firstTrack(), next = first + pg >= nt ? 0 : first + pg;
+    const int pages = std::max (1, (nt + pg - 1) / pg);
+    if (pages <= 1) { if (onStatus) onStatus ("ALL " + juce::String (nt) + " TRACKS ARE SHOWN"); return; }
+    const int first = firstTrack(), next = ((first / pg + dir) % pages + pages) % pages * pg;
     st.track = std::min (nt - 1, next + (st.track - first));
     const int f2 = firstTrack();
     if (onStatus) onStatus ("TRACKS " + juce::String (f2 + 1) + "-" + juce::String (std::min (nt, f2 + pg)));
@@ -3727,6 +3731,17 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     if (mods.isAltDown() && ! cmd && (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey))
     {
         if (onMoveSequence) onMoveSequence (code == juce::KeyPress::upKey ? -1 : 1);
+        return true;
+    }
+
+    // --- (PW.9, owner) the pages, without the mouse: Alt+Left / Right the tracks before / after (1-8, 9-16); with Shift the part of the block
+    // before / after in VIEW 1/2, 1/4 and 1/8 (Page Up / Down's own, for a keyboard without them; 16 lines where nothing is paged)
+    if (mods.isAltDown() && ! cmd && ! mods.isCtrlDown() && (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey))
+    {
+        const int d = code == juce::KeyPress::leftKey ? -1 : 1;
+        if (! shift) stepTracks (d);
+        else if (pagedView()) gotoPage (pageOf (st.line) + d);
+        else { letGoOfFollow(); moveLine (16 * d); }
         return true;
     }
 

@@ -7,6 +7,8 @@
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 
+struct Ui2Test;
+
 namespace prv::ui
 {
 juce::String cvOutName (int output);   // "OFF", "OUT 3"...
@@ -47,13 +49,14 @@ public:
     static constexpr double kCalLow = -2.5, kCalHigh = 2.5, kCalStep = 0.25;   // the voltages AUTO-TUNE measures
 
 private:
+    friend struct ::Ui2Test;   // (tools/gui_audit)
     PaulaProcessor& proc;
     NumberBox pitchBox { "PITCH OUT", 0, kCvOutputs, 3 }, gateBox { "GATE OUT", 0, kCvOutputs, 4 },
               velBox { "VEL OUT", 0, kCvOutputs, 0 }, modBox { "MOD OUT", 0, kCvOutputs, 0 };
     NumberBox scaleBox { "FULL SCALE", 10, 200, 100 }, gateVBox { "GATE", 5, 120, 50 }, octBox { "OCTAVE", -4, 4, 0 }, bendBox { "BEND", 1, 48, 12 };
     NumberBox inputBox { "INPUT", 0, kCvOutputs, 0 };
     PixButton tunerBtn { "TUNER", true }, calBtn { "AUTO-TUNE" }, clearBtn { "MAP..." };   // MAP...: LOAD a saved map, CLEAR
-    PixButton sourcesBtn { "CV SOURCES..." }, chordsBtn { "CHORDS..." }, sampleBtn { "BACK TO A SAMPLE" }, closeBtn { "CLOSE" }, onBtn { "ON", true };
+    PixButton sourcesBtn { "CV SOURCES..." }, chordsBtn { "CHORDS..." }, instrBtn { "BACK TO INSTRUMENT" }, closeBtn { "CLOSE" }, onBtn { "ON", true };
     juce::Rectangle<float> titleArea, infoArea, tunerArea, mapArea;
     std::map<int, int> heldKeys;
     int shown = -1;

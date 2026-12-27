@@ -34,6 +34,7 @@ public:
     // actions (buttons; tests call them too)
     void record();                     // RECORD: arm / start (again: STOP)
     void stop();
+    void askKeep();
     bool keep();                       // the take into the instrument
     void again();                      // throw the take away and record again
     void setSource (int s);            // PaulaProcessor::SourceInput / SourceResample / SourceRadio

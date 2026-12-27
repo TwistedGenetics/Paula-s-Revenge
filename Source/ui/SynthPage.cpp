@@ -147,15 +147,13 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
     editorArea.canExpand = [this] { return ! expanded && editorPage(); };
     editorArea.expandPage = [this] (bool on) { setEditorExpanded (on); };
-    sampleBtn.onClick = [this]
+    instrBtn.onClick = [this]
     {
-        // back to an ordinary (empty) sample instrument
-        const int i = proc.editorState.instrument;
-        proc.history.instrument (i, "BACK TO A SAMPLE");
-        proc.withLock ([&] { auto& in = inst(); in.plugin = false; in.switchedOff = false; in.pluginKey.clear(); in.pluginName.clear(); in.pluginState.clear(); });
-        proc.updateMixerEffects();
-        if (onChanged) onChanged();
-        if (onClose) onClose();
+        // (PW.9, owner, 27 Dec 2026) only a way back: it was BACK TO A SAMPLE, which emptied the instrument. Nothing here touches it -
+        // a synth goes only by LOAD, REPLACE or CLEAR, which ask, and undo brings it back
+        if (knobsShown) setKnobsOpen (false);
+        if (expanded) setEditorExpanded (false);
+        openWindow();   // (a built-in synth: its panel; CHOPPAGE: its own; a VST3 / AU: its page, its window in front)
     };
     closeBtn.onClick = [this] { if (onClose) onClose(); };
     backBtn.onClick = [this] { if (onBack) onBack(); else if (onClose) onClose(); };
@@ -194,7 +192,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     learnA.onClick = [this] { learnTrackKnob (0); };
     learnB.onClick = [this] { learnTrackKnob (1); };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &list, &rescanBtn, &cancelBtn, &windowBtn, &changeBtn, &sampleBtn, &closeBtn,
+    for (auto* c : std::initializer_list<juce::Component*> { &list, &rescanBtn, &cancelBtn, &windowBtn, &changeBtn, &instrBtn, &closeBtn,
                                                              &outBox, &bendBox, &trackBox, &learnA, &learnB, &onBtn })
         addChildComponent (c);
     for (int k = 0; k < kInstrumentKnobs; ++k) { addChildComponent (learnK[k]); addChildComponent (clearK[k]); }
@@ -400,7 +398,7 @@ void SynthPage::refresh()
     search.setVisible (browsing);
     rescanBtn.setVisible (browsing);
     cancelBtn.setVisible (browsing);
-    for (auto* c : std::initializer_list<juce::Component*> { &windowBtn, &changeBtn, &sampleBtn, &outBox, &bendBox, &trackBox, &learnA, &learnB, &onBtn, &chordsBtn })
+    for (auto* c : std::initializer_list<juce::Component*> { &windowBtn, &changeBtn, &instrBtn, &outBox, &bendBox, &trackBox, &learnA, &learnB, &onBtn, &chordsBtn })
         c->setVisible (plug);
     for (int k = 0; k < kInstrumentKnobs; ++k) { learnK[k].setVisible (plug); clearK[k].setVisible (plug); }
     // (TB4 owner feedback, PG-025) POLAR: DETACH / ATTACH in place of OPEN PLUG-IN WINDOW; KNOBS AND AUTO folds its rows
@@ -420,7 +418,7 @@ void SynthPage::refresh()
     expandBtn.setVisible (ep && ! PluginEditorArea::floatingOnly);   // (M-9: no EXPAND)
     expandBtn.setToggleState (expanded, juce::dontSendNotification);
     if (expandedNow())
-        for (auto* c : std::initializer_list<juce::Component*> { &outBox, &bendBox, &shapeBtn, &utility, &fxRow, &sampleBtn, &chordsBtn })
+        for (auto* c : std::initializer_list<juce::Component*> { &outBox, &bendBox, &shapeBtn, &utility, &fxRow, &instrBtn, &chordsBtn })
             c->setVisible (false);   // (folded away; ON stays, in the key row)
     knobsBtn.setToggleState (knobsShown, juce::dontSendNotification);
     knobsBtn.setButtonText (knobsShown ? "KNOBS AND AUTO: HIDE" : "KNOBS AND AUTO");
@@ -755,7 +753,7 @@ void SynthPage::layoutPolar()
     }
     infoArea = {};
     top.removeFromRight (s3 * 2);
-    for (auto* b : { &chordsBtn, &sampleBtn, &knobsBtn, &changeBtn }) if (b->isVisible()) put (*b, w (*b)); else b->setBounds ({});
+    for (auto* b : { &chordsBtn, &instrBtn, &knobsBtn, &changeBtn }) if (b->isVisible()) put (*b, w (*b)); else b->setBounds ({});
     titleArea = top.toFloat();
     // the instrument's own settings, along the foot: ON, OUT, BEND, UTILITY, its filter and envelopes, its effects
     auto low = r.removeFromBottom (kh); r.removeFromBottom (gap);
@@ -827,7 +825,7 @@ void SynthPage::resized()
         const int w = (row.getWidth() - gap * 3) / 4;
         changeBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
         knobsBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
-        sampleBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
+        instrBtn.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
         chordsBtn.setBounds (row);
         windowBtn.setBounds ({});
         fxRow.setBounds (r.removeFromBottom (rowH)); r.removeFromBottom (gap);
@@ -880,9 +878,9 @@ void SynthPage::resized()
         return;
     }
     {
-        // the bottom row: back to a sample, and the chord table (for CHORD)
+        // the bottom row: BACK TO INSTRUMENT, and the chord table (for CHORD)
         auto row = r.removeFromBottom (rowH);
-        sampleBtn.setBounds (row.removeFromLeft (charsW (16))); row.removeFromLeft (gap * 3);
+        instrBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap * 3);
         chordsBtn.setBounds (row.getWidth() >= charsW (9) ? row.removeFromLeft (charsW (9)) : juce::Rectangle<int>());
     }
     r.removeFromBottom (gap);

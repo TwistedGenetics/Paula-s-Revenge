@@ -52,7 +52,8 @@ public:
     int  allTracksWanted() const { return allMode; }
     float rowHeightForTest() const { return rowH(); }        // (tools: the measured row height)
     float rowsAreaForTest() const { return rowsArea(); }     // (tools: the height the rows have)
-    void showOtherHalf();             // the next page of tracks: 5-8, 9-12... (BIG VIEW: 4 a page, else 8; the cursor goes to the same place there)
+    void showOtherHalf();
+    void stepTracks (int dir);   // (PW.9) the page of tracks before (-1) / after (1)             // the next page of tracks: 5-8, 9-12... (BIG VIEW: 4 a page, else 8; the cursor goes to the same place there)
     void setTrackCount (int n);       // (v0.94) TRACKS: 1-16 (an undo step; a track taken away keeps its notes, hidden)
     void showTracksMenu();            // ADD A TRACK / TAKE ONE AWAY
     void fillEvery (int lines);       // (v0.95) FILL: the highlight's (or cursor's) first note every n lines

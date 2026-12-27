@@ -10,6 +10,7 @@
 #include "../engine/TimeStretch.h"
 #include "../engine/Slicer.h"
 #include "../engine/SampleTools.h"
+#include "../engine/Bounce.h"
 #include "../Prefs.h"
 
 namespace prv::ui
@@ -370,6 +371,51 @@ void SampleEditor::commit (Instrument&& edited, const juce::String& what)
 
 void SampleEditor::undo() { stop(); proc.history.undo(); }
 void SampleEditor::redo() { stop(); proc.history.redo(); }
+
+// (PW.9, owner) the highlight (or all of it) as an instrument of its own, in the first free slot: this one's settings and effects, its loop,
+// slice points and START / END where they fall inside. This sample and every other instrument stay as they are; one undo step. The new one is
+// then the one shown and played
+bool SampleEditor::copyToNewInstrument()
+{
+    const Instrument& cur = inst();
+    if (! cur.hasData() || cur.isPlugin()) { if (onStatus) onStatus ("THIS INSTRUMENT HAS NO SAMPLE"); return false; }
+    const int src = proc.editorState.instrument, to = firstFreeInstrument (proc.song);
+    if (to < 0) { if (onStatus) onStatus ("NOT COPIED: ALL 63 INSTRUMENTS ARE IN USE - CLEAR ONE FIRST"); return false; }
+    const bool sel = hasSel();
+    const int a = sel ? selA : 0, b = sel ? selB : length();
+    Instrument e = cur;
+    e.data.assign (cur.data.begin() + a, cur.data.begin() + b);
+    if (cur.isStereo()) e.dataR.assign (cur.dataR.begin() + a, cur.dataR.begin() + b); else e.dataR.clear();
+    if (e.loopLength >= 4)
+    {
+        const int ls = juce::jlimit (0, b - a, cur.loopStart - a), le = juce::jlimit (0, b - a, cur.loopStart + cur.loopLength - a);
+        e.loopStart = ls; e.loopLength = le - ls;
+        if (! e.isLooped()) e.loopStart = e.loopLength = 0;
+    }
+    e.slices.clear();
+    for (int p : cur.slices) if (p > a && p < b) e.slices.push_back (p - a);
+    if (! e.slices.empty()) e.slices.insert (e.slices.begin(), 0);
+    e.playStart = cur.playStart > a && cur.playStart < b ? cur.playStart - a : 0;
+    e.playEnd = cur.playEnd > a + e.playStart && cur.playEnd < b ? cur.playEnd - a : 0;
+    e.phrases.clear(); e.layerFrom = e.layerTrack = -1;   // (a phrase plays notes, a layer follows a track: the original's own)
+    const juce::String base = cur.name.empty() ? "SAMPLE " + juce::String::toHexString (src + 1).toUpperCase().paddedLeft ('0', 2) : juce::String (cur.name);
+    if (sel) { e.name = (base.substring (0, 17).trimEnd() + " PART").toStdString(); e.sourcePath.clear(); e.sourceRel.clear(); }   // (no longer the file it came from)
+    FxSlot fx[kInstInserts]; for (int k = 0; k < kInstInserts; ++k) fx[k] = proc.song.mixer.inst[src][k];
+    stop();
+    proc.history.instrument (to, sel ? "COPY SELECTION TO NEW INSTRUMENT" : "COPY SAMPLE TO NEW INSTRUMENT");
+    proc.withLock ([&]
+    {
+        std::swap (proc.song.instruments[(size_t) to], e);
+        for (int k = 0; k < kInstInserts; ++k) std::swap (proc.song.mixer.inst[to][k], fx[k]);
+    });
+    proc.updateMixerEffects();
+    proc.editorState.instrument = to;
+    instrumentSelected();
+    if (onChanged) onChanged();
+    auto hex = [] (int i) { return juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2); };
+    if (onStatus) onStatus (fmt (b - a) + " SAMPLES COPIED TO INSTRUMENT " + hex (to) + " - " + hex (src) + " IS AS IT WAS (UNDO TAKES THE COPY AWAY)");
+    return true;
+}
 
 // ------------------------------------------------------------------ editing
 void SampleEditor::apply (Op op)
@@ -1238,6 +1284,7 @@ void SampleEditor::mouseDown (const juce::MouseEvent& e)
         auto click = [safe] (PixButton SampleEditor::* b) { return [safe, b] { if (safe != nullptr && ((*safe).*b).onClick) ((*safe).*b).onClick(); }; };
         showMenu ("SAMPLE", {
             { "CUT", click (&SampleEditor::cutBtn) }, { "COPY", click (&SampleEditor::copyBtn) }, { "PASTE", click (&SampleEditor::pasteBtn) },
+            { hasSel() ? "COPY THE HIGHLIGHT TO A NEW INSTRUMENT (CMD+D)" : "COPY IT ALL TO A NEW INSTRUMENT (CMD+D)", [safe] { if (safe != nullptr) safe->copyToNewInstrument(); } },
             { "DELETE", click (&SampleEditor::deleteBtn) }, { "CROP", click (&SampleEditor::cropBtn) }, { "SILENCE", click (&SampleEditor::silenceBtn) },
             { "MAX VOL", click (&SampleEditor::normBtn) }, { "REVERSE", click (&SampleEditor::reverseBtn) },
             { "FADE IN", click (&SampleEditor::fadeInBtn) }, { "FADE OUT", click (&SampleEditor::fadeOutBtn) },
@@ -1528,6 +1575,7 @@ bool SampleEditor::keyPressed (const juce::KeyPress& k)
         if (ch == 'c') { apply (Op::Copy); return true; }
         if (ch == 'v') { apply (Op::Paste); return true; }
         if (ch == 'a') { selectAll(); return true; }
+        if (ch == 'd' && ! m.isShiftDown() && ! m.isAltDown()) { copyToNewInstrument(); return true; }
         return false;
     }
     if (code == juce::KeyPress::spaceKey)
@@ -1841,6 +1889,7 @@ void SampleEditor::showTools()
     auto tool = [safe] (Tool t, double v = 0) { return [safe, t, v] { if (safe != nullptr) safe->applyTool (t, v); }; };
     const juce::String where = hasSel() ? " (THE SELECTION)" : "";
     showMenu ("SAMPLE TOOLS" + where, {
+        { "COPY TO A NEW INSTRUMENT" + where + " (CMD+D)", [safe] { if (safe != nullptr) safe->copyToNewInstrument(); } },
         { "SPLIT INTO STEMS... (DRUMS, BASS, OTHER, VOCALS)", [safe] { if (safe != nullptr && safe->onStems) safe->onStems(); } },
         { "GAIN... (DB)", [safe] { if (safe != nullptr) safe->askValue ("Gain", "Gain in dB (-48 to +48)", 3.0, [safe] (double v) { if (safe != nullptr) safe->applyTool (Tool::Gain, v); }); } },
         { "NORMALISE (MAX VOL)", [safe] { if (safe != nullptr) safe->apply (Op::Normalise); } },

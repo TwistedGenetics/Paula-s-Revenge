@@ -2508,7 +2508,7 @@ bool PaulaEditor::showSavedInstruments (int i)
     {
         if (k < 0 || k >= files.size()) return;
         const auto back = returnView; synthTilesOpen = false; synthTiles.setVisible (false);
-        setView (back); instruments.loadInstrument (i, files[k]);
+        setView (back); instruments.askLoadInstrument (i, files[k]);
     };
     if (proc.editorState.view != View::Browser) setView (View::Browser);
     synthTilesOpen = true;
@@ -2708,6 +2708,16 @@ void PaulaEditor::makeChoppageNow()
 }
 
 void PaulaEditor::makeCvOut()
+{
+    // (PW.9) a synth, a plug-in or MIDI OUT there goes only if you say so
+    const int at = proc.editorState.instrument;
+    if (proc.song.instruments[(size_t) at].isCvOut()) { setView (View::CvOut); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::askReplaceSynth (proc.song.instruments[(size_t) at], at, "CV OUT", [safe, at] { if (safe != nullptr) { safe->proc.editorState.instrument = at; safe->makeCvOutNow(); } },
+                              [safe] { if (safe != nullptr) safe->setStatus ("NOTHING CHANGED"); });
+}
+
+void PaulaEditor::makeCvOutNow()
 {
     // this instrument plays a modular through the interface's outputs
     const int i = proc.editorState.instrument;
@@ -4481,6 +4491,10 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         { KP (KP::upKey, c | al, 0), "LOOP: MOVE IT UP BY ITS LENGTH", "PLAY", true, nullptr, {} },
         { KP (KP::rightKey, c | al, 0), "LOOP: DOUBLE ITS LENGTH", "PLAY", true, nullptr, {} },
         { KP (KP::leftKey, c | al, 0), "LOOP: HALVE ITS LENGTH", "PLAY", true, nullptr, {} },
+        { KP (KP::leftKey, al, 0), "TRACKS: THE PAGE BEFORE (1-8, 9-16)", "VIEW", true, nullptr, {} },
+        { KP (KP::rightKey, al, 0), "TRACKS: THE NEXT PAGE (1-8, 9-16)", "VIEW", true, nullptr, {} },
+        { KP (KP::leftKey, al | sh, 0), "BLOCK VIEW: THE PART BEFORE (1/2, 1/4, 1/8)", "VIEW", true, nullptr, {} },
+        { KP (KP::rightKey, al | sh, 0), "BLOCK VIEW: THE NEXT PART (1/2, 1/4, 1/8)", "VIEW", true, nullptr, {} },
         { KP ('d', c | sh, 0), "CLONE IN PLACE (THE SEQUENCE POSITION GETS ITS OWN COPY)", "BLOCK", false, nullptr, {} },
         { KP ('i', c | sh, 0), "SOLO THE SELECTED INSTRUMENT", "INSTRUMENT", false, nullptr, {} },
         { KP ('m', c | sh, 0), "MUTE THE CURSOR'S TRACK", "MIXER", false, nullptr, {} },

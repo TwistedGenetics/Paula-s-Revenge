@@ -1,5 +1,6 @@
 // Paula's Revenge - a MIDI-out instrument's page
 #include "MidiOutPage.h"
+#include "LoadAsk.h"
 #include "modern/PolarPage.h"
 #include "ChoiceBox.h"
 
@@ -22,14 +23,13 @@ MidiOutPage::MidiOutPage (PaulaProcessor& p) : proc (p)
     changeBtn.onClick = [this] { setBrowsing (true); };
     panicBtn.onClick = [this] { proc.midiPanic(); if (onStatus) onStatus ("PANIC: ALL NOTES OFF ON EVERY MIDI OUTPUT"); };
     closeBtn.onClick = [this] { if (onClose) onClose(); };
-    sampleBtn.onClick = [this]
+    instrBtn.onClick = [this]
     {
-        const int i = proc.editorState.instrument;
-        proc.history.instrument (i, "BACK TO A SAMPLE");
-        proc.withLock ([&] { auto& in = inst(); in.plugin = in.midiOut = false; in.switchedOff = false; in.pluginKey.clear(); in.pluginName.clear(); });
-        proc.updateMixerEffects();
-        if (onChanged) onChanged();
-        if (onClose) onClose();
+        // (PW.9, owner, 27 Dec 2026) only a way back: it was BACK TO A SAMPLE, which emptied the instrument. Nothing here touches it -
+        // a synth goes only by LOAD, REPLACE or CLEAR, which ask, and undo brings it back
+        learner.cancel(); ccLearn = -1; controlsOpen = false;
+        setBrowsing (false);   // (its page, the lists closed)
+        resized(); repaint();
     };
 
     chanBox.labelChars = 8; chanBox.valueChars = 2;
@@ -97,7 +97,7 @@ MidiOutPage::MidiOutPage (PaulaProcessor& p) : proc (p)
     akaiPanel->onStatus = [this] (const juce::String& t) { akaiStatus = t; repaint(); };
     addChildComponent (*akaiPanel);
     addChildComponent (controlsBtn);
-    for (auto* c : std::initializer_list<juce::Component*> { &list, &rescanBtn, &cancelBtn, &changeBtn, &sampleBtn, &panicBtn, &closeBtn,
+    for (auto* c : std::initializer_list<juce::Component*> { &list, &rescanBtn, &cancelBtn, &changeBtn, &instrBtn, &panicBtn, &closeBtn,
                                                              &chanBox, &bendBox, &delayBox, &trackBox, &onBtn, &clockBtn, &learnA, &learnB })
         addChildComponent (c);
 }
@@ -160,6 +160,16 @@ void MidiOutPage::choose (int row)
 {
     if (row < 0 || row >= devices.size()) return;
     const auto name = devices[row];
+    const int i = proc.editorState.instrument;
+    if (inst().isMidiOut()) { useDevice (name); return; }
+    // (PW.9) a synth, a plug-in or CV OUT there goes only if you say so
+    juce::Component::SafePointer<MidiOutPage> safe (this);
+    askReplaceSynth (inst(), i, "MIDI OUT " + name, [safe, i, name] { if (safe != nullptr) { safe->proc.editorState.instrument = i; safe->useDevice (name); } },
+                     [safe] { if (safe != nullptr && safe->onStatus) safe->onStatus ("NOTHING CHANGED"); });
+}
+
+void MidiOutPage::useDevice (const juce::String& name)
+{
     const int i = proc.editorState.instrument;
     const bool was = inst().isMidiOut();
     proc.history.instrument (i, "MIDI OUT " + name.toUpperCase());
@@ -237,7 +247,7 @@ void MidiOutPage::refresh()
     list.setVisible (browsing);
     rescanBtn.setVisible (browsing);
     cancelBtn.setVisible (browsing);
-    for (auto* c : std::initializer_list<juce::Component*> { &changeBtn, &sampleBtn, &panicBtn, &chanBox, &bendBox, &delayBox, &trackBox,
+    for (auto* c : std::initializer_list<juce::Component*> { &changeBtn, &instrBtn, &panicBtn, &chanBox, &bendBox, &delayBox, &trackBox,
                                                              &onBtn, &clockBtn, &learnA, &learnB, &chordsBtn })
         c->setVisible (midi);
     const int gr = midi ? inst().midiGear : 0;
@@ -601,9 +611,9 @@ void MidiOutPage::resized()
         return;
     }
     {
-        // the bottom row: back to a sample, and the chord table (for CHORD)
+        // the bottom row: BACK TO INSTRUMENT, and the chord table (for CHORD)
         auto row = r.removeFromBottom (rowH);
-        sampleBtn.setBounds (row.removeFromLeft (charsW (16))); row.removeFromLeft (gap * 3);
+        instrBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap * 3);
         chordsBtn.setBounds (row.getWidth() >= charsW (9) ? row.removeFromLeft (charsW (9)) : juce::Rectangle<int>());
     }
     r.removeFromBottom (gap);
@@ -611,7 +621,7 @@ void MidiOutPage::resized()
     r.removeFromTop (gap);
     {
         auto row = r.removeFromTop (rowH);
-        changeBtn.setBounds (row.removeFromLeft (charsW (16))); row.removeFromLeft (gap * 3);
+        changeBtn.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap * 3);
         panicBtn.setBounds (row.removeFromLeft (charsW (5)));
     }
     r.removeFromTop (gap);
@@ -687,7 +697,7 @@ void MidiOutPage::resized()
     {
         auto row = r.removeFromTop (rowH);
         trackBox.setBounds (row.removeFromLeft (trackBox.preferredWidth (px))); row.removeFromLeft (gap * 2);
-        learnA.setBounds (row.removeFromLeft (charsW (16))); row.removeFromLeft (gap);
+        learnA.setBounds (row.removeFromLeft (charsW (19))); row.removeFromLeft (gap);
         learnB.setBounds (row.removeFromLeft (std::min (row.getWidth(), charsW (16))));
     }
 }
