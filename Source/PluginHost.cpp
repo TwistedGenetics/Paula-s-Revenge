@@ -579,9 +579,17 @@ std::unique_ptr<Effect> PluginHost::create (int slotIndex, const FxSlot& slot, d
 // front of it (on the Mac, also over the app in full screen), its close handled after the click and found by itself
 struct PluginHost::Window : public juce::DocumentWindow
 {
+    // (NEW-050, PW.8 review R02) Linux / X11 only: the window is made once it has its editor and its place. Made first, as elsewhere, it exists for
+    // a moment at JUCE's starting size, 128 x 128 in the corner, and with the machine busy the window manager's late word about that one was taken
+    // for a move and sent back: the plug-in's window stayed there, that small. Mac and Windows place a window at once and are as they were
+   #if JUCE_LINUX
+    static constexpr bool kPlacedFirst = true;
+   #else
+    static constexpr bool kPlacedFirst = false;
+   #endif
     Window (PluginHost& h, juce::AudioPluginInstance& e, const juce::String& title, std::unique_ptr<juce::AudioProcessorEditor> ed,
             Presenter* by, int pl)
-        : juce::DocumentWindow (title, juce::Colours::black, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
+        : juce::DocumentWindow (title, juce::Colours::black, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton, ! kPlacedFirst),
           host (h), fx (e), ownerId (by != nullptr ? by->presenterId : 0), place (pl)
     {
         setUsingNativeTitleBar (true);
@@ -612,6 +620,7 @@ struct PluginHost::Window : public juce::DocumentWindow
             }
             else setBounds (getBounds().constrainedWithin (area));
         }
+        if (kPlacedFirst) juce::ResizableWindow::addToDesktop();
         // (the hosted VST3 view swallows every key, so listen before it gets them)
         addKeyListener (&host.keyRouter);
         editor->addKeyListener (&host.keyRouter);

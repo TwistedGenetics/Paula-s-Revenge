@@ -9,6 +9,9 @@
 // E: GUI performance - a whole-window paint and the 60 Hz tick, retro against modern
 // F: the audio thread - processBlock running flat out while the window paints; the CPU read-out's own cost
 #include <JuceHeader.h>
+#if JUCE_LINUX
+ #include <dlfcn.h>
+#endif
 #include <chrono>
 #include <csignal>
 #include <functional>
@@ -104,8 +107,10 @@ struct Rig
 {
     std::unique_ptr<PaulaProcessor> proc;
     std::unique_ptr<PaulaEditor> ed;
+    inline static bool keepDrawKeys = false;   // (PW.8 review R04: a second start of the app on the same computer)
     explicit Rig (int skin, int w = 1440, int h = 940)
     {
+        if (! keepDrawKeys) for (auto* k : { "drawGrid", "drawSnap", "drawSnapLevel" }) prv::prefs().removeValue (k);
         proc = std::make_unique<PaulaProcessor>();
         proc->prepareToPlay (48000, 480);
         proc->replaceSong (std::move (*song()));
@@ -4594,12 +4599,13 @@ struct Ui2Test
         const auto area = home != nullptr ? home->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
         // over the app's window, moved off the middle of its screen
         ed.setTopLeftPosition (area.getX() + area.getWidth() / 8, area.getY() + area.getHeight() / 10); pump (300);
-        detach (true);
+        const auto remembered = r.proc->pluginHost.windowPos.count (fxi) ? r.proc->pluginHost.windowPos[fxi].toString() : juce::String ("nowhere");
+        mx.detachBtn.onClick(); juce::String went; for (int ms : { 0, 10, 40, 250 }) { if (ms) pump (ms); if (auto* q = pluginWindowFor (fxi)) went << " [+" << ms << ": JUCE " << q->getScreenBounds().toString() << ", the system " << systemPlace (*q) << "]"; }   // (NEW-050: said when it fails)
         auto* w = pluginWindowFor (fxi);
         const auto app = ed.getScreenBounds();
         check (w != nullptr && app.contains (w->getScreenBounds().getCentre()) && displays.getDisplayForRect (w->getScreenBounds()) == displays.getDisplayForRect (app),
                t + ": DETACH with the app's window moved - its window opens over the app's window (centre " + (w ? w->getScreenBounds().getCentre().toString() : juce::String ("-"))
-               + " in " + app.toString() + "), on the same screen");
+               + " in " + app.toString() + "), on the same screen; remembered " + remembered + ";" + went);
         // keyboard focus
         const bool active = prv_native::appIsActive();
         if (active && w != nullptr) check (prv_native::hasKeyFocus (*w), t + ": DETACH - its window has the keyboard"
@@ -12330,6 +12336,10 @@ int main (int argc, char** argv)
         { "pw8Inserts", true, [&] { Ui2Test::pw8Inserts(); } },
         { "pw8rBlock", true, [&] { Ui2Test::pw8rBlock(); } },   // (PW.8 review E01-E04, R01-R04)
         { "pw8rMeters", true, [&] { Ui2Test::pw8rMeters(); } },
+        { "pw8rDraw", true, [&] { Ui2Test::pw8rDraw(); } },
+        { "pw8rMixer", true, [&] { Ui2Test::pw8rMixer(); } },
+        { "pw8rWindow", true, [&] { Ui2Test::pw8rWindow(); } },
+        { "pw8rTransport", true, [&] { Ui2Test::pw8rTransport(); } },
         { "wp3Pages", true, [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); } },   // (PW-WP3)
         { "wp3Journeys", true, [&] { Ui2Test::wp3Journeys (out); } },
         { "wp3Keys", true, [&] { Ui2Test::wp3Keys(); } },   // (item 21 F1)

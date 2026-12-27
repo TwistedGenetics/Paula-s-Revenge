@@ -24,6 +24,13 @@ namespace
     // (PW.8 B) how each DRAW is being edited - its grid, SNAP, mode and picked slope - while the app runs; never the song's
     struct DrawEdits { uint64_t song = 0; std::map<int, ModGraph::DrawEdit> of; };
     DrawEdits& drawEdits() { static DrawEdits d; return d; }
+    // (PW.8 review R04) CYCLE GRID, SNAP and Y SNAP as last set on this computer: the app's settings file, never the song
+    ModGraph::DrawEdit drawStart() { ModGraph::DrawEdit d; const int g = prefs().getIntValue ("drawGrid", 16); d.grid = g == 8 || g == 32 ? g : 16; d.snap = prefs().getBoolValue ("drawSnap", true); d.snapLevel = prefs().getBoolValue ("drawSnapLevel", false); return d; }
+    void rememberDraw (const ModGraph::DrawEdit& d)
+    {
+        if (const auto was = drawStart(); was.grid == d.grid && was.snap == d.snap && was.snapLevel == d.snapLevel) return;
+        prefs().setValue ("drawGrid", d.grid); prefs().setValue ("drawSnap", d.snap); prefs().setValue ("drawSnapLevel", d.snapLevel);
+    }
 }
 
 // (PW.8 B) the picked slope's bend, -100 % .. +100 %: dragged or clicked along its line; double-click: straight
@@ -185,6 +192,7 @@ BankDock::BankDock (PaulaProcessor& p) : proc (p)
     graphView->onEdit = [this] (const juce::String& label, bool merge, std::function<void (Modulator&)> fn) { editSource (label, merge, fn); };
     graphView->onStatus = [this] (const juce::String& s) { say (s); };
     addAndMakeVisible (*graphView);
+    graphView->onDrawKeys = [this] { rememberDraw (graphView->draw); };
     graphView->onDrawEdit = [this] { drawEdits().of[(int) editingKey] = graphView->draw; syncSlope(); repaint(); };
     bendBar = std::make_unique<BendBar> (*this); addChildComponent (*bendBar);
     for (auto* b : { &bendLess, &bendMore, &bendDown, &bendLinear, &bendUp }) { b->setClickingTogglesState (false); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvTextH", modern::polar::css (13)); addChildComponent (*b); }
@@ -266,7 +274,7 @@ void BankDock::refresh()
     {
         // each DRAW is edited its own way (another song: from the start again)
         if (de.song != proc.songInstance) { de.song = proc.songInstance; de.of.clear(); }
-        editingKey = shownBank * kBankSources + sel; const auto it = de.of.find ((int) editingKey); graphView->draw = it != de.of.end() ? it->second : ModGraph::DrawEdit {};
+        editingKey = shownBank * kBankSources + sel; const auto it = de.of.find ((int) editingKey); graphView->draw = it != de.of.end() ? it->second : drawStart();
     }
     if (shownBank >= 0) graphView->show (current(), modBankSlot (shownBank, sel), bpm); else graphView->clear();
     graphView->sourceColour = bankSourceColour (sel); graphView->title = bankSourceName (sel);

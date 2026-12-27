@@ -1,0 +1,14 @@
+BEFORE (60 windows a run, 12 runs, six busy loops on 2 cores): 53 of 720 in the wrong place, every one 128 x 128 at 1, 20
+AFTER (the window made once it has its editor and place; the same load): 2 of 720, the right size, at 1, 20:
+b-1         60 of 60 over the app's window
+a-1         60 of 60 over the app's window
+c-1         59 of 60 over the app's window; elsewhere: 19: asked over 743 477 1278 800: [+0 JUCE 1152 777 460 200 system 0 0 460 200] [+20 JUCE 1153 797 460 200 system 1153 797 460 200] [+80 JUCE 1 20 460 200 system 1 20 460 200] [+200 JUCE 1 20 460 200 system 1 20 460 200] [+500 JUCE 1 20 460 200 system 1 20 460 200]
+b-2         60 of 60 over the app's window
+a-2         60 of 60 over the app's window
+c-2         60 of 60 over the app's window
+b-3         60 of 60 over the app's window
+a-3         59 of 60 over the app's window; elsewhere: 9: asked over 373 247 1278 800: [+0 JUCE 782 547 460 200 system 0 0 1 1] [+20 JUCE 0 0 460 200 system 783 567 460 200] [+80 JUCE 1 20 460 200 system 1 20 460 200] [+200 JUCE 1 20 460 200 system 1 20 460 200] [+500 JUCE 1 20 460 200 system 1 20 460 200]
+c-3         60 of 60 over the app's window
+b-4         60 of 60 over the app's window
+a-4         60 of 60 over the app's window
+c-4         60 of 60 over the app's window

@@ -57,6 +57,7 @@ public:
     // point or the sound. A bend is as it looks: + up, - down, whichever way the slope runs (the engine's curve is slow-then-fast: bendOf)
     struct DrawEdit { int grid = 16; bool snap = true, snapLevel = false, free = false; int slope = 0; };
     DrawEdit draw;
+    std::function<void()> onDrawKeys;               // (R04) the grid or a snap key pressed by hand: remembered
     std::function<void()> onDrawEdit;               // DrawEdit changed here (the slope picked, a grid or snap key)
     bool drawEditor() const;                        // the DRAW editor is what is shown
     static float bendOf (const ModExt&, int slope);
@@ -72,6 +73,8 @@ public:
     juce::Point<float> diamondPos (int slope) const;
     int   addDrawPoint (float t, float v);          // as a double-click: snapped, in order, one a place; its slope keeps its line's bend on both sides
     void  placeDrawPoint (int i, float t, float v, bool merge);   // as a drag: the ends stay at 0 and 1, never past a neighbour, its slopes' bends as they were
+    void  drawFreely (float t0, float v0, float t1, float v1, bool merge);   // (R01) SNAP off: the hand's own places
+    ModExt strokeBase; std::vector<ModPoint> stroke;   // (R01) the shape before this stroke, and where the pencil has been
     void  drawLine (float t0, float v0, float t1, float v1, bool merge);   // FREE DRAW over that stretch
     float snappedT (float t) const { return draw.snap ? std::round (juce::jlimit (0.0f, 1.0f, t) * (float) draw.grid) / (float) draw.grid : juce::jlimit (0.0f, 1.0f, t); }
     float snappedV (float v) const { return draw.snapLevel ? std::round (juce::jlimit (0.0f, 1.0f, v) * 8.0f) / 8.0f : juce::jlimit (0.0f, 1.0f, v); }

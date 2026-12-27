@@ -363,7 +363,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     const float mainTop = home ? S (180) : S (148);
     auto textW = [&] (const juce::String& s, float px) { return juce::GlyphArrangement::getStringWidth (t.label (md::polar::css (px)), s); };
     auto keyText = [&] (PixButton& b) { return t.caps (md::symbols (b.getProperties().contains ("prvShort") ? b.getProperties()["prvShort"].toString() : b.getButtonText())); };
-    auto keyW = [&] (PixButton& b, float px, float pad) { return textW (keyText (b), px) + S (pad * 2 + 2); };
+    auto keyW = [&] (PixButton& b, float px, float pad) { return textW (&b == &saveBtn ? juce::String ("SAVE*") : keyText (b), px) + S (pad * 2 + 2); };   // (SAVE keeps the room of its *: nothing beside it moves)
     auto put = [] (PixButton& b, juce::Rectangle<float> r) { b.setVisible (true); b.setBounds (r.toNearestInt()); };
     auto rowOf = [&] (std::initializer_list<PixButton*> keys, juce::Rectangle<float> r, float px, float pad, float gap) { float x = r.getX(); for (auto* b : keys) { const float w = keyW (*b, px, pad); put (*b, { x, r.getY(), w, r.getHeight() }); x += w + S (gap); } return x; };
 
@@ -385,7 +385,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         mr.autosaveNote = { mr.songBox.getX() - S (130), S (8), S (118), S (30) };
         helpBtn.setVisible (false);   // (HELP is in the menu, on F1 and Cmd+/)
     }
-    // ---- the commands | the transport, in the middle of the window | the tempo
+    // ---- the commands, the transport right after them (PW.8 review E04, the owner) | the tempo
     {
         for (auto* b : { &newBtn, &saveAsBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &zoomOut, &zoomIn }) b->setVisible (false);   // (in the menu)
         fileOverflow.clear(); fileMoreBtn.setVisible (false);
@@ -393,7 +393,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         followBtn.getProperties().set ("prvTab", false); followBtn.getProperties().set ("prvRect", false);
         followBtn.getProperties().set ("prvKind", (int) md::KeyKind::Secondary);   // (a transport key, as LOOP)
         std::initializer_list<PixButton*> play { &playSongBtn, &playBlockBtn, &stopBtn, &editBtn, &loopBtn, &followBtn };
-        float pw = -S (3); for (auto* b : play) pw += keyW (*b, 13, 11) + S (3);
         const std::pair<NumberBox*, float> boxes[] = { { &tempoBox, 34 }, { &speedBox, 24 }, { &octBox, 22 }, { &stepBox, 24 } };
         float x = commands.getRight();
         for (int k = 3; k >= 0; --k)
@@ -405,7 +404,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
             x -= w; b.setBounds (juce::Rectangle<float> (x, commands.getY() + S (1), w, S (28.3f)).toNearestInt()); x -= S (8);
             b.resized();
         }
-        rowOf (play, commands.withX (juce::jlimit (left + S (6), std::max (left + S (6), x - pw), W * 0.5f - pw * 0.5f)), 13, 11, 3);
+        juce::ignoreUnused (x);
+        rowOf (play, commands.withX (left + S (9)), 13, 11, 3);   // (a small gap: another group of keys)
     }
     // ---- where to go: HOME, MIXER, GROUPS, MODULATION | the instrument and its pages | the mixer's effects
     const bool navShown = prv::ui::modV4Default();   // (the layout before the V4 interface, kept for traceability, has only the first two)

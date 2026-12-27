@@ -13,9 +13,9 @@ ModGraph::ModGraph()
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
     const int divs[3] = { 8, 16, 32 };
-    for (int k = 0; k < 3; ++k) gridKey[k].onClick = [this, d = divs[k]] { draw.grid = d; showDrawKeys(); if (onStatus) onStatus (juce::String (d) + " DIVISIONS TO THE CYCLE: ITS POINTS STAY WHERE THEY ARE"); if (onDrawEdit) onDrawEdit(); };
-    snapKey.onClick = [this] { draw.snap = ! draw.snap; showDrawKeys(); if (onStatus) onStatus (draw.snap ? "SNAP ON: POINTS YOU MOVE OR ADD GO TO THE GRID" : "SNAP OFF: POINTS GO ANYWHERE"); if (onDrawEdit) onDrawEdit(); };
-    snapLevelKey.onClick = [this] { draw.snapLevel = ! draw.snapLevel; showDrawKeys(); if (onStatus) onStatus (draw.snapLevel ? "Y SNAP ON: LEVELS IN EIGHTHS" : "Y SNAP OFF"); if (onDrawEdit) onDrawEdit(); };
+    for (int k = 0; k < 3; ++k) gridKey[k].onClick = [this, d = divs[k]] { draw.grid = d; showDrawKeys(); if (onStatus) onStatus (juce::String (d) + " DIVISIONS TO THE CYCLE: ITS POINTS STAY WHERE THEY ARE"); if (onDrawEdit) onDrawEdit(); if (onDrawKeys) onDrawKeys(); };
+    snapKey.onClick = [this] { draw.snap = ! draw.snap; showDrawKeys(); if (onStatus) onStatus (draw.snap ? "SNAP ON: POINTS YOU MOVE OR ADD GO TO THE GRID" : "SNAP OFF: POINTS GO ANYWHERE"); if (onDrawEdit) onDrawEdit(); if (onDrawKeys) onDrawKeys(); };
+    snapLevelKey.onClick = [this] { draw.snapLevel = ! draw.snapLevel; showDrawKeys(); if (onStatus) onStatus (draw.snapLevel ? "Y SNAP ON: LEVELS IN EIGHTHS" : "Y SNAP OFF"); if (onDrawEdit) onDrawEdit(); if (onDrawKeys) onDrawKeys(); };
     for (auto* b : { &gridKey[0], &gridKey[1], &gridKey[2], &snapKey, &snapLevelKey })
     {
         b->setClickingTogglesState (false); b->setWantsKeyboardFocus (false); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvTextH", modern::polar::css (13)); addChildComponent (*b);
@@ -542,11 +542,12 @@ void ModGraph::drawLine (float t0, float v0, float t1, float v1, bool merge)
 {
     if (! drawEditor()) return;
     t0 = juce::jlimit (0.0f, 1.0f, t0); t1 = juce::jlimit (0.0f, 1.0f, t1);
+    if (! draw.snap) { drawFreely (t0, v0, t1, v1, merge); return; }
     struct At { float t, v; };
     std::vector<At> put;
     auto level = [&] (float t) { return snappedV (std::abs (t1 - t0) < 1e-6f ? v1 : v0 + (v1 - v0) * juce::jlimit (0.0f, 1.0f, (t - t0) / (t1 - t0))); };
-    // the places the pencil went over: every division when it snaps, else no closer than the 64 points a shape holds allow
-    const int steps = draw.snap ? draw.grid : kModPoints - 1;
+    // the places the pencil went over: every division (SNAP on; with it off, drawFreely)
+    const int steps = draw.grid;
     const int a = juce::roundToInt (t0 * (float) steps), b = juce::roundToInt (t1 * (float) steps);
     for (int k = std::min (a, b); k <= std::max (a, b); ++k) { const float t = (float) k / (float) steps; put.push_back ({ t, k == b ? snappedV (v1) : level (t) }); }
     const float lo = std::min (t0, t1), hi = std::max (t0, t1);
@@ -559,19 +560,60 @@ void ModGraph::drawLine (float t0, float v0, float t1, float v1, bool merge)
         {
             int at = 0; while (at < s.numPts && s.pts[at].t < q.t - 1e-4f) ++at;
             if (at < s.numPts && std::abs (s.pts[at].t - q.t) <= 1e-4f) { s.pts[at].v = q.v; continue; }
-            if (s.numPts >= kModPoints)
-            {
-                // no more points: the nearest one takes the level, so the line still follows the hand
-                const int near = at >= s.numPts ? s.numPts - 1 : at > 0 && q.t - s.pts[at - 1].t < s.pts[at].t - q.t ? at - 1 : at;
-                s.pts[near].v = q.v; full = true; continue;
-            }
+            if (s.numPts >= kModPoints) { full = true; continue; }   // (R01: no room for this one; no other point is moved for it)
             for (int i = s.numPts; i > at; --i) s.pts[i] = s.pts[i - 1];
             s.pts[at] = { q.t, q.v, 0.0f }; ++s.numPts;
             if (at > 0 && at + 1 < s.numPts) { const float c = s.pts[at - 1].curve, part = (q.t - s.pts[at - 1].t) / (s.pts[at + 1].t - s.pts[at - 1].t); s.pts[at - 1].curve = c * part; s.pts[at].curve = c * (1.0f - part); }   // (as a point added)
         }
         for (int i = 0; i + 1 < s.numPts; ++i) if (s.pts[i].t >= put.front().t - 1e-4f && s.pts[i + 1].t <= put.back().t + 1e-4f) s.pts[i].curve = 0.0f;   // (what was drawn is straight from place to place; the rest as it was)
     });
-    if (full && onStatus) onStatus (juce::String (kModPoints) + " POINTS, THE MOST A SHAPE HOLDS: THE NEAREST ONES FOLLOW THE PENCIL (SNAP ON USES FEWER)");
+    if (full && onStatus) onStatus (juce::String (kModPoints) + " POINTS, THE MOST A SHAPE HOLDS: TAKE SOME OUT TO DRAW MORE");
+    draw.slope = slopePicked(); if (onDrawEdit) onDrawEdit();
+}
+
+// (PW.8 review R01) SNAP off: the points are places the hand really was - never a grid (it was 63 even steps, with SNAP off too). The whole
+// stroke is kept while it is drawn; what goes into the shape is the part of it that matters, within what a shape holds: a place on the line
+// between its neighbours is left out, and when there are still too many, the ones that bend the line least go first. Points outside the
+// stretch drawn are never touched, and each drag starts again from the shape as it was, so nothing wears away on the way
+void ModGraph::drawFreely (float t0, float v0, float t1, float v1, bool merge)
+{
+    constexpr float same = 1.0e-4f;
+    v0 = snappedV (v0); v1 = snappedV (v1);
+    if (! merge || stroke.empty()) { strokeBase = shape(); stroke.assign (1, { t0, v0, 0.0f }); }
+    // back over itself: what the pencil passes again is drawn again
+    const float lo = std::min (t0, t1), hi = std::max (t0, t1);
+    stroke.erase (std::remove_if (stroke.begin(), stroke.end(), [&] (const ModPoint& p) { return (p.t > lo + same && p.t < hi - same) || std::abs (p.t - t1) <= same; }), stroke.end());
+    stroke.insert (std::upper_bound (stroke.begin(), stroke.end(), t1, [] (float t, const ModPoint& p) { return t < p.t; }), { t1, v1, 0.0f });
+
+    const auto& b = strokeBase; const float from = stroke.front().t, to = stroke.back().t;
+    std::vector<ModPoint> before, after;
+    for (int i = 0; i < b.numPts; ++i) if (b.pts[i].t < from - same) before.push_back (b.pts[i]); else if (b.pts[i].t > to + same) after.push_back (b.pts[i]);
+    const int room = kModPoints - (int) (before.size() + after.size());
+    if (room < std::min (2, (int) stroke.size())) { if (onStatus) onStatus (juce::String (kModPoints) + " POINTS ALREADY, ALL OUTSIDE WHAT YOU DRAW - REMOVE SOME FIRST"); return; }
+    // how much each place matters: how far the line would go from it if it were left out (Douglas-Peucker, each no more than the one it is under)
+    std::vector<float> matters (stroke.size(), 2.0f);
+    std::function<void (size_t, size_t, float)> split = [&] (size_t a, size_t c, float most)
+    {
+        if (c <= a + 1) return;
+        size_t at = a + 1; float far = -1.0f;
+        for (size_t k = a + 1; k < c; ++k)
+        {
+            const float on = stroke[a].v + (stroke[c].v - stroke[a].v) * (stroke[k].t - stroke[a].t) / (stroke[c].t - stroke[a].t), d = std::abs (stroke[k].v - on);
+            if (d > far) { far = d; at = k; }
+        }
+        matters[at] = std::min (most, far); split (a, at, matters[at]); split (at, c, matters[at]);
+    };
+    split (0, stroke.size() - 1, 1.0f);
+    float least = std::max (0.004f, 1.25f / std::max (1.0f, plotArea().getHeight()));   // (the steps of the screen's own pixels are not the hand's)
+    if (auto order = matters; (int) order.size() > room) { std::nth_element (order.begin(), order.begin() + room, order.end(), std::greater<float>()); least = std::max (least, order[(size_t) room]); }
+    std::vector<ModPoint> out = before;
+    // the slopes at both ends of the stretch keep their share of the bend they had, as when a point is added on them
+    auto shareOf = [&] (float t, bool leftPart) { for (int i = 0; i + 1 < b.numPts; ++i) if (b.pts[i].t <= t && b.pts[i + 1].t >= t) { const float part = (t - b.pts[i].t) / std::max (1.0e-6f, b.pts[i + 1].t - b.pts[i].t); return b.pts[i].curve * (leftPart ? part : 1.0f - part); } return 0.0f; };
+    if (! out.empty()) out.back().curve = shareOf (from, true);
+    for (size_t k = 0; k < stroke.size(); ++k) if (matters[k] > least || k == 0 || k + 1 == stroke.size()) out.push_back (stroke[k]);
+    if (! after.empty()) { out.back().curve = shareOf (to, false); out.insert (out.end(), after.begin(), after.end()); }
+    if (out.size() < 2 || (int) out.size() > kModPoints) return;   // (can't be: a shape keeps its two ends)
+    edit ("LFO DRAWN", merge, [out] (Modulator& m) { auto& s = m.x; for (auto& p : s.pts) p = ModPoint {}; s.numPts = 0; for (const auto& p : out) s.pts[s.numPts++] = p; });
     draw.slope = slopePicked(); if (onDrawEdit) onDrawEdit();
 }
 
