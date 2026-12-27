@@ -71,6 +71,7 @@
             if (plant == 1) gritGap = gap;
             if (plant == 2) check (gap > 2.0f, "E02 control: measured where it was, the check sees the owner's discrepancy (up to " + juce::String (gap, 2) + " dB)");
         }
+        ed.setMasterPercent (100, false); prv::prefs().saveIfNeeded();   // (MONITOR is this computer's setting: the next program starts with it)
         check (wrong.isEmpty() && everRed, "E02: the same sound at the same settings reads the same on its track, the MASTER and the top bar; the master's fader takes off what it says; MONITOR moves none of them; an overload shows on the master too (largest difference "
                + juce::String (worst, 3) + " dB; with 8CH GRIT " + juce::String (gritGap, 2) + ")" + (wrong.isEmpty() ? juce::String() : " WRONG: " + wrong.joinIntoString ("; ")));
     }
