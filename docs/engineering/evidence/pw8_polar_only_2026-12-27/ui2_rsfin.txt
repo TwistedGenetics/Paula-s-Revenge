@@ -1,0 +1,13 @@
+PASSED    together                           2339 checks  513.6 s   641 MB
+    NOT RUN  opening a device: no output device here (the owner's checklist: AUDIO SETTINGS on the PC)
+    NOT RUN  app switching: not on this platform (the Mac's runner, and the owner's checklist)
+    NOT RUN  another display: only one display here (the owner's checklist)
+    NOT RUN  full screen: not on this platform (the Mac's runner, and the owner's checklist)
+    NOT RUN  only the Mac minimises a plug-in's window through the system (the Mac's runner, and the owner's checklist)
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 10.4 ms, limit 20.7 (three times the retro skins' 3.6 / 3.3 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 35.5 ms, limit 61.7 (three times the retro skins' 17.2 / 17.1 ms, and 10) - within
+
+2339 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+exit 0

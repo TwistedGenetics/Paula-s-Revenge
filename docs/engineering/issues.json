@@ -2556,9 +2556,9 @@
    "location": "tools/gui_audit/ui2_test.cpp (performance); docs/engineering/PW8_REVIEW_REPORT.md s14",
    "disposition": "OBSERVED",
    "evidence": "Preflight 52112416239 (27 Dec 2026), whole test: MUTATOR 46.2 ms, limit 43.9 (three times the slower retro skin, 11.3, plus 10); POLAR 29.0, inside it. The same check passed on its own on another machine in that run, and in the whole test of PW.7's delivery and of preflight 52098351126. Earlier MUTATOR readings on the Mac: 38.5 and 59.3. App code unchanged since those runs. On Linux 36 to 39 ms against 20 (1.9 times), so the Mac's proportion can't be reproduced here. Whether the machine was slow for a moment or MUTATOR really costs this much is NOT ESTABLISHED.",
-   "plan": "The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. OPEN; it can fail another preflight.",
-   "gate": "G2",
-   "status": "OPEN",
+   "plan": "OUTSIDE THE STUDIO BETA'S ACCEPTANCE (owner, 27 Dec 2026: POLAR only; MUTATOR is a retired skin). The failed check stays recorded as failed. Still measured against the same limit and said (EXTENDED), not judged for a studio beta; POLAR is judged by that limit. No more work on MUTATOR's speed. The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. Kept for the legacy archive.",
+   "gate": "G3",
+   "status": "HELD",
    "fix": "",
    "class": "OBSERVED",
    "class_note": "Mac preflight 52112416239 (27 Dec 2026): MUTATOR 46.2 ms against a limit of 43.9; cause not established."

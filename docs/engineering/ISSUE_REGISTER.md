@@ -19,9 +19,9 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **94**.
 |---|---|
 | CORRECTED | 41 |
 | FIXED | 67 |
-| HELD | 3 |
+| HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 103 |
+| OPEN | 102 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,7 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
-| [NEW-094](#new-094) | MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then | M | OBSERVED | G2 | OPEN |
+| [NEW-094](#new-094) | MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then | M | OBSERVED | G3 | HELD |
 | [NEW-093](#new-093) | The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display) | M | CONFIRMED | G2 | OPEN |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
@@ -1792,11 +1792,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-094
 
-**MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then** · priority M · OBSERVED · gate G2 · **OPEN**
+**MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then** · priority M · OBSERVED · gate G3 · **HELD**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp (performance); docs/engineering/PW8_REVIEW_REPORT.md s14`
 - **Evidence:** Preflight 52112416239 (27 Dec 2026), whole test: MUTATOR 46.2 ms, limit 43.9 (three times the slower retro skin, 11.3, plus 10); POLAR 29.0, inside it. The same check passed on its own on another machine in that run, and in the whole test of PW.7's delivery and of preflight 52098351126. Earlier MUTATOR readings on the Mac: 38.5 and 59.3. App code unchanged since those runs. On Linux 36 to 39 ms against 20 (1.9 times), so the Mac's proportion can't be reproduced here. Whether the machine was slow for a moment or MUTATOR really costs this much is NOT ESTABLISHED.
-- **Plan:** The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. OPEN; it can fail another preflight.
+- **Plan:** OUTSIDE THE STUDIO BETA'S ACCEPTANCE (owner, 27 Dec 2026: POLAR only; MUTATOR is a retired skin). The failed check stays recorded as failed. Still measured against the same limit and said (EXTENDED), not judged for a studio beta; POLAR is judged by that limit. No more work on MUTATOR's speed. The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. Kept for the legacy archive.
 
 ## NEW-093
 

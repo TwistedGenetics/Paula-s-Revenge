@@ -18,7 +18,11 @@ Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build mac
 | 51969622419 (PW.7) | Paint time; machine stopped answering | APP: property names and text shaped again for every cell (NEW-092). TEST: NEW-091 | e435081; 9af4158 | Paint budget check; NEW-091's control |
 | 51981937420 (PW.7) | Machine stopped answering | TEST: NEW-091, explained here | 9af4158 | As above |
 | 52098351126 (PW.8) | Whole test 2355 / 2362 | TEST (NEW-093): the test window became 1280 wide at full size on a display 1024 wide, and presses past its edge can't arrive. The scale was chosen from the size asked for, not the size macOS holds it to | First explained wrongly, see the next line | The next line |
-| 52112416239 (PW.8) | Whole test 2355 / 2363 | TEST: NEW-093 again. My correction rested on a mechanism that gave the same seven failures on Linux but was not the Mac's: I had not looked for other display sizes that fit as well. Also NEW-094: MUTATOR's paint 46.2 ms, limit 43.9, cause not established | The final size first, then the scale | `UI2_MAC_DISPLAY` at 681, 743 and 768; planted control. NEW-094: every paint printed on failure; **not covered yet** |
+| 52112416239 (PW.8) | Whole test 2355 / 2363 | TEST: NEW-093 again. My correction rested on a mechanism that gave the same seven failures on Linux but was not the Mac's: I had not looked for other display sizes that fit as well. Also NEW-094: MUTATOR's paint 46.2 ms, limit 43.9, cause not established | The final size first, then the scale | `UI2_MAC_DISPLAY` at 681, 743 and 768; planted control. NEW-094: a retired skin; the owner put it outside a studio beta (27 Dec 2026). Measured and said, same limit |
+
+## Which checks stop what (validation levels: CLAUDE.md)
+A studio beta stops on any failed check in `ui2_test`, the engine suites, project files, launch, signing or the DMG. Lines marked **EXTENDED** (today only MUTATOR's paint time) are measured, reported
+with their unchanged limit and never called passed.
 
 ## 2. Readiness checklist (every line answered with evidence in the build's report)
 | | Before a paid Mac run | How |

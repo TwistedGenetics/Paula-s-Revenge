@@ -5,10 +5,8 @@ flexible: independent approved work is not delayed merely because it belongs to 
 integrate: production DSP, architecture migration, format changes and merges to `main` each need review and owner approval
 (GOVERNANCE.md).
 
-**Interface policy: POLAR-first** (owner decision, 10 Dec 2026). New GUI features, layouts and corrections go into POLAR
-only through Beta 6 and until the deferred appearance programme is explicitly started; every POLAR-only change is logged in
-[INTERFACE_ALIGNMENT_REGISTER.md](INTERFACE_ALIGNMENT_REGISTER.md). Shared functionality, DSP, security, reliability and
-compatibility stay reusable across skins.
+**Interface policy: POLAR only** (owner, 27 Dec 2026; [PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md](../tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md)). The app has one look. Shared functionality, DSP, security, reliability and
+compatibility never depend on it.
 
 **Owner testing: incremental** (owner decision, 10 Dec 2026). Each owner-testing build has a short checklist of what is
 new, changed, corrected or directly affected; full manual acceptance only at major milestones and release candidates.
@@ -82,31 +80,15 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
 - PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29 - implemented early, at CP21: a separate OUT; native / owner validation here); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45 - **implemented, Linux-tested, 24 Dec, `7976d8c`, PW_ITEM45_PACKAGE_REPORT.md; annotation staged separately**) and Drum Lab prototyping may start earlier in parallel
 
-## Deferred appearance programme — after Beta 3.1, 4, 5 and 6; before release candidate
+## Appearance
 
-**Owner direction, 20 Dec 2026: DEFERRED.** Finish the main stages first. POLAR alone is the active GUI target.
-Do not implement new themes, the colour editor, skin conversion or retirement during the current programme.
-The appearance programme supersedes the earlier plan to modernise all existing skins.
+**Owner, 27 Dec 2026: POLAR only.** The deferred appearance programme of 20 Dec 2026 (DARK III SILVER and GRAPHITE, six combinations, the colour editor, aligning the other skins) is **superseded**;
+its text is in this file's history and in docs/design/deferred-appearance/.
 
-- Retain three app themes: **POLAR (current appearance), DARK III SILVER, DARK III GRAPHITE**. Each supports
-  independently selectable **Modern** and **Heritage** built-in instrument/plugin presentation (six combinations).
-- Bring both DARK III variants to the completed POLAR standard for navigation, layout, responsiveness, accessibility,
-  functionality and all applicable interface alignment requirements. Keep their distinctive Silver/Graphite styling.
-- Settings: customise all app colour roles (including modern built-in plugin controls); named palettes, live preview,
-  defaults/reset, save/load, validated import/export and persistent preferences. Heritage plugin-panel colours remain fixed;
-  hosted third-party plugin editors are never recoloured or scaled. Appearance is independent of audio model, DSP and song data.
-- Reconcile every historical [interface alignment entry](INTERFACE_ALIGNMENT_REGISTER.md) against the retained themes;
-  preserve the records, including MUTATOR M1–M7 and retro PAN decisions. Record applicable work or superseded
-  appearance-only targets with reasons; never falsely mark an unimplemented item Done.
-- Keep all current skins usable throughout the main stages; in the deferred phase, retire the other app skins only
-  after equivalent functionality, deterministic migration/fallback of old preferences and six-combination validation.
-  No removal of instruments, plugins or the shared MUTATOR DSP work (PF-009); CHOPPAGE stays unchanged unless authorised.
-- Native Mac and Windows acceptance, minimum/maximum/resized-window checks, colour contrast/readability, stable focus,
-  no audio/heritage-render regression, persistence, project compatibility, before/after screenshots and final documentation.
-  Follow the existing review and owner approval gates before implementation, retirement and consolidated packaging.
-- Visual reference: [interactive approved concepts](../design/deferred-appearance/Paula_Approved_Appearance_Concepts.html)
-  and [appearance specification](../design/deferred-appearance/README.md). Visual study only; POLAR remains as implemented.
-  [Claude continuation and deferred appearance handover](../tasks/PW_CONTINUATION_AND_DEFERRED_APPEARANCE_2026-12-20.md).
+- **Done in PW.8:** no other skin can be chosen; saved ones open in POLAR; the original instrument panels archived ([legacy-instruments](../design/legacy-instruments/README.md)).
+- **After PW.8's studio acceptance, its own task:** remove the retired skins' code. Not before the archive is checked; no instrument, effect, DSP or format goes with it.
+- **Possible later, not authorised:** POLAR / HERITAGE inside a built-in instrument's page. The app around it stays POLAR.
+- The interface alignment register keeps its entries; targets for retired skins are superseded, never marked Done.
 
 ## Release candidate
 

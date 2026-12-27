@@ -1,0 +1,29 @@
+ 1/23 Test  #1: lab.smoke ........................   Passed    0.33 sec
+ 2/23 Test  #2: lab.calibrate ....................   Passed    1.98 sec
+ 3/23 Test  #3: lab.gate .........................   Passed   12.82 sec
+ 4/23 Test  #4: files.robustness .................   Passed   67.76 sec
+ 5/23 Test  #5: files.project ....................   Passed   10.22 sec
+ 6/23 Test  #6: app.processor ....................***Failed   55.78 sec
+ 7/23 Test  #7: app.pb002 ........................   Passed    0.47 sec
+ 8/23 Test  #8: app.pb004 ........................   Passed    0.15 sec
+ 9/23 Test  #9: app.new022 .......................   Passed    0.04 sec
+10/23 Test #10: app.new030 .......................   Passed    0.05 sec
+11/23 Test #11: app.new030lifetime ...............   Passed    0.75 sec
+12/23 Test #12: app.tablepreview .................   Passed    0.09 sec
+13/23 Test #13: app.stack512 .....................   Passed    0.01 sec
+14/23 Test #14: app.tablepublish .................   Passed    0.62 sec
+15/23 Test #15: app.tb6browse ....................   Passed    0.57 sec
+16/23 Test #16: app.monitor ......................   Passed    0.46 sec
+17/23 Test #17: app.mf007taps ....................   Passed    0.17 sec
+18/23 Test #18: app.mftelemetry ..................   Passed    0.41 sec
+19/23 Test #19: study.pb008sr ....................   Passed    1.15 sec
+20/23 Test #20: study.new029 .....................   Passed    0.62 sec
+21/23 Test #21: instruments.integration ..........   Passed    9.07 sec
+22/23 Test #22: beta.journeys ....................   Passed  100.93 sec
+23/23 Test #23: drums.rehit ......................   Passed   35.46 sec
+96% tests passed, 1 tests failed out of 23
+engine     = 284.13 sec*proc (19 tests)
+lab        =  15.13 sec*proc (3 tests)
+quick      = 194.88 sec*proc (18 tests)
+The following tests FAILED:
+Output from these tests are in: /home/claude/b1/Testing/Temporary/LastTest.log

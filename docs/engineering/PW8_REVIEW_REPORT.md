@@ -166,3 +166,25 @@ MUTATOR's look, not POLAR, took 46.2 ms to draw a 3840 x 2160 window; the limit 
 The whole interface test, 2332 / 2332: normally, and at Mac display heights 681 and 743. The first run at 743 failed one check, the control pw8rCovered: its own covering window was aimed at where the app's window had been, 20 pixels off after X reported the frame (NEW-050's family). It failed in 14 of 25 repeats; it now follows the window's real place and says where both are: 50 of 50, then the whole test again.
 
 **Next:** one more preflight (about 27 minutes) needs Jamie's approval, then the DMG (about 75) if it passes. Open risk: NEW-094.
+
+## 15. POLAR only; ready for the replacement preflight (27 Dec 2026, owner's decision of 14:37)
+Instruction: docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md.
+
+| Done | Check |
+|---|---|
+| **POLAR is the only look.** The skin key, the Skin menus and Cmd+K's SKIN lines are gone; CRT stays | New section polarOnly, 7 checks: none offered anywhere; asked for by number, still POLAR |
+| **Old settings open in POLAR**, saved in any of the 25 looks or with a number no version had | The same notes, sequence, place and CRT; saved again and reopened the same |
+| **POLAR frozen** | Pictures of 18 pages at two sizes, before and after: only the footer differs, where the keys after the skin key moved left |
+| The other skins' code stays, shut out; only tests can let it in | Control: MUTATOR shows only when let in |
+| **Original instrument panels archived**: 117 pictures, the source, commit `0e20fec` | docs/design/legacy-instruments/ |
+| Validation levels, POLAR-only policy, roadmap | CLAUDE.md, GOVERNANCE.md, BUILD_RELIABILITY.md, ROADMAP.md |
+| HELP and the manual's addendum say POLAR only | The PDF manual still shows the old skins (known limitation; its renewal is on the roadmap) |
+
+**NEW-094, by the owner's decision outside this beta:** MUTATOR's 46.2 ms against 43.9 **failed** and stays recorded so. The limit is the same. It is still measured and printed (EXTENDED), never as a pass. POLAR is judged by
+that limit in its own check.
+
+**Linux:** whole interface test 2339 / 2339, three times: normally and at Mac display heights 743 and 681. Old window scaling as a control: 21 / 22 and 7 / 13, so it is caught. App and project suites 22 of 23;
+the one, app.processor, passed 9 of 9 idle after that. With two other programs using both cores it failed 1 of 4 on a clock check (opening a project made the audio wait 4.0 ms, limit 2.0; PR-AUD-018, NEW-026's kind),
+in code this package doesn't touch. That first failure's own text was overwritten, so that it was the same check is likely, not shown. Limit unchanged. Engine and heritage suites not repeated: no engine source changed
+since 21 / 21 and 152 / 152.
+
