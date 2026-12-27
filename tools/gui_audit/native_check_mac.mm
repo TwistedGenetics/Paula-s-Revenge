@@ -163,23 +163,6 @@ juce::String windowsAt (juce::Point<float> p)
     }
     return s + " (this program: pid " + juce::String ((int) getpid()) + ")";
 }
-bool onlyOthersOver (juce::Component& c, juce::Point<float> p)
-{
-    NSWindow* own = nsWindowOf (c); if (own == nil) return false;
-    const long mine = (long) [own windowNumber]; int others = 0; bool ours = false, reached = false;
-    if (CFArrayRef list = CGWindowListCopyWindowInfo (kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID))
-    {
-        for (NSDictionary* w in (__bridge NSArray*) list)   // (front first)
-        {
-            if ([w[(__bridge NSString*) kCGWindowNumber] longValue] == mine) { reached = true; break; }
-            CGRect r; if (! CGRectMakeWithDictionaryRepresentation ((__bridge CFDictionaryRef) w[(__bridge NSString*) kCGWindowBounds], &r) || ! CGRectContainsPoint (r, CGPointMake (p.x, p.y))) continue;
-            if ([w[(__bridge NSString*) kCGWindowOwnerPID] intValue] == (int) getpid()) ours = true; else ++others;
-        }
-        CFRelease (list);
-    }
-    return reached && others > 0 && ! ours;
-}
-void raiseAboveAll (juce::Component& c) { if (NSWindow* w = nsWindowOf (c)) { [w setLevel: NSScreenSaverWindowLevel]; [w orderFrontRegardless]; } }
 void watchExceptions() { if (before == nullptr) before = objc_setExceptionPreprocessor (onRaise); }
 int exceptionsRaised() { return raised.load(); }
 std::string whatWasThrown (std::exception_ptr e)

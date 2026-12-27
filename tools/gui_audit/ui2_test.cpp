@@ -6926,7 +6926,7 @@ struct Ui2Test
         // rules - a 1024 x 681 display, clicks off it or under another window dropped, the smallest size held - so a Linux run finds this first
         static bool macRules() { static const bool on = std::getenv ("UI2_MAC_DISPLAY") != nullptr; return on; }
         static juce::Rectangle<int> display() { if (macRules()) return { 0, 25, 1024, 681 }; const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay(); return d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1440, 940); }
-        float scale = 1.0f; int dropped = 0;
+        float scale = 1.0f; int dropped = 0; juce::Rectangle<float> born;   // (born: as made, physical)
         explicit RealWindow (Rig& rig) : r (rig)
         {
             const int title = 28; const auto area = display();
@@ -6934,8 +6934,27 @@ struct Ui2Test
             if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (scale);
             const auto at = (area.getTopLeft().toFloat() / scale).toInt() + juce::Point<int> (0, juce::roundToInt ((float) title / scale));
             if (scale != 1.0f || macRules()) r.ed->setTopLeftPosition (at);
-            r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60);
-            if (macRules()) if (auto* c = r.ed->getConstrainer()) { r.ed->setSize (std::max (r.ed->getWidth(), c->getMinimumWidth()), std::max (r.ed->getHeight(), c->getMinimumHeight() - juce::roundToInt ((float) title / scale))); pump (10); }
+            // (NEW-093) the Mac holds a window to the editor's smallest size. One made smaller is stretched by the system afterwards, and its window server
+            // may go on answering for the old outline: presses past it were lost (1024 x 700 became 1280 x 744; seven checks). So it is made at the size it
+            // will have; if the system still gives another, it is made again at that; and it is used only once the system answers for all of it
+            auto smallest = [&] { if (auto* c = r.ed->getConstrainer()) r.ed->setSize (std::max (r.ed->getWidth(), c->getMinimumWidth()), std::max (r.ed->getHeight(), c->getMinimumHeight() - juce::roundToInt ((float) title / scale))); };
+           #if JUCE_MAC
+            const bool holds = true;
+           #else
+            const bool holds = macRules();
+           #endif
+            static const bool planted = std::getenv ("UI2_PLANT_STRETCHED") != nullptr;   // (planted control: made small and stretched, as before)
+            if (holds && ! planted) smallest();
+            auto open = [&] { born = r.ed->getLocalBounds().toFloat() * scale; r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60); };
+            open();
+            if (! planted) for (int again = 0; again < 2 && ! born.toNearestInt().contains ((r.ed->getLocalBounds().toFloat() * scale).toNearestInt()); ++again) { r.ed->removeFromDesktop(); pump (30); open(); }
+            if (macRules()) { smallest(); pump (10); }
+            peer = r.ed->getPeer();
+            if (const auto far = (r.ed->getLocalBounds().toFloat() * scale).getBottomRight().toInt() - juce::Point<int> (6, 6); peer != nullptr && ! macRules() && ! peer->contains (far, true))
+            {
+                const auto t0 = juce::Time::getMillisecondCounterHiRes(); const bool came = waitUntil ([&] { return peer->contains (far, true); }, 3000);
+                line ("        [WINDOW] the system answered for the whole window " + juce::String (came ? "after " + juce::String (juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - t0)) + " ms" : "NOT AT ALL in 3 s") + ": " + r.ed->getLocalBounds().toString() + prv_native::windowsAt (peer->localToGlobal (far.toFloat())));
+            }
             peer = r.ed->getPeer(); if (peer) peer->grabFocus(); pump (30);
         }
         ~RealWindow() { r.ed->removeFromDesktop(); if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (1.0f); }
@@ -6943,23 +6962,21 @@ struct Ui2Test
         {
             const auto g = peer->localToGlobal (physical);
             if (! display().toFloat().contains (g)) return false;
+            if (! born.contains (physical)) return false;   // (NEW-093)
             auto& dt = juce::Desktop::getInstance();
             for (int i = 0; i < dt.getNumComponents(); ++i)
                 if (auto* c = dt.getComponent (i); c != r.ed.get() && c->isVisible() && c->getPeer() != nullptr && c->getPeer()->getBounds().toFloat().contains (g)) return false;
             return true;
         }
         void mouse (juce::Point<float> at, juce::ModifierKeys m) { t += 20; at *= scale; if (m.isAnyMouseButtonDown()) sayCovered (at); if (macRules() && ! reaches (at)) { ++dropped; return; } peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, m, 0.0f, 0.0f, t); }
-        // (Mac preflight 52098351126, NEW-093) a press where another window is on top never reaches ours - JUCE asks the system, whoever's window it is.
-        // Said with what is there: our own windows by name, and on the Mac every program's (prv_native::windowsAt)
+        // (NEW-093, Mac preflight 52098351126) a press that can't reach the app's window is said, with why: the window as JUCE and as the system have it,
+        // and what is over it - ours by name, and on the Mac every program's. Said only: nothing is moved or raised, the press is lost, the check fails
         void sayCovered (juce::Point<float> physical)
         {
             const bool ours = macRules() ? reaches (physical) : peer->contains (physical.toInt(), true); if (ours || ! peer->getBounds().withZeroOrigin().toFloat().contains (physical)) return;
             const auto g = peer->localToGlobal (physical); juce::String who; auto& dt = juce::Desktop::getInstance();
             for (int i = 0; i < dt.getNumComponents(); ++i) if (auto* c = dt.getComponent (i); c != r.ed.get() && c->isVisible() && c->getPeer() != nullptr && c->getPeer()->getBounds().toFloat().contains (g)) who << " [ours: " << typeid (*c).name() << " '" << c->getName() << "' " << c->getPeer()->getBounds().toString() << "]";
-            covered = "a press at " + g.toInt().toString() + " didn't reach the app's window " + peer->getBounds().toString() + "; over it:" + (who.isEmpty() ? juce::String (" none of ours") : who) + prv_native::windowsAt (g);
-            // another program's window: ours goes above it, for these clicks are ours alone and no person is there to move it. One of our own over it is
-            // a finding: nothing is moved, the press is lost and the check fails with this line
-            if (prv_native::onlyOthersOver (*r.ed, g)) { prv_native::raiseAboveAll (*r.ed); pump (40); covered << (peer->contains (physical.toInt(), true) ? " - ours raised above it" : " - ours raised, STILL COVERED"); }
+            covered = juce::String (born.contains (physical) ? "" : "past the size the window was made at - ") + "a press at " + g.toInt().toString() + " didn't reach the app's window " + peer->getBounds().toString() + "; over it:" + (who.isEmpty() ? juce::String (" none of ours") : who) + prv_native::windowsAt (g);
             if (coveredSaid++ < 12) line ("        [COVERED] " + covered);
         }
         juce::String covered; inline static int coveredSaid = 0;
@@ -12393,6 +12410,10 @@ int main (int argc, char** argv)
     prv::pluginWindowTrace() = [] (const char* t) { prv_test::runGuardDoing ((juce::String ("plug-in window: ") + t).toRawUTF8()); };
     prv_native::watchExceptions();
     int finished = 0;
+    // (owner, 27 Dec 2026: tests put the app's settings back) every section starts from the settings this run began with, and the run leaves them so: a
+    // MONITOR left at 20 % made the next program fail (app.mf007taps)
+    const juce::StringPairArray settings (prv::prefs().getAllProperties());
+    auto putBack = [&settings] { auto& p = prv::prefs(); if (p.getAllProperties() != settings) { p.clear(); for (const auto& k : settings.getAllKeys()) p.setValue (k, settings[k]); } p.saveIfNeeded(); };
     for (const auto* x : plan)
     {
         // An exception is NOT caught here: the run guard says what it was and where it was raised, and the process ends - after one, nothing the
@@ -12404,6 +12425,7 @@ int main (int argc, char** argv)
         // (the Mac) raised and then swallowed by the system or by JUCE's message loop: still a fault until it has been looked at
         if (const int n = prv_native::exceptionsRaised() - raisedBefore; n > 0) check (false, juce::String (x->name) + ": " + juce::String (n) + " macOS exception(s) raised in this section and swallowed - see EXCEPTION RAISED above");
         if (checks == before && x->accept) check (false, juce::String (x->name) + ": the section made no checks at all");
+        putBack();
         ++finished;
         line (juce::String ("SECTION ") + x->name + ": COMPLETE, " + juce::String (checks - before) + " checks, " + juce::String (failures - failedBefore) + " failed");
     }

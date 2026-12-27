@@ -86,8 +86,6 @@ std::string whatWasThrown (std::exception_ptr e)
     catch (...) { return "of an unknown type"; }
 }
 juce::String windowsAt (juce::Point<float>) { return {}; }
-bool onlyOthersOver (juce::Component&, juce::Point<float>) { return false; }
-void raiseAboveAll (juce::Component&) {}
 void watchExceptions() {}
 int exceptionsRaised() { return 0; }
 }

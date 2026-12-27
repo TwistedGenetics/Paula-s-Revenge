@@ -61,17 +61,26 @@
             if (pw != nullptr)
             {
                 ed.setView (V::Pattern); ed.playSongBtn.triggerClick(); settle(); pump (6);
-                auto* content = pw->getContentComponent(); bool ok = true; juce::String seen;
+                auto* content = pw->getContentComponent(); bool ok = true; juce::String seen, wrong;
+                // X's window manager may report its own frame (1 x 20 screen pixels here, NEW-050) once more after a window is shown: on Linux the limits are
+                // in screen pixels, as they were meant - at the Mac display's half scale those 20 pixels read as 40. On the Mac nothing changes
+               #if JUCE_LINUX
+                const float px = w.scale;
+               #else
+                const float px = 1.0f;
+               #endif
+                auto need = [&] (bool good, int k, const juce::String& what) { if (! good) { ok = false; wrong << " [" << (k + 1) << ": " << what << "]"; } };
                 for (int k = 0; k < 6; ++k)
                 {
                     const auto place = pw->getPosition(); calls.clear();
                     pw->minimiseButtonPressed(); settle(); pump (3);
-                    ok = ok && calls == juce::StringArray ("let go") && ! pw->isVisible() && ed.isShowing() && ! ed.getPeer()->isMinimised() && pr.player.isPlaying();
+                    need (calls == juce::StringArray ("let go"), k, "away: " + calls.joinIntoString (", ")); need (! pw->isVisible(), k, "still shown"); need (ed.isShowing(), k, "the app not showing"); need (! ed.getPeer()->isMinimised(), k, "the app minimised"); need (pr.player.isPlaying(), k, "stopped playing");
                     calls.clear(); pr.pluginHost.openWindow (*inst, "PRV SYNTH A", nullptr, -1); settle(); pump (3);
-                    ok = ok && calls.size() > 0 && calls[0] == "attach" && pw->isVisible() && pluginWindowFor (inst) == pw && pw->getContentComponent() == content && std::abs (pw->getX() - place.x) <= 8 && std::abs (pw->getY() - place.y) <= 32;
+                    need (calls.size() > 0 && calls[0] == "attach", k, "back: " + calls.joinIntoString (", ")); need (pw->isVisible(), k, "not shown"); need (pluginWindowFor (inst) == pw && pw->getContentComponent() == content, k, "another window or editor");
+                    need (std::abs (pw->getX() - place.x) * px <= 8.0f && std::abs (pw->getY() - place.y) * px <= 32.0f, k, "from " + place.toString() + " to " + pw->getPosition().toString());
                     seen = calls.joinIntoString (", ");
                 }
-                check (ok, "PW6-A8 (simulated): minimised and brought back six times while the song plays - let go of the app's window before it is hidden, attached again before it is shown; the app's window never minimised; the same editor, the same place (" + seen + ")");
+                check (ok, "PW6-A8 (simulated): minimised and brought back six times while the song plays - let go of the app's window before it is hidden, attached again before it is shown; the app's window never minimised; the same editor, the same place (" + seen + ")" + (ok ? juce::String() : " - WRONG:" + wrong));
                 ed.stopBtn.triggerClick(); ed.setView (V::Synth); pump (4);
                 auto& pl = ed.synthPage.pluginParamList(); int bad = 0;
                 auto armed = [&] { calls.clear(); pl.learnDial (1); pump (2); const bool a = pl.learning() && pl.dialLearnKey (1).getButtonText() == "CANCEL" && calls.contains ("watch"); calls.clear(); return a; };
