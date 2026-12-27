@@ -1,1 +1,1 @@
-Mac preflight of f1d1951, 1.01.0-beta.3.1-pw.8, POLAR only (owner, 27 Dec 2026, 14:37: one replacement preflight, then one delivery build if every mandatory check passes). Replaces run 52112416239. Readiness: docs/engineering/PW8_REVIEW_REPORT.md s13-s15
+Delivery build of 1.01.0-beta.3.1-pw.8 (POLAR only), resting on Mac preflight 52135864162 of c435632 (code f1d1951): every mandatory check passed (owner, 27 Dec 2026, 14:37)
