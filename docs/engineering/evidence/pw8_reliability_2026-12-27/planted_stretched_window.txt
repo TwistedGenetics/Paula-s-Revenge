@@ -1,0 +1,23 @@
+        [COVERED] past the size the window was made at - a press at 592, 384 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 595, 370 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 519, 384 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 592, 384 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  DRAW slopes (1024 x 700): each bent up and down by its diamond, alone, one undo step, the diamond under the hand; BEND UP / - / BEND DOWN / the bar / LINEAR / right-click: 001011; kept when the slope turns over NO
+21 / 22 PASSED (UI2_ONLY=pw8Draw) - 1 FAILED
+        [COVERED] past the size the window was made at - a press at 557, 164 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 557, 164 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 557, 164 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 557, 164 didn't reach the app's window 1 73 640 372; over it: none of ours
+        [COVERED] past the size the window was made at - a press at 557, 164 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of an instrument (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [one click on an empty one only picks it] [a double-click opens the effects] [Esc leaves it as it was] [RETURN opens them too] [VST / AU in the same place] [LOAD puts it in that slot, one undo step] [a double-click on a full slot
+        [COVERED] past the size the window was made at - a press at 575, 146 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of a track (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+        [COVERED] past the size the window was made at - a press at 575, 146 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of a group (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+        [COVERED] past the size the window was made at - a press at 575, 146 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of SEND A (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+        [COVERED] past the size the window was made at - a press at 575, 146 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of SEND B (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+        [COVERED] past the size the window was made at - a press at 575, 146 didn't reach the app's window 1 73 640 372; over it: none of ours
+  FAIL  effects from the slots of the master (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+7 / 13 PASSED (UI2_ONLY=pw8Inserts) - 6 FAILED

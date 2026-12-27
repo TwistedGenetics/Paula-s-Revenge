@@ -92,6 +92,19 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   unexplained failures. Never ask the owner to install development tools as a way round a CI failure.
 - A delivery build on an integration branch is started by a commit that changes only `.github/delivery-request.txt` (what it asks for, and the preflight it rests on).
 
+## Permanent build reliability policy (owner, 27 Dec 2026; docs/tasks/PW8_BUILD_RELIABILITY_AND_DELIVERY_2026-12-27.md s3)
+- **A. First time.** The aim is a successful first authorised build. Before asking for a paid native run, fill in the readiness checklist (docs/engineering/BUILD_RELIABILITY.md part 2).
+- **B. No repeats.** Every failed run goes into BUILD_RELIABILITY.md part 1 with cause, correction and preventative check. Before every paid build, confirm each line is covered. A
+  resolved failure that recurs is investigated and explained before anything else.
+- **C. Test integrity.** Never weaken a test for a green result; never call an unexplained intermittent failure resolved; never report incomplete or skipped validation as passed. Say
+  application, test or infrastructure fault only on evidence. Never hide an application problem with test-only window management (raising, moving). Tests put the app's settings and
+  window state back.
+- **D. Efficiency.** Compile once, test in parallel and isolated; reuse caches and verified outputs where safe; fail early; keep the evidence at once; keep resource monitoring and
+  progress. No further large testing framework.
+- **E. The owner is a musician and product owner, not QA.** His testing covers musical workflows, usability, audio, real plug-ins and new functions only. Accepted, unchanged functions
+  are not retested without evidence of a regression risk.
+- **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
+
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
   ISSUE_REGISTER.md (1,400 lines), PAULA_BETA_FEEDBACK_REGISTER.md, WORKLOG.md, STATUS_REGISTER.md, ENGINEERING_ISSUE_REGISTER.md.

@@ -105,6 +105,38 @@ Jamie approved the build at 10:44, before ChatGPT's review. Run 52098351126, `in
 
 All seven are in the smallest window (1024 x 700), in DRAW and in loading from the slots. In most of them a single key's press never arrived. The same checks passed on their own on another Mac in the same run. On a Mac a press is lost when any other window is over that spot, also another program's. That fits, but **the log didn't say what was there, so the cause isn't proven** (NEW-093). The whole test passes on Linux with the Mac display's rules too (2331 / 2331).
 
-Corrected since, in the tests only: a lost press names the window over it. The test window rises above another program's window. If the window is one of Paula's own, the check still fails, because that would be a real fault. A new control proves that. The app's code is the same.
-The whole test on this version, on Linux: **2332 / 2332**.
-**Next:** one more preflight needs Jamie's approval: about 32 minutes, then about 70 to 75 for the DMG if it passes.
+**Corrected in section 13:** the explanation above (another program's window) is not what the evidence shows.
+
+## 13. NEW-093 corrected; build reliability (27 Dec 2026, owner's instruction of 12:10)
+**Cause: a fault in our test window, not in Paula.** The test made the smallest window 1024 x 700. The app doesn't go below 1280 wide, so macOS stretched it. JUCE asks macOS which window is under every press, and past the window's first outline the answer was no. Every lost press was in the stretched part; none of the ones before it was lost.
+
+**Evidence:** putting only that rule on Linux gives the same seven failures, word for word, and no others. It is strong evidence, **not yet proof on a Mac**: that is the next preflight.
+
+| Correction (tests only; the app's code is unchanged) | Check |
+|---|---|
+| The test window is made at the size it will have, and used once macOS answers for all of it | pw8Draw 22 / 22, pw8Inserts 13 / 13 under the Mac's rules |
+| The step that raised the test window above everything is **removed**. No window is raised, moved or got round, so there is no level to put back. A covered press is lost, names every window there, and fails | pw8rCovered: one of Paula's own windows over the button |
+| The old behaviour kept as a planted control (`UI2_PLANT_STRETCHED=1`) | The seven failures come back: 21 / 22 and 7 / 13 |
+| Every section starts from and leaves the settings the run began with | The meter test's MONITOR 20% can't reach the next program |
+
+**NEW-050** stays open: late placing of a new window under load, on Linux's window system only, 2 of 720 left from 53. The correction is compiled for Linux only, so macOS is unaffected. JUCE is not changed.
+
+**Policy, past failures and the readiness checklist:** CLAUDE.md, GOVERNANCE.md, BUILD_RELIABILITY.md.
+
+**Whole interface test on Linux:** 2332 / 2332, normally and under the Mac display's rules.
+The first run under the Mac's rules failed one check (PW6-A8, 2331 / 2332). It was looked into, not just run again: 1 of 10 repeats failed, the reopened window reported 1 x 20 screen pixels away, which is Linux's own window frame counted twice at half scale (NEW-050's family). The check now says what is wrong and measures in screen pixels **on Linux only**; its limits on the Mac are the same. Then 16 of 16, and the whole test.
+
+### Readiness checklist (BUILD_RELIABILITY.md part 2), before the replacement preflight
+| | Answer |
+|---|---|
+| 1 Compile | The changed test files pass Clang. The Mac-only file lost two functions and gained nothing; compiled first in the preflight |
+| 2 Native windows | Made at their final size; no levels raised |
+| 3 Keyboard and mouse | 2332 / 2332 twice. The Cmd / Ctrl difference in pw8Keys was corrected before the first preflight |
+| 4 Small displays | 2332 / 2332 at 1024 x 681 |
+| 5 Isolation | Changed sections alone and together |
+| 6 Settings and state | Put back after every section |
+| 7 Dependencies | JUCE 8.0.4 and ORT unchanged |
+| 8 Signing and packaging | build.yml unchanged since PW.7's build passed; gate controls pass |
+| 9 Build identity | Read from the preflight; the delivery build refuses anything else |
+| 10 Past failures | Every line covered; none recurred |
+| 11 Delivery-only steps | Engine suites: app code unchanged since ctest and Clang / FMA (21 / 21). Page pictures run at three sizes. The Intel half compiles only in the delivery build |

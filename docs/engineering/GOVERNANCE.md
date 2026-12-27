@@ -80,6 +80,7 @@ restating these rules.
 | 26 Dec 2026 | **PW.8 authorised (owner)** (docs/tasks/PW8_AUTHORISATION_2026-12-26.md): the aligned mixer, DRAW's grid / snap / bends, Keyboard Shortcuts, loading from the slots, and confirmed studio corrections, as one candidate; the three interactive designs are binding. Development and inexpensive checks only: no Mac run, merge, release or replacement of the PW.7 download without ChatGPT's review and the owner's approval. A2, A8, A9 and D3 stay unconfirmed by the owner; NEW-079 and NEW-087 stay deferred |
 | 27 Dec 2026 | **PW.8 independently reviewed; continuation authorised (owner)** (docs/tasks/PW8_REVIEW_CONTINUATION_2026-12-27.md): PW8-A to D provisionally approved, subject to native macOS validation; E01-E05 and R01-R04 to be corrected on Linux, then back for review and the owner's build authorisation. Owner's results: LEARN cancel PASS; POLAR's look and navigation PASS, subject to PW.8; mixer modulation dock PASS; Collect All & Save PASS, subject to E03; plug-in minimise appears fixed. These aren't tested again without a specific reason |
 | 27 Dec 2026 | **PW.8 Mac build asked for by the owner (10:44), before the independent review**: one preflight, then the DMG build if it passes. The preflight (52098351126) didn't pass, so no DMG build was started; another Mac run needs a new approval |
+| 27 Dec 2026 | **PW.8 build reliability intervention and delivery authorisation (owner, 12:10)** (docs/tasks/PW8_BUILD_RELIABILITY_AND_DELIVERY_2026-12-27.md, word for word): PW.8's corrections provisionally accepted; NEW-093 corrected in the tests only; the permanent build reliability policy; one replacement preflight and, if it passes, one delivery build; no further paid retry without approval; no other roadmap development meanwhile |
 
 ## Standing delegated engineering authority (owner, 14 Dec 2026)
 Recorded at the owner's request (docs/tasks/WINDOWS_CANDIDATE_2_APPROVAL.md) so that later sessions do not ask again for permissions
@@ -131,6 +132,19 @@ These stand for every later task, review and chat until the owner changes them. 
    to the audio engine or its tests, the engine suites also run built with Clang and FMA contraction (`-mfma -ffp-contract=on`, as
    Apple's compiler contracts by default) beside the Linux GCC run. An exact float comparison that depends on rounding is a finding to
    classify, never something to pass by luck on one compiler. Thresholds are not relaxed to suit a compiler without review.
+
+## Permanent build reliability policy (owner, 27 Dec 2026; docs/tasks/PW8_BUILD_RELIABILITY_AND_DELIVERY_2026-12-27.md s3)
+- **A. First time.** The aim is a successful first authorised build. Before asking for a paid native run, fill in the readiness checklist (docs/engineering/BUILD_RELIABILITY.md part 2).
+- **B. No repeats.** Every failed run goes into BUILD_RELIABILITY.md part 1 with cause, correction and preventative check. Before every paid build, confirm each line is covered. A
+  resolved failure that recurs is investigated and explained before anything else.
+- **C. Test integrity.** Never weaken a test for a green result; never call an unexplained intermittent failure resolved; never report incomplete or skipped validation as passed. Say
+  application, test or infrastructure fault only on evidence. Never hide an application problem with test-only window management (raising, moving). Tests put the app's settings and
+  window state back.
+- **D. Efficiency.** Compile once, test in parallel and isolated; reuse caches and verified outputs where safe; fail early; keep the evidence at once; keep resource monitoring and
+  progress. No further large testing framework.
+- **E. The owner is a musician and product owner, not QA.** His testing covers musical workflows, usability, audio, real plug-ins and new functions only. Accepted, unchanged functions
+  are not retested without evidence of a regression risk.
+- **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
 
 ## Public repository: conditions (owner decision of 1 December 2026)
 
