@@ -108,6 +108,8 @@ All seven are in the smallest window (1024 x 700), in DRAW and in loading from t
 **Corrected in section 13:** the explanation above (another program's window) is not what the evidence shows.
 
 ## 13. NEW-093 corrected; build reliability (27 Dec 2026, owner's instruction of 12:10)
+**The cause given here was wrong: see section 14.** Kept as it was written before the run.
+
 **Cause: a fault in our test window, not in Paula.** The test made the smallest window 1024 x 700. The app doesn't go below 1280 wide, so macOS stretched it. JUCE asks macOS which window is under every press, and past the window's first outline the answer was no. Every lost press was in the stretched part; none of the ones before it was lost.
 
 **Evidence:** putting only that rule on Linux gives the same seven failures, word for word, and no others. It is strong evidence, **not yet proof on a Mac**: that is the next preflight.
@@ -140,3 +142,27 @@ The first run under the Mac's rules failed one check (PW6-A8, 2331 / 2332). It w
 | 9 Build identity | Read from the preflight; the delivery build refuses anything else |
 | 10 Past failures | Every line covered; none recurred |
 | 11 Delivery-only steps | Engine suites: app code unchanged since ctest and Clang / FMA (21 / 21). Page pictures run at three sizes. The Intel half compiles only in the delivery build |
+
+## 14. The replacement preflight: NOT PASSED (27 Dec 2026, 13:01 to 13:28)
+Run 52112416239, `integration/pw8-mac` `2965bf6`, code `77113db`. 27 minutes. **Stopped there: no delivery build, no DMG, no retry.** Evidence: evidence/pw8_mac_2026-12-27/.
+
+| Part | Result on the Mac |
+|---|---|
+| Compile, window code (300 windows, three times), project files, signed installers, delivery gates, launch check | Passed |
+| Plug-in windows, alone and together | 128 / 128 twice |
+| Every other section on its own, three machines | 846, 875 and 514: all passed |
+| **The whole test in one go** | **2355 / 2363: 8 failed** |
+
+### Seven: the same seven as this morning (NEW-093)
+**Cause, now from the Mac's own log:** macOS had the test window 1280 x 800 at full size, on a display 1024 wide. Every lost press lay past the display's right edge, where nothing can be clicked. The test shrinks a window that doesn't fit, but it decided that from the 1024 x 700 it asked for, before macOS held the window to Paula's smallest size.
+**Why it got through:** on machines with less free height the window was halved for its height, and passed. Linux imitated only that height. At 743 Linux gives the same seven failures at the same places.
+**My mistake:** section 13's explanation gave the same seven failures too, so I took it as the cause. It wasn't.
+**Corrected, tests only:** the final size first, then the scale. Passes at three display heights; the old way still fails as a planted control.
+
+### One: a paint time (NEW-094)
+MUTATOR's look, not POLAR, took 46.2 ms to draw a 3840 x 2160 window; the limit is 43.9. POLAR took 29.0. The same check passed on another Mac in the same run and in the two whole tests before it, with the same app code. Cause not established. The limit stays. A failure now prints every single paint. **It could fail another preflight.**
+
+### Linux after the correction (tests only; the app's code is unchanged)
+The whole interface test, 2332 / 2332: normally, and at Mac display heights 681 and 743. The first run at 743 failed one check, the control pw8rCovered: its own covering window was aimed at where the app's window had been, 20 pixels off after X reported the frame (NEW-050's family). It failed in 14 of 25 repeats; it now follows the window's real place and says where both are: 50 of 50, then the whole test again.
+
+**Next:** one more preflight (about 27 minutes) needs Jamie's approval, then the DMG (about 75) if it passes. Open risk: NEW-094.

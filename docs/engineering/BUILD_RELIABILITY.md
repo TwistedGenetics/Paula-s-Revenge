@@ -17,7 +17,8 @@ Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build mac
 | 51964168506 (PW.7) | The runner's memory control; the PW.7 window code's crash shown | TEST: the memory limit read a figure that leaves out compressed memory. APP: the old code of NEW-088, run on purpose; it changed a window's class while macOS observed it. The new code passed 300 windows three times | 4667e20; 974c6bd | The window code runs first, on its own; memory read as macOS counts it |
 | 51969622419 (PW.7) | Paint time; machine stopped answering | APP: property names and text shaped again for every cell (NEW-092). TEST: NEW-091 | e435081; 9af4158 | Paint budget check; NEW-091's control |
 | 51981937420 (PW.7) | Machine stopped answering | TEST: NEW-091, explained here | 9af4158 | As above |
-| 52098351126 (PW.8) | Whole test 2355 / 2362 | TEST, reproduced on Linux with the same seven failures; **native proof pending** (NEW-093): the test window was made smaller than the app's minimum and stretched by macOS; presses past its first outline were lost | The window is made at its final size | The rule is part of `UI2_MAC_DISPLAY=1`; planted control `UI2_PLANT_STRETCHED=1` |
+| 52098351126 (PW.8) | Whole test 2355 / 2362 | TEST (NEW-093): the test window became 1280 wide at full size on a display 1024 wide, and presses past its edge can't arrive. The scale was chosen from the size asked for, not the size macOS holds it to | First explained wrongly, see the next line | The next line |
+| 52112416239 (PW.8) | Whole test 2355 / 2363 | TEST: NEW-093 again. My correction rested on a mechanism that gave the same seven failures on Linux but was not the Mac's: I had not looked for other display sizes that fit as well. Also NEW-094: MUTATOR's paint 46.2 ms, limit 43.9, cause not established | The final size first, then the scale | `UI2_MAC_DISPLAY` at 681, 743 and 768; planted control. NEW-094: every paint printed on failure; **not covered yet** |
 
 ## 2. Readiness checklist (every line answered with evidence in the build's report)
 | | Before a paid Mac run | How |
@@ -25,7 +26,7 @@ Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build mac
 | 1 | Compile risks | Changed files through Clang, warnings read; Mac-only code syntax-checked or in the preflight's first step |
 | 2 | Native windows | Made at their final size, inside the display; window code runs first on the Mac |
 | 3 | Keyboard and mouse | Full interface test, normal and `UI2_MAC_DISPLAY=1`; Cmd / Ctrl differences read |
-| 4 | Small displays | 1024 x 681 through `UI2_MAC_DISPLAY=1` |
+| 4 | Small displays | 1024 wide, 681 **and** 743 high: `UI2_MAC_DISPLAY=681` and `=743`. The same machine type gives different free heights |
 | 5 | Test isolation | Whole test together, and changed sections alone |
 | 6 | Settings and window state | Every section starts from and leaves the run's own settings; windows closed; levels never raised |
 | 7 | Dependencies | JUCE and ORT versions unchanged, or the change named |
@@ -33,6 +34,7 @@ Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build mac
 | 9 | Build identity | `tools/ci/build_identity.sh`; delivery only from sources that passed the preflight |
 | 10 | Past failures | Every line of part 1 covered; none recurred, or the recurrence explained |
 | 11 | Delivery-only steps | Anything the full build does and the preflight does not (Intel half, engine suites, page pictures, launch, disk image) looked at against the change |
+| 12 | An explanation is not a proof | Before a paid run rests on a cause worked out on Linux: list what else would give the same result, and what in the Mac's own log tells them apart |
 
 ## 3. Repeated compiling
 The preflight compiles once and hands its programs to four machines. The delivery build compiles again because it is universal (Apple Silicon and Intel) and the

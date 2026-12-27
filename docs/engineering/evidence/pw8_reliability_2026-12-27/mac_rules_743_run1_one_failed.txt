@@ -1,0 +1,88 @@
+SECTION controls (21): COMPLETE, 31 checks, 0 failed
+SECTION controls (22): COMPLETE, 31 checks, 0 failed
+SECTION resizing: COMPLETE, 29 checks, 0 failed
+SECTION dpi: COMPLETE, 8 checks, 0 failed
+SECTION keyboard: COMPLETE, 24 checks, 0 failed
+SECTION dialogKeys: COMPLETE, 27 checks, 0 failed
+SECTION sequencer: COMPLETE, 45 checks, 0 failed
+SECTION arranger: COMPLETE, 270 checks, 0 failed
+SECTION scrolling: COMPLETE, 11 checks, 0 failed
+SECTION audioDropdown: COMPLETE, 16 checks, 0 failed
+SECTION audioDevices: COMPLETE, 2 checks, 0 failed
+SECTION integratedEqFx: COMPLETE, 28 checks, 0 failed
+SECTION pagedViews: COMPLETE, 84 checks, 0 failed
+SECTION liveCommands: COMPLETE, 22 checks, 0 failed
+SECTION instrumentsAndPurge: COMPLETE, 122 checks, 0 failed
+SECTION editorTips: COMPLETE, 13 checks, 0 failed
+SECTION polarRevision2: COMPLETE, 58 checks, 0 failed
+SECTION focusAudit: COMPLETE, 27 checks, 0 failed
+SECTION tableNav: COMPLETE, 15 checks, 0 failed
+SECTION tableBank: COMPLETE, 104 checks, 0 failed
+SECTION tableCommandEntry: COMPLETE, 24 checks, 0 failed
+SECTION fxDeviceStandard: COMPLETE, 20 checks, 0 failed
+SECTION tremoloGate: COMPLETE, 7 checks, 0 failed
+SECTION modCapacity: COMPLETE, 66 checks, 0 failed
+SECTION deviceMods: COMPLETE, 68 checks, 0 failed
+SECTION wp7Fx: COMPLETE, 24 checks, 0 failed
+SECTION presetBrowsers: COMPLETE, 44 checks, 0 failed
+SECTION automationManagement: COMPLETE, 23 checks, 0 failed
+SECTION eqFxPages: COMPLETE, 29 checks, 0 failed
+TB3. POLAR ILLUMINATED KEYS AND SECTION BORDERS (Feature Update 5): states, contrast, focus apart from selection, outlined actions, screenshots
+SECTION polarGlow: COMPLETE, 14 checks, 0 failed
+SECTION editorReproduction: COMPLETE, 7 checks, 0 failed
+SECTION editorPresentation: COMPLETE, 37 checks, 0 failed
+SECTION nativeEditors: COMPLETE, 11 checks, 0 failed
+SECTION nativeFloating: COMPLETE, 8 checks, 0 failed
+  PASS  a background load that fails: the page says why (TEST PLUG-IN FAILED TO LOAD); silent; not tried again and again
+SECTION instrumentBackgroundLoad: COMPLETE, 7 checks, 0 failed
+SECTION expandedEditorView: COMPLETE, 12 checks, 0 failed
+SECTION macFeedback: COMPLETE, 408 checks, 0 failed
+SECTION productionWorkflow: COMPLETE, 174 checks, 0 failed
+SECTION instrumentWorkflow: COMPLETE, 15 checks, 0 failed
+SECTION focusSweep: COMPLETE, 19 checks, 0 failed
+PW.4 C11: KEYBOARD FOCUS - THE BLOCK SECTION'S ARROWS AND THE INSTRUMENTS LIST'S DELETE (POLAR 1440 x 940)
+SECTION c11Focus: COMPLETE, 4 checks, 0 failed
+SECTION c06LoadAsk: COMPLETE, 5 checks, 0 failed
+SECTION c07to10: COMPLETE, 4 checks, 0 failed
+SECTION modv4Map: COMPLETE, 11 checks, 0 failed
+SECTION modv4Floating: COMPLETE, 6 checks, 0 failed
+SECTION m5Shots: COMPLETE, 1 checks, 0 failed
+SECTION modv4D: COMPLETE, 2 checks, 0 failed
+SECTION pw6Keys: COMPLETE, 2 checks, 0 failed
+SECTION pw6Interface: COMPLETE, 30 checks, 0 failed
+SECTION pw6Threads: COMPLETE, 1 checks, 0 failed
+SECTION pw6Corrections: COMPLETE, 10 checks, 0 failed
+SECTION pw6Shots: COMPLETE, 1 checks, 0 failed
+SECTION pw7Faults: COMPLETE, 9 checks, 0 failed
+SECTION pw7Look: COMPLETE, 24 checks, 0 failed
+SECTION pw7Drag: COMPLETE, 4 checks, 0 failed
+SECTION pw8Mixer: COMPLETE, 6 checks, 0 failed
+SECTION pw8Draw: COMPLETE, 22 checks, 0 failed
+SECTION pw8Keys: COMPLETE, 5 checks, 0 failed
+SECTION pw8Inserts: COMPLETE, 13 checks, 0 failed
+SECTION pw8rBlock: COMPLETE, 1 checks, 0 failed
+SECTION pw8rMeters: COMPLETE, 2 checks, 0 failed
+SECTION pw8rDraw: COMPLETE, 8 checks, 0 failed
+SECTION pw8rMixer: COMPLETE, 5 checks, 0 failed
+SECTION pw8rWindow: COMPLETE, 2 checks, 0 failed
+  FAIL  a press reaches a bare window yes; under a window of ours it is seen and named NO (); the press then still arrives (this platform's injected presses); that window gone, it reaches again NO
+SECTION pw8rCovered: COMPLETE, 1 checks, 1 failed
+SECTION pw8rTransport: COMPLETE, 1 checks, 0 failed
+SECTION wp3Pages: COMPLETE, 66 checks, 0 failed
+SECTION wp3Journeys: COMPLETE, 27 checks, 0 failed
+SECTION wp3Keys: COMPLETE, 4 checks, 0 failed
+SECTION wp3Fill: COMPLETE, 6 checks, 0 failed
+SECTION item45: COMPLETE, 4 checks, 0 failed
+SECTION keys21: COMPLETE, 2 checks, 0 failed
+SECTION triplets27: COMPLETE, 2 checks, 0 failed
+SECTION mute24: COMPLETE, 2 checks, 0 failed
+SECTION patternLanes: COMPLETE, 19 checks, 0 failed
+SECTION cloneRange: COMPLETE, 4 checks, 0 failed
+SECTION fillCommands: COMPLETE, 8 checks, 0 failed
+  PASS  LOOP SECTION on: a click while playing picks the part to loop as before - no song jump waits
+SECTION songJumps: COMPLETE, 8 checks, 0 failed
+SECTION fxLayoutValidation: COMPLETE, 11 checks, 0 failed
+SECTION performance: COMPLETE, 2 checks, 0 failed
+SECTION audioThread: COMPLETE, 3 checks, 0 failed
+SECTIONS 81 / 81 COMPLETE
+2331 / 2332 PASSED (UI2_ONLY=controls (21),controls (22),resizing,dpi,keyboard,dialogKeys,sequencer,arranger,scrolling,audioDropdown,audioDevices,integratedEqFx,pagedViews,liveCommands,instrumentsAndPurge,editorTips,polarRevision2,focusAudit,tableNav,tableBank,tableCommandEntry,fxDeviceStandard,tremoloGate,modCapacity,deviceMods,wp7Fx,presetBrowsers,automationManagement,eqFxPages,polarGlow,editorR
