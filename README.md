@@ -420,6 +420,8 @@ Everything here is optional: a song is still one `.prv` file that saves and open
 
 **Collect All & Save...** puts the project into one ZIP: always the song, its notes, its wavetables and breaks and the list of plug-ins it needs; if you leave them on, a mixdown, a file for each instrument, the project's images and this version's installer; if you turn them on, stems, the untrimmed original samples and all your presets. It is made from one copy of the song taken when it starts, so you can play and work on meanwhile. Every file is read back and checked before it is called done. At the end four things are said separately: whether every file is whole, whether everything of the song's own is in it, which plug-ins it needs, and whether the mixdown and stems have the whole sound. Plug-ins, their licences and their own sample libraries are never copied.
 
+**Where the samples are:** inside the song file (.prv), and again in each instrument's .prvi file: the sound itself, not a link to a WAV. So an archive has no loose WAV files unless you turn on the original samples, and it opens and plays after the folders they came from have gone.
+
 **The installer:** the app can't make its own installer, so choose the file you installed it from once (ARCHIVE > **CHOOSE IT...**). It is checked against the app that is running; one that can't be checked is marked NOT VERIFIED everywhere. Nothing is downloaded or run.
 
 **Open Project Archive...** unpacks an archive into a new folder of its own, checks every file, opens the song, and says what isn't installed on this computer. A damaged archive isn't unpacked, and nothing is ever written over.

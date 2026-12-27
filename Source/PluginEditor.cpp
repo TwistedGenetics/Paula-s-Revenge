@@ -1136,6 +1136,7 @@ void PaulaEditor::refreshAll()
     }
     st.track = juce::jlimit (0, song.numTracks - 1, st.track);
     // block play: picking another block plays it next, in time - the block playing plays to its end first (v0.79)
+    if (pattern.followMoved) lastPickedBlock = st.block;   // (E01: FOLLOW showing what plays picks nothing)
     if (st.block != lastPickedBlock)
     {
         lastPickedBlock = st.block;

@@ -7062,6 +7062,7 @@ struct Ui2Test
     #include "wp3_tests.inl"
     #include "pw7_tests.inl"
     #include "pw8_tests.inl"
+    #include "pw8r_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12327,6 +12328,8 @@ int main (int argc, char** argv)
         { "pw8Draw", true, [&] { Ui2Test::pw8Draw(); } },
         { "pw8Keys", true, [&] { Ui2Test::pw8Keys(); } },
         { "pw8Inserts", true, [&] { Ui2Test::pw8Inserts(); } },
+        { "pw8rBlock", true, [&] { Ui2Test::pw8rBlock(); } },   // (PW.8 review E01-E04, R01-R04)
+        { "pw8rMeters", true, [&] { Ui2Test::pw8rMeters(); } },
         { "wp3Pages", true, [&] { for (auto d : { std::pair<int, int> { 1440, 940 }, { 1280, 800 }, { 1024, 700 } }) Ui2Test::wp3Pages (out, d.first, d.second); } },   // (PW-WP3)
         { "wp3Journeys", true, [&] { Ui2Test::wp3Journeys (out); } },
         { "wp3Keys", true, [&] { Ui2Test::wp3Keys(); } },   // (item 21 F1)

@@ -646,8 +646,33 @@ static void places()
     prefs().setValue ("synthPresets", "two"); check (copyPresets (why) && f.loadFileAsString() == "two", "... and again after a change"); prefs().removeValue ("synthPresets"); check (copyPresets (why) && f.loadFileAsString() == "two", "the last preset removed in the app: the copy isn't deleted"); storage::reset (Place::Presets);
 }
 
-int main()
+// (PW.8 review E03) the archive restored by another run of the program, after the folder the samples came from has gone:
+// `prv_project_test e03make <samples> <out>` then `prv_project_test e03open <zip> <into>`; tools/ci/restore_test.py does both
+static int restoreMake (const File& samples, const File& out)
 {
+    auto s = std::make_shared<Song>(); s->name = "RESTORE"; s->blocks.assign (1, Block {}); s->sequence = { 0 }; s->blocks[0].lines = 64;
+    int i = 0; auto wavs = samples.findChildFiles (File::findFiles, false, "*.wav"); wavs.sort();
+    for (const auto& f : wavs) { String e; if (! importSample (f, s->instruments[(size_t) i], e)) { std::printf ("%s\n", e.toRawUTF8()); return 1; } for (int l = i * 4; l < 64; l += 16) s->blocks[0].at (l, i) = Cell { (uint8_t) (22 + i), (uint8_t) (i + 1), 0, 0 }; ++i; }
+    ArchiveJob j; j.song = s; j.name = "Restore"; j.target = out.getChildFile ("Restore.zip"); j.with.installer = j.with.mixdown = j.with.images = false; const auto r = makeArchive (j);
+    const auto a = play (*s); out.getChildFile ("before.f32").replaceWithData (a.data(), a.size() * sizeof (float));
+    std::printf ("%d samples, archive %s, complete %s\n", i, r.ok ? "made" : r.why.toRawUTF8(), r.complete() ? "yes" : "NO"); return r.ok && i > 0 ? 0 : 1;
+}
+static int restoreOpen (const File& zip, const File& into)
+{
+    const auto o = openArchive (zip, into); if (! o.ok) { std::printf ("%s\n", o.why.toRawUTF8()); return 1; }
+    auto s = readFile (o.song); const auto a = play (*s); into.getChildFile ("after.f32").replaceWithData (a.data(), a.size() * sizeof (float));
+    // ... and from the .prvi files alone: every instrument emptied, then loaded from its file
+    int n = 0; auto fs = o.folder.getChildFile ("Instruments").findChildFiles (File::findFiles, false, "*.prvi"); fs.sort();
+    for (int k = 0; k < kMaxInstruments; ++k) { s->instruments[(size_t) k].data.clear(); s->instruments[(size_t) k].sourcePath.clear(); }
+    for (const auto& f : fs) { InstrumentFile in; String e; const int at = f.getFileName().substring (0, 2).getHexValue32() - 1; if (! loadInstrumentFile (f, in, e)) { std::printf ("%s\n", e.toRawUTF8()); return 1; } prepareInstrument (in, at); placeInstrument (*s, at, in); ++n; }
+    const auto b = play (*s); into.getChildFile ("prvi.f32").replaceWithData (b.data(), b.size() * sizeof (float));
+    std::printf ("opened %s; %d instrument files\n", o.folder.getFullPathName().toRawUTF8(), n); return 0;
+}
+
+int main (int argc, char** argv)
+{
+    if (argc == 4 && String (argv[1]) == "e03make") return restoreMake (File (String::fromUTF8 (argv[2])), File (String::fromUTF8 (argv[3])));
+    if (argc == 4 && String (argv[1]) == "e03open") return restoreOpen (File (String::fromUTF8 (argv[2])), File (String::fromUTF8 (argv[3])));
     root = File::getSpecialLocation (File::tempDirectory).getChildFile ("prv-project-test"); root.deleteRecursively(); root.createDirectory();
     notes::journalFolder() = root.getChildFile ("journal");
     hashes(); neverOver(); notesRules(); projects(); zips(); archives(); installers();

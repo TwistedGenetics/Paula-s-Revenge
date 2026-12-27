@@ -95,6 +95,7 @@ public:
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
     float levelNow() const { return levelL; }   // (tests, item 39)
+    float levelNowR() const { return levelR; }
     // (CP16 review s5; tests) the fader's travel: the length its whole range (-INF .. +6 dB) is dragged over, and the meter's height (logical px)
     float travelPx() const { return troughArea().getHeight(); }
     float meterPx() const { return getLocalBounds().toFloat().reduced (Theme::px, Theme::px * 3).getHeight(); }

@@ -1,0 +1,20 @@
+     3 samples, archive made, complete yes
+ok   collected from three WAV files
+     in it: Restore/Restore.prv (121799), Restore/Song Notes.md (1), Restore/Project.json (422), Restore/Instruments/01 AMEN.prvi (38284), Restore/Instruments/02 KICK.prvi (41541), Restore/Instruments/03 STAB.prvi (42693), Restore/READ ME.txt (914), Restore/Manifest.json (1570)
+ok   Python's zip reader: every file whole
+ok   no loose WAV files, as the owner saw
+ok   amen.wav: all 22050 samples are in the .prv
+ok   amen.wav: all of them are in its .prvi too
+ok     control: other sound of the same length isn't found
+ok   kick.wav: all 22050 samples are in the .prv
+ok   kick.wav: all of them are in its .prvi too
+ok     control: other sound of the same length isn't found
+ok   stab.wav: all 22050 samples are in the .prv
+ok   stab.wav: all of them are in its .prvi too
+ok     control: other sound of the same length isn't found
+ok   the samples' folder deleted
+     opened /tmp/e03-_ths2ijp/another place/Restore; 3 instrument files
+ok   opened by another process, with another home folder
+ok   it plays the same, sample for sample (peak 0.52)
+ok   the .prvi files alone give the same sound
+PASSED

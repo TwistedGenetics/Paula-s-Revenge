@@ -85,6 +85,7 @@ public:
     void focusLost (FocusChangeType) override;
 
     // called ~30x a second by the main editor
+    bool followMoved = false;   // (E01) the change being told is FOLLOW's own: never a block picked to play next
     void tick();
     void visibilityChanged() override
     {

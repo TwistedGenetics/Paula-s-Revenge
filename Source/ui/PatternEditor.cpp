@@ -1997,10 +1997,15 @@ void PatternEditor::tick()
     {
         const auto heard = proc.shownPosition();   // (item 55, VDC: FOLLOW goes with the sound)
         const int b = heard.block, l = heard.line;
-        if (b != st.block || l != st.line)
+        // (PW.8 review E01, the owner's BLOCK arrows) block play: the block picked has just taken over in the engine, but the one before is
+        // still being heard (the sound card's delay). The view stays on the one picked till it is heard: going back to the old block for that
+        // moment counted as picking it, so it was lined up to play again, and the two took turns for ever - the arrows seemed to do nothing
+        const bool takingOver = proc.player.getMode() == Player::Mode::Block && b != st.block && proc.player.uiBlock.load() == st.block;
+        if (! takingOver && (b != st.block || l != st.line))
         {
             st.block = b; st.line = l;
             if (proc.player.getMode() == Player::Mode::Song) st.seqPos = heard.seqPos;
+            const juce::ScopedValueSetter<bool> mine (followMoved, true);
             changed();
         }
     }

@@ -213,6 +213,7 @@ ArchiveResult makeArchive (const ArchiveJob& j)
         juce::String t;
         t << "WHAT THIS IS\r\n\r\nA whole Twisted Tracker project: " << base << "\r\nMade " << juce::Time::getCurrentTime().toString (true, true) << " with Twisted Tracker " << appVersion() << " (" << appCommit() << ", " << appPlatform() << ")\r\n\r\n"
           << "TO OPEN IT\r\n\r\nIn Twisted Tracker: menu > Open Project Archive... Or unzip it and open " << p.song << " in the folder.\r\n"
+          << "WHERE THE SAMPLES ARE\r\n\r\nInside " << p.song << ": the song holds the sound of every sample it plays. Each .prvi file in Instruments holds one instrument with its sample, so there are no WAV files to look for. The WAVs they came from aren't needed; to have them here as well, turn on the original samples in Collect All & Save.\r\n\r\n"
           << "Song Notes.md is plain text. The mixdown and stems, if they are here, are ordinary WAV files in Exports.\r\n\r\n"
           << "WHAT IT NEEDS THAT ISN'T HERE\r\n\r\n";
         if (r.missing.isEmpty()) t << "Nothing of the song's own.\r\n"; else for (const auto& m : r.missing) t << "* MISSING: " << m << "\r\n";

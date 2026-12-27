@@ -775,7 +775,7 @@ void ProjectControl::finishCollect()
         c.title = whole ? "THE ARCHIVE IS MADE AND CHECKED" : "SAVED, BUT NOT COMPLETE";
         c.lines.push_back ({ r.file.getFileName() + "   (" + sizeText (r.bytes) + ", " + juce::String (r.files) + " files)", 21 });
         c.lines.push_back ({ "Every file in it was read back and matches", 19, boardcol::text, true, 2 });
-        if (whole) c.lines.push_back ({ "Everything of the song's own is in it", 19, boardcol::text, true, 2 });
+        if (whole) c.lines.push_back ({ "Everything of the song's own is in it (samples: inside the song and the .prvi files)", 19, boardcol::text, true, 2 });
         else c.lines.push_back ({ "NOT IN IT: " + r.missing.joinIntoString ("; "), 19, boardcol::amber });
         if (r.pluginsNeeded.isEmpty()) c.lines.push_back ({ "No other maker's plug-ins are needed", 19, boardcol::text, true, 2 });
         else c.lines.push_back ({ "Plug-ins it needs (never copied, listed in it): " + r.pluginsNeeded.joinIntoString (", ") + (r.pluginsNotHere.isEmpty() ? juce::String() : ". Not installed here: " + r.pluginsNotHere.joinIntoString (", ")), 19, r.pluginsNotHere.isEmpty() ? boardcol::text : boardcol::amber });

@@ -358,6 +358,7 @@ public:
     std::atomic<bool> meterPointsWanted { false };   // (item 39: the MIXER's metering point isn't POST FADER)
     Meters meterSpan (int64_t fromOutClock, int64_t toOutClock) const;
     Meters meterSpanReference (int64_t fromOutClock, int64_t toOutClock) const;   // (tests only: every entry kept, no early end)
+    bool meterPlantAfterLimiter = false;   // (planted control only: the master measured after the limiter, as before the PW.8 review)
     bool meterPlantOldScan = false;   // (planted control only - PRV_ONLY=meterhistory: the scan before CP11 review B, ending at a newer chunk's delay)
     uint64_t meterStamps() const { return meterCount.load (std::memory_order_acquire); }   // (tests)
     bool actPlantCounter = false;   // (planted control only - Tests/EngineTest.cpp PRV_PLANT_ACTIVITY=counter: SOUNDING from note-ons)
@@ -612,6 +613,7 @@ private:
     uint32_t nextRandom() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
     void advanceLine();
     void renderChunk (float* left, float* right, int numSamples);
+    float masterPkL = 0.0f, masterPkR = 0.0f;   // (E02) this chunk's peak as the master leaves its fader
     void outputStage (float& L, float& R, bool led);
     void releaseJam (int note);
     MixerEngine mixerEngine;

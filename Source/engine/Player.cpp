@@ -2657,6 +2657,7 @@ void Player::render (float* left, float* right, int numSamples)
     {
         const int n = std::min (numSamples - done, MixerEngine::kMaxBlock);
         cv.base = done;
+        masterPkL = masterPkR = 0.0f;
         renderChunk (left + done, right + done, n);
         stampActivity (clockTotal);                         // (items 22 + 54: what each instrument did in this chunk)
         clockTotal += n;                                    // (item 55, VDC: the sample clock)
@@ -2677,6 +2678,7 @@ void Player::render (float* left, float* right, int numSamples)
 
 void Player::outputStage (float& L, float& R, bool led)
 {
+    masterPkL = std::max (masterPkL, std::abs (L)); masterPkR = std::max (masterPkR, std::abs (R));   // (PW.8 review E02: the master as it leaves its fader)
     if (akStages > 0)
     {
         for (int k = 0; k < akStages; ++k) { L = akL[k].process (L); R = akR[k].process (R); }
@@ -2793,8 +2795,16 @@ void Player::stampMeters (int64_t clock, const float* L, const float* R, int n)
 {
     // (stages 10 / 11) one writer: the audio thread. Each value with how far before the output it was measured - a track's output waits for
     // the groups, returns and master after it; its input also for its own inserts and the tracks' lining up; a group's for what follows it
-    float pl = 0.0f, pr = 0.0f;
-    for (int i = 0; i < n; ++i) { pl = std::max (pl, std::abs (L[i])); pr = std::max (pr, std::abs (R[i])); }
+    // (PW.8 review E02) the MASTER's value: after its fader, as every other strip's - before the machine's output stage (the model's filter
+    // and the safety limiter). It was measured after them: the limiter holds the sound just under 0 dB, so a track at +6 read far over the
+    // master it fed, and the master could never show an overload. Display only: the sound is the same. LIVE's held effects come after the
+    // output stage; while one is on, what leaves them is measured
+    float pl = masterPkL, pr = masterPkR;
+    if (live.busy() || meterPlantAfterLimiter)
+    {
+        pl = pr = 0.0f;
+        for (int i = 0; i < n; ++i) { pl = std::max (pl, std::abs (L[i])); pr = std::max (pr, std::abs (R[i])); }
+    }
     const uint64_t k = meterCount.load (std::memory_order_relaxed);
     auto& e = meterRing[k % (uint64_t) kMeterRing];
     e.seq.store (2 * k + 1, std::memory_order_relaxed);
