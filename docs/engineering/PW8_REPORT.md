@@ -31,7 +31,7 @@ Differences left on purpose:
 | New sections | pw8Mixer 6, pw8Draw 22, pw8Keys 5, pw8Inserts 13: all pass |
 | Five planted faults | All caught; removed again |
 | Engine, file, profile and heritage suites | 45 / 45, on `71c6e3a`. `3b0c1bb` changes one interface function only |
-| Other skins (0, 5, 11, 14) | 160 pictures, none differ from before PW.7. The remaining skins were not compared |
+| Other skins (0, 5, 11, 14) | **Not valid** (27 Dec): the program compared was built before PW.8. Redone: PW8_REVIEW_REPORT.md section 9 |
 | Address and undefined-behaviour checks, new sections | No reports; 46 / 46 pass |
 
 **NEW-050** (open since 13 Dec): a test plug-in's window opened at the top left, not over the app's window. PW.8 doesn't touch that code. Repeated in turn: PW.7 failed 1 of 8, PW.8 0 of 8. The cause is still not known; both logs are kept.

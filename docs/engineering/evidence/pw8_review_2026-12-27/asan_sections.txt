@@ -1,0 +1,9 @@
+build 0
+pw8rBlock 0 reports; 1 / 1 PASSED (UI2_ONLY=pw8rBlock); EXIT 0
+pw8rMeters 0 reports; 2 / 2 PASSED (UI2_ONLY=pw8rMeters); EXIT 0
+pw8rDraw 0 reports; 8 / 8 PASSED (UI2_ONLY=pw8rDraw); EXIT 0
+pw8rMixer 0 reports; 5 / 5 PASSED (UI2_ONLY=pw8rMixer); EXIT 0
+pw8rTransport 0 reports; 1 / 1 PASSED (UI2_ONLY=pw8rTransport); EXIT 0
+pw8rWindow 0 reports; 0 / 1 PASSED (UI2_ONLY=pw8rWindow) - 1 FAILED; EXIT 1
+pw8Draw 0 reports; 22 / 22 PASSED (UI2_ONLY=pw8Draw); EXIT 0
+pw8rWindow again, with the VST3 test plug-ins the sanitizer build can't make itself: 0 reports; 2 / 2 PASSED; EXIT 0

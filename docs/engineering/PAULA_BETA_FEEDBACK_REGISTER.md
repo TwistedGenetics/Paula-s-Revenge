@@ -41,10 +41,10 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 5 |
+| PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **147** |
+| **All** | | **148** |
 
 ## Bugs (PB)
 
@@ -73,15 +73,15 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-021 | 2026-12-23 | PW.4 studio testing (owner, 23 Dec 2026; docs/tasks/PW4_OWNER_FEEDBACK_C01_C11_2026-12-23.md), C11 (P2, failed test 36): keyboard focus: Up / Down do nothing on the BLOCK page; Delete does nothing on the INSTRUMENT page; nothing may leak to the hidden sequencer; native keyboard tests for visible-page behaviour and hidden-page isolation | See the specification (docs/tasks), its section C11. | 1.01.0-beta.3.1-pw.4 (run 51349989728, commit 5dc9cdc) / macOS (owner) | Keyboard focus (item 38's sweep): BLOCK page, INSTRUMENT page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b3a777c, 820b2c9, f11d44e | ui2_test c11Focus; app.pb002; ui2_test pw6Keys (52 cases) | Pending | Pending |
 | PB-022 | 2026-12-24 | PW6-C02: PW.5 test 44 failed: Cmd+I must open the change-instrument workflow for highlighted notes or instrument entries | As a real key, Cmd+I opened on every highlighted note tried. What did nothing was the case that looks highlighted and isn't: the cursor on one note, nothing marked. That note is now highlighted and offered; an empty cell is still refused, with the reason | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Pattern, CHANGE INSTRUMENT | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | f11d44e | ui2_test pw6Keys | Pending | Pending |
 | PB-023 | 2026-12-24 | PW6-C04: PARAMS on a built-in synth must open the filter and envelopes, not the synth's main settings | The instruments panel's PARAMS sent every plug-in instrument, built-in ones too, to the settings page, and the page bounced back there | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | PARAMS | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (C04) | Pending | Pending |
-| PB-024 | 2026-12-24 | UI-01: PW.5 test 20: the window position is remembered, but minimising a plug-in causes a black screen | From the code, not reproduced here (needs a Mac): the window is a child of the app's window, which macOS does not minimise by itself. The yellow button now puts it away - hidden, editor and plug-in untouched, the keyboard back with the app - and its slot or OPEN PLUG-IN WINDOW brings it back in place | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Floating plug-in windows | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | d37c6b4 | ui2_test pw6Interface (C03 / UI-01), Linux | Pending | Pending |
+| PB-024 | 2026-12-24 | UI-01: PW.5 test 20: the window position is remembered, but minimising a plug-in causes a black screen | From the code, not reproduced here (needs a Mac): the window is a child of the app's window, which macOS does not minimise by itself. The yellow button now puts it away - hidden, editor and plug-in untouched, the keyboard back with the app - and its slot or OPEN PLUG-IN WINDOW brings it back in place | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Floating plug-in windows | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | d37c6b4 | ui2_test pw6Interface (C03 / UI-01), Linux | Pending | Appears fixed (owner, 27 Dec 2026) |
 | PB-025 | 2026-12-24 | MOD-01: the owner removed a legacy modulation of FabFilter Pro-L 2's CHANNEL LINK RELEASE; the dial went on moving until the insert was cleared | A hosted effect's parameter stayed where the last block left it when its last route went; it now returns to its base or its automation. Every other route on the control is listed and removable | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Hosted effect parameters | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | EngineTest testPluginRouteRemoval | Pending | Pending |
 | PB-026 | 2026-12-24 | MOD-02: hidden legacy assignments: every active assignment must be discoverable, identifiable and removable | The matrix lists the song's older modulators and PW.5's mixer bank beside the new banks, each route editable and removable; a control's tag names them too | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation matrix | Major | P1 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (matrix) | Pending | Pending |
 | PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
 | PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
-| PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | Pending |
+| PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | PASS (owner, 27 Dec 2026) |
 | PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
-| PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Pending |
-| PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
+| PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Appears fixed (owner, 27 Dec 2026) |
+| PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | PASS (owner, 27 Dec 2026) |
 
 ### PB-001
 
@@ -249,7 +249,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** as the specification says
 - **Actual:** as the specification says
 - **Notes:** C11; PW.4 test 36 failed. Reopened by PW.5 test 42 (PW6-C01).
-- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-24 Reproduced (Reopened: owner's PW.5 test 42 FAILED (Up / Down on the BLOCK page). Reproduced on Linux with real clicks and keys through the window: with anything playing and FOLLOW on, the pattern's Up / Down were taken and did nothing. The PW.5 correction covered the BLOCK section only); 2026-12-24 Correction implemented (PW6-C01: Up / Down, Page, Home and End let go of FOLLOW and move the cursor; a folded section never keeps the keyboard; a block stepped down and up returns to the same song position. PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-23 Reported (PW.4 studio owner testing; C11 (P2, failed test 36)); 2026-12-23 Approved for implementation (the owner's correction requirements (approved in the specification)); 2026-12-23 Correction implemented (PW.5 package (docs/engineering/PW5_CORRECTION_PACKAGE_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-24 Reproduced (Reopened: owner's PW.5 test 42 FAILED (Up / Down on the BLOCK page). Reproduced on Linux with real clicks and keys through the window: with anything playing and FOLLOW on, the pattern's Up / Down were taken and did nothing. The PW.5 correction covered the BLOCK section only); 2026-12-24 Correction implemented (PW6-C01: Up / Down, Page, Home and End let go of FOLLOW and move the cursor; a folded section never keeps the keyboard; a block stepped down and up returns to the same song position. PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Reproduced (Reopened a fourth time (PW.7 studio use, E01). Cause found: in BLOCK play with FOLLOW on, the block picked took over in the engine a moment before it was heard; FOLLOW went back to the one still heard, which counted as picking it, so it was lined up again and the two took turns. Earlier tests pressed the keys but never let playback reach the change of block); 2026-12-27 Correction implemented (The view stays on the block that has taken over, and FOLLOW never picks a block. ui2_test pw8rBlock: stopped, BLOCK and SONG play, sound cards 0 / 1024 / 9600 samples late. PW8_REVIEW_REPORT.md; Linux only)
 
 ### PB-022
 
@@ -273,7 +273,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** It goes away and comes back
 - **Actual:** A black screen
 - **Notes:** The Mac part (PluginWindowFront.mm) has not been compiled.
-- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Owner, 27 Dec 2026 (E05): "Floating plug-in minimise: appears fixed". Not to be tested again without a specific reason)
 
 ### PB-025
 
@@ -305,7 +305,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** They agree
 - **Actual:** They differ
 - **Notes:** unknown
-- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-24 Reported (PW.5 owner studio testing); 2026-12-24 Approved for implementation (PW.6 brief and continuation authorisation); 2026-12-24 Correction implemented (PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Reproduced (Reopened (PW.7 studio use, E02): track +6, master 0: the track read +1.6 dB, the MASTER and top bar -0.9. They were measured after the output safety limiter, which holds the sound near 0.9, so they could never show an overload. The PW.7 answer to A9 ("no fault") was wrong: its test read a point inside the engine, not the meters); 2026-12-27 Correction implemented (The master is measured as it leaves its fader, like every strip; the sound is unchanged. ui2_test pw8rMeters: 0.000 dB apart in 15 settings with 8CH GRIT off, up to 0.58 dB with it on (it rounds the mix to 8 bits). PW8_REVIEW_REPORT.md; Linux only)
 
 ### PB-029
 
@@ -313,7 +313,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The control moved by hand is learned
 - **Actual:** Another parameter could be
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-25 Reported (PW.6 final corrections brief (docs/tasks/PW6_FINAL_CORRECTIONS_2026-12-25.md)); 2026-12-25 Approved for implementation (the same brief); 2026-12-25 Correction implemented (docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Owner, 27 Dec 2026 (E05): cancelling LEARN PASS)
 
 ### PB-030
 
@@ -321,7 +321,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The block steps
 - **Actual:** The pattern's cursor moves
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021)
 
 ### PB-031
 
@@ -329,7 +329,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** Only the plug-in is put away; its slot brings it back
 - **Actual:** The whole app goes to the Dock
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Owner, 27 Dec 2026 (E05): "Floating plug-in minimise: appears fixed". Not to be tested again without a specific reason)
 
 ### PB-032
 
@@ -337,7 +337,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** LEARN is cancelled
 - **Actual:** It waits until Paula has the keyboard
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Owner, 27 Dec 2026 (E05): cancelling LEARN PASS)
 
 ## Feature requests (PF)
 
@@ -964,7 +964,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** As the approved interactive design
 - **Actual:** -
 - **Notes:** Uses the bend the engine already had: no engine or song format change
-- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (PW.8 review R01: with SNAP off FREE DRAW still used 63 hidden steps; now the hand's own places. R04: CYCLE GRID, SNAP and Y SNAP kept in the app's settings, never the song (pw8rDraw))
 
 ### PF-070
 
@@ -1023,6 +1023,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-044 | 2026-12-26 | The mixer strips to line up, whatever is loaded | One row plan for every strip: COMPACT 3 inserts and one key for 4-8, FULL 8, FADERS none; grey areas on the returns and the master | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Mixer (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Mixer (planted fault: 5 of 6 fail) | Pending | Pending |
 | PG-045 | 2026-12-26 | Load an effect by double-clicking an empty insert | The slots row on every insert page; EFFECT and PLUG-IN keys removed; double-click or Return loads; right-click manages | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Insert pages (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Inserts | Pending | Pending |
+| PG-046 | 2026-12-27 | The transport where it was: right after REDO, above the sequence and block | SONG BLOCK STOP EDIT LOOP FOLLOW follow REDO from the left; BPM / SPD / OCT / STEP stay at the right; SAVE keeps the room of its *, so nothing beside it moves | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Command row (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | pw/pw8-polar, 27 Dec 2026 | ui2_test pw8rTransport | Pending | Pending |
 
 ### PG-001
 
@@ -1374,7 +1375,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** Faders, meters and rows level across the desk in every view
 - **Actual:** Rows and fader lengths changed with the inserts loaded
 - **Notes:** Supersedes the varying fader lengths of IA-094
-- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (PW.8 review R03: every kind of strip with 0 to 8 effects, 30 views, 5 sizes: nothing moves, every control within reach (pw8rMixer))
 
 ### PG-045
 
@@ -1383,6 +1384,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** Two extra loader keys
 - **Notes:** The mixer strips keep their agreed single click on an empty slot (PW6-C03)
 - **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+
+### PG-046
+
+- **Reproduction:** -
+- **Expected:** MENU LOAD SAVE UNDO REDO SONG BLOCK STOP EDIT LOOP FOLLOW
+- **Actual:** The transport was in the middle of the window
+- **Notes:** Replaces the middle placing of the approved v3 design (owner, 27 Dec 2026)
+- **History:** 2026-12-27 Reported (E04 (owner)); 2026-12-27 Correction implemented (PW8_REVIEW_REPORT.md; Linux only; owner confirmation pending)
 
 ## Performance (PP)
 

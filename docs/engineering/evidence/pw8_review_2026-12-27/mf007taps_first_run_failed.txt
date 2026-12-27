@@ -1,0 +1,97 @@
+app.mf007taps
+17/45 Test: app.mf007taps
+Command: "/home/claude/b1/prv_processor_test" "mf007-taps"
+Directory: /home/claude/b1
+"app.mf007taps" start time: Dec 27 08:56 GMT
+Output:
+----------------------------------------------------------
+MF-007 spectrum taps: a reverb tail after STOP, the tap's stop in silence, a song load (a plain build (no sanitizer))
+  ok    nothing playing: the tap is not written (count 0 -> 0)
+  ok    after STOP the reverb tail is heard (171 blocks above -80 dBFS, its top -43.9 dBFS) and the tap took every one of them (171)
+  FAIL  the output silent (-96 dBFS) 1.42 s after the tail began: the tap stopped 0.597 s later (0.25 s and a block at most)
+  ok    and stays stopped in silence (1 s more: count unchanged)
+  ok    on the audio thread in the 869 tail and silence blocks: 0 allocations, 0 blocking locks
+  ok    a song load clears the instrument and channel taps (count 0, 0)
+MF-007 taps: FAILED
+<end of output>
+Test time =   0.16 sec
+----------------------------------------------------------
+Test Failed.
+"app.mf007taps" end time: Dec 27 08:56 GMT
+"app.mf007taps" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/45 Testing: app.mftelemetry
+18/45 Test: app.mftelemetry
+Command: "/home/claude/b1/prv_processor_test" "mf-telemetry"
+Directory: /home/claude/b1
+"app.mftelemetry" start time: Dec 27 08:56 GMT
+Output:
+----------------------------------------------------------
+Mac feedback display telemetry concurrency (MF-003 / MF-004): a plain build (no sanitizer), 160 rounds
+  960 reads, 1961 blocks rendered; mode seen stopped 120 / song 480 / block 360; live 959
+  ok    every published value read was in range (mode 0..2, controls 0..1, finite)
+  ok    the block count and the stamp never went backwards
+  ok    the marker was live while the song played
+  ok    the published mode followed SONG, the cued block and STOP
+  ok    every rendered sample is finite
+display telemetry: PASS
+<end of output>
+Test time =   0.41 sec
+----------------------------------------------------------
+Test Passed.
+"app.mftelemetry" end time: Dec 27 08:56 GMT
+"app.mftelemetry" time elapsed: 00:00:00
+----------------------------------------------------------
+
+19/45 Testing: profile.new030holds
+19/45 Test: profile.new030holds
+Command: "/home/claude/b1/prv_processor_test" "new030-holds"
+Directory: /home/claude/b1
+"profile.new030holds" start time: Dec 27 08:56 GMT
+Output:
+----------------------------------------------------------
+NEW-030 lock holds: a plain build (no sanitizer), 30 repetitions per case
+  (glibc: large blocks mapped and unmapped, as on macOS and Windows)
+  old instrument | placement  | hold median | hold p90 | hold max | freed after the lock (median) | longest audio block
+    1 s stereo   | assignment |   0.0020 ms | 0.0024 ms | 0.0031 ms |   0.0007 ms                   |   0.217 ms
+    1 s stereo   | swap       |   0.0026 ms | 0.0031 ms | 0.0039 ms |   0.0009 ms                   |   0.175 ms
+   10 s stereo   | assignment |   0.1132 ms | 0.1197 ms | 0.1299 ms |   0.0010 ms                   |   0.247 ms
+   10 s stereo   | swap       |   0.0031 ms | 0.0036 ms | 0.0049 ms |   0.0996 ms                   |   0.183 ms
+   60 s stereo   | assignment |   0.3400 ms | 0.3757 ms | 0.4190 ms |   0.0013 ms                   |   0.536 ms
+   60 s stereo   | swap       |   0.0030 ms | 0.0036 ms | 0.0287 ms |   0.3231 ms                   |   0.198 ms
+  (a block lasts 5.333 ms at 256 samples, 48 kHz; the longest audio block includes any wait for the lock)
+<end of output>
+Test time =   0.91 sec
+----------------------------------------------------------
+Test Passed.
+"profile.new030holds" end time: Dec 27 08:56 GMT
+"profile.new030holds" time elapsed: 00:00:00
+----------------------------------------------------------
+
+20/45 Testing: study.pb008sr
+20/45 Test: study.pb008sr
+Command: "/home/claude/b1/prv_processor_test" "pb008-song-replacement"
+Directory: /home/claude/b1
+"study.pb008sr" start time: Dec 27 08:56 GMT
+Output:
+----------------------------------------------------------
+  ok   SR-01 400 ms tails, another sample: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, another sample (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, an empty project: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, an empty project (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, the used instrument missing: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, the used instrument missing (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, a sample shorter than the tail's position: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, a sample shorter than the tail's position (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-01 400 ms tails, more instruments: 8 tails at the load; peak after it 0.000000000
+  ok   SR-05 400 ms tails, more instruments (exchangeSong): 8 tails at the load; peak after it 0.000000000
+  ok   SR-02 400 ms tails: three loads within 64 samples, peak after the first 0.000000000
+  ok   SR-02 400 ms tails: STOP study 1 ms before the load, peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, another sample: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, another sample (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, an empty project: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, an empty project (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsounded, the used instrument missing: 4 tails at the load; peak after it 0.000000000
+  ok   SR-05 2 ms + skipUnsounded, the used instrument missing (exchangeSong): 4 tails at the load; peak after it 0.000000000
+  ok   SR-01 2 ms + skipUnsound

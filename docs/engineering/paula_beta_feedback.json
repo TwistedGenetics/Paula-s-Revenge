@@ -6515,6 +6515,16 @@
           "date": "2026-12-24",
           "status": "Correction implemented",
           "note": "PW6-C01: Up / Down, Page, Home and End let go of FOLLOW and move the cursor; a folded section never keeps the keyboard; a block stepped down and up returns to the same song position. PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Reproduced",
+          "note": "Reopened a fourth time (PW.7 studio use, E01). Cause found: in BLOCK play with FOLLOW on, the block picked took over in the engine a moment before it was heard; FOLLOW went back to the one still heard, which counted as picking it, so it was lined up again and the two took turns. Earlier tests pressed the keys but never let playback reach the change of block"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "The view stays on the block that has taken over, and FOLLOW never picks a block. ui2_test pw8rBlock: stopped, BLOCK and SONG play, sound cards 0 / 1024 / 9600 samples late. PW8_REVIEW_REPORT.md; Linux only"
         }
       ]
     },
@@ -6658,7 +6668,7 @@
       "corrective_commit": "d37c6b4",
       "regression_test": "ui2_test pw6Interface (C03 / UI-01), Linux",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Appears fixed (owner, 27 Dec 2026)",
       "notes": "The Mac part (PluginWindowFront.mm) has not been compiled.",
       "history": [
         {
@@ -6675,6 +6685,11 @@
           "date": "2026-12-24",
           "status": "Correction implemented",
           "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "Owner, 27 Dec 2026 (E05): \"Floating plug-in minimise: appears fixed\". Not to be tested again without a specific reason"
         }
       ]
     },
@@ -6915,6 +6930,16 @@
           "date": "2026-12-24",
           "status": "Correction implemented",
           "note": "PW.6 (docs/engineering/PW6_REPORT.md); Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Reproduced",
+          "note": "Reopened (PW.7 studio use, E02): track +6, master 0: the track read +1.6 dB, the MASTER and top bar -0.9. They were measured after the output safety limiter, which holds the sound near 0.9, so they could never show an overload. The PW.7 answer to A9 (\"no fault\") was wrong: its test read a point inside the engine, not the meters"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "The master is measured as it leaves its fader, like every strip; the sound is unchanged. ui2_test pw8rMeters: 0.000 dB apart in 15 settings with 8CH GRIT off, up to 0.58 dB with it on (it rounds the mix to 8 bits). PW8_REVIEW_REPORT.md; Linux only"
         }
       ]
     },
@@ -6978,7 +7003,7 @@
       "corrective_commit": "b659c7a",
       "regression_test": "ui2_test pw6Corrections (R03)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "PASS (owner, 27 Dec 2026)",
       "notes": "unknown",
       "history": [
         {
@@ -6995,6 +7020,11 @@
           "date": "2026-12-25",
           "status": "Correction implemented",
           "note": "docs/engineering/PW6_REPORT.md s7; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "Owner, 27 Dec 2026 (E05): cancelling LEARN PASS"
         }
       ]
     },
@@ -7035,6 +7065,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021"
         }
       ]
     },
@@ -7058,7 +7093,7 @@
       "corrective_commit": "d4c211a",
       "regression_test": "ui2_test pw7Faults; pw7NativeMinimise (Mac only)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Appears fixed (owner, 27 Dec 2026)",
       "notes": "unknown",
       "history": [
         {
@@ -7075,6 +7110,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "Owner, 27 Dec 2026 (E05): \"Floating plug-in minimise: appears fixed\". Not to be tested again without a specific reason"
         }
       ]
     },
@@ -7098,7 +7138,7 @@
       "corrective_commit": "d4c211a",
       "regression_test": "ui2_test pw7Faults",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "PASS (owner, 27 Dec 2026)",
       "notes": "unknown",
       "history": [
         {
@@ -7115,6 +7155,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "Owner, 27 Dec 2026 (E05): cancelling LEARN PASS"
         }
       ]
     },
@@ -7195,6 +7240,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "PW.8 review R03: every kind of strip with 0 to 8 effects, 30 views, 5 sizes: nothing moves, every control within reach (pw8rMixer)"
         }
       ]
     },
@@ -7235,6 +7285,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "PW.8 review R01: with SNAP off FREE DRAW still used 63 hidden steps; now the hand's own places. R04: CYCLE GRID, SNAP and Y SNAP kept in the app's settings, never the song (pw8rDraw)"
         }
       ]
     },
@@ -7315,6 +7370,41 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PG-046",
+      "date_reported": "2026-12-27",
+      "owner_description": "The transport where it was: right after REDO, above the sequence and block",
+      "technical_description": "SONG BLOCK STOP EDIT LOOP FOLLOW follow REDO from the left; BPM / SPD / OCT / STEP stay at the right; SAVE keeps the room of its *, so nothing beside it moves",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-pw.7 (a364082, run 51993812106)",
+      "os": "macOS (owner)",
+      "component": "Command row (POLAR)",
+      "reproduction": "-",
+      "expected": "MENU LOAD SAVE UNDO REDO SONG BLOCK STOP EDIT LOOP FOLLOW",
+      "actual": "The transport was in the middle of the window",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.8)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw8-polar, 27 Dec 2026",
+      "regression_test": "ui2_test pw8rTransport",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Replaces the middle placing of the approved v3 design (owner, 27 Dec 2026)",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "status": "Reported",
+          "note": "E04 (owner)"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Correction implemented",
+          "note": "PW8_REVIEW_REPORT.md; Linux only; owner confirmation pending"
         }
       ]
     }

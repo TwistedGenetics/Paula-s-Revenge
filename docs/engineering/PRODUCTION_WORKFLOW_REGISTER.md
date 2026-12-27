@@ -136,7 +136,7 @@ The first four rows are separate states of the same work; they don't add up. The
 | **Implemented** | **49** | all but 25, 27 and 34 |
 | Engineering validated (Linux, automated) | 48 | the 49 without 26: the window title is only compiled, no check reads it |
 | Native validated (macOS, Apple Silicon, automated) | 48 | the same 48, in PW.7's run 51993812106 (ui2_test 2297 / 2297, engine 21 / 21). The Intel half and real vendor plug-ins were not run |
-| Owner accepted | 0 | none recorded. The PW.6 studio test (37 pass, 2 fail, 1 not sure) and the owner's liking of POLAR are not acceptance of single requirements |
+| Owner passed in the studio | see text | 27 Dec 2026: LEARN cancel, POLAR's look and navigation (subject to PW.8), the mixer's modulation dock, Collect All & Save (subject to E03). These are areas, not the numbered requirements; no single requirement is formally accepted yet |
 | Partial | 1 | 27: TRIPLETS on selected notes is done; the independent grid per track is **not**, and needs a timing and song format review first |
 | Deferred | 1 | 34, Twisted Drum Lab: the owner's concept only; its proof of concept comes first (Beta 5) |
 | Not started | 1 | 25, the animated genome logo (Beta 5) |

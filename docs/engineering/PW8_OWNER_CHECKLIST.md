@@ -20,5 +20,12 @@ Only what changed. Keep your PW.7 DMG. Write PASS, FAIL or NOT SURE, and a note.
 | 14 | Pick an empty slot and press Return; load one of your own plug-ins | The loader, then the plug-in in its own window | |
 | 15 | Right-click a loaded slot | Replace, copy, remove and the rest | |
 | 16 | A mixer channel's and MASTER's insert page | Eight slots, working the same way | |
+| 17 | Press ▶ BLOCK with FOLLOW lit. Click BLOCK, press Down, wait for the block to change, then Up | Each block you pick plays next and stays shown | |
+| 18 | The same stopped, and with ▶ SONG playing (use a song with several blocks) | The block steps each time | |
+| 19 | Your one-instrument song: track +6, master 0, sends 0 %, METER: POST | The track, MASTER and the top bar read the same; red on one is red on all | |
+| 20 | Master fader to -6; then MONITOR down | MASTER and the top bar drop by 6; MONITOR moves no meter | |
+| 21 | Look at the top row on a few pages | SONG BLOCK STOP EDIT LOOP FOLLOW right after REDO | |
+| 22 | DRAW: SNAP off, FREE DRAW a wobbly line | It follows your hand, not the grid | |
+| 23 | Set CYCLE GRID 32 and SNAP off, quit, open the app again | They are as you left them | |
 
-Still wanted from PW.7: LEARN cancelled with Esc (A2), a full-screen plug-in's yellow button (A8), and your answers on A9 and D3.
+You don't need to repeat: cancelling LEARN, minimising a plug-in's window, POLAR's look, the mixer's modulation dock, Collect All & Save.
