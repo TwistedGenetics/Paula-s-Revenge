@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-093', "On one Mac test machine, presses in part of the test window went to another window: 7 checks failed in the whole test", 'M',
+  'tools/gui_audit/ui2_test.cpp (RealWindow); tools/gui_audit/native_check_mac.mm; docs/engineering/PW8_REVIEW_REPORT.md s12',
+  'OBSERVED',
+  "Preflight 52098351126 (27 Dec 2026, 24f3e2c): the whole test 2355 / 2362; every one of the 7 is pw8Draw or pw8Inserts at 1024 x 700, and in most only one key's press failed (CANCEL, BEND UP). The same sections passed on their own on other machines in the same run, and the whole test passes on Linux, also with the Mac display's rules. JUCE asks macOS which window is at a press; one that is under any other window, another program's too, is lost. WHICH window was there is not known: the log didn't say.",
+  "A lost press now names every window there, ours and other programs' (pw8rCovered is the control). The test window rises above another program's; one of our own over it still fails the check. App code unchanged. The next preflight shows the cause or passes.",
+  'G2', status='OPEN', fix='')
 I('NEW-092', "POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms)", 'M',
   'Source/ui/modern/ModernTheme.cpp; Source/ui/PatternEditor.cpp',
   'CONFIRMED',
@@ -901,6 +907,7 @@ CLASS_OVERRIDE = {
  "NEW-062":    ("CORRECTED", "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."),
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
+ "NEW-093":    ("OBSERVED", "Mac preflight 52098351126 (27 Dec 2026): test machine or a window of ours, not yet known; the next run names it."),
  "NEW-092":    ("CORRECTED", "PW.7 delivery (26 Dec 2026): passed natively in 51990834841 and 51993812106."),
  "NEW-091":    ("CORRECTED", "PW.7 delivery (26 Dec 2026): confirmed natively: no test program left in any job of 51990834841."),
  "NEW-090":    ("CORRECTED", "PW.7 delivery (26 Dec 2026): passed natively (51990834841, 51993812106)."),

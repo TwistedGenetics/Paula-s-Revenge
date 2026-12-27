@@ -86,9 +86,25 @@ LEARN cancel PASS. POLAR's look and navigation PASS, subject to PW.8. Mixer modu
 **Correction to PW8_REPORT.md:** its "160 pictures, none differ" was made with a program built before PW.8, so it proved nothing. The line above replaces it.
 
 ## 10. Limits
-- **Native macOS: NOT RUN.** The preflight must show E01, E02 and E04 there.
+- **Native macOS: one preflight, not passed** (section 12). No DMG exists.
 - Audio engine: the meters' measuring point only. `SongFile.cpp` is unchanged and no song data is new. `PluginHost.cpp` changes on Linux only.
 - E01 and E02 need Jamie's confirmation on his own project.
 
 ## 11. Recommendation
 Ready for ChatGPT's review. Then, with Jamie's approval, one Mac preflight and, only if it passes, one DMG build.
+
+## 12. First Mac preflight: NOT PASSED (27 Dec 2026, 10:59)
+Jamie approved the build at 10:44, before ChatGPT's review. Run 52098351126, `integration/pw8-mac`, code `24f3e2c` (= `ac2e66d` with one test corrected: it would have failed on a Mac only). 32 minutes. **The delivery build was not started.**
+
+| Part | Result on the Mac (Apple Silicon) |
+|---|---|
+| Compile, window code, project files, signed installers | Passed |
+| Plug-in windows, alone and together | 128 / 128 twice |
+| Every other section on its own, three machines | 507, 829 and 898: all passed, E01-E04 and R01-R04 included |
+| **The whole test in one go** | **2355 / 2362: 7 failed** |
+
+All seven are in the smallest window (1024 x 700), in DRAW and in loading from the slots. In most of them a single key's press never arrived. The same checks passed on their own on another Mac in the same run. On a Mac a press is lost when any other window is over that spot, also another program's. That fits, but **the log didn't say what was there, so the cause isn't proven** (NEW-093). The whole test passes on Linux with the Mac display's rules too (2331 / 2331).
+
+Corrected since, in the tests only: a lost press names the window over it. The test window rises above another program's window. If the window is one of Paula's own, the check still fails, because that would be a real fault. A new control proves that. The app's code is the same.
+The whole test on this version, on Linux: **2332 / 2332**.
+**Next:** one more preflight needs Jamie's approval: about 32 minutes, then about 70 to 75 for the DMG if it passes.

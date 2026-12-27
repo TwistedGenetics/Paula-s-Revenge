@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **93**.
 
 | Disposition | Count |
 |---|---|
@@ -10,7 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
 | CONFIRMED | 130 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 7 |
+| OBSERVED | 8 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 101 |
+| OPEN | 102 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-093](#new-093) | On one Mac test machine, presses in part of the test window went to another window: 7 checks failed in the whole test | M | OBSERVED | G2 | OPEN |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
@@ -1787,6 +1788,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-093
+
+**On one Mac test machine, presses in part of the test window went to another window: 7 checks failed in the whole test** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (RealWindow); tools/gui_audit/native_check_mac.mm; docs/engineering/PW8_REVIEW_REPORT.md s12`
+- **Evidence:** Preflight 52098351126 (27 Dec 2026, 24f3e2c): the whole test 2355 / 2362; every one of the 7 is pw8Draw or pw8Inserts at 1024 x 700, and in most only one key's press failed (CANCEL, BEND UP). The same sections passed on their own on other machines in the same run, and the whole test passes on Linux, also with the Mac display's rules. JUCE asks macOS which window is at a press; one that is under any other window, another program's too, is lost. WHICH window was there is not known: the log didn't say.
+- **Plan:** A lost press now names every window there, ours and other programs' (pw8rCovered is the control). The test window rises above another program's; one of our own over it still fails the check. App code unchanged. The next preflight shows the cause or passes.
 
 ## NEW-092
 
