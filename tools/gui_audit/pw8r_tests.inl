@@ -278,9 +278,15 @@
         Rig r (22, 1024, 700); RealWindow w (r); auto& b = r.ed->followBtn; const auto at = w.at (b); const bool was = b.getToggleState();
         w.click (at); settle(); const bool clear = b.getToggleState() != was && w.covered.isEmpty(); w.click (at); settle();
         struct Cover : juce::Component { Cover() { setName ("COVER"); setOpaque (true); } void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::red); } } c;
-        const auto g = w.peer->localToGlobal (at * w.scale) / w.scale; c.setBounds (juce::Rectangle<int> (120, 80).withCentre (g.toInt())); c.addToDesktop (0); c.setVisible (true); c.toFront (false); pump (120); auto reaches = [&] { return w.peer->contains ((at * w.scale).toInt(), true); }; waitUntil ([&] { return ! reaches(); }, 3000);
+        const auto spot = at * w.scale;   // (physical)
+        auto g = [&] { return w.peer->localToGlobal (spot); };   // (asked each time: X may report the app's window 1 x 20 px on, its frame, after it is shown - NEW-050)
+        auto place = [&] { return juce::Rectangle<int> (120, 80).withCentre ((g() / w.scale).toInt()); }; c.setBounds (place()); c.addToDesktop (0); c.setVisible (true); c.toFront (false); pump (120);
+        auto over = [&] { return c.getPeer() != nullptr && c.getPeer()->getBounds().toFloat().reduced (8.0f).contains (g()); };   // (the control is one only if its window is really there)
+        const auto first = c.getPeer()->getBounds(); if (! waitUntil (over, 1000)) { c.setBounds (place()); waitUntil (over, 2000); }
+        const juce::String where = first.toString() + " then " + c.getPeer()->getBounds().toString() + ", the press at " + g().toString(); const bool there = over();
         const int said = RealWindow::coveredSaid; RealWindow::coveredSaid = 12;   // (planted: not among the run's own lines)
-        const bool now = b.getToggleState(); w.click (at); settle(); const bool blocked = b.getToggleState() == now, named = w.covered.contains ("COVER"); RealWindow::coveredSaid = said;
-        c.removeFromDesktop(); pump (60); waitUntil (reaches, 3000); w.covered.clear(); w.click (at); settle(); const bool again = b.getToggleState() != now;
-        check (clear && named && again, juce::String ("a press reaches a bare window ") + (clear ? "yes" : "NO") + "; under a window of ours it is seen and named " + (named ? "yes" : "NO (" + w.covered + ")") + "; the press then " + (blocked ? "goes to that window" : "still arrives (this platform's injected presses)") + "; that window gone, it reaches again " + (again ? "yes" : "NO"));
+        const bool now = b.getToggleState(); w.click (at); settle(); const bool after = b.getToggleState(), blocked = after == now, named = w.covered.contains ("COVER"); RealWindow::coveredSaid = said;
+        c.removeFromDesktop(); pump (60); waitUntil ([&] { return w.peer->contains (spot.toInt(), true); }, 3000); w.covered.clear(); w.click (at); settle(); const bool again = b.getToggleState() != after && w.covered.isEmpty();
+        const bool ok = clear && there && named && again;
+        check (ok, juce::String ("a press reaches a bare window ") + (clear ? "yes" : "NO") + "; under a window of ours it is seen and named " + (named ? "yes" : "NO (" + w.covered + ")") + "; the press then " + (blocked ? "goes to that window" : "still arrives (this platform's injected presses)") + "; that window gone, it reaches again " + (again ? "yes" : "NO") + (ok ? juce::String() : " - the window over it: " + where));
     }

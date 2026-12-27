@@ -422,12 +422,14 @@ struct Ui2Test
     }
 
     // ---------------------------------------------------------------- E: GUI performance
+    inline static juce::String lastPaints;
     static double paintMs (PaulaEditor& ed, int n)
     {
         juce::Image img (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
         // (the middle one of n paints, not their mean: on a shared machine one interrupted paint moved the mean by half - MUTATOR, unchanged, 38.5 and 59.3 ms)
         std::vector<double> ms;
         for (int i = 0; i < n; ++i) { const double t0 = juce::Time::getMillisecondCounterHiRes(); juce::Graphics g (img); ed.paintEntireComponent (g, true); ms.push_back (juce::Time::getMillisecondCounterHiRes() - t0); }
+        lastPaints.clear(); for (double m : ms) lastPaints << (lastPaints.isEmpty() ? "" : " ") << juce::String (m, 1);   // (NEW-094: each one, in order, for a failure's line)
         std::sort (ms.begin(), ms.end());
         return ms[ms.size() / 2];
     }
@@ -6925,26 +6927,29 @@ struct Ui2Test
         // also holds the window to the editor's smallest size: a check reads the size it got (fitted()). UI2_MAC_DISPLAY=1 imposes the Mac's
         // rules - a 1024 x 681 display, clicks off it or under another window dropped, the smallest size held - so a Linux run finds this first
         static bool macRules() { static const bool on = std::getenv ("UI2_MAC_DISPLAY") != nullptr; return on; }
-        static juce::Rectangle<int> display() { if (macRules()) return { 0, 25, 1024, 681 }; const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay(); return d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1440, 940); }
+        static juce::Rectangle<int> display() { if (macRules()) return { 0, 25, 1024, juce::String (std::getenv ("UI2_MAC_DISPLAY")).getIntValue() >= 600 ? juce::String (std::getenv ("UI2_MAC_DISPLAY")).getIntValue() : 681 }; const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay(); return d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1440, 940); }
         float scale = 1.0f; int dropped = 0; juce::Rectangle<float> born;   // (born: as made, physical)
         explicit RealWindow (Rig& rig) : r (rig)
         {
-            const int title = 28; const auto area = display();
-            if (r.ed->getWidth() > area.getWidth() || r.ed->getHeight() + title > area.getHeight()) scale = 0.5f;
-            if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (scale);
-            const auto at = (area.getTopLeft().toFloat() / scale).toInt() + juce::Point<int> (0, juce::roundToInt ((float) title / scale));
-            if (scale != 1.0f || macRules()) r.ed->setTopLeftPosition (at);
-            // (NEW-093) the Mac holds a window to the editor's smallest size. One made smaller is stretched by the system afterwards, and its window server
-            // may go on answering for the old outline: presses past it were lost (1024 x 700 became 1280 x 744; seven checks). So it is made at the size it
-            // will have; if the system still gives another, it is made again at that; and it is used only once the system answers for all of it
-            auto smallest = [&] { if (auto* c = r.ed->getConstrainer()) r.ed->setSize (std::max (r.ed->getWidth(), c->getMinimumWidth()), std::max (r.ed->getHeight(), c->getMinimumHeight() - juce::roundToInt ((float) title / scale))); };
+            // (NEW-093, Mac preflights 52098351126 and 52112416239) the Mac holds a window to the editor's smallest size, 1280 x 800 with its title bar. The scale
+            // was chosen from the size asked for: 1024 x 700 fits a 1024 x 743 display, so it stayed at full size, was stretched to 1280, and a fifth of it lay
+            // off the display's right edge, where no press can arrive (JUCE asks the system which window is there). So the size it will have comes first, then
+            // the scale, and a window that still doesn't fit is said. A display 681 high had hidden this: there it was always halved
            #if JUCE_MAC
             const bool holds = true;
            #else
             const bool holds = macRules();
            #endif
-            static const bool planted = std::getenv ("UI2_PLANT_STRETCHED") != nullptr;   // (planted control: made small and stretched, as before)
+            static const bool planted = std::getenv ("UI2_PLANT_STRETCHED") != nullptr;   // (planted control: the scale from the size asked for, as before)
+            const int title = 28; const auto area = display(); const auto asked = r.ed->getLocalBounds();
+            auto smallest = [&] { if (auto* c = r.ed->getConstrainer()) r.ed->setSize (std::max (asked.getWidth(), c->getMinimumWidth()), std::max (asked.getHeight(), c->getMinimumHeight() - juce::roundToInt ((float) title / scale))); };
+            auto fits = [&] { return (float) r.ed->getWidth() * scale <= (float) area.getWidth() && (float) r.ed->getHeight() * scale + (float) title <= (float) area.getHeight(); };
             if (holds && ! planted) smallest();
+            if (! fits()) scale = 0.5f;
+            if (scale != 1.0f) juce::Desktop::getInstance().setGlobalScaleFactor (scale);
+            const auto at = (area.getTopLeft().toFloat() / scale).toInt() + juce::Point<int> (0, juce::roundToInt ((float) title / scale));
+            if (scale != 1.0f || macRules()) r.ed->setTopLeftPosition (at);
+            if (holds && ! planted) { smallest(); if (! fits()) line ("        [WINDOW] LARGER THAN THE DISPLAY even at half size: " + r.ed->getLocalBounds().toString() + " on " + area.toString()); }
             auto open = [&] { born = r.ed->getLocalBounds().toFloat() * scale; r.ed->addToDesktop (juce::ComponentPeer::windowHasTitleBar); r.ed->setVisible (true); r.ed->toFront (true); pump (60); };
             open();
             if (! planted) for (int again = 0; again < 2 && ! born.toNearestInt().contains ((r.ed->getLocalBounds().toFloat() * scale).toNearestInt()); ++again) { r.ed->removeFromDesktop(); pump (30); open(); }
@@ -12124,14 +12129,14 @@ struct Ui2Test
         const char* names[] = { "WORKBENCH", "DARK", "MUTATOR (e9348ec look = retro layout)", "MUTATOR", "POLAR" };
         for (auto& d : { std::pair<int, int> { 1440, 940 }, { 3840, 2160 } })
         {
-            double ms[4] = {};
+            double ms[4] = {}; juce::String each;
             int k = 0;
             for (int skin : { 0, 1, 21, 22 })
             {
                 Rig r (skin, d.first, d.second);
                 r.play (100); r.ed->refreshMeters();
                 paintMs (*r.ed, 2);
-                ms[k++] = paintMs (*r.ed, d.first > 2000 ? 6 : 15);
+                ms[k++] = paintMs (*r.ed, d.first > 2000 ? 6 : 15); each << " | " << skin << ": " << lastPaints;
                 // the 60 Hz tick with the song playing (meters, pattern, spectrum analysis), no painting
                 r.ed->playSongBtn.triggerClick();
                 const double t0 = juce::Time::getMillisecondCounterHiRes();
@@ -12140,9 +12145,10 @@ struct Ui2Test
                 line ("        " + juce::String (d.first) + " x " + juce::String (d.second) + "  " + juce::String (skin == 0 ? names[0] : skin == 1 ? names[1] : skin == 21 ? names[3] : names[4]).paddedRight (' ', 10)
                       + "  whole-window paint " + juce::String (ms[k - 1], 1) + " ms   tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms");
             }
-            check (ms[2] < 3.0 * std::max (ms[0], ms[1]) + 10.0 && ms[3] < 3.0 * std::max (ms[0], ms[1]) + 10.0,
+            const bool within = ms[2] < 3.0 * std::max (ms[0], ms[1]) + 10.0 && ms[3] < 3.0 * std::max (ms[0], ms[1]) + 10.0;
+            check (within,
                    juce::String (d.first) + " x " + juce::String (d.second) + ": the modern paint within 3x the retro skins' (" + juce::String (ms[2], 1) + " / " + juce::String (ms[3], 1)
-                   + " ms against " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms)");
+                   + " ms against " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms)" + (within ? juce::String() : " - each paint by skin (22 = POLAR, 21 = MUTATOR):" + each));
         }
     }
 
