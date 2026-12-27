@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **94**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 41 |
+| CORRECTED | 42 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 102 |
+| OPEN | 101 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -212,7 +212,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
 | [NEW-094](#new-094) | MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then | M | OBSERVED | G3 | HELD |
-| [NEW-093](#new-093) | The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display) | M | CONFIRMED | G2 | OPEN |
+| [NEW-093](#new-093) | The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
@@ -1795,16 +1795,17 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 **MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then** · priority M · OBSERVED · gate G3 · **HELD**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp (performance); docs/engineering/PW8_REVIEW_REPORT.md s14`
-- **Evidence:** Preflight 52112416239 (27 Dec 2026), whole test: MUTATOR 46.2 ms, limit 43.9 (three times the slower retro skin, 11.3, plus 10); POLAR 29.0, inside it. The same check passed on its own on another machine in that run, and in the whole test of PW.7's delivery and of preflight 52098351126. Earlier MUTATOR readings on the Mac: 38.5 and 59.3. App code unchanged since those runs. On Linux 36 to 39 ms against 20 (1.9 times), so the Mac's proportion can't be reproduced here. Whether the machine was slow for a moment or MUTATOR really costs this much is NOT ESTABLISHED.
+- **Evidence:** Preflight 52112416239 (27 Dec 2026), whole test: MUTATOR 46.2 ms, limit 43.9 (three times the slower retro skin, 11.3, plus 10); POLAR 29.0, inside it. The same check passed on its own on another machine in that run, and in the whole test of PW.7's delivery and of preflight 52098351126. Earlier MUTATOR readings on the Mac: 38.5 and 59.3. App code unchanged since those runs. On Linux 36 to 39 ms against 20 (1.9 times), so the Mac's proportion can't be reproduced here. Later the same day it was over in all three native measurements (48.9 / 46.7, 44.3 / 37.8, 46.5 / 43.7 ms): MUTATOR really is that slow on a Mac.
 - **Plan:** OUTSIDE THE STUDIO BETA'S ACCEPTANCE (owner, 27 Dec 2026: POLAR only; MUTATOR is a retired skin). The failed check stays recorded as failed. Still measured against the same limit and said (EXTENDED), not judged for a studio beta; POLAR is judged by that limit. No more work on MUTATOR's speed. The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. Kept for the legacy archive.
 
 ## NEW-093
 
-**The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display)** · priority M · CONFIRMED · gate G2 · **OPEN**
+**The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp (RealWindow); docs/engineering/PW8_REVIEW_REPORT.md s14`
 - **Evidence:** Preflights 52098351126 and 52112416239 (27 Dec 2026): the same 7 checks, all at 1024 x 700. CAUSE, from the second run's own log: macOS had the test window 1280 x 800 at full size on a display 1024 wide, and every lost press lay past x = 1024. The test chose half or full size from the size it asked for (1024 x 700 fits), before macOS held the window to the app's smallest. On the machines with less free height (681) it was halved for its height and passed, which is also what Linux imitated. With the height at 743 or 768 Linux gives the same 7 failures at the same coordinates. Two earlier explanations were wrong: another program's window, and an outline macOS had kept.
-- **Plan:** Tests only, app code unchanged: the size the window will have comes first, then the scale; one that still doesn't fit is said. Passes at heights 681, 743 and 768 (UI2_MAC_DISPLAY=<height>); planted control UI2_PLANT_STRETCHED gives the 7 failures at 743. No window is raised over another. Native NOT RUN.
+- **Plan:** Tests only, app code unchanged: the size the window will have comes first, then the scale; one that still doesn't fit is said. Passes at heights 681, 743 and 768 (UI2_MAC_DISPLAY=<height>); planted control UI2_PLANT_STRETCHED gives the 7 failures at 743. No window is raised over another. Native: all seven pass in runs 52135864162 and 52139830015, on a display 743 high too.
+- **Fix:** 5492540
 
 ## NEW-092
 

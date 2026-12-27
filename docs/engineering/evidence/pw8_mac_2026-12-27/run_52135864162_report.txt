@@ -1,0 +1,397 @@
+Report	Set up job	﻿2026-12-27T16:44:37.0585093Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {69babebb-6760-48e8-ac17-b7c0c9a49c46}
+Region: eastus2
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Statuses: write
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+Complete job name: Report
+Report	Run actions/download-artifact@v4	﻿2026-12-27T16:44:37.7260803Z ##[group]Run actions/download-artifact@v4
+with:
+  pattern: mac-preflight-evidence-*
+  path: all
+  merge-multiple: false
+  repository: TwistedGenetics/Paula-s-Revenge
+  run-id: 52135864162
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+##[endgroup]
+(node:1987) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Found 8 artifact(s)
+Filtering artifacts by pattern 'mac-preflight-evidence-*'
+Preparing to download the following artifacts:
+- mac-preflight-evidence-alone-3 (ID: 17988041136, Size: 25766, Expected Digest: sha256:90a87f0c025192718069e2d48e8235b4520462b09495a359b0e6b5169a933eaf)
+- mac-preflight-evidence-alone-2 (ID: 17987990691, Size: 39613, Expected Digest: sha256:f2a3bd8888645912e979d5393e812423a60458b5f4b689ee61e6d22782c0a783)
+- mac-preflight-evidence-whole (ID: 17987797070, Size: 64664, Expected Digest: sha256:45e3a0d1f6f0759df1635d506a102651cafa0ba3ecb241c5975291468d5aded2)
+- mac-preflight-evidence-build (ID: 17987561201, Size: 5829694, Expected Digest: sha256:7b56de90f1803ce1e89dadc955a7de880da0e6fc3c662874c104287147fa9555)
+- mac-preflight-evidence-alone-1 (ID: 17987232474, Size: 30686, Expected Digest: sha256:7a359aa83834afc9d33c073536b5a7039f2e3c0a3abd364739c56d92e739926d)
+- mac-preflight-evidence-windows (ID: 17987138524, Size: 16087, Expected Digest: sha256:c68e0a3eb68db289e7dd89d445a5354e381280b878e881fca6b4e090d2693027)
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-a53faa7d-808d-59ee-bb49-d216f5e5f9a6/artifacts/ca438dc1d63fb4caf4b3e85184bcfbb99d5e9ae6580f90ec39e9b68ca44a4037.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-alone-3
+(node:1987) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-05fabb52-e44d-5762-ab59-cd09a76b16bc/artifacts/4e3590cb8aefe0a5ced663afe6454d873eb7aff4b4249d5d7fe310a10e60cb04.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-build
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-1f8d779b-693f-5709-83a7-d824f9d74c50/artifacts/3d787481f75598b2a741edec2c11582d12fba074de92a8c5e2d99fd22b5f13e6.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-windows
+SHA256 digest of downloaded artifact is 90a87f0c025192718069e2d48e8235b4520462b09495a359b0e6b5169a933eaf
+Artifact download completed successfully.
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-ed594e9d-8660-5b78-9799-c74a43954527/artifacts/866477eb652fccf8498808835d66b8adc53486ee53490df9cac22600a8a882a3.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-whole
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-2e1105dc-37d8-5477-ba90-caaa320b9470/artifacts/224e448fd2d6d48b33e1be472628cc5c71954f12b7d640c27dd85cfa6f5e459e.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-alone-1
+SHA256 digest of downloaded artifact is 45e3a0d1f6f0759df1635d506a102651cafa0ba3ecb241c5975291468d5aded2
+Artifact download completed successfully.
+SHA256 digest of downloaded artifact is c68e0a3eb68db289e7dd89d445a5354e381280b878e881fca6b4e090d2693027
+Artifact download completed successfully.
+SHA256 digest of downloaded artifact is 7a359aa83834afc9d33c073536b5a7039f2e3c0a3abd364739c56d92e739926d
+Artifact download completed successfully.
+Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/d88d40b6-8c17-8de2-90c7-e3d8716f523d/workflow-job-run-6c95713e-6f77-54fa-ab5d-a418391788a0/artifacts/3c579b7641bfacef43956b1fb5ceac977512ba6e087576d7e82f4698d398a146.zip
+Starting download of artifact to: /home/runner/work/Paula-s-Revenge/Paula-s-Revenge/all/mac-preflight-evidence-alone-2
+SHA256 digest of downloaded artifact is f2a3bd8888645912e979d5393e812423a60458b5f4b689ee61e6d22782c0a783
+Artifact download completed successfully.
+SHA256 digest of downloaded artifact is 7b56de90f1803ce1e89dadc955a7de880da0e6fc3c662874c104287147fa9555
+Artifact download completed successfully.
+Total of 6 artifact(s) downloaded
+Download artifact has finished successfully
+Report	Everything the Macs left	﻿2026-12-27T16:44:41.0869503Z ##[group]Run echo "compile: success; tests: success"
+[36;1mecho "compile: success; tests: success"[0m
+[36;1mmkdir -p all[0m
+[36;1mfor p in build windows whole alone-1 alone-2 alone-3; do[0m
+[36;1m  d="all/mac-preflight-evidence-$p"; echo "=================== $p"[0m
+[36;1m  if [ ! -d "$d" ]; then echo "NOTHING LEFT BY $p - it did not run, or its machine was lost"; continue; fi[0m
+[36;1m  if [ "$p" = build ]; then[0m
+[36;1m    cat "$d"/machine.txt "$d"/ccache.txt 2>/dev/null || true[0m
+[36;1m    for f in "$d"/probe_*.txt "$d"/signed_project_test.txt; do [ -f "$f" ] || continue; echo "--- $f"; { head -80 "$f"; echo "[...]"; tail -12 "$f"; } | cut -c1-220; done[0m
+[36;1m  else cat "$(find "$d" -name log.txt | head -1)" 2>/dev/null || echo "no log.txt"; fi[0m
+[36;1mdone[0m
+shell: /usr/bin/bash -e {0}
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+##[endgroup]
+compile: success; tests: success
+=================== build
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+arm64
+Xcode 16.4
+Build version 16F6
+Apple clang version 17.0.0 (clang-1700.0.13.5)
+Target: arm64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+c43563286575572fe31ba2acbec00b479346246a PW.8 POLAR only: Mac preflight of f1d1951 (owner-authorised 27 Dec 2026, 14:37) [mac preflight]
+Cacheable calls:   412 / 412 (100.0%)
+  Hits:            318 / 412 (77.18%)
+    Direct:        294 / 318 (92.45%)
+    Preprocessed:   24 / 318 ( 7.55%)
+  Misses:           94 / 412 (22.82%)
+Local storage:
+  Cache size (GB): 0.1 / 1.5 ( 8.05%)
+  Hits:            318 / 412 (77.18%)
+  Misses:           94 / 412 (22.82%)
+--- all/mac-preflight-evidence-build/probe_new_1.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/probe_new_2.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/probe_new_3.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/signed_project_test.txt
+== SHA-256 against JUCE's, any length and any pieces
+ok   twelve lengths agree
+ok   the standard's own example
+== WP3-IR1: a name taken meanwhile is never written over
+ok   a file: control, put in place
+ok   a file: there already: refused, both kept
+ok   a file: the name taken by the other kind: refused
+ok   a file, no exclusive rename: control, put in place
+ok   a file, no exclusive rename: there already: refused, both kept
+ok   a file, no exclusive rename: it comes there at the last moment: refused, both kept
+ok   a file, no exclusive rename: the name taken by the other kind: refused
+ok   a file, no exclusive rename and no links: control, put in place
+ok   a file, no exclusive rename and no links: there already: refused, both kept
+ok   a file, no exclusive rename and no links: it comes there at the last moment: refused, both kept
+ok   a file, no exclusive rename and no links: the name taken by the other kind: refused
+ok   a folder: control, put in place
+ok   a folder: there already: refused, both kept
+ok   a folder: the name taken by the other kind: refused
+ok   a folder, no exclusive rename: control, put in place
+ok   a folder, no exclusive rename: there already: refused, both kept
+ok   a folder, no exclusive rename: it comes there at the last moment: refused, both kept
+ok   a folder, no exclusive rename: the name taken by the other kind: refused
+ok   the disk refuses inside the claimed name: nothing left under it
+ok   six copies to one name at once, 25 times: exactly one wins, whole, nothing left
+ok   six writers of one file at once: every write whole
+ok   a working name is never used twice
+ok   JSON: ours reads; 200 000 nested lists and a cut one are refused
+ok   sizes: whole numbers from 0; a sum never runs over
+== R01: the notes' rules, every combination; wrong rules planted
+ok   11 200 combinations: nothing unseen is ever written over or dropped
+ok   control: 'ours always wins' is caught
+ok   control: 'missing means make it, the newest wins' is caught
+ok   an emptied file and an earlier version are said, not taken
+== R01: joining
+ok   lines added in two places: both
+ok   a change on one side only is followed
+ok   the same line changed in both: both kept
+ok   repeated lines: none lost, none doubled
+ok   accents, symbols and Japanese
+ok   no known common version: both sides' lines kept
+     9000 lines a side: 2 ms; compared line by line: no (kept whole, one after the other)
+ok   too long to compare: both whole, and known not to fit a song
+ok   cut to a length: never inside a letter
+ok   6 666 three-byte letters (19 998 bytes) come back whole from a song
+== R01: the file itself
+ok   made
+ok   making it where one has come: refused, left as it is
+ok   written over the version expected
+ok   changed since: refused, theirs kept
+ok   an edit in the last moment, after the check: put back, not lost
+ok   a failure at 'write': the file is as it was, nothing left behind
+ok   a failure at 'exchange': the file is as it was, nothing left behind
+ok   longer than a song holds: left alone, not cut
+ok   half a letter at the end (still syncing): not read as text
+ok   in iCloud, not on this computer: not taken for missing
+ok   its folder or drive gone: not taken for missing
+== a project folder: made, moved, saved into, interrupted
+ok   the song names three files it doesn't hold: two wavetables with the same name and a break (CHOPPAGE's demo left out)
+ok   made: the song copied byte for byte, the original untouched
+ok   R02: two different wavetables called Growl.wav are both in it, under two names (Assets/Wavetables/Growl.wav, Assets/Wavetables/Growl (1b8aaca2).wav)
+ok   made again: a new folder, never over the first
+ok   control: a song played twice is the same
+ok   moved and renamed: still the project
+ok   every file found in the project; the other Growl.wav at the old place is said, not used
+ok   it plays exactly as it did (peak 0.900)
+ok   control: without the look-up the same-named file would have been played, and is heard
+ok   CHOPPAGE's settings aren't touched when there is nothing to look up
+ok   a break plays from the project, and the song keeps its own path
+ok   R02: one bit wrong in the copy, and another file with its name: neither is used
+ok   HELIX is told it is missing
+ok   the right file back at its old place: used, by its contents
+ok   a folder of single cycles is kept as its five files
+== R01: saves and notes, stopped between the song, the notes and Project.json
+ok   saved: Song Notes.md follows
+ok   stopped after the song: the next opening finishes the notes by itself
+ok   stopped there and edited on a phone meanwhile: asked, the edit kept
+ok   joined: both
+ok   an old copy arriving late from the cloud: known as one, not taken
+ok   changed here and outside: SAVE keeps the song, leaves the file, says so
+ok   closed without answering: asked again, no side taken quietly
+[...]
+ok   changed: the old folder as it was, nothing in the new one
+ok   a folder that isn't there: refused, the old choice kept (THAT ISN'T A FOLDER, OR IT ISN'T THERE NOW)
+ok   one that can't be written in: THE APP ISN'T ALLOWED TO SAVE FILES THERE
+ok   taken away: said, the choice stays, nothing else is used instead
+ok   a drive that isn't connected: said by its name
+ok   kept in the settings file
+ok   RESTORE ALL DEFAULTS
+ok   WP3-D3: the presets copied, the app's own kept
+ok   ... and again after a change
+ok   the last preset removed in the app: the copy isn't deleted
+188 checks, 0 failed
+PASSED
+=================== windows
+PASSED    editorReproduction                    7 checks    2.6 s   151 MB
+PASSED    editorPresentation                   37 checks   10.4 s   294 MB
+PASSED    nativeEditors                        22 checks   13.9 s   242 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+PASSED    nativeFloating                       16 checks    6.8 s   233 MB
+PASSED    instrumentBackgroundLoad              7 checks    2.7 s   221 MB
+PASSED    expandedEditorView                   12 checks    2.2 s   195 MB
+PASSED    modv4Floating                         6 checks    2.9 s   173 MB
+PASSED    pw7Faults                            21 checks   34.0 s   349 MB
+
+128 checks, 0 failed, in 8 processes
+outcomes: 8 passed
+SECTIONS 8 / 8 PASSED
+PASSED    together                            128 checks   72.8 s   613 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+
+128 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+=================== whole
+PASSED    together                           2370 checks  788.7 s  1781 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 720 498] (this program: pid 1355)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 720 498] (this program: pid 1355)
+    [WINDOW] the system answered for the whole window after 27 ms: 0 0 1280 800 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 640 428] (this program: pid 1355)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 743
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 720 498] [the system: ui2_test, pid 1355, layer 0, 0 0 1024 768] (this program: pid 1355)
+    [WINDOW] the system answered for the whole window after 35 ms: 0 0 1280 744 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 640 400] [the system: ui2_test, pid 1355, layer 0, 0 0 1024 768] (this program: pid 1355)
+    [WINDOW] the system answered for the whole window after 29 ms: 0 0 1440 940 [the system: Dock, pid 316, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1355, layer 0, 0 25 720 498] [the system: ui2_test, pid 1355, layer 0, 0 0 1024 768] (this program: pid 1355)
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 11.0 ms, limit 20.5 (three times the retro skins' 2.3 / 3.5 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 44.3 ms, limit 37.8 (three times the retro skins' 8.9 / 9.3 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 7.5 8.4 10.3 8.9 8.8 9.3 | 1: 9.3 8.8 8.5 8.8 12.3 12.9 | 21: 41.7 42.2 44.3 45.9 44.0 46.0 | 22: 26.3 26.5 27.9 30.6 29.6 25.9
+
+2370 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+=================== alone-1
+PASSED    controls (21)                        31 checks    1.5 s   109 MB
+PASSED    dpi                                   8 checks    2.6 s   330 MB
+PASSED    sequencer                            45 checks    4.8 s   174 MB
+PASSED    audioDropdown                        16 checks    2.7 s   236 MB
+PASSED    pagedViews                           84 checks    4.3 s   168 MB
+PASSED    editorTips                           13 checks    4.6 s   192 MB
+PASSED    tableNav                             15 checks    4.5 s   226 MB
+PASSED    fxDeviceStandard                     20 checks    5.7 s   225 MB
+PASSED    deviceMods                           68 checks    5.7 s   154 MB
+PASSED    automationManagement                 23 checks    1.4 s   108 MB
+PASSED    macFeedback                         408 checks   43.0 s   395 MB
+PASSED    focusSweep                           19 checks   14.3 s   247 MB
+PASSED    c07to10                               4 checks    1.0 s   124 MB
+PASSED    modv4D                                2 checks    1.3 s   120 MB
+PASSED    pw6Threads                            1 checks    5.3 s   140 MB
+PASSED    pw7Look                              24 checks   23.8 s   391 MB
+PASSED    pw8Draw                              22 checks   13.6 s   249 MB
+    [WINDOW] the system answered for the whole window after 33 ms: 0 0 1280 800 [the system: Dock, pid 324, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3562, layer 0, 0 25 640 428] (this program: pid 3562)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 324, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3562, layer 0, 0 25 720 498] (this program: pid 3562)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 681
+PASSED    pw8rBlock                             1 checks   10.0 s   287 MB
+    [WINDOW] the system answered for the whole window after 38 ms: 0 0 1440 940 [the system: Dock, pid 324, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3767, layer 0, 0 25 720 498] (this program: pid 3767)
+PASSED    pw8rMixer                             5 checks   20.7 s   246 MB
+PASSED    pw8rTransport                         1 checks    6.4 s   218 MB
+PASSED    wp3Keys                               4 checks    8.6 s   162 MB
+PASSED    keys21                                2 checks    1.3 s   114 MB
+PASSED    patternLanes                         19 checks    2.0 s   131 MB
+PASSED    songJumps                             8 checks    1.3 s   125 MB
+PASSED    performance                           2 checks    6.8 s   291 MB
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 14.2 ms, limit 21.6 (three times the retro skins' 2.7 / 3.9 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 48.9 ms, limit 46.7 (three times the retro skins' 12.2 / 12.2 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 11.4 11.2 11.8 17.6 17.0 12.2 | 1: 11.3 12.6 12.0 11.0 12.2 15.9 | 21: 60.0 43.1 58.5 48.9 44.2 42.5 | 22: 33.6 33.0 35.8 32.5 32.4 37.7
+
+845 checks, 0 failed, in 25 processes
+outcomes: 25 passed
+SECTIONS 25 / 25 PASSED
+=================== alone-2
+PASSED    controls (22)                        31 checks    1.3 s   109 MB
+PASSED    keyboard                             24 checks    2.6 s   185 MB
+PASSED    arranger                            270 checks    6.5 s   167 MB
+PASSED    audioDevices                          3 checks    1.0 s    13 MB
+PASSED    liveCommands                         22 checks    1.6 s   141 MB
+PASSED    polarRevision2                       58 checks    6.1 s   192 MB
+PASSED    tableBank                           104 checks    4.7 s   185 MB
+PASSED    tremoloGate                           7 checks    1.1 s   118 MB
+PASSED    wp7Fx                                24 checks    4.8 s   170 MB
+PASSED    eqFxPages                            29 checks    4.5 s   160 MB
+PASSED    productionWorkflow                  174 checks   93.2 s   700 MB
+PASSED    c11Focus                              4 checks    1.9 s   152 MB
+PASSED    modv4Map                             11 checks    7.9 s   163 MB
+PASSED    pw6Keys                               2 checks   48.4 s   473 MB
+    [WINDOW] the system answered for the whole window after 40 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 3 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4080, layer 0, 0 25 720 498] (this program: pid 4080)
+PASSED    pw6Corrections                       10 checks   11.8 s   263 MB
+PASSED    pw7Drag                               4 checks   28.5 s   176 MB
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 305, layer 2006, 0 0 1024 768] [the system: Dock, pid 305, layer 20, 0 0 1024 768] [the system: ui2_test, pid 5257, layer 0, 0 25 720 498] (this program: pid 5257)
+PASSED    pw8Keys                               5 checks   10.0 s   451 MB
+PASSED    pw8rMeters                            2 checks    6.8 s   107 MB
+PASSED    pw8rWindow                            2 checks   26.1 s   184 MB
+PASSED    wp3Pages                             66 checks   26.9 s   357 MB
+PASSED    wp3Fill                               6 checks    1.7 s   155 MB
+PASSED    triplets27                            2 checks    0.9 s   124 MB
+PASSED    cloneRange                            4 checks    1.0 s   131 MB
+PASSED    fxLayoutValidation                   11 checks  116.8 s   383 MB
+PASSED    audioThread                           3 checks    5.4 s   185 MB
+
+878 checks, 0 failed, in 25 processes
+outcomes: 25 passed
+SECTIONS 25 / 25 PASSED
+=================== alone-3
+PASSED    resizing                             29 checks    4.4 s   163 MB
+PASSED    dialogKeys                           27 checks    1.5 s   168 MB
+PASSED    scrolling                            10 checks    2.9 s   108 MB
+PASSED    integratedEqFx                       28 checks    9.2 s   235 MB
+PASSED    instrumentsAndPurge                 122 checks    3.4 s   290 MB
+PASSED    focusAudit                           27 checks    3.0 s   185 MB
+PASSED    tableCommandEntry                    24 checks    1.8 s   153 MB
+PASSED    modCapacity                          66 checks    2.8 s   171 MB
+PASSED    presetBrowsers                       44 checks    3.9 s   147 MB
+PASSED    polarGlow                            14 checks    3.8 s   187 MB
+PASSED    instrumentWorkflow                   15 checks    6.8 s   202 MB
+PASSED    c06LoadAsk                            5 checks    1.6 s   110 MB
+PASSED    m5Shots                               1 checks   15.0 s   222 MB
+PASSED    pw6Interface                         30 checks   49.4 s   297 MB
+PASSED    pw6Shots                              1 checks   14.6 s   384 MB
+PASSED    pw8Mixer                              6 checks   14.4 s   269 MB
+PASSED    pw8Inserts                           13 checks   31.2 s   334 MB
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1280 744 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 640 400] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 38 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 45 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 13 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4128, layer 0, 0 25 720 498] (this program: pid 4128)
+PASSED    pw8rDraw                              8 checks    4.2 s   208 MB
+PASSED    pw8rCovered                           1 checks    1.3 s   116 MB
+PASSED    wp3Journeys                          27 checks   43.1 s   565 MB
+PASSED    item45                                4 checks    2.0 s   147 MB
+PASSED    mute24                                2 checks    1.2 s   121 MB
+PASSED    fillCommands                          8 checks    2.0 s   134 MB
+PASSED    polarOnly                             7 checks   26.4 s   580 MB
+
+519 checks, 0 failed, in 24 processes
+outcomes: 24 passed
+SECTIONS 24 / 24 PASSED
+Report	Complete job	﻿2026-12-27T16:44:41.1821283Z Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

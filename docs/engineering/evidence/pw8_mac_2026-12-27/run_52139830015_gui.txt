@@ -1,0 +1,58 @@
+SELF-TEST PASSED
+PASSED    together                           2370 checks  785.9 s  2413 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 720 498] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 743
+    [WINDOW] the system answered for the whole window after 46 ms: 0 0 2056 1224 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 1028 640] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 3 ms: 0 0 1440 940 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 720 498] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 11 ms: 0 0 1280 744 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 640 400] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1280 744 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 640 400] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1280 744 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 640 400] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 36 ms: 0 0 1440 940 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 720 498] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 720 498] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    [WINDOW] the system answered for the whole window after 43 ms: 0 0 1440 940 [the system: Dock, pid 330, layer 20, 0 0 1024 768] [the system: ui2_test, pid 66206, layer 0, 0 25 720 498] [the system: ui2_test, pid 66206, layer 0, 0 0 1024 768] (this program: pid 66206)
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 13.5 ms, limit 18.7 (three times the retro skins' 2.9 / 2.8 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 46.5 ms, limit 43.7 (three times the retro skins' 11.2 / 11.2 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 11.7 10.5 11.2 11.0 10.9 11.3 | 1: 10.1 12.6 11.5 11.0 11.2 9.7 | 21: 41.7 46.5 45.9 46.9 46.5 47.0 | 22: 29.9 29.4 31.2 31.4 28.9 28.0
+2370 checks, 0 failed, in 1 processes
+SECTIONS 1 / 1 PASSED
+ui2_test (macOS): PASSED, exit status 0
+MEASURE after normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 542 rows_area 488.0 row_h 24.00 rows 20.33
+MEASURE after normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 542 rows_area 488.0 row_h 24.00 rows 20.33
+MEASURE after bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 542 rows_area 488.0 row_h 24.00 rows 20.33
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 645 rows_area 591.0 row_h 24.00 rows 24.62
+MEASURE after normal_16_tracks_arranger window 1440x940 pattern_h 367 rows_area 313.0 row_h 24.00 rows 13.04
+MEASURE after normal_16_tracks_view_full window 1440x940 pattern_h 645 rows_area 555.0 row_h 8.67 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1440x940 pattern_h 542 rows_area 452.0 row_h 14.12 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1440x940 pattern_h 542 rows_area 452.0 row_h 28.25 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1440x940 pattern_h 542 rows_area 452.0 row_h 56.50 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 542 rows_area 488.0 row_h 24.00 rows 20.33
+MEASURE after normal_8_tracks_scroll_spectrum window 1280x800 pattern_h 447 rows_area 398.9 row_h 21.00 rows 19.00
+MEASURE after normal_16_tracks_scroll_spectrum window 1280x800 pattern_h 447 rows_area 398.9 row_h 21.00 rows 19.00
+MEASURE after bigview_16_tracks_scroll_spectrum window 1280x800 pattern_h 447 rows_area 398.9 row_h 21.00 rows 19.00
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1280x800 pattern_h 538 rows_area 489.9 row_h 21.00 rows 23.33
+MEASURE after normal_16_tracks_arranger window 1280x800 pattern_h 291 rows_area 242.9 row_h 21.00 rows 11.57
+MEASURE after normal_16_tracks_view_full window 1280x800 pattern_h 538 rows_area 457.9 row_h 7.15 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1280x800 pattern_h 447 rows_area 366.9 row_h 11.47 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1280x800 pattern_h 447 rows_area 366.9 row_h 22.93 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1280x800 pattern_h 447 rows_area 366.9 row_h 45.86 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1280x800 pattern_h 447 rows_area 398.9 row_h 21.00 rows 19.00
+MEASURE after normal_8_tracks_scroll_spectrum window 1920x1200 pattern_h 802 rows_area 748.0 row_h 24.00 rows 31.17
+MEASURE after normal_16_tracks_scroll_spectrum window 1920x1200 pattern_h 802 rows_area 748.0 row_h 24.00 rows 31.17
+MEASURE after bigview_16_tracks_scroll_spectrum window 1920x1200 pattern_h 802 rows_area 748.0 row_h 24.00 rows 31.17
+MEASURE after bigview_16_tracks_scroll_no_spectrum window 1920x1200 pattern_h 905 rows_area 851.0 row_h 24.00 rows 35.46
+MEASURE after normal_16_tracks_arranger window 1920x1200 pattern_h 627 rows_area 573.0 row_h 24.00 rows 23.88
+MEASURE after normal_16_tracks_view_full window 1920x1200 pattern_h 802 rows_area 712.0 row_h 11.12 rows 64.00
+MEASURE after normal_16_tracks_view_half window 1920x1200 pattern_h 802 rows_area 712.0 row_h 22.25 rows 32.00
+MEASURE after normal_16_tracks_view_quarter window 1920x1200 pattern_h 802 rows_area 712.0 row_h 44.50 rows 16.00
+MEASURE after normal_16_tracks_view_eighth window 1920x1200 pattern_h 802 rows_area 712.0 row_h 89.00 rows 8.00
+MEASURE after bigview_12_tracks_scroll_spectrum window 1920x1200 pattern_h 802 rows_area 748.0 row_h 24.00 rows 31.17
+MEASURE before normal_8_tracks_scroll_spectrum window 1440x940 pattern_h 490 rows_area 436.0 row_h 24.00 rows 18.17
+MEASURE before normal_16_tracks_scroll_spectrum window 1440x940 pattern_h 454 rows_area 400.0 row_h 24.00 rows 16.67
+MEASURE before bigview_16_tracks_scroll_spectrum window 1440x940 pattern_h 454 rows_area 400.0 row_h 24.00 rows 16.67
+MEASURE before bigview_16_tracks_scroll_no_spectrum window 1440x940 pattern_h 562 rows_area 508.0 row_h 24.00 rows 21.17
+MEASURE before normal_16_tracks_arranger window 1440x940 pattern_h 271 rows_area 217.0 row_h 24.00 rows 9.04
+MEASURE before normal_16_tracks_view_full window 1440x940 pattern_h 562 rows_area 472.0 row_h 24.00 rows 19.67
+MEASURE before normal_16_tracks_view_half window 1440x940 pattern_h 454 rows_area 364.0 row_h 11.38 rows 32.00
+MEASURE before normal_16_tracks_view_quarter window 1440x940 pattern_h 454 rows_area 364.0 row_h 22.75 rows 16.00
+MEASURE before normal_16_tracks_view_eighth window 1440x940 pattern_h 454 rows_area 364.0 row_h 45.50 rows 8.00
+MEASURE before bigview_12_tracks_scroll_spectrum window 1440x940 pattern_h 454 rows_area 400.0 row_h 24.00 rows 16.67

@@ -188,3 +188,24 @@ the one, app.processor, passed 9 of 9 idle after that. With two other programs u
 in code this package doesn't touch. That first failure's own text was overwritten, so that it was the same check is likely, not shown. Limit unchanged. Engine and heritage suites not repeated: no engine source changed
 since 21 / 21 and 152 / 152.
 
+## 16. DELIVERED for studio testing (27 Dec 2026)
+**1.01.0-beta.3.1-pw.8**, code `f1d1951`, built from `88cf73d` (`integration/pw8-mac`). An owner-testing candidate: not accepted, not merged, not a release.
+
+| Mac gate | Result |
+|---|---|
+| Preflight 52135864162 (31 min) | Passed: whole test 2370 / 2370; windows 128 twice; other sections alone 845, 878, 519 |
+| Delivery run 52139830015 (65 min): same files as the preflight | Yes, all 924 build-relevant files |
+| Engine, DSP, project, save / restore, heritage | 21 / 21 suites (heritage.baseline and app.processor among them) |
+| Installers, signed | 188 checks, 0 failed |
+| Profile (locks, deadlines) | 15 / 15 |
+| Interface, plug-in hosting, POLAR | 2370 / 2370. NOT RUN: another display (one display there) |
+| App started, signed | Running after 25 s; also the copy taken from the disk image. Both on Apple Silicon; the Intel half is built, not run |
+| Disk image | Checksum valid |
+
+- **DMG:** artifact 17990712857 (until 27 Mar 2027), 64,361,864 bytes, SHA-256 `7a5eee5c98c69c5b3b6686aac736e9cf48bc305ecbc305118f5df82c9eb92a98`. The checksum is the Mac's, from the log; the artifact was not downloaded here.
+- **NEW-093:** the seven checks pass on the Mac, three times, one of them on a display 743 high, the case that failed. Corrected.
+- **NEW-094 (extended, not judged):** MUTATOR at 3840 x 2160 was over its limit in all three measurements today (48.9 against 46.7, 44.3 against 37.8, 46.5 against 43.7). So it is that slow on a Mac, not a passing moment.
+- **Known limitations:** ad-hoc signed, not notarised (the first opening needs Open Anyway) · Intel not run · the PDF manual still shows the old skins · NEW-050, Linux only · owner confirmation of every PW.8 item pending.
+- **Fallback:** PW.7, run 51993812106.
+- **After studio acceptance:** the retired skins' code is removed, as its own task.
+
