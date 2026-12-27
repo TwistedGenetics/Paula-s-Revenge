@@ -53,6 +53,7 @@ void Theme::setSkin (bool dark) { setSkinId (dark ? SkinId::Dark : SkinId::Workb
 void Theme::setSkinId (SkinId shownId)
 {
     // (Beta 2) the HERITAGE skins are their host's window exactly: build the host, then mark the presentation
+    shownId = (SkinId) allowedSkin ((int) shownId);
     const SkinId id = hostOf (shownId);
     Skin k;
     k.id = id;

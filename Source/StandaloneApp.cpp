@@ -43,7 +43,7 @@ enum CommandIDs
     cmdGrid          = 0x2027,   // (v0.92) the pattern's highlighted lines
     cmdAddTrack      = 0x2028,   // (v0.94) up to 16 tracks
     cmdRemoveTrack   = 0x2029,
-    cmdSkin0         = 0x2100,   // .. 0x211f: the SKINs, one each (their own range: nothing else uses it)
+    // 0x2100 .. 0x211f were the SKINs (POLAR only since PW.8, owner, 27 Dec 2026): not used again, a saved key may still name one
     cmdCrt           = 0x2034,
     cmdScopes        = 0x2035,
     cmdPalette       = 0x2036,
@@ -58,15 +58,6 @@ enum CommandIDs
     cmdFeedbackNotes = 0x2051,   // PF-022
     cmdAutosave      = 0x2052    // PF-019
 };
-
-// the SKINs' commands
-static_assert (prv::ui::Theme::kSkins <= 32, "the skin commands have 32 numbers");
-static juce::CommandID skinCmd (int i) { return (juce::CommandID) cmdSkin0 + i; }
-static int skinOf (juce::CommandID id)
-{
-    if (id >= (juce::CommandID) cmdSkin0 && id < (juce::CommandID) cmdSkin0 + prv::ui::Theme::kSkins) return (int) (id - cmdSkin0);
-    return -1;
-}
 
 // the real audio system for FOLLOW SYSTEM OUTPUT
 class AppOutputSystem final : public prv::OutputSystem
@@ -405,13 +396,7 @@ public:
         m.addCommandItem (&commands, cmdSeparation);
         m.addCommandItem (&commands, cmdFollowClock);
         m.addSeparator();
-        {
-            juce::PopupMenu sk;
-            for (int i = 0; i < prv::ui::Theme::kSkins; ++i) sk.addCommandItem (&commands, skinCmd (i));
-            sk.addSeparator();
-            sk.addCommandItem (&commands, cmdCrt);
-            m.addSubMenu ("Skin", sk);
-        }
+        m.addCommandItem (&commands, cmdCrt);
         m.addCommandItem (&commands, cmdScopes);
         m.addCommandItem (&commands, cmdLane);
         m.addCommandItem (&commands, cmdPads);
@@ -434,7 +419,6 @@ public:
                       cmdNew, cmdLoad, cmdSave, cmdSaveAs, cmdSaveMod, cmdRenderWav, cmdExportSamples, cmdNoteOffs, cmdFullVelocity, cmdFollowInstr, cmdSeparation, cmdFollowClock, cmdGrid, cmdAddTrack, cmdRemoveTrack,
                       cmdSharedFolder, cmdOpenShared, cmdSaveShared, cmdDiagnostics, cmdLogFolder, cmdSongNotes, cmdFeedbackNotes, cmdAutosave });
         c.addArray ({ cmdCrt, cmdScopes, cmdPalette, cmdLane, cmdPads });
-        for (int i = 0; i < prv::ui::Theme::kSkins; ++i) c.add (skinCmd (i));
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -492,14 +476,6 @@ public:
             info.setInfo ("Full Velocity", "Ignore the keyboard's velocity: every note at 127", "View", 0);
             auto* proc = holder != nullptr ? dynamic_cast<PaulaProcessor*> (holder->processor.get()) : nullptr;
             info.setTicked (proc != nullptr && proc->fullVelocity.load());
-        }
-        else if (skinOf (id) >= 0)
-        {
-            static const char* names[] = { "Workbench", "Dark", "Kickstart 1.3", "High Contrast", "Glass", "Modern", "Studio", "Neon", "Hardware", "Prism", "BlueWave", "Paper", "Violet", "Ember", "Forest", "Prism II", "Aurora", "Boombox", "Dark II", "Glass II", "Dark III", "Mutator", "Polar", "Mutator Heritage", "Polar Heritage" };
-            static_assert (std::size (names) == (size_t) prv::ui::Theme::kSkins, "a menu name for every skin");
-            info.setInfo (names[skinOf (id)], "The window's colours", "View", 0);
-            auto* ed = editor();
-            info.setTicked (ed != nullptr && ed->skinId() == skinOf (id));
         }
         else if (id == cmdCrt)
         {
@@ -571,12 +547,6 @@ public:
         if (info.commandID == cmdFullScreen)    { toggleFullScreen(); return true; }
         if (info.commandID == cmdCapture)       { if (auto* ed = editor()) ed->captureNow(); return true; }
         if (info.commandID == cmdSample)        { if (auto* ed = editor()) ed->toggleSample(); return true; }
-        if (auto* ed = editor(); ed != nullptr && skinOf (info.commandID) >= 0)
-        {
-            ed->setSkin (skinOf (info.commandID));
-            commands.commandStatusChanged();
-            return true;
-        }
         if (auto* ed = editor())
         {
             switch (info.commandID)

@@ -1,0 +1,6 @@
+6: == PR-AUD-018: replacing the project doesn't keep the audio waiting while the undo history is freed
+6:      history of 200 steps: freed inside the lock (control) -> the audio waited up to 0.000 ms (action 344.2 ms);
+6:      replaceSong -> the audio waited up to 3.988 ms (load 95.3 ms); history after the load: 0 steps
+6: ok   proc->history.size() == 0
+6: FAIL /home/claude/paula-s-revenge/Tests/ProcessorTest.cpp:2275  wait < 2.0 && (controlWait < 1.0 || wait < controlWait * 0.2)
+6: == PR-AUD-009: a hosted plug-in instrument's MIDI: no allocation, no stuck notes

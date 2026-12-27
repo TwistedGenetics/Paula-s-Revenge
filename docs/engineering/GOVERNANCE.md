@@ -81,6 +81,7 @@ restating these rules.
 | 27 Dec 2026 | **PW.8 independently reviewed; continuation authorised (owner)** (docs/tasks/PW8_REVIEW_CONTINUATION_2026-12-27.md): PW8-A to D provisionally approved, subject to native macOS validation; E01-E05 and R01-R04 to be corrected on Linux, then back for review and the owner's build authorisation. Owner's results: LEARN cancel PASS; POLAR's look and navigation PASS, subject to PW.8; mixer modulation dock PASS; Collect All & Save PASS, subject to E03; plug-in minimise appears fixed. These aren't tested again without a specific reason |
 | 27 Dec 2026 | **PW.8 Mac build asked for by the owner (10:44), before the independent review**: one preflight, then the DMG build if it passes. The preflight (52098351126) didn't pass, so no DMG build was started; another Mac run needs a new approval |
 | 27 Dec 2026 | **PW.8 build reliability intervention and delivery authorisation (owner, 12:10)** (docs/tasks/PW8_BUILD_RELIABILITY_AND_DELIVERY_2026-12-27.md, word for word): PW.8's corrections provisionally accepted; NEW-093 corrected in the tests only; the permanent build reliability policy; one replacement preflight and, if it passes, one delivery build; no further paid retry without approval; no other roadmap development meanwhile |
+| 27 Dec 2026 | **POLAR only; validation levels; PW.8 recovery (owner, 14:37)** (docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md, word for word): one app look, POLAR, frozen; old skin settings open in POLAR; the original instrument panels archived; three validation levels; MUTATOR's paint benchmark (NEW-094) outside a studio beta's acceptance, its failure recorded and its limit unchanged; one replacement preflight and, if every mandatory check passes, one delivery build. **Superseded:** the 10 Dec POLAR-first and the 20 Dec deferred appearance decisions as far as they keep, align or modernise other app skins |
 
 ## Standing delegated engineering authority (owner, 14 Dec 2026)
 Recorded at the owner's request (docs/tasks/WINDOWS_CANDIDATE_2_APPROVAL.md) so that later sessions do not ask again for permissions
@@ -104,11 +105,9 @@ These stand for every later task, review and chat until the owner changes them. 
 
 1. **Naming.** Paula's Revenge is the engineering project name. Twisted Tracker remains the commercial application branding.
    This project is kept distinct from the Twisted-PolyEnd-Tracker firmware development.
-2. **POLAR-first (updated 20 Dec 2026).** POLAR is the sole active interface through Beta 3.1, 4, 5 and 6.
-   Other skins keep working now; nothing is removed while the main stages are underway. The deferred appearance programme
-   replaces wider skin modernisation: POLAR, DARK III SILVER and DARK III GRAPHITE, each with independent Modern/Heritage
-   instrument/plugin presentation; configurable app colours, fixed Heritage plugin-panel colours. Any other skin retirement
-   occurs only in that later programme, subject to compatibility/validation and the normal approval gates.
+2. **POLAR only (owner, 27 Dec 2026; supersedes the POLAR-first policy and the deferred programme's DARK III themes).** The app has one look. Other skins can't be chosen, are not
+   developed, aligned or optimised, and a saved one opens in POLAR. Their code goes in a separate clean-up after PW.8's studio acceptance. The synths' original panels are archived
+   (docs/design/legacy-instruments/). CLAUDE.md carries the full rule.
 3. **Incremental owner testing.** Previously accepted functionality is not manually tested again unless a later change
    directly affects it or a regression is suspected. Each owner build carries a checklist of only what is new, changed,
    corrected or directly affected. Automated regression coverage is not reduced.
@@ -145,6 +144,14 @@ These stand for every later task, review and chat until the owner changes them. 
 - **E. The owner is a musician and product owner, not QA.** His testing covers musical workflows, usability, audio, real plug-ins and new functions only. Accepted, unchanged functions
   are not retested without evidence of a regression risk.
 - **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
+
+## Validation levels (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md s5; GOVERNANCE.md)
+- **1 Studio beta - mandatory:** compiles; launches; engine and DSP regression; project safety and compatibility; save, restore and export; AU / VST hosting; POLAR's functions and layout;
+  the new features; build identity and dependencies; signing and DMG; no unresolved critical crash or data-loss defect. Extended benchmarks and non-critical findings are reported and
+  classified one by one; they hold a studio beta back unless the owner has approved a documented exception for them.
+- **2 Release candidate:** also stress, performance, platform compatibility, display sizes, wider regression, and release-relevant defects closed or accepted by the owner.
+- **3 Production:** everything; no critical defect, unexplained failure or undocumented exception.
+- Not a licence to ignore an app fault or weaken a functional test. No paid validation of retired skins for their own sake; what tests them is said as EXTENDED, with its limit unchanged.
 
 ## Public repository: conditions (owner decision of 1 December 2026)
 

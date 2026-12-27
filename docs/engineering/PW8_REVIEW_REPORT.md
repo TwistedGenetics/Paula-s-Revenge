@@ -108,6 +108,8 @@ All seven are in the smallest window (1024 x 700), in DRAW and in loading from t
 **Corrected in section 13:** the explanation above (another program's window) is not what the evidence shows.
 
 ## 13. NEW-093 corrected; build reliability (27 Dec 2026, owner's instruction of 12:10)
+**The cause given here was wrong: see section 14.** Kept as it was written before the run.
+
 **Cause: a fault in our test window, not in Paula.** The test made the smallest window 1024 x 700. The app doesn't go below 1280 wide, so macOS stretched it. JUCE asks macOS which window is under every press, and past the window's first outline the answer was no. Every lost press was in the stretched part; none of the ones before it was lost.
 
 **Evidence:** putting only that rule on Linux gives the same seven failures, word for word, and no others. It is strong evidence, **not yet proof on a Mac**: that is the next preflight.
@@ -140,3 +142,49 @@ The first run under the Mac's rules failed one check (PW6-A8, 2331 / 2332). It w
 | 9 Build identity | Read from the preflight; the delivery build refuses anything else |
 | 10 Past failures | Every line covered; none recurred |
 | 11 Delivery-only steps | Engine suites: app code unchanged since ctest and Clang / FMA (21 / 21). Page pictures run at three sizes. The Intel half compiles only in the delivery build |
+
+## 14. The replacement preflight: NOT PASSED (27 Dec 2026, 13:01 to 13:28)
+Run 52112416239, `integration/pw8-mac` `2965bf6`, code `77113db`. 27 minutes. **Stopped there: no delivery build, no DMG, no retry.** Evidence: evidence/pw8_mac_2026-12-27/.
+
+| Part | Result on the Mac |
+|---|---|
+| Compile, window code (300 windows, three times), project files, signed installers, delivery gates, launch check | Passed |
+| Plug-in windows, alone and together | 128 / 128 twice |
+| Every other section on its own, three machines | 846, 875 and 514: all passed |
+| **The whole test in one go** | **2355 / 2363: 8 failed** |
+
+### Seven: the same seven as this morning (NEW-093)
+**Cause, now from the Mac's own log:** macOS had the test window 1280 x 800 at full size, on a display 1024 wide. Every lost press lay past the display's right edge, where nothing can be clicked. The test shrinks a window that doesn't fit, but it decided that from the 1024 x 700 it asked for, before macOS held the window to Paula's smallest size.
+**Why it got through:** on machines with less free height the window was halved for its height, and passed. Linux imitated only that height. At 743 Linux gives the same seven failures at the same places.
+**My mistake:** section 13's explanation gave the same seven failures too, so I took it as the cause. It wasn't.
+**Corrected, tests only:** the final size first, then the scale. Passes at three display heights; the old way still fails as a planted control.
+
+### One: a paint time (NEW-094)
+MUTATOR's look, not POLAR, took 46.2 ms to draw a 3840 x 2160 window; the limit is 43.9. POLAR took 29.0. The same check passed on another Mac in the same run and in the two whole tests before it, with the same app code. Cause not established. The limit stays. A failure now prints every single paint. **It could fail another preflight.**
+
+### Linux after the correction (tests only; the app's code is unchanged)
+The whole interface test, 2332 / 2332: normally, and at Mac display heights 681 and 743. The first run at 743 failed one check, the control pw8rCovered: its own covering window was aimed at where the app's window had been, 20 pixels off after X reported the frame (NEW-050's family). It failed in 14 of 25 repeats; it now follows the window's real place and says where both are: 50 of 50, then the whole test again.
+
+**Next:** one more preflight (about 27 minutes) needs Jamie's approval, then the DMG (about 75) if it passes. Open risk: NEW-094.
+
+## 15. POLAR only; ready for the replacement preflight (27 Dec 2026, owner's decision of 14:37)
+Instruction: docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md.
+
+| Done | Check |
+|---|---|
+| **POLAR is the only look.** The skin key, the Skin menus and Cmd+K's SKIN lines are gone; CRT stays | New section polarOnly, 7 checks: none offered anywhere; asked for by number, still POLAR |
+| **Old settings open in POLAR**, saved in any of the 25 looks or with a number no version had | The same notes, sequence, place and CRT; saved again and reopened the same |
+| **POLAR frozen** | Pictures of 18 pages at two sizes, before and after: only the footer differs, where the keys after the skin key moved left |
+| The other skins' code stays, shut out; only tests can let it in | Control: MUTATOR shows only when let in |
+| **Original instrument panels archived**: 117 pictures, the source, commit `0e20fec` | docs/design/legacy-instruments/ |
+| Validation levels, POLAR-only policy, roadmap | CLAUDE.md, GOVERNANCE.md, BUILD_RELIABILITY.md, ROADMAP.md |
+| HELP and the manual's addendum say POLAR only | The PDF manual still shows the old skins (known limitation; its renewal is on the roadmap) |
+
+**NEW-094, by the owner's decision outside this beta:** MUTATOR's 46.2 ms against 43.9 **failed** and stays recorded so. The limit is the same. It is still measured and printed (EXTENDED), never as a pass. POLAR is judged by
+that limit in its own check.
+
+**Linux:** whole interface test 2339 / 2339, three times: normally and at Mac display heights 743 and 681. Old window scaling as a control: 21 / 22 and 7 / 13, so it is caught. App and project suites 22 of 23;
+the one, app.processor, passed 9 of 9 idle after that. With two other programs using both cores it failed 1 of 4 on a clock check (opening a project made the audio wait 4.0 ms, limit 2.0; PR-AUD-018, NEW-026's kind),
+in code this package doesn't touch. That first failure's own text was overwritten, so that it was the same check is likely, not shown. Limit unchanged. Engine and heritage suites not repeated: no engine source changed
+since 21 / 21 and 152 / 152.
+

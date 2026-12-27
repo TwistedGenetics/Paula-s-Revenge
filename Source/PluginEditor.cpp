@@ -35,7 +35,8 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
       spectrum (p), sampleEditor (p), browser (p), params (p), synthPage (p), midiPage (p), arrange (p), mixer (p), chords (p), samplePage (p), cvPage (p), cvSources (p), outMeter (p)
 {
     auto& st = proc.editorState;
-    Theme::setSkinId ((Theme::SkinId) juce::jlimit (0, Theme::kSkins - 1, st.skin));
+    st.skin = Theme::allowedSkin (st.skin); st.darkSkin = Theme::skinIsDark (st.skin);
+    Theme::setSkinId ((Theme::SkinId) st.skin);
     Theme::crt = st.crt;
     // DARK: click flips WORKBENCH / DARK; right-click (or the View menu) has every SKIN and CRT
     skinBtn.setClickingTogglesState (false);
@@ -1182,7 +1183,7 @@ void PaulaEditor::refreshAll()
 
     viewBtn.setToggleState (st.fourTrackView, juce::dontSendNotification);
     blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView()));
-    if (st.darkSkin != prv::ui::Theme::skinIsDark (st.skin)) st.skin = st.darkSkin ? 1 : 0;   // (something set DARK directly)
+    if (st.darkSkin != prv::ui::Theme::skinIsDark (st.skin)) st.skin = prv::ui::Theme::allowedSkin (st.darkSkin ? 1 : 0);   // (something set DARK directly)
     skinBtn.setToggleState (st.skin != 0, juce::dontSendNotification);
     if (sequence.wholeBtn.getToggleState() && seqSpread != (sequence.visibleListRows() < (int) proc.song.sequence.size() || seqSpread))
         resized();   // (SHOW ALL: the song grew past the sidebar)
@@ -4261,7 +4262,7 @@ void PaulaEditor::showBouncePanel()
 void PaulaEditor::setSkin (int id)
 {
     auto& st = proc.editorState;
-    st.skin = juce::jlimit (0, prv::ui::Theme::kSkins - 1, id);
+    st.skin = prv::ui::Theme::allowedSkin (id);
     st.darkSkin = prv::ui::Theme::skinIsDark (st.skin);
     prv::ui::Theme::setSkinId ((prv::ui::Theme::SkinId) st.skin);
     // (MUTATOR / POLAR: the modern layout's minimum, D7; the window grows to it if it was smaller)
@@ -4392,7 +4393,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
                                                 { "PAGE: SAMPLE EDITOR", V::SampleEdit } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
     // the look and the layout
-    for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
+    if (prv::ui::Theme::retiredSkins) for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
         out.push_back ({ "SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), {}, "VIEW", [safe, i] { if (safe) safe->setSkin (i); } });
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });

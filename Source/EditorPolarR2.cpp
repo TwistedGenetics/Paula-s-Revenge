@@ -247,6 +247,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
 
     m.addSeparator();
     m.addSectionHeader ("DISPLAY & APPEARANCE");
+    if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
     {
         juce::PopupMenu skins;
         for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
@@ -441,7 +442,8 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         audioBtn.getProperties().set ("prvPlain", true);
         const float aw = textW ("AUDIO  A1200", 14) + S (20);
         put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
-        rowOf ({ &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
+        skinBtn.setVisible (false);   // (POLAR only, owner, 27 Dec 2026: nothing to choose; CRT is in the menu)
+        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
         viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
         const float fw = keyW (fullBtn, 11, 7);
         put (fullBtn, { W - S (12) - fw, r.getY(), fw, r.getHeight() });

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **93**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **94**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 130 |
+| CONFIRMED | 131 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -19,7 +19,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **93**.
 |---|---|
 | CORRECTED | 41 |
 | FIXED | 67 |
-| HELD | 3 |
+| HELD | 4 |
 | IN-PROGRESS | 1 |
 | OPEN | 102 |
 
@@ -211,7 +211,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
-| [NEW-093](#new-093) | The Mac preflight lost presses in part of the smallest test window: 7 checks failed in the whole test (the test window was made too small and stretched by macOS) | M | OBSERVED | G2 | OPEN |
+| [NEW-094](#new-094) | MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then | M | OBSERVED | G3 | HELD |
+| [NEW-093](#new-093) | The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display) | M | CONFIRMED | G2 | OPEN |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
@@ -1789,13 +1790,21 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
+## NEW-094
+
+**MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then** · priority M · OBSERVED · gate G3 · **HELD**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (performance); docs/engineering/PW8_REVIEW_REPORT.md s14`
+- **Evidence:** Preflight 52112416239 (27 Dec 2026), whole test: MUTATOR 46.2 ms, limit 43.9 (three times the slower retro skin, 11.3, plus 10); POLAR 29.0, inside it. The same check passed on its own on another machine in that run, and in the whole test of PW.7's delivery and of preflight 52098351126. Earlier MUTATOR readings on the Mac: 38.5 and 59.3. App code unchanged since those runs. On Linux 36 to 39 ms against 20 (1.9 times), so the Mac's proportion can't be reproduced here. Whether the machine was slow for a moment or MUTATOR really costs this much is NOT ESTABLISHED.
+- **Plan:** OUTSIDE THE STUDIO BETA'S ACCEPTANCE (owner, 27 Dec 2026: POLAR only; MUTATOR is a retired skin). The failed check stays recorded as failed. Still measured against the same limit and said (EXTENDED), not judged for a studio beta; POLAR is judged by that limit. No more work on MUTATOR's speed. The limit is not changed and nothing is rerun until green. A failure now prints every single paint for each skin, which tells the two apart. Kept for the legacy archive.
+
 ## NEW-093
 
-**The Mac preflight lost presses in part of the smallest test window: 7 checks failed in the whole test (the test window was made too small and stretched by macOS)** · priority M · OBSERVED · gate G2 · **OPEN**
+**The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display)** · priority M · CONFIRMED · gate G2 · **OPEN**
 
-- **Location (verified):** `tools/gui_audit/ui2_test.cpp (RealWindow); tools/gui_audit/native_check_mac.mm; docs/engineering/PW8_REVIEW_REPORT.md s12`
-- **Evidence:** Preflight 52098351126 (27 Dec 2026, 24f3e2c): the whole test 2355 / 2362; every one of the 7 is pw8Draw or pw8Inserts at 1024 x 700, and in most only one key's press failed (CANCEL, BEND UP). The same sections passed on their own on other machines in the same run, and the whole test passes on Linux, also with the Mac display's rules. First explained as another program's window over ours; the evidence doesn't support that. MECHANISM (27 Dec 2026): every lost press was at x = 556 or more on the screen, and those up to 516 arrived; the window was made 512 wide (1024 at half scale) and macOS stretched it to the app's smallest, 640. JUCE asks the window server which window is at a press; one that still answers for the first outline loses those past it. That one rule, put on Linux, gives the same 7 failures word for word and no others. Native proof pending.
-- **Plan:** Tests only, app code unchanged: the test window is made at the size it will have, and used once macOS answers for all of it. The step that raised it above other programs' windows is removed: nothing is raised or moved, a covered press is lost, names every window there and fails (control pw8rCovered). The rule is now part of UI2_MAC_DISPLAY; planted control UI2_PLANT_STRETCHED gives the 7 failures. Not called resolved before the next preflight.
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (RealWindow); docs/engineering/PW8_REVIEW_REPORT.md s14`
+- **Evidence:** Preflights 52098351126 and 52112416239 (27 Dec 2026): the same 7 checks, all at 1024 x 700. CAUSE, from the second run's own log: macOS had the test window 1280 x 800 at full size on a display 1024 wide, and every lost press lay past x = 1024. The test chose half or full size from the size it asked for (1024 x 700 fits), before macOS held the window to the app's smallest. On the machines with less free height (681) it was halved for its height and passed, which is also what Linux imitated. With the height at 743 or 768 Linux gives the same 7 failures at the same coordinates. Two earlier explanations were wrong: another program's window, and an outline macOS had kept.
+- **Plan:** Tests only, app code unchanged: the size the window will have comes first, then the scale; one that still doesn't fit is said. Passes at heights 681, 743 and 768 (UI2_MAC_DISPLAY=<height>); planted control UI2_PLANT_STRETCHED gives the 7 failures at 743. No window is raised over another. Native NOT RUN.
 
 ## NEW-092
 

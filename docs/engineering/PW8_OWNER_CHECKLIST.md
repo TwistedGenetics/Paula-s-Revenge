@@ -27,5 +27,7 @@ Only what changed. Keep your PW.7 DMG. Write PASS, FAIL or NOT SURE, and a note.
 | 21 | Look at the top row on a few pages | SONG BLOCK STOP EDIT LOOP FOLLOW right after REDO | |
 | 22 | DRAW: SNAP off, FREE DRAW a wobbly line | It follows your hand, not the grid | |
 | 23 | Set CYCLE GRID 32 and SNAP off, quit, open the app again | They are as you left them | |
+| 24 | Look at the bottom row and in ☰ > DISPLAY & APPEARANCE | No POLAR key and no Skin list; everything else as before; CRT Effect still there | |
+| 25 | Open an old song you saved in another skin | POLAR, and it sounds the same | |
 
 You don't need to repeat: cancelling LEARN, minimising a plug-in's window, POLAR's look, the mixer's modulation dock, Collect All & Save.

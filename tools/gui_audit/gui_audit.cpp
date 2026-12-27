@@ -111,7 +111,7 @@ int main (int argc, char** argv)
     ed->setSize (1440, 940);
     // (Beta 3.1) GA_SIZE=WxH: the window at another size, for looking at the new controls at more than one
     if (const char* sz = std::getenv ("GA_SIZE")) { const auto t = juce::StringArray::fromTokens (sz, "x", ""); if (t.size() == 2) ed->setSize (t[0].getIntValue(), t[1].getIntValue()); }
-    ed->setSkin (skin);
+    prv::ui::Theme::retiredSkins = skin != 22; ed->setSkin (skin);   // (POLAR only: the others for the archive and their own checks)
     auto& st = proc->editorState;
     st.instrument = 0; st.line = 19; st.track = 1;
     st.fourTrackView = false;   // (BIG VIEW off, as in the accepted UI-1 renders: as many tracks as the width holds)

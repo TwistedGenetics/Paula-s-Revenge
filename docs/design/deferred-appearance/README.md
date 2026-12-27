@@ -1,6 +1,8 @@
 # Deferred appearance programme — owner direction (20 December 2026)
 
-Status: **approved design direction, deferred implementation**. Complete Beta 3.1, Beta 4, Beta 5 and Beta 6 first; this is the pre-RC appearance phase. Do not start it now. POLAR is the only active GUI development target. This supersedes the older proposal to modernise all legacy app skins; historical decisions and register entries remain intact.
+**SUPERSEDED (owner, 27 Dec 2026): the app is POLAR only. Kept as a record. What may still come is a POLAR / HERITAGE choice inside an instrument's page: docs/design/legacy-instruments/.**
+
+Status on 20 Dec 2026: **approved design direction, deferred implementation**. Complete Beta 3.1, Beta 4, Beta 5 and Beta 6 first; this is the pre-RC appearance phase. Do not start it now. POLAR is the only active GUI development target. This supersedes the older proposal to modernise all legacy app skins; historical decisions and register entries remain intact.
 
 ## Six combinations, not six independent GUI implementations
 

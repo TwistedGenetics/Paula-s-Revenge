@@ -1,0 +1,353 @@
+whole	Set up job	﻿2026-12-27T13:14:02.6788860Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {dcf61efc-e7ce-46f5-857c-1e4bb848f159}
+Region: westus
+Cloud: MacCloud
+##[endgroup]
+##[group]Operating System
+macOS
+15.8.3
+24H241
+##[endgroup]
+##[group]Runner Image
+Image: macos-15-arm64
+Version: 20261215.0602.1
+Included Software: https://github.com/actions/runner-images/blob/macos-15-arm64/20261215.0602/images/macos/macos-15-arm64-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/macos-15-arm64%2F20261215.0602
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Statuses: write
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Complete job name: whole
+whole	Run actions/checkout@v4	﻿2026-12-27T13:14:05.0138560Z ##[group]Run actions/checkout@v4
+with:
+  repository: TwistedGenetics/Paula-s-Revenge
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+Syncing repository: TwistedGenetics/Paula-s-Revenge
+##[group]Getting Git version info
+Working directory is '/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge'
+[command]/opt/homebrew/bin/git version
+git version 2.56.1
+##[endgroup]
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/f534650a-1ee0-4107-80fd-d85c9f162d56/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/f534650a-1ee0-4107-80fd-d85c9f162d56' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+Deleting the contents of '/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge'
+##[group]Initializing the repository
+[command]/opt/homebrew/bin/git init /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.git/
+[command]/opt/homebrew/bin/git remote add origin https://github.com/TwistedGenetics/Paula-s-Revenge
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/opt/homebrew/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2965bf68ba3181456d2c0cd388f116bab7f0b680:refs/remotes/origin/integration/pw8-mac
+From https://github.com/TwistedGenetics/Paula-s-Revenge
+ * [new ref]         2965bf68ba3181456d2c0cd388f116bab7f0b680 -> origin/integration/pw8-mac
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/opt/homebrew/bin/git sparse-checkout disable
+[command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/opt/homebrew/bin/git checkout --progress --force -B integration/pw8-mac refs/remotes/origin/integration/pw8-mac
+Updating files:  27% (1041/3739)
+Updating files:  28% (1047/3739)
+Updating files:  29% (1085/3739)
+Updating files:  30% (1122/3739)
+Updating files:  31% (1160/3739)
+Updating files:  32% (1197/3739)
+Updating files:  33% (1234/3739)
+Updating files:  34% (1272/3739)
+Updating files:  35% (1309/3739)
+Updating files:  36% (1347/3739)
+Updating files:  37% (1384/3739)
+Updating files:  38% (1421/3739)
+Updating files:  39% (1459/3739)
+Updating files:  40% (1496/3739)
+Updating files:  41% (1533/3739)
+Updating files:  42% (1571/3739)
+Updating files:  43% (1608/3739)
+Updating files:  44% (1646/3739)
+Updating files:  45% (1683/3739)
+Updating files:  46% (1720/3739)
+Updating files:  47% (1758/3739)
+Updating files:  48% (1795/3739)
+Updating files:  49% (1833/3739)
+Updating files:  50% (1870/3739)
+Updating files:  50% (1895/3739)
+Updating files:  51% (1907/3739)
+Updating files:  52% (1945/3739)
+Updating files:  53% (1982/3739)
+Updating files:  54% (2020/3739)
+Updating files:  55% (2057/3739)
+Updating files:  56% (2094/3739)
+Updating files:  57% (2132/3739)
+Updating files:  58% (2169/3739)
+Updating files:  59% (2207/3739)
+Updating files:  60% (2244/3739)
+Updating files:  61% (2281/3739)
+Updating files:  62% (2319/3739)
+Updating files:  63% (2356/3739)
+Updating files:  64% (2393/3739)
+Updating files:  65% (2431/3739)
+Updating files:  66% (2468/3739)
+Updating files:  67% (2506/3739)
+Updating files:  68% (2543/3739)
+Updating files:  69% (2580/3739)
+Updating files:  70% (2618/3739)
+Updating files:  71% (2655/3739)
+Updating files:  72% (2693/3739)
+Updating files:  73% (2730/3739)
+Updating files:  74% (2767/3739)
+Updating files:  75% (2805/3739)
+Updating files:  76% (2842/3739)
+Updating files:  76% (2858/3739)
+Updating files:  77% (2880/3739)
+Updating files:  78% (2917/3739)
+Updating files:  79% (2954/3739)
+Updating files:  80% (2992/3739)
+Updating files:  81% (3029/3739)
+Updating files:  82% (3066/3739)
+Updating files:  83% (3104/3739)
+Updating files:  84% (3141/3739)
+Updating files:  85% (3179/3739)
+Updating files:  86% (3216/3739)
+Updating files:  87% (3253/3739)
+Updating files:  88% (3291/3739)
+Updating files:  89% (3328/3739)
+Updating files:  89% (3342/3739)
+Updating files:  90% (3366/3739)
+Updating files:  91% (3403/3739)
+Updating files:  92% (3440/3739)
+Updating files:  93% (3478/3739)
+Updating files:  94% (3515/3739)
+Updating files:  95% (3553/3739)
+Updating files:  96% (3590/3739)
+Updating files:  97% (3627/3739)
+Updating files:  98% (3665/3739)
+Updating files:  99% (3702/3739)
+Updating files: 100% (3739/3739)
+Updating files: 100% (3739/3739), done.
+Switched to a new branch 'integration/pw8-mac'
+branch 'integration/pw8-mac' set up to track 'origin/integration/pw8-mac'.
+##[endgroup]
+[command]/opt/homebrew/bin/git log -1 --format=%H
+2965bf68ba3181456d2c0cd388f116bab7f0b680
+whole	Run actions/download-artifact@v4	﻿2026-12-27T13:14:35.6152060Z ##[group]Run actions/download-artifact@v4
+with:
+  name: mac-preflight-programs
+  merge-multiple: false
+  repository: TwistedGenetics/Paula-s-Revenge
+  run-id: 52112416239
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+Downloading single artifact
+(node:1359) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Preparing to download the following artifacts:
+- mac-preflight-programs (ID: 17978310902, Size: 28126090, Expected Digest: sha256:109118a8a9e9bddeea9eea7d52ae95ddd57b6b898c4b45043e82a5b081c779e5)
+Redirecting to blob download url: https://productionresultssa32.blob.core.windows.net/actions-results/5e786f85-2614-8ddd-bb24-a6f485b4f359/workflow-job-run-94fabea1-9866-532f-a413-6c3210c42fb7/artifacts/8fc4e7ddb38bae484a6c8aa0aad3bbbf40da22505b0c59fb2da7d00a2b42a8b6.zip
+Starting download of artifact to: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+(node:1359) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+SHA256 digest of downloaded artifact is 109118a8a9e9bddeea9eea7d52ae95ddd57b6b898c4b45043e82a5b081c779e5
+Artifact download completed successfully.
+Total of 1 artifact(s) downloaded
+Download artifact has finished successfully
+whole	Test	﻿2026-12-27T13:14:36.7260820Z ##[group]Run tar xzf programs.tgz; mkdir -p "$PART"
+[36;1mtar xzf programs.tgz; mkdir -p "$PART"[0m
+[36;1m[ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]   # (the program built from this commit, no other)[0m
+[36;1msay() { gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$1" -f context="mac preflight / $PART" -f description="$(cut -c1-138 <<< "$2")" > /dev/null 2>&1 || true; }[0m
+[36;1m( while sleep 30; do say pending "$(cat progress.txt 2>/dev/null || echo starting)"; done ) & watch=$![0m
+[36;1mrun() { python3 tools/gui_audit/run_sections.py "$@"; }[0m
+[36;1ms=0[0m
+[36;1mcase "$PART" in[0m
+[36;1m  windows) run guibuild/ui2_test "$PART/alone" --only "$WINDOWS" --repeat 1 || s=1; run guibuild/ui2_test "$PART/together" --only "$WINDOWS" --together --repeat 1 || s=1 ;;[0m
+[36;1m  whole) run guibuild/ui2_test "$PART/whole" --together --timeout 1500 || s=1 ;;[0m
+[36;1m  alone-*) run guibuild/ui2_test "$PART/alone" --except "$WINDOWS" --share "${PART#alone-}/3" || s=1 ;;[0m
+[36;1mesac 2>&1 | tee "$PART/log.txt"[0m
+[36;1ms="${PIPESTATUS[0]}"[0m
+[36;1mkill "$watch" 2>/dev/null || true[0m
+[36;1msleep 3; left="$(pgrep ui2_test | wc -l | tr -d ' ' || true)"; echo "test programs left running: $left"; [ "$left" = 0 ] || s=1   # (NEW-091)[0m
+[36;1mn="$(find "$PART" -name outcomes.json | grep -c . || true)"; w=1; [ "$PART" != windows ] || w=2; [ "$n" = "$w" ] || s=1; ! grep -q "^NOT PASSED" "$PART/log.txt" || s=1[0m
+[36;1mif [ "$s" = 0 ]; then say success "done: $(tail -1 "$PART/log.txt")"; else say failure "$(grep -m1 "^NOT PASSED" "$PART/log.txt" || tail -1 "$PART/log.txt")"; fi[0m
+[36;1mexit "$s"[0m
+shell: /bin/bash -e {0}
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+NOT PASSED together                           2363 checks  822.6 s  1655 MB  - CHECKS FAILED: exit status 1; 8 checks failed
+    FAIL  DRAW slopes (1024 x 700): each bent up and down by its diamond, alone, one undo step, the diamond under the hand; BEND UP / - / BEND DOWN / the bar / LINEAR / right-click: 001011; kept when the slope turns over NO
+    FAIL  effects from the slots of an instrument (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [one click on an empty one only picks it] [a double-click opens the effects] [Esc leaves it as it was] [RETURN opens them too] [VST / AU in the same place] [LOAD puts it in that slot, one undo step] [a double-click on a full slot opens no loader] [UNDO takes it out]
+    FAIL  effects from the slots of a track (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of a group (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of SEND A (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of SEND B (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of the master (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  3840 x 2160: the modern paint within 3x the retro skins' (46.2 / 29.0 ms against 11.3 / 10.4 ms)
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 39 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 49 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 36 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 48 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 51 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 51 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 29 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 10 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 41 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1280 800 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 640 428] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1280 800 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 640 428] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1183, 704 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1188, 676 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1036, 704 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1183, 704 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 35 ms: 0 0 1280 800 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 640 428] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 2056 1224 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 1028 640] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1112, 236 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1112, 236 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1112, 236 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1112, 236 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1112, 236 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1149, 200 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1149, 200 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [COVERED] a press at 1149, 200 didn't reach the app's window 0 53 1280 772; over it: none of ours [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 66 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 31 ms: 0 0 1280 800 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 640 428] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window NOT AT ALL in 3 s: 0 0 1280 772 [the system: ui2_test, pid 1375, layer 0, 0 25 1280 800] (this program: pid 1375)
+    [WINDOW] the system answered for the whole window after 57 ms: 0 0 1440 940 [the system: Dock, pid 313, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1375, layer 0, 0 25 720 498] [the system: ui2_test, pid 1375, layer 0, 0 0 1024 768] (this program: pid 1375)
+
+2363 checks, 8 failed, in 1 processes
+NOT PASSED: together: exit status 1; 8 checks failed
+outcomes: 1 checks failed
+SECTIONS 0 / 1 PASSED
+/Users/runner/work/_temp/b10db5f8-a4de-4eb1-b49c-b4f3b90a73be.sh: line 14:  1368 Terminated: 15          ( while sleep 30; do
+    say pending "$(cat progress.txt 2>/dev/null || echo starting)";
+done )
+test programs left running: 0
+##[error]Process completed with exit code 1.
+whole	Run actions/upload-artifact@v4	﻿2026-12-27T13:28:28.9358160Z ##[group]Run actions/upload-artifact@v4
+with:
+  name: mac-preflight-evidence-whole
+  path: whole
+whole	Run actions/upload-artifact@v4	!whole/**/pictures/**
+whole	Run actions/upload-artifact@v4	
+  retention-days: 60
+  if-no-files-found: warn
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  WINDOWS: editorReproduction,editorPresentation,nativeEditors,nativeFloating,instrumentBackgroundLoad,expandedEditorView,modv4Floating,pw7Faults
+  PART: whole
+  GH_TOKEN: ***
+  PRV_PROGRESS: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/progress.txt
+##[endgroup]
+(node:22227) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:22227) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+With the provided path, there will be 3 files uploaded
+Artifact name is valid!
+Root directory input is valid!
+Beginning upload of artifact content to blob storage
+Uploaded bytes 65104
+Finished uploading artifact content to blob storage!
+SHA256 digest of uploaded artifact zip is 71f9f02a6b75b4eebe35a77ebe91490f83261dfacb18806bf549376273f2e68a
+Finalizing artifact upload
+Artifact mac-preflight-evidence-whole.zip successfully finalized. Artifact ID 17979055628
+Artifact mac-preflight-evidence-whole has been successfully uploaded! Final size is 65104 bytes. Artifact ID is 17979055628
+Artifact download URL: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52112416239/artifacts/17979055628
+whole	Post Run actions/checkout@v4	﻿2026-12-27T13:28:30.7200190Z Post job cleanup.
+[command]/opt/homebrew/bin/git version
+git version 2.56.1
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/7c562c54-8a25-4dd6-ae94-4551c3b1123f/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/7c562c54-8a25-4dd6-ae94-4551c3b1123f' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+whole	Complete job	﻿2026-12-27T13:28:31.6275370Z Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

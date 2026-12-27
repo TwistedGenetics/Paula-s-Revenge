@@ -31,7 +31,7 @@ int main (int argc, char** argv)
     proc->replaceSong (std::move (s));
     auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
     ed->setSize (W, H);
-    ed->setSkin (skin);
+    prv::ui::Theme::retiredSkins = skin != 22; ed->setSkin (skin);   // (POLAR only: the others for the archive and their own checks)
     pump (200);
     if (std::getenv ("UI4_NO_PANELS"))   // (the PANELS key off: the side panels folded away, the page gets the window's width)
         for (auto* c : ed->getChildren())

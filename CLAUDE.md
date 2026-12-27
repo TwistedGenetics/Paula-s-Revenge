@@ -20,17 +20,11 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   App branding: **Twisted Tracker**, unchanged (logo, title graphics, executable, install identity, bundle IDs, project
   compatibility). Keep this project distinct from Twisted-PolyEnd-Tracker (separate firmware). Fix misleading headings only in
   documents being updated anyway; never rewrite history just for naming.
-- **POLAR-first; deferred appearance programme (owner direction, 20 Dec 2026).** POLAR is the sole active GUI
-  development, owner-testing, screenshot and documentation skin through Beta 3.1, 4, 5 and 6. Do not implement skin
-  modernisation, colour-customisation infrastructure or removal now. After the main stages, the deferred appearance
-  programme retains POLAR as implemented, DARK III SILVER and DARK III GRAPHITE, each with independently selectable
-  Modern/Heritage built-in instrument/plugin presentation. All app colour roles are configurable; Heritage plugin panels
-  retain their fixed colours and hosted third-party editors remain untouched. This supersedes the wider skin alignment plan.
-  Shared functionality, DSP, security, reliability and compatibility remain skin-independent. Other skins keep working now;
-  no regressions or premature removal; existing MUTATOR work and CHOPPAGE are protected. Log POLAR-only changes in
-  docs/engineering/INTERFACE_ALIGNMENT_REGISTER.md. Do not ask about deferred skin design matters now.
-  See docs/engineering/ROADMAP.md and docs/design/deferred-appearance/README.md; future implementation and retirement
-  require the normal independent review/owner gates, not a scope expansion in the current task.
+- **POLAR only (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md; supersedes every earlier decision on other app skins).** POLAR is the app's one look; no other
+  can be chosen, a saved one opens in POLAR, and none is developed, aligned or optimised. The approved POLAR designs are frozen: no redesign without the owner. The retired skins' code
+  stays shut out (`Theme::retiredSkins`, tests only) until a separate clean-up after PW.8's studio acceptance. The built-in synths' original panels are archived in
+  docs/design/legacy-instruments/ (commit `0e20fec`): a later POLAR / HERITAGE choice inside an instrument's page is possible, not authorised. Looks are not sound: no synth, effect,
+  Paula / A1200 / Akai behaviour, DSP or format goes with a skin. CHOPPAGE and the shared MUTATOR DSP work stay protected.
 - **Incremental owner testing.** Each owner-testing build carries a short checklist of only what is new, changed,
   corrected or directly affected, with What's New and an expected result per test. Previously accepted functionality is not
   manually tested again unless a later change directly affects it or a regression is suspected. Full manual acceptance only
@@ -104,6 +98,14 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - **E. The owner is a musician and product owner, not QA.** His testing covers musical workflows, usability, audio, real plug-ins and new functions only. Accepted, unchanged functions
   are not retested without evidence of a regression risk.
 - **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
+
+## Validation levels (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md s5; GOVERNANCE.md)
+- **1 Studio beta - mandatory:** compiles; launches; engine and DSP regression; project safety and compatibility; save, restore and export; AU / VST hosting; POLAR's functions and layout;
+  the new features; build identity and dependencies; signing and DMG; no unresolved critical crash or data-loss defect. Extended benchmarks and non-critical findings are reported and
+  classified one by one; they hold a studio beta back unless the owner has approved a documented exception for them.
+- **2 Release candidate:** also stress, performance, platform compatibility, display sizes, wider regression, and release-relevant defects closed or accepted by the owner.
+- **3 Production:** everything; no critical defect, unexplained failure or undocumented exception.
+- Not a licence to ignore an app fault or weaken a functional test. No paid validation of retired skins for their own sake; what tests them is said as EXTENDED, with its limit unchanged.
 
 ## Reading budget (docs/engineering holds 11,000+ lines)
 - Never read a register whole. Search it for the ID you need (`grep -n "PB-008" docs/engineering/*.md`):
