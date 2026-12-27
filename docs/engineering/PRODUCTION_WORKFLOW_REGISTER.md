@@ -126,6 +126,25 @@ Before this reconciliation, items 13, 33 and 39 had been read as implemented and
 * **D3 = A** (item 8): the bounce interface as built (A / B / C, Mode A default, NORMALISE OFF, explicit CLONE AND REMAP / REPLACE EVERYWHERE,
   no destructive preselection, Cmd+B and the selection menu, WHAT HAPPENS, multi-lane export in RENDER WAV); D4 kept.
 
+## Reconciliation, PW.8 (26 Dec 2026; the current count)
+
+57 positions, 52 requirements (19 is blank; 49, 50, 52 and 54 are combined with 23, 16, 31 and 22). ChatGPT's estimate of 49 is right.
+The first four rows are separate states of the same work; they don't add up. The last three are the requirements still to do.
+
+| State | Count | Items |
+|---|---|---|
+| **Implemented** | **49** | all but 25, 27 and 34 |
+| Engineering validated (Linux, automated) | 48 | the 49 without 26: the window title is only compiled, no check reads it |
+| Native validated (macOS, Apple Silicon, automated) | 48 | the same 48, in PW.7's run 51993812106 (ui2_test 2297 / 2297, engine 21 / 21). The Intel half and real vendor plug-ins were not run |
+| Owner accepted | 0 | none recorded. The PW.6 studio test (37 pass, 2 fail, 1 not sure) and the owner's liking of POLAR are not acceptance of single requirements |
+| Partial | 1 | 27: TRIPLETS on selected notes is done; the independent grid per track is **not**, and needs a timing and song format review first |
+| Deferred | 1 | 34, Twisted Drum Lab: the owner's concept only; its proof of concept comes first (Beta 5) |
+| Not started | 1 | 25, the animated genome logo (Beta 5) |
+
+Since the count below (43): 6, 7 and 47 (PW-WP3), 21 (K1-K10), 24 and 45 became implemented; 48's random values and preview, listed there as
+missing, came with PW-WP3. PW.8 improves pages of requirements already counted (1, 10, 13, 21, 33, 36), so it adds none; its own
+changes are **not** native validated. The table below is kept as history.
+
 ## Status by category (Checkpoint 20A, 23 Dec 2026 - the native row updated by the pw.3 build)
 
 52 requirements (57 positions: 19 blank; 49, 50, 52, 54 combined with 23, 16, 31, 22). Each requirement is counted once, at the furthest

@@ -1,0 +1,5 @@
+build 0
+pw8Mixer 0 reports; 6 / 6 PASSED (UI2_ONLY=pw8Mixer); EXIT 0
+pw8Draw 0 reports; 22 / 22 PASSED (UI2_ONLY=pw8Draw); EXIT 0
+pw8Keys 0 reports; 5 / 5 PASSED (UI2_ONLY=pw8Keys); EXIT 0
+pw8Inserts 0 reports; 13 / 13 PASSED (UI2_ONLY=pw8Inserts); EXIT 0

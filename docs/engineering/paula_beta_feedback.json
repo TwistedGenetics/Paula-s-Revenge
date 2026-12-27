@@ -7157,6 +7157,166 @@
           "note": "docs/engineering/PW7_REPORT.md s2; Linux only, native NOT RUN; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PG-044",
+      "date_reported": "2026-12-26",
+      "owner_description": "The mixer strips to line up, whatever is loaded",
+      "technical_description": "One row plan for every strip: COMPACT 3 inserts and one key for 4-8, FULL 8, FADERS none; grey areas on the returns and the master",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-pw.7 (a364082, run 51993812106)",
+      "os": "macOS (owner)",
+      "component": "Mixer (POLAR)",
+      "reproduction": "-",
+      "expected": "Faders, meters and rows level across the desk in every view",
+      "actual": "Rows and fader lengths changed with the inserts loaded",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.8)",
+      "status": "Correction implemented",
+      "corrective_commit": "fe7f15b, 71c6e3a (pw/pw8-polar)",
+      "regression_test": "ui2_test pw8Mixer (planted fault: 5 of 6 fail)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Supersedes the varying fader lengths of IA-094",
+      "history": [
+        {
+          "date": "2026-12-26",
+          "status": "Reported",
+          "note": "PW.7 studio use (owner)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-069",
+      "date_reported": "2026-12-26",
+      "owner_description": "A grid, snap and a bend for each slope in the DRAW LFO",
+      "technical_description": "CYCLE GRID 8 / 16 / 32, SNAP, Y SNAP, POINTS and FREE DRAW, a diamond on every slope, SELECTED SLOPE",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.7 (a364082, run 51993812106)",
+      "os": "macOS (owner)",
+      "component": "Modulation dock, DRAW 1-4",
+      "reproduction": "-",
+      "expected": "As the approved interactive design",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.8)",
+      "status": "Correction implemented",
+      "corrective_commit": "fe7f15b (pw/pw8-polar)",
+      "regression_test": "ui2_test pw8Draw",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Uses the bend the engine already had: no engine or song format change",
+      "history": [
+        {
+          "date": "2026-12-26",
+          "status": "Reported",
+          "note": "PW.7 studio use (owner)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-070",
+      "date_reported": "2026-12-26",
+      "owner_description": "A keyboard shortcuts window in Help",
+      "technical_description": "Help > Keyboard Shortcuts... under All Commands...: nine groups, search, Mac / Windows keys, where each works",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.7 (a364082, run 51993812106)",
+      "os": "macOS (owner)",
+      "component": "Help",
+      "reproduction": "-",
+      "expected": "Every assigned shortcut, searchable",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.8)",
+      "status": "Correction implemented",
+      "corrective_commit": "fe7f15b (pw/pw8-polar)",
+      "regression_test": "ui2_test pw8Keys",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "-",
+      "history": [
+        {
+          "date": "2026-12-26",
+          "status": "Reported",
+          "note": "PW.7 studio use (owner)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PG-045",
+      "date_reported": "2026-12-26",
+      "owner_description": "Load an effect by double-clicking an empty insert",
+      "technical_description": "The slots row on every insert page; EFFECT and PLUG-IN keys removed; double-click or Return loads; right-click manages",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-pw.7 (a364082, run 51993812106)",
+      "os": "macOS (owner)",
+      "component": "Insert pages (POLAR)",
+      "reproduction": "-",
+      "expected": "One way in, from the slot itself",
+      "actual": "Two extra loader keys",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.8)",
+      "status": "Correction implemented",
+      "corrective_commit": "fe7f15b, 71c6e3a (pw/pw8-polar)",
+      "regression_test": "ui2_test pw8Inserts",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "The mixer strips keep their agreed single click on an empty slot (PW6-C03)",
+      "history": [
+        {
+          "date": "2026-12-26",
+          "status": "Reported",
+          "note": "PW.7 studio use (owner)"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Approved for implementation",
+          "note": "The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md"
+        },
+        {
+          "date": "2026-12-26",
+          "status": "Correction implemented",
+          "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        }
+      ]
     }
   ]
 }

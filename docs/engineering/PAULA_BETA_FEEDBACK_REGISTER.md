@@ -34,17 +34,17 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 13 |
+| PF | Correction implemented | 15 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
 | PF | Triaged | 6 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 3 |
+| PG | Correction implemented | 5 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **143** |
+| **All** | | **147** |
 
 ## Bugs (PB)
 
@@ -411,6 +411,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-066 | 2026-12-24 | UI-03: PW.5 test 23: automation works, but nothing shows which parameter is automated | AUTO on knobs, dials, faders, bars and the parameter list while an automation lane or a recorded move plays that control | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Automation marks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b | ui2_test pw6Interface (automation marks) | Pending | Pending |
 | PF-067 | 2026-12-25 | R01: modulate an instrument's filter and envelope knobs on PARAMS | The instrument strip target's params 3-18 (ModInstShape): filter, both envelopes, WIDTH, in the voice and in a plug-in instrument's shaping; ramped, 16-sample settings; bank layout 3 | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | PARAMS / modulation banks | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | EngineTest shapemod; ui2_test pw6Corrections; files.robustness COMPAT-032 | Pending | Pending |
 | PF-068 | 2026-12-25 | POLAR to look exactly like the approved V2 / V3 designs | Every POLAR page in the approved controls, colours, type, spacing and arrangement; the native pages and features kept | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | POLAR, every page | Normal | P2 | none | Beta 4 (PW.7) | Correction implemented | pw/pw7-polar | ui2_test pw7Look and the layout checks; docs/engineering/evidence/pw7_2026-12-26 | Pending | Pending |
+| PF-069 | 2026-12-26 | A grid, snap and a bend for each slope in the DRAW LFO | CYCLE GRID 8 / 16 / 32, SNAP, Y SNAP, POINTS and FREE DRAW, a diamond on every slope, SELECTED SLOPE | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Modulation dock, DRAW 1-4 | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b (pw/pw8-polar) | ui2_test pw8Draw | Pending | Pending |
+| PF-070 | 2026-12-26 | A keyboard shortcuts window in Help | Help > Keyboard Shortcuts... under All Commands...: nine groups, search, Mac / Windows keys, where each works | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Help | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b (pw/pw8-polar) | ui2_test pw8Keys | Pending | Pending |
 
 ### PF-001
 
@@ -956,6 +958,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** unknown
 - **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s2; Linux only, native NOT RUN; owner confirmation pending)
 
+### PF-069
+
+- **Reproduction:** -
+- **Expected:** As the approved interactive design
+- **Actual:** -
+- **Notes:** Uses the bend the engine already had: no engine or song format change
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+
+### PF-070
+
+- **Reproduction:** -
+- **Expected:** Every assigned shortcut, searchable
+- **Actual:** -
+- **Notes:** -
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+
 ## GUI and usability (PG)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -1003,6 +1021,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 46: 'Track notes needs to have its own button in the main screen next to edit in the block section' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 46 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Block panel, NotesPanel | unknown | P1 | PF-021 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 51: 'In 16 channel view the track names should scroll' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 51 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor headers | unknown | P2 | PF-008, PG-019 | Beta 3.1 / Beta 5 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PG-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 53: 'I need a button that takes me back to the Home Screen, place it by the mixer button on top tab' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 53 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EditorPolarR2 transport row | unknown | P1 | unknown | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
+| PG-044 | 2026-12-26 | The mixer strips to line up, whatever is loaded | One row plan for every strip: COMPACT 3 inserts and one key for 4-8, FULL 8, FADERS none; grey areas on the returns and the master | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Mixer (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Mixer (planted fault: 5 of 6 fail) | Pending | Pending |
+| PG-045 | 2026-12-26 | Load an effect by double-clicking an empty insert | The slots row on every insert page; EFFECT and PLUG-IN keys removed; double-click or Return loads; right-click manages | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Insert pages (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Inserts | Pending | Pending |
 
 ### PG-001
 
@@ -1347,6 +1367,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 53.
 - **History:** 2026-12-17 Reported (owner PDF item 53); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-21 Automated validation complete (PW checkpoint 5: HOME beside MIXER (POLAR); ui2_test (Linux))
+
+### PG-044
+
+- **Reproduction:** -
+- **Expected:** Faders, meters and rows level across the desk in every view
+- **Actual:** Rows and fader lengths changed with the inserts loaded
+- **Notes:** Supersedes the varying fader lengths of IA-094
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
+
+### PG-045
+
+- **Reproduction:** -
+- **Expected:** One way in, from the slot itself
+- **Actual:** Two extra loader keys
+- **Notes:** The mixer strips keep their agreed single click on an empty slot (PW6-C03)
+- **History:** 2026-12-26 Reported (PW.7 studio use (owner)); 2026-12-26 Approved for implementation (The interactive design tried and approved by the owner; docs/tasks/PW8_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending)
 
 ## Performance (PP)
 

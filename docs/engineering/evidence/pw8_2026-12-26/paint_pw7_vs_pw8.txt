@@ -1,0 +1,11 @@
+Whole-window paint in software, 1440 x 940, skin POLAR, song playing; median of 40 paints, two runs each, ms (Linux, 2 cores; the same probe in both builds, not committed)
+                     PW.7 (f762dfb)   PW.8 (71c6e3a)
+HOME                  7.61   7.81      8.43   8.44
+MIXER COMPACT        15.56  15.11     18.19  17.00
+MIXER FULL           17.33  16.21     17.31  18.59
+MIXER FADERS         10.01   9.18     10.47  11.23
+MIXER ALL 16 FULL    17.38  17.24     19.11  19.07
+INSTR FX, empty       6.91   6.96     10.84  10.90   (PW.7 draws nothing there; PW.8 the panel, signal path, macros)
+DRAW on that page     7.04   7.13     12.55  12.55   (as above, and the grid, diamonds and slope box)
+MIXER + MODULATION   13.01  12.77     15.21  15.83
+Refresh on every meter tick, MIXER COMPACT: 0.11 (PW.7), 0.31-0.35 (71c6e3a), then 0.146 beside FULL's 0.137 in the same run (3b0c1bb: measured only on a change)
