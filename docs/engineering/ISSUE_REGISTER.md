@@ -2,7 +2,7 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **93**.
 
 | Disposition | Count |
 |---|---|
@@ -10,7 +10,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
 | CONFIRMED | 130 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
-| OBSERVED | 7 |
+| OBSERVED | 8 |
 | OBSERVED - reproduced on Linux under CPU contention; Windows cause not established | 1 |
 | PARTIAL | 5 |
 | UNVERIFIED | 1 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **92**.
 | FIXED | 67 |
 | HELD | 3 |
 | IN-PROGRESS | 1 |
-| OPEN | 101 |
+| OPEN | 102 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-093](#new-093) | The Mac preflight lost presses in part of the smallest test window: 7 checks failed in the whole test (the test window was made too small and stretched by macOS) | M | OBSERVED | G2 | OPEN |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-091](#new-091) | Test programs started as plug-in scan helpers ran the whole test again, over and over, until the Mac stopped answering | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-090](#new-090) | The interface test's tools could pass without testing: an unknown UI2_ONLY name ran nothing and exited 0; pw6Shots made pictures and checked nothing | H | CONFIRMED | G1 | CORRECTED |
@@ -1687,7 +1688,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 **ui2_test TB7 'DETACH with the app's window moved - its window opens over the app's window' failed once (Linux / Xvfb, window at 65, 84)** · priority L · OBSERVED · gate G3 · **OPEN**
 
 - **Location (verified):** `tools/gui_audit/ui2_test.cpp nativeEditors (the window manager places the plug-in window)`
-- **Evidence:** TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far. Recurred once in the Production Workflow CP17 full run (22 Dec 2026, Linux / Xvfb, again at 65, 84; 3 isolated runs and the next full run passed - PRODUCTION_WORKFLOW_CHECKPOINT_17.md s5); not in the CP18 full run (1858 / 1858, evidence/pw_2026-12-22/cp18/) nor the CP19 one (1863 / 1863, evidence/pw_2026-12-22/cp19/). PW.8 (26 Dec 2026): once in two full runs, again at 65, 84; the section repeated in turn, PW.7 failed 1 of 8 and PW.8 0 of 8 (evidence/pw8_2026-12-26/). CAUSE (PW.8 review R02, 27 Dec 2026): not test timing - a window left at 1, 20 stayed there 5 s, for JUCE and for the X server. The app asks for the right place every time; on X11 the window is made at the starting size JUCE gives it, 128 x 128 at the corner (centre 65, 84), and under load the late word about that one is taken for a move and sent back. The window is now made once it has its editor and place (Linux only; Mac and Windows as they were): under six busy loops on 2 cores 53 of 720 wrong before, 2 of 720 after (right size, wrong corner: the reparent message in juce_XWindowSystem_linux.cpp handleGravityNotify, not patched). Never seen on macOS; not the owner's minimise / black screen report. New check pw8rWindow (evidence/pw8_review_2026-12-27/). Threshold and test unchanged (CP17 review s11; CP18 review s11: kept open).
+- **Evidence:** TB6 WP15 (13 Dec 2026): 1348 / 1349 in a full run started seconds after the window manager (openbox) on Xvfb; the plug-in window opened at the top left (centre 65, 84) instead of over the app's window (325, 160, 1440 x 940). The section alone passed 3 / 3 and the next full run 1349 / 1349 (evidence/tb6_candidate/ui2_test_linux_run1_failed.txt). Not seen on macOS or Windows runners so far. Recurred once in the Production Workflow CP17 full run (22 Dec 2026, Linux / Xvfb, again at 65, 84; 3 isolated runs and the next full run passed - PRODUCTION_WORKFLOW_CHECKPOINT_17.md s5); not in the CP18 full run (1858 / 1858, evidence/pw_2026-12-22/cp18/) nor the CP19 one (1863 / 1863, evidence/pw_2026-12-22/cp19/). PW.8 (26 Dec 2026): once in two full runs, again at 65, 84; the section repeated in turn, PW.7 failed 1 of 8 and PW.8 0 of 8 (evidence/pw8_2026-12-26/). CAUSE (PW.8 review R02, 27 Dec 2026): not test timing - a window left at 1, 20 stayed there 5 s, for JUCE and for the X server. The app asks for the right place every time; on X11 the window is made at the starting size JUCE gives it, 128 x 128 at the corner (centre 65, 84), and under load the late word about that one is taken for a move and sent back. The window is now made once it has its editor and place (Linux only; Mac and Windows as they were): under six busy loops on 2 cores 53 of 720 wrong before, 2 of 720 after (right size, wrong corner: the reparent message in juce_XWindowSystem_linux.cpp handleGravityNotify, not patched). Never seen on macOS; not the owner's minimise / black screen report. New check pw8rWindow (evidence/pw8_review_2026-12-27/). Threshold and test unchanged (CP17 review s11; CP18 review s11: kept open). 27 Dec 2026, a relative: under the Mac display's rules on Linux, PW6-A8 failed in one full run and 1 of 10 repeats - the reopened window reported 1, 20 screen pixels away, X's own frame, read as 2, 40 at half scale. The check now names what is wrong and compares in screen pixels on Linux only (16 of 16 after); its limits on the Mac are unchanged.
 - **Plan:** Watch the native runs; if it recurs, record where the window was asked to go and where the window manager put it. No change without evidence.
 
 ## NEW-051
@@ -1787,6 +1788,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-093
+
+**The Mac preflight lost presses in part of the smallest test window: 7 checks failed in the whole test (the test window was made too small and stretched by macOS)** · priority M · OBSERVED · gate G2 · **OPEN**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp (RealWindow); tools/gui_audit/native_check_mac.mm; docs/engineering/PW8_REVIEW_REPORT.md s12`
+- **Evidence:** Preflight 52098351126 (27 Dec 2026, 24f3e2c): the whole test 2355 / 2362; every one of the 7 is pw8Draw or pw8Inserts at 1024 x 700, and in most only one key's press failed (CANCEL, BEND UP). The same sections passed on their own on other machines in the same run, and the whole test passes on Linux, also with the Mac display's rules. First explained as another program's window over ours; the evidence doesn't support that. MECHANISM (27 Dec 2026): every lost press was at x = 556 or more on the screen, and those up to 516 arrived; the window was made 512 wide (1024 at half scale) and macOS stretched it to the app's smallest, 640. JUCE asks the window server which window is at a press; one that still answers for the first outline loses those past it. That one rule, put on Linux, gives the same 7 failures word for word and no others. Native proof pending.
+- **Plan:** Tests only, app code unchanged: the test window is made at the size it will have, and used once macOS answers for all of it. The step that raised it above other programs' windows is removed: nothing is raised or moved, a covered press is lost, names every window there and fails (control pw8rCovered). The rule is now part of UI2_MAC_DISPLAY; planted control UI2_PLANT_STRETCHED gives the 7 failures. Not called resolved before the next preflight.
 
 ## NEW-092
 

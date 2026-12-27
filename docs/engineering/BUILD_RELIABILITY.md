@@ -1,0 +1,40 @@
+# Build reliability: past failures and the readiness checklist
+Owner, 27 Dec 2026 (docs/tasks/PW8_BUILD_RELIABILITY_AND_DELIVERY_2026-12-27.md s3). Read and fill in part 2 before **every** paid Mac run. Add every failure to part 1.
+Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build machine.
+
+## 1. Failed Mac runs since 21 Dec 2026
+| Run | What failed | Kind and cause | Correction | What stops it coming back |
+|---|---|---|---|---|
+| 50927776563 (PW CP13) | Compile | TEST: a narrowing Apple's compiler refuses | The value converted | Clang pass over changed files; the preflight compiles first |
+| 51175282633 (PW.2) | GUI 1874 / 1875 | TEST: a fixed wait raced a timer (NEW-042) | Bounded waits | `settle()` / `waitUntil`, never a fixed pump for a message |
+| 51349989728 (PW.4) | GUI 1943 / 1946 | APP, display only: 0 dB shown as "-0.0" after fused arithmetic | Rounded before it is written | Clang / FMA run (rule 9) |
+| 51568794160 (PW.5) | Engine 19 / 20 | TEST: exact zero expected after fused arithmetic (NEW-069) | Reviewed -140 dBFS bound on that path only | Clang / FMA run of the engine suites |
+| 51600291308 (PW.5) | GUI 2024 / 2025 | TEST: a plug-in window put partly off the machine's small display, then rightly brought back inside (NEW-070) | 4d69fcb; passed natively in 51800112596 | `UI2_MAC_DISPLAY=1` |
+| 51788505661 (PW.6) | Disk image; GUI checks | INFRA: disk image service busy (NEW-074). TEST: windows larger than the machine's display | Up to four tries, then a failure; windows fitted to the display | build.yml; `UI2_MAC_DISPLAY=1` |
+| 51800112596 (PW.6) | One GUI check | TEST: a race (NEW-075) | Bounded wait | As NEW-042 |
+| 51931947410 (PW.7) | Engine 177 / 178; GUI ended early | TEST: a bare program expected to count as a signed app (NEW-089). APP: an exception in our Mac window code (NEW-088; suspected then, shown by 51964168506) | 974c6bd | `signed_project_test.sh`; exceptions end the run and are named |
+| 51951890448 (PW.7) | Machine stopped answering | TEST: helper copies ran the whole test again (NEW-091) | 9af4158 | A helper copy ends at once; processes and memory watched |
+| 51964168506 (PW.7) | The runner's memory control; the PW.7 window code's crash shown | TEST: the memory limit read a figure that leaves out compressed memory. APP: the old code of NEW-088, run on purpose; it changed a window's class while macOS observed it. The new code passed 300 windows three times | 4667e20; 974c6bd | The window code runs first, on its own; memory read as macOS counts it |
+| 51969622419 (PW.7) | Paint time; machine stopped answering | APP: property names and text shaped again for every cell (NEW-092). TEST: NEW-091 | e435081; 9af4158 | Paint budget check; NEW-091's control |
+| 51981937420 (PW.7) | Machine stopped answering | TEST: NEW-091, explained here | 9af4158 | As above |
+| 52098351126 (PW.8) | Whole test 2355 / 2362 | TEST, reproduced on Linux with the same seven failures; **native proof pending** (NEW-093): the test window was made smaller than the app's minimum and stretched by macOS; presses past its first outline were lost | The window is made at its final size | The rule is part of `UI2_MAC_DISPLAY=1`; planted control `UI2_PLANT_STRETCHED=1` |
+
+## 2. Readiness checklist (every line answered with evidence in the build's report)
+| | Before a paid Mac run | How |
+|---|---|---|
+| 1 | Compile risks | Changed files through Clang, warnings read; Mac-only code syntax-checked or in the preflight's first step |
+| 2 | Native windows | Made at their final size, inside the display; window code runs first on the Mac |
+| 3 | Keyboard and mouse | Full interface test, normal and `UI2_MAC_DISPLAY=1`; Cmd / Ctrl differences read |
+| 4 | Small displays | 1024 x 681 through `UI2_MAC_DISPLAY=1` |
+| 5 | Test isolation | Whole test together, and changed sections alone |
+| 6 | Settings and window state | Every section starts from and leaves the run's own settings; windows closed; levels never raised |
+| 7 | Dependencies | JUCE and ORT versions unchanged, or the change named |
+| 8 | Signing and packaging | build.yml order unchanged; `tools/ci/test_ci_gates.sh` |
+| 9 | Build identity | `tools/ci/build_identity.sh`; delivery only from sources that passed the preflight |
+| 10 | Past failures | Every line of part 1 covered; none recurred, or the recurrence explained |
+| 11 | Delivery-only steps | Anything the full build does and the preflight does not (Intel half, engine suites, page pictures, launch, disk image) looked at against the change |
+
+## 3. Repeated compiling
+The preflight compiles once and hands its programs to four machines. The delivery build compiles again because it is universal (Apple Silicon and Intel) and the
+preflight is Apple Silicon only: the objects differ, so the cache can't be shared. Reusing them would mean building the two halves apart and joining them, a pipeline change that is
+not needed now. The delivery build keeps its own cache between runs.

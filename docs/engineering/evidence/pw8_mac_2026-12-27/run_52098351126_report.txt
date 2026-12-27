@@ -1,0 +1,275 @@
+=================== build
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+arm64
+Xcode 16.4
+Build version 16F6
+Apple clang version 17.0.0 (clang-1700.0.13.5)
+Target: arm64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+388455be46d14a4d7982fed9d70022be04cb59c6 PW.8: Mac preflight of 24f3e2c (owner-authorised 27 Dec 2026, 10:44) [mac preflight]
+Cacheable calls:   412 / 412 (100.0%)
+  Hits:            120 / 412 (29.13%)
+    Direct:          0 / 120 ( 0.00%)
+    Preprocessed:  120 / 120 (100.0%)
+  Misses:          292 / 412 (70.87%)
+Local storage:
+  Cache size (GB): 0.1 / 1.5 ( 5.30%)
+  Hits:            120 / 412 (29.13%)
+  Misses:          292 / 412 (70.87%)
+--- all/mac-preflight-evidence-build/probe_new_1.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/probe_new_2.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/probe_new_3.txt
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+[...]
+window 0 (large): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 1 (small): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window 2 (small): class PrvProbeWindow_1a2b3c -> PrvProbeWindow_1a2b3c
+window 3 (large): class NSKVONotifying_PrvProbeWindow_1a2b3c -> NSKVONotifying_PrvProbeWindow_1a2b3c
+window_probe: 300 windows, 0 exceptions raised, 0 failed: PASSED
+--- all/mac-preflight-evidence-build/signed_project_test.txt
+== SHA-256 against JUCE's, any length and any pieces
+ok   twelve lengths agree
+ok   the standard's own example
+== WP3-IR1: a name taken meanwhile is never written over
+ok   a file: control, put in place
+ok   a file: there already: refused, both kept
+ok   a file: the name taken by the other kind: refused
+ok   a file, no exclusive rename: control, put in place
+ok   a file, no exclusive rename: there already: refused, both kept
+ok   a file, no exclusive rename: it comes there at the last moment: refused, both kept
+ok   a file, no exclusive rename: the name taken by the other kind: refused
+ok   a file, no exclusive rename and no links: control, put in place
+ok   a file, no exclusive rename and no links: there already: refused, both kept
+ok   a file, no exclusive rename and no links: it comes there at the last moment: refused, both kept
+ok   a file, no exclusive rename and no links: the name taken by the other kind: refused
+ok   a folder: control, put in place
+ok   a folder: there already: refused, both kept
+ok   a folder: the name taken by the other kind: refused
+ok   a folder, no exclusive rename: control, put in place
+ok   a folder, no exclusive rename: there already: refused, both kept
+ok   a folder, no exclusive rename: it comes there at the last moment: refused, both kept
+ok   a folder, no exclusive rename: the name taken by the other kind: refused
+ok   the disk refuses inside the claimed name: nothing left under it
+ok   six copies to one name at once, 25 times: exactly one wins, whole, nothing left
+ok   six writers of one file at once: every write whole
+ok   a working name is never used twice
+ok   JSON: ours reads; 200 000 nested lists and a cut one are refused
+ok   sizes: whole numbers from 0; a sum never runs over
+== R01: the notes' rules, every combination; wrong rules planted
+ok   11 200 combinations: nothing unseen is ever written over or dropped
+ok   control: 'ours always wins' is caught
+ok   control: 'missing means make it, the newest wins' is caught
+ok   an emptied file and an earlier version are said, not taken
+== R01: joining
+ok   lines added in two places: both
+ok   a change on one side only is followed
+ok   the same line changed in both: both kept
+ok   repeated lines: none lost, none doubled
+ok   accents, symbols and Japanese
+ok   no known common version: both sides' lines kept
+     9000 lines a side: 2 ms; compared line by line: no (kept whole, one after the other)
+ok   too long to compare: both whole, and known not to fit a song
+ok   cut to a length: never inside a letter
+ok   6 666 three-byte letters (19 998 bytes) come back whole from a song
+== R01: the file itself
+ok   made
+ok   making it where one has come: refused, left as it is
+ok   written over the version expected
+ok   changed since: refused, theirs kept
+ok   an edit in the last moment, after the check: put back, not lost
+ok   a failure at 'write': the file is as it was, nothing left behind
+ok   a failure at 'exchange': the file is as it was, nothing left behind
+ok   longer than a song holds: left alone, not cut
+ok   half a letter at the end (still syncing): not read as text
+ok   in iCloud, not on this computer: not taken for missing
+ok   its folder or drive gone: not taken for missing
+== a project folder: made, moved, saved into, interrupted
+ok   the song names three files it doesn't hold: two wavetables with the same name and a break (CHOPPAGE's demo left out)
+ok   made: the song copied byte for byte, the original untouched
+ok   R02: two different wavetables called Growl.wav are both in it, under two names (Assets/Wavetables/Growl.wav, Assets/Wavetables/Growl (1b8aaca2).wav)
+ok   made again: a new folder, never over the first
+ok   control: a song played twice is the same
+ok   moved and renamed: still the project
+ok   every file found in the project; the other Growl.wav at the old place is said, not used
+ok   it plays exactly as it did (peak 0.900)
+ok   control: without the look-up the same-named file would have been played, and is heard
+ok   CHOPPAGE's settings aren't touched when there is nothing to look up
+ok   a break plays from the project, and the song keeps its own path
+ok   R02: one bit wrong in the copy, and another file with its name: neither is used
+ok   HELIX is told it is missing
+ok   the right file back at its old place: used, by its contents
+ok   a folder of single cycles is kept as its five files
+== R01: saves and notes, stopped between the song, the notes and Project.json
+ok   saved: Song Notes.md follows
+ok   stopped after the song: the next opening finishes the notes by itself
+ok   stopped there and edited on a phone meanwhile: asked, the edit kept
+ok   joined: both
+ok   an old copy arriving late from the cloud: known as one, not taken
+ok   changed here and outside: SAVE keeps the song, leaves the file, says so
+ok   closed without answering: asked again, no side taken quietly
+[...]
+ok   changed: the old folder as it was, nothing in the new one
+ok   a folder that isn't there: refused, the old choice kept (THAT ISN'T A FOLDER, OR IT ISN'T THERE NOW)
+ok   one that can't be written in: THE APP ISN'T ALLOWED TO SAVE FILES THERE
+ok   taken away: said, the choice stays, nothing else is used instead
+ok   a drive that isn't connected: said by its name
+ok   kept in the settings file
+ok   RESTORE ALL DEFAULTS
+ok   WP3-D3: the presets copied, the app's own kept
+ok   ... and again after a change
+ok   the last preset removed in the app: the copy isn't deleted
+188 checks, 0 failed
+PASSED
+=================== windows
+PASSED    editorReproduction                    7 checks    3.1 s   172 MB
+PASSED    editorPresentation                   37 checks   10.7 s   305 MB
+PASSED    nativeEditors                        22 checks   13.2 s   236 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+PASSED    nativeFloating                       16 checks    6.1 s   235 MB
+PASSED    instrumentBackgroundLoad              7 checks    2.3 s   207 MB
+PASSED    expandedEditorView                   12 checks    1.9 s   182 MB
+PASSED    modv4Floating                         6 checks    2.8 s   172 MB
+PASSED    pw7Faults                            21 checks   32.8 s   343 MB
+
+128 checks, 0 failed, in 8 processes
+outcomes: 8 passed
+SECTIONS 8 / 8 PASSED
+PASSED    together                            128 checks   71.1 s   609 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+
+128 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+=================== whole
+NOT PASSED together                           2362 checks  715.7 s  1719 MB  - CHECKS FAILED: exit status 1; 7 checks failed
+    FAIL  DRAW slopes (1024 x 700): each bent up and down by its diamond, alone, one undo step, the diamond under the hand; BEND UP / - / BEND DOWN / the bar / LINEAR / right-click: 001011; kept when the slope turns over NO
+    FAIL  effects from the slots of an instrument (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [one click on an empty one only picks it] [a double-click opens the effects] [Esc leaves it as it was] [RETURN opens them too] [VST / AU in the same place] [LOAD puts it in that slot, one undo step] [a double-click on a full slot opens no loader] [UNDO takes it out]
+    FAIL  effects from the slots of a track (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of a group (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of SEND A (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of SEND B (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    FAIL  effects from the slots of the master (1024 x 700): one click picks, a double-click or RETURN loads, CANCEL changes nothing, a full slot keeps its menu - WRONG: [CANCEL leaves it as it was]
+    NOT RUN  another display: only one display here (the owner's checklist)
+
+2362 checks, 7 failed, in 1 processes
+NOT PASSED: together: exit status 1; 7 checks failed
+outcomes: 1 checks failed
+SECTIONS 0 / 1 PASSED
+=================== alone-1
+PASSED    controls (21)                        31 checks    1.0 s   105 MB
+PASSED    dpi                                   8 checks    2.5 s   330 MB
+PASSED    sequencer                            45 checks    4.7 s   195 MB
+PASSED    audioDropdown                        16 checks    2.6 s   196 MB
+PASSED    pagedViews                           84 checks    4.1 s   136 MB
+PASSED    editorTips                           13 checks    3.8 s   218 MB
+PASSED    tableNav                             15 checks    3.1 s   231 MB
+PASSED    fxDeviceStandard                     20 checks    4.1 s   183 MB
+PASSED    deviceMods                           68 checks    4.3 s   207 MB
+PASSED    automationManagement                 23 checks    1.0 s   152 MB
+PASSED    macFeedback                         408 checks   38.1 s   401 MB
+PASSED    focusSweep                           19 checks   12.2 s   247 MB
+PASSED    c07to10                               4 checks    0.9 s   130 MB
+PASSED    modv4D                                2 checks    1.4 s   120 MB
+PASSED    pw6Threads                            1 checks    6.6 s   150 MB
+PASSED    pw7Look                              24 checks   20.2 s   383 MB
+PASSED    pw8Draw                              22 checks   12.1 s   275 MB
+PASSED    pw8rBlock                             1 checks    8.8 s   290 MB
+PASSED    pw8rMixer                             5 checks   16.8 s   243 MB
+PASSED    wp3Pages                             66 checks   19.3 s   408 MB
+PASSED    wp3Fill                               6 checks    1.7 s   158 MB
+PASSED    triplets27                            2 checks    0.7 s   105 MB
+PASSED    cloneRange                            4 checks    0.8 s   144 MB
+PASSED    fxLayoutValidation                   11 checks  107.9 s   341 MB
+
+898 checks, 0 failed, in 24 processes
+outcomes: 24 passed
+SECTIONS 24 / 24 PASSED
+=================== alone-2
+PASSED    controls (22)                        31 checks    1.7 s   109 MB
+PASSED    keyboard                             24 checks    2.6 s   181 MB
+PASSED    arranger                            270 checks    6.0 s   160 MB
+PASSED    audioDevices                          3 checks    1.1 s    13 MB
+PASSED    liveCommands                         22 checks    1.3 s   128 MB
+PASSED    polarRevision2                       58 checks    5.2 s   229 MB
+PASSED    tableBank                           104 checks    3.7 s   189 MB
+PASSED    tremoloGate                           7 checks    0.7 s   103 MB
+PASSED    wp7Fx                                24 checks    3.4 s   168 MB
+PASSED    eqFxPages                            29 checks    3.3 s   242 MB
+PASSED    productionWorkflow                  174 checks   87.1 s   740 MB
+PASSED    c11Focus                              4 checks    1.9 s   172 MB
+PASSED    modv4Map                             11 checks    7.8 s   158 MB
+PASSED    pw6Keys                               2 checks   40.5 s   473 MB
+PASSED    pw6Corrections                       10 checks   10.7 s   252 MB
+PASSED    pw7Drag                               4 checks   27.5 s   158 MB
+PASSED    pw8Keys                               5 checks    7.3 s   446 MB
+PASSED    pw8rMeters                            2 checks    5.1 s   108 MB
+PASSED    pw8rWindow                            2 checks   25.8 s   187 MB
+PASSED    wp3Journeys                          27 checks   31.5 s   468 MB
+PASSED    item45                                4 checks    1.6 s   160 MB
+PASSED    mute24                                2 checks    0.8 s   101 MB
+PASSED    fillCommands                          8 checks    1.2 s   129 MB
+PASSED    performance                           2 checks    5.5 s   321 MB
+
+829 checks, 0 failed, in 24 processes
+outcomes: 24 passed
+SECTIONS 24 / 24 PASSED
+=================== alone-3
+PASSED    resizing                             29 checks    4.0 s   133 MB
+PASSED    dialogKeys                           27 checks    1.3 s   172 MB
+PASSED    scrolling                            10 checks    2.9 s   109 MB
+PASSED    integratedEqFx                       28 checks    8.8 s   230 MB
+PASSED    instrumentsAndPurge                 122 checks    3.1 s   257 MB
+PASSED    focusAudit                           27 checks    2.2 s   171 MB
+PASSED    tableCommandEntry                    24 checks    1.5 s   168 MB
+PASSED    modCapacity                          66 checks    2.2 s   161 MB
+PASSED    presetBrowsers                       44 checks    2.9 s   169 MB
+PASSED    polarGlow                            14 checks    2.7 s   153 MB
+PASSED    instrumentWorkflow                   15 checks    4.9 s   224 MB
+PASSED    c06LoadAsk                            5 checks    0.8 s   100 MB
+PASSED    m5Shots                               1 checks   12.2 s   248 MB
+PASSED    pw6Interface                         30 checks   45.8 s   345 MB
+PASSED    pw6Shots                              1 checks   13.3 s   355 MB
+PASSED    pw8Mixer                              6 checks   12.4 s   284 MB
+PASSED    pw8Inserts                           13 checks   26.7 s   317 MB
+PASSED    pw8rDraw                              8 checks    3.4 s   144 MB
+PASSED    pw8rTransport                         1 checks    5.6 s   228 MB
+PASSED    wp3Keys                               4 checks    7.2 s   162 MB
+PASSED    keys21                                2 checks    1.4 s   115 MB
+PASSED    patternLanes                         19 checks    1.9 s   139 MB
+PASSED    songJumps                             8 checks    1.1 s   126 MB
+PASSED    audioThread                           3 checks    4.9 s   224 MB
+
+507 checks, 0 failed, in 24 processes
+outcomes: 24 passed
+SECTIONS 24 / 24 PASSED
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -271,3 +271,16 @@
         check (wrong.isEmpty(), "R02: and that is where the window stays");
         if (auto* o = pluginWindowFor (&inst)) { o->closeButtonPressed(); pump (60); }
     }
+    // NEW-093 (Mac preflight 52098351126): a press under another window. One of ours over the app's still takes the press, is named, and nothing is moved for it
+    static void pw8rCovered()
+    {
+        line ("PW.8, NEW-093: A PRESS UNDER ANOTHER WINDOW IS SEEN, AND SAYS WHOSE");
+        Rig r (22, 1024, 700); RealWindow w (r); auto& b = r.ed->followBtn; const auto at = w.at (b); const bool was = b.getToggleState();
+        w.click (at); settle(); const bool clear = b.getToggleState() != was && w.covered.isEmpty(); w.click (at); settle();
+        struct Cover : juce::Component { Cover() { setName ("COVER"); setOpaque (true); } void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::red); } } c;
+        const auto g = w.peer->localToGlobal (at * w.scale) / w.scale; c.setBounds (juce::Rectangle<int> (120, 80).withCentre (g.toInt())); c.addToDesktop (0); c.setVisible (true); c.toFront (false); pump (120); auto reaches = [&] { return w.peer->contains ((at * w.scale).toInt(), true); }; waitUntil ([&] { return ! reaches(); }, 3000);
+        const int said = RealWindow::coveredSaid; RealWindow::coveredSaid = 12;   // (planted: not among the run's own lines)
+        const bool now = b.getToggleState(); w.click (at); settle(); const bool blocked = b.getToggleState() == now, named = w.covered.contains ("COVER"); RealWindow::coveredSaid = said;
+        c.removeFromDesktop(); pump (60); waitUntil (reaches, 3000); w.covered.clear(); w.click (at); settle(); const bool again = b.getToggleState() != now;
+        check (clear && named && again, juce::String ("a press reaches a bare window ") + (clear ? "yes" : "NO") + "; under a window of ours it is seen and named " + (named ? "yes" : "NO (" + w.covered + ")") + "; the press then " + (blocked ? "goes to that window" : "still arrives (this platform's injected presses)") + "; that window gone, it reaches again " + (again ? "yes" : "NO"));
+    }

@@ -85,6 +85,7 @@ std::string whatWasThrown (std::exception_ptr e)
     catch (const std::exception& x) { return x.what(); }
     catch (...) { return "of an unknown type"; }
 }
+juce::String windowsAt (juce::Point<float>) { return {}; }
 void watchExceptions() {}
 int exceptionsRaised() { return 0; }
 }
