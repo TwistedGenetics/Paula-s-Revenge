@@ -1,0 +1,241 @@
+== R01: the file itself
+ok   made
+ok   making it where one has come: refused, left as it is
+ok   written over the version expected
+ok   changed since: refused, theirs kept
+ok   an edit in the last moment, after the check: put back, not lost
+ok   a failure at 'write': the file is as it was, nothing left behind
+ok   a failure at 'exchange': the file is as it was, nothing left behind
+ok   longer than a song holds: left alone, not cut
+ok   half a letter at the end (still syncing): not read as text
+ok   in iCloud, not on this computer: not taken for missing
+ok   its folder or drive gone: not taken for missing
+== a project folder: made, moved, saved into, interrupted
+ok   the song names three files it doesn't hold: two wavetables with the same name and a break (CHOPPAGE's demo left out)
+ok   made: the song copied byte for byte, the original untouched
+ok   R02: two different wavetables called Growl.wav are both in it, under two names (Assets/Wavetables/Growl.wav, Assets/Wavetables/Growl (1b8aaca2).wav)
+ok   made again: a new folder, never over the first
+ok   control: a song played twice is the same
+ok   moved and renamed: still the project
+ok   every file found in the project; the other Growl.wav at the old place is said, not used
+ok   it plays exactly as it did (peak 0.900)
+ok   control: without the look-up the same-named file would have been played, and is heard
+ok   CHOPPAGE's settings aren't touched when there is nothing to look up
+ok   a break plays from the project, and the song keeps its own path
+ok   R02: one bit wrong in the copy, and another file with its name: neither is used
+ok   HELIX is told it is missing
+ok   the right file back at its old place: used, by its contents
+ok   a folder of single cycles is kept as its five files
+== R01: saves and notes, stopped between the song, the notes and Project.json
+ok   saved: Song Notes.md follows
+ok   stopped after the song: the next opening finishes the notes by itself
+ok   stopped there and edited on a phone meanwhile: asked, the edit kept
+ok   joined: both
+ok   an old copy arriving late from the cloud: known as one, not taken
+ok   changed here and outside: SAVE keeps the song, leaves the file, says so
+ok   closed without answering: asked again, no side taken quietly
+[...]
+ok   changed: the old folder as it was, nothing in the new one
+ok   a folder that isn't there: refused, the old choice kept (THAT ISN'T A FOLDER, OR IT ISN'T THERE NOW)
+ok   one that can't be written in: THE APP ISN'T ALLOWED TO SAVE FILES THERE
+ok   taken away: said, the choice stays, nothing else is used instead
+ok   a drive that isn't connected: said by its name
+ok   kept in the settings file
+ok   RESTORE ALL DEFAULTS
+ok   WP3-D3: the presets copied, the app's own kept
+ok   ... and again after a change
+ok   the last preset removed in the app: the copy isn't deleted
+188 checks, 0 failed
+PASSED
+=================== windows
+PASSED    editorReproduction                    7 checks    2.6 s   164 MB
+PASSED    editorPresentation                   37 checks    9.8 s   303 MB
+PASSED    nativeEditors                        22 checks   13.6 s   249 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+PASSED    nativeFloating                       16 checks   10.3 s   236 MB
+PASSED    instrumentBackgroundLoad              7 checks    2.9 s   212 MB
+PASSED    expandedEditorView                   12 checks    2.0 s   167 MB
+PASSED    modv4Floating                         6 checks    2.8 s   169 MB
+PASSED    pw7Faults                            21 checks   36.2 s   360 MB
+
+128 checks, 0 failed, in 8 processes
+outcomes: 8 passed
+SECTIONS 8 / 8 PASSED
+PASSED    together                            128 checks   68.3 s   607 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 52 ms: 0 0 1440 940 [the system: Dock, pid 350, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3079, layer 0, 0 25 720 498] (this program: pid 3079)
+
+128 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+=================== whole
+NOT PASSED together                           2397 checks  949.3 s  1699 MB  - CHECKS FAILED: exit status 1; 3 checks failed
+    FAIL  VST3 PRV Test SYNTH: DETACH - its native editor in a window of its own, in front of the app's window: visible 1, on the active space 1, unobscured 0 (the app's window 1), in front of the app 1 (level 0 / app 0)
+    FAIL  AU AUDelay: DETACH - its native editor in a window of its own, in front of the app's window: visible 1, on the active space 1, unobscured 0 (the app's window 1), in front of the app 1 (level 0 / app 0)
+    FAIL  AU DLSMusicDevice: DETACH - its native editor in a window of its own, in front of the app's window: visible 1, on the active space 1, unobscured 0 (the app's window 1), in front of the app 1 (level 0 / app 0)
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 30 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 39 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 34 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 33 ms: 0 0 1280 744 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 400] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 11 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 86 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 46 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 33 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 122 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 62 ms: 0 0 1280 800 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 428] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 15 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 12 ms: 0 0 1280 800 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 428] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 684
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 2056 1224 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 1028 640] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 12 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 45 ms: 0 0 1280 744 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 400] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 10 ms: 0 0 1280 744 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 400] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1280 744 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 400] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 37 ms: 0 0 1280 744 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 640 400] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 11 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 35 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 3 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 21 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    [WINDOW] the system answered for the whole window after 62 ms: 0 0 1440 940 [the system: Dock, pid 321, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1366, layer 0, 0 25 720 498] (this program: pid 1366)
+    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.07 ms): 41 controls reported together in 82 reports, worked through in 0.00 ms
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 10.4 ms, limit 19.3 (three times the retro skins' 3.1 / 2.8 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 41.6 ms, limit 66.4 (three times the retro skins' 13.6 / 18.8 ms, and 10) - within
+
+2397 checks, 3 failed, in 1 processes
+NOT PASSED: together: exit status 1; 3 checks failed
+outcomes: 1 checks failed
+SECTIONS 0 / 1 PASSED
+=================== alone-1
+PASSED    controls (21)                        31 checks    1.6 s   110 MB
+PASSED    dpi                                   8 checks    3.3 s   330 MB
+PASSED    sequencer                            45 checks    5.0 s   152 MB
+PASSED    audioDropdown                        16 checks    3.5 s   244 MB
+PASSED    pagedViews                           84 checks    4.7 s   142 MB
+PASSED    editorTips                           13 checks    4.3 s   228 MB
+PASSED    tableNav                             15 checks    4.2 s   195 MB
+PASSED    fxDeviceStandard                     20 checks    5.1 s   181 MB
+PASSED    deviceMods                           68 checks    4.9 s   193 MB
+PASSED    automationManagement                 23 checks    1.2 s   154 MB
+PASSED    macFeedback                         408 checks   45.6 s   401 MB
+PASSED    focusSweep                           19 checks   15.5 s   246 MB
+PASSED    c07to10                               4 checks    1.2 s   119 MB
+PASSED    modv4D                                2 checks    1.2 s   121 MB
+PASSED    pw6Threads                            1 checks    5.0 s   143 MB
+PASSED    pw7Look                              24 checks   20.8 s   391 MB
+PASSED    pw8Draw                              22 checks   13.9 s   281 MB
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1280 800 [the system: Dock, pid 342, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4277, layer 0, 0 25 640 428] (this program: pid 4277)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 681
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 2056 1224 [the system: Dock, pid 342, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4277, layer 0, 0 25 1028 640] (this program: pid 4277)
+PASSED    pw8rBlock                             1 checks   10.8 s   293 MB
+PASSED    pw8rMixer                             5 checks   22.1 s   246 MB
+PASSED    pw8rTransport                         1 checks    5.9 s   136 MB
+PASSED    wp3Keys                               4 checks    7.6 s   160 MB
+PASSED    keys21                                2 checks    1.3 s   114 MB
+PASSED    patternLanes                         19 checks    1.9 s   133 MB
+PASSED    songJumps                             8 checks    1.2 s   126 MB
+PASSED    pw9Pages                              2 checks   32.7 s   263 MB
+PASSED    pw9Files                              6 checks    2.3 s   239 MB
+PASSED    pw9Keep                               1 checks    3.9 s   220 MB
+PASSED    polarOnly                             7 checks   24.2 s   680 MB
+
+859 checks, 0 failed, in 28 processes
+outcomes: 28 passed
+SECTIONS 28 / 28 PASSED
+=================== alone-2
+PASSED    controls (22)                        31 checks    1.9 s   109 MB
+PASSED    keyboard                             24 checks    2.9 s   150 MB
+PASSED    arranger                            270 checks    6.8 s   190 MB
+PASSED    audioDevices                          3 checks    1.1 s    13 MB
+PASSED    liveCommands                         22 checks    1.7 s   150 MB
+PASSED    polarRevision2                       58 checks    6.1 s   199 MB
+PASSED    tableBank                           104 checks    4.7 s   234 MB
+PASSED    tremoloGate                           7 checks    1.0 s   118 MB
+PASSED    wp7Fx                                24 checks    4.3 s   179 MB
+PASSED    eqFxPages                            29 checks    4.4 s   208 MB
+PASSED    productionWorkflow                  174 checks  104.7 s   760 MB
+PASSED    c11Focus                              4 checks    2.6 s   174 MB
+PASSED    modv4Map                             11 checks    8.4 s   168 MB
+PASSED    pw6Keys                               2 checks   47.0 s   484 MB
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4199, layer 0, 0 25 720 498] (this program: pid 4199)
+    [WINDOW] the system answered for the whole window after 4 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4199, layer 0, 0 25 720 498] (this program: pid 4199)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4199, layer 0, 0 25 720 498] (this program: pid 4199)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4199, layer 0, 0 25 720 498] (this program: pid 4199)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4199, layer 0, 0 25 720 498] (this program: pid 4199)
+PASSED    pw6Corrections                       10 checks   15.0 s   262 MB
+PASSED    pw7Drag                               4 checks   29.8 s   172 MB
+    [WINDOW] the system answered for the whole window after 17 ms: 0 0 1440 940 [the system: Dock, pid 339, layer 20, 0 0 1024 768] [the system: ui2_test, pid 5473, layer 0, 0 25 720 498] (this program: pid 5473)
+PASSED    pw8Keys                               5 checks   11.3 s   437 MB
+PASSED    pw8rMeters                            2 checks    7.3 s   108 MB
+PASSED    pw8rWindow                            2 checks   25.7 s   173 MB
+PASSED    wp3Pages                             66 checks   22.9 s   361 MB
+PASSED    wp3Fill                               6 checks    1.8 s   157 MB
+PASSED    triplets27                            2 checks    1.1 s   122 MB
+PASSED    cloneRange                            4 checks    1.0 s   131 MB
+PASSED    fxLayoutValidation                   11 checks  113.8 s   389 MB
+PASSED    pw9Copy                               1 checks    1.1 s   152 MB
+PASSED    pw9Fx                                 1 checks    0.9 s   124 MB
+PASSED    pw9CopyFx                             1 checks    1.6 s   123 MB
+PASSED    performance                           2 checks    6.9 s   328 MB
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 11.6 ms, limit 20.3 (three times the retro skins' 2.5 / 3.4 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 63.8 ms, limit 44.5 (three times the retro skins' 11.5 / 10.8 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 11.7 11.5 11.8 10.4 10.1 10.3 | 1: 11.0 11.0 10.4 10.8 10.0 9.9 | 21: 52.3 72.6 67.3 63.8 62.7 52.7 | 22: 30.0 30.3 30.6 33.2 49.9 47.0
+
+880 checks, 0 failed, in 28 processes
+outcomes: 28 passed
+SECTIONS 28 / 28 PASSED
+=================== alone-3
+PASSED    resizing                             29 checks    2.9 s   173 MB
+PASSED    dialogKeys                           27 checks    1.1 s   158 MB
+PASSED    scrolling                            10 checks    2.6 s   108 MB
+PASSED    integratedEqFx                       28 checks    6.4 s   274 MB
+PASSED    instrumentsAndPurge                 122 checks    2.9 s   266 MB
+PASSED    focusAudit                           27 checks    2.1 s   177 MB
+PASSED    tableCommandEntry                    24 checks    1.2 s   155 MB
+PASSED    modCapacity                          66 checks    2.0 s   182 MB
+PASSED    presetBrowsers                       44 checks    2.9 s   156 MB
+PASSED    polarGlow                            14 checks    2.4 s   195 MB
+PASSED    instrumentWorkflow                   15 checks    4.4 s   226 MB
+PASSED    c06LoadAsk                            5 checks    0.7 s   105 MB
+PASSED    m5Shots                               1 checks    9.3 s   266 MB
+PASSED    pw6Interface                         30 checks   36.6 s   354 MB
+PASSED    pw6Shots                              1 checks   13.6 s   362 MB
+PASSED    pw8Mixer                              6 checks   15.7 s   248 MB
+PASSED    pw8Inserts                           13 checks   27.6 s   306 MB
+    [WINDOW] the system answered for the whole window after 37 ms: 0 0 1280 744 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 640 400] (this program: pid 3357)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1280 744 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 640 400] (this program: pid 3357)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 720 498] (this program: pid 3357)
+    [WINDOW] the system answered for the whole window after 40 ms: 0 0 1440 940 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 720 498] (this program: pid 3357)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 720 498] (this program: pid 3357)
+    [WINDOW] the system answered for the whole window after 5 ms: 0 0 1440 940 [the system: Dock, pid 334, layer 2006, 0 0 1024 768] [the system: Dock, pid 334, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3357, layer 0, 0 25 720 498] (this program: pid 3357)
+PASSED    pw8rDraw                              8 checks    3.5 s   209 MB
+PASSED    pw8rCovered                           1 checks    1.1 s   134 MB
+PASSED    wp3Journeys                          27 checks   32.5 s   691 MB
+PASSED    item45                                4 checks    1.3 s   141 MB
+PASSED    mute24                                2 checks    0.8 s   104 MB
+PASSED    fillCommands                          8 checks    1.2 s   131 MB
+PASSED    pw9Nav                                4 checks    5.3 s   348 MB
+PASSED    pw9Scheme                             5 checks   17.2 s   198 MB
+PASSED    pw9Read                               4 checks    1.4 s   124 MB
+PASSED    pw9Storm                              2 checks    0.8 s   104 MB
+    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.08 ms): 41 controls reported together in 82 reports, worked through in 0.00 ms
+PASSED    audioThread                           3 checks    5.3 s   187 MB
+
+530 checks, 0 failed, in 28 processes
+outcomes: 28 passed
+SECTIONS 28 / 28 PASSED
+2Z Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

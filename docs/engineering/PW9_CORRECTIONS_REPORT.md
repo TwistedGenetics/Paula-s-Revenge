@@ -39,7 +39,7 @@ Version 1.01.0-beta.3.1-pw.9. Nothing of PW.9 was taken out; the audio engine's 
 | The window stands still for | 3,062 ms | 0.1 ms |
 
 - Unchanged: the audio thread, how plug-ins are loaded and their windows. The VST3 path gets the same shorter list work, as both use it. REC AUTO still writes the last value of all 502 controls (tested).
-- On the Mac, one of Apple's own Audio Units (41 controls) was given back settings it already had and reported nothing. So "every control" is what JUCE asks for, not something seen natively yet. The next run changes the controls first.
+- On the Mac, one of Apple's own Audio Units (41 controls) was given back settings it already had and reported nothing. With its controls changed first (run 52297927988) it reported **all 41 controls together, in 82 reports**: the behaviour described above, seen natively in one of Apple's Audio Units.
 - Another cause inside Serum's AU can't be ruled out. The diagnostics now say how many controls came together and how long Paula took, and when reading a plug-in's settings for UNDO is slow.
 
 ## 5. Owner feedback, reconciled (brief s6)
@@ -113,3 +113,22 @@ Tests and policy only (`03a48c9`); Source, README, the manual and the build file
 - What still moves is left out and said as a diagnostic, never called passed. The rest is compared exactly, and the 89 colours are also checked without a picture.
 - Controls: one colour a shade wrong is seen on all 17 pages; the Mac's own failure is given again by UI2_PLANT_MOVING=1; content that changes all the same (=live) is a diagnostic only.
 - Linux: 2366 / 2366 at the 743 display, all 17 pages judged.
+
+## 11. The replacement preflight: NOT PASSED, on three other checks (28 Dec, 12:46 to 13:16)
+Run 52297927988. **The delivery build was not started; there is no DMG.** The authorised run is used, and no other was started.
+
+| Part on the Mac | Result |
+|---|---|
+| Compile, window code, project files | Passed (188) |
+| Plug-in windows, separately and together | Passed (128, 128) |
+| Interface suite, sections alone | 859 / 859, 880 / 880, 530 / 530 |
+| Interface suite, whole | 2394 / 2397 |
+| NEW-098's correction | Passed, whole and alone |
+
+The three (NEW-099) belong to the old DETACH view, which the app no longer uses. They read a macOS notice ("unobscured") once, 150 ms after a window opened. The same three passed in this run's two other jobs. The
+window was shown, on the right space and in front of the app. The notice being late on a slow machine is the likely cause; it can't be proven from the log.
+
+- Corrected in tests only: every native window and focus check now waits for the facts, which stay a gate. The notice is a diagnostic.
+- `windowFacts` proves the rule: a window behind the app, not shown or on another space is still caught.
+- The app's code hasn't changed since `0996a0d`. Every check of the app itself has passed natively at least once in the two runs.
+- **Needed: Jamie's approval of a preflight and, if it passes, the delivery build.**
