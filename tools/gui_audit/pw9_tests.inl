@@ -150,19 +150,11 @@
         }
         check (bad.isEmpty(), "Cmd+D: the highlighted samples exactly, with the instrument's settings, effects, loop and slices, in the first free slot; the original and all else untouched; one undo step; no slot free is said" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
-    // s5: POLAR's colours. Two palettes far from the design's own: warm and dark, and light
-    static prv::ui::scheme::Scheme testScheme (const juce::String& name, float hue, bool light)
+    // s5: POLAR's colours, in two palettes TG CHROMA made: one dark, one light
+    static prv::ui::scheme::Scheme tgPalette (const char* file, const char* name)
     {
-        namespace C = prv::ui::scheme; auto s = C::originalPolar(); s.name = name;
-        for (int r = 0; r < C::Roles; ++r)
-        {
-            const juce::Colour c (C::info (r).original); float h, sat, v; c.getHSB (h, sat, v);
-            juce::Colour n = juce::Colour::fromHSV (std::fmod (h + hue, 1.0f), sat, v, 1.0f);
-            const bool ink = r == C::Accent || (r >= C::Text && r <= C::Focus) || (r >= C::Note && r <= C::RowNum) || r == C::Record || r == C::KnobArc || r == C::KnobPointer || r == C::FaderLine || r == C::Wave || r >= C::ModAccent;
-            if (light) { const float L = 1.0f - n.getPerceivedBrightness(); n = ink && r != C::MeterOff ? n.darker (0.7f) : juce::Colour::fromHSV (n.getHue(), sat * 0.35f, 0.12f + L * 0.86f, 1.0f); }
-            s.rgb[(size_t) r] = n.getARGB();
-        }
-        return s;
+        prv::ui::scheme::Scheme s; juce::String e; const bool ok = prv::ui::schemefile::read (juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("scheme/palettes").getChildFile (file).loadFileAsString(), s, e);
+        s.name = ok ? name : "NOT READ"; return s;
     }
     static void pw9Scheme (const juce::File& out)
     {
@@ -178,18 +170,18 @@
         auto same = [] (const juce::Image& a, const juce::Image& b) { if (a.getBounds() != b.getBounds()) return false; for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) return false; return true; };
         const auto song = prv::writeSong (pr.song); const int u = pr.history.undoCount();
         struct P { const char* n; std::function<void()> go; };
-        const std::vector<P> pages { { "pattern", [&] { ed.setView (V::Pattern); } }, { "arranger", [&] { ed.setView (V::Pattern); st.showLane = true; ed.refreshAll(); ed.resized(); } }, { "mixer", [&] { st.showLane = false; ed.setView (V::Mixer); ed.getMixer().showStrips(); } },
+        const std::vector<P> pages { { "pattern", [&] { ed.setView (V::Pattern); } }, { "arranger", [&] { ed.setView (V::Pattern); ed.setLane (true); ed.refreshAll(); } }, { "mixer", [&] { ed.setLane (false); ed.setView (V::Mixer); ed.getMixer().showStrips(); } },
             { "effect", [&] { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); } }, { "synth", [&] { st.instrument = 6; ed.setView (V::Engine); } }, { "params", [&] { ed.setView (V::Params); } }, { "sample", [&] { st.instrument = 0; ed.setView (V::SampleEdit); } },
             { "matrix", [&] { ed.setView (V::Matrix); } }, { "table", [&] { ed.setView (V::Table); } }, { "chords", [&] { ed.setView (V::Chords); } }, { "help", [&] { ed.setView (V::Help); } }, { "storage", [&] { ed.setView (V::Storage); } }, { "browser", [&] { ed.setView (V::Browser); } }, { "record", [&] { ed.setView (V::Sample); } }, { "break", [&] { ed.setView (V::Break); } }, { "radio", [&] { ed.setView (V::Radio); } }, { "plugin", [&] { ed.setView (V::Synth); } } };
-        const auto warm = testScheme ("RUST", 0.52f, false), light = testScheme ("PAPER", 0.05f, true);
+        const auto warm = tgPalette ("Sandstone_POLAR.json", "SANDSTONE"), light = tgPalette ("Rosewood_light_POLAR.json", "ROSEWOOD LIGHT");
         juce::StringArray moved, notBack, unchanged, blue;
         for (const auto& p : pages)
         {
-            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (3); const auto b0 = bounds(); const auto i0 = grab();
+            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (15); const auto b0 = bounds(); const auto i0 = grab();
             for (const auto* s : { &warm, &light })
             {
                 ed.applyScheme (*s); settle(); pump (2); const auto i1 = grab(); if (bounds() != b0) moved.add (juce::String (p.n) + " " + s->name); if (same (i0, i1)) unchanged.add (p.n);
-                { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase() + "_" + p.n + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
+                { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase().replaceCharacter (' ', '_') + "_" + p.n + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
                 if (s == &warm) { int n = 0; for (int y = 0; y < i1.getHeight(); y += 2) for (int x = 0; x < i1.getWidth(); x += 2) { const auto c = i1.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) ++n; } if (n > 40) blue.add (juce::String (p.n) + " " + juce::String (n)); }
             }
             ed.applyScheme (C::originalPolar()); settle(); pump (2); const auto i2 = grab(); if (! same (i0, i2) || bounds() != b0)

@@ -4353,6 +4353,7 @@ void PaulaEditor::setLane (bool on)
 {
     proc.editorState.showLane = on;
     sequence.arrangerBtn.setToggleState (on && proc.editorState.view == View::Pattern, juce::dontSendNotification);
+    barArrBtn.setToggleState (on, juce::dontSendNotification);   // (PW.9: at once, not at the next look)
     resized();
     repaint();
     setStatus (on ? "ARRANGER: THE WHOLE SONG AS CLIPS OVER THE PATTERN - CLICK ONE TO GO THERE, RIGHT-CLICK TO EDIT" : "ARRANGER: OFF");

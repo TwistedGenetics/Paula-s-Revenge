@@ -63,6 +63,9 @@ namespace
         double t = f.l >= base.l ? to.l + (1.0 - to.l) * (f.l - base.l) / std::max (0.001, 1.0 - base.l) : to.l * f.l / std::max (0.001, base.l);
         if (onTop (r) && base.l > 0.5 && to.l < 0.5)
             t = f.l >= base.l ? to.l * (1.0 - (f.l - base.l) / std::max (0.001, 1.0 - base.l)) : to.l + (0.75 - to.l) * (1.0 - f.l / std::max (0.001, base.l));
+        // ... and a surface that was dark and is now light keeps its shades as far from it as they were, not in proportion: a well half as light as its
+        // panel is a fine step in the dark, and mud on paper
+        if (! onTop (r) && base.l < 0.5 && to.l > 0.5 && f.l < base.l) t = std::max (to.l * f.l / std::max (0.001, base.l), to.l - 1.2 * (base.l - f.l));
         const double sf = base.s > 0.035 ? juce::jlimit (0.45, 1.35, f.s / base.s) : 1.0;
         return alpha | (paint (to.h, to.s * sf, t) & 0xffffffu);
     }
