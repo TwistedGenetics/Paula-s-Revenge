@@ -2,6 +2,8 @@
 #include "DrumLab.h"
 #include "Player.h"
 #include "SongOps.h"
+#include "BuiltinSynths.h"
+#include "ModTypes.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -61,9 +63,97 @@ void makeDrumLab (Instrument& in)
     in = Instrument {}; in.plugin = true; in.pluginKey = kDrumLabKey; in.pluginName = "TWISTED DRUM LAB"; in.name = "DRUM LAB"; in.volume = 64; in.kit.reset (new DrumKit);
 }
 
+// ---- a lane's knobs
+const char* const kDrumParamNames[kDrumParams] = { "PITCH", "FINE", "VOLUME", "PAN", "START", "END", "CUTOFF", "RESO", "FILTER ENV", "DRIVE", "ATTACK", "DECAY", "SUSTAIN", "RELEASE" };
+namespace
+{
+    float unit (float v) { return std::clamp (v, 0.0f, 1.0f); }
+    float time01 (float s) { return unit (std::log10 (std::max (0.001f, s) / 0.001f) / 4.0f); }   // (as PARAMS: 1 ms .. 10 s)
+    float timeOf (float v) { return 0.001f * std::pow (10000.0f, unit (v)); }
+}
+float drumParam01 (const Instrument& x, int k)
+{
+    const float n = (float) std::max<size_t> (1, x.data.size());
+    switch (k)
+    {
+        case dpPitch: return unit ((float) (x.transpose + 24) / 48.0f);
+        case dpFine: return unit ((float) (x.finetune + 8) / 16.0f);
+        case dpVolume: return unit ((float) x.volume / 64.0f);
+        case dpPan: return unit ((float) x.pan / 255.0f);
+        case dpStart: return x.hasData() ? unit ((float) x.rangeStart() / n) : 0.0f;
+        case dpEnd: return x.hasData() ? unit ((float) x.rangeEnd() / n) : 1.0f;
+        case dpCutoff: return x.filter == FilterType::Off ? 1.0f : unit (std::log10 (std::max (20.0f, x.cutoff) / 20.0f) / 3.0f);
+        case dpReso: return unit (x.resonance);
+        case dpFilterEnv: return unit ((x.filterEnvAmount + 8.0f) / 16.0f);
+        case dpDrive: return unit (x.filterDrive / 24.0f);
+        case dpAttack: return x.volEnv.on ? time01 (x.volEnv.attack) : 0.0f;
+        case dpDecay: return time01 (x.volEnv.decay);
+        case dpSustain: return x.volEnv.on ? unit (x.volEnv.sustain) : 1.0f;
+        case dpRelease: return time01 (x.volEnv.release);
+        default: return 0.0f;
+    }
+}
+void setDrumParam (Instrument& x, int k, float v)
+{
+    v = unit (v); const int len = (int) x.data.size();
+    auto filterOn = [&] { if (x.filter == FilterType::Off) { x.filter = FilterType::LowPass; if (k != dpCutoff) x.cutoff = 20000.0f; } };
+    switch (k)
+    {
+        case dpPitch: x.transpose = (int) std::lround (v * 48.0f) - 24; break;
+        case dpFine: x.finetune = std::min (7, (int) std::lround (v * 16.0f) - 8); break;
+        case dpVolume: x.volume = (int) std::lround (v * 64.0f); break;
+        case dpPan: x.amigaPan = false; x.pan = std::abs (v - 0.5f) < 0.008f ? 128 : (int) std::lround (v * 255.0f); break;
+        case dpStart: if (len > 0) { const int e = x.rangeEnd(); x.playStart = std::clamp ((int) std::lround (v * (float) len), 0, e - 1); x.playEnd = e; } break;
+        case dpEnd: if (len > 0) x.playEnd = std::clamp ((int) std::lround (v * (float) len), std::min (len, x.rangeStart() + 1), len); break;
+        case dpCutoff: x.cutoff = 20.0f * std::pow (1000.0f, v); if (v < 0.999f) filterOn(); break;
+        case dpReso: x.resonance = v; if (v > 0) filterOn(); break;
+        case dpFilterEnv: x.filterEnvAmount = std::abs (v - 0.5f) < 0.005f ? 0.0f : v * 16.0f - 8.0f; if (x.filterEnvAmount != 0) filterOn(); break;
+        case dpDrive: x.filterDrive = v * 24.0f; if (v > 0) filterOn(); break;
+        case dpAttack: case dpDecay: case dpSustain: case dpRelease:
+        {
+            auto& e = x.volEnv; if (! e.on) { e.on = true; e.attack = 0.001f; e.sustain = 1.0f; }
+            if (k == dpAttack) e.attack = timeOf (v); else if (k == dpDecay) e.decay = timeOf (v); else if (k == dpSustain) e.sustain = v; else e.release = timeOf (v); break;
+        }
+        default: break;
+    }
+}
+const std::vector<SynthParam>& drumLabParams()
+{
+    static const std::vector<std::string> sections = [] { std::vector<std::string> v; for (int l = 0; l < kDrumLanes; ++l) v.push_back (std::to_string (l) + ":LANE " + std::to_string (l + 1) + ">SOUND"); return v; }();
+    static const std::vector<std::string> names = [] { std::vector<std::string> v; for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumParams; ++k) v.push_back ("LANE " + std::to_string (l + 1) + " " + kDrumParamNames[k]); return v; }();
+    static const std::vector<SynthParam> all = []
+    {
+        std::vector<SynthParam> v; const Instrument none;
+        for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumParams; ++k) v.push_back ({ names[(size_t) (l * kDrumParams + k)].c_str(), sections[(size_t) l].c_str(), 0, 100, drumParam01 (none, k) * 100.0f, 0, "%", "" });
+        return v;
+    }();
+    return all;
+}
+
 // ---- playing
 struct DrumLabSynth::Impl
 {
+    Player::LaneMove move[kDrumLanes]; float at[kDrumLanes][kDrumParams]; uint32_t moved[kDrumLanes] {};   // (what modulation / automation say now: the knob's place)
+    void workOut()
+    {
+        for (int l = 0; l < kDrumLanes; ++l)
+        {
+            auto& m = move[l]; if (moved[l] == 0 || kit == nullptr) { if (m.any) m = {}; continue; }
+            const auto& x = kit->song.instruments[(size_t) l]; m = {}; m.any = true; double semis = 0;
+            for (int k = 0; k < kDrumParams; ++k)
+            {
+                if ((moved[l] >> k & 1u) == 0) continue;
+                const float b = drumParam01 (x, k), d = at[l][k] - b; auto shape = [&] (int p) { m.shapeOn |= 1u << (p - kModInstStripGains); m.shape[p - kModInstStripGains] = d; };
+                switch (k)
+                {
+                    case dpPitch: semis += d * 48.0; break; case dpFine: semis += d * 2.0; break; case dpVolume: m.vol = b > 0.0f ? at[l][k] / b : 1.0f; break; case dpPan: m.pan = d * 2.0f; break;
+                    case dpStart: m.start = d; break; case dpEnd: m.end = d; break; case dpCutoff: shape (kShapeCutoff); break; case dpReso: shape (kShapeReso); break; case dpFilterEnv: shape (kShapeEnvAmt); break; case dpDrive: shape (kShapeDrive); break;
+                    case dpAttack: shape (kShapeVolA); break; case dpDecay: shape (kShapeVolD); break; case dpSustain: shape (kShapeVolS); break; default: shape (kShapeVolR); break;
+                }
+            }
+            if (semis != 0) m.pitch = std::exp2 (semis / 12.0);
+        }
+    }
     Player player; const DrumKit* kit = nullptr; double rate = 48000; int64_t clock = 0;
     enum Kind { On, Off, AllOff, Tick, Hear };
     struct Ev { Kind kind; int offset, a, b, c; SongTick t; };
@@ -75,7 +165,10 @@ struct DrumLabSynth::Impl
     void push (Kind k, int offset, int a = 0, int b = 0, int c = 0, const SongTick* t = nullptr) { if (n < kMaxEv) { ev[n++] = { k, std::max (0, offset), a, b, c, t != nullptr ? *t : SongTick {} }; } }
 };
 
-DrumLabSynth::DrumLabSynth() : d (std::make_unique<Impl>()) { d->player.inner = true; }
+DrumLabSynth::DrumLabSynth() : d (std::make_unique<Impl>()) { d->player.inner = true; d->player.laneMoves = d->move; }
+void DrumLabSynth::setParameter (int i, float v) { if (i >= 0 && i < kDrumLanes * kDrumParams) { const int l = i / kDrumParams, k = i % kDrumParams; d->at[l][k] = std::clamp (v, 0.0f, 1.0f); d->moved[l] |= 1u << k; } }
+void DrumLabSynth::restoreParameter (int i) { if (i >= 0 && i < kDrumLanes * kDrumParams) d->moved[i / kDrumParams] &= ~(1u << (i % kDrumParams)); }
+float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i >= 0 && i < kDrumLanes * kDrumParams ? drumParam01 (d->kit->song.instruments[(size_t) (i / kDrumParams)], i % kDrumParams) : -1.0f; }
 DrumLabSynth::~DrumLabSynth() = default;
 MixerEngine& DrumLabSynth::mixer() { return d->player.mixer(); }
 void DrumLabSynth::prepare (double sampleRate, int) { d->rate = sampleRate; d->player.setSampleRate (sampleRate); }
@@ -98,6 +191,7 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
 {
     auto& q = *d; auto& p = q.player;
     if (q.kit == nullptr) { std::fill (left, left + numSamples, 0.0f); std::fill (right, right + numSamples, 0.0f); q.n = 0; q.clock += numSamples; return; }
+    q.workOut();
     auto innerTick = [&] (const SongTick& t)
     {
         if (p.innerAtLine() && q.queued >= 0)

@@ -188,6 +188,7 @@ const std::vector<SynthParam>& builtinParams (const std::string& key)
     if (key == kPadKey) return padSynthParams();
     if (key == kDrum808Key) return drumParams (false);
     if (key == kDrum909Key) return drumParams (true);
+    if (key == kDrumLabKey) return drumLabParams();   // (item 34)
     return none;
 }
 

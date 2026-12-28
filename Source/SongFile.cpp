@@ -1,5 +1,6 @@
 // Paula's Revenge - native song format, sample import and WAV rendering
 #include <memory>
+#include "engine/Bounce.h"
 #include "SongFile.h"
 #include "engine/FxIdentity.h"
 #include "engine/MixRouting.h"
@@ -1618,8 +1619,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
         // the steps that are on), and its lanes as a song of their own. An earlier build would have an instrument without sound there: it refuses the song
         if (song.usesDrumLab())
         {
-            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += (bool) in.kit; c.writeByte (1); c.writeByte ((char) n);
-            for (int i = 0; i < kMaxInstruments; ++i) if (const auto* k = song.instruments[(size_t) i].kit.get()) { c.writeByte ((char) i); writeKit (c, *k); }
+            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.isDrumLab(); c.writeByte (1); c.writeByte ((char) n);
+            for (int i = 0; i < kMaxInstruments; ++i) if (const auto* k = song.instruments[(size_t) i].kit.get(); song.instruments[(size_t) i].isDrumLab()) { c.writeByte ((char) i); writeKit (c, *k); }
             chunks.push_back ({ "DLAB", true, c.getMemoryBlock() });
         }
         // "IBNK" / "MBNK" (REQUIRED; Modulation V4): the instruments' banks and the mixer's. An earlier build would play the song without their
@@ -3587,6 +3588,16 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     if (cvFiles != nullptr)
         for (int o : cvOuts) cvFiles->add (file.getFileNameWithoutExtension() + " CV OUT " + juce::String (o) + ".wav");
     return true;
+}
+bool writeBounceWavs (const std::vector<std::pair<juce::File, const BounceResult*>>& list, double rate, juce::String& error)
+{
+    std::vector<std::unique_ptr<SafeWav>> files;
+    for (const auto& [f, r] : list)
+    {
+        files.push_back (std::make_unique<SafeWav>()); if (! files.back()->open (f, rate, 2, 24, error)) return false;
+        const float* c[2] = { r->left.data(), r->right.data() }; files.back()->write (c, (int) std::min (r->left.size(), r->right.size()));
+    }
+    return commitAll (files, error);
 }
 bool writeInstrumentWav (const Instrument& in, const juce::File& f, juce::String& error)
 {

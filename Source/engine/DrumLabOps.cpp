@@ -9,14 +9,19 @@ namespace prv
 {
 bool drumLabAt (const Song& s, int i) { return i >= 0 && i < kMaxInstruments && s.instruments[(size_t) i].isDrumLab(); }
 
-DrumInsert insertDrumPattern (Song& s, int instrument, int pattern, int block, int line, int track, bool replace)
+DrumInsert canInsertDrumPattern (const Song& s, int instrument, int pattern, int block, int line, int track, bool replace)
 {
     DrumInsert r;
     if (! drumLabAt (s, instrument) || pattern < 0 || pattern >= kDrumPatterns) { r.why = "NO SUCH PATTERN"; return r; }
     if (block < 0 || block >= (int) s.blocks.size() || line < 0 || line >= s.blocks[(size_t) block].lines || track < 0 || track >= std::min (s.numTracks, kMaxTracks)) { r.why = "NOT A PLACE IN THE PATTERN"; return r; }
-    auto& c = s.blocks[(size_t) block].at (line, track);
+    const auto& c = s.blocks[(size_t) block].at (line, track);
     if ((c.note != 0 || c.instr != 0) && ! replace) { r.occupied = true; r.why = "THERE IS A NOTE ALREADY"; return r; }
-    c.note = (uint8_t) (37 + pattern); c.instr = (uint8_t) (instrument + 1); r.ok = true; return r;   // (its commands stay)
+    r.ok = true; return r;
+}
+DrumInsert insertDrumPattern (Song& s, int instrument, int pattern, int block, int line, int track, bool replace)
+{
+    const auto r = canInsertDrumPattern (s, instrument, pattern, block, line, track, replace); if (! r.ok) return r;
+    auto& c = s.blocks[(size_t) block].at (line, track); c.note = (uint8_t) (37 + pattern); c.instr = (uint8_t) (instrument + 1); return r;   // (its commands stay)
 }
 
 DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why)
@@ -165,6 +170,12 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
     }
     (void) lastLine;
     if (a.how == DrumExport::SingleTrack && firstLane >= 0 && lastLane != firstLane && until > (p.lines + firstLine) * lineSeconds + 1e-4) unfaithful ("ROUND AGAIN: " + p.names[(size_t) firstLane] + " WOULD CUT " + p.names[(size_t) lastLane] + " SHORT");
+    // (the instrument the kit is in has a strip and modulation of its own, over all of it: that isn't in any lane)
+    {
+        const auto& lab = s.instruments[(size_t) a.instrument]; bool own = lab.volume != 64 || lab.eq.heard() || lab.hasUtility() || (a.instrument < kMixInstruments && s.mixer.instrumentChain (a.instrument));
+        if (const auto* b = lab.bank.get()) for (const auto& m : b->src) for (const auto& r : m.route) own = own || (m.on() && r.valid());
+        if (own) { p.close += need; p.notes.push_back ("THE LAB'S OWN VOLUME, EQ, EFFECTS AND MODULATION STAY IN THE LAB"); }
+    }
     if (p.close > 0 && ! a.allowClose) no (std::to_string (p.close) + (p.close == 1 ? " HIT WOULD" : " HITS WOULD") + " SOUND A LITTLE DIFFERENT");
     p.ok = p.why.empty(); return p;
 }

@@ -682,7 +682,7 @@ struct Song
         return mixer.master.eq.abUsed();
     }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
-    bool usesDrumLab() const { for (const auto& in : instruments) if (in.kit) return true; return false; }   // (item 34: DLAB)
+    bool usesDrumLab() const { for (const auto& in : instruments) if (in.isDrumLab()) return true; return false; }   // (item 34: DLAB)
     bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
     bool usesModNotesByInstrument() const { for (const auto& m : mixer.mods.mod) if (m.on() && m.x.notesInstr >= 0) return true; return false; }   // (item 32: MNIN)
     bool usesInstrumentBanks() const { for (const auto& in : instruments) if (in.bank) return true; return false; }   // (MOD-V4: IBNK)

@@ -146,6 +146,7 @@ void SampleBrowser::updateLoadLabel()
 {
     loadBtn.setButtonText ("LOAD INTO " + juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2)
                            + (proc.song.instruments[(size_t) proc.editorState.instrument].pluginKey == kGrainKey ? " (GRANULAR)"
+                              : drumLane >= 0 && proc.song.instruments[(size_t) proc.editorState.instrument].isDrumLab() ? " (DRUM LAB LANE " + juce::String (drumLane + 1) + ")"
                               : padLayer >= 0 && proc.song.instruments[(size_t) proc.editorState.instrument].pluginKey == kPadKey
                                   ? " (PAD LAYER " + juce::String::charToString ((juce::juce_wchar) ('A' + padLayer)) + ")" : ""));
 }
@@ -288,6 +289,13 @@ bool SampleBrowser::loadSelected()
     if (! importSample (e.file, in, err)) { if (onStatus) onStatus ("ERROR: " + err); return false; }
     stopAudition();
     const int idx = proc.editorState.instrument;
+    if (drumLane >= 0 && proc.song.instruments[(size_t) idx].isDrumLab() && onDrumLane)
+    {
+        const int l = std::exchange (drumLane, -1);
+        const bool ok = onDrumLane (l, in, e.file);
+        if (ok && onLoaded) onLoaded();
+        return ok;
+    }
     if (proc.song.instruments[(size_t) idx].pluginKey == kGrainKey)
     {
         // GRANULAR: the sample goes into it (it stays GRANULAR) and it takes its grains from it

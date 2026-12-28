@@ -260,6 +260,11 @@ public:
     // (item 34) a Player inside an instrument (DRUM LAB): it has no clock of its own - runTick is the song's tick, at the sample render() starts with - and no output
     // stage: what it plays goes into the song's own channel. steps: its lines' rolls and delays. All off in the song's own Player, which never sets them
     bool inner = false; const struct StepSource* steps = nullptr;
+    // ... and what the song's modulation and automation add to each lane's own knobs: null in every other Player (nothing read, nothing changed)
+    struct LaneMove { bool any = false; float vol = 1.0f, pan = 0.0f, start = 0.0f, end = 0.0f; double pitch = 1.0; uint32_t shapeOn = 0; float shape[kModInstShapes] {}; };
+    const LaneMove* laneMoves = nullptr; static constexpr int kLaneMoves = 16;
+    const LaneMove* laneMove (int ins) const { return laneMoves != nullptr && ins >= 0 && ins < kLaneMoves && laneMoves[ins].any ? laneMoves + ins : nullptr; }
+    double lanePitch (int ins) const { const auto* m = laneMove (ins); return m != nullptr ? m->pitch : 1.0; }
     void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }
     void startInner (int newBlock);                          // that block from its top, at the next tick; what sounds rings on
     void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on

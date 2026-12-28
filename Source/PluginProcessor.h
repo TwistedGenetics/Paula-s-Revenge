@@ -20,6 +20,7 @@
 #include "ChordPrefs.h"
 #include "RadioHost.h"
 
+namespace prv { class DrumLabSynth; }
 class PaulaProcessor : public juce::AudioProcessor
 {
 public:
@@ -109,6 +110,8 @@ public:
 
     // Make the mixer's effect objects match song.mixer (message thread; call after
     // changing an effect type, loading, undo).
+    void syncLab (int instrument);
+    prv::DrumLabSynth* labAt (int instrument);   // (item 34) the DRUM LAB playing there; null: it isn't one
     void collectFadedEffects();   // (CP11 review A: effects faded out after being removed / replaced, freed off the audio thread)
     void updateMixerEffects();
     // Copy each loaded plug-in's own settings into the song (before saving, rendering, undo steps)

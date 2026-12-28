@@ -292,6 +292,8 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/LanePads.cpp
     Source/ui/PhraseView.cpp
     Source/ui/EnginePage.cpp
+    Source/ui/DrumLabPage.cpp
+    Source/ui/DrumLabEditor.cpp
     Source/ui/HelixTables.cpp
     Source/ui/LivePage.cpp
     Source/ui/VisualsPage.cpp

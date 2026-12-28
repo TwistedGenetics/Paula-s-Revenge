@@ -99,6 +99,7 @@ struct RangeExport
     mutable juce::String masterActs;   // what acts on the sum (the master's EQ / inserts / fader, the output model, the limiter) - "" when nothing
     mutable juce::StringArray silentLanes;   // (CP18 review s7) tracks with notes in the range whose file came out silent (muted, or a plug-in that didn't play)
 };
+bool writeBounceWavs (const std::vector<std::pair<juce::File, const struct BounceResult*>>&, double rate, juce::String& error);   // (item 34) 24 bit; all of them, or none and what was there as it was
 juce::File newLaneFolder (const juce::File& base);   // "<name> LANES", or "<name> LANES 2", 3, ... - one that doesn't exist yet
 bool renderSongToWav (const Song& song, const PaulaOptions& options, double sampleRate,
                       const juce::File& file, juce::String& error,

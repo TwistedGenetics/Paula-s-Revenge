@@ -1279,7 +1279,12 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     v.note = std::clamp (note, 1, (int) kNoteMax);
     v.period = v.outPeriod = v.targetPeriod = periodFor (v.note, v.finetune);
     // START / END: what plays (offsets count from START)
-    const double lo = in.rangeStart(), hi = in.rangeEnd();
+    double lo = in.rangeStart(), hi = in.rangeEnd();
+    if (const auto* lm = laneMove (v.instr); lm != nullptr && (lm->start != 0.0f || lm->end != 0.0f))   // (item 34: START / END moved - as they are when the drum is struck)
+    {
+        hi = std::clamp (hi + std::floor (lm->end * len), 1.0, len); lo = std::clamp (lo + std::floor (lm->start * len), 0.0, hi - 1.0);
+        v.regionStart = lo; v.regionEnd = hi;
+    }
     v.pos = lo;
 
     if (cell.cmd == 0x9 || cell.cmd2 == 0x9)
@@ -1807,7 +1812,8 @@ void Player::beginShapeMod (int ins, bool live, int n)
 {
     auto& s = shapeMod[ins];
     const auto& md = mixerEngine.mods;
-    const uint32_t now = live && ins < kMixInstruments ? md.instShapeOn[ins] : 0u;
+    const auto* lm = laneMove (ins);   // (item 34)
+    const uint32_t bank = live && ins < kMixInstruments ? md.instShapeOn[ins] : 0u, now = bank | (lm != nullptr ? lm->shapeOn : 0u);
     shapeLen = std::max (1, n);
     s.step = -1;
     if ((now | s.on) == 0) return;
@@ -1815,7 +1821,8 @@ void Player::beginShapeMod (int ins, bool live, int n)
     for (int k = 0; k < kModInstShapes; ++k)
     {
         s.was[k] = s.now[k];
-        s.now[k] = (now >> k & 1u) != 0 ? md.instShape[ins][k] : 0.0f;
+        s.now[k] = (bank >> k & 1u) != 0 ? md.instShape[ins][k] : 0.0f;
+        if (lm != nullptr && (lm->shapeOn >> k & 1u) != 0) s.now[k] += lm->shape[k];
         if (s.was[k] != 0.0f) on |= 1u << k;   // (let go: back to its knob across this block)
     }
     s.on = on;
@@ -2531,7 +2538,7 @@ int Player::onsetLimitedFade (const Voice& v, int fadeLen) const
     const auto& d = in.data;
     const int last = (int) d.size() - 1;
     if (last < 1) return fadeLen;
-    const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateFactor (in) * v.pitchMul * v.tblPitch;
+    const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateFactor (in) * v.pitchMul * v.tblPitch * lanePitch (v.instr);
     const double dir = v.reverse ? -1.0 : 1.0;
     const int ms = std::max (1, (int) std::lround (sampleRate * 0.001));
     auto at = [&] (double p) -> int
@@ -3270,7 +3277,8 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             modVolNow[ins] = moved ? md.instMul[ins][0] : 1.0f;
             modOutNow[ins] = moved ? md.instMul[ins][1] : 1.0f;
             modPanNow[ins] = moved ? std::clamp (md.instPan[ins], -1.0f, 1.0f) : 0.0f;
-            modStrip[ins] = moved || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
+            if (const auto* lm = laneMove (ins)) { modVolNow[ins] *= lm->vol; modPanNow[ins] = std::clamp (modPanNow[ins] + lm->pan, -1.0f, 1.0f); }   // (item 34)
+            modStrip[ins] = moved || modVolNow[ins] != 1.0f || modPanNow[ins] != 0.0f || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
         }
         beginShapeMod (ins, mixActive, numSamples);   // (PW.6 corrections, R01: its filter, envelopes and WIDTH, the same way)
         const bool widthMoves = shapeMod[ins].moves (kShapeWidth) && ! cin.isMidiOut() && ! cin.isCvOut();
@@ -3401,7 +3409,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     continue;
                 }
                 const double rateMul = v.instr >= 0 ? rateFactor (song->instruments[(size_t) v.instr]) : 1.0;
-                const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateMul * v.pitchMul * v.tblPitch;
+                const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateMul * v.pitchMul * v.tblPitch * lanePitch (v.instr);
                 float sl, sr;
                 renderVoice (v, inc, sl, sr, ch);
                 if (v.active || sl != 0.0f || sr != 0.0f)
@@ -3433,7 +3441,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     else
                     {
                         const auto& tin = song->instruments[(size_t) t.instr];
-                        const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch;
+                        const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch * lanePitch (t.instr);
                         blepBank = &tb;
                         renderVoice (t, inc, sl, sr, ch);
                         blepBank = nullptr;

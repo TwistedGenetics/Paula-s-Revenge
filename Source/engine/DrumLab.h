@@ -73,6 +73,13 @@ void makeDrumLab (Instrument&);
 
 std::unique_ptr<PluginSynth> createDrumLabSynth (double sampleRate);
 
+// a lane's knobs, as the page shows them and as the song's modulation and automation move them: 0 .. 1 of their travel. The instrument's own settings; no copy
+enum DrumParam { dpPitch, dpFine, dpVolume, dpPan, dpStart, dpEnd, dpCutoff, dpReso, dpFilterEnv, dpDrive, dpAttack, dpDecay, dpSustain, dpRelease, kDrumParams };
+extern const char* const kDrumParamNames[kDrumParams];
+float drumParam01 (const Instrument& lane, int param);
+void  setDrumParam (Instrument& lane, int param, float v01);
+const std::vector<struct SynthParam>& drumLabParams();   // (builtinParams of the lab: param = lane * kDrumParams + the knob)
+
 // the playing kit, for its page (any thread reads the atomics; the calls under the processor's lock)
 class DrumLabSynth : public PluginSynth
 {
@@ -84,7 +91,9 @@ public:
     void allNotesOff (int offset) override;
     void pitchBend (int, int) override {}
     void controller (int, int, int) override {}
-    void setParameter (int, float) override {}
+    void setParameter (int, float) override;             // (modulation, automation: beside the kit's own setting, never written into it)
+    void restoreParameter (int) override;
+    float parameterBase (int) const override;
     void render (float* left, float* right, int numSamples) override;
     int  latency() const override;
     void update (const Instrument&) override;

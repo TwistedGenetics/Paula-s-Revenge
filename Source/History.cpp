@@ -1,5 +1,6 @@
 #include <algorithm>
 // Paula's Revenge - one undo/redo history for every page
+#include "engine/DrumLab.h"
 #include "History.h"
 #include "PluginProcessor.h"
 #include "engine/SongOps.h"
@@ -41,6 +42,7 @@ History::Entry History::capture (Kind kind, int index) const
                 for (int k = 0; k < prv::kInstMacros; ++k) (*e.instMacro)[(size_t) k] = song.mixer.instMacro[e.index][k];
             }
             e.bytes = (e.inst->data.size() + e.inst->dataR.size()) * sizeof (int16_t) + 256;
+            if (const auto* k = e.inst->kit.get()) { e.bytes += 700000; for (const auto& l : k->song.instruments) e.bytes += (l.data.size() + l.dataR.size()) * sizeof (int16_t); }   // (item 34: a kit goes whole, its lanes' samples with it)
             break;
         case Kind::Mixer:
             e.mix = std::make_shared<prv::MixerSettings> (song.mixer);

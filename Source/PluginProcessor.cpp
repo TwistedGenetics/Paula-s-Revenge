@@ -3,6 +3,7 @@
 #include "engine/BuiltinSynths.h"
 #include "PluginProcessor.h"
 #include "engine/SongOps.h"
+#include "engine/DrumLabOps.h"
 #include "engine/FxIdentity.h"
 #include "engine/StretchSync.h"
 #include "Diagnostics.h"
@@ -360,8 +361,27 @@ juce::String PaulaProcessor::bufferAdvice() const
 
 // (CP11 review A) effects that finished fading out after being removed or replaced while playing: freed here, on the message thread
 // (never on the audio thread), and the editors told as when they were swapped out
+prv::DrumLabSynth* PaulaProcessor::labAt (int i) { return prv::drumLabAt (song, i) ? dynamic_cast<prv::DrumLabSynth*> (player.synths().at (i)) : nullptr; }
+
+// (item 34) a DRUM LAB's lanes have effects of their own: made outside the lock and swapped in, as the mixer's are
+void PaulaProcessor::syncLab (int i)
+{
+    auto* lab = labAt (i);
+    if (lab == nullptr) return;
+    auto changes = lab->mixer().plan (song.instruments[(size_t) i].kit.get()->song.mixer);
+    if (changes.empty()) return;
+    std::vector<std::unique_ptr<prv::Effect>> gone;
+    withLock ([&] { lab->mixer().apply (changes, gone); });
+}
+
 void PaulaProcessor::collectFadedEffects()
 {
+    for (int i = 0; i < prv::kMaxInstruments; ++i)
+        if (auto* lab = labAt (i))   // (item 34: a DRUM LAB's lanes' effects, the same way)
+        {
+            if (lab->mixer().changesDeferred()) { lab->mixer().clearDeferred(); syncLab (i); }
+            if (lab->mixer().fadedToCollect()) { std::vector<std::unique_ptr<prv::Effect>> gone; withLock ([&] { lab->mixer().collectFaded (gone); }); }
+        }
     // (CP12 review A) changes that waited for a slot's fade (or a free one): made now
     if (player.mixer().changesDeferred()) { player.mixer().clearDeferred(); updateMixerEffects(); }
     if (! player.mixer().fadedToCollect()) return;
@@ -373,7 +393,8 @@ void PaulaProcessor::collectFadedEffects()
 
 void PaulaProcessor::updateMixerEffects()
 {
-    withLock ([this] { prv::fxid::ensure (song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
+    withLock ([this] { prv::fxid::ensure (song); for (auto& in : song.instruments) if (in.isDrumLab()) prv::fxid::ensure (in.kit.get()->song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
+    for (int i = 0; i < prv::kMaxInstruments; ++i) syncLab (i);
     if (performing() || ! perfSkippedIds.empty()) refreshPerformanceSkip();   // (D16: by identity - another effect in a skipped one's slot is never taken out)
     InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;

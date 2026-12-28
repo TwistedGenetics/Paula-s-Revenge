@@ -11,6 +11,7 @@ namespace prv
 bool drumLabAt (const Song&, int instrument);
 // ---- live: the pattern's note on one channel
 struct DrumInsert { bool ok = false, occupied = false; std::string why; };   // (occupied: a note is there - asked about first)
+DrumInsert canInsertDrumPattern (const Song&, int instrument, int pattern, int block, int line, int track, bool replace = false);   // (nothing changed)
 DrumInsert insertDrumPattern (Song&, int instrument, int pattern, int block, int line, int track, bool replace = false);
 
 // ---- written out
