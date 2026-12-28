@@ -224,3 +224,7 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   missed natively once).
 - A parallel session works on its own branch with its own records, never overwrites another session's TASK.md, and integrates only
   after the compatibility review.
+- (PW.9) A colour in a POLAR page is never drawn as a bare literal: it goes through `pc()` / `col::of` or a role (`scheme::as`, `track`, `source`, `section`), or a colour scheme leaves it behind. ui2_test pw9Scheme
+  compares the pages. The 89 roles come from TG CHROMA's own registry (`tools/scheme/make_roles.py`); never edit `PolarRoles.inc` by hand.
+- (PW.9) In memory a pattern's E3x / EFx is always a FADE OUT. Anything that brings in E3x / EFx from a module or an older format calls `Song::keepProTrackerFades()`. Command codes 42 (`~`) and 43 (`%`) are taken.
+- (PW.9) After an engine change, `tools/legacy_compare/legacy.cpp` (300 random songs) built against the engine before and after must print the same hashes.

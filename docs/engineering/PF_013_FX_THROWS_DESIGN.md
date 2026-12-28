@@ -101,3 +101,12 @@ pre-v40 build refuses v40 (existing check); SAVE MOD warning; real-time edits du
 Format: a new command in a song makes it unreadable by Beta 1–3.1 builds (by design of the gate). Sound: none until a
 song uses `&`. CPU: none for P1; P2 adds one effect where chosen. Real-time safety: the per-return throw adds one float per
 track per return, read on the audio thread as `throwTo` is today.
+
+## 6. As implemented (PW.9, 28 December 2026; the owner's brief of 27 December, s8 C)
+
+REVERB THROW is **`%xy`** (code 43). The `&` proposed in 3.1 has been TABLE BANK since Test Build 4 (code 44), and `%` was this design's own alternative. Everything else is as 3.1: return A, x / 15,
+pre-fader, y lines or to the next note, 4 ms in and out, `%0y` reserved. DUB THROW is unchanged (300 songs bit-identical to PW.8's engine, `!` among their commands). Songs that use it are v43 with a required
+`RTHR` chunk. Ping-pong: P1 is in the FX library already (ECHO ... PING-PONG). No third return.
+
+Ducking: while a REVERB THROW is open its track's send A counts as up. The editor's check of duck conflicts doesn't foresee it, as it does DUB THROW; the engine's own safety net covers that case (group ducks
+left out, never doubled).

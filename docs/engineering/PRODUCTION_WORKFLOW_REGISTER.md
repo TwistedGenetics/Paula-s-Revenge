@@ -400,3 +400,15 @@ SONG NOTES (PF-021) is kept in the song today (up to 20 000 characters); FEEDBAC
 
 **45 - PF-051.** Extends PF-022: rename to BUGS & REQUESTS, numbered entries, image attachments as files with stable IDs, ZIP export
 verified before success; never uploads anything.
+
+## Reconciliation, PW.9 (28 Dec 2026)
+
+The count stays **49 of 52**. PW.9 adds no numbered requirement; it moves the three that are left:
+
+| Item | State now | Next |
+|---|---|---|
+| 27, per-track grid (D7) | Timing and format review written, PW9_PER_TRACK_GRID_REVIEW.md. No code | ChatGPT's review; Jamie: still wanted beside TRIPLETS? |
+| 34, Twisted Drum Lab | Playable proof of concept and proposed workflow, PW9_PREPARATION.md s7 | Jamie tries it and decides |
+| 25, animated logo | Specified: off by default, still with Reduce Motion, PW9_PREPARATION.md s6. About 3 hours | Any later package |
+
+Roadmap features outside the 52: PF-007 (fades) and PF-013 (reverb throw) implemented on Linux; PF-020 and PF-023 blocked as before.

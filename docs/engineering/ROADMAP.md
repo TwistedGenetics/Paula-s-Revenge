@@ -53,9 +53,11 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 ## Beta 4 — functional development
 
 - Approved anti-click protection (PB-008)
-- Creative fade commands (PF-007)
+- Creative fade commands (PF-007) - **implemented on Linux, PW.9 (28 Dec 2026)**; review and owner pending
 - OctaMED playback models (PF-023)
-- Creative delay and reverb throws (PF-013)
+- Creative delay and reverb throws (PF-013) - **REVERB THROW `%xy` implemented on Linux, PW.9**; review and owner pending
+- Colour schemes for POLAR (PF-073, TG CHROMA) - **implemented on Linux, PW.9**
+- Modulation timing that doesn't depend on the block size: opt-in proposal for review (PW9_PREPARATION.md s1)
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality
 - POLAR-only interface development

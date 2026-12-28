@@ -379,3 +379,16 @@ for:
    - the round trip in point 3.
 5. **Existing songs:** a song saved by the product never holds an out-of-range command, so this changes nothing in how any
    existing song plays. The heritage renders and the engine suite confirm it when it is implemented.
+
+## 11. As implemented (PW.9, 28 December 2026; the owner's brief of 27 December, s8 B)
+
+Built to sections 8 to 10, with the EFx table of 9.1. Differences, for the review:
+1. **No gate while editing (9.3 simplified).** A MOD's E3x / EFx, and those in a song from before fades, become code 42 (`~3x`, `~Fx`) when they are read, not when the first fade is typed. In a song with
+   no fade they are written back as the E3x / EFx they were, in the song's old version, so its file doesn't change. In memory E3x / EFx is always a fade, so no typing, paste or fill route can turn a legacy
+   command into one.
+2. **v43 with a required `FADE` chunk**, not v40: v40 to v43 were used by other features since. PW.8 and earlier refuse such a song.
+3. **The warning is SAVE's usual line and the older file kept beside it** ("(before fades)"), as every newer format since has done, not a question before the first save.
+4. **In phrases and TABLEs** a fade does nothing. It isn't offered in a TABLE.
+5. **A faded sound under a new note** keeps its own pan and its own instrument's effects.
+6. SAVE MOD writes a MOD's own E3x / EFx back (9.3's question): that is what it always did.
+7. Every cell reader clears an unknown command's value with it (section 10).

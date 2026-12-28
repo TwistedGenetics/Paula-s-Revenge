@@ -1532,7 +1532,7 @@
       "id": "PF-007",
       "date_reported": "2026-12-08",
       "owner_description": "(As given in the 'Beta 3 Engineering Handover' of 8 Dec 2026 - the owner's own wording was not passed on to engineering:) Non-destructive sequencer sample fade-out and retrigger anti-click functionality. | Beta 3.1 Checkpoint 2 Engineering Review, 9 Dec 2026: 'Continue the per-step fade-out specification ... Submit the command mapping and behaviour for review before final implementation.' Keep it distinct from the automatic anti-click.",
-      "technical_description": "Specified, not implemented, not approved for implementation: PF_007_FADE_COMMAND_SPEC.md (checkpoint 3). Proposed mapping: EFx = FADE OUT in milliseconds (0.5 ms to 400 ms, 15 steps), E3x = FADE OUT in ticks (follows tempo); both extended commands are unused by this player and fit the existing bytes. Behaviour table: with no note (a gate), with a retrigger, with another instrument, with an instrument number alone, with note-off / ECx / EDx; never a fade-in, never a timing change; bounded; imported modules protected by a song marker. Shares the release-tail mechanism measured for PB-008 and nothing else. Six questions for the review are listed in the document. Earlier design context: ANTICLICK_DESIGN_PROPOSAL.md. | Checkpoint 4: mapping reviewed before implementation (PF_007_FADE_COMMAND_SPEC.md section 7). E3 and EF confirmed unused by this player. New finding: SAVE MOD would write the commands into the MOD, where ProTracker reads EFx as invert loop (it rewrites sample data) - the export must leave them out. The imported-module marker is required, not optional. | Checkpoint 5: final mapping specification for independent review (PF_007_FADE_COMMAND_SPEC.md section 8): EFx ms / E3x ticks; imported ProTracker E3 / EF and those in v39-and-older songs removed at load with a note (never become fades); songs with fades written as v40 (older builds refuse them - a cost for the owner to accept); SAVE MOD leaves fades out and says how many; envelope, note-off and E9x semantics. An earlier claim that older builds would open such songs was wrong and is corrected.",
+      "technical_description": "FADE OUT: E3x over x ticks (E30: the rest of the step), EFx over 1-400 ms. PF_007_FADE_COMMAND_SPEC.md s8-s10; songs that use one are v43 with a required FADE chunk",
       "category": "Feature",
       "app_version": "unknown (reported after 1.01.0-beta.2)",
       "os": "unknown",
@@ -1543,12 +1543,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "prv_file_test (PF-007 fixtures, FADE OUT); ui2_test pw9Fx; tools/legacy_compare",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package B. Touches sample playback: must be optional and off by default, with the heritage baseline (152 renders) unchanged when off; needs design review and explicit acceptance as a DSP change.",
       "history": [
         {
@@ -1585,6 +1585,16 @@
           "date": "2026-12-10",
           "status": "Triaged",
           "note": "Checkpoint 8: compatibility fixtures PF007-C01..C03 frozen in Tests/data/pf007 and checked by prv_file_test: unknown commands keep their parameter in cells (heard as arpeggio; table rows clear both), legacy E3x / EFx survive MOD import and SAVE MOD, and today's player ignores them. Nothing implemented; no format change."
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Approved for implementation",
+          "note": "PW.9 brief (owner), s8 B: 'Proceed with the existing registered specification.'"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.9 (the owner's brief of 27 Dec 2026, s8 B: proceed with the registered specification): E3x and EFx implemented as specified, with one simplification: a MOD's E3x / EFx are held as marks (code 42, ~) from the import on and written back as they were, so no gate has to be opened while editing. PW9_REPORT.md s3; Linux only; independent review and owner confirmation pending."
         }
       ]
     },
@@ -1928,12 +1938,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "unknown",
-      "target_release": "Beta 3 (proposed; scope under review)",
-      "status": "Triaged",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
-      "independent_verification": "unknown",
-      "owner_confirmation": "unknown",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "prv_file_test (PF-013); ui2_test pw9Fx",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Work package E. Depends on PF-012. Design approval pending (delay type, routing, command characters). File format: new commands must not change the meaning of existing songs.",
       "history": [
         {
@@ -1955,6 +1965,16 @@
           "date": "2026-12-11",
           "status": "Triaged",
           "note": "Checkpoint 11 (Test Build 3 independent review: PF-013 design prioritised): design written for the review and the owner (PF_013_FX_THROWS_DESIGN.md); six questions; not approved, not implemented."
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Approved for implementation",
+          "note": "PW.9 brief (owner), s8 C: 'Continue from the existing approved design and research.'"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.9 (brief s8 C): REVERB THROW implemented as designed (PF_013_FX_THROWS_DESIGN.md s3.1), as % (code 43): & went to TABLE BANK after the design was written. %0y reserved. Ping-pong: P1 (DELAY with PING) is already in the FX library as ECHO ... PING-PONG; P2 and a third return not built. Linux only; review and owner confirmation pending."
         }
       ]
     },
@@ -2705,6 +2725,11 @@
           "date": "2026-12-10",
           "status": "Blocked",
           "note": "Checkpoint 8 review s22: continue in parallel where practical; kept on the roadmap (ROADMAP.md); not deferred or closed silently; no unapproved production integration."
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Blocked",
+          "note": "PW.9: no change; still waits for the owner's agreement to ship LAME (LGPL). PW9_PREPARATION.md s3."
         }
       ]
     },
@@ -3100,6 +3125,11 @@
           "date": "2026-12-10",
           "status": "Blocked",
           "note": "Checkpoint 8 review s19: historical verification and DSP-Lab coordination continue; both volume candidates, PAL preferred, NTSC comparison kept; when integrated, the models go in POLAR's AUDIO dropdown (IA-007); existing engines unchanged."
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Blocked",
+          "note": "PW.9: no change; still waits for DSP-Lab's validation. PW9_PREPARATION.md s2."
         }
       ]
     },
@@ -7405,6 +7435,161 @@
           "date": "2026-12-27",
           "status": "Correction implemented",
           "note": "PW8_REVIEW_REPORT.md; Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-033",
+      "date_reported": "2026-12-27",
+      "owner_description": "BACK TO A SAMPLE wipes the loaded synth or plug-in",
+      "technical_description": "The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015)",
+      "os": "macOS (owner)",
+      "component": "SynthPage, MidiOutPage, CvPage, LoadAsk.h",
+      "reproduction": "-",
+      "expected": "The instrument stays loaded",
+      "actual": "The synth or plug-in was removed",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Nav",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "status": "Reported",
+          "note": "PW.9 brief (owner)"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-071",
+      "date_reported": "2026-12-27",
+      "owner_description": "Keys for the 1/4, 1/2 and track pages of the tracker",
+      "technical_description": "Alt+Left / Right: the tracks shown; Alt+Shift+Left / Right: the part of the block shown",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015)",
+      "os": "macOS (owner)",
+      "component": "PatternEditor",
+      "reproduction": "-",
+      "expected": "Pages change from the keyboard",
+      "actual": "Mouse only",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "status": "Reported",
+          "note": "PW.9 brief (owner)"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Approved for implementation",
+          "note": "PW.9 brief (owner), s4, asked for by the owner"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-072",
+      "date_reported": "2026-12-27",
+      "owner_description": "Highlight part of a sample and make a new instrument of it",
+      "technical_description": "Cmd+D, right-click or TOOLS: the highlighted samples with the instrument settings, effects, slices and loop into the first free slot",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015)",
+      "os": "macOS (owner)",
+      "component": "SampleEditor",
+      "reproduction": "-",
+      "expected": "A new instrument; the original untouched",
+      "actual": "Only by copy and paste",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Copy",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "status": "Reported",
+          "note": "PW.9 brief (owner)"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Approved for implementation",
+          "note": "PW.9 brief (owner), s4, asked for by the owner"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-073",
+      "date_reported": "2026-12-27",
+      "owner_description": "Colour schemes for POLAR from TG CHROMA palettes",
+      "technical_description": "One resolver for every POLAR colour (TG CHROMA's 89 roles and its own shading), import / export of its file, saved schemes, live preview, Original POLAR always there",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015)",
+      "os": "macOS (owner)",
+      "component": "PolarScheme, SchemeFile, ColourSheet",
+      "reproduction": "-",
+      "expected": "Colours change, nothing else",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Scheme, pw9Files; tools/scheme/make_palettes.js check",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
+      "history": [
+        {
+          "date": "2026-12-27",
+          "status": "Reported",
+          "note": "PW.9 brief (owner)"
+        },
+        {
+          "date": "2026-12-27",
+          "status": "Approved for implementation",
+          "note": "PW.9 brief (owner), s5, asked for by the owner"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
         }
       ]
     }

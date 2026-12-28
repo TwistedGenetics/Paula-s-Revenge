@@ -1,0 +1,85 @@
+18/30 Test #18: app.mftelemetry ..................   Passed    0.42 sec
+      Start 20: study.pb008sr
+19/30 Test #20: study.pb008sr ....................   Passed    1.17 sec
+      Start 35: instruments.integration
+20/30 Test #35: instruments.integration ..........   Passed    8.32 sec
+      Start 36: beta.journeys
+21/30 Test #36: beta.journeys ....................   Passed   95.06 sec
+      Start 37: drums.rehit
+22/30 Test #37: drums.rehit ......................   Passed   31.51 sec
+      Start 38: heritage.baseline
+23/30 Test #38: heritage.baseline ................   Passed    2.83 sec
+      Start 39: engine.all
+24/30 Test #39: engine.all .......................***Failed  626.92 sec
+      Start 40: engine.helix
+25/30 Test #40: engine.helix .....................   Passed   73.02 sec
+      Start 41: engine.tg101
+26/30 Test #41: engine.tg101 .....................   Passed    0.88 sec
+      Start 42: engine.ring
+27/30 Test #42: engine.ring ......................   Passed  174.97 sec
+      Start 43: engine.studio
+28/30 Test #43: engine.studio ....................   Passed   36.87 sec
+      Start 44: engine.audit
+29/30 Test #44: engine.audit .....................   Passed    2.23 sec
+      Start 45: engine.modext
+30/30 Test #45: engine.modext ....................   Passed  155.02 sec
+
+97% tests passed, 1 tests failed out of 30
+
+Label Time Summary:
+engine    = 890.58 sec*proc (21 tests)
+lab       =  13.51 sec*proc (3 tests)
+quick     = 622.31 sec*proc (25 tests)
+
+Total Test time (real) = 1347.10 sec
+
+The following tests FAILED:
+	 39 - engine.all (Failed)
+Errors while running CTest
+Output from these tests are in: /home/claude/b1/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.
+Test project /home/claude/b1
+    Start 39: engine.all
+1/1 Test #39: engine.all .......................   Passed  619.86 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+engine    = 619.86 sec*proc (1 test)
+
+Total Test time (real) = 619.86 sec
+ 8/21 Test #11: app.new030lifetime ...............   Passed    0.78 sec
+      Start 12: app.tablepreview
+ 9/21 Test #12: app.tablepreview .................   Passed    0.08 sec
+      Start 13: app.stack512
+10/21 Test #13: app.stack512 .....................   Passed    0.01 sec
+      Start 14: app.tablepublish
+11/21 Test #14: app.tablepublish .................   Passed    0.62 sec
+      Start 15: app.tb6browse
+12/21 Test #15: app.tb6browse ....................   Passed    0.58 sec
+      Start 16: app.monitor
+13/21 Test #16: app.monitor ......................   Passed    0.40 sec
+      Start 17: app.mf007taps
+14/21 Test #17: app.mf007taps ....................   Passed    0.16 sec
+      Start 18: app.mftelemetry
+15/21 Test #18: app.mftelemetry ..................   Passed    0.41 sec
+      Start 20: study.pb008sr
+16/21 Test #20: study.pb008sr ....................   Passed    1.04 sec
+      Start 35: instruments.integration
+17/21 Test #35: instruments.integration ..........   Passed    8.80 sec
+      Start 36: beta.journeys
+18/21 Test #36: beta.journeys ....................   Passed   90.00 sec
+      Start 37: drums.rehit
+19/21 Test #37: drums.rehit ......................   Passed   29.02 sec
+      Start 38: heritage.baseline
+20/21 Test #38: heritage.baseline ................   Passed    1.73 sec
+      Start 39: engine.all
+21/21 Test #39: engine.all .......................   Passed  615.84 sec
+
+100% tests passed, 0 tests failed out of 21
+
+Label Time Summary:
+engine    = 856.32 sec*proc (21 tests)
+quick     = 149.44 sec*proc (18 tests)
+
+Total Test time (real) = 856.33 sec
