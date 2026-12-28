@@ -657,7 +657,7 @@ void PadSynth::render (float* left, float* right, int n)
             auto tap = [&] (int c, double ph)
             {
                 const double dly = (0.007 + 0.005 * (0.5 + 0.5 * std::sin (kTau * ph))) * sr;
-                double pos = chPos - dly; while (pos < 0) pos += chLen;
+                double pos = chPos - dly; while (pos < 0) pos += chLen; if (pos >= chLen) pos = 0;   // (NEW-100)
                 const int a = (int) pos; const float f = (float) (pos - a);
                 return chBuf[(size_t) c][(size_t) a] * (1.0f - f) + chBuf[(size_t) c][(size_t) ((a + 1) % chLen)] * f;
             };
