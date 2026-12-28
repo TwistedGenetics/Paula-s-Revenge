@@ -351,7 +351,6 @@ void PaulaEditor::paintModern (juce::Graphics& g)
     // the parts that only change with the layout (the window, the title area, the wordmark, the pattern's plate, bezel
     // and POLAR's edge) are drawn once into an image at the screen's scale and reused; the read-outs are drawn over it
     const float ds = (float) g.getInternalContext().getPhysicalPixelScaleFactor();
-    logoMark.place (mr.title, t.s (1));
     const juce::String key = juce::String ((int) logoMark.isVisible()) + " " + juce::String (getWidth()) + "x" + juce::String (getHeight()) + " " + juce::String (ds) + " " + juce::String ((int) t.look) + " "
                            + juce::String (t.scale) + " " + mr.patternPlate.toString() + " " + pattern.getBounds().toString() + juce::String ((int) pattern.isVisible())
                            + spectrum.getBounds().toString() + juce::String ((int) spectrum.isVisible()) + mr.patternBar.toString() + mr.patternFoot.toString() + mr.songBox.toString() + juce::String ((int) lane.isVisible()) + juce::String ((int) mr.tools.isEmpty());
