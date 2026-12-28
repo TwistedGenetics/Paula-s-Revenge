@@ -3,8 +3,8 @@
 set -euo pipefail
 app="$1"; exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
 codesign --verify --deep --strict --verbose=2 "$app"
-lipo "$exe" -verify_arch arm64 x86_64; echo "architectures: $(lipo -archs "$exe")"
-for l in "$app"/Contents/Frameworks/*.dylib; do [ -e "$l" ] || continue; lipo "$l" -verify_arch arm64 x86_64; done
+lipo "$exe" -verify_arch ${LAUNCH_ARCHS:-arm64 x86_64}; echo "architectures: $(lipo -archs "$exe")"
+for l in "$app"/Contents/Frameworks/*.dylib; do [ -e "$l" ] || continue; lipo "$l" -verify_arch ${LAUNCH_ARCHS:-arm64 x86_64}; done
 [ "$(uname -m)" = arm64 ] || { echo "launch check: NOT PASSED - this isn't Apple Silicon"; exit 1; }
 stamp="$(mktemp)"; log="$(mktemp)"
 arch -arm64 "$exe" > "$log" 2>&1 & pid=$!

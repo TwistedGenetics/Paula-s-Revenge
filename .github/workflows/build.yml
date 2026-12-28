@@ -34,13 +34,16 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 3G
       CCACHE_COMPILERCHECK: content
+      # ONE EXCEPTION, THIS BRANCH ONLY (owner, 28 Dec 2026, 13:36: docs/tasks/PW9_OWNER_STUDIO_BUILD_2026-12-28.md). The PW.9 studio beta is compiled for Apple Silicon, signed and
+      # packed without the preflight and test gates: preflights 52283409038 and 52297927988 did NOT pass. Not a validated build. Never merged; every other build keeps every gate
+      STUDIO: ${{ github.ref == 'refs/heads/integration/pw9-mac' && contains(github.event.head_commit.message, '[pw9 studio exception]') }}
     steps:
       - uses: actions/checkout@v4
 
       # (owner, 26 Dec 2026) a full Mac build on an integration branch starts only from what passed the Mac preflight on that branch: every tracked file that can
       # affect a build the same (tools/ci/build_identity.sh names the few that can't). Ends in seconds otherwise. main, release/** and tags: not affected
       - name: The same as passed the preflight
-        if: ${{ startsWith(github.ref, 'refs/heads/integration/') }}
+        if: ${{ startsWith(github.ref, 'refs/heads/integration/') && env.STUDIO != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -70,10 +73,11 @@ jobs:
           command -v ccache > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
           ccache --zero-stats
           for l in C CXX OBJC OBJCXX; do echo "CMAKE_${l}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"; export "CMAKE_${l}_COMPILER_LAUNCHER=ccache"; done
-          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          A="arm64;x86_64"; [ "$STUDIO" != true ] || A=arm64
+          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$A"
           # the same JUCE and ONNX Runtime as the preflight's, file by file
           tools/ci/build_identity.sh dependencies build/_deps > "$RUNNER_TEMP/dependencies.txt"
-          if [ "${GITHUB_REF#refs/heads/integration/}" != "$GITHUB_REF" ]; then
+          if [ "$STUDIO" != true ] && [ "${GITHUB_REF#refs/heads/integration/}" != "$GITHUB_REF" ]; then
             tools/ci/build_identity.sh match "$RUNNER_TEMP/preflight/dependencies.txt" "$RUNNER_TEMP/dependencies.txt"
             clang++ --version | diff "$RUNNER_TEMP/preflight/compiler.txt" - || echo "::warning title=Compiler::not the version the preflight used; every gate below runs on this one"
           fi
@@ -82,7 +86,8 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          cmake --build build --config Release -j 4 2>&1 | tee build.log
+          T=all; [ "$STUDIO" != true ] || T=PaulasRevenge_Standalone
+          cmake --build build --config Release -j 4 --target "$T" 2>&1 | tee build.log
 
       - name: Show compiler errors
         if: failure()
@@ -92,11 +97,13 @@ jobs:
 
       # STEMS: the real model against PyTorch's own separation (downloaded once, then cached)
       - name: Stem test models
+        if: ${{ env.STUDIO != 'true' }}
         uses: actions/cache@v4
         with:
           path: stem-models
           key: stem-models-1-fast
       - name: Get the stem test models
+        if: ${{ env.STUDIO != 'true' }}
         run: |
           mkdir -p stem-models
           for f in htdemucs.onnx reference.bin; do
@@ -105,20 +112,22 @@ jobs:
 
       # (PR-QA-006) through CTest: a failing check fails the job; results as JUnit XML for the record
       - name: Engine tests
+        if: ${{ env.STUDIO != 'true' }}
         run: PRV_STEM_MODELS="$PWD/stem-models" ctest --test-dir build -L engine --output-on-failure --output-junit engine-tests.xml
 
       # (NEW-089) the installer checks from a signed app, judged by macOS's own codesign and hdiutil
       - name: Installer checks (signed)
+        if: ${{ env.STUDIO != 'true' }}
         run: bash tools/gui_audit/signed_project_test.sh "$(find build -type f -name prv_project_test -perm +111 | head -1)" "$RUNNER_TEMP"
 
       # (Beta 2, PR-AUD-001 / -018) the audio lock measured on this platform: measurements, not pass / fail
       - name: Lock profile
-        if: always()
+        if: ${{ always() && env.STUDIO != 'true' }}
         shell: bash
         run: ctest --test-dir build -L profile -C Release -V 2>&1 | tee build/lock-profile.txt || true
 
       - name: Keep the test results
-        if: always()
+        if: ${{ always() && env.STUDIO != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: engine-tests-macos
@@ -131,7 +140,7 @@ jobs:
       # (Owner, 26 Dec 2026) a GATE BEFORE signing and packaging: FAILED or INCOMPLETE and nothing is signed, packaged or uploaded but the evidence.
       # (NEW-031) PASSED only with the summary, every section complete and exit status 0
       - name: Native GUI checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ env.STUDIO != 'true' && !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 60
         shell: bash
         run: |
@@ -181,7 +190,7 @@ jobs:
           if [ "$verdict" != PASSED ]; then echo "::error title=Native GUI validation (macOS) $verdict::ui2_test $verdict, exit status $status. A run without its summary is never a pass. Results: the native-gui-macos artifact"; exit 1; fi
 
       - name: Keep the native GUI results
-        if: always()
+        if: ${{ always() && env.STUDIO != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: native-gui-macos
@@ -237,7 +246,7 @@ jobs:
           APP="build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/MacOS/Twisted Tracker"
           test -x "$APP"
           file "$APP" | grep -q arm64
-          file "$APP" | grep -q x86_64
+          if [ "$STUDIO" = true ]; then export LAUNCH_ARCHS=arm64; else file "$APP" | grep -q x86_64; fi
           # STEMS: ONNX Runtime inside the bundle, and the app finds it
           test -f "build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib"
           otool -l "$APP" | grep -A2 LC_RPATH | grep -q "@executable_path/../Frameworks"
@@ -260,6 +269,14 @@ jobs:
       - name: Disk image
         run: |
           mkdir -p dmg
+          if [ "$STUDIO" = true ]; then
+            export LAUNCH_ARCHS=arm64
+            printf '%s\n' "Twisted Tracker 1.01.0-beta.3.1-pw.9 - development beta for the owner's studio test, Apple Silicon only." "" \
+              "NOT FULLY VALIDATED. Packed under the owner's exception of 28 Dec 2026. No tests were run on this build." \
+              "The two Mac test runs of this code did not pass: 52283409038 (1 of 2396 checks failed) and 52297927988 (3 of 2397)." \
+              "Keep PW.8 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" > "dmg/READ ME FIRST.txt"
+            echo "**PW.9 studio beta: packed under the owner's exception; tests NOT RUN on this build; preflights 52283409038 and 52297927988 NOT PASSED**" >> "$GITHUB_STEP_SUMMARY"
+          fi
           ditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"
           cp INSTALL.txt dmg/
           cp "dist/ONNX Runtime LICENSE.txt" dmg/ 2>/dev/null || true
@@ -282,13 +299,14 @@ jobs:
 
       # (only reached when every gate above has passed)
       - uses: actions/upload-artifact@v4
+        if: ${{ env.STUDIO != 'true' }}
         with:
           name: TwistedTracker-macOS
           path: TwistedTracker-macOS.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TwistedTracker-macOS-DMG
+          name: ${{ env.STUDIO == 'true' && 'TwistedTracker-PW9-studio-beta-AppleSilicon-DMG' || 'TwistedTracker-macOS-DMG' }}
           path: TwistedTracker-macOS.dmg
 
   windows:
