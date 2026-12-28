@@ -107,4 +107,9 @@ Mac. RADIO was asking the internet for stations, the plug-in list was looking fo
 - What else could give the same: colours left over from a scheme. Ruled out for the spectrum: its marks came back in their exact colour, only the gaps between them differ. No other part of 17 pages differs.
 - Corrected in the test only. The app's code is still `0996a0d`'s. With the moving parts put back, the test fails as on the Mac.
 
-**Needed: Jamie's approval of one replacement preflight and, if it passes, the delivery build.** About 40 and 65 minutes. The one of today's authorisation is used.
+## 10. Recovery (owner, 28 Dec, 12:31; docs/tasks/PW9_RECOVERY_AND_DELIVERY_2026-12-28.md)
+Tests and policy only (`03a48c9`); Source, README, the manual and the build files are those of `0996a0d`.
+- Fixtures: a station and a plug-in of the test's own; the spectrum's first reading waited for; three pictures with nothing done in between before anything is compared.
+- What still moves is left out and said as a diagnostic, never called passed. The rest is compared exactly, and the 89 colours are also checked without a picture.
+- Controls: one colour a shade wrong is seen on all 17 pages; the Mac's own failure is given again by UI2_PLANT_MOVING=1; content that changes all the same (=live) is a diagnostic only.
+- Linux: 2366 / 2366 at the 743 display, all 17 pages judged.
