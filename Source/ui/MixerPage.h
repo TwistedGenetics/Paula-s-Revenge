@@ -237,7 +237,7 @@ public:
     bool insertsOpen() const { return insOpen; }
     void setInsertsOpen (bool open);
     const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
-    void tickStripsWith (const prv::Player::Meters& m) { heard = m; tickStripsNow(); }   // (tests, item 39: the strips' meters from these)
+    void tickStripsWith (const prv::Player::Meters& m) { heard = m; auto live = std::exchange (outputMeter, nullptr); tickStripsNow(); outputMeter = std::move (live); }   // (tests, item 39: the strips' meters from these, the MASTER's too)
     void tickStripsNow();
     float stripMeterLevel (int strip) const;   // (tests: its meter's level now)
     // (tests) a strip's insert keys (in order; hidden ones too) and its "+n" / LESS key - the strips in shown order (tracks, returns, master)

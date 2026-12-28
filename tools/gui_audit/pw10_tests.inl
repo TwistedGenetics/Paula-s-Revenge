@@ -46,6 +46,9 @@
         using K = juce::KeyPress; using V = PaulaProcessor::EditorState::View; using F = PaulaProcessor::FocusSection;
         line ("PW.10 s4C: UP / DOWN IN BLOCK AFTER A MENU, A TYPED NUMBER, ANOTHER PROGRAM AND A PLUG-IN'S WINDOW");
         juce::StringArray wrong; int tried = 0;
+        // (a dialog an earlier section of the whole run left open would take the keys: closed first, and said)
+        for (int i = juce::Component::getNumCurrentlyModalComponents(); --i >= 0;) if (auto* m = juce::Component::getCurrentlyModalComponent (i)) { std::cout << "        (left open by an earlier section: \"" << m->getName() << "\")" << std::endl; m->exitModalState (0); }
+        settle();
         struct S { const char* name; std::function<void (Rig&, RealWindow&)> go; };
         auto away = [] (Rig& r) { auto* p = r.ed->getPeer(); p->handleFocusLoss(); pump (40); for (int i = 0; i < 4; ++i) r.ed->timerCallback(); p->handleFocusGain(); pump (40); for (int i = 0; i < 4; ++i) r.ed->timerCallback(); };
         const std::vector<S> all {
@@ -53,7 +56,7 @@
             { "GRID picked in its menu", [] (Rig& r, RealWindow& w) { auto& h = prv::ui::menuHook(); const auto was = h; h = [] (const juce::String&, const juce::StringArray&, std::function<void (int)> pick) { pick (1); }; w.click (w.at (r.ed->blockPanel.getGridButton())); settle(); pump (10); h = was; } },
             { "the page view picked", [] (Rig& r, RealWindow& w) { auto& h = prv::ui::menuHook(); const auto was = h; h = [] (const juce::String&, const juce::StringArray&, std::function<void (int)> pick) { pick (0); }; w.click (w.at (r.ed->blockPanel.getPageViewButton())); settle(); pump (10); h = was; } },
 { "LINES typed", [] (Rig& r, RealWindow& w) { const auto at = w.at (r.ed->blockPanel.lines, 0.62f); w.click (at); w.t -= 860; w.click (at); settle(); pump (10);
-                auto* a = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent()); if (a == nullptr) { std::cout << "        (no dialog)" << std::endl; return; } a->getTextEditor ("v")->setText ("32"); a->exitModalState (1); settle(); pump (20); if (r.proc->song.blocks[1].lines != 32) std::cout << "        (LINES not taken)" << std::endl; } },
+                juce::AlertWindow* a = nullptr; for (int i = 0; i < juce::Component::getNumCurrentlyModalComponents() && a == nullptr; ++i) if (auto* x = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent (i)); x != nullptr && x->getTextEditor ("v") != nullptr) a = x; if (a == nullptr) { std::cout << "        (no dialog)" << std::endl; return; } a->getTextEditor ("v")->setText ("32"); a->exitModalState (1); settle(); pump (20); if (r.proc->song.blocks[1].lines != 32) std::cout << "        (LINES not taken)" << std::endl; } },
             { "CLONE", [] (Rig& r, RealWindow& w) { w.click (w.at (r.ed->blockPanel.cloneBtn)); settle(); pump (10); if (r.ed->getChoice().isVisible()) r.ed->getChoice().choose (0); r.proc->editorState.block = 1; r.ed->refreshAll(); } },
             { "another program and back", [away] (Rig& r, RealWindow&) { away (r); } },
             { "a plug-in's window in front and back", [away] (Rig& r, RealWindow&) { away (r); r.ed->toFront (true); pump (10); } } };
