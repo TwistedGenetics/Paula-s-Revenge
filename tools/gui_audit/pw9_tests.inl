@@ -288,7 +288,7 @@
         const auto keep = f.getSiblingFile (f.getFileNameWithoutExtension() + " (before fades).prv"); if (! ed.statusText.contains ("FADE OUT") || ! keep.existsAsFile() || prv::songFileVersion (f) != 43) bad.add ("SAVE: " + ed.statusText); keep.deleteFile(); f.deleteFile();
         check (bad.isEmpty(), "EF8 and % typed (one undo step), in the command list once, said in words; a MOD's ~31 can't be typed; not offered in TABLEs; SAVE says the format and keeps the older file" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
-    // ---- the review of PW.9 (ChatGPT, 28 Dec 2026): E01, E02, E03 and PF-074
+    // ---- the review of PW.9 (ChatGPT, 28 Dec 2026): E01, E02, E03 and PB-034
     static float pw9Contrast (juce::uint32 a, juce::uint32 b)
     {
         auto l = [] (juce::uint32 c) { const juce::Colour q (c); auto f = [] (float v) { return v <= 0.04045f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f (q.getFloatRed()) + 0.7152f * f (q.getFloatGreen()) + 0.0722f * f (q.getFloatBlue()); };
@@ -415,11 +415,11 @@
         }
         check (bad.isEmpty(), "into a free slot before and after the original, with a built-in and a hosted effect: its own identities, the hosted one's settings of this moment, nothing that moves the original moved or shared; turned apart; saved, read, UNDO, REDO" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
-    // PF-074: what an Audio Unit does when its preset changes - every control reported at once, each value read from the plug-in. A model of it, not Serum
+    // PB-034: what an Audio Unit does when its preset changes - every control reported at once, each value read from the plug-in. A model of it, not Serum
     static void pw9Storm()
     {
         using namespace prv_test;
-        line ("PW.9, PF-074: A PLUG-IN THAT REPORTS ALL ITS CONTROLS AT ONCE (AN AUDIO UNIT'S PRESET)");
+        line ("PW.9, PB-034: A PLUG-IN THAT REPORTS ALL ITS CONTROLS AT ONCE (AN AUDIO UNIT'S PRESET)");
         Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.mixer; TestPlugin::Kind big { "PRV FX MANY", false, 480, 220, false }; big.extra = 500;
         addTestPlugins (pr.pluginHost, { big }); st.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4); chooseTestEffect (mx, "PRV FX MANY"); pump (5); const int slot = mx.effectSlot();
         auto* pl = pr.pluginAt (slot); if (pl == nullptr) { check (false, "the test plug-in didn't load"); return; } auto& ps = pl->instance().getParameters();
@@ -442,12 +442,12 @@
        #if JUCE_MAC
         {
             juce::AudioUnitPluginFormat au; juce::OwnedArray<juce::PluginDescription> d; au.findAllTypesForFile (d, "AudioUnit:Effects/aufx,nbeq,appl");
-            if (d.isEmpty()) line ("EXTENDED  PF-074: Apple's N-band equaliser was not found");
+            if (d.isEmpty()) line ("EXTENDED  PB-034: Apple's N-band equaliser was not found");
             else
             {
                 pr.pluginHost.known.addType (*d[0]); pr.withLock ([&] { auto& x = pr.song.mixer.slot (slot); x = {}; x.type = prv::FxType::Plugin; x.pluginKey = prv::PluginHost::keyFor (*d[0]); x.pluginName = d[0]->name.toStdString(); }); pr.updateMixerEffects(); settle(); for (int k = 0; k < 40 && pr.pluginAt (slot) == nullptr; ++k) pump (10);
-                if (auto* q = pr.pluginAt (slot); q == nullptr) line ("EXTENDED  PF-074: Apple's N-band equaliser didn't load");
-                else { juce::MemoryBlock m; q->instance().getStateInformation (m); pump (10); ed.lastBurst = {}; const double t = juce::Time::getMillisecondCounterHiRes(); q->instance().setStateInformation (m.getData(), (int) m.getSize()); const double set = juce::Time::getMillisecondCounterHiRes() - t; pump (30); line ("EXTENDED  PF-074 (measured, no gate): " + d[0]->name + ", an Audio Unit with " + juce::String (q->instance().getParameters().size()) + " controls, given its settings (" + juce::String (set, 2) + " ms): " + juce::String (ed.lastBurst.controls) + " controls reported together in " + juce::String (ed.lastBurst.reports) + " reports, worked through in " + juce::String (ed.lastBurst.ms, 2) + " ms"); }
+                if (auto* q = pr.pluginAt (slot); q == nullptr) line ("EXTENDED  PB-034: Apple's N-band equaliser didn't load");
+                else { juce::MemoryBlock m; q->instance().getStateInformation (m); pump (10); ed.lastBurst = {}; const double t = juce::Time::getMillisecondCounterHiRes(); q->instance().setStateInformation (m.getData(), (int) m.getSize()); const double set = juce::Time::getMillisecondCounterHiRes() - t; pump (30); line ("EXTENDED  PB-034 (measured, no gate): " + d[0]->name + ", an Audio Unit with " + juce::String (q->instance().getParameters().size()) + " controls, given its settings (" + juce::String (set, 2) + " ms): " + juce::String (ed.lastBurst.controls) + " controls reported together in " + juce::String (ed.lastBurst.reports) + " reports, worked through in " + juce::String (ed.lastBurst.ms, 2) + " ms"); }
             }
         }
        #endif

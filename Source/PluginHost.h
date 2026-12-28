@@ -120,7 +120,7 @@ public:
     struct ParamEvent { const juce::AudioProcessor* plugin = nullptr; int index = -1; float value = 0; int kind = 0; uint32_t order = 0; };   // kind 0 value, 1 grab, 2 let go
     struct ParamWatch : public juce::AudioProcessorListener
     {
-        // (PW.9, PF-074) one entry a control, its last value: a preset in an Audio Unit reports every control there is, some more than once, and each
+        // (PW.9, PB-034) one entry a control, its last value: a preset in an Audio Unit reports every control there is, some more than once, and each
         // report used to be worked through on its own. `order`: which was heard last. `reports`, `refreshes`: how many came (for the log)
         std::vector<ParamEvent> events;
         std::map<std::pair<const void*, int>, size_t> where;

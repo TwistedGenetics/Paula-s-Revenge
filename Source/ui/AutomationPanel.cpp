@@ -280,7 +280,7 @@ void AutomationPanel::rebuildList()
 
 bool AutomationPanel::follow (int target, int param)
 {
-    // (PW.9, PF-074: already the one shown - nothing to do; found in the list - selecting it makes the list again)
+    // (PW.9, PB-034: already the one shown - nothing to do; found in the list - selecting it makes the list again)
     if (selRow >= 0 && selRow < (int) list.size() && list[(size_t) selRow].target == target && list[(size_t) selRow].param == param && shownTrack == proc.editorState.track && shownBlock == block()) return true;
     rebuildList();
     for (int i = 0; i < (int) list.size(); ++i)

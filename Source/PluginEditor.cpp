@@ -2988,7 +2988,7 @@ void PaulaEditor::recordPluginAutomation()
 {
     const auto& st = proc.editorState;
     const bool on = st.recAuto && st.editMode && proc.player.isPlaying();
-    // (PW.9, PF-074: Serum AU's slow presets) an Audio Unit reports EVERY control when its preset changes, a VST3 only those that moved - and an Audio
+    // (PW.9, PB-034: Serum AU's slow presets) an Audio Unit reports EVERY control when its preset changes, a VST3 only those that moved - and an Audio
     // Unit's values are read from the plug-in one by one, a VST3's from JUCE's own copy. Each report made the AUTOMATION list again, two or three times
     // over, reading every control each time: some hundreds of controls squared, on the window's thread. Now a round of reports is worked through once:
     // the last value of each control, and the list follows one control at most

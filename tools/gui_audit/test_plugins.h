@@ -43,7 +43,7 @@ public:
 struct TestParam : juce::AudioPluginInstance::HostedParameter
 {
     TestParam (juce::String i, juce::String n, float d) : id (i), name (n), value (d), def (d) {}
-    // (PW.9, PF-074) how often values are read, and - an Audio Unit's are read from the plug-in each time - how long one takes
+    // (PW.9, PB-034) how often values are read, and - an Audio Unit's are read from the plug-in each time - how long one takes
     static inline std::atomic<int> reads { 0 }, readMicros { 0 };
     float getValue() const override
     {
@@ -69,7 +69,7 @@ class TestPlugin : public juce::AudioPluginInstance
 public:
     struct Kind { juce::String name; bool instrument = false; int w = 640, h = 360; bool resizable = false; juce::Colour colour { 0xff305070 };
                   int latency = 0;
-                  int extra = 0; };   // (PF-074: this many more parameters)   // (Production Workflow item 55: an effect that reports this latency and delays its audio by it)
+                  int extra = 0; };   // (PB-034: this many more parameters)   // (Production Workflow item 55: an effect that reports this latency and delays its audio by it)
 
     explicit TestPlugin (const Kind& k)
         : juce::AudioPluginInstance (k.instrument ? BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)
