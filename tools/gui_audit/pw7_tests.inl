@@ -145,10 +145,10 @@
                     if (pw == nullptr) { check (false, where + ": the plug-in has its window"); return; }
                     pw->toFront (true); pump (30);
                     const auto s0 = prv_native::appWindow (ed);
-                    prv_native::minimise (*pw, way == 1); pump (60); settle();
+                    prv_native::minimise (*pw, way == 1); pump (60); settle(); waitUntil ([&] { const auto a = prv_native::appWindow (ed); return ! pw->isVisible() && a.shown && a.onActiveSpace; }, 5000.0);   // (NEW-099)
                     const auto s1 = prv_native::appWindow (ed);
                     const bool gone = ! pw->isVisible() && s1.shown && ! s1.minimised && s1.onActiveSpace && s1.fullScreen == s0.fullScreen;
-                    pr.pluginHost.openWindow (*inst, "PRV SYNTH A", nullptr, -1); pump (60); settle();
+                    pr.pluginHost.openWindow (*inst, "PRV SYNTH A", nullptr, -1); pump (60); settle(); waitUntil ([&] { const auto x = prv_native::pluginWindow (*pw, ed); return x.visible && x.onActiveSpace && x.inFrontOfApp; }, 5000.0);
                     const auto s2 = prv_native::appWindow (ed); const auto ws = prv_native::pluginWindow (*pw, ed);
                     const bool back = pluginWindowFor (inst) == pw && ws.visible && ws.onActiveSpace && ws.inFrontOfApp && s2.shown && ! s2.minimised && s2.fullScreen == s0.fullScreen;
                     check (gone && back, "A8 " + where + (way == 0 ? ", the yellow button" : ", asked by the system (Cmd+M)") + ", time " + juce::String (again + 1) + ": only the plug-in's window goes, and comes back [app: " + s1.said + " / " + s2.said + "; window: visible " + juce::String ((int) ws.visible) + ", space " + juce::String ((int) ws.onActiveSpace) + ", in front " + juce::String ((int) ws.inFrontOfApp) + "]");

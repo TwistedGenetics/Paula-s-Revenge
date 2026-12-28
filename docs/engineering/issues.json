@@ -2550,18 +2550,32 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-099",
+   "title": "Three historical DETACH checks read macOS's 'unobscured' notice once after a fixed pause (preflight 52297927988: 3 of 2397)",
+   "priority": "M",
+   "location": "tools/gui_audit/ui2_test.cpp (windowFacts)",
+   "disposition": "CONFIRMED",
+   "evidence": "Whole test only; the same three checks passed alone and in the windows job of the same run, and in every earlier run. Shown, on the active space and in front of the app: all right; only the window server's occlusion notice said no, while the app's window behind it said yes. That it was late on a slow machine is the likely cause, not proven.",
+   "plan": "Tests only, app code unchanged: the facts are waited for and stay a gate; the notice is a diagnostic that says when it came and what lies there. Planted wrong windows are caught. The product (floating windows only) never used that notice. Native NOT RUN.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "pw/pw9-beta4",
+   "class": "CORRECTED",
+   "class_note": "Mac preflight 52297927988 (28 Dec 2026): a test fault; corrected on Linux; native NOT RUN."
+  },
+  {
    "id": "NEW-098",
    "title": "The colour scheme test compared pages that change by themselves on a Mac (preflight 52283409038: 1 check of 2396)",
    "priority": "M",
    "location": "tools/gui_audit/pw9_tests.inl (pw9Scheme)",
    "disposition": "CONFIRMED",
    "evidence": "Original POLAR's pages must be pixel for pixel the same after two schemes. On the Mac three differed: PATTERN (386, 858, 1018 x 2), RADIO's STATIONS heading, the plug-in page's status line. PATTERN reproduced on Linux to the pixel: the spectrum draws one unbroken line until its first reading, separate marks after it. RADIO reproduced at the same line: LOADING... against the number of stations. The plug-in line (SCANNING... against the number found) is read from the code and its place, not reproduced here.",
-   "plan": "Tests only, app code unchanged: the three are held still; what moves by itself is named in the FAIL line; planted control UI2_PLANT_MOVING. Native NOT RUN.",
+   "plan": "Tests only, app code unchanged: the three are held still; what moves by itself is named in the FAIL line; planted controls. Passed natively in 52297927988, whole and alone.",
    "gate": "G2",
    "status": "CORRECTED",
    "fix": "pw/pw9-beta4",
    "class": "CORRECTED",
-   "class_note": "Mac preflight 52283409038 (28 Dec 2026): a test fault; corrected on Linux; native NOT RUN."
+   "class_note": "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."
   },
   {
    "id": "NEW-097",

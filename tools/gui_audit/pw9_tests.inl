@@ -500,3 +500,16 @@
        #endif
         check (bad.isEmpty(), "a control moved by hand is followed, a preset isn't; REC AUTO keeps the last value of every control" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
+    // NEW-099: the rule every native window check goes by, on states of our own: what is late is waited for, what is wrong is still caught
+    static void windowFactsControls()
+    {
+        line ("NEW-099: A PLUG-IN WINDOW'S FACTS ARE WAITED FOR; A WINDOW THAT IS REALLY WRONG IS CAUGHT");
+        using W = prv_native::WindowState; juce::StringArray bad; juce::String why;
+        W good; good.known = good.visible = good.onActiveSpace = good.unobscured = good.appUnobscured = good.inFrontOfApp = true;
+        auto run = [&] (const W& first, const W& then, int after) { const double t0 = juce::Time::getMillisecondCounterHiRes(); return windowFacts ([&] { return juce::Time::getMillisecondCounterHiRes() - t0 < after ? first : then; }, why, [] { return juce::String (" (a state of the test's own)"); }, 400.0); };
+        W dim = good; dim.unobscured = false; W behind = good; behind.inFrontOfApp = false; W hidden = good; hidden.visible = false; W away = good; away.onActiveSpace = false;
+        if (! run (good, good, 0)) bad.add ("a good one");
+        if (! run (dim, good, 100)) bad.add ("the notice late"); if (! run (dim, dim, 0)) bad.add ("the notice never came: as on the Mac");
+        for (const auto& [w, n] : { std::pair<W, const char*> { behind, "behind the app" }, { hidden, "not shown" }, { away, "on another space" } }) { if (run (w, w, 0)) bad.add (juce::String (n) + ": NOT CAUGHT"); if (! run (w, good, 100)) bad.add (juce::String (n) + " at first, then right"); }
+        check (bad.isEmpty(), "late answers waited for; a window behind the app, not shown or on another space fails; the system's \"unobscured\" alone is said, not judged" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }
