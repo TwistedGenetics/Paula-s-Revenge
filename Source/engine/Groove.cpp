@@ -66,6 +66,7 @@ int chopToPattern (Song& s, int ins, int block, int track, int lines)
     const int n = in.numSlices();
     if (n < 1 || ! in.hasData()) return 0;
     auto& b = s.blocks[(size_t) block];
+    if (b.grid (track) != nullptr) return 0;   // (item 27: these tools write the song's lines; a track's own grid has its own)
     if (lines <= 0) lines = b.lines;
     lines = std::clamp (lines, 1, b.lines);
     const int from = in.rangeStart(), to = in.rangeEnd();
@@ -99,7 +100,7 @@ int resequenceSlices (Block& b, int l0, int l1, int t0, int t1, uint32_t seed)
     clampPart (b, l0, l1, t0, t1);
     int changed = 0;
     std::mt19937 rng (seed);
-    for (int t = t0; t <= t1; ++t)
+    for (int t = t0; t <= t1; ++t) if (b.grid (t) == nullptr)
     {
         std::vector<int> lines;
         std::vector<uint8_t> notes;
@@ -128,7 +129,7 @@ int resequenceSlices (Block& b, int l0, int l1, int t0, int t1, uint32_t seed)
 void reverseLines (Block& b, int l0, int l1, int t0, int t1)
 {
     clampPart (b, l0, l1, t0, t1);
-    for (int t = t0; t <= t1; ++t)
+    for (int t = t0; t <= t1; ++t) if (b.grid (t) == nullptr)
         for (int i = l0, j = l1; i < j; ++i, --j) std::swap (b.at (i, t), b.at (j, t));
 }
 
@@ -138,7 +139,7 @@ void stutterLines (Block& b, int l0, int l1, int t0, int t1, int len)
     const int n = l1 - l0 + 1;
     if (len <= 0) len = std::max (1, n / 4);
     len = std::clamp (len, 1, n);
-    for (int t = t0; t <= t1; ++t)
+    for (int t = t0; t <= t1; ++t) if (b.grid (t) == nullptr)
         for (int l = l0 + len; l <= l1; ++l) b.at (l, t) = b.at (l0 + (l - l0) % len, t);
 }
 
@@ -148,7 +149,7 @@ int ratchetNotes (Block& b, int l0, int l1, int t0, int t1)
     const uint8_t R = cmdLetter ('R');
     int done = 0;
     const int n = l1 - l0 + 1;
-    for (int t = t0; t <= t1; ++t)
+    for (int t = t0; t <= t1; ++t) if (b.grid (t) == nullptr)
         for (int l = l0; l <= l1; ++l)
         {
             auto& c = b.at (l, t);

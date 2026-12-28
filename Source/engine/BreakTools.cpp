@@ -94,7 +94,7 @@ namespace
 
 int ghostRoll (Block& b, int track, int ins, const std::vector<HitKind>& kinds, int lines)
 {
-    if (track < 0 || track >= kMaxTracks) return 0;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return 0;
     lines = std::clamp (lines, 1, b.lines);
     const int from = lines - std::max (2, lines / 4);
     const int snare = sliceFor (kinds, HitKind::Snare, 0), kick = sliceFor (kinds, HitKind::Kick, 0);
@@ -111,7 +111,7 @@ int ghostRoll (Block& b, int track, int ins, const std::vector<HitKind>& kinds, 
 
 int halfTime (Block& b, int track, int lines)
 {
-    if (track < 0 || track >= kMaxTracks) return 0;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return 0;
     lines = std::clamp (lines, 1, b.lines);
     std::vector<Cell> src ((size_t) lines);
     for (int l = 0; l < lines; ++l) src[(size_t) l] = b.at (l, track);
@@ -124,7 +124,7 @@ int halfTime (Block& b, int track, int lines)
 
 int doubleTime (Block& b, int track, int lines)
 {
-    if (track < 0 || track >= kMaxTracks) return 0;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return 0;
     lines = std::clamp (lines, 1, b.lines);
     std::vector<Cell> src ((size_t) lines);
     for (int l = 0; l < lines; ++l) src[(size_t) l] = b.at (l, track);
@@ -140,7 +140,7 @@ int doubleTime (Block& b, int track, int lines)
 
 int rebuild (Block& b, int track, int ins, const std::vector<HitKind>& kinds, int lines, int bars, const char* tmpl, int pick)
 {
-    if (track < 0 || track >= kMaxTracks || tmpl == nullptr) return 0;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr || tmpl == nullptr) return 0;
     lines = std::clamp (lines, 1, b.lines);
     bars = std::max (1, bars);
     clearTrack (b, track, lines);
@@ -460,7 +460,7 @@ std::string LabReport::text() const
 LabReport breakLab (Block& b, int track, int ins, const std::vector<HitKind>& kinds, int lines, int bars, int style, int wild, uint32_t seed)
 {
     LabReport rep;
-    if (track < 0 || track >= kMaxTracks) return rep;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return rep;
     lines = std::clamp (lines, 1, b.lines);
     bars = std::max (1, bars);
     const int steps = 16 * bars;
@@ -497,7 +497,7 @@ LabReport breakLab (Block& b, int track, int ins, const std::vector<HitKind>& ki
 LabReport rerollBar (Block& b, int track, int ins, const std::vector<HitKind>& kinds, int lines, int bars, int bar, int style, int wild, uint32_t seed)
 {
     LabReport rep;
-    if (track < 0 || track >= kMaxTracks) return rep;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return rep;
     lines = std::clamp (lines, 1, b.lines);
     bars = std::max (1, bars);
     bar = std::clamp (bar, 0, bars - 1);
@@ -517,7 +517,7 @@ LabReport rerollBar (Block& b, int track, int ins, const std::vector<HitKind>& k
 LabReport mutateBreak (Block& b, int track, int ins, const std::vector<HitKind>& kinds, int lines, int bars, int style, int wild, uint32_t seed)
 {
     LabReport rep;
-    if (track < 0 || track >= kMaxTracks) return rep;
+    if (track < 0 || track >= kMaxTracks || b.grid (track) != nullptr) return rep;
     lines = std::clamp (lines, 1, b.lines);
     bars = std::max (1, bars);
     const int steps = 16 * bars;

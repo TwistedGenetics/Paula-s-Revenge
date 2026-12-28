@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "engine/GridOps.h"
 #include "ui/modern/PolarPaint.h"
 #include "engine/DuckRules.h"
 #include "engine/FxIdentity.h"
@@ -3577,6 +3578,9 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
             why = " - IT USES " + juce::String (fades && throws ? "FADE OUT (E3 / EF) AND REVERB THROW (%)" : fades ? "FADE OUT (E3 / EF)" : "REVERB THROW (%)") + ": THIS FILE WON'T OPEN IN PW.8 OR EARLIER";
             keepAs = fades ? " (before fades)" : " (before reverb throws)";
         }
+        // (item 27, STUDY) named before those: PW.9 refuses it too
+        if (proc.song.gridTracks() > 0) { now = prv::songLevel (proc.song); why = " - A TRACK HAS A GRID OF ITS OWN: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before track grids)"; }
+        else if (fades || throws) {}
         else if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
@@ -3608,7 +3612,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
                 prv::Diagnostics::get().log ("SAVE STOPPED: " + juce::String (copied ? "THE COPY OF " : "COULDN'T COPY ") + file.getFullPathName() + " AS " + keep.getFileName()
                                              + (copied ? " DIDN'T MATCH IT" : ""));
                 lastSaveOk = false;
-                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + (was < 43 ? " IS IN AN OLDER FORMAT AND " : " STILL OPENS IN PW.8, THIS SAVE WOULDN'T, AND ")
+                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + (was < 43 ? " IS IN AN OLDER FORMAT AND " : now > prv::kSongLevelPw9 ? " STILL OPENS IN EARLIER BUILDS, THIS SAVE WOULDN'T, AND " : " STILL OPENS IN PW.8, THIS SAVE WOULDN'T, AND ")
                            + (copied ? juce::String ("ITS COPY DIDN'T MATCH IT BYTE FOR BYTE (THE DISK OR THE DRIVE MAY BE FAILING)")
                                      : juce::String ("ITS COPY COULDN'T BE MADE (NO PERMISSION, NO ROOM, OR THE DRIVE IS GONE)"))
                            + " - THE FILE IS UNCHANGED. USE SAVE AS TO SAVE UNDER ANOTHER NAME OR ON ANOTHER DRIVE");
@@ -4111,15 +4115,34 @@ void PaulaEditor::exportMod()
         if (file == juce::File()) return;
         if (! file.hasFileExtension ("mod")) file = file.withFileExtension ("mod");
         auto& self = *safe;
-        std::vector<uint8_t> bytes;
-        prv::IOResult res;
-        self.proc.withLock ([&] { res = prv::saveMOD (self.proc.song, bytes); });
-        juce::StringArray notes;
-        for (auto& w : res.warnings) notes.add (w);
-        if (file.replaceWithData (bytes.data(), bytes.size()))
-            self.setStatus ("SAVED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));
-        else self.setStatus ("ERROR: COULDN'T WRITE " + file.getFileName());
+        self.askModGrids (file);
     });
+}
+
+// (item 27) a MOD has no grids: what each way would cost is said, and nothing is written before one is chosen
+void PaulaEditor::askModGrids (const juce::File& file)
+{
+    const auto loss = prv::modLoss (proc.song);
+    if (loss.tracks == 0) { writeModTo (file, ModGrids::None); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    auto n = [] (int k, const char* what) { return juce::String (k) + " " + what + (k == 1 ? "" : "S"); };
+    choice.show (*this, n (loss.tracks, "TRACK") + " WITH A GRID OF " + (loss.tracks == 1 ? "ITS" : "THEIR") + " OWN: A MOD CAN'T HOLD " + (loss.tracks == 1 ? "IT" : "THEM") + ". WHAT ABOUT THE " + n (loss.notes, "NOTE") + "?",
+                 { "ONTO THE SONG'S LINES: " + juce::String (loss.exact) + " EXACT, " + juce::String (loss.moved) + " A LITTLE OFF, " + juce::String (loss.lost) + " LEFT OUT", "WITHOUT THEM: ALL " + n (loss.notes, "NOTE") + " LEFT OUT" },
+                 [safe, file] (int a) { if (safe == nullptr) return; if (a < 0) { safe->setStatus ("NO MOD WRITTEN"); return; } safe->writeModTo (file, a == 0 ? ModGrids::OntoLines : ModGrids::LeaveOut); });
+}
+
+bool PaulaEditor::writeModTo (const juce::File& file, ModGrids grids)
+{
+    std::vector<uint8_t> bytes; prv::IOResult res; juce::StringArray notes; prv::ModLoss loss; std::unique_ptr<prv::Song> flat;
+    if (grids == ModGrids::OntoLines) { flat = prv::withoutGrids (proc.song, &loss); if (loss.moved > 0) notes.add (juce::String (loss.moved) + " NOTES A LITTLE OFF THEIR TIME."); if (loss.lost > 0) notes.add (juce::String (loss.lost) + " NOTES LEFT OUT (TWO IN ONE LINE)."); }
+    if (grids == ModGrids::LeaveOut) notes.add (juce::String (proc.song.gridNotes()) + " NOTES LEFT OUT (THEIR TRACKS HAVE GRIDS OF THEIR OWN).");
+    if (flat != nullptr) res = prv::saveMOD (*flat, bytes); else proc.withLock ([&] { res = prv::saveMOD (proc.song, bytes, grids == ModGrids::LeaveOut); });
+    for (auto& w : res.warnings) notes.add (w);
+    if (! res.ok) { setStatus ("NO MOD WRITTEN: " + juce::String (res.error)); return false; }
+    const bool wrote = file.replaceWithData (bytes.data(), bytes.size());
+    if (wrote) setStatus ("SAVED " + file.getFileName() + (notes.isEmpty() ? juce::String() : "  -  " + notes.joinIntoString ("  ")));
+    else setStatus ("ERROR: COULDN'T WRITE " + file.getFileName());
+    return wrote;
 }
 
 void PaulaEditor::exportWav()

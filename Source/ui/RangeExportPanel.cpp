@@ -137,6 +137,7 @@ bool RangeExportPanel::startExport (bool anyway)
     if (job != nullptr) { if (onStatus) onStatus (RenderJob::busyText()); return false; }
     if (RenderJob::live() > 0) { if (onStatus) onStatus ("NOT STARTED: " + RenderJob::busyText()); return false; }   // (CP19 review s2: one render at a time, app-wide)
     if (base == juce::File()) { if (onStatus) onStatus ("CHOOSE WHERE FIRST"); return false; }
+    if (const auto why = gridRangeFault (proc.song, scope); ! why.empty()) { if (onStatus) onStatus ("NOT STARTED: " + juce::String (why)); return false; }
     proc.capturePluginStates();
     job = std::make_unique<Job>();
     job->song = rangeSong (proc.song, scope);   // (a copy of just the range: the song itself is never touched)

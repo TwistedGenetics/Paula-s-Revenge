@@ -960,15 +960,11 @@ void Player::processRow()
     breakLine = jumpPos = loopJumpLine = -1;
     const Block& b = song->blocks[(size_t) block];
     // (item 27, STUDY) the cell that starts with this song line: a track's own grid has one only where its line and the song's meet
-    static const Cell noCell {};
     const bool grids = ! b.grids.empty();
     if (gridBusy) for (int ch = 0; ch < kMaxTracks; ++ch) if (gridRun[ch].left >= 0) fireGrid (ch);   // (the clock was sped up inside the line: late, never lost)
-    auto cellAt = [&] (int ch) -> const Cell&
-    {
-        if (! grids) return b.at (line, ch);
-        const auto* g = b.grid (ch); if (g == nullptr) return b.at (line, ch);
-        const int k = g->startsOn (line); return k >= 0 && k < (int) g->cells.size() ? g->cells[(size_t) k] : noCell;
-    };
+    auto cellAt = [&] (int ch) -> const Cell& { return b.startsWith (line, ch); };
+    for (int ch = 0; ch < kMaxTracks; ++ch) gridVoice[ch] = grids && b.grid (ch) != nullptr;
+    if (grids) for (const auto& in : song->instruments) if (in.layered() && in.layerTrack < kMaxTracks && in.layerFrom < kMaxTracks && b.grid (in.layerFrom) != nullptr) gridVoice[in.layerTrack] = true;
     // CONDITIONS: a block starts a new pass when it's entered (another block or position before it) or
     // playback goes back into it (a looping block, the song's end); a repeated line (EEx) isn't one
     {
@@ -987,7 +983,7 @@ void Player::processRow()
         const Cell& c = cellAt (ch);
         uint8_t chance = 0, cond = 0;
         plays[ch] = ! c.muted()                                                           // (item 24) a muted note: nothing of the cell plays
-                 && ! (c.has (C_K, chance) && (nextRandom() % 255u) >= chance)          // Kxx: this step doesn't play this time
+                 && ! (c.has (C_K, chance) && (nextRandom (ch) % 255u) >= chance)       // Kxx: this step doesn't play this time
                  && ! (c.has (kCmdCond, cond) && ! conditionPlays (cond, passNo, fillNow));   // ?xy: not on this pass
     }
     // (PF-007) how long this step lasts, for E30: the last speed, tempo and line delay written on it count from its first tick
@@ -1011,6 +1007,7 @@ void Player::processRow()
         {
             const auto* own = grids ? b.grid (ch) : nullptr;
             if (own != nullptr && own->startsOn (line) < 0) continue;   // (its last cell goes on)
+            if (gridBusy) dropGridLate (ch);
             const Cell* cp = &cellAt (ch);
             Cell layerCell;
             if (const int li = layerOf[ch]; li >= 0 && cp->note == 0 && cp->instr == 0)
@@ -1043,7 +1040,7 @@ void Player::processRow()
             if (own != nullptr)
             {
                 const double len = rowLen; lineScale = (double) own->den / own->num; rowLen *= lineScale;
-                processCell (ch, c); gridEarly (*own, own->startsOn (line), ch);
+                processCell (ch, c); gridEarly (b, *own, own->startsOn (line), ch);
                 rowLen = len; lineScale = 1.0; if (mode == Mode::Stopped) return;
                 continue;
             }
@@ -1077,35 +1074,50 @@ void Player::fireGrid (int ch)
     Cell c = g->cells[(size_t) run.k]; uint8_t p = 0;
     const int pass = blockPass[(size_t) std::clamp (run.block, 0, kMaxBlocks - 1)];
     // what moves the whole song (F, B, D, E6, EE) belongs to a song line: between two it does nothing (the editor will refuse it)
-    auto songs = [] (uint8_t cm, uint8_t pa) { return cm == 0xF || cm == 0xB || cm == 0xD || (cm == 0xE && ((pa >> 4) == 6 || (pa >> 4) == 14)); };
-    if (songs (c.cmd, c.param)) c.cmd = c.param = 0;
-    if (songs (c.cmd2, c.param2)) c.cmd2 = c.param2 = 0;
-    const bool muted = c.muted(), plays = ! muted && ! (c.has (C_K, p) && (nextRandom() % 255u) >= p) && ! (c.has (kCmdCond, p) && ! conditionPlays (p, pass, fill.load (std::memory_order_relaxed)));
+    if (isSongCommand (c.cmd, c.param)) c.cmd = c.param = 0;
+    if (isSongCommand (c.cmd2, c.param2)) c.cmd2 = c.param2 = 0;
+    dropGridLate (ch);
+    const bool muted = c.muted(), plays = ! muted && ! (c.has (C_K, p) && (nextRandom (ch) % 255u) >= p) && ! (c.has (kCmdCond, p) && ! conditionPlays (p, pass, fill.load (std::memory_order_relaxed)));
     static const Cell silent {};
     dubLine (ch, muted ? silent : c); chopLine (ch);
     const double len = rowLen; lineScale = (double) g->den / g->num; rowLen *= lineScale;
-    if (plays)
+    // EDx counts ticks from here: as samples, since the next song line comes in between. A layer's note is delayed with the one it doubles
+    auto put = [&] (int track, Cell x)
     {
-        // EDx counts ticks from here: as samples, since the next song line comes in between
-        int ed = 0; if (c.cmd == 0xE && (c.param >> 4) == 0xD) { ed = c.param & 15; c.cmd = c.param = 0; } else if (c.cmd2 == 0xE && (c.param2 >> 4) == 0xD) { ed = c.param2 & 15; c.cmd2 = c.param2 = 0; }
-        if (ed > 0 && (c.note != 0 || c.instr != 0)) { Cell late = c; c.note = c.instr = 0; processCell (ch, c); voices[ch].microCell = late; voices[ch].microDelay = std::lround (ed * samplesPerTick()); voices[ch].lateBy = (double) voices[ch].microDelay; }
-        else processCell (ch, c);
-    }
-    gridEarly (*g, run.k, ch);
+        int ed = 0; if (x.cmd == 0xE && (x.param >> 4) == 0xD) ed = x.param & 15; else if (x.cmd2 == 0xE && (x.param2 >> 4) == 0xD) ed = x.param2 & 15;
+        if (ed == 0 || (x.note == 0 && x.instr == 0)) { processCell (track, x); return; }
+        const double by = ed * samplesPerTick(); gridLate[track] = { x, std::lround (by), by, ch }; gridBusy = true;
+        x.note = x.instr = 0; if (x.cmd == 0xE && (x.param >> 4) == 0xD) x.cmd = x.param = 0; else x.cmd2 = x.param2 = 0;
+        processCell (track, x);
+    };
+    if (plays) put (ch, c);
+    gridEarly (song->blocks[(size_t) run.block], *g, run.k, ch);
     // (v0.95) an instrument layered on this track plays its notes with it
     if (plays && c.note != 0) for (int i = 0; i < kMaxInstruments; ++i)
         if (const auto& in = song->instruments[(size_t) i]; in.layered() && in.layerFrom == ch && in.layerTrack < std::min (song->numTracks, kMaxTracks) && song->blocks[(size_t) run.block].grid (in.layerTrack) == nullptr)
-        { Cell l; l.note = c.note; l.instr = c.note == kNoteOff ? 0 : (uint8_t) (i + 1); if (c.cmd == 0xC || c.cmd == C_M) { l.cmd = c.cmd; l.param = c.param; } if (c.cmd2 == 0xC || c.cmd2 == C_M) { l.cmd2 = c.cmd2; l.param2 = c.param2; } processCell (in.layerTrack, l); }
+        {
+            auto timing = [] (uint8_t cm, uint8_t pa) { return cm == 0xC || cm == C_M || (cm == 0xE && (pa >> 4) == 0xD); };
+            Cell l; l.note = c.note; l.instr = c.note == kNoteOff ? 0 : (uint8_t) (i + 1); if (timing (c.cmd, c.param)) { l.cmd = c.cmd; l.param = c.param; } if (timing (c.cmd2, c.param2)) { l.cmd2 = c.cmd2; l.param2 = c.param2; } put (in.layerTrack, l);
+        }
     rowLen = len; lineScale = 1.0;
 }
 // M81-MFF on its next line: early, inside this one
-void Player::gridEarly (const LineGrid& g, int k, int ch)
+void Player::gridEarly (const Block& b, const LineGrid& g, int k, int ch)
 {
-    if (k + 1 >= (int) g.cells.size()) return;
+    if (k + 1 >= std::min ((int) g.cells.size(), LineGrid::count (b.lines, g.num, g.den))) return;
     const Cell& c = g.cells[(size_t) k + 1]; uint8_t m = 0;
     if (! c.has (C_M, m) || m <= 0x80 || c.note == 0 || c.note > kNoteMax) return;
-    Voice& v = voices[ch]; const double early = std::min (1.0, (m - 0x80) / 128.0);
-    v.microCell = c; v.microDelay = (long long) std::max (0.0, rowLen * (1.0 - early)); v.lateBy = -rowLen * early; v.earlyDone = true;
+    const double early = std::min (1.0, (m - 0x80) / 128.0);
+    gridSoon[ch] = { c, (long long) std::max (0.0, rowLen * (1.0 - early)), -rowLen * early, ch }; gridBusy = true;
+}
+void Player::playGridNote (GridNote& n, int ch, bool delayed)
+{
+    Voice& v = voices[ch]; const Cell c = n.cell; n.left = -1; v.lateBy = n.lateBy;
+    if (delayed && (c.note == 0 || c.note > kNoteMax)) fadeSounding (v, ch, fadeSamples (c, v.lateBy), c.instr);   // (as a note delay on an ordinary track)
+    setInstrument (v, c.instr);
+    if (c.note == kNoteOff) releaseVoice (v);
+    else if (c.note > 0) triggerNote (v, c, ch);
+    if (! delayed) v.earlyDone = true;   // (its own line, when it comes, has nothing left to start)
 }
 
 // M81-MFF on the next line: start that note early, inside this line
@@ -1314,7 +1326,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     if (cell.has (C_X, p))
     {
         const int what = p >> 4, amt = p & 15;
-        const int r = amt ? (int) (nextRandom() % (uint32_t) (amt * 2 + 1)) - amt : 0;
+        const int r = amt ? (int) (nextRandom (v) % (uint32_t) (amt * 2 + 1)) - amt : 0;
         if (what == 0) note += r;
     }
     v.note = std::clamp (note, 1, (int) kNoteMax);
@@ -1362,7 +1374,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     // (v0.98) PLAY THRU: a slice / Sxx part starts at its point and plays on to END (and the loop), not stopping at its end
     if ((keySlice >= 0 || cell.has (C_S, p)) && in.sliceThru && v.regionStart >= 0) { v.pos = v.regionStart; v.regionStart = v.regionEnd = -1; }
     if (cell.has (C_X, p) && (p >> 4) == 3 && (p & 15))
-        v.pos = lo + std::floor ((nextRandom() % 1000u) / 1000.0 * (p & 15) / 16.0 * (hi - lo));
+        v.pos = lo + std::floor ((nextRandom (v) % 1000u) / 1000.0 * (p & 15) / 16.0 * (hi - lo));
     if (cell.has (C_U, p) && (p & 1))
     {
         // play backwards from the end of the slice/sample (an offset counts from the end)
@@ -1567,7 +1579,7 @@ void Player::tableRowContent (Voice& v, int ch, int rowIndex)
     if (v2)
     {
         for (const auto& [c, p] : cols)
-            if (c == C_K && (nextRandom() % 255u) >= p) { v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0; return; }
+            if (c == C_K && (nextRandom (v) % 255u) >= p) { v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0; return; }
         // (NEW-048: the values go with the commands - a lane command 0 with a value left behind is an arpeggio)
         v.tblLaneCmd[0] = v.tblLaneCmd[1] = 0; v.tblLaneParam[0] = v.tblLaneParam[1] = 0;
         for (const auto& [c, p] : cols)
@@ -1616,9 +1628,9 @@ void Player::tableRowContent (Voice& v, int ch, int rowIndex)
                 case C_K: case C_Y: continue;   // (read above)
                 case C_X:
                 {
-                    const int rnd = y ? (int) (nextRandom() % (uint32_t) (y * 2 + 1)) - y : 0;
+                    const int rnd = y ? (int) (nextRandom (v) % (uint32_t) (y * 2 + 1)) - y : 0;
                     if (x == 0) { if (rnd != 0) setTableSemis (v, std::clamp (v.tblSemis + rnd, -48, 48)); }   // X0y: NOTE moved up to y semitones
-                    else tableRetrigger (v, lo + std::floor ((nextRandom() % 1024u) / 1024.0 * y / 15.0 * (hi - lo)));   // X3y: again, from a random place
+                    else tableRetrigger (v, lo + std::floor ((nextRandom (v) % 1024u) / 1024.0 * y / 15.0 * (hi - lo)));   // X3y: again, from a random place
                     continue;
                 }
                 case kCmdDub: if (track >= 0) applyRowCommand (v, cmd, param, none); continue;   // (a track's notes only, as V / J)
@@ -2313,7 +2325,7 @@ void Player::applyRowCommand (Voice& v, uint8_t cmd, uint8_t param, const Cell& 
     else if (cmd == C_X)
     {
         const int amt = y;
-        const int r = amt ? (int) (nextRandom() % (uint32_t) (amt * 2 + 1)) - amt : 0;
+        const int r = amt ? (int) (nextRandom (v) % (uint32_t) (amt * 2 + 1)) - amt : 0;
         if (x == 1) v.volume = std::clamp (v.volume + r * 4, 0, 64);
         else if (x == 2) v.pan = std::clamp (128 + r * 16, 0, 255);
     }
@@ -3365,6 +3377,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             {
                 bool more = false;
                 for (int ch = 0; ch < kMaxTracks; ++ch) if (gridRun[ch].left >= 0) { if (gridRun[ch].left-- == 0) fireGrid (ch); else more = true; }
+                for (int ch = 0; ch < kMaxTracks; ++ch)
+                {
+                    if (gridLate[ch].left >= 0) { if (gridLate[ch].left-- == 0) playGridNote (gridLate[ch], ch, true); else more = true; }
+                    if (gridSoon[ch].left >= 0) { if (gridSoon[ch].left-- == 0) playGridNote (gridSoon[ch], ch, false); else more = true; }
+                }
+                for (const auto& g : gridRun) more = more || g.left >= 0;
                 gridBusy = more;
             }
             stepPhrases();   // (PHRASE: their next lines)

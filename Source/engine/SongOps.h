@@ -35,6 +35,7 @@ int cloneSetInPlace (Song& song, std::vector<int> positions, std::vector<int>* m
 // takes their place in the song (one position). Sections inside the range go; the first one stays.
 // Returns the new block, or -1: kTooLong (over 256 lines), or no room for a block.
 constexpr int kCombineTooLong = -2;
+constexpr int kCombineGrids = -3;   // (item 27) a track's own grid doesn't carry on from one block to the next: another grid or ordinary notes there, or a block that starts between its lines
 int combinePositions (Song& song, int from, int to);
 
 // Double the block's length; the new second half is an exact copy of the

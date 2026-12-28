@@ -60,7 +60,7 @@ CaptureResult placeCapture (const Song& song, const std::vector<CapturedNote>& l
     auto freeCell = [&] (int b, int l, int t)
     {
         const auto& blk = song.blocks[(size_t) b];
-        return l >= 0 && l < blk.lines && blk.at (l, t).note == 0 && used.count ({ b, l, t }) == 0;
+        return l >= 0 && l < blk.lines && blk.grid (t) == nullptr && blk.at (l, t).note == 0 && used.count ({ b, l, t }) == 0;
     };
     // which captured note each track is holding, and until when (ms)
     // a line's length in ms (a release this close after the next note is legato: the track is free)

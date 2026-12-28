@@ -185,3 +185,29 @@
         ed.applyScheme (C::originalPolar()); settle();
         check (left.isEmpty(), juce::String (seen) + " effects and synths in a warm scheme" + (left.isEmpty() ? juce::String() : " - POLAR'S CYAN LEFT (pixels of a quarter): " + left.joinIntoString ("; ")));
     }
+
+    // (item 27, STUDY branch only) a track with a grid of its own in the app: the older file kept, a MOD asked about first, undo, clone, autosave's reader. No page draws or edits one yet
+    static void gridApp()
+    {
+        line ("ITEM 27 (STUDY): A TRACK'S OWN GRID - SAVE, SAVE MOD, UNDO, CLONE"); using namespace prv_test;
+        Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; juce::StringArray bad; const auto dir = juce::File::createTempFile ("grid"); dir.createDirectory(); const auto f = dir.getChildFile ("song.prv");
+        pr.withLock ([&] { pr.song.blocks[0] = prv::Block {}; pr.song.blocks[0].lines = 64; pr.song.sequence = { 0 }; for (int l = 0; l < 64; l += 4) pr.song.blocks[0].at (l, 1) = { 36, 1, 0, 0 }; });
+        auto save = [&] { ed.writeSongTo (f, false); settle(); for (int k = 0; k < 400 && ed.saving; ++k) pump (3); settle(); pump (3); return ed.statusText; }; save(); juce::MemoryBlock was; f.loadFileAsData (was); const auto song = prv::writeSong (pr.song);
+        // a grid, one undo step, and back
+        pr.history.block (0, "TRACK GRID"); prv::GridChange c; pr.withLock ([&] { auto& b = pr.song.blocks[0]; c = prv::setTrackGrid (b, 1, 3, 2, prv::GridNotes::KeepTiming); for (int k = 0; k < 96; ++k) if (auto* x = prv::trackCell (b, 1, k); x->note == 0) x->note = 40, x->instr = 1; }); if (! c.complete()) bad.add ("the grid");
+        const auto with = prv::writeSong (pr.song); pr.history.undo(); settle(); if (prv::writeSong (pr.song) != song) bad.add ("UNDO"); pr.history.redo(); settle(); if (prv::writeSong (pr.song) != with) bad.add ("REDO");
+        // saved over a file earlier builds open: that one is kept, byte for byte; a second save makes no other
+        const auto said = save(); auto copies = dir.findChildFiles (juce::File::findFiles, false, "*before track grids*"); juce::MemoryBlock kept; if (copies.size() == 1) copies[0].loadFileAsData (kept); if (copies.size() != 1 || kept != was || ! said.contains ("GRID OF ITS OWN")) bad.add ("SAVE: " + juce::String (copies.size()) + " copies, " + said);
+        pr.withLock ([&] { pr.song.name = "LATER"; }); save(); if (dir.findChildFiles (juce::File::findFiles, false, "*before track grids*").size() != 1) bad.add ("a second copy");
+        auto back = std::make_unique<prv::Song>(); juce::String e; if (! prv::loadSongFile (f, *back, e) || ! (back->blocks[0].grids == pr.song.blocks[0].grids)) bad.add ("opened again: " + e);
+        // SAVE MOD asks, says what each way costs, and writes nothing until one is chosen
+        const auto mod = dir.getChildFile ("song.mod"); ed.askModGrids (mod); settle(); if (! ed.choice.isVisible() || mod.existsAsFile()) bad.add ("SAVE MOD: not asked"); const auto q = ed.choice.title; if (! q.contains ("96 NOTES")) bad.add ("the question: " + q);
+        auto answer = [&] (int a) { auto d = ed.choice.onDone; ed.choice.setVisible (false); if (d) d (a); settle(); }; answer (-1); if (mod.existsAsFile() || ! ed.statusText.contains ("NO MOD WRITTEN")) bad.add ("CANCEL: " + ed.statusText);
+        ed.askModGrids (mod); settle(); answer (0); if (! mod.existsAsFile() || ! ed.statusText.contains ("32 NOTES LEFT OUT")) bad.add ("ONTO THE LINES: " + ed.statusText); const auto a = mod.getSize(); juce::MemoryBlock m1, m2; mod.loadFileAsData (m1); mod.deleteFile();
+        ed.askModGrids (mod); settle(); answer (1); mod.loadFileAsData (m2); if (! mod.existsAsFile() || ! ed.statusText.contains ("96 NOTES LEFT OUT") || m1 == m2 || a == 0) bad.add ("WITHOUT THEM: " + ed.statusText);
+        if (prv::writeSong (pr.song).getSize() == 0 || pr.song.gridTracks() != 1) bad.add ("the song itself changed");
+        // CLONE takes it along; the block's length; a render of the app's own is what the player plays (GridTest); the views open over it
+        const int blocks = (int) pr.song.blocks.size(); int nb = -1; pr.withLock ([&] { nb = prv::cloneInPlace (pr.song, 0); }); if (nb < 0 || (int) pr.song.blocks.size() < blocks || ! (pr.song.blocks[(size_t) nb].grids == pr.song.blocks[0].grids)) bad.add ("CLONE");
+        using V = PaulaProcessor::EditorState::View; for (auto v : { V::Pattern, V::Mixer, V::Matrix }) { ed.setView (v); ed.refreshAll(); settle(); pump (3); } ed.setLane (true); ed.refreshAll(); pr.withLock ([&] { pr.player.playSong(); }); r.play (30); if (! pr.player.isPlaying()) bad.add ("it doesn't play"); pr.withLock ([&] { pr.player.stop(); });
+        dir.deleteRecursively(); check (bad.isEmpty(), "a track's own grid: one undo step; the older file kept byte for byte, once; a MOD asked about with its cost and CANCEL writes nothing; CLONE; the app's pages over it" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }

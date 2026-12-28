@@ -82,6 +82,8 @@ bool replaceScopeWithOneNote (Song&, int instrument, int target, const BounceRan
 // ---- (CP17 review s9; item 8, D9) RENDER WAV's THE HIGHLIGHTED RANGE: a song of just the range's lines (the selected tracks; the others
 // silent, their strips still running), the tempo and speed in force at its first line, its envelopes from there - played once
 std::unique_ptr<Song> rangeSong (const Song&, const BounceRange&);
+// (item 27) why a range can't be cut out: a track of it has a grid of its own with no line starting where the range does ("": it can)
+std::string gridRangeFault (const Song&, const BounceRange&);
 
 // ---- (CP16 review s8) a finished bounce into the song, as the BOUNCE dialog chooses it - one call, so it is tested as the app uses it.
 // NewInstrument: the first free slot (A, the highlighted notes, a group); NewWithProcessing: the same plus the source's processing (B);

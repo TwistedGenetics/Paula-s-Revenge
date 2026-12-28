@@ -1,5 +1,6 @@
 // Paula's Revenge - song structure operations
 #include "SongOps.h"
+#include "GridOps.h"
 #include "FxIdentity.h"
 #include "BuiltinSynths.h"
 #include "Modulation.h"
@@ -45,6 +46,7 @@ int nextFreeBlock (const Song& song)
                 const Cell& c = blk.at (l, t);
                 empty = c.note == 0 && c.instr == 0 && c.cmd == 0 && c.param == 0 && c.cmd2 == 0 && c.param2 == 0;
             }
+        for (const auto& g : blk.grids) for (const auto& c : g.cells) empty = empty && c.isEmpty();
         if (empty) return b;
     }
     return (int) song.blocks.size() < kMaxBlocks ? (int) song.blocks.size() : -1;
@@ -92,6 +94,7 @@ int cloneSetInPlace (Song& song, std::vector<int> positions, std::vector<int>* m
                 const Cell& c = blk.at (l, t);
                 empty = c.note == 0 && c.instr == 0 && c.cmd == 0 && c.param == 0 && c.cmd2 == 0 && c.param2 == 0;
             }
+        for (const auto& g : blk.grids) for (const auto& c : g.cells) empty = empty && c.isEmpty();
         if (empty) ++room;
     }
     if (room < (int) positions.size()) return -1;
@@ -113,12 +116,36 @@ int combinePositions (Song& song, int from, int to)
     int total = 0;
     for (int p = from; p <= to; ++p) total += song.blocks[(size_t) song.safeBlock (song.sequence[(size_t) p])].lines;
     if (total > kMaxLines) return kCombineTooLong;
+    // (item 27) a track with a grid somewhere in there: the same grid wherever that track has anything, and every part starting where the grid's lines and the song's meet
+    std::vector<LineGrid> grids;
+    {
+        int start = 0;
+        for (int p = from; p <= to; ++p)
+        {
+            const auto& b = song.blocks[(size_t) song.safeBlock (song.sequence[(size_t) p])];
+            for (const auto& g : b.grids)
+            {
+                auto it = std::find_if (grids.begin(), grids.end(), [&] (const LineGrid& x) { return x.track == g.track; });
+                if (it == grids.end()) { LineGrid x; x.track = g.track; x.num = g.num; x.den = g.den; x.cells.resize ((size_t) LineGrid::count (total, g.num, g.den)); grids.push_back (std::move (x)); it = grids.end() - 1; }
+                const int k0 = it->startsOn (start); if (it->num != g.num || it->den != g.den || k0 < 0) return kCombineGrids;
+                for (int k = 0; k < g.held (b.lines) && k0 + k < (int) it->cells.size(); ++k) it->cells[(size_t) (k0 + k)] = g.cells[(size_t) k];
+            }
+            start += b.lines;
+        }
+        for (const auto& x : grids) for (int p = from; p <= to; ++p)
+        {
+            const auto& b = song.blocks[(size_t) song.safeBlock (song.sequence[(size_t) p])]; if (b.grid (x.track) != nullptr) continue;
+            for (int l = 0; l < b.lines; ++l) if (! b.at (l, x.track).isEmpty()) return kCombineGrids;
+        }
+        std::sort (grids.begin(), grids.end(), [] (const LineGrid& a, const LineGrid& b) { return a.track < b.track; });
+    }
     const int nb = nextFreeBlock (song);
     if (nb < 0) return -1;
     Block made;
     made.clear();
     made.lines = total;
     made.name = song.blocks[(size_t) song.safeBlock (song.sequence[(size_t) from])].name;
+    made.grids = std::move (grids);
     int at = 0;
     for (int p = from; p <= to; ++p)
     {
@@ -142,6 +169,7 @@ bool doubleBlockLength (Block& b)
 {
     const int n = b.lines;
     if (n < 1 || n * 2 > kMaxLines) return false;
+    if (! gridsMeet (b, n)) return false;   // (item 27: a track's own grid can't start again there)
     for (int l = 0; l < n; ++l) b.rows[(size_t) (n + l)] = b.rows[(size_t) l];
     for (auto& lane : b.lanes)   // the envelopes repeat too
     {
@@ -150,6 +178,7 @@ bool doubleBlockLength (Block& b)
         lane.sort();
     }
     b.lines = n * 2;
+    for (auto& g : b.grids) { const int k0 = g.startsOn (n), first = g.held (n); g.cells.resize ((size_t) LineGrid::count (b.lines, g.num, g.den)); for (int k = 0; k < (int) g.cells.size() - k0; ++k) g.cells[(size_t) (k0 + k)] = k < first ? g.cells[(size_t) k] : Cell {}; }
     return true;
 }
 
@@ -170,6 +199,12 @@ bool halveBlockLength (Block& b, bool& secondHalfDiffered)
                 secondHalfDiffered = true;
         }
         b.rows[(size_t) l].fill (Cell{});
+    }
+    for (auto& g : b.grids)   // (item 27)
+    {
+        const int cells = LineGrid::count (keep, g.num, g.den), all = g.held (n), k0 = g.startsOn (keep);
+        for (int k = cells; k < all; ++k) if (k0 < 0 ? ! g.cells[(size_t) k].isEmpty() : ! (g.cells[(size_t) k] == g.cells[(size_t) (k - k0)])) secondHalfDiffered = true;
+        g.cells.resize ((size_t) std::min (cells, (int) g.cells.size()));
     }
     for (auto& lane : b.lanes)
         lane.points.erase (std::remove_if (lane.points.begin(), lane.points.end(), [keep] (const AutoPoint& p) { return p.pos >= (float) keep; }), lane.points.end());
@@ -298,6 +333,7 @@ void pasteBlockContents (Block& dst, const Block& src, bool takeLength)
         if (l < n) dst.rows[(size_t) l] = src.rows[(size_t) l];
         else dst.rows[(size_t) l].fill (Cell {});
     dst.lines = lines;
+    dst.grids = sliceGrids (src, 0, n - 1); for (auto& g : dst.grids) g.cells.resize ((size_t) LineGrid::count (lines, g.num, g.den));   // (item 27)
     dst.lanes = src.lanes;
     for (auto& lane : dst.lanes)   // (automation past the end goes with the lines it belonged to)
         lane.points.erase (std::remove_if (lane.points.begin(), lane.points.end(), [lines] (const AutoPoint& p) { return p.pos >= (float) lines; }), lane.points.end());
@@ -309,8 +345,12 @@ int blockLinesUsedFrom (const Block& b, int fromLine)
 {
     int n = 0;
     for (int l = std::max (0, fromLine); l < std::min (b.lines, kMaxLines); ++l)
-        for (int t = 0; t < kMaxTracks; ++t)
-            if (cellUsed (b.at (l, t))) { ++n; break; }
+    {
+        bool any = false;
+        for (int t = 0; t < kMaxTracks && ! any; ++t) any = cellUsed (b.at (l, t));
+        for (const auto& g : b.grids) for (int k : { g.startsOn (l), g.startsInside (l) }) any = any || (k >= 0 && k < (int) g.cells.size() && cellUsed (g.cells[(size_t) k]));   // (item 27)
+        n += any;
+    }
     return n;
 }
 
@@ -320,6 +360,7 @@ int blockTracksUsed (const Block& b)
     for (int l = 0; l < std::min (b.lines, kMaxLines); ++l)
         for (int t = kMaxTracks - 1; t >= top; --t)
             if (cellUsed (b.at (l, t))) { top = t + 1; break; }
+    for (const auto& g : b.grids) for (int k = 0; k < g.held (b.lines); ++k) if (cellUsed (g.cells[(size_t) k])) top = std::max (top, g.track + 1);
     return top;
 }
 
@@ -445,13 +486,12 @@ InstrumentPurgePlan planInstrumentPurge (const Song& songIn)
     std::vector<bool> used ((size_t) kMaxInstruments, false);
     auto mark = [&] (int number) { if (number >= 1 && number <= kMaxInstruments) used[(size_t) number - 1] = true; };
     for (const auto& b : songIn.blocks)
-        for (const auto& row : b.rows)
-            for (const auto& c : row)
+        b.allCells ([&] (const Cell& c)
             {
                 mark (c.instr);
                 if (c.cmd == kCmdTable) mark (c.param);
                 if (c.cmd2 == kCmdTable) mark (c.param2);
-            }
+            });
     // (Test Build 4) a TABLE BANK table's rows: the bank is the song's, so what they name is used
     for (const auto& bt : songIn.tableBank)
         for (const auto& r : bt.table.rows) { if (r.cmd == kCmdTable) mark (r.param); if (r.cmd2 == kCmdTable) mark (r.param2); }
@@ -527,13 +567,12 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)
     auto moved = [&] (uint8_t number) -> uint8_t { return number >= 1 && number <= kMaxInstruments && to[(size_t) number - 1] >= 0 ? (uint8_t) (to[(size_t) number - 1] + 1) : number; };
     // 1, 2: cells and $xx
     for (auto& b : song.blocks)
-        for (auto& row : b.rows)
-            for (auto& c : row)
+        b.allCells ([&] (Cell& c)
             {
                 c.instr = moved (c.instr);
                 if (c.cmd == kCmdTable) c.param = moved (c.param);
                 if (c.cmd2 == kCmdTable) c.param2 = moved (c.param2);
-            }
+            });
     for (auto& bt : song.tableBank)   // (Test Build 4: the TABLE BANK's rows too)
         for (auto& r : bt.table.rows) { if (r.cmd == kCmdTable) r.param = moved (r.param); if (r.cmd2 == kCmdTable) r.param2 = moved (r.param2); }
     // 5: GRANULAR's SAMPLE (before the instruments move: found by their old places)
@@ -586,12 +625,11 @@ std::vector<std::string> checkInstrumentReferences (const Song& songIn)
     std::vector<std::string> bad;
     auto& song = const_cast<Song&> (songIn);
     for (size_t b = 0; b < songIn.blocks.size() && bad.size() < 20; ++b)
-        for (const auto& row : songIn.blocks[b].rows)
-            for (const auto& c : row)
+        songIn.blocks[b].allCells ([&] (const Cell& c)
             {
                 if (c.instr > kMaxInstruments) bad.push_back ("block " + std::to_string (b) + " has instrument number " + std::to_string ((int) c.instr));
                 if ((c.cmd == kCmdTable && c.param > kMaxInstruments) || (c.cmd2 == kCmdTable && c.param2 > kMaxInstruments)) bad.push_back ("block " + std::to_string (b) + " has a $ command past instrument 3F");
-            }
+            });
     eachTarget (song, [&] (int& target, int owner)
     {
         if (target < 0) return;
@@ -642,9 +680,9 @@ namespace
             for (int t = 0; t < kMaxTracks; ++t)
             {
                 int ins = carried[t];
-                for (int l = 0; l < b.lines; ++l)
+                for (int l = 0; l < trackLines (b, t); ++l)
                 {
-                    const auto& c = b.at (l, t);
+                    const auto* cell = trackCell (b, t, l); if (cell == nullptr) break; const auto& c = *cell;
                     if (c.instr > 0) ins = c.instr - 1;
                     const bool note = c.note > 0 && c.note <= kNoteMax;
                     if (! done[(size_t) bi] && note && ins >= 0 && ins < kMaxInstruments && song.instruments[(size_t) ins].chord)
@@ -689,7 +727,7 @@ int convertLegacyChords (Song& song)
     }
     for (const auto& h : hits)
     {
-        auto& c = song.blocks[(size_t) h.block].at (h.line, h.track);
+        auto& c = *trackCell (song.blocks[(size_t) h.block], h.track, h.line);
         if (h.column == 1) { c.cmd = kCmdChord; c.param = (uint8_t) slotFor[h.param]; }
         else               { c.cmd2 = kCmdChord; c.param2 = (uint8_t) slotFor[h.param]; }
     }
@@ -704,7 +742,7 @@ int convertChordFlags (Song& song)
     const auto hits = oldChordCells (song);
     for (const auto& h : hits)
     {
-        auto& c = song.blocks[(size_t) h.block].at (h.line, h.track);
+        auto& c = *trackCell (song.blocks[(size_t) h.block], h.track, h.line);
         if (h.column == 1) c.cmd = kCmdChord; else c.cmd2 = kCmdChord;
     }
     for (auto& in : song.instruments) in.chord = false;
@@ -723,8 +761,7 @@ int bankUses (const Song& song, int slot)
     const auto p = (uint8_t) (slot + 1);
     int n = 0;
     for (const auto& b : song.blocks)
-        for (const auto& row : b.rows)
-            for (const auto& c : row) { if (c.cmd == kCmdBank && c.param == p) ++n; if (c.cmd2 == kCmdBank && c.param2 == p) ++n; }
+        b.allCells ([&] (const Cell& c) { if (c.cmd == kCmdBank && c.param == p) ++n; if (c.cmd2 == kCmdBank && c.param2 == p) ++n; });
     return n;
 }
 
@@ -732,12 +769,11 @@ std::vector<int> emptyBankReferences (const Song& song)
 {
     std::vector<bool> named ((size_t) kBankSlots, false);
     for (const auto& b : song.blocks)
-        for (const auto& row : b.rows)
-            for (const auto& c : row)
+        b.allCells ([&] (const Cell& c)
             {
                 if (c.cmd == kCmdBank && c.param > 0) named[(size_t) c.param - 1] = true;
                 if (c.cmd2 == kCmdBank && c.param2 > 0) named[(size_t) c.param2 - 1] = true;
-            }
+            });
     std::vector<int> out;
     for (int i = 0; i < kBankSlots; ++i) if (named[(size_t) i] && ! song.tableBank[(size_t) i].table.used()) out.push_back (i);
     return out;
@@ -884,10 +920,11 @@ InstrumentUsage instrumentUsage (const Song& song, int block)
         one.fill (0);
         uint32_t notes = 0;
         const int lines = std::clamp (b.lines, 0, (int) b.rows.size());
-        for (int l = 0; l < lines; ++l)
-            for (int t = 0; t < nt; ++t)
+        for (int t = 0; t < nt; ++t)
+            for (int l = 0, end = b.grid (t) != nullptr ? trackLines (b, t) : lines; l < end; ++l)
             {
-                const auto& c = b.rows[(size_t) l][(size_t) t];
+                const auto* cell = trackCell (b, t, l); if (cell == nullptr) continue;
+                const auto& c = *cell;
                 auto mark = [&] (int number) { if (number >= 1 && number <= kMaxInstruments) one[(size_t) number - 1] |= 1u << t; };
                 mark (c.instr);
                 if (c.cmd == kCmdTable) mark (c.param);
@@ -934,7 +971,7 @@ SongTimeline songTimeline (const Song& song, int onlyBlock)
         bool stop = false;
         for (int ch = 0; ch < nt; ++ch)
         {
-            const auto& cell = blk.at (line, ch);
+            const auto& cell = blk.startsWith (line, ch);   // (item 27: a grid's too, where its line starts with this one)
             if (cell.muted()) continue;   // (item 24: a muted note's commands don't play - the Player skips the cell too)
             for (int k = 0; k < 2; ++k)
             {
@@ -1092,6 +1129,7 @@ bool applyTrackOrder (Song& song, const TrackPerm& perm)
     auto moveArray = [&] (auto& arr) { permuteInPlace (arr, perm); };
     // 1. the blocks' columns, the phrases' tracks
     for (auto& b : song.blocks) for (auto& row : b.rows) moveArray (row);
+    for (auto& b : song.blocks) { for (auto& g : b.grids) g.track = perm[(size_t) g.track]; std::sort (b.grids.begin(), b.grids.end(), [] (const LineGrid& x, const LineGrid& y) { return x.track < y.track; }); }
     for (auto& in : song.instruments)
         for (auto& ph : in.phrases)
             if (ph.track >= 0 && ph.track < kMaxTracks) ph.track = perm[(size_t) ph.track];

@@ -3,12 +3,16 @@
 #include "../Source/SongFile.h"
 #include "../Source/engine/Player.h"
 #include "../Source/engine/ModuleIO.h"
+#include "../Source/engine/GridOps.h"
+#include "../Source/engine/SongOps.h"
+#include "../Source/engine/Bounce.h"
 #include <cstring>
 #include <random>
 using namespace prv;
 static int failed = 0, checks = 0;
 static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failed; std::printf ("%s %s\n", ok ? "PASS" : "FAIL", what.toRawUTF8()); }
 
+static constexpr uint8_t C_K_ = cmdLetter ('K');
 static Cell note (int n, int instr = 1, uint8_t cmd = 0, uint8_t param = 0) { Cell c; c.note = (uint8_t) n; c.instr = (uint8_t) instr; c.cmd = cmd; c.param = param; return c; }
 static std::unique_ptr<Song> song (int lines = 16)
 {
@@ -104,5 +108,85 @@ int main()
         std::vector<uint8_t> mod; auto t = song (64); auto& m = grid (*t, 0, 2, 3, 2); for (auto& c : m.cells) c = note (36); const auto no = saveMOD (*t, mod); if (no.ok || ! mod.empty() || no.error.find ("96 NOTES") == std::string::npos) bad.add ("SAVE MOD isn't refused: " + juce::String (no.error)); if (! saveMOD (*t, mod, true).ok) bad.add ("SAVE MOD without it, when allowed");
     }
     check (bad.isEmpty(), "file: written and read the same; a song without a grid byte for byte as before; every damaged or cut copy refused; the older file would be kept; SAVE MOD refuses until told to go without " + bad.joinIntoString ("; "));
+    // 5. the review of 28 Dec 2026
+    bad.clear();
+    {   // (a) a delayed note (EDx) starts the instruments layered on it, at the same moment - between song lines and on one
+        auto s = song (6); auto& g = grid (*s, 0, 1, 3, 2); g.cells[0] = note (36); g.cells[1] = note (36, 1, 0xE, 0xD2); g.cells[3] = note (36, 1, 0xE, 0xD1); g.cells[4] = note (36, 1, 0x16, 0x40);
+        s->instruments[1] = s->instruments[0]; s->instruments[1].layerFrom = 1; s->instruments[1].layerTrack = 3; s->instruments[0].volume = 0;   // (only the layer is heard)
+        expect ("LAYER with EDx and Mxx", *s, { 0, L * 2 / 3 + L / 3, L * 2 + L / 6, L * 8 / 3 + L / 3 }, (int) (L * 6) - 100);
+    }
+    {   // (b) an early note (M81-MFF) and the delayed one before it both play, whichever comes first
+        auto s = song (6); auto& g = grid (*s, 0, 1, 3, 2); g.cells[0] = note (36); g.cells[1] = note (36, 1, 0xE, 0xD1); g.cells[2] = note (36, 1, 0x16, 0xA0); expect ("EDx, then an early note", *s, { 0, L * 5 / 6, L * 7 / 6 }, (int) (L * 6) - 100);
+        g.cells[1] = note (36, 1, 0xE, 0xD3); g.cells[2] = note (36, 1, 0x16, 0xC0); expect ("an early note before the EDx it follows", *s, { 0, L, L * 7 / 6 }, (int) (L * 6) - 100);
+        g.cells[1] = note (36, 1, 0x16, 0x20); g.cells[2] = note (36, 1, 0x16, 0xA0); expect ("a late note (Mxx), then an early one", *s, { 0, L * 5 / 6, L * 7 / 6 }, (int) (L * 6) - 100);
+        g.cells[1] = note (36, 1, 0xE, 0xD9); g.cells[2] = note (36); expect ("a delay longer than its own line never sounds", *s, { 0, L * 4 / 3 }, (int) (L * 6) - 100);
+    }
+    {   // (d) chances: the other tracks' Kxx, Xxy and tables draw the numbers they draw without the grid, whatever is in it - a layer of it included
+        for (auto [n, d] : ratios)
+        {
+            auto w = song (16); for (int l = 0; l < 16; ++l) { w->blocks[0].at (l, 0) = note (28 + l, 2, C_K_, 0x80); w->blocks[0].at (l, 1) = note (40, 2, 0x21, 0x07); w->blocks[0].at (l, 1).cmd2 = C_K_; w->blocks[0].at (l, 1).param2 = 0xA0; }
+            const auto before = play (*w, 400000, 48000, 512, false); auto& g = grid (*w, 0, 2, n, d); for (auto& c : g.cells) { c = note (36, 3, C_K_, 0x60); c.cmd2 = 0x21; c.param2 = 0x05; }
+            w->instruments[2] = w->instruments[0]; w->instruments[2].volume = 0; w->instruments[3] = w->instruments[2]; w->instruments[3].layerFrom = 2; w->instruments[3].layerTrack = 4;
+            if (! same (before, play (*w, 400000, 48000, 512, false))) bad.add (juce::String (n) + " in " + juce::String (d) + ": the other tracks' chances changed");
+            for (auto& c : w->blocks[0].grids[0].cells) c.param = 0x20; if (! same (before, play (*w, 400000, 48000, 512, false))) bad.add ("and with other chances in the grid");
+        }
+        auto x = song (16); for (int l = 0; l < 16; ++l) x->blocks[0].at (l, 0) = note (28 + l, 2, C_K_, 0x80); const auto a = play (*x, 200000); x->blocks[0].at (0, 1) = note (30, 3, C_K_, 0x80); if (same (a, play (*x, 200000))) bad.add ("PLANTED: another ordinary track's Kxx must change them (as it always has)");
+    }
+    {   // (c) the cells a file holds must be those its block has room for
+        auto rawOf = [] (const Song& s) { juce::MemoryBlock raw; const auto d = writeSong (s); juce::MemoryInputStream in (d, false); juce::GZIPDecompressorInputStream gz (in); gz.readIntoMemoryBlock (raw); return raw; };
+        auto chunk = [] (const juce::MemoryBlock& r, int& at, int& size) { at = -1; for (int i = 0; i + 4 < (int) r.getSize(); ++i) if (std::memcmp ((const char*) r.getData() + i, "LGRD", 4) == 0) at = i; size = at < 0 ? 0 : 13 + (int) juce::ByteOrder::bigEndianInt ((const char*) r.getData() + at + 5); };
+        auto one = [&] (int lines, int cells) { auto s = song (lines); auto& g = grid (*s, 0, 2, 3, 2); for (auto& c : g.cells) c = note (36); juce::ignoreUnused (cells); return rawOf (*s); };
+        for (auto [host, guest, want] : { std::tuple<int, int, bool> { 16, 16, true }, { 16, 12, false }, { 16, 17, false }, { 12, 16, false }, { 16, 64, false } })
+        {
+            const auto h = one (host, 0), g = one (guest, 0); int ha, hs, ga, gs; chunk (h, ha, hs); chunk (g, ga, gs); juce::MemoryBlock m; m.append (h.getData(), (size_t) ha); m.append ((const char*) g.getData() + ga, (size_t) gs); m.append ((const char*) h.getData() + ha + hs, h.getSize() - (size_t) (ha + hs));
+            juce::MemoryOutputStream o; { juce::GZIPCompressorOutputStream gz (o, 1); gz.write (m.getData(), m.getSize()); } auto x = std::make_unique<Song>(); juce::String w; if (readSong (o.getData(), o.getDataSize(), *x, w) != want) bad.add ("a block of " + juce::String (host) + " lines with the grid of one of " + juce::String (guest) + (want ? " refused: " + w : " opened"));
+        }
+        auto s = song (16); auto& g = grid (*s, 0, 2, 3, 2); for (auto& c : g.cells) c = note (36, 1, 0xE, 0x34); s->blocks[0].lines = 10; const auto d = writeSong (*s); Song b; juce::String e; if (! readSong (d.getData(), d.getSize(), b, e) || (int) b.blocks[0].grids[0].cells.size() != 15) bad.add ("a block made shorter: " + e);
+        s->blocks[0].lines = 20; fitGrids (s->blocks[0]); const auto d2 = writeSong (*s); if (! readSong (d2.getData(), d2.getSize(), b, e) || (int) b.blocks[0].grids[0].cells.size() != 30 || b.blocks[0].grids[0].cells[23].note != 36) bad.add ("and longer again: " + e);
+    }
+    check (bad.isEmpty(), "review: layers follow a delayed note; delayed, late and early notes keep their own places; the other tracks' chances are untouched; a file's grid must fit its block exactly " + bad.joinIntoString ("; "));
+    // 6. editing
+    bad.clear();
+    {
+        auto near = [&] (const char* what, const std::vector<int>& x, const std::vector<int>& y, double most) { double off = 0; if (x.size() != y.size() || x.empty()) { bad.add (juce::String (what) + ": " + juce::String ((int) x.size()) + " notes and " + juce::String ((int) y.size())); return; } for (size_t i = 0; i < x.size(); ++i) off = std::max (off, (double) std::abs (x[i] - y[i])); if (off > most) bad.add (juce::String (what) + ": off by " + juce::String (off) + " samples"); };
+        for (auto [n, d] : ratios)
+        {
+            auto s = song (16); for (int l = 0; l < 16; l += 2) s->blocks[0].at (l, 2) = note (36); s->blocks[0].at (6, 2) = note (36, 1, 0x16, 0x30); const auto heard = starts (play (*s, (int) (L * 16) - 200)); const auto was = writeSong (*s); auto keep = s->blocks[0];
+            auto r = setTrackGrid (s->blocks[0], 2, n, d, GridNotes::KeepTiming); if (! r.complete() || r.kept != 8) bad.add ("to " + juce::String (n) + " in " + juce::String (d) + ": " + juce::String (r.kept) + " kept, " + juce::String (r.moved) + " moved, " + juce::String (r.lost) + " lost");
+            near ("the same tune in the grid", heard, starts (play (*s, (int) (L * 16) - 200)), L * d / n / 256 + 2); r = setTrackGrid (s->blocks[0], 2, 1, 1, GridNotes::KeepTiming); if (! r.complete() || ! s->blocks[0].grids.empty()) bad.add ("and back"); near ("and back", heard, starts (play (*s, (int) (L * 16) - 200)), L / 100);
+            s->blocks[0] = keep; if (writeSong (*s) != was) bad.add ("UNDO (the block as it was)");
+        }
+        auto s = song (16); for (int l = 0; l < 16; ++l) s->blocks[0].at (l, 1) = note (36 + l); s->blocks[0].at (1, 1).cmd = 0xF; s->blocks[0].at (1, 1).param = 0x90; auto b = s->blocks[0];
+        auto r = setTrackGrid (b, 1, 3, 4, GridNotes::KeepLines); if (r.kept != 12 || r.lost != 4 || r.commands != 1 || trackCell (b, 1, 5)->note != 41 || trackCell (b, 1, 1)->cmd != 0) bad.add ("line for line: " + juce::String (r.kept) + " kept, " + juce::String (r.lost) + " lost, " + juce::String (r.commands) + " commands");
+        r = setTrackGrid (b, 1, 1, 1, GridNotes::Clear); if (r.lost != 12 || ! b.at (0, 1).isEmpty()) bad.add ("cleared"); if (setTrackGrid (b, 1, 5, 4, GridNotes::Clear).ok) bad.add ("a ratio there isn't");
+        b = s->blocks[0]; setTrackGrid (b, 1, 3, 2, GridNotes::KeepLines); if (trackAccepts (b, 1, 1, 0xF, 6) || ! trackAccepts (b, 1, 3, 0xF, 6) || ! trackAccepts (b, 1, 1, 0xC, 6) || trackAccepts (b, 1, 2, 0xE, 0x61) || ! trackAccepts (b, 1, 2, 0xE, 0xD1)) bad.add ("which commands stand where");
+        const auto clip = copyTrack (s->blocks[0], 1, 0, 3); auto p = pasteTrack (b, 1, 21, clip); if (p.put != 3 || p.past != 1 || p.commands != 1 || ! p.otherTiming || trackCell (b, 1, 22)->note != 37) bad.add ("PASTE from ordinary lines: " + juce::String (p.put) + ", " + juce::String (p.past) + ", " + juce::String (p.commands));
+        const auto own = copyTrack (b, 1, 21, 23); p = pasteTrack (b, 1, 0, own); if (p.otherTiming || p.put != 3 || ! (*trackCell (b, 1, 0) == *trackCell (b, 1, 21))) bad.add ("PASTE between the same grids");
+        const auto c0 = *trackCell (b, 1, 5); insertTrackLine (b, 1, 3); if (! trackCell (b, 1, 3)->isEmpty() || ! (*trackCell (b, 1, 6) == c0)) bad.add ("INSERT"); deleteTrackLine (b, 1, 3); if (! (*trackCell (b, 1, 5) == c0) || ! trackCell (b, 1, 23)->isEmpty()) bad.add ("DELETE");
+        if (trackLineNear (b, 1, 2.0) != 3 || trackLineNear (b, 1, 15.9) != 23 || trackLineNear (b, 0, 7.4) != 7 || trackLines (b, 1) != 24) bad.add ("the cursor's line");
+    }
+    check (bad.isEmpty(), "a tune into each grid and back at its time; line for line; clear; COPY / PASTE, INSERT, DELETE; song commands refused between song lines; UNDO " + bad.joinIntoString ("; "));
+    // 7. what else changes blocks, reads them or plays them
+    bad.clear();
+    {
+        auto s = song (8); auto& g = grid (*s, 0, 2, 3, 2); for (int k = 0; k < 12; ++k) g.cells[(size_t) k] = note (30 + k, 5); auto b = s->blocks[0];
+        if (! doubleBlockLength (b) || b.grids[0].cells.size() != 24 || b.grids[0].cells[13].note != 31) bad.add ("DOUBLE"); bool differed = false; if (! halveBlockLength (b, differed) || differed || ! (b.grids == s->blocks[0].grids)) bad.add ("HALVE");
+        auto odd = s->blocks[0]; odd.lines = 7; const auto kept = odd; if (doubleBlockLength (odd) || ! (odd.grids == kept.grids) || odd.lines != 7) bad.add ("DOUBLE where they don't meet: must be refused");
+        Block other; pasteBlockContents (other, s->blocks[0], true); if (! (other.grids == s->blocks[0].grids)) bad.add ("PASTE BLOCK"); if (blockTracksUsed (s->blocks[0]) != 3 || blockLinesUsedFrom (s->blocks[0], 0) != 8 || blockIsEmpty (s->blocks[0])) bad.add ("what a block holds");
+        s->sequence = { 0, 1 }; s->blocks[1].lines = 8; auto c = std::make_unique<Song> (*s); const int made = combinePositions (*c, 0, 1); if (made < 0 || c->blocks[(size_t) made].grids.size() != 1 || c->blocks[(size_t) made].grids[0].cells.size() != 24 || c->blocks[(size_t) made].grids[0].cells[11].note != 41) bad.add ("COMBINE");
+        s->blocks[1].at (0, 2) = note (40); c = std::make_unique<Song> (*s); if (combinePositions (*c, 0, 1) != kCombineGrids) bad.add ("COMBINE with ordinary notes there: must be refused"); s->blocks[1].at (0, 2) = Cell {};
+        if (instrumentUsage (*s, 0).block[4] != 1u << 2) bad.add ("IN USE"); s->instruments[4] = s->instruments[0]; s->instruments[4].name = "E"; s->instruments[3].name = "UNUSED"; const auto plan = planInstrumentPurge (*s); c = std::make_unique<Song> (*s); if (! applyInstrumentPurge (*c, plan) || c->blocks[0].grids[0].cells[0].instr != plan.newIndex[4] + 1 || ! checkInstrumentReferences (*c).empty()) bad.add ("PURGE");
+        TrackPerm perm; for (int t = 0; t < kMaxTracks; ++t) perm[(size_t) t] = t; perm[2] = 0; perm[0] = 1; perm[1] = 2; c = std::make_unique<Song> (*s); if (! applyTrackOrder (*c, perm) || c->blocks[0].grid (0) == nullptr || c->blocks[0].grid (2) != nullptr) bad.add ("TRACK ORDER");
+        auto t = song (6); auto& h = grid (*t, 0, 1, 3, 2); h.cells[3] = note (36, 1, 0xF, 250); t->sequence = { 0 }; const auto tl = songTimeline (*t); const double q = 2.5 / 250 * 6; if (std::abs (tl.lineStart[0][3] - tl.lineStart[0][2] - q) > 1e-6) bad.add ("the song's length: a tempo in a grid's line that is a song line");
+        // the envelopes move as they would without it (they follow the song's lines)
+        auto e = song (16); for (int l = 0; l < 16; l += 2) e->blocks[0].at (l, 0) = note (40, 2); AutoLane lane; lane.target = kModStripBase; lane.param = 0; lane.points = { { 0, 0.2f, 0 }, { 8, 0.9f, 0 }, { 15, 0.4f, 0 } }; const auto flat = play (*e, 200000); e->blocks[0].lanes.push_back (lane); const auto env = play (*e, 200000); if (same (flat, env)) bad.add ("PLANTED: the envelope does nothing"); grid (*e, 0, 2, 4, 3); if (! same (env, play (*e, 200000))) bad.add ("an envelope beside a grid");
+        // a range cut out of the block
+        auto rs = song (8); auto& rg = grid (*rs, 0, 2, 3, 2); for (auto& x : rg.cells) x = note (36); BounceRange br; br.block = 0; br.line0 = 2; br.line1 = 5; br.track0 = 2; br.track1 = 2; if (! gridRangeFault (*rs, br).empty()) bad.add ("a range from a line where they meet"); const auto part = starts (play (*rangeSong (*rs, br), (int) (L * 4) - 200)); if (part.size() != 6) bad.add ("the range's notes: " + juce::String ((int) part.size())); br.line0 = 3; if (gridRangeFault (*rs, br).empty()) bad.add ("a range from between: must be refused"); br.track0 = br.track1 = 0; if (! gridRangeFault (*rs, br).empty()) bad.add ("another track's range");
+        // a MOD: 3 in 4 at speed 6 falls on ticks, so nothing is lost; 3 in 2 has two in a line
+        auto m = song (64); auto& mg = grid (*m, 0, 1, 3, 4); for (auto& x : mg.cells) x = note (36); m->sequence = { 0 }; auto loss = modLoss (*m); if (loss.exact != 48 || loss.lost != 0 || loss.moved != 0) bad.add ("3 in 4 onto the lines: " + juce::String (loss.exact) + " exact, " + juce::String (loss.moved) + " moved, " + juce::String (loss.lost) + " lost");
+        const auto plain = withoutGrids (*m); const auto x1 = starts (play (*m, (int) (L * 30))), x2 = starts (play (*plain, (int) (L * 30))); double off = x1.size() == x2.size() ? 0 : 1e9; for (size_t i = 0; i < std::min (x1.size(), x2.size()); ++i) off = std::max (off, (double) std::abs (x1[i] - x2[i])); if (off > 1) bad.add ("and it isn't heard at the same time"); std::vector<uint8_t> bytes; if (plain->gridTracks() != 0 || ! saveMOD (*plain, bytes).ok) bad.add ("its MOD");
+        auto m2 = song (64); auto& g2 = grid (*m2, 0, 1, 3, 2); for (auto& x : g2.cells) x = note (36); loss = modLoss (*m2); if (loss.notes != 96 || loss.exact + loss.moved + loss.lost != 96 || loss.lost != 32) bad.add ("3 in 2 onto the lines: " + juce::String (loss.exact) + " exact, " + juce::String (loss.moved) + " moved, " + juce::String (loss.lost) + " lost");
+    }
+    check (bad.isEmpty(), "DOUBLE, HALVE, COMBINE, PASTE BLOCK, IN USE, PURGE, TRACK ORDER, the song's length, envelopes, a range, a MOD " + bad.joinIntoString ("; "));
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

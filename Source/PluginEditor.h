@@ -164,6 +164,9 @@ public:
     juce::Rectangle<float> songNameRect;
     std::unique_ptr<juce::TextEditor> songNameEdit;
     void exportMod();
+    enum class ModGrids { None, OntoLines, LeaveOut };
+    void askModGrids (const juce::File&);                    // (item 27: before a MOD is written from a song with tracks' own grids)
+    bool writeModTo (const juce::File&, ModGrids);
     void exportWav();
     void exportSamples();
     void setFullVelocity (bool on);                   // FULL VEL: ignore the controller's velocity (play at 127)

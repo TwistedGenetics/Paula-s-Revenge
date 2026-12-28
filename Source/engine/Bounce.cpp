@@ -1,6 +1,7 @@
 // Paula's Revenge - bouncing a highlighted part of the pattern to audio
 #include <memory>
 #include "Bounce.h"
+#include "GridOps.h"
 #include "MixRouting.h"
 #include "MuteSolo.h"
 #include "FxIdentity.h"
@@ -30,8 +31,9 @@ namespace
 
     int instrumentBefore (const Block& b, int line, int track)
     {
-        for (int l = std::min (line, b.lines - 1); l >= 0; --l)
-            if (b.at (l, track).instr > 0) return b.at (l, track).instr - 1;
+        // (a grid's lines: those that have started by that song line)
+        for (int k = b.grid (track) != nullptr ? trackLineNear (b, track, line + 0.999) : std::min (line, b.lines - 1); k >= 0; --k)
+            if (const auto* c = trackCell (b, track, k); c != nullptr && c->instr > 0 && trackLineAt (b, track, k) < line + 1) return c->instr - 1;
         return -1;
     }
 
@@ -53,17 +55,25 @@ namespace
     };
 }
 
+std::string gridRangeFault (const Song& song, const BounceRange& in)
+{
+    const auto r = clampRange (song, in); std::vector<int> bad; sliceGrids (song.blocks[(size_t) r.block], r.line0, r.line1, &bad);
+    for (int t : bad) if (t >= r.track0 && t <= r.track1) return "TRACK " + std::to_string (t + 1) + " HAS A GRID OF ITS OWN, AND NONE OF ITS LINES STARTS WITH LINE " + std::to_string (r.line0) + ": START THE RANGE WHERE THEY MEET";
+    return {};
+}
+
 std::vector<int> instrumentsInRange (const Song& song, const BounceRange& in)
 {
     const auto r = clampRange (song, in);
     const auto& b = song.blocks[(size_t) r.block];
     std::set<int> used;
     for (int t = r.track0; t <= r.track1; ++t)
-        for (int l = r.line0; l <= r.line1; ++l)
+        for (int l = b.grid (t) != nullptr ? 0 : r.line0; l < trackLines (b, t); ++l)
         {
-            const auto& c = b.at (l, t);
+            const double at = trackLineAt (b, t, l); if (at < r.line0) continue; if (at >= r.line1 + 1) break;
+            const auto* cell = trackCell (b, t, l); if (cell == nullptr) break; const auto& c = *cell;
             if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
-            const int i = c.instr > 0 ? c.instr - 1 : instrumentBefore (b, l, t);
+            int i = c.instr - 1; for (int q = l - 1; i < 0 && q >= 0; --q) i = trackCell (b, t, q)->instr - 1;
             if (i >= 0 && i < kMaxInstruments) used.insert (i);
         }
     return std::vector<int> (used.begin(), used.end());
@@ -87,6 +97,9 @@ Block rangeBlock (const Song& song, const BounceRange& r, int& speed, int& tempo
             drop (c.cmd, c.param); drop (c.cmd2, c.param2);
             part.at (l, t) = c;
         }
+    // (item 27) the tracks with a grid of their own: gridRangeFault has said so where one has no line that starts with the range
+    part.grids = sliceGrids (src, r.line0, r.line1);
+    for (auto& g : part.grids) for (auto& c : g.cells) { auto drop = [] (uint8_t& cmd, uint8_t& p) { if (cmd == 0xB || cmd == 0xD || (cmd == 0xF && p == 0)) { cmd = 0; p = 0; } }; drop (c.cmd, c.param); drop (c.cmd2, c.param2); }
     // (and the block's envelopes, from the first line)
     for (const auto& lane : src.lanes)
     {
@@ -103,18 +116,18 @@ Block rangeBlock (const Song& song, const BounceRange& r, int& speed, int& tempo
     }
     // the first note on each track knows its instrument
     for (int t = r.track0; t <= r.track1; ++t)
-        for (int l = 0; l < part.lines; ++l)
+        for (int l = 0; l < trackLines (part, t); ++l)
         {
-            auto& c = part.at (l, t);
+            auto& c = *trackCell (part, t, l);
             if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
-            if (c.instr == 0) { const int i = instrumentBefore (src, r.line0 + l, t); if (i >= 0) c.instr = (uint8_t) (i + 1); }
+            if (c.instr == 0) { const int i = instrumentBefore (src, r.line0 + (int) trackLineAt (part, t, l), t); if (i >= 0) c.instr = (uint8_t) (i + 1); }
             break;
         }
     // the tempo and speed in force at the first line
     for (int l = 0; l < r.line0; ++l)
         for (int t = 0; t < kMaxTracks; ++t)
         {
-            const auto& c = src.at (l, t);
+            const auto& c = src.startsWith (l, t);
             for (auto [cmd, p] : { std::pair<uint8_t, uint8_t> { c.cmd, c.param }, { c.cmd2, c.param2 } })
                 if (cmd == 0xF && p > 0) { if (p < 0x20) speed = p; else tempo = p; }
         }
@@ -138,6 +151,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         if (lo < 0) { error = "NOTHING IS ROUTED INTO GROUP " + std::to_string (in.group + 1); return false; }
         r.track0 = lo; r.track1 = hi; r.withFx = true;
     }
+    if (error = gridRangeFault (song, r); ! error.empty()) return false;
     const auto used = instrumentsInRange (song, r);
     for (int i : used) (song.instruments[(size_t) i].isMidiOut() ? out.leftOut : out.instruments).push_back (i);
     if (out.instruments.empty())
@@ -155,9 +169,9 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         for (int t = r.track0; t <= r.track1; ++t)
         {
             int cur = r.line0 > 0 ? instrumentBefore (src, r.line0 - 1, t) : -1;
-            for (int l = 0; l < part.lines; ++l)
+            for (int l = 0; l < trackLines (part, t); ++l)
             {
-                auto& c = part.at (l, t);
+                auto& c = *trackCell (part, t, l);
                 if (c.instr > 0 && ! c.muted()) cur = c.instr - 1;
                 if (c.note == 0 || c.note == kNoteOff || c.muted()) continue;   // (item 24: a muted note plays nothing)
                 if (cur != r.onlyInstrument) { c.note = kNoteOff; c.instr = 0; }
@@ -295,6 +309,7 @@ std::unique_ptr<Song> rangeSong (const Song& song, const BounceRange& in)
     for (int l = 0; l < part.lines; ++l)   // (the other tracks silent - their strips still run, so the returns and groups carry only these)
         for (int t = 0; t < kMaxTracks; ++t)
             if (t < r.track0 || t > r.track1) part.at (l, t) = Cell {};
+    part.grids.erase (std::remove_if (part.grids.begin(), part.grids.end(), [&] (const LineGrid& g) { return g.track < r.track0 || g.track > r.track1; }), part.grids.end());
     s->blocks = { part };
     s->sequence = { 0 };   // (played once: the render's tail follows it)
     s->sections.clear();
@@ -415,9 +430,9 @@ ScopeReport instrumentOutsideScope (const Song& song, int ins, const BounceRange
         for (int t = 0; t < nt; ++t)
         {
             int cur = -1;
-            for (int l = 0; l < blk.lines; ++l)
+            for (int k = 0; k < trackLines (blk, t); ++k)
             {
-                const auto& c = blk.at (l, t);
+                const auto* cell = trackCell (blk, t, k); if (cell == nullptr) break; const auto& c = *cell; const int l = (int) trackLineAt (blk, t, k);
                 if (c.instr > 0 && ! c.muted()) cur = c.instr - 1;
                 const bool tbl = (c.cmd == kCmdTable && c.param == ins + 1) || (c.cmd2 == kCmdTable && c.param2 == ins + 1);
                 const bool note = c.note != 0 && c.note != kNoteOff && ! c.muted() && cur == ins;
@@ -486,6 +501,7 @@ OneNotePlace oneNotePlace (const Song& song, int ins, const BounceRange& in)
         }
         if (firstLine[t] >= 0) { pl.tracks.push_back (t); pl.line = pl.line < 0 ? firstLine[t] : std::min (pl.line, firstLine[t]); }
     }
+    for (int t = r.track0; t <= r.track1; ++t) if (blk.grid (t) != nullptr) { pl.tracks.clear(); pl.line = -1; }   // (item 27: C writes one note on a song line - offered for ordinary tracks only)
     for (int t : pl.tracks) if (firstLine[t] == pl.line && ! other[t]) { pl.track = t; break; }
     pl.renderRange = r;
     if (pl.line >= 0) pl.renderRange.line0 = pl.line;

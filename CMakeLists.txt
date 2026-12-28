@@ -86,6 +86,7 @@ add_library(prv_engine STATIC
     Source/engine/Player.cpp
     Source/engine/ModuleIO.cpp
     Source/engine/SongOps.cpp
+    Source/engine/GridOps.cpp
     Source/engine/Commands.cpp
     Source/engine/TimeStretch.cpp
     Source/engine/Slicer.cpp

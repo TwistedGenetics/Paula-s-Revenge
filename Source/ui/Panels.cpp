@@ -6,6 +6,7 @@
 #include "InlineEdit.h"
 #include "../SongFile.h"
 #include "../engine/SongOps.h"
+#include "../engine/GridOps.h"
 #include "../engine/Groove.h"
 #include "../engine/Slicer.h"
 #include "../engine/BreakTools.h"
@@ -1083,7 +1084,7 @@ void SequencePanel::combineSelection()
     proc.history.structure ("COMBINE " + juce::String (b - a + 1) + " POSITIONS");
     int made = -1;
     proc.withLock ([&] { made = combinePositions (proc.song, a, b); });
-    if (made < 0) { proc.history.dropLast(); if (onStatus) onStatus ("CAN'T COMBINE: NO ROOM FOR ANOTHER BLOCK"); return; }
+    if (made < 0) { proc.history.dropLast(); if (onStatus) onStatus (made == kCombineGrids ? "CAN'T COMBINE: A TRACK'S OWN GRID DOESN'T CARRY ON FROM ONE OF THESE BLOCKS TO THE NEXT" : "CAN'T COMBINE: NO ROOM FOR ANOTHER BLOCK"); return; }
     if (proc.editorState.selectionLoop) setLoopSelection (false);
     selectPosition (a);
     if (onStatus) onStatus ("COMBINED POSITIONS " + juce::String (a).paddedLeft ('0', 3) + "-" + juce::String (b).paddedLeft ('0', 3)
@@ -1440,7 +1441,7 @@ BlockPanel::BlockPanel (PaulaProcessor& p, std::function<void()> c)
     lines.onChange = [this, &st] (int v)
     {
         proc.history.block (st.block, "BLOCK LINES", true);
-        proc.withLock ([&] { proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].lines = juce::jlimit (1, kMaxLines, v); });
+        proc.withLock ([&] { proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].lines = juce::jlimit (1, kMaxLines, v); fitGrids (proc.song.blocks[(size_t) proc.song.safeBlock (st.block)]); });
         st.line = std::min (st.line, v - 1);
         changed();
     };
@@ -1695,7 +1696,7 @@ void BlockPanel::clearBlockNow (int b)
 {
     b = proc.song.safeBlock (b);
     proc.history.block (b, "CLEAR BLOCK");
-    proc.withLock ([&] { auto& blk = proc.song.blocks[(size_t) b]; for (int l = 0; l < blk.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) blk.at (l, t) = Cell {}; });
+    proc.withLock ([&] { auto& blk = proc.song.blocks[(size_t) b]; for (int l = 0; l < blk.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) blk.at (l, t) = Cell {}; for (auto& g : blk.grids) std::fill (g.cells.begin(), g.cells.end(), Cell {}); });
     changed();
     if (onStatus) onStatus ("BLOCK " + juce::String (b).paddedLeft ('0', 3) + " CLEARED (CMD+Z: UNDO)");
 }
@@ -2238,7 +2239,7 @@ void InstrumentPanel::askClearInstrument()
     const juce::String what = "INSTRUMENT " + juce::String::toHexString (idx + 1).toUpperCase().paddedLeft ('0', 2) + (in.name.empty() ? juce::String() : " " + juce::String (in.name).toUpperCase());
     if (! instrumentHoldsSomething (in) && ! proc.song.mixer.instrumentChain (idx)) { status (what + " IS EMPTY - NOTHING TO CLEAR"); return; }
     int notes = 0;
-    for (const auto& b : proc.song.blocks) for (const auto& row : b.rows) for (const auto& c : row) notes += c.instr == idx + 1;
+    for (const auto& b : proc.song.blocks) b.allCells ([&] (const Cell& c) { notes += c.instr == idx + 1; });
     juce::Component::SafePointer<InstrumentPanel> safe (this);
     std::vector<MenuItem> items;
     items.push_back ({ "CLEAR " + what + ": ITS SOUND, SETTINGS AND EFFECTS (UNDO BRINGS IT BACK)", [safe] { if (safe != nullptr) safe->clearInstrument(); } });
@@ -2845,7 +2846,7 @@ void InstrumentPanel::showLayerTrackMenu (int r, int from)
         if (t == from) continue;
         bool empty = true;
         for (const auto& b : song.blocks)
-            for (int l = 0; l < b.lines && empty; ++l) if (b.at (l, t).note != 0) empty = false;
+            for (int l = 0; l < trackLines (b, t) && empty; ++l) if (const auto* c = trackCell (b, t, l); c != nullptr && c->note != 0) empty = false;
         items.push_back ({ "PLAY ON TRACK " + juce::String (t + 1) + (empty ? " (EMPTY)" : " (ITS OWN NOTES PLAY INSTEAD)"),
                            [safe, r, from, t] { if (safe != nullptr) safe->setLayer (r, from, t); } });
     }

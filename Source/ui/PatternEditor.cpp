@@ -3637,9 +3637,9 @@ void PatternEditor::doubleBlock()
     const int b = proc.song.safeBlock (st.block);
     const int n = proc.song.blocks[(size_t) b].lines;
     if (n * 2 > kMaxLines) { if (onStatus) onStatus ("CAN'T DOUBLE: BLOCKS CAN HAVE UP TO 256 LINES"); return; }
-    pushUndo (b, "DOUBLE BLOCK LENGTH");
     Block copy = proc.song.blocks[(size_t) b];
-    doubleBlockLength (copy);
+    if (! doubleBlockLength (copy)) { if (onStatus) onStatus ("CAN'T DOUBLE: A TRACK'S OWN GRID HAS NO LINE STARTING AT LINE " + juce::String (n)); return; }
+    pushUndo (b, "DOUBLE BLOCK LENGTH");
     proc.withLock ([&] { std::swap (proc.song.blocks[(size_t) b], copy); });
     if (onStatus) onStatus ("BLOCK " + juce::String (b).paddedLeft ('0', 3) + " IS NOW " + juce::String (n * 2) + " LINES: LINES "
                             + juce::String (n).paddedLeft ('0', 3) + "-" + juce::String (n * 2 - 1).paddedLeft ('0', 3) + " REPEAT THE FIRST HALF");

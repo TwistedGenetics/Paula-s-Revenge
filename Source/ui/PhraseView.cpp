@@ -1,4 +1,5 @@
 // Paula's Revenge - PHRASES on an instrument's PARAMS page
+#include "../engine/GridOps.h"
 #include "PhraseView.h"
 #include "ChoiceBox.h"
 
@@ -141,7 +142,7 @@ void PhraseView::setLines (int lines)
     lines = juce::jlimit (1, kMaxLines, lines);
     const int b = c->block;
     proc.history.block (b, "PHRASE LINES");
-    proc.withLock ([&] { proc.song.blocks[(size_t) b].lines = lines; });
+    proc.withLock ([&] { proc.song.blocks[(size_t) b].lines = lines; fitGrids (proc.song.blocks[(size_t) b]); });
     refresh();
     if (onChanged) onChanged();
     if (onStatus) onStatus ("PHRASE " + hex2 (sel + 1) + ": " + juce::String (lines) + " LINES");

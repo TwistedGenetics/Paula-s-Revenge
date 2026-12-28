@@ -1780,7 +1780,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
             chunks.push_back ({ "RMEQ", true, q.getMemoryBlock() });
         }
         // "LGRD" (REQUIRED; item 27 / D7, STUDY: not reviewed): tracks with a grid of their own. Layout 1; how many; for each, by block then track: the block, the track, the
-        // ratio (its lines, the song's), how many cells, the cells. The block's ordinary cells for such a track are empty. An earlier build would play nothing there: it refuses
+        // ratio (its lines, the song's), how many cells - exactly those that start inside the block, or the chunk is refused -, the cells. The block's ordinary cells for such a track don't play. An earlier build would play nothing there: it refuses
         if (song.gridTracks() > 0)
         {
             juce::MemoryOutputStream c; c.writeByte (1); c.writeShortBigEndian ((short) song.gridTracks());
@@ -1789,8 +1789,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 std::vector<const LineGrid*> gs; for (const auto& g : song.blocks[b].grids) gs.push_back (&g); std::sort (gs.begin(), gs.end(), [] (auto* x, auto* y) { return x->track < y->track; });
                 for (const auto* g : gs)
                 {
-                    c.writeShortBigEndian ((short) b); c.writeByte ((char) g->track); c.writeByte ((char) g->num); c.writeByte ((char) g->den); c.writeShortBigEndian ((short) g->cells.size());
-                    for (const auto& x : g->cells) for (uint8_t v : { x.note, x.instr, x.cmd, x.param, x.cmd2, x.param2 }) c.writeByte ((char) v);
+                    c.writeShortBigEndian ((short) b); c.writeByte ((char) g->track); c.writeByte ((char) g->num); c.writeByte ((char) g->den); const int cells = LineGrid::count (song.blocks[b].lines, g->num, g->den); c.writeShortBigEndian ((short) cells);
+                    for (int k = 0; k < cells; ++k) { const Cell x = k < (int) g->cells.size() ? g->cells[(size_t) k] : Cell {}; for (uint8_t v : { x.note, x.instr, x.cmd, x.param, x.cmd2, x.param2 }) c.writeByte ((char) v); }
                 }
             }
             chunks.push_back ({ "LGRD", true, c.getMemoryBlock() });
@@ -2021,10 +2021,9 @@ static bool applyLineGrids (const juce::MemoryBlock& data, Song& s)
     {
         if (left() < 7) return false;
         const int b = (uint16_t) r.readShortBigEndian(), t = (uint8_t) r.readByte(); LineGrid g; g.track = t; g.num = (uint8_t) r.readByte(); g.den = (uint8_t) r.readByte(); const int cells = (uint16_t) r.readShortBigEndian();
-        if (b >= (int) s.blocks.size() || t >= kMaxTracks || ! LineGrid::known (g.num, g.den) || b * kMaxTracks + t <= last || cells > LineGrid::count (kMaxLines, g.num, g.den) || left() < cells * 6) return false;
+        if (b >= (int) s.blocks.size() || t >= kMaxTracks || ! LineGrid::known (g.num, g.den) || b * kMaxTracks + t <= last || cells != LineGrid::count (s.blocks[(size_t) b].lines, g.num, g.den) || left() < cells * 6) return false;
         last = b * kMaxTracks + t;
         for (int k = 0; k < cells; ++k) { Cell c; for (uint8_t* v : { &c.note, &c.instr, &c.cmd, &c.param, &c.cmd2, &c.param2 }) *v = (uint8_t) r.readByte(); g.cells.push_back (c); }
-        for (int l = 0; l < s.blocks[(size_t) b].lines; ++l) if (! (s.blocks[(size_t) b].at (l, t) == Cell {})) return false;   // (two sets of notes for one track: not something this writes)
         s.blocks[(size_t) b].grids.push_back (std::move (g));
     }
     return left() == 0;

@@ -179,11 +179,16 @@ struct LineGrid
     std::vector<Cell> cells;                 // (its own lines; the block's ordinary cells for this track stay empty)
     static bool known (int n, int d) { return (n == 3 && d == 2) || (n == 3 && d == 4) || (n == 4 && d == 3); }
     static int count (int lines, int n, int d) { return (lines * n + d - 1) / d; }   // those that start inside the block
+    int held (int lines) const { return std::min ((int) cells.size(), count (lines, num, den)); }   // (cells past the block's end are kept while it is open, as ordinary lines are, and not saved)
+    int songLine (int k) const { return k * den / num; }   // the song line it starts in
     int startsOn (int line) const { return (line * num) % den == 0 ? line * num / den : -1; }       // the one that starts with this song line
     int startsInside (int line) const { const int k = line * num / den + 1; return k * den < (line + 1) * num ? k : -1; }   // the one that starts after it and before the next (never two)
     double into (int k, int line) const { return (double) (k * den - line * num) / num; }            // how far into that song line (0..1)
     bool operator== (const LineGrid& o) const { return track == o.track && num == o.num && den == o.den && cells == o.cells; }
 };
+
+// a command that moves the whole song (F, B, D, E6, EE): it belongs to a song line, never between two
+inline bool isSongCommand (uint8_t cmd, uint8_t param) { return cmd == 0xF || cmd == 0xB || cmd == 0xD || (cmd == 0xE && ((param >> 4) == 6 || (param >> 4) == 14)); }
 
 struct Block
 {
@@ -193,12 +198,23 @@ struct Block
     std::vector<AutoLane> lanes;       // AUTOMATION envelopes
     std::vector<LineGrid> grids;       // (item 27, STUDY) tracks with a grid of their own: copied, cloned and moved with the block
     const LineGrid* grid (int track) const { for (const auto& g : grids) if (g.track == track) return &g; return nullptr; }
+    LineGrid* grid (int track) { for (auto& g : grids) if (g.track == track) return &g; return nullptr; }
+    // every cell the block holds, lines past its end and tracks' own grids too
+    template <typename Fn> void allCells (Fn&& fn) const { for (const auto& r : rows) for (const auto& c : r) fn (c); for (const auto& g : grids) for (const auto& c : g.cells) fn (c); }
+    template <typename Fn> void allCells (Fn&& fn) { for (auto& r : rows) for (auto& c : r) fn (c); for (auto& g : grids) for (auto& c : g.cells) fn (c); }
+    // the cell that starts with a song line on a track (nothing, where a grid's line and the song's don't meet)
+    const Cell& startsWith (int line, int track) const
+    {
+        static const Cell none {}; if (grids.empty()) return at (line, track);
+        const auto* g = grid (track); if (g == nullptr) return at (line, track);
+        const int k = g->startsOn (line); return k >= 0 && k < (int) g->cells.size() ? g->cells[(size_t) k] : none;
+    }
     AutoLane* lane (int target, int param) { for (auto& l : lanes) if (l.target == target && l.param == param) return &l; return nullptr; }
     const AutoLane* lane (int target, int param) const { for (auto& l : lanes) if (l.target == target && l.param == param) return &l; return nullptr; }
 
     Cell&       at (int line, int track)       { return rows[(size_t) line][(size_t) track]; }
     const Cell& at (int line, int track) const { return rows[(size_t) line][(size_t) track]; }
-    void clear() { for (auto& r : rows) r.fill (Cell{}); }
+    void clear() { for (auto& r : rows) r.fill (Cell{}); grids.clear(); }
 };
 
 // Times in seconds, sustain 0..1
@@ -659,7 +675,7 @@ struct Song
     // (PF-007) the pattern's fades and the kept ProTracker marks: how many of each
     template <typename Fn> void eachCell (Fn&& fn) const   // every cell the pattern holds, those of a track's own grid too (item 27, STUDY)
     {
-        for (const auto& b : blocks) { for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) fn (b.at (l, t)); for (const auto& g : b.grids) for (const auto& c : g.cells) fn (c); }
+        for (const auto& b : blocks) { for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) fn (b.at (l, t)); for (const auto& g : b.grids) for (int k = 0; k < g.held (b.lines); ++k) fn (g.cells[(size_t) k]); }
     }
     std::pair<int, int> fades() const
     {
@@ -669,12 +685,12 @@ struct Song
     }
     int reverbThrows() const { int n = 0; eachCell ([&] (const Cell& c) { n += (c.cmd == kCmdVerb) + (c.cmd2 == kCmdVerb); }); return n; }   // (PF-013)
     // (item 27, STUDY) every cell the song plays, those of a track's own grid too
-    int gridNotes() const { int n = 0; for (const auto& b : blocks) for (const auto& g : b.grids) for (const auto& c : g.cells) n += c.note != 0; return n; }   // (what a MOD can't hold: asked about before SAVE MOD)
+    int gridNotes() const { int n = 0; for (const auto& b : blocks) for (const auto& g : b.grids) for (int k = 0; k < g.held (b.lines); ++k) n += g.cells[(size_t) k].note != 0; return n; }   // (what a MOD can't hold: asked about before SAVE MOD)
     int gridTracks() const { int n = 0; for (const auto& b : blocks) n += (int) b.grids.size(); return n; }
     // what a module or a song from before fades holds as E3x / EFx never was a fade: kept, and silent
     void keepProTrackerFades()
     {
-        for (auto& b : blocks) for (auto& r : b.rows) for (auto& c : r) { if (isFadeCommand (c.cmd, c.param)) c.cmd = kCmdPtLegacy; if (isFadeCommand (c.cmd2, c.param2)) c.cmd2 = kCmdPtLegacy; }
+        for (auto& b : blocks) b.allCells ([] (Cell& c) { if (isFadeCommand (c.cmd, c.param)) c.cmd = kCmdPtLegacy; if (isFadeCommand (c.cmd2, c.param2)) c.cmd2 = kCmdPtLegacy; });
     }
     int mutedNotes() const { int n = 0; eachCell ([&] (const Cell& c) { n += c.muted(); }); return n; }
     bool usesMutedNotes() const { return mutedNotes() > 0; }

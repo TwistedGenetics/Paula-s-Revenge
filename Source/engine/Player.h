@@ -613,14 +613,21 @@ private:
     // (item 27, STUDY: option B) a track's own grid: the song's clock stays the only one; what starts inside a song line starts at its exact sample
     void scheduleGrids();
     void fireGrid (int ch);
-    void gridEarly (const LineGrid& g, int k, int ch);
+    void gridEarly (const Block& b, const LineGrid& g, int k, int ch);
     struct GridRun { long long left = -1; int block = 0, k = 0; } gridRun[kMaxTracks];
+    // a grid cell's delayed note (EDx; its layers' too) and its next line's early one (M81-MFF): each its own, as a delayed and an early note are on an ordinary track, so neither takes the other's place
+    struct GridNote { Cell cell; long long left = -1; double lateBy = 0; int from = -1; } gridLate[kMaxTracks], gridSoon[kMaxTracks];
+    void playGridNote (GridNote& n, int ch, bool delayed);
+    void dropGridLate (int from) { for (auto& n : gridLate) if (n.from == from) n.left = -1; gridSoon[from].left = -1; }   // (the next line of its track: a delay that long never sounds, as on an ordinary track; an early note the clock overtook starts with its line)
+    // the tracks whose notes come from a grid draw their chances from numbers of their own: every other track's Kxx, Xxy and tables run as they would without the grid
+    bool gridVoice[kMaxTracks] {}; uint32_t gridRng = 0x7F4A7C15u;
     bool gridBusy = false;
     double lineScale = 1.0;     // (a grid's line in song lines, while one of its cells is handled; else 1)
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;
-    uint32_t nextRandom() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+    uint32_t nextRandom (int ch = -1) { auto& r = ch >= 0 && ch < kMaxTracks && gridVoice[ch] ? gridRng : rng; r ^= r << 13; r ^= r >> 17; r ^= r << 5; return r; }
+    uint32_t nextRandom (const Voice& v) { return nextRandom ((int) (&v - voices)); }
     void advanceLine();
     void renderChunk (float* left, float* right, int numSamples);
     float masterPkL = 0.0f, masterPkR = 0.0f;   // (E02) this chunk's peak as the master leaves its fader
@@ -731,7 +738,7 @@ private:
     const Song* song = nullptr;
     double sampleRate = 44100.0;
     Mode mode = Mode::Stopped;
-    void setMode (Mode m) { mode = m; for (auto& g : gridRun) g.left = -1; gridBusy = false; uiMode.store ((int) m, std::memory_order_relaxed); }   // (MF-003: every change, published)
+    void setMode (Mode m) { mode = m; for (auto& g : gridRun) g.left = -1; for (auto& g : gridLate) g.left = -1; for (auto& g : gridSoon) g.left = -1; gridBusy = false; uiMode.store ((int) m, std::memory_order_relaxed); }   // (MF-003: every change, published)
 
     Voice voices[kVoices];
 
