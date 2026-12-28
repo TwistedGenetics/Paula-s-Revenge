@@ -26,6 +26,12 @@ public:
     void rebaseline (bool fx, int index);
 
     static constexpr int kSettleMs = 450;   // quiet this long after the last touch: one undo step
+    static constexpr int kFreshenMs = 5000; // stopped and untouched: the starting point is read again this often
+    // (PW.10 review s4A, PB-034) reading an Audio Unit's settings goes through the plug-in's whole state, on the window's thread. One that takes long is
+    // asked less often: stepping through its presets reads it once at the end, not after each. A quick one, and every VST3, is read as before
+    static inline juce::String costlyFormat { "AudioUnit" };   // (tests put their own here)
+    static uint32_t settleMs (bool costly, double readMs)  { return ! costly || readMs <= 20.0 ? (uint32_t) kSettleMs : (uint32_t) juce::jlimit ((double) kSettleMs, 2000.0, 10.0 * readMs); }
+    static uint32_t freshenMs (bool costly, double readMs) { return ! costly || readMs <= 20.0 ? (uint32_t) kFreshenMs : (uint32_t) juce::jlimit ((double) kFreshenMs, 60000.0, 200.0 * readMs); }
 
 private:
     struct Tap : juce::AudioProcessorListener
@@ -54,6 +60,8 @@ private:
         std::vector<uint8_t> baseline;          // the settings before the user's next touch
         uint32_t ignoreUntil = 0;
         uint32_t baselineAt = 0;
+        double readMs = 0;                      // how long its settings took to read last time
+        bool costly = false;                    // (an Audio Unit)
     };
 
     void timerCallback() override;

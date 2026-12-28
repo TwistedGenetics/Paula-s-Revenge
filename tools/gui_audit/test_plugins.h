@@ -149,8 +149,10 @@ public:
     void setCurrentProgram (int) override {}
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
+    static inline std::atomic<int> stateReads { 0 }, stateMillis { 0 };   // (PB-034: how often the settings are asked for, and how long that takes)
     void getStateInformation (juce::MemoryBlock& d) override
     {
+        ++stateReads; if (const int ms = stateMillis.load(); ms > 0) juce::Thread::sleep (ms);
         juce::MemoryOutputStream os (d, false);
         os.writeFloat (gain->get()); os.writeFloat (tone->get()); os.writeInt (marker);
     }
