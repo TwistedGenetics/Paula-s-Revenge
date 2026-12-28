@@ -1,5 +1,6 @@
 // Paula's Revenge - replayer and Paula-style output stage
 #include "Player.h"
+#include "Commands.h"
 #include "FxIdentity.h"
 #include "Groove.h"
 #include <bit>      // (PB-008 active-tail study: std::countr_zero / countr_one over the busy masks)
@@ -729,6 +730,11 @@ void Player::stop()
     for (int i = 0; i < kMaxTracks; ++i) { chopPad[i] = -1; chopPadLines[i] = 0; }   // (synthAllOff let the pads go)
     if (feedbackRidden && song != nullptr) { mixerEngine.setFeedbackRide (song->mixer, -1.0f); feedbackRidden = false; }
     for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = -1; }
+    if (! stopReleaseApplies())   // (PF-007: a written fade under way stops with the song, as the notes do)
+    {
+        for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); tails[k].fadeCmd) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
+        for (uint32_t m = quickBusy; m != 0; m &= m - 1) if (const int q = std::countr_zero (m); quick[q].fadeCmd) { quick[q].active = false; quickBlep[q].reset(); quickBusy &= ~(1u << q); }
+    }
 }
 
 // (DSP-Lab round 15, PB-008 STOP study) Each sounding track voice carries on in a tail and ends over stopReleaseMs. Only a
@@ -973,6 +979,13 @@ void Player::processRow()
                  && ! (c.has (C_K, chance) && (nextRandom() % 255u) >= chance)          // Kxx: this step doesn't play this time
                  && ! (c.has (kCmdCond, cond) && ! conditionPlays (cond, passNo, fillNow));   // ?xy: not on this pass
     }
+    // (PF-007) how long this step lasts, for E30: the last speed, tempo and line delay written on it count from its first tick
+    {
+        int sp = speed, bpm = tempo, again = 0;
+        auto timing = [&] (uint8_t cm, uint8_t pa) { if (cm == 0xF && pa > 0) { if (pa < 0x20) sp = pa; else bpm = pa; } else if (cm == 0xE && (pa >> 4) == 0xE) again = pa & 15; };
+        for (int ch = 0; ch < nt; ++ch) if (plays[ch]) { const Cell& c = b.at (line, ch); timing (c.cmd, c.param); timing (c.cmd2, c.param2); }
+        rowLen = sampleRate * 2.5 / std::max (1.0, tempoOverride > 0 ? tempoOverride : (double) bpm) * std::max (1, sp) * (1 + again);
+    }
     // (v0.95) LAYER: an instrument playing another track's notes on its own track
     int layerOf[kMaxTracks];
     std::fill (std::begin (layerOf), std::end (layerOf), -1);
@@ -1039,6 +1052,7 @@ void Player::scheduleEarlyNotes()
         const double early = std::min (1.0, (m - 0x80) / 128.0);
         v.microCell = c;
         v.microDelay = (long long) std::max (0.0, lineSamples() * (1.0 - early));
+        v.lateBy = -lineSamples() * early;
         v.earlyDone = true;
     }
 }
@@ -1069,7 +1083,7 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int
 }
 
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
-void Player::startTail (Voice& v, int ch, double ms)
+void Player::startTail (Voice& v, int ch, double ms, bool written)
 {
     const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
     v.prevInstr = -1;
@@ -1114,7 +1128,8 @@ void Player::startTail (Voice& v, int ch, double ms)
     }
     else if (stopping)
         shortenFade (t, relLen);   // (checkpoint 8, DSP-Lab round 15 point 1) ... but ends within the release if it is longer
-    if (stopping) ++stopReleases;
+    if (written) t.fadeCmd = true;   // (PF-007)
+    else if (stopping) ++stopReleases;
     t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
     if (options.usesBlep() && ch < kVoices)
@@ -1126,9 +1141,51 @@ void Player::startTail (Voice& v, int ch, double ms)
     }
 }
 
+// (PF-007, docs/engineering/PF_007_FADE_COMMAND_SPEC.md) The lengths of EF1-EFF; the shorter wins where both columns hold a fade
+double Player::fadeSamples (const Cell& c, double lateBy) const
+{
+    double n = -1.0;
+    auto one = [&] (uint8_t cm, uint8_t pa)
+    {
+        if (! isFadeCommand (cm, pa)) return;
+        const int y = pa & 15;
+        double s = -1.0;
+        if ((pa >> 4) == 0xF) { if (y > 0) s = sampleRate * kFadeMs[y] / 1000.0; }     // (EF0: nothing)
+        else s = y > 0 ? samplesPerTick() * y : rowLen - lateBy;                        // (E30: to the end of the step)
+        if (s >= 1.0 && (n < 0.0 || s < n)) n = s;
+    };
+    one (c.cmd, c.param); one (c.cmd2, c.param2);
+    return n;
+}
+
+void Player::fadeSounding (Voice& v, int ch, double samples, int newInstr)
+{
+    if (samples < 1.0 || ! v.active || v.instr < 0) return;
+    if (newInstr > 0 && newInstr - 1 != v.instr)
+    {
+        // (the step names another instrument, without a note: the sound ends as the one it is)
+        v.prevInstr = -1;
+        startTail (v, ch, samples * 1000.0 / sampleRate, true);
+        v.active = false;
+        return;
+    }
+    const int n = std::max (1, (int) std::lround (samples));
+    if (v.fadeOut > 0) shortenFade (v, n);                       // (one under way: the shorter)
+    else { v.fadeLen = v.fadeOut = n; v.fadeShape = 1; }
+    v.fadeCmd = true; v.tblReleased = true;                      // (its table goes on, and doesn't start it again)
+}
+
 void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
 {
     if (v.instr < 0) { v.active = false; return; }
+    // (PF-007) a fade on the note's step: what was sounding fades in a tail, under this note, which starts as it would without it
+    if (! phraseTriggering && ch >= 0 && ch < kMaxTracks && v.active)
+        if (const double fd = fadeSamples (chordSource != nullptr ? *chordSource : cell, v.lateBy); fd >= 1.0)
+        {
+            startTail (v, ch, fd * 1000.0 / sampleRate, true);
+            const auto& nin = song->instruments[(size_t) v.instr];
+            if (nin.hasPhrase() || ! nin.hasData() || ! instrumentIsOn (v.instr)) v.active = false;   // (nothing takes its place here: it is in the tail only)
+        }
     if (! phraseTriggering && ch >= 0 && ch < kMaxTracks)
     {
         phrase[ch].instr = -1;   // (a new note ends the phrase that was playing)
@@ -1153,7 +1210,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         return;
     }
     startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
-    v.fadeOut = 0; v.fadeShape = 0;
+    v.fadeOut = 0; v.fadeShape = 0; v.fadeCmd = false;
     monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
     if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
@@ -1698,6 +1755,7 @@ void Player::releaseVoice (Voice& v)
     if (! in.volEnv.on)
     {
         // classic tracker: OFF cuts. (PB-008 study only: the cut fades in a tail instead)
+        if (v.fadeCmd && v.fadeOut > 0) return;   // (PF-007: a fade under way finishes instead of the cut)
         if (tailStudyMs > 0.0 && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices)); }
         v.active = false; return;
     }
@@ -1932,9 +1990,9 @@ void Player::shapeVoice (Voice& v, float& l, float& r)
     }
 }
 
-bool Player::fixedPan (int ch, float& pos) const
+bool Player::fixedPan (int ch, float& pos) const { return fixedPanOf (voices[ch], ch, pos); }
+bool Player::fixedPanOf (const Voice& v, int ch, float& pos) const
 {
-    const Voice& v = voices[ch];
     auto toPos = [] (int p) { return std::clamp ((float) p / 127.5f - 1.0f, -1.0f, 1.0f); };
     if (v.pan >= 0) { pos = toPos (v.pan); return true; }                                   // 8xx / E8x / X2y
     if (ch < kMaxTracks && song->trackPan[ch] >= 0) { pos = toPos (song->trackPan[ch]); return true; }
@@ -1964,6 +2022,7 @@ void Player::processCell (int ch, const Cell& cell)
     const bool early = v.earlyDone;        // the note was already started early (M81-MFF)
     v.earlyDone = false;
     const bool late = cell.has (C_M, p) && p > 0 && p < 0x80 && cell.note > 0 && cell.note <= kNoteMax;
+    if (! early) v.lateBy = 0.0;
 
     if (early)
     {
@@ -1972,7 +2031,7 @@ void Player::processCell (int ch, const Cell& cell)
     else if (late)
     {
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * (p / 128.0));
+        v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.lateBy = (double) v.microDelay;
     }
     else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0)
                                     ? grooveOffset ((GrooveKind) song->grooveKind, song->grooveAmount, line, ch) : 0.0;
@@ -1980,7 +2039,7 @@ void Player::processCell (int ch, const Cell& cell)
     {
         // GROOVE: this line's notes a little late (as a micro-move would)
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * gro);
+        v.microDelay = (long long) (lineSamples() * gro); v.lateBy = (double) v.microDelay;
     }
     else if (edDelay && hasNotePart)
     {
@@ -1989,6 +2048,9 @@ void Player::processCell (int ch, const Cell& cell)
     }
     else
     {
+        // (PF-007) a fade with no note to take the sound's place - or one that slides to it: the sound itself ends over it
+        if (uint8_t g = 0; cell.note == 0 || cell.note > kNoteMax || cell.cmd == 0x3 || cell.cmd == 0x5 || cell.cmd2 == 0x3 || cell.cmd2 == 0x5 || cell.has (C_G, g))
+            fadeSounding (v, ch, fadeSamples (cell, 0.0), cell.note == 0 || cell.note > kNoteMax ? cell.instr : 0);
         setInstrument (v, cell.instr);
         if (cell.note == kNoteOff) releaseVoice (v);
         else if (cell.note > 0 && cell.note <= kNoteMax)
@@ -2213,7 +2275,7 @@ void Player::tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int
         case 0xA: volSlide(); break;
         case 0xE:
             if (x == 0x9 && y > 0 && tick % y == 0 && v.synthNote >= 0) synthRetrigger (v, 0);
-            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
+            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
             if (x == 0xC && tick == y) { v.volume = 0; synthRelease (v); }
             break;
         default: break;
@@ -2228,6 +2290,8 @@ void Player::tickEffects (int ch)
     {
         v.delayTick = -1;
         Cell c = v.delayedCell; c.cmd = 0; c.param = 0;
+        v.lateBy = samplesPerTick() * tick;
+        if (c.note == 0 || c.note > kNoteMax) fadeSounding (v, ch, fadeSamples (v.delayedCell, v.lateBy), c.instr);   // (PF-007: with the delayed note, not before)
         setInstrument (v, c.instr);
         if (c.note == kNoteOff) releaseVoice (v);
         else if (c.note > 0) { chordSource = &v.delayedCell; triggerNote (v, c, ch); chordSource = nullptr; }
@@ -2248,7 +2312,7 @@ void Player::tickEffects (int ch)
     // R: roll / retrigger
     if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.synthNote >= 0)
         synthRetrigger (v, v.rollVolStep * 2);
-    if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.instr >= 0 && song->instruments[(size_t) v.instr].hasData())
+    if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData())
     {
         const auto& ri = song->instruments[(size_t) v.instr];
         v.pos = v.reverse ? (v.regionEnd > 0 ? v.regionEnd : (double) ri.rangeEnd()) - 1.0 : (v.regionStart > 0 ? v.regionStart : (double) ri.rangeStart());
@@ -3255,6 +3319,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
 
         float valL[kVoices] = {}, valR[kVoices] = {};
+        float fdL[kMaxTracks] = {}, fdR[kMaxTracks] = {}; bool anyFd = false;   // (PF-007: fades that go their own way, already placed)
         bool  st[kVoices] = {};
         if (song != nullptr)
         {
@@ -3319,6 +3384,23 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     if (! (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)))
                     {
                         if (t.active) markSounding (t.instr, sl, sr);   // (items 22 + 54: a release tail is its instrument sounding)
+                        if (t.fadeCmd && ch < kMaxTracks)
+                        {
+                            // (PF-007) the old sound keeps its own pan and its own instrument's effects, whatever took its place
+                            float tp = 0, vp = 0; const bool tf = fixedPanOf (t, ch, tp), vf = fixedPan (ch, vp);
+                            const int tc = anyChain && instChain[t.instr] ? t.instr : -1, vc = chainOf (ch);
+                            if (tc != vc || tf != vf || (tf && tp != vp))
+                            {
+                                const auto& ti = song->instruments[(size_t) t.instr]; const bool two = ti.isStereo();
+                                const float ps = tf ? tp : two || ti.asRecorded ? 0.0f : sidePan (ch); float l = 0, r = 0;
+                                if (ti.asRecorded) { l = sl * std::min (1.0f, 1.0f - ps); r = sr * std::min (1.0f, 1.0f + ps); }
+                                else if (two) { l = sl * 0.7f * std::min (1.0f, 1.0f - ps); r = sr * 0.7f * std::min (1.0f, 1.0f + ps); }
+                                else addPanned (sl, ps, l, r);
+                                if (tc >= 0 && mixActive) { instL[tc][i] += l; instR[tc][i] += r; } else { fdL[ch] += l; fdR[ch] += r; anyFd = true; }
+                                peaks[ch] = std::max ({ peaks[ch], std::abs (sl), std::abs (sr) });
+                                return t.active || ! tb.idle();
+                            }
+                        }
                         if (st[ch]) { valL[ch] += sl; valR[ch] += sr; }
                         else if (voices[ch].active || valL[ch] != 0.0f) valL[ch] += (sl + sr) * 0.5f;
                         else { valL[ch] = sl; valR[ch] = sr; st[ch] = t.active && song->instruments[(size_t) t.instr].isStereo(); if (! st[ch]) valL[ch] = (sl + sr) * 0.5f; }
@@ -3440,6 +3522,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 }
                 trkL[t][i] = tl; trkR[t][i] = tr;
             }
+            if (anyFd) for (int t = 0; t < nt; ++t) { trkL[t][i] += fdL[t]; trkR[t][i] += fdR[t]; }
             if (anyKeyRoute) for (int t = 0; t < nt; ++t) { trkL[t][i] += kls[t]; trkR[t][i] += krs[t]; }   // (live audition: the keys' tracks)
             jamL[i] = jl; jamR[i] = jr;
             ledBuf[i] = ledOn;
@@ -3473,6 +3556,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             for (int t = 0; t < nt; ++t) addVoice (t, 1.0f, sidePan (t), L, R);
         }
         L += jl; R += jr;
+        if (anyFd) for (int t = 0; t < nt; ++t) { L += fdL[t]; R += fdR[t]; }
         outputStage (L, R, ledOn);
         left[i] = L; right[i] = R;
     }

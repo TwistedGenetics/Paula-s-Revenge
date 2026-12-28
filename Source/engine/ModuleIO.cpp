@@ -181,6 +181,7 @@ IOResult loadMOD (const std::vector<uint8_t>& bytes, Song& out)
 
     out = std::move (s);
     res.ok = true;
+    if (res.ok) out.keepProTrackerFades();   // (PF-007: its E3x / EFx are glissando and invert loop - never fades)
     return res;
 }
 
@@ -428,7 +429,7 @@ IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
     const int channels = topUsed ? 16 : upperUsed ? 8 : 4;
     if (topUsed) res.warnings.push_back ("Tracks 9-16 are used: saved as a 16-channel module (16CH) - ProTracker and the real Amiga play only 4 channels.");
 
-    bool tooLong = false, instrTooHigh = false, bigSample = false, rateChanged = false, fxDropped = false;
+    bool tooLong = false, instrTooHigh = false, bigSample = false, rateChanged = false, fxDropped = false; int fadesLeft = 0;
     for (const auto& b : song.blocks) if (b.lines > 64) tooLong = true;
 
     // MOD samples are mono and play at the Amiga C-3 rate: convert copies
@@ -519,6 +520,10 @@ IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
                 Cell c = row < lines ? b.at (row, ch) : Cell{};
                 if (c.muted()) c = Cell {};   // (item 24: a muted note plays nothing - nor in the MOD)
                 if (c.instr > 0 && c.instr <= kMaxInstruments) lastInstr[ch] = c.instr;
+                // (PF-007) a fade would be glissando or invert loop there - which rewrites the sample's loop as it plays: left out, and said. What a MOD
+                // brought in as E3x / EFx goes back out as it came
+                auto fade = [&] (uint8_t& cm, uint8_t& pa) { if (isFadeCommand (cm, pa)) { cm = 0; pa = 0; ++fadesLeft; } else if (cm == kCmdPtLegacy) cm = 0xE; };
+                fade (c.cmd, c.param); fade (c.cmd2, c.param2);
                 // only one ProTracker command fits: keep column 1 if it's 0-F, else column 2
                 if (c.cmd > 15 || (c.fx1Empty() && ! c.fx2Empty()))
                 {
@@ -568,6 +573,7 @@ IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
         if (sliced) res.warnings.push_back ("Slice-to-keys instruments play the whole sample in a MOD.");
     }
     if (rateChanged) res.warnings.push_back ("Samples with their own rate were converted to the Amiga C-3 rate.");
+    if (fadesLeft > 0) res.warnings.push_back (std::to_string (fadesLeft) + (fadesLeft == 1 ? " fade command (E3 / EF) was" : " fade commands (E3 / EF) were") + " left out: ProTracker would play them as glissando / invert loop.");
     if (fxDropped) res.warnings.push_back ("Extended (G-Z) and second-column effects can't go in a MOD and were left out.");
     if (song.blocks.size() > 128) res.warnings.push_back ("MOD files hold 128 patterns at most - extra blocks were left out.");
     if (tooLong) res.warnings.push_back ("Blocks longer than 64 lines were cut to 64 (MOD limit).");

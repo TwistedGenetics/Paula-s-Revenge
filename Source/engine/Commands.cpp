@@ -49,6 +49,7 @@ std::string commandName (int c)
         case '$': return "TABLE";
         case '>': return "HOP";
         case '&': return "TABLE BANK";
+        case '~': return "KEPT FROM A MOD";
         default: return "UNUSED";
     }
 }
@@ -79,6 +80,8 @@ std::string describeCommand (int c, uint8_t p)
                 case 0x0: return head + (y ? "LED FILTER OFF" : "LED FILTER ON");
                 case 0x1: return head + fmt ("FINE SLIDE UP %d", y);
                 case 0x2: return head + fmt ("FINE SLIDE DOWN %d", y);
+                case 0x3: return head + (y ? fmt ("FADE OUT WHAT IS SOUNDING OVER %d TICK%s", y, y == 1 ? "" : "S") : std::string ("FADE OUT WHAT IS SOUNDING OVER THIS STEP"));
+                case 0xF: return head + (y ? fmt ("FADE OUT WHAT IS SOUNDING OVER %d MS", (int) kFadeMs[y]) : std::string ("DOES NOTHING (EF1-EFF: A FADE OUT)"));
                 case 0x4: return head + fmt ("VIBRATO WAVEFORM %d", y);
                 case 0x5: return head + fmt ("FINETUNE %d", y > 7 ? y - 16 : y);
                 case 0x6: return head + (y ? fmt ("LOOP BACK %d TIMES", y) : "SET LOOP START");
@@ -100,6 +103,7 @@ std::string describeCommand (int c, uint8_t p)
         case '@': return head + (p ? fmt ("PLAY THE INSTRUMENT'S PHRASE %02X", (int) p) : std::string ("PLAY THE SAMPLE, NOT A PHRASE"));
         case '$': return head + (p ? fmt ("PLAY WITH INSTRUMENT %02X'S TABLE", (int) p) : std::string ("NO TABLE FOR THIS NOTE"));
         case '&': return head + (p ? fmt ("PLAY WITH TABLE BANK TABLE %02X, THIS NOTE ONLY", (int) p) : std::string ("NO EFFECT (&01-&FF PICK A BANK TABLE)"));
+        case '~': return head + fmt ("PROTRACKER'S E%02X (%s) FROM A MOD - KEPT, PLAYS NOTHING", (int) p, x == 0x3 ? "GLISSANDO" : "INVERT LOOP");
         case '>': return head + (x ? fmt ("TABLE: BACK TO ROW %X, %d MORE TIME%s", y, x, x == 1 ? "" : "S") : fmt ("TABLE: BACK TO ROW %X, FOR EVER", y));
         case '!':
             if (x == 0) return head + (y ? fmt ("DUB ECHO FEEDBACK UP TO %d/15 (!00 PUTS IT BACK)", y) : std::string ("DUB ECHO FEEDBACK BACK TO ITS OWN SETTING"));
@@ -254,6 +258,13 @@ std::vector<CommandPart> commandParts (const CommandInfo& c, bool chop, int pad)
         {
             case 0x0: return { digit ("Y - LED FILTER", false, { { 0, "0 ON" }, { 1, "1 OFF" } }) };
             case 0x4: case 0x7: return { digit ("Y - WAVE", false, { { 0, "0 SINE" }, { 1, "1 RAMP" }, { 2, "2 SQUARE" } }) };
+            case 0x3: return { digit ("Y - TICKS (0 = THE WHOLE STEP)", false, hexes (0, 15, "0 STEP")) };
+            case 0xF:
+            {
+                std::vector<std::pair<int, std::string>> ms;
+                for (int i = 1; i < 16; ++i) ms.push_back ({ i, fmt ("%X %d MS", i, (int) kFadeMs[i]) });
+                return { digit ("Y - HOW LONG", false, ms) };
+            }
             case 0x5: return { digit ("Y - TUNE (8-F FLAT, 1-7 SHARP)", false) };
             case 0x6: return { digit ("Y - REPEATS (0 = MARK THE START)", false, hexes (0, 15, "0 START")) };
             case 0x8: return { digit ("Y - PAN (0 LEFT, F RIGHT)", false) };
@@ -315,6 +326,8 @@ std::vector<uint8_t> commandExamples (const CommandInfo& c, bool chop, int pad)
             case 0x0: return { 0x00, 0x01 };
             case 0x4: case 0x7: return { (uint8_t) (hi | 0), (uint8_t) (hi | 1), (uint8_t) (hi | 2) };
             case 0x6: return { 0x60, 0x63 };
+            case 0x3: return { 0x30, 0x32, 0x36 };
+            case 0xF: return { 0xF5, 0xF8, 0xFC };
             default:  return { c.param, (uint8_t) (hi | 1), (uint8_t) (hi | 6) };
         }
     }
@@ -374,6 +387,7 @@ const std::vector<CommandInfo>& commandList()
         { 0xE, 0x00, true,  "E0", "LED FILTER",        "E00 LED FILTER ON, E01 OFF" },
         { 0xE, 0x11, true,  "E1", "FINE SLIDE UP",     "NUDGES THE PITCH UP ONCE BY Y" },
         { 0xE, 0x21, true,  "E2", "FINE SLIDE DOWN",   "NUDGES THE PITCH DOWN ONCE BY Y" },
+        { 0xE, 0x33, true,  "E3", "FADE OUT (TICKS)",  "FADES THE SOUND ALREADY PLAYING OVER Y TICKS (0: THE WHOLE STEP); A NOTE ON THE SAME STEP STARTS UNTOUCHED, OVER THE FADE" },
         { 0xE, 0x40, true,  "E4", "VIBRATO WAVE",      "0 SINE, 1 RAMP, 2 SQUARE" },
         { 0xE, 0x50, true,  "E5", "FINETUNE",          "TUNES THIS NOTE, 8-F FLAT, 1-7 SHARP" },
         { 0xE, 0x60, true,  "E6", "PATTERN LOOP",      "E60 MARKS THE START, E6Y REPEATS Y TIMES" },
@@ -385,6 +399,7 @@ const std::vector<CommandInfo>& commandList()
         { 0xE, 0xC3, true,  "EC", "NOTE CUT",          "SILENCES THE NOTE AT TICK Y" },
         { 0xE, 0xD3, true,  "ED", "NOTE DELAY",        "STARTS THE NOTE Y TICKS LATE" },
         { 0xE, 0xE1, true,  "EE", "LINE DELAY",        "HOLDS THE WHOLE LINE FOR Y MORE LINES" },
+        { 0xE, 0xF5, true,  "EF", "FADE OUT (TIME)",   "FADES THE SOUND ALREADY PLAYING OVER 1 TO 400 MS, AT ANY TEMPO; A NOTE ON THE SAME STEP STARTS UNTOUCHED, OVER THE FADE" },
         { 0xF, 0x06, false, "F",  "SPEED / TEMPO",     "01-1F TICKS PER LINE, 20-FF BPM, 00 STOPS" },
         { cmdLetter ('G'), 0x06, false, "G", "GLIDE",        "GLIDES TO THE NOTE OVER XX TICKS" },
         { cmdLetter ('H'), 0x40, false, "H", "HIGH-PASS",    "HIGH-PASS FILTER, CUTOFF 00-FF" },
@@ -430,6 +445,7 @@ std::vector<uint8_t> valuesBetween (int c, uint8_t a, uint8_t b, bool choppage, 
         if (c == 0xF) return v != 0;                                    // (F00 stops)
         if (c == 0xE && (x == 0x4 || x == 0x7)) return y <= 2;
         if (c == 0xE && x == 0x0) return y <= 1;
+        if (c == 0xE && x == 0xF) return y > 0;
         if (is ('M')) return v != 0x80;
         if (is ('Z')) return v >= 1 && v <= 0x0F;
         if (is ('U') && ! choppage) return v <= 1;

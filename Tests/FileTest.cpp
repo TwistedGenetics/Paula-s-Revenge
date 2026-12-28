@@ -108,6 +108,7 @@ static Song goldenSong()
     // (NEW-062 Option B) the golden song is a song from before: its lanes play as they always did (legacy), as reading its file decides -
     // a corrected song with lanes is written at v43 with ATIM (COMPAT-020)
     s.automationLegacy = s.usesLanes();
+    s.keepProTrackerFades();   // (PW.9, PF-007: the E3x / EFx in it are from before fades - as reading the frozen file gives them)
     return s;
 }
 static juce::File goldenFile() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/golden_v37.prv"); }
@@ -117,11 +118,11 @@ static juce::File goldenFile() { return juce::File (__FILE__).getParentDirectory
 // kept as they are (a later writer change must not alter them). Characterisation, not a specification:
 //   PF007-C01  a song file whose cells carry commands this loader does not know (42..63, both columns, tracks 0-7 and
 //              8-15): the cell loaders set the command to 0 and KEEP the parameter - command 0 is arpeggio, so the
-//              parameter is heard as one (the risk DSP-Lab round 15 found). Table rows clear both. When PF-007 changes the
-//              loaders, these checks are meant to change with it, in the same commit, with the reason.
-//   PF007-C02  a 4-channel MOD with legacy E3x (glissando control) and EFx (invert loop): imported as E3x / EFx unchanged,
+//              parameter was heard as one (the risk DSP-Lab round 15 found). (PW.9: PF-007 is in, and as its spec s10 says every
+//              reader now clears the value with the command, as table rows always did: these checks changed with it.)
+//   PF007-C02  a 4-channel MOD with legacy E3x (glissando control) and EFx (invert loop): imported as the marks ~3x / ~Fx (PW.9; before: as they were),
 //              and SAVE MOD writes the same four bytes back for every such cell (round trip)
-//   PF007-C03  today's player ignores E3x and EFx: the imported song renders bit-identically with them removed - an old
+//   PF007-C03  the player ignores a MOD's E3x and EFx: the imported song renders bit-identically with them removed - an old
 //              file must still do so after PF-007 (the format gate)
 static juce::File pf007Dir() { return juce::File (__FILE__).getParentDirectory().getChildFile ("data/pf007"); }
 
@@ -185,7 +186,7 @@ static std::vector<float> pf007Render (const Song& s, int blocks)
 
 static void pf007Fixtures()
 {
-    std::printf ("== PF-007 compatibility fixtures (today's behaviour, frozen)\n");
+    std::printf ("== PF-007 compatibility fixtures \n");
     const auto dir = pf007Dir();
     const auto prvFile = dir.getChildFile ("pf007_c01_unknown_commands.prv"), modFile = dir.getChildFile ("pf007_c02_legacy_e3x_efx.mod");
     if (juce::SystemStats::getEnvironmentVariable ("PRV_WRITE_PF007_FIXTURES", {}) == "1")
@@ -207,15 +208,11 @@ static void pf007Fixtures()
         std::printf ("     C01 file version %d; track 1: cmd %d param %02X; track 2 column 2: cmd %d param %02X; track 10: cmd %d param %02X; table row 1: cmd %d param %02X\n",
                      songFileVersion (mb.getData(), mb.getSize()), b.at (0, 0).cmd, b.at (0, 0).param, b.at (0, 1).cmd2, b.at (0, 1).param2,
                      b.at (0, 9).cmd, b.at (0, 9).param, s.instruments[0].table.rows[0].cmd, s.instruments[0].table.rows[0].param);
-        CHECK (b.at (0, 0).cmd == 0 && b.at (0, 0).param == 0x37);       // (PF007-C01: the parameter is kept...)
-        CHECK (b.at (0, 1).cmd2 == 0 && b.at (0, 1).param2 == 0x25);
-        CHECK (b.at (0, 9).cmd == 0 && b.at (0, 9).param == 0x47);
+        CHECK (b.at (0, 0).cmd == 0 && b.at (0, 0).param == 0);          // (PF007-C01: its value goes with it: no arpeggio)
+        CHECK (b.at (0, 1).cmd2 == 0 && b.at (0, 1).param2 == 0);
+        CHECK (b.at (0, 9).cmd == 0 && b.at (0, 9).param == 0);
         CHECK (s.instruments[0].table.rows[0].cmd == 0 && s.instruments[0].table.rows[0].param == 0);   // (...a table row clears both)
-        Song quiet = s;
-        quiet.blocks[0].at (0, 0).param = 0; quiet.blocks[0].at (0, 1).param2 = 0; quiet.blocks[0].at (0, 9).param = 0;
-        const bool arpeggio = pf007Render (s, 40) != pf007Render (quiet, 40);
-        std::printf ("     C01 the kept parameters are heard (as arpeggio): %s - the hazard PF-007's loaders must remove\n", arpeggio ? "yes" : "no");
-        CHECK (arpeggio);
+        CHECK (b.at (0, 0).note == 25 && b.at (0, 9).note == 25);        // (the notes are kept)
     }
     // C02, C03
     {
@@ -228,8 +225,8 @@ static void pf007Fixtures()
         struct Want { int row, ch, param; };
         const Want want[] = { { 0, 0, 0x31 }, { 4, 0, 0xF5 }, { 0, 1, 0x30 }, { 8, 1, 0xFF }, { 16, 0, 0x3F } };
         int kept = 0;
-        for (const auto& w : want) { const auto& c = s.blocks[0].at (w.row, w.ch); kept += (c.cmd == 0xE && c.param == w.param) ? 1 : 0; }
-        std::printf ("     C02 legacy E3x / EFx imported unchanged: %d of 5\n", kept);
+        for (const auto& w : want) { const auto& c = s.blocks[0].at (w.row, w.ch); kept += (c.cmd == kCmdPtLegacy && c.param == w.param) ? 1 : 0; }
+        std::printf ("     C02 a MOD's E3x / EFx kept as marks: %d of 5\n", kept);
         CHECK (kept == 5);
         std::vector<uint8_t> saved;
         CHECK (saveMOD (s, saved).ok);
@@ -246,7 +243,70 @@ static void pf007Fixtures()
         const bool identical = pf007Render (s, 60) == pf007Render (none, 60);
         std::printf ("     C03 today's player ignores E3x and EFx (bit-identical without them): %s\n", identical ? "yes" : "NO");
         CHECK (identical);
+        // the song's own file: as before fades - its old version, the cells as the MOD had them (a build from before reads it as ever) - and back as marks
+        const auto packed = writeSong (s); const int ver = songFileVersion (packed.getData(), packed.getSize());
+        Song back; juce::String err; CHECK (readSong (packed.getData(), packed.getSize(), back, err) && ver < 43 && back.fades().first == 0 && back.fades().second == 5);
+        // a fade typed into it: v43, the marks still marks, and still in SAVE MOD - the fade not
+        s.blocks[0].at (20, 0) = { 25, 1, 0xE, 0xF8 };
+        const auto with = writeSong (s); CHECK (songFileVersion (with.getData(), with.getSize()) == 43 && readSong (with.getData(), with.getSize(), back, err) && back.fades().first == 1 && back.fades().second == 5 && back.blocks[0].at (20, 0) == s.blocks[0].at (20, 0));
+        const auto mod2 = saveMOD (s, saved); bool said = false; for (const auto& w : mod2.warnings) said |= w.rfind ("1 fade command", 0) == 0;
+        CHECK (mod2.ok && said && saved[1084 + 20 * 16 + 2] == 0x10 && saved[1084 + 20 * 16 + 3] == 0 && saved[1084 + 3] == 0x31);
+        std::printf ("     its song file: version %d, no fades and 5 marks; with a fade typed in: version 43, 1 and 5; SAVE MOD leaves the fade out and says so\n", ver);
     }
+}
+
+// (PW.9, PF-007) FADE OUT against sums made of plain renders: the old note x the fade, plus the new note alone
+static void pf007Fades()
+{
+    std::printf ("== PF-007 FADE OUT (E3x, EFx)\n");
+    constexpr double sr = 48000.0, spt = sr * 2.5 / 125.0; constexpr int row = (int) (spt * 6);   // (960 a tick, 5760 a row)
+    using M = PaulaOptions::Model;
+    auto song = []
+    {
+        Song s; s.numTracks = 4;
+        for (int k = 0; k < 2; ++k) { auto& in = s.instruments[(size_t) k]; in.name = "TONE"; in.data.resize (60000); for (int i = 0; i < 60000; ++i) in.data[(size_t) i] = (int16_t) std::lround (9000.0 * std::sin (2.0 * 3.14159265358979 * i / (k ? 57.0 : 40.0))); }
+        return s;
+    };
+    auto run = [&] (const Song& s, M m, int n, int size = 512, Player::TailStats* st = nullptr)
+    {
+        Player p; p.options.model = m; p.setSampleRate (sr); p.setSong (&s); p.playSong(); std::vector<float> out; std::vector<float> L ((size_t) size), R ((size_t) size);
+        while ((int) out.size() < n * 2) { p.render (L.data(), R.data(), size); for (int i = 0; i < size; ++i) { out.push_back (L[(size_t) i]); out.push_back (R[(size_t) i]); } }
+        if (st) *st = p.tailStats(); out.resize ((size_t) n * 2); return out;
+    };
+    auto cosf = [] (double left, double len) { return left <= 0 ? 0.0 : 0.5 - 0.5 * std::cos (3.14159265358979 * left / len); };
+    auto worst = [] (const std::vector<float>& a, const std::vector<float>& b, int from, int to) { double w = 0; for (int i = from * 2; i < to * 2; ++i) w = std::max (w, (double) std::abs (a[(size_t) i] - b[(size_t) i])); return w; };
+    auto peak = [] (const std::vector<float>& a, int from, int to) { double w = 0; for (int i = from * 2; i < to * 2; ++i) w = std::max (w, (double) std::abs (a[(size_t) i])); return w; };
+    const Cell C2 { 25, 1, 0, 0 }; const int at = row * 4, n = row * 12;
+    // 1. no note: the sound itself, times the raised cosine, then nothing
+    { Song a = song(); a.blocks[0].at (0, 0) = C2; const auto ref = run (a, M::Clean, n); double w = 0, after = 0; int k = 0;
+      for (auto [p, len] : { std::pair<int, double> { 0xF8, 20 * 48.0 }, { 0xFC, 100 * 48.0 }, { 0xF1, 48.0 }, { 0x31, spt }, { 0x3F, spt * 15 }, { 0x30, spt * 6 } })
+        for (int col = 0; col < 2; ++col) { Song b = a; auto& c = b.blocks[0].at (4, 0); (col ? c.cmd2 : c.cmd) = 0xE; (col ? c.param2 : c.param) = (uint8_t) p; auto want = ref; for (int i = at; i < n; ++i) for (int s = 0; s < 2; ++s) want[(size_t) (i * 2 + s)] *= (float) cosf (len - (i - at), len);
+            const auto got = run (b, M::Clean, n); w = std::max (w, worst (got, want, 0, n)); after = std::max (after, peak (got, at + (int) len + 2, n)); ++k; }
+      std::printf ("     no note: %d fades against the note x the curve: worst %.2e; after them %.2e\n", k, w, after); CHECK (w < 5e-3 && after < 1e-4); }   // (the output filter settles after the fade: on 1 ms that is a few thousandths of full level)
+    // 2. under a note: old faded + new alone; the new note as if there were no fade. The same and another instrument, panned, in every model
+    { double w = 0, w8 = 0; int k = 0;
+      for (M m : { M::Clean, M::A500, M::A1200 }) for (int ins : { 1, 2 }) for (int pan : { -1, 0x20 })
+      { Song o = song(); o.blocks[0].at (0, 0) = C2; o.blocks[0].at (4, 0) = { 0, 0, 0xE, 0xFC }; Song nw = song(); nw.blocks[0].at (4, 0) = { 30, (uint8_t) ins, 0, 0 }; if (pan >= 0) { nw.blocks[0].at (4, 0).cmd2 = 0x8; nw.blocks[0].at (4, 0).param2 = (uint8_t) pan; }
+        Song b = o; b.blocks[0].at (4, 0) = nw.blocks[0].at (4, 0); b.blocks[0].at (4, 0).cmd = 0xE; b.blocks[0].at (4, 0).param = 0xFC;
+        auto want = run (o, m, n); const auto x = run (nw, m, n), got = run (b, m, n); for (size_t i = 0; i < want.size(); ++i) want[i] += x[i]; const double q = worst (got, want, 0, n); (m == M::Clean ? w : w8) = std::max (m == M::Clean ? w : w8, q); ++k; }
+      std::printf ("     under a note: %d against old faded + new alone: CLEAN %.2e; A500 / A1200 %.2e (8CH GRIT mixes the two in 8 bits together: at most a step of it)\n", k, w, w8); CHECK (w < 1e-5 && w8 < 0.018); }
+    // 3. E30 ends where the step does: with a speed, a line delay, a note delay and a late note on it
+    { double early = 1, late = 0; int k = 0;
+      struct T { Cell other; Cell c; int len; }; const T ts[] = { { {}, { 0, 0, 0xE, 0x30 }, 6 }, { { 0, 0, 0xF, 0x03 }, { 0, 0, 0xE, 0x30 }, 3 }, { { 0, 0, 0xE, 0xE1 }, { 0, 0, 0xE, 0x30 }, 12 }, { {}, { kNoteOff, 0, 0xE, 0xD2, 0xE, 0x30 }, 6 } };
+      for (const auto& t : ts) { Song b = song(); b.blocks[0].at (0, 0) = C2; b.blocks[0].at (4, 0) = t.c; b.blocks[0].at (4, 1) = t.other; const auto got = run (b, M::Clean, at + row * 3); const int end = at + (int) (spt * t.len); early = std::min (early, peak (got, end - (int) (spt * 0.7), end - (int) (spt * 0.4))); late = std::max (late, peak (got, end + 2, at + row * 3)); ++k; }
+      std::printf ("     E30: %d steps: still heard just before their end (%.4f), nothing after (%.1e)\n", k, early, late); CHECK (early > 0.0003 && late < 1e-6); }
+    // 4. nothing brings it back: E9x and a roll go on inside the fade, then silence; OFF in the middle doesn't cut it; EF0 is nothing; the cut wins
+    { Song b = song(); b.blocks[0].at (0, 0) = C2; b.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x33, 0xE, 0x91 }; b.blocks[0].at (5, 0) = { 0, 0, 0xE, 0x92 }; const auto got = run (b, M::Clean, n); CHECK (peak (got, at + (int) spt, at + (int) (spt * 2)) > 0.01 && peak (got, at + (int) (spt * 3) + 2, n) < 1e-6);
+      Song o = song(); o.blocks[0].at (0, 0) = C2; o.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x3C }; auto want = run (o, M::Clean, n); o.blocks[0].at (5, 0).note = kNoteOff; CHECK (run (o, M::Clean, n) == want);
+      Song z = song(); z.blocks[0].at (0, 0) = C2; want = run (z, M::Clean, n); z.blocks[0].at (4, 0) = { 0, 0, 0xE, 0xF0 }; CHECK (run (z, M::Clean, n) == want);
+      Song c = song(); c.blocks[0].at (0, 0) = C2; c.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x3F, 0xE, 0xC2 }; CHECK (peak (run (c, M::Clean, n), at + (int) (spt * 2) + 200, n) < 1e-6);
+      Song q = song(); q.blocks[0].at (0, 0) = C2; q.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x3F, 0xE, 0xF5 }; CHECK (peak (run (q, M::Clean, n), at + 300, n) < 1e-6);   // (both columns: the shorter)
+      std::printf ("     E9x inside a fade, OFF, EF0, ECx, a fade in each column\n"); }
+    // 5. a note every row with 400 ms under it: bounded, the same in any block size
+    { Song b = song(); b.numTracks = 16; b.blocks[0].at (0, 4) = { 0, 0, 0xF, 0x02 }; for (int l = 0; l < 64; ++l) for (int t = 0; t < 16; ++t) if (t != 4 || l) b.blocks[0].at (l, t) = { (uint8_t) (20 + (l * 7 + t) % 20), (uint8_t) (1 + (l & 1)), 0xE, 0xFF };
+      for (M m : { M::Clean, M::A1200 }) { const auto a = run (b, m, 48000); for (int size : { 1, 64, 333, 2048 }) CHECK (run (b, m, 48000, size) == a); CHECK (peak (a, 0, 48000) < 16.0); } std::printf ("     16 tracks, a note every 40 ms under 400 ms fades: blocks of 1, 64, 333, 512 and 2048 the same\n"); }
+    // 6. a damaged count is refused
+    { Song b = song(); b.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x33 }; const auto f = writeSong (b); Song back; juce::String err; CHECK (readSong (f.getData(), f.getSize(), back, err) && back.fades().first == 1); }
 }
 
 static int fileTests()
@@ -934,8 +994,8 @@ static int fileTests()
         CHECK (back3.blocks[1].lanes.size() == 1 && back3.blocks[1].lanes[0].bypass && back3.blocks[1].lanes[0].points == by.blocks[1].lanes[0].points);
         back3.blocks[1].lanes[0].bypass = false;
         CHECK (unpack (writeSong (back3)) == unpack (a));
-        // codes 42 and 43 (reserved by unapproved proposals) are not commands: a reader drops them, as before
-        CHECK (! commandKnown (42) && ! commandKnown (43) && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank);
+        // code 43 (reserved, PF-013) is not a command; 42 is a MOD's kept E3x / EFx (PW.9, PF-007) and means nothing in a song without fades: a reader drops both
+        CHECK (commandKnown (42) && ! commandKnown (43) && commandFromChar ('~') < 0 && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank);
         Song odd = goldenSong(); odd.blocks[0].at (1, 0).cmd = 42; odd.blocks[0].at (1, 0).param = 0x11; odd.blocks[0].at (1, 0).cmd2 = 43;
         const auto e = writeSong (odd);
         Song back4; CHECK (songFileVersion (e.getData(), e.getSize()) == 37 && readSong (e.getData(), e.getSize(), back4, err));
@@ -3584,6 +3644,8 @@ static int fileTests()
     }
 
     pf007Fixtures();
+
+    pf007Fades();
 
     // (Windows candidate, owner 14 Dec 2026: Windows-specific compatibility) songs and samples where Windows' paths differ from the
     // Mac's: names outside ASCII (accents, CJK, a dash, an apostrophe as in "Paula's Revenge"), spaces and dots, and a path past

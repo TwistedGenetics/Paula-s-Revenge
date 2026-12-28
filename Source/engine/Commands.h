@@ -64,5 +64,7 @@ std::string describeTableCommand (int cmd, uint8_t param, bool newCommands = fal
 std::vector<uint8_t> valuesBetween (int cmd, uint8_t a, uint8_t b, bool choppage, std::string& why);
 
 // true if the command can be stored in a .MOD (0-F)
+// (PW.9, PF-007) FADE OUT by time: the length of EFx, x = 1-F, in ms (EF0 does nothing)
+constexpr double kFadeMs[16] = { 0, 1, 2, 3, 4, 5, 8, 12, 20, 30, 50, 75, 100, 150, 250, 400 };
 inline bool isProTrackerCommand (int cmd) { return cmd >= 0 && cmd < 16; }
 } // namespace prv

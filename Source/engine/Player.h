@@ -444,6 +444,8 @@ private:
         // switched off while sounding: fades out
         int    fadeOut = 0, fadeLen = 1;
         int    fadeShape = 0;       // (PB-008 study) 0: linear, as it always was. 1: raised cosine. Only a release tail has 1.
+        bool   fadeCmd = false;     // (PF-007) E3x / EFx is ending it, or has: nothing starts it again but a note
+        double lateBy = 0;          // (PF-007) how far into its step the step's note starts, in samples (E30 lasts the rest of the step)
         int    prevInstr = -1;      // (PB-008 study) the instrument that was sounding before this row changed it
         // (PB-008 studies, checkpoint 6) whether the note has rendered a sample yet (a note replaced before it was ever
         // heard leaves no tail); the natural-termination guard's decision (-1 not yet, 0 no, 1 yes), length and gain
@@ -716,6 +718,7 @@ private:
     void shapeVoice (Voice& v, float& l, float& r);
     // returns true and sets `pos` (-1..1) when the voice has a fixed pan
     bool fixedPan (int ch, float& pos) const;
+    bool fixedPanOf (const Voice& v, int ch, float& pos) const;
 
     const Song* song = nullptr;
     double sampleRate = 44100.0;
@@ -823,7 +826,12 @@ private:
     uint32_t quickBusy = 0;
     int tailNext[kVoices] = {};
     BlepChannel* blepBank = nullptr;      // (while a tail renders: its own band-limited-step channel)
-    void startTail (Voice& v, int ch, double ms = -1.0);   // v is about to be replaced or cut: its sound carries on in a tail (ms >= 0: the STOP study's release)
+    void startTail (Voice& v, int ch, double ms = -1.0, bool written = false);   // v is about to be replaced or cut: its sound carries on in a tail (ms >= 0: the STOP study's release)
+    // (PF-007) FADE OUT, written on a step: E3x over x ticks (E30: the rest of the step), EFx over a time. How long, in samples (-1: no fade on it)
+    double fadeSamples (const Cell& c, double lateBy) const;
+    void fadeSounding (Voice& v, int ch, double samples, int newInstr);   // what sounds on the track ends over it, where no note takes its place
+    static bool faded (const Voice& v) { return v.fadeCmd && v.fadeOut == 0; }   // (over: a retrigger doesn't bring it back)
+    double rowLen = 0;                    // the step being played, in samples: its own speed, tempo and line delay counted
     static float fadeGain (const Voice& v)
     {
         const float x = (float) v.fadeOut / (float) v.fadeLen;                     // (the linear fade, exactly as before)

@@ -50,11 +50,16 @@ constexpr uint8_t kCmdDub   = 39;   // !xy: DUB THROW - x (1-F) this track into 
 constexpr uint8_t kCmdTable = 40;   // (v0.99) $xx: the note plays with instrument xx's TABLE ($00: no table)
 constexpr uint8_t kCmdHop   = 41;   // (v0.99) >xy in a TABLE: go to row y - x more times (x 0: for ever)
 // (Beta 3.1 Test Build 4, PF-027) &xx: this note plays with TABLE BANK slot xx (&00: no effect). Internal code 44, clear of
-// two unapproved proposals' reservations (PF-007: 42 / `~`; PF-013: 43). Codes 42 and 43 are not commands: commandKnown().
+// PF-007's 42 (`~`, below) and PF-013's reservation (43, not a command: commandKnown()).
 // A song that uses it is saved as v40 (SongFile.cpp); a v39 reader would have turned it into 0, so v40 refuses it there.
 constexpr uint8_t kCmdBank  = 44;
-inline bool commandKnown (int c) { return (c >= 0 && c < kNumCommands) || c == kCmdBank; }
-inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c == kCmdBank ? '&' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
+// (PW.9, PF-007) E3x and EFx in a pattern are FADE OUT (Player::fadeSamples). In a ProTracker module they are glissando and invert loop, which this player
+// never played: an imported one, or one in a song from before fades, is held as ~3x / ~Fx - it plays nothing, is written back as the E3x / EFx it was
+// (the song's file stays as it is, SAVE MOD too), and can never become a fade. A song with a fade in it is saved with a required FADE chunk (v43)
+constexpr uint8_t kCmdPtLegacy = 42;
+inline bool isFadeCommand (int c, int p) { return c == 0xE && ((p >> 4) == 0x3 || (p >> 4) == 0xF); }
+inline bool commandKnown (int c) { return (c >= 0 && c < kNumCommands) || c == kCmdBank || c == kCmdPtLegacy; }
+inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c == kCmdBank ? '&' : c == kCmdPtLegacy ? '~' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
 // ?xy: does the step play on this pass of its block (1 = the first time it plays), with FILL held or not
 inline bool conditionPlays (uint8_t p, int passNo, bool fill)
 {
@@ -631,11 +636,23 @@ struct Song
     bool needsV42() const { return usesMorphShape(); }   // (Mac feedback MF-001)
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
     // (item 24) a muted note anywhere in the song (the REQUIRED NMUT chunk; v43)
+    // (PF-007) the pattern's fades and the kept ProTracker marks: how many of each
+    std::pair<int, int> fades() const
+    {
+        std::pair<int, int> n { 0, 0 };
+        for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n.first += isFadeCommand (c.cmd, c.param) + isFadeCommand (c.cmd2, c.param2); n.second += (c.cmd == kCmdPtLegacy) + (c.cmd2 == kCmdPtLegacy); }
+        return n;
+    }
+    // what a module or a song from before fades holds as E3x / EFx never was a fade: kept, and silent
+    void keepProTrackerFades()
+    {
+        for (auto& b : blocks) for (auto& r : b.rows) for (auto& c : r) { if (isFadeCommand (c.cmd, c.param)) c.cmd = kCmdPtLegacy; if (isFadeCommand (c.cmd2, c.param2)) c.cmd2 = kCmdPtLegacy; }
+    }
     int mutedNotes() const { int n = 0; for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) n += b.at (l, t).muted(); return n; }
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || fades().first > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
