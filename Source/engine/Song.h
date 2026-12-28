@@ -50,16 +50,19 @@ constexpr uint8_t kCmdDub   = 39;   // !xy: DUB THROW - x (1-F) this track into 
 constexpr uint8_t kCmdTable = 40;   // (v0.99) $xx: the note plays with instrument xx's TABLE ($00: no table)
 constexpr uint8_t kCmdHop   = 41;   // (v0.99) >xy in a TABLE: go to row y - x more times (x 0: for ever)
 // (Beta 3.1 Test Build 4, PF-027) &xx: this note plays with TABLE BANK slot xx (&00: no effect). Internal code 44, clear of
-// PF-007's 42 (`~`, below) and PF-013's reservation (43, not a command: commandKnown()).
+// PF-007's 42 (`~`, below) and PF-013's 43 (`%`, below).
 // A song that uses it is saved as v40 (SongFile.cpp); a v39 reader would have turned it into 0, so v40 refuses it there.
 constexpr uint8_t kCmdBank  = 44;
 // (PW.9, PF-007) E3x and EFx in a pattern are FADE OUT (Player::fadeSamples). In a ProTracker module they are glissando and invert loop, which this player
 // never played: an imported one, or one in a song from before fades, is held as ~3x / ~Fx - it plays nothing, is written back as the E3x / EFx it was
 // (the song's file stays as it is, SAVE MOD too), and can never become a fade. A song with a fade in it is saved with a required FADE chunk (v43)
 constexpr uint8_t kCmdPtLegacy = 42;
+// (PW.9, PF-013) %xy: REVERB THROW - as DUB THROW, into return A (SEND A): x (1-F) how much, y lines (0 = to the next note); %0y is kept for later and
+// does nothing. (Its design asked for `&`, which TABLE BANK has had since.) A song that uses it is saved with a required RTHR chunk (v43)
+constexpr uint8_t kCmdVerb = 43;
 inline bool isFadeCommand (int c, int p) { return c == 0xE && ((p >> 4) == 0x3 || (p >> 4) == 0xF); }
-inline bool commandKnown (int c) { return (c >= 0 && c < kNumCommands) || c == kCmdBank || c == kCmdPtLegacy; }
-inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c == kCmdBank ? '&' : c == kCmdPtLegacy ? '~' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
+inline bool commandKnown (int c) { return (c >= 0 && c < kNumCommands) || c == kCmdBank || c == kCmdPtLegacy || c == kCmdVerb; }
+inline char commandChar (int c) { return c == kCmdChord ? '#' : c == kCmdCond ? '?' : c == kCmdPhrase ? '@' : c == kCmdDub ? '!' : c == kCmdTable ? '$' : c == kCmdHop ? '>' : c == kCmdBank ? '&' : c == kCmdPtLegacy ? '~' : c == kCmdVerb ? '%' : c < 10 ? (char) ('0' + c) : (char) ('A' + c - 10); }
 // ?xy: does the step play on this pass of its block (1 = the first time it plays), with FILL held or not
 inline bool conditionPlays (uint8_t p, int passNo, bool fill)
 {
@@ -78,6 +81,7 @@ inline int  commandFromChar (char ch)
     if (ch == '$') return kCmdTable;
     if (ch == '>') return kCmdHop;
     if (ch == '&') return kCmdBank;
+    if (ch == '%') return kCmdVerb;
     if (ch >= '0' && ch <= '9') return ch - '0';
     if (ch >= 'a' && ch <= 'z') ch = (char) (ch - 'a' + 'A');
     if (ch >= 'A' && ch <= 'Z') return ch - 'A' + 10;
@@ -643,6 +647,7 @@ struct Song
         for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n.first += isFadeCommand (c.cmd, c.param) + isFadeCommand (c.cmd2, c.param2); n.second += (c.cmd == kCmdPtLegacy) + (c.cmd2 == kCmdPtLegacy); }
         return n;
     }
+    int reverbThrows() const { int n = 0; for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n += (c.cmd == kCmdVerb) + (c.cmd2 == kCmdVerb); } return n; }   // (PF-013)
     // what a module or a song from before fades holds as E3x / EFx never was a fade: kept, and silent
     void keepProTrackerFades()
     {
@@ -652,7 +657,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || fades().first > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

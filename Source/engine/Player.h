@@ -502,6 +502,7 @@ private:
     static CuedJump unpackJump (uint64_t w) { if ((w & kJumpWaits) == 0) return {}; return { (int) ((w >> 32) & 0xFFFF), (w & kJumpNow) != 0, (int) (uint32_t) w }; }
     void clearJump() { cuedJump.store (0, std::memory_order_release); }
     LiveFx live;                               // LIVE MODE: the held effects on the whole mix
+    int  verbLines[kMaxTracks] {};             // REVERB THROW: as throwLines
     int  throwLines[kMaxTracks] {};            // DUB THROW: -1 open until the next note, > 0 lines still open, 0 closed
     bool feedbackRidden = false;
     void dubLine (int ch, const Cell&);         // (each line, each track: a throw closing)

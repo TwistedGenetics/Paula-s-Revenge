@@ -133,7 +133,7 @@ void Player::permuteTracks (const std::array<int, kMaxTracks>& perm)
         {
             using std::swap;
             swap (voices[s], voices[j]); swap (blepCh[s], blepCh[j]);
-            swap (trackLanes[s], trackLanes[j]); swap (pendingGlide[s], pendingGlide[j]); swap (throwLines[s], throwLines[j]);
+            swap (trackLanes[s], trackLanes[j]); swap (pendingGlide[s], pendingGlide[j]); swap (throwLines[s], throwLines[j]); swap (verbLines[s], verbLines[j]);
             swap (chopPad[s], chopPad[j]); swap (chopPadLines[s], chopPadLines[j]); swap (chopPadInstr[s], chopPadInstr[j]);
             swap (cvTrig[s], cvTrig[j]); swap (cvRel[s], cvRel[j]); swap (cvKnobA[s], cvKnobA[j]); swap (cvKnobB[s], cvKnobB[j]);
             swap (sampleAlign[s], sampleAlign[j]); swap (sampleDelay[s], sampleDelay[j]);
@@ -727,6 +727,7 @@ void Player::stop()
     // the throws close (the echoes ring on), a feedback ride goes back
     mixerEngine.endThrows();
     for (auto& t : throwLines) t = 0;
+    for (auto& t : verbLines) t = 0;
     for (int i = 0; i < kMaxTracks; ++i) { chopPad[i] = -1; chopPadLines[i] = 0; }   // (synthAllOff let the pads go)
     if (feedbackRidden && song != nullptr) { mixerEngine.setFeedbackRide (song->mixer, -1.0f); feedbackRidden = false; }
     for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = -1; }
@@ -2090,6 +2091,9 @@ void Player::dubLine (int ch, const Cell& c)
     const bool own = c.has (kCmdDub, p) && (p >> 4) > 0;
     if (throwLines[ch] == -1 && c.note != 0 && ! own) { mixerEngine.setThrow (ch, 0.0f); throwLines[ch] = 0; }
     else if (throwLines[ch] > 0 && --throwLines[ch] == 0) mixerEngine.setThrow (ch, 0.0f);
+    const bool ownVerb = c.has (kCmdVerb, p) && (p >> 4) > 0;   // (PF-013: the same for %)
+    if (verbLines[ch] == -1 && c.note != 0 && ! ownVerb) { mixerEngine.setThrow (ch, 0.0f, true); verbLines[ch] = 0; }
+    else if (verbLines[ch] > 0 && --verbLines[ch] == 0) mixerEngine.setThrow (ch, 0.0f, true);
 }
 
 void Player::chopRelease (int ch)
@@ -2162,6 +2166,12 @@ void Player::applyRowCommand (Voice& v, uint8_t cmd, uint8_t param, const Cell& 
     {
         if (x > 0) { mixerEngine.setThrow (ch, x / 15.0f); throwLines[ch] = y > 0 ? y : -1; }
         else { mixerEngine.setFeedbackRide (song->mixer, y > 0 ? 0.35f + 0.6f * y / 15.0f : -1.0f); feedbackRidden = y > 0; }
+        return;
+    }
+    // %xy REVERB THROW (PF-013): the track into return A at x/F, for y lines (0: to its next note); %0y nothing yet
+    if (cmd == kCmdVerb)
+    {
+        if (x > 0 && ch >= 0 && ch < kMaxTracks) { mixerEngine.setThrow (ch, x / 15.0f, true); verbLines[ch] = y > 0 ? y : -1; }
         return;
     }
     // automation: the track's knobs, and a plug-in instrument's own knobs / mod wheel

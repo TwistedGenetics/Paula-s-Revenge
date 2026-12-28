@@ -500,7 +500,7 @@ bool CommandPicker::keyPressed (const juce::KeyPress& k)
         if (h >= 0) { typeDigit (h); return true; }
     }
     // otherwise typing a command's letter or digit jumps to it (E again steps through the E commands)
-    if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || ch == '#' || ch == '@' || ch == '$' || ch == '!' || ch == '?')
+    if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || ch == '#' || ch == '@' || ch == '$' || ch == '!' || ch == '?' || ch == '%')
     {
         for (int step = 1; step <= n; ++step)
         {

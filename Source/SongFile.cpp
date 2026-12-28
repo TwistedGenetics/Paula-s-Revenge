@@ -1785,6 +1785,13 @@ juce::MemoryBlock writeSong (const Song& songIn)
             c.writeByte (1); c.writeIntBigEndian (fadeCount.first); c.writeIntBigEndian (fadeCount.second);
             chunks.push_back ({ "FADE", true, c.getMemoryBlock() });
         }
+        // "RTHR" (REQUIRED; PF-013): the song holds REVERB THROWs (% in its pattern) - layout 1, how many. An earlier build would drop them: it refuses the song
+        if (const int rt = song.reverbThrows(); rt > 0)
+        {
+            juce::MemoryOutputStream c;
+            c.writeByte (1); c.writeIntBigEndian (rt);
+            chunks.push_back ({ "RTHR", true, c.getMemoryBlock() });
+        }
         // "NMUT" (REQUIRED; Production Workflow item 24): the song holds muted notes (a note with its top bit set) - layout 1, how many. An
         // earlier build would read them as nothing and the notes would be gone when it saved: it refuses the song
         if (const int nm = song.mutedNotes(); nm > 0)
@@ -1908,7 +1915,7 @@ void placeInstrument (Song& song, int index, InstrumentFile& f)
 }
 
 // (PF-007 spec s10) a command this version doesn't know is no command: its value goes with it, or it would play as an arpeggio (& only from v40)
-static void knownOrNone (uint8_t& cmd, uint8_t& param, int version) { if (! commandKnown (cmd) || (cmd == kCmdBank && version < 40)) cmd = param = 0; }
+static void knownOrNone (uint8_t& cmd, uint8_t& param, int version) { if (! commandKnown (cmd) || (cmd == kCmdBank && version < 40) || (cmd == kCmdVerb && version < 43)) cmd = param = 0; }
 
 static void readStrip (juce::MemoryInputStream& in, ChannelStrip& c, int version)
 {
@@ -2638,8 +2645,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 r.vol = vo == 255 ? kTableNoVol : std::clamp (vo, 0, 64);
                 r.cmd = (uint8_t) in.readByte(); r.param = (uint8_t) in.readByte();
                 r.cmd2 = (uint8_t) in.readByte(); r.param2 = (uint8_t) in.readByte();
-                knownOrNone (r.cmd, r.param, version); if (r.cmd == kCmdPtLegacy) r.cmd = r.param = 0;
-                knownOrNone (r.cmd2, r.param2, version); if (r.cmd2 == kCmdPtLegacy) r.cmd2 = r.param2 = 0;
+                knownOrNone (r.cmd, r.param, version); if (r.cmd == kCmdPtLegacy || r.cmd == kCmdVerb) r.cmd = r.param = 0;
+                knownOrNone (r.cmd2, r.param2, version); if (r.cmd2 == kCmdPtLegacy || r.cmd2 == kCmdVerb) r.cmd2 = r.param2 = 0;
             }
         }
     if (version >= 38 && ! in.isExhausted())
@@ -2670,8 +2677,8 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 r.vol = vo == 255 ? kTableNoVol : std::clamp (vo, 0, 64);
                 r.cmd = (uint8_t) in.readByte(); r.param = (uint8_t) in.readByte();
                 r.cmd2 = (uint8_t) in.readByte(); r.param2 = (uint8_t) in.readByte();
-                if (! commandKnown (r.cmd) || r.cmd == kCmdPtLegacy) { r.cmd = 0; r.param = 0; }
-                if (! commandKnown (r.cmd2) || r.cmd2 == kCmdPtLegacy) { r.cmd2 = 0; r.param2 = 0; }
+                if (! commandKnown (r.cmd) || r.cmd == kCmdPtLegacy || r.cmd == kCmdVerb) { r.cmd = 0; r.param = 0; }
+                if (! commandKnown (r.cmd2) || r.cmd2 == kCmdPtLegacy || r.cmd2 == kCmdVerb) { r.cmd2 = 0; r.param2 = 0; }
             }
             if (slot < kBankSlots) s.tableBank[(size_t) slot] = std::move (b);
         }
@@ -2738,7 +2745,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         }
     }
     bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveGroupStrips = false, haveDuckGroups = false;
-    bool haveFades = false;   // (PF-007)
+    bool haveFades = false, haveThrows = false;   // (PF-007, PF-013)
     if (version >= 43)
     {
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
@@ -2746,13 +2753,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FADE" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -2828,6 +2835,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
                 if (haveFades || ! ok) { error = "This song's file is damaged: its fades " + juce::String (haveFades ? "are in it twice" : "don't match their count") + "."; return false; }
                 haveFades = true;
             }
+            if (ch.tag == "RTHR")
+            {
+                juce::MemoryInputStream r (ch.data, false);
+                const bool ok = ch.data.getSize() == 5 && r.readByte() == 1 && (int64_t) (uint32_t) r.readIntBigEndian() == (int64_t) s.reverbThrows() && s.reverbThrows() > 0;
+                if (! ok) { error = "This song's file is damaged: its reverb throws don't match their count."; return false; }
+                haveThrows = true;
+            }
             if (ch.tag == "NMUT")
             {
                 // (item 24) layout 1, then how many muted notes the song holds: it must be exactly what its blocks hold
@@ -2885,6 +2899,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             for (auto& b : s.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) b.at (l, t).note = 0;
         s.loadNote = note.toStdString();
     }
+    if (! haveThrows) for (auto& b : s.blocks) for (auto& r : b.rows) for (auto& c : r) { if (c.cmd == kCmdVerb) c.cmd = c.param = 0; if (c.cmd2 == kCmdVerb) c.cmd2 = c.param2 = 0; }
     // (PF-007) a song without FADE has no fades: command 42 means nothing in it, and its E3x / EFx are what a MOD brought - kept, silent
     if (! haveFades)
     {

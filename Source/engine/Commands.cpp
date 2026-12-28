@@ -50,6 +50,7 @@ std::string commandName (int c)
         case '>': return "HOP";
         case '&': return "TABLE BANK";
         case '~': return "KEPT FROM A MOD";
+        case '%': return "REVERB THROW";
         default: return "UNUSED";
     }
 }
@@ -105,6 +106,7 @@ std::string describeCommand (int c, uint8_t p)
         case '&': return head + (p ? fmt ("PLAY WITH TABLE BANK TABLE %02X, THIS NOTE ONLY", (int) p) : std::string ("NO EFFECT (&01-&FF PICK A BANK TABLE)"));
         case '~': return head + fmt ("PROTRACKER'S E%02X (%s) FROM A MOD - KEPT, PLAYS NOTHING", (int) p, x == 0x3 ? "GLISSANDO" : "INVERT LOOP");
         case '>': return head + (x ? fmt ("TABLE: BACK TO ROW %X, %d MORE TIME%s", y, x, x == 1 ? "" : "S") : fmt ("TABLE: BACK TO ROW %X, FOR EVER", y));
+        case '%': return head + (x == 0 ? std::string ("DOES NOTHING (%1Y-%FY THROW THE TRACK INTO THE REVERB)") : fmt ("THROW THIS TRACK INTO THE REVERB (SEND A) AT %d%%, ", x * 100 / 15) + (y ? fmt ("FOR %d LINE%s", y, y == 1 ? "" : "S") : std::string ("TO ITS NEXT NOTE")));
         case '!':
             if (x == 0) return head + (y ? fmt ("DUB ECHO FEEDBACK UP TO %d/15 (!00 PUTS IT BACK)", y) : std::string ("DUB ECHO FEEDBACK BACK TO ITS OWN SETTING"));
             return head + fmt ("THROW THIS TRACK INTO THE DUB ECHO AT %d%%, ", x * 100 / 15) + (y ? fmt ("FOR %d LINE%s", y, y == 1 ? "" : "S") : std::string ("TO ITS NEXT NOTE"));
@@ -286,6 +288,7 @@ std::vector<CommandPart> commandParts (const CommandInfo& c, bool chop, int pad)
     if (L == kCmdChord) return { whole ("XY - WHICH CHORD (ENTER, OR CLICK # CHORD, FOR THE CHORD LIST)", {}, false) };
     if (L == kCmdBank) return { whole ("XX - TABLE BANK SLOT (01-FF; 00 NO EFFECT) - THE EXAMPLES ARE THE BANK'S TABLES BY NAME", {}, true) };
     if (L == kCmdDub) return { digit ("X - HOW MUCH (0 = RIDE THE FEEDBACK)", true), digit ("Y - LINES (0 = TO THE NEXT NOTE)", false) };
+    if (L == kCmdVerb) return { digit ("X - HOW MUCH (0 = NOTHING)", true), digit ("Y - LINES (0 = TO THE NEXT NOTE)", false) };
     if (L == kCmdCond)
         return { digit ("X - WHICH PASS (0 = A SPECIAL ONE)", true),
                  digit ("Y - OF EVERY (WITH X = 0: 1 FILL, 2 NOT FILL, 3 FIRST, 4 NOT FIRST)", false) };
@@ -347,6 +350,7 @@ std::vector<uint8_t> commandExamples (const CommandInfo& c, bool chop, int pad)
         default: break;
     }
     if (L == kCmdDub)   return { 0xC0, 0x84, 0x02 };
+    if (L == kCmdVerb)  return { 0xC0, 0x84, 0xF1 };
     if (L == kCmdCond)  return { 0x12, 0x44, 0x01 };
     if (L == kCmdChord) return { 0x01, 0x02 };
     if (L == kCmdBank)  return { 0x01, 0x02, 0x03 };
@@ -369,6 +373,7 @@ const std::vector<CommandInfo>& commandList()
         { kCmdTable, 0x01, false, "$", "TABLE",       "THIS NOTE PLAYS WITH INSTRUMENT XX'S TABLE (ITS ARPS, RATCHETS, STEPS); $00: NO TABLE" },
         { kCmdBank, 0x01, false, "&", "TABLE BANK",   "THIS NOTE PLAYS WITH TABLE BANK TABLE XX (&01-&FF), FOR THIS NOTE ONLY; IT WINS OVER $ AND THE INSTRUMENT'S OWN TABLE; &00 OR AN EMPTY SLOT: NO EFFECT" },
         { kCmdDub, 0xC0, false, "!", "DUB THROW",     "THROWS THIS HIT INTO THE DUB ECHO (SEND B): X HOW MUCH (1-F), Y FOR HOW MANY LINES (0 = TO THE NEXT NOTE); !0Y RIDES THE ECHO'S FEEDBACK UP" },
+        { kCmdVerb, 0xC0, false, "%", "REVERB THROW",  "THROWS THIS HIT INTO THE REVERB (SEND A): X HOW MUCH (1-F), Y FOR HOW MANY LINES (0 = TO THE NEXT NOTE); THE REVERB RINGS ON" },
         { kCmdCond, 0x12, false, "?", "CONDITION",    "PLAYS ON PASS X OF EVERY Y (?12 1ST OF 2, ?44 4TH OF 4); ?01 ONLY IN A FILL, ?02 NOT IN ONE, ?03 FIRST TIME ONLY, ?04 NOT THE FIRST" },
         { 0x0, 0x37, false, "0",  "ARPEGGIO",          "NOTE, +X, +Y SEMITONES IN TURN EACH TICK" },
         { 0x1, 0x08, false, "1",  "SLIDE UP",          "BENDS THE PITCH UP, XX PER TICK" },
@@ -435,7 +440,7 @@ std::vector<uint8_t> valuesBetween (int c, uint8_t a, uint8_t b, bool choppage, 
     if (c == kCmdChord || c == kCmdPhrase || c == kCmdTable || c == kCmdBank) { why = "ITS VALUE NAMES SOMETHING, IT ISN'T AN AMOUNT"; return {}; }
     if ((c == 0xE || is ('X')) && xa != xb) { why = "THE FIRST DIGIT SAYS WHAT IT DOES: IT MUST BE THE SAME IN BOTH"; return {}; }
     if (c == 0xF && ((a < 0x20) != (b < 0x20))) { why = "ONE IS A SPEED AND THE OTHER A TEMPO"; return {}; }
-    const bool digits = c == 0x0 || (c >= 0x4 && c <= 0x7) || c == 0xA || c == 0xE || c == kCmdDub || is ('R') || is ('X') || (choppage && is ('U'));
+    const bool digits = c == 0x0 || (c >= 0x4 && c <= 0x7) || c == 0xA || c == 0xE || c == kCmdDub || c == kCmdVerb || is ('R') || is ('X') || (choppage && is ('U'));
     auto legal = [&] (int v)
     {
         const int x = v >> 4, y = v & 15;
@@ -449,7 +454,7 @@ std::vector<uint8_t> valuesBetween (int c, uint8_t a, uint8_t b, bool choppage, 
         if (is ('M')) return v != 0x80;
         if (is ('Z')) return v >= 1 && v <= 0x0F;
         if (is ('U') && ! choppage) return v <= 1;
-        if (is ('R')) return x != 0;
+        if (is ('R') || c == kCmdVerb) return x != 0;
         return true;
     };
     if (! legal (a) || ! legal (b)) { why = "ONE OF THE TWO ISN'T A VALUE IT CAN TAKE"; return {}; }

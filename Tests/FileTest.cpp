@@ -309,6 +309,28 @@ static void pf007Fades()
     { Song b = song(); b.blocks[0].at (4, 0) = { 0, 0, 0xE, 0x33 }; const auto f = writeSong (b); Song back; juce::String err; CHECK (readSong (f.getData(), f.getSize(), back, err) && back.fades().first == 1); }
 }
 
+// (PW.9, PF-013) REVERB THROW: % on SEND A is ! on SEND B with the two returns changed over; and its file
+static void pf013Throws()
+{
+    std::printf ("== PF-013 REVERB THROW (%%xy)\n");
+    auto song = [] (uint8_t cm, bool swap)
+    {
+        Song s; s.numTracks = 4; auto& in = s.instruments[0]; in.data.resize (3000); for (int i = 0; i < 3000; ++i) in.data[(size_t) i] = (int16_t) std::lround (12000.0 * std::sin (2.0 * 3.14159265358979 * i / 37.0));
+        for (auto& r : s.mixer.ret) for (auto& x : r.inserts) x = FxSlot {};
+        initFxSlot (s.mixer.ret[0].inserts[0], FxType::Reverb); initFxSlot (s.mixer.ret[1].inserts[0], FxType::Delay); if (swap) std::swap (s.mixer.ret[0], s.mixer.ret[1]);
+        auto& b = s.blocks[0]; b.at (0, 0) = { 25, 1, cm, 0xC2 }; b.at (6, 0) = { 27, 1, cm, 0x80 }; b.at (10, 0) = { 30, 1, 0, 0 }; b.at (12, 0) = { 0, 0, cm, 0xF1 }; b.at (3, 1) = { 32, 1, 0, 0, cm, 0x40 }; b.at (16, 0) = { 22, 1, 0, 0 };
+        return s;
+    };
+    auto run = [] (const Song& s) { Player p; p.setSampleRate (48000); p.setSong (&s); p.mixer().syncEffectsNow (s.mixer); p.playSong(); std::vector<float> o; float L[512], R[512]; for (int k = 0; k < 280; ++k) { p.render (L, R, 512); o.insert (o.end(), L, L + 512); o.insert (o.end(), R, R + 512); } return o; };
+    const auto verb = run (song (kCmdVerb, false)), dub = run (song (kCmdDub, true)); double w = 0, dry = 0; for (size_t i = 0; i < verb.size(); ++i) w = std::max (w, (double) std::abs (verb[i] - dub[i]));
+    Song none = song (kCmdVerb, false); for (auto& r : none.blocks[0].rows) for (auto& c : r) { if (c.cmd == kCmdVerb) c.cmd = c.param = 0; if (c.cmd2 == kCmdVerb) c.cmd2 = c.param2 = 0; } const auto plain = run (none); for (size_t i = 0; i < verb.size(); ++i) dry = std::max (dry, (double) std::abs (verb[i] - plain[i]));
+    Song zero = none; zero.blocks[0].at (0, 0).cmd = kCmdVerb; zero.blocks[0].at (0, 0).param = 0x05; double z = 0; { const auto q = run (zero); for (size_t i = 0; i < q.size(); ++i) z = std::max (z, (double) std::abs (q[i] - plain[i])); }
+    std::printf ("     against ! with the returns changed over: %.1e; what the throws add: %.3f; %%05 adds %.1e\n", w, dry, z);
+    CHECK (w < 1e-6 && dry > 0.01 && z == 0.0);
+    const Song s = song (kCmdVerb, false); const auto f = writeSong (s); Song back; juce::String err; std::vector<uint8_t> mod; const auto r = saveMOD (s, mod); bool said = false; for (const auto& x : r.warnings) said |= x.find ("Extended") != std::string::npos;
+    CHECK (songFileVersion (f.getData(), f.getSize()) == 43 && readSong (f.getData(), f.getSize(), back, err) && back.reverbThrows() == 4 && back.blocks[0].at (3, 1) == s.blocks[0].at (3, 1) && songFileVersion (writeSong (none).getData(), writeSong (none).getSize()) < 43 && said);
+}
+
 static int fileTests()
 {
     std::printf ("== round trip\n");
@@ -994,9 +1016,9 @@ static int fileTests()
         CHECK (back3.blocks[1].lanes.size() == 1 && back3.blocks[1].lanes[0].bypass && back3.blocks[1].lanes[0].points == by.blocks[1].lanes[0].points);
         back3.blocks[1].lanes[0].bypass = false;
         CHECK (unpack (writeSong (back3)) == unpack (a));
-        // code 43 (reserved, PF-013) is not a command; 42 is a MOD's kept E3x / EFx (PW.9, PF-007) and means nothing in a song without fades: a reader drops both
-        CHECK (commandKnown (42) && ! commandKnown (43) && commandFromChar ('~') < 0 && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank);
-        Song odd = goldenSong(); odd.blocks[0].at (1, 0).cmd = 42; odd.blocks[0].at (1, 0).param = 0x11; odd.blocks[0].at (1, 0).cmd2 = 43;
+        // (PW.9) 42 is a MOD's kept E3x / EFx (PF-007), 43 the REVERB THROW (PF-013): v43 commands with a chunk of their own - a reader drops both in a song without it, and 45 as ever
+        CHECK (commandKnown (42) && commandKnown (43) && ! commandKnown (45) && commandFromChar ('~') < 0 && commandKnown (kCmdBank) && commandKnown (kCmdHop) && commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank);
+        Song odd = goldenSong(); odd.blocks[0].at (1, 0).cmd = 42; odd.blocks[0].at (1, 0).param = 0x11; odd.blocks[0].at (1, 0).cmd2 = 45;
         const auto e = writeSong (odd);
         Song back4; CHECK (songFileVersion (e.getData(), e.getSize()) == 37 && readSong (e.getData(), e.getSize(), back4, err));
         CHECK (back4.blocks[0].at (1, 0).cmd == 0 && back4.blocks[0].at (1, 0).cmd2 == 0);
@@ -3646,6 +3668,8 @@ static int fileTests()
     pf007Fixtures();
 
     pf007Fades();
+
+    pf013Throws();
 
     // (Windows candidate, owner 14 Dec 2026: Windows-specific compatibility) songs and samples where Windows' paths differ from the
     // Mac's: names outside ASCII (accents, CJK, a dash, an apostrophe as in "Paula's Revenge"), spaces and dots, and a path past

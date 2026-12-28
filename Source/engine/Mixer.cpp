@@ -181,6 +181,8 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
     if (bankMods) bankMods->reset();
     for (auto& t : throwTo) t = 0.0f;
     for (auto& t : throwNow) t = 0.0f;
+    for (auto& t : verbTo) t = 0.0f;
+    for (auto& t : verbNow) t = 0.0f;
     duckEnv = 0.0f;
     std::fill (duckRing.begin(), duckRing.end(), 1.0f); duckRingPos = 0; duckReadDelay = -1;
     for (auto& r : duckGroupRead) r = -1;
@@ -357,7 +359,7 @@ void MixerEngine::permuteTracks (const std::array<int, kMixTracks>& perm)
         using std::swap;
         swap (eq[a], eq[b]); swap (stripMulNow[a], stripMulNow[b]); swap (stripAuto[a], stripAuto[b]); swap (eqModWas[a], eqModWas[b]);
         swap (trkGl[a], trkGl[b]); swap (trkSendGl[a], trkSendGl[b]);   // (PW.4: a track's glides follow it)
-        swap (throwTo[a], throwTo[b]); swap (throwNow[a], throwNow[b]);
+        swap (throwTo[a], throwTo[b]); swap (throwNow[a], throwNow[b]); swap (verbTo[a], verbTo[b]); swap (verbNow[a], verbNow[b]);
         swap (trackAlign[a], trackAlign[b]); swap (routeTrack[a], routeTrack[b]);
         swap (inputLat[a], inputLat[b]); swap (blkTrack[a], blkTrack[b]); swap (lastTrackDest[a], lastTrackDest[b]); swap (trackNotes[a], trackNotes[b]);
         swapAtomic (trackPeak[a], trackPeak[b]); swapAtomic (uiTrackLat[a], uiTrackLat[b]);
@@ -1209,6 +1211,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         {
             for (int r = 0; r < kReturns; ++r) if (stripAuto[t][1 + r] >= 0.0f) movedT |= 1u << (t * kReturns + r);
             if (throwTo[t] > 0.0f || throwNow[t] > 0.0f) throwing |= 1u << t;
+            if (verbTo[t] > 0.0f || verbNow[t] > 0.0f) movedT |= 1u << (t * kReturns);   // (REVERB THROW: its send A is up)
         }
         const uint32_t movedG = movedSends;
         duckrules::Net dnet = duckrules::build (m, dk.groupsNow(), movedT, movedG, false, throwing);
@@ -1338,20 +1341,22 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 sendL[r][(size_t) i] += L[i] * sg; sendR[r][(size_t) i] += R[i] * sg;
             }
         }
-        // DUB THROW: into return B, pre-fader, easing to where it's going (about 4 ms) so it never clicks
-        if (throwTo[t] > 0.0f || throwNow[t] > 0.0f)
+        // DUB THROW: into return B, pre-fader, easing to where it's going (about 4 ms) so it never clicks. REVERB THROW: into return A, the same way
+        auto thrown = [&] (float to, float& now, int r, const float* eg)
         {
+            if (! (to > 0.0f || now > 0.0f)) return;
             const float k = 1.0f - std::exp (-1.0f / (0.004f * (float) sr));
-            float tn = throwNow[t];
-            const float* eg = dEdge[duckrules::SendB];   // (DUB THROW goes into return B: send B's way out)
+            float tn = now;
             for (int i = 0; i < n; ++i)
             {
-                tn += (throwTo[t] - tn) * k;
+                tn += (to - tn) * k;
                 const float v = eg != nullptr ? tn * eg[i] : tn;
-                sendL[1][(size_t) i] += L[i] * v; sendR[1][(size_t) i] += R[i] * v;
+                sendL[r][(size_t) i] += L[i] * v; sendR[r][(size_t) i] += R[i] * v;
             }
-            throwNow[t] = tn < 0.0001f && throwTo[t] == 0.0f ? 0.0f : tn;
-        }
+            now = tn < 0.0001f && to == 0.0f ? 0.0f : tn;
+        };
+        thrown (throwTo[t], throwNow[t], 1, dEdge[duckrules::SendB]);   // (each by its send's way out)
+        thrown (verbTo[t], verbNow[t], 0, dEdge[duckrules::SendA]);
         if (dEdge[duckrules::Main] != nullptr) { const float* eg = dEdge[duckrules::Main]; for (int i = 0; i < n; ++i) { L[i] *= eg[i]; R[i] *= eg[i]; } }   // (its main way out's own dip)
         if (! routePath)
         {

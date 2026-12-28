@@ -3535,6 +3535,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
         else if (proc.song.usesModLinkTargets()) { why = " - ITS MODULATORS MOVE EACH OTHER (OR A KNOB / LANE MOVES ONE): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before modulator links)"; }
         else if (proc.song.fades().first > 0) { why = " - IT USES FADE OUT (E3 / EF): THIS FILE WON'T OPEN IN PW.8 OR EARLIER"; keepAs = " (before fades)"; }
+        else if (proc.song.reverbThrows() > 0) { why = " - IT USES REVERB THROW (%): THIS FILE WON'T OPEN IN PW.8 OR EARLIER"; keepAs = " (before reverb throws)"; }
         else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
     }
     else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }

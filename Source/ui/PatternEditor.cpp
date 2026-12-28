@@ -3916,26 +3916,28 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     {
         hv = (k.getModifiers().isShiftDown() && k.getKeyCode() == '3') || k.getTextCharacter() == '#' ? (int) kCmdChord
            : (k.getModifiers().isShiftDown() && k.getKeyCode() == '1') || k.getTextCharacter() == '!' ? (int) kCmdDub
+           : (k.getModifiers().isShiftDown() && k.getKeyCode() == '5') || k.getTextCharacter() == '%' ? (int) kCmdVerb
            : commandFromChar ((char) ch);
         if (hv == kCmdHop) hv = -1;   // (>xy belongs in a TABLE, not the pattern)
-        if (hv == kCmdDub && st.editMode)
+        if ((hv == kCmdDub || hv == kCmdVerb) && st.editMode)
         {
-            // !: a DUB THROW - F0 (all of it, to the track's next note) to start with, the cursor on the value
-            const bool madeDub = ensureDubEcho();
-            pushUndo (st.block, "COMMAND ! DUB THROW");
+            // ! or %: a DUB THROW, a REVERB THROW - F0 (all of it, to the track's next note) to start with, the cursor on the value
+            const uint8_t cm = (uint8_t) hv; const bool madeDub = hv == kCmdDub && ensureDubEcho();
+            pushUndo (st.block, hv == kCmdDub ? "COMMAND ! DUB THROW" : "COMMAND % REVERB THROW");
             const int col = st.column;
             proc.withLock ([&] {
                 auto& c = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (st.line, st.track);
-                if (col == 6) { if (c.cmd2 != kCmdDub) c.param2 = 0xF0; c.cmd2 = kCmdDub; }
-                else { if (c.cmd != kCmdDub) c.param = 0xF0; c.cmd = kCmdDub; }
+                if (col == 6) { if (c.cmd2 != cm) c.param2 = 0xF0; c.cmd2 = cm; }
+                else { if (c.cmd != cm) c.param = 0xF0; c.cmd = cm; }
             });
             st.column = col + 1;
             changed();
             if (onStatus)
             {
                 const auto& c = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (st.line, st.track);
-                onStatus (contextDescribe (st.line, st.track, kCmdDub, col == 6 ? c.param2 : c.param)
-                          + (madeDub ? "  -  SEND B IS NOW A DUB ECHO (DUB DELAY + SPRING)" : "  -  TYPE X (HOW MUCH) AND Y (LINES)"));
+                onStatus (contextDescribe (st.line, st.track, cm, col == 6 ? c.param2 : c.param)
+                          + (madeDub ? "  -  SEND B IS NOW A DUB ECHO (DUB DELAY + SPRING)" : cm == kCmdVerb && std::none_of (std::begin (proc.song.mixer.ret[0].inserts), std::end (proc.song.mixer.ret[0].inserts), [] (const FxSlot& f) { return f.active(); })
+                                       ? "  -  BUT SEND A HAS NO EFFECT ON IT: LOAD A REVERB THERE (MIXER, SEND A)" : "  -  TYPE X (HOW MUCH) AND Y (LINES)"));
             }
             return true;
         }

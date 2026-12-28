@@ -262,3 +262,28 @@
         check (ok, "one grey for all 89: words, notes, recording and clipping are still told apart on the screen, it is said, and the palette itself is kept as given");
         C::use (C::originalPolar()); F::choose ({}); F::folder().deleteRecursively(); if (had) kept.moveFileTo (F::folder());
     }
+    // s8 B / C: FADE OUT and REVERB THROW as they are typed, picked, shown and saved
+    static void pw9Fx (const juce::File& out)
+    {
+        using K = juce::KeyPress; using MK = juce::ModifierKeys; using V = PaulaProcessor::EditorState::View;
+        line ("PW.9: FADE OUT (E3 / EF) AND REVERB THROW (%) IN THE PATTERN");
+        Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& pe = ed.pattern; ed.setView (V::Pattern); st.editMode = true; ed.refreshAll(); pump (3); juce::StringArray bad;
+        auto cell = [&] (int l) -> prv::Cell& { return pr.song.blocks[(size_t) st.block].at (l, 2); };
+        pr.withLock ([&] { for (int l = 0; l < 12; ++l) cell (l) = {}; }); st.track = 2;
+        auto type = [&] (int l, int col, std::initializer_list<K> ks) { st.line = l; st.column = col; for (const auto& k : ks) { st.line = l; pe.keyPressed (k); } settle(); };
+        auto ch = [] (char c) { return K (juce::CharacterFunctions::toUpperCase (c), 0, (juce::juce_wchar) c); };
+        type (1, 3, { ch ('e') }); type (1, 4, { ch ('f') }); type (1, 5, { ch ('8') }); if (cell (1).cmd != 0xE || cell (1).param != 0xF8) bad.add ("EF8 typed: " + juce::String (cell (1).cmd) + " " + juce::String::toHexString ((int) cell (1).param));
+        const int u = pr.history.undoCount(); type (2, 3, { K ('5', MK::shiftModifier, '%') }); if (cell (2).cmd != prv::kCmdVerb || cell (2).param != 0xF0 || pr.history.undoCount() != u + 1 || ! ed.statusText.contains ("REVERB")) bad.add ("% typed: " + ed.statusText);
+        type (3, 3, { ch ('~') }); if (cell (3).cmd != 0) bad.add ("~ can be typed");
+        for (const auto& [c, code] : { std::pair<int, const char*> { 0x33, "E3" }, { 0xF5, "EF" }, { 0xC0, "%" } })
+        { int n = 0; for (const auto& i : prv::commandList()) if (std::string (i.code) == code && i.param == c) ++n; if (n != 1) bad.add (juce::String (code) + " in the command list " + juce::String (n) + " times"); }
+        pr.withLock ([&] { cell (4) = { 25, 1, prv::kCmdPtLegacy, 0x31 }; }); st.line = 4; st.column = 3; ed.refreshAll(); pump (2);
+        for (auto [c, p, w] : { std::tuple<int, int, const char*> { 0xE, 0xF8, "OVER 20 MS" }, { 0xE, 0x30, "OVER THIS STEP" }, { 0xE, 0xF0, "NOTHING" }, { prv::kCmdVerb, 0xC2, "FOR 2 LINES" }, { prv::kCmdPtLegacy, 0x31, "GLISSANDO" } }) if (! juce::String (prv::describeCommand (c, (uint8_t) p)).contains (w)) bad.add (juce::String (w) + ": " + prv::describeCommand (c, (uint8_t) p));
+        for (const auto& i : prv::tableCommandList (true)) if (i.cmd == prv::kCmdVerb || (i.cmd == 0xE && ((i.param >> 4) == 3 || (i.param >> 4) == 15))) bad.add ("offered in a TABLE, where it does nothing");
+        { juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); auto f = out.getChildFile ("pw9_fx.png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (im, o); }
+        // what SAVE says, and the older file kept
+        const auto f = juce::File::createTempFile (".prv"); { prv::Song old = pr.song; for (auto& b : old.blocks) for (auto& row : b.rows) for (auto& c : row) { if (c.cmd == prv::kCmdVerb || prv::isFadeCommand (c.cmd, c.param)) c.cmd = c.param = 0; } for (auto& i : old.instruments) i.sourcePath.clear(); const auto d = prv::writeSong (old); f.replaceWithData (d.getData(), d.getSize()); if (prv::songFileVersion (f) >= 43) bad.add ("the older file isn't one"); }
+        pr.withLock ([&] { for (auto& i : pr.song.instruments) i.sourcePath.clear(); }); ed.saveSongTo (f); settle(); for (int k = 0; k < 80 && ! ed.statusText.contains ("FADE OUT"); ++k) pump (3);
+        const auto keep = f.getSiblingFile (f.getFileNameWithoutExtension() + " (before fades).prv"); if (! ed.statusText.contains ("FADE OUT") || ! keep.existsAsFile() || prv::songFileVersion (f) != 43) bad.add ("SAVE: " + ed.statusText); keep.deleteFile(); f.deleteFile();
+        check (bad.isEmpty(), "EF8 and % typed (one undo step), in the command list once, said in words; a MOD's ~31 can't be typed; not offered in TABLEs; SAVE says the format and keeps the older file" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }

@@ -83,11 +83,13 @@ public:
     uint32_t groupSendsMoved (const MixerSettings& m) const;
     // DUB THROW (!xy): a track sent into SEND B (the dub echo) on top of its own send, pre-fader, until set back to 0
     // (it fades in and out over a few ms: no click). setFeedbackRide: the echo's feedback on return B (< 0 = its own)
-    void setThrow (int track, float level01) { if (track >= 0 && track < kMixTracks) { throwTo[track] = std::clamp (level01, 0.0f, 1.0f); if (level01 > 0) dubEver = true; } }
+    // (PF-013) REVERB THROW (%xy): the same, into SEND A
+    void setThrow (int track, float level01, bool reverb = false) { if (track >= 0 && track < kMixTracks) { (reverb ? verbTo : throwTo)[track] = std::clamp (level01, 0.0f, 1.0f); if (level01 > 0) dubEver = true; } }
     float throwLevel (int track) const { return track >= 0 && track < kMixTracks ? throwTo[track] : 0.0f; }
+    float verbThrowLevel (int track) const { return track >= 0 && track < kMixTracks ? verbTo[track] : 0.0f; }
     void setFeedbackRide (const MixerSettings&, float value01);
     bool dubEver = false;   // (a throw happened since the last reset: the mixer path stays on for the echoes to ring out)
-    void endThrows() { for (auto& t : throwTo) t = 0.0f; }
+    void endThrows() { for (auto& t : throwTo) t = 0.0f; for (auto& t : verbTo) t = 0.0f; }
     void clearAutomation();
     void clearOnOff (int slot = -1);   // on/off automation back to the slot's BYPASS button (-1 = every slot)
     int  onOffOverride (int slot) const { return slot >= 0 && slot < kTotalSlots ? autoOn[slot] : -1; }
@@ -296,7 +298,7 @@ public:
     uint8_t duckPlan (int node) const { return node >= 0 && node < duckrules::kNodes ? duckPlanNow[node] : 0; }   // (tests)
     float duckAlignedGain (int i) const { return i >= 0 && i < (int) duckAligned.size() ? duckAligned[(size_t) i] : 1.0f; }   // (tests)
 private:
-    float throwTo[kMixTracks] {}, throwNow[kMixTracks] {};   // DUB THROW: where it's going, where it is
+    float throwTo[kMixTracks] {}, throwNow[kMixTracks] {}, verbTo[kMixTracks] {}, verbNow[kMixTracks] {};   // DUB THROW (verb: REVERB THROW): where it's going, where it is
     int   autoOn[kTotalSlots];                 // automated on/off: -1 = follow BYPASS, 0 = off, 1 = on
     std::vector<float> sendL[kReturns], sendR[kReturns];
     std::vector<float> groupL[kGroups], groupR[kGroups];   // (mixer stage 3) what each group hears this block
