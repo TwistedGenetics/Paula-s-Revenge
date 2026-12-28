@@ -1,0 +1,89 @@
+# PW.9 corrections and delivery (28 Dec 2026)
+
+Continues PW9_REPORT.md. Brief: docs/tasks/PW9_CORRECTIONS_AND_DELIVERY_2026-12-28.md (ChatGPT's review of `238a949`, with the owner's authorisation of one Mac preflight and one delivery build).
+Version 1.01.0-beta.3.1-pw.9. Nothing of PW.9 was taken out; the audio engine's code is unchanged since `d71c4fb`.
+
+## 1. E01: the copy kept before a save PW.8 can't open - corrected
+- Cause: decided by the file's version number, and PW.8 writes v43 as well.
+- Now by what the file needs. A v43 song without fades or reverb throws is copied, byte for byte and checked, before the first save that adds them. The status line names PW.8 and earlier.
+- A copy that fails or differs stops the save; the song on the disk stays as it was. Later saves make no second copy. A v43 file too damaged to judge is copied as well.
+- ui2_test `pw9Keep`, six cases. With the old code it fails: no copy.
+
+## 2. E02: Copy to a new instrument - corrected
+
+| Goes with the copy | Stays with the original only |
+|---|---|
+| The highlighted samples; the loop, slices, START / END inside them | Automation, modulators, its modulation bank, macros, knob assignments |
+| Volume, OUT, envelopes, filter, EQ, TABLE | Phrases, layers |
+| Its effects, each a new one with an identity of its own | |
+| A hosted effect's settings as they are at that moment, read from the running plug-in | |
+
+- ui2_test `pw9CopyFx`: a free slot before and after the original, two built-in effects and a hosted one, with a lane, a modulator, a macro and a knob on the original. All still name the original's effects; the copy is turned apart; saved,
+  read, UNDO, REDO. With the old code it fails.
+
+## 3. E03: colour schemes that can't be read - corrected
+- Every pair of colours used together is checked again after every change, until all are right. A colour that is already readable isn't touched, and the palette itself is never rewritten.
+- ui2_test `pw9Read` measures it itself: a dark, a light and a mixed palette with unreadable words, and 300 random ones. All 303 fail before adjustment and pass after. A separate run took 20,000.
+- TG CHROMA's own 24 palettes: not one colour changed. Original POLAR afterwards: exact.
+
+## 4. Serum's AU presets
+**Found in Paula's code, and corrected. Not tested with Serum: it isn't on any test machine. Only Jamie's test can show that Serum is right.**
+
+- On a preset change an Audio Unit reports every control it has. A VST3 reports only those that moved, and its values are read from a copy JUCE keeps; an Audio Unit's are asked of the plug-in one at a time.
+- For each report Paula made the AUTOMATION list again, twice, and read every control's value each time only to count them. So the work grew with the square of the number of controls, on the window's thread.
+- Now all that arrived since the last look is worked through once, with the last value of each control. The list follows a control moved by hand, not a preset. The count no longer reads any value.
+
+| A model: 502 controls, 5 millionths of a second to read one | Before | After |
+|---|---|---|
+| Values read for one preset | 504,008 | 0 |
+| The window stands still for | 3,062 ms | 0.1 ms |
+
+- Unchanged: the audio thread, how plug-ins are loaded and their windows. The VST3 path gets the same shorter list work, as both use it. REC AUTO still writes the last value of all 502 controls (tested).
+- Another cause inside Serum's AU can't be ruled out. The diagnostics now say how many controls came together and how long Paula took, and when reading a plug-in's settings for UNDO is slow.
+
+## 5. Owner feedback, reconciled (brief s6)
+"Checked" is by the automated tests on this code. "Accepted" is only what Jamie has said himself.
+
+| Item | Implemented | Checked | Accepted |
+|---|---|---|---|
+| BLOCK Up / Down | PW.7, PW.8 | pw7Faults, pw8rBlock | not yet |
+| Meters agree; MONITOR apart | PW.7, PW.8 | pw7Faults, pw8rMeters | not yet |
+| Collect All & Save: samples inside the .prv and .prvi | PW-WP3, explained in PW.8 | wp3Journeys, prv_project_test, restore with the samples' folder deleted | passed, subject to the explanation |
+| Mixer strips and faders | PW.8 | pw8Mixer, pw8rMixer | not yet |
+| DRAW grid, snap, bends | PW.8 | pw8Draw, pw8rDraw | not yet |
+| Keyboard Shortcuts window | PW.8 | pw8Keys | not yet |
+| Double-click an empty effect slot | PW.8 | pw8Inserts | not yet |
+| Transport after REDO | PW.8 | pw8rTransport | not yet |
+| BACK TO INSTRUMENT loses nothing | PW.9 | pw9Nav, 17 kinds of instrument | not yet |
+| Colour schemes | PW.9 | pw9Scheme, pw9Files, pw9Read | not yet |
+
+None was developed again. No PW.8 studio result has reached this session.
+
+## 6. Roadmap work kept apart (brief s7)
+Nothing of it is in this build. Per-track grids: PW9_PER_TRACK_GRID_REVIEW.md. Twisted Drum Lab: the proof of concept waits for Jamie. Animated logo: specified. Both in PW9_PREPARATION.md.
+
+## 7. Linux checks on the final code (`0996a0d`)
+
+| Check | Result |
+|---|---|
+| Interface suite, all sections, full display and the two Mac display heights (743, 681) | 2365 / 2365 each (on `58a6988`; `0996a0d` only changes comments and test titles, its four new sections rerun: 8 / 8) |
+| Engine, file and project suites (ctest) | 30 / 30, engine.all and heritage 152 / 152 among them |
+| The new tests on the old code | All three fail, as they should |
+| 20 page pictures at 1440 x 940 against PW.8 | The menu's new line only |
+| The app opens and stays open | Yes |
+| Clang / FMA engine suites and the 300 songs | Not run again: no file under Source/engine changed since they passed |
+
+## 8. Readiness (BUILD_RELIABILITY.md part 2)
+
+| # | Evidence |
+|---|---|
+| 1 | All nine changed files through Clang 18: no errors. The one Mac-only test block compiled here against the VST3 format in the Audio Unit's place |
+| 2 | Window code unchanged |
+| 3, 4 | Full suite at the normal, 743 and 681 displays |
+| 5 | Whole suite together; the changed sections alone |
+| 6 | The new sections put colours, hooks and files back |
+| 7 | JUCE 8.0.4 and ORT unchanged |
+| 8, 9 | tools/ci/test_ci_gates.sh passed; workflows unchanged |
+| 10 | Every line of part 1 covered: 743 and 681 displays, bounded waits, no program left running, paint budget in the suite |
+| 11 | Delivery-only steps unaffected: no build file, engine code, launch or packaging change |
+| 12 | The Audio Unit cause rests on Paula's and JUCE's code and a model. The preflight measures one of Apple's own Audio Units (no gate); Serum is Jamie's test |

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **94**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **97**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 131 |
+| CONFIRMED | 134 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **94**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 42 |
+| CORRECTED | 45 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -211,6 +211,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-097](#new-097) | A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03) | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-096](#new-096) | A part of a sample copied to a new instrument carried the original's modulation, and a plug-in effect's settings as last saved (PW.9 review E02) | H | CONFIRMED | G2 | CORRECTED |
+| [NEW-095](#new-095) | A v43 song that PW.8 opens was replaced without a copy when fades or reverb throws went into it (PW.9 review E01) | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-094](#new-094) | MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then | M | OBSERVED | G3 | HELD |
 | [NEW-093](#new-093) | The Mac preflight lost presses in the smallest test window: 7 checks failed in the whole test, twice (the test window reached past the edge of the Mac's display) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-092](#new-092) | POLAR's whole-window paint at 3840 x 2160 took over three times the retro skins' on the Mac (51.4 ms) | M | CONFIRMED | G2 | CORRECTED |
@@ -1789,6 +1792,33 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-097
+
+**A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/PolarScheme.cpp`
+- **Evidence:** settle() changed a colour for one surface without looking at the others again. 300 random palettes and a dark, a light and a mixed one: every one had unreadable words before adjustment.
+- **Plan:** Every pair is checked after every change; a colour that is already readable isn't touched. 303 palettes readable (ui2_test pw9Read, measured there), 20,000 random ones in a separate run; TG CHROMA's own 24 unchanged; the palette itself kept as given; Original POLAR exact.
+- **Fix:** 58a6988
+
+## NEW-096
+
+**A part of a sample copied to a new instrument carried the original's modulation, and a plug-in effect's settings as last saved (PW.9 review E02)** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/SampleEditor.cpp (copyToNewInstrument)`
+- **Evidence:** The copy kept the modulation bank and knob targets, the effects' identities, and took a hosted effect's settings from the song's last save, not from the running plug-in. The new test fails on the old code.
+- **Plan:** The copy's effects get identities of their own, the hosted ones the settings of the moment; automation, modulation, macros and phrases stay with the original. Tested into a free slot before and after it, saved, read, UNDO, REDO (ui2_test pw9CopyFx).
+- **Fix:** 58a6988
+
+## NEW-095
+
+**A v43 song that PW.8 opens was replaced without a copy when fades or reverb throws went into it (PW.9 review E01)** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp (startSaving); Source/SongFile.cpp (songFileLevel)`
+- **Evidence:** The copy was made by the file's version number, and PW.8 writes v43 too. The new test fails on the old code: no copy.
+- **Plan:** Decided by what the file needs. One copy, checked byte for byte, before the first such save; a copy that fails or differs stops the save; none at later saves (ui2_test pw9Keep, six cases).
+- **Fix:** 58a6988
 
 ## NEW-094
 

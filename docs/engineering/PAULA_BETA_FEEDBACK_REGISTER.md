@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 5 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 17 |
+| PB | Correction implemented | 18 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -44,7 +44,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **152** |
+| **All** | | **153** |
 
 ## Bugs (PB)
 
@@ -83,6 +83,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Appears fixed (owner, 27 Dec 2026) |
 | PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | PASS (owner, 27 Dec 2026) |
 | PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav | Pending | Pending |
+| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum) | Pending | Pending |
 
 ### PB-001
 
@@ -347,6 +348,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** The synth or plug-in was removed
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
 - **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+
+### PB-034
+
+- **Reproduction:** Serum AU, open its window, change presets
+- **Expected:** As fast as in other hosts
+- **Actual:** Very slow
+- **Notes:** docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here
+- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending)
 
 ## Feature requests (PF)
 

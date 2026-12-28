@@ -560,6 +560,24 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-097', 'A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03)', 'M',
+  'Source/ui/PolarScheme.cpp',
+  'CONFIRMED',
+  'settle() changed a colour for one surface without looking at the others again. 300 random palettes and a dark, a light and a mixed one: every one had unreadable words before adjustment.',
+  "Every pair is checked after every change; a colour that is already readable isn't touched. 303 palettes readable (ui2_test pw9Read, measured there), 20,000 random ones in a separate run; TG CHROMA's own 24 unchanged; the palette itself kept as given; Original POLAR exact.",
+  'G2', status='CORRECTED', fix='58a6988')
+I('NEW-096', "A part of a sample copied to a new instrument carried the original's modulation, and a plug-in effect's settings as last saved (PW.9 review E02)", 'H',
+  'Source/ui/SampleEditor.cpp (copyToNewInstrument)',
+  'CONFIRMED',
+  "The copy kept the modulation bank and knob targets, the effects' identities, and took a hosted effect's settings from the song's last save, not from the running plug-in. The new test fails on the old code.",
+  "The copy's effects get identities of their own, the hosted ones the settings of the moment; automation, modulation, macros and phrases stay with the original. Tested into a free slot before and after it, saved, read, UNDO, REDO (ui2_test pw9CopyFx).",
+  'G2', status='CORRECTED', fix='58a6988')
+I('NEW-095', 'A v43 song that PW.8 opens was replaced without a copy when fades or reverb throws went into it (PW.9 review E01)', 'H',
+  'Source/PluginEditor.cpp (startSaving); Source/SongFile.cpp (songFileLevel)',
+  'CONFIRMED',
+  "The copy was made by the file's version number, and PW.8 writes v43 too. The new test fails on the old code: no copy.",
+  'Decided by what the file needs. One copy, checked byte for byte, before the first such save; a copy that fails or differs stops the save; none at later saves (ui2_test pw9Keep, six cases).',
+  'G2', status='CORRECTED', fix='58a6988')
 I('NEW-094', "MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then", 'M',
   'tools/gui_audit/ui2_test.cpp (performance); docs/engineering/PW8_REVIEW_REPORT.md s14',
   'OBSERVED',
@@ -914,6 +932,9 @@ CLASS_OVERRIDE = {
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
+ "NEW-095":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E01: Linux; the test fails on the old code; owner confirmation pending."),
+ "NEW-096":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E02: Linux; the test fails on the old code; owner confirmation pending."),
+ "NEW-097":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E03: Linux; the test fails on the old code; owner confirmation pending."),
  "NEW-094":    ("OBSERVED", "Mac preflight 52112416239 (27 Dec 2026): MUTATOR over its limit there; a retired skin, outside a studio beta (owner)."),
  "NEW-092":    ("CORRECTED", "PW.7 delivery (26 Dec 2026): passed natively in 51990834841 and 51993812106."),
  "NEW-091":    ("CORRECTED", "PW.7 delivery (26 Dec 2026): confirmed natively: no test program left in any job of 51990834841."),

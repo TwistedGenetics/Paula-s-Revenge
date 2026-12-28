@@ -7592,6 +7592,46 @@
           "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PB-034",
+      "date_reported": "2026-12-28",
+      "owner_description": "Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine",
+      "technical_description": "Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch",
+      "reproduction": "Serum AU, open its window, change presets",
+      "expected": "As fast as in other hosts",
+      "actual": "Very slow",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.9)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here",
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "PW.9 corrections brief (owner), s5"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "PW.9 corrections brief (owner), s5"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "Fault reproduced with a model; owner's test with Serum pending"
+        }
+      ]
     }
   ]
 }

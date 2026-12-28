@@ -2550,6 +2550,48 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-097",
+   "title": "A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03)",
+   "priority": "M",
+   "location": "Source/ui/PolarScheme.cpp",
+   "disposition": "CONFIRMED",
+   "evidence": "settle() changed a colour for one surface without looking at the others again. 300 random palettes and a dark, a light and a mixed one: every one had unreadable words before adjustment.",
+   "plan": "Every pair is checked after every change; a colour that is already readable isn't touched. 303 palettes readable (ui2_test pw9Read, measured there), 20,000 random ones in a separate run; TG CHROMA's own 24 unchanged; the palette itself kept as given; Original POLAR exact.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "58a6988",
+   "class": "CORRECTED",
+   "class_note": "PW.9 corrections (28 Dec 2026), review E03: Linux; the test fails on the old code; owner confirmation pending."
+  },
+  {
+   "id": "NEW-096",
+   "title": "A part of a sample copied to a new instrument carried the original's modulation, and a plug-in effect's settings as last saved (PW.9 review E02)",
+   "priority": "H",
+   "location": "Source/ui/SampleEditor.cpp (copyToNewInstrument)",
+   "disposition": "CONFIRMED",
+   "evidence": "The copy kept the modulation bank and knob targets, the effects' identities, and took a hosted effect's settings from the song's last save, not from the running plug-in. The new test fails on the old code.",
+   "plan": "The copy's effects get identities of their own, the hosted ones the settings of the moment; automation, modulation, macros and phrases stay with the original. Tested into a free slot before and after it, saved, read, UNDO, REDO (ui2_test pw9CopyFx).",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "58a6988",
+   "class": "CORRECTED",
+   "class_note": "PW.9 corrections (28 Dec 2026), review E02: Linux; the test fails on the old code; owner confirmation pending."
+  },
+  {
+   "id": "NEW-095",
+   "title": "A v43 song that PW.8 opens was replaced without a copy when fades or reverb throws went into it (PW.9 review E01)",
+   "priority": "H",
+   "location": "Source/PluginEditor.cpp (startSaving); Source/SongFile.cpp (songFileLevel)",
+   "disposition": "CONFIRMED",
+   "evidence": "The copy was made by the file's version number, and PW.8 writes v43 too. The new test fails on the old code: no copy.",
+   "plan": "Decided by what the file needs. One copy, checked byte for byte, before the first such save; a copy that fails or differs stops the save; none at later saves (ui2_test pw9Keep, six cases).",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "58a6988",
+   "class": "CORRECTED",
+   "class_note": "PW.9 corrections (28 Dec 2026), review E01: Linux; the test fails on the old code; owner confirmation pending."
+  },
+  {
    "id": "NEW-094",
    "title": "MUTATOR's whole-window paint at 3840 x 2160 is close to its limit on the Mac and goes over it now and then",
    "priority": "M",
