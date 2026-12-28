@@ -131,4 +131,18 @@ window was shown, on the right space and in front of the app. The notice being l
 - Corrected in tests only: every native window and focus check now waits for the facts, which stay a gate. The notice is a diagnostic.
 - `windowFacts` proves the rule: a window behind the app, not shown or on another space is still caught.
 - The app's code hasn't changed since `0996a0d`. Every check of the app itself has passed natively at least once in the two runs.
-- **Needed: Jamie's approval of a preflight and, if it passes, the delivery build.**
+
+## 12. The owner's studio beta: delivered, NOT VALIDATED (28 Dec, 13:37 to 13:46)
+The owner's packaging exception for this candidate only (docs/tasks/PW9_OWNER_STUDIO_BUILD_2026-12-28.md). No tests were run on this build, and both preflights stay recorded as not passed.
+
+| | |
+|---|---|
+| Version | 1.01.0-beta.3.1-pw.9, Apple Silicon only |
+| Commit | `8492a9e` on `integration/pw9-mac`; the app's sources are those of `0996a0d` |
+| Run, artifact | 52306464417, TwistedTracker-PW9-studio-beta-AppleSilicon-DMG (18055986207), kept until 28 March 2027 |
+| DMG SHA-256 | `8e3896e9a9c3aac076cdd2dcb67d0e1600ec34900da0e3f73037b21858549fe0` |
+| Done on the Mac | Compiled; signature whole; image verified; the app taken out of the image is the one built, and ran for 25 seconds |
+| NOT RUN on this build | Engine, project, installer and interface suites; Intel; Windows |
+
+The exception is in build.yml on that branch alone, tied to its name and to a marker in the commit message. It is not on `pw/pw9-beta4` or main and must not be merged; every other build keeps every gate. A "READ ME FIRST"
+in the image says all this. A later validated build still needs a passed preflight. NEW-099's correction has not run on a Mac.
