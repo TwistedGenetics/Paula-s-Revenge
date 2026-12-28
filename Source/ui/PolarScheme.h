@@ -32,6 +32,7 @@ Scheme originalPolar();                             // (every role as the approv
 void use (const Scheme&);                           // the colours from here on; the window draws itself again (PaulaEditor::applyScheme)
 const Scheme& current();
 juce::StringArray lifted();                         // the roles whose colour was made lighter or darker to stay readable or tell apart (never written back)
+juce::StringArray unmet();                           // pairs drawn together that still can't be read or told apart (none, whatever the palette: ui2_test pw9Read)
 
 int roleOf (juce::uint32 argb);                      // the role a shade of the design belongs to
 juce::uint32 resolve (juce::uint32 argb);           // a shade of the design

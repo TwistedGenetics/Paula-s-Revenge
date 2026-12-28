@@ -2988,22 +2988,48 @@ void PaulaEditor::recordPluginAutomation()
 {
     const auto& st = proc.editorState;
     const bool on = st.recAuto && st.editMode && proc.player.isPlaying();
+    // (PW.9, PF-074: Serum AU's slow presets) an Audio Unit reports EVERY control when its preset changes, a VST3 only those that moved - and an Audio
+    // Unit's values are read from the plug-in one by one, a VST3's from JUCE's own copy. Each report made the AUTOMATION list again, two or three times
+    // over, reading every control each time: some hundreds of controls squared, on the window's thread. Now a round of reports is worked through once:
+    // the last value of each control, and the list follows one control at most
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    auto& w = proc.pluginHost.paramWatch;
+    const int reports = std::exchange (w.reports, 0), refreshes = std::exchange (w.refreshes, 0);
     const auto events = proc.pluginHost.takeParamEvents();
-    for (const auto& e : events)
+    std::map<const void*, int> targets;
+    auto targetOf = [&] (const juce::AudioProcessor* p)
     {
-        if (e.kind != 0 || e.index < 0) continue;
+        if (const auto it = targets.find (p); it != targets.end()) return it->second;
         int target = -1;
         for (int sl = 0; sl < prv::kTotalSlots && target < 0; ++sl)
-            if (auto* fx = proc.pluginAt (sl)) if (&fx->instance() == e.plugin) target = sl;
+            if (auto* fx = proc.pluginAt (sl)) if (&fx->instance() == p) target = sl;
         for (int i = 0; i < prv::kMaxInstruments && target < 0; ++i)
-            if (auto* sy = proc.synthAt (i)) if (&sy->instance() == e.plugin) target = prv::kAutoInstrumentBase + i;
+            if (auto* sy = proc.synthAt (i)) if (&sy->instance() == p) target = prv::kAutoInstrumentBase + i;
+        return targets[p] = target;
+    };
+    int moved = 0; std::pair<int, int> last { -1, -1 }, held { -1, -1 };
+    for (const auto& e : events)
+    {
+        if (e.index < 0) continue;
+        const int target = targetOf (e.plugin);
         if (target < 0) continue;
-        touchedControl (target, e.index);
+        if (e.kind == 1) held = { target, e.index };
+        if (e.kind != 0) continue;
+        ++moved; last = { target, e.index };
         if (! on) continue;
         juce::String name;
         if (target >= prv::kAutoInstrumentBase) { if (auto* sy = proc.synthAt (target - prv::kAutoInstrumentBase)) name = juce::String (proc.song.instruments[(size_t) (target - prv::kAutoInstrumentBase)].pluginName) + ": " + prv::PluginHost::parameterName (sy->instance(), e.index); }
         else if (auto* fx = proc.pluginAt (target)) name = "SLOT " + juce::String (target) + ": " + prv::PluginHost::parameterName (fx->instance(), e.index);
         automation.recordPoint (target, e.index, e.value, name.toUpperCase());
+    }
+    // the list follows the control under the hand. Many at once are a preset, not a hand: then only one that was taken hold of
+    constexpr int kManyControls = 8;
+    if (moved > kManyControls) last = held;
+    if (last.first >= 0) touchedControl (last.first, last.second);
+    if (const double ms = juce::Time::getMillisecondCounterHiRes() - t0; moved > kManyControls || ms > 50.0)
+    {
+        lastBurst = { moved, reports, refreshes, ms };
+        prv::Diagnostics::get().log ("PLUG-IN: " + juce::String (moved) + " CONTROLS CHANGED TOGETHER (" + juce::String (reports) + " REPORTS, " + juce::String (refreshes) + " REFRESHES): " + juce::String (ms, 1) + " MS HERE");
     }
     if (! on) automation.endRecordPass();
 }
@@ -3514,6 +3540,15 @@ bool PaulaEditor::sameBytes (const juce::File& a, const juce::File& b)
     }
 }
 
+// what a song file needs of the app that opens it (prv::songFileLevel): remembered for the file last opened or saved, so an ordinary save reads nothing
+int PaulaEditor::levelOf (const juce::File& file)
+{
+    if (levelKnown.file == file && levelKnown.size == file.getSize() && levelKnown.time == file.getLastModificationTime()) return levelKnown.level;
+    noteLevel (file, prv::songFileLevel (file));
+    return levelKnown.level;
+}
+void PaulaEditor::noteLevel (const juce::File& file, int level) { levelKnown = { file, file.getSize(), file.getLastModificationTime(), level }; }
+
 void PaulaEditor::startSaving (const juce::File& file, Changed changed)
 {
     waitForSave(); finishPendingSave();
@@ -3530,12 +3565,19 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
     {
         now = 43;
         const bool sources = std::any_of (proc.song.instruments.begin(), proc.song.instruments.end(), [] (const prv::Instrument& in) { return ! in.sourcePath.empty(); });
-        if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
+        // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
+        // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
+        const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
+        if (fades || throws)
+        {
+            now = prv::kSongLevelPw9;
+            why = " - IT USES " + juce::String (fades && throws ? "FADE OUT (E3 / EF) AND REVERB THROW (%)" : fades ? "FADE OUT (E3 / EF)" : "REVERB THROW (%)") + ": THIS FILE WON'T OPEN IN PW.8 OR EARLIER";
+            keepAs = fades ? " (before fades)" : " (before reverb throws)";
+        }
+        else if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
         else if (proc.song.usesModLinkTargets()) { why = " - ITS MODULATORS MOVE EACH OTHER (OR A KNOB / LANE MOVES ONE): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before modulator links)"; }
-        else if (proc.song.fades().first > 0) { why = " - IT USES FADE OUT (E3 / EF): THIS FILE WON'T OPEN IN PW.8 OR EARLIER"; keepAs = " (before fades)"; }
-        else if (proc.song.reverbThrows() > 0) { why = " - IT USES REVERB THROW (%): THIS FILE WON'T OPEN IN PW.8 OR EARLIER"; keepAs = " (before reverb throws)"; }
         else { why = " - AN EFFECT WAS MOVED, OR ONE'S AUTOMATION IS KEPT APART FROM A NEW ONE: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before effect ids)"; }
     }
     else if (proc.song.hasNotes()) { now = 39; why = " - IT HAS SONG NOTES: THIS FILE WON'T OPEN IN BETA 1, 2 OR 3"; keepAs = " (before notes)"; }
@@ -3544,7 +3586,9 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
     {
         newerFormatNote = why;
         const int was = file.existsAsFile() ? prv::songFileVersion (file) : 0;
-        if (was > 0 && was < now)
+        // (a v43 file can hold what PW.8 reads or what only PW.9 does: looked at only when this save needs the second)
+        const int level = was == 43 && now > 43 ? levelOf (file) : was;
+        if (was > 0 && level < now)
         {
             const auto keep = file.getParentDirectory().getNonexistentChildFile (file.getFileNameWithoutExtension() + keepAs, ".prv", false);
             // (copied and checked here on the message thread with no audio lock held: the sound never waits for the disk)
@@ -3561,7 +3605,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
                 prv::Diagnostics::get().log ("SAVE STOPPED: " + juce::String (copied ? "THE COPY OF " : "COULDN'T COPY ") + file.getFullPathName() + " AS " + keep.getFileName()
                                              + (copied ? " DIDN'T MATCH IT" : ""));
                 lastSaveOk = false;
-                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + " IS IN AN OLDER FORMAT AND "
+                setStatus ("NOT SAVED: " + file.getFileName().toUpperCase() + (was < 43 ? " IS IN AN OLDER FORMAT AND " : " STILL OPENS IN PW.8, THIS SAVE WOULDN'T, AND ")
                            + (copied ? juce::String ("ITS COPY DIDN'T MATCH IT BYTE FOR BYTE (THE DISK OR THE DRIVE MAY BE FAILING)")
                                      : juce::String ("ITS COPY COULDN'T BE MADE (NO PERMISSION, NO ROOM, OR THE DRIVE IS GONE)"))
                            + " - THE FILE IS UNCHANGED. USE SAVE AS TO SAVE UNDER ANOTHER NAME OR ON ANOTHER DRIVE");
@@ -3592,6 +3636,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // save never deletes the song it was replacing (prv::saveSongFile, AutosaveFile.h)
         SaveResult r { false, file, id, 0.0, 0, {} };
         r.extras = extras;
+        r.level = prv::songLevel (*copy);
         // (PW-WP3, R01) is the file still the one this app read or wrote? By its SHA-256; when what it held isn't known, by its date
         auto isKnown = [&] { return ! file.exists() || (known.isNotEmpty() ? prv::sha256Of (file) == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2)); };
         bool go = true;
@@ -3671,6 +3716,7 @@ void PaulaEditor::saveFinished (const SaveResult& r)
     auto& st = proc.editorState;
     st.currentFile = file.getFullPathName();
     knownFileTime = file.getLastModificationTime(); knownFileSha = r.sha;
+    noteLevel (file, r.level);
     prv::rememberFolder (st.lastFolder, "songFolder", file.getParentDirectory());
     proc.history.markSavedAt (changeId);
     const auto more = projects.saved (file, r.extras);

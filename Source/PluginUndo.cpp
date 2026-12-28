@@ -40,7 +40,9 @@ void PluginUndoWatch::watch (bool fx, int index, void* wrapper, juce::AudioProce
         if (now < t.ignoreUntil) { t.edited.store (false); t.touching.store (false); return; }
         if (t.touching.load() || now - t.lastMs.load() < (uint32_t) kSettleMs) return;   // still turning
         t.edited.store (false);
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
         auto after = stateOf (fx, index);
+        if (const double ms = juce::Time::getMillisecondCounterHiRes() - t0; ms > 20.0) prv::Diagnostics::get().log ("PLUG-IN " + name.toUpperCase() + ": READING ITS SETTINGS FOR UNDO TOOK " + juce::String (ms, 0) + " MS (" + juce::String ((int) after.size() / 1024) + " KB)");
         if (after == t.baseline || t.baseline.empty()) { t.baseline = std::move (after); return; }
         proc.history.pluginState (fx, index, std::move (t.baseline), name.toUpperCase() + ": PLUG-IN SETTINGS");
         t.baseline = std::move (after);

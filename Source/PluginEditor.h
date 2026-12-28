@@ -171,6 +171,7 @@ public:
     void chooseGrid();                                  // (v0.92) GRID's menu: every 2 / 4 / 8 / 16 lines
     PaulaProcessor& paulaProcessor() { return proc; }
     void touchedControl (int target, int param);       // (v0.92) a control moved: the automation list picks it
+    struct { int controls = 0, reports = 0, refreshes = 0; double ms = 0; } lastBurst;   // (PW.9, PF-074) the last time many moved at once (for the log)
     void recordPluginAutomation();   // (Test Build 4, issue #4) a plug-in's own controls moved in its window: follow / REC AUTO
     void showTouchedAutomationMenu();   // (Test Build 4, issue #3) Cmd+Alt+A: the last control touched - its automation's menu
     std::pair<int, int> lastTouched { -1, -1 };
@@ -238,7 +239,10 @@ private:
     int openToken = 0;
     enum class Changed { Ask, KeepBoth, Ignore };     // the song's file was changed by something else: ask; keep that one under its own name first; (a new name)
     void askChanged (const juce::File&);
-    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; bool changed = false; juce::String sha, keptOther; std::shared_ptr<prv::SaveExtras> extras; };
+    struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; bool changed = false; juce::String sha, keptOther; std::shared_ptr<prv::SaveExtras> extras; int level = 0; };
+    struct { juce::File file; juce::int64 size = -1; juce::Time time; int level = 0; } levelKnown;   // (PW.9, E01)
+    int levelOf (const juce::File&);
+    void noteLevel (const juce::File&, int level);
     void saveFinished (const SaveResult&);
     std::mutex saveMutex;
     std::optional<SaveResult> pendingSave;

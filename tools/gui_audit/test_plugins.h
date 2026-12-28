@@ -43,7 +43,14 @@ public:
 struct TestParam : juce::AudioPluginInstance::HostedParameter
 {
     TestParam (juce::String i, juce::String n, float d) : id (i), name (n), value (d), def (d) {}
-    float getValue() const override { return value.load(); }
+    // (PW.9, PF-074) how often values are read, and - an Audio Unit's are read from the plug-in each time - how long one takes
+    static inline std::atomic<int> reads { 0 }, readMicros { 0 };
+    float getValue() const override
+    {
+        ++reads;
+        if (const int us = readMicros.load(); us > 0) { const auto end = juce::Time::getHighResolutionTicks() + juce::Time::getHighResolutionTicksPerSecond() * us / 1000000; while (juce::Time::getHighResolutionTicks() < end) {} }
+        return value.load();
+    }
     void setValue (float v) override { value.store (v); }
     float getDefaultValue() const override { return def; }
     juce::String getName (int len) const override { return name.substring (0, len); }
@@ -61,7 +68,8 @@ class TestPlugin : public juce::AudioPluginInstance
 {
 public:
     struct Kind { juce::String name; bool instrument = false; int w = 640, h = 360; bool resizable = false; juce::Colour colour { 0xff305070 };
-                  int latency = 0; };   // (Production Workflow item 55: an effect that reports this latency and delays its audio by it)
+                  int latency = 0;
+                  int extra = 0; };   // (PF-074: this many more parameters)   // (Production Workflow item 55: an effect that reports this latency and delays its audio by it)
 
     explicit TestPlugin (const Kind& k)
         : juce::AudioPluginInstance (k.instrument ? BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)
@@ -72,6 +80,7 @@ public:
         ++TestPluginCounters::instancesAlive; ++TestPluginCounters::instancesMade;
         auto g = std::make_unique<TestParam> ("gain", "Gain", 0.5f); gain = g.get(); addHostedParameter (std::move (g));
         auto t = std::make_unique<TestParam> ("tone", "Tone", 0.25f); tone = t.get(); addHostedParameter (std::move (t));
+        for (int i = 0; i < k.extra; ++i) addHostedParameter (std::make_unique<TestParam> ("p" + juce::String (i), "Control " + juce::String (i), 0.0f));
         if (! k.instrument && k.latency > 0) setLatencySamples (k.latency);
     }
     ~TestPlugin() override { --TestPluginCounters::instancesAlive; }

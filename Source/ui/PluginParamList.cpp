@@ -125,7 +125,8 @@ int PluginParamList::dialParameter (int k) const
     if (inst == nullptr) return -1;
     const auto& x = (*d)[(size_t) k];
     // by its ID, wherever the plug-in has it now; never another parameter that happens to sit at the old place
-    const int i = x.id.empty() ? x.index : PluginHost::parameterIndexForId (*inst, juce::String (x.id));
+    // (PW.9: looked for only when it isn't where it was - this runs for every dial at every look)
+    const int i = x.id.empty() || PluginHost::parameterId (*inst, x.index).toStdString() == x.id ? x.index : PluginHost::parameterIndexForId (*inst, juce::String (x.id));
     return i >= 0 && i < inst->getParameters().size() ? i : -2;
 }
 

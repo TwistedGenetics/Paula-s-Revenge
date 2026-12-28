@@ -210,7 +210,7 @@ void AutomationPanel::rebuildList()
         {
             auto* pe = proc.pluginAt (slot);
             if (pe == nullptr) return;
-            const int n = std::min ((int) prv::PluginHost::parameterValues (pe->instance()).size(), 4096);   // (v0.86: all of them)
+            const int n = std::min (pe->instance().getParameters().size(), 4096);   // (v0.86: all of them)
             for (int i = 0; i < n; ++i)
                 add (slot, i, prefix + juce::String (s.pluginName).toUpperCase().substring (0, 6) + " " + prv::PluginHost::parameterName (pe->instance(), i).toUpperCase());
             return;
@@ -257,7 +257,7 @@ void AutomationPanel::rebuildList()
     }
     if (auto* sy = proc.synthAt (ins))
     {
-        const int n = std::min ((int) prv::PluginHost::parameterValues (sy->instance()).size(), 4096);
+        const int n = std::min (sy->instance().getParameters().size(), 4096);
         for (int i = 0; i < n; ++i) add (kAutoInstrumentBase + ins, i, insName + prv::PluginHost::parameterName (sy->instance(), i).toUpperCase());
     }
     for (int m = 0; m < kMods; ++m)
@@ -280,6 +280,8 @@ void AutomationPanel::rebuildList()
 
 bool AutomationPanel::follow (int target, int param)
 {
+    // (PW.9, PF-074: already the one shown - nothing to do; found in the list - selecting it makes the list again)
+    if (selRow >= 0 && selRow < (int) list.size() && list[(size_t) selRow].target == target && list[(size_t) selRow].param == param && shownTrack == proc.editorState.track && shownBlock == block()) return true;
     rebuildList();
     for (int i = 0; i < (int) list.size(); ++i)
         if (list[(size_t) i].target == target && list[(size_t) i].param == param)

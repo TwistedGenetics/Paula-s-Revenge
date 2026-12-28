@@ -70,31 +70,105 @@ namespace
         return alpha | (paint (to.h, to.s * sf, t) & 0xffffffu);
     }
 
+    // ---- what has to be read, or told apart at a glance, stays so whatever the palette (PW.9, review E03)
+    // Every pair that is drawn together, and the least it needs. The limits lie below the lowest that Original POLAR and TG CHROMA's own palettes have
+    // anywhere, so those pass untouched. `of` is the role that gives way, `with` what it is held against
+    struct Need { int of, with; float least; bool apart; };   // apart: a distance in OKLab, else a contrast ratio
+    const std::vector<Need>& needs()
+    {
+        static const std::vector<Need> list = []
+        {
+            std::vector<Need> v;
+            auto on = [&] (std::initializer_list<int> inks, std::initializer_list<int> backs, float least) { for (int a : inks) for (int b : backs) v.push_back ({ a, b, least, false }); };
+            auto apart = [&] (int a, std::initializer_list<int> others, float least) { for (int b : others) v.push_back ({ a, b, least, true }); };
+            on ({ Text }, { Panel, Toolbar, Button, Field, Background, Selection, ModPanel }, 4.0f);
+            on ({ Note }, { Grid, Beat, Cursor, Play }, 4.0f); on ({ Note }, { Selection }, 3.0f);
+            on ({ Muted, Value }, { Panel, Toolbar, Button, Field, Background, ModPanel }, 3.0f); on ({ Muted }, { Selection }, 3.0f);
+            on ({ Instrument, Volume, Fx }, { Grid, Beat, Cursor, Play }, 3.0f); on ({ RowNum }, { Grid, Beat, Cursor, Play }, 2.4f); on ({ Empty }, { Grid, Beat }, 1.5f);
+            on ({ Accent, Focus, Record, MeterHigh, MeterClip, Activity }, { Panel, Toolbar, Button, Field, Background, Grid }, 2.2f);
+            on ({ KnobArc, KnobPointer, FaderLine }, { Panel }, 2.2f); on ({ Wave }, { GraphBg, Panel }, 2.2f); on ({ ModAccent }, { ModPanel, Panel }, 2.2f); on ({ MeterLow }, { MeterOff }, 1.6f);
+            for (int r = Source1; r < Roles; ++r) on ({ r }, { Panel }, 2.0f);
+            for (int r = Source1; r < Track1; ++r) on ({ r }, { ModPanel }, 2.0f);
+            // the states: selected, the edit row, the playing row, off (the secondary words), the keyboard's place, recording, warning, clipping
+            apart (Selection, { Panel, Field }, 0.04f); apart (Cursor, { Grid }, 0.06f); apart (Cursor, { Beat }, 0.03f); apart (Play, { Grid }, 0.035f);
+            apart (Muted, { Text }, 0.08f); apart (Focus, { Border }, 0.10f); apart (Activity, { Accent }, 0.045f);
+            apart (Record, { Accent, Focus, Activity }, 0.08f); apart (MeterHigh, { MeterLow, MeterMid }, 0.08f); apart (MeterClip, { MeterLow, MeterMid, MeterHigh }, 0.08f);
+            return v;
+        }();
+        return list;
+    }
+    float distance (juce::uint32 a, juce::uint32 b) { const auto x = lab (a), y = lab (b); return std::sqrt ((x.L - y.L) * (x.L - y.L) + (x.a - y.a) * (x.a - y.a) + (x.b - y.b) * (x.b - y.b)); }
+    bool met (const Need& n, juce::uint32 a, juce::uint32 b) { return (n.apart ? distance (a, b) : contrast (a, b)) >= n.least; }
+    bool met (const Need& n) { return met (n, shown[(size_t) n.of], shown[(size_t) n.with]); }
+    bool surface (int r) { return r <= Field || r == Selection || r == Grid || r == Beat || r == Cursor || r == Play || r == GraphBg || r == ModPanel || r == MeterOff; }
+
+    // role r's nearest colour that meets all its needs: its own hue lighter or darker, then (a state's colour) POLAR's own, then plain signal colours.
+    // Where none does, the one that meets the most, and false. A surface is held to the words on it
+    bool fit (int r)
+    {
+        std::vector<std::pair<Need, juce::uint32>> mine;
+        for (const auto& n : needs()) { if (n.of == r) mine.push_back ({ n, shown[(size_t) n.with] }); else if (n.with == r && surface (r) && (n.of == Text || n.of == Note)) mine.push_back ({ n, shown[(size_t) n.of] }); }
+        auto count = [&] (juce::uint32 c) { int k = 0; for (const auto& [n, other] : mine) k += met (n, c, other); return k; };
+        const juce::uint32 is = shown[(size_t) r]; const int all = (int) mine.size(); int best = count (is); if (best == all) return true;
+        juce::uint32 found = is;
+        const auto own = hsl (is), first = hsl (kRoles[r].original);
+        std::vector<Hsl> hues { own };
+        if (! surface (r) && r != Text && r != Note) { hues.push_back (first); for (double h : { 352.0, 40.0, 150.0, 290.0, 200.0 }) hues.push_back ({ h, 0.9, 0.6 }); }
+        for (const auto& q : hues)
+        {
+            for (int k = 0; k <= 200; ++k)   // (the smallest change first, both ways)
+                for (double d : { k / 200.0, -k / 200.0 })
+                {
+                    const double l = q.l + d; if (l < 0.0 || l > 1.0) continue;
+                    const auto c = paint (q.h, q.s, l); if (const int m = count (c); m > best) { best = m; found = c; if (best == all) { shown[(size_t) r] = found; return true; } }
+                }
+        }
+        shown[(size_t) r] = found;
+        return false;
+    }
+
     void settle()
     {
         shown = now.rgb; changed.clear(); made.clear();
         if (now.original()) return;
-        // what has to be read or told apart at a glance stays so, whatever the palette. (TG CHROMA's own palettes pass untouched: its guard asks for more
-        // than this. A palette edited by hand may not.) The colour goes only as far as it needs to, and the palette itself is kept as it was given
-        auto lift = [&] (int r, int on, float least)
+        // The colour goes only as far as it has to, and the palette itself is kept as it was given. Words first; a surface they can't be read on (one light
+        // panel among dark ones) moves towards the others; then everything drawn on them. Checked again after every round until nothing is left
+        static const std::vector<int> surfaces { Panel, Toolbar, Button, Field, Background, ModPanel, Grid, Beat, GraphBg, Selection, Cursor, Play };
+        for (int round = 0; round < 120; ++round)
         {
-            const juce::uint32 back = shown[(size_t) on]; if (contrast (shown[(size_t) r], back) >= least) return;
-            const auto q = hsl (shown[(size_t) r]); const bool up = luminance (back) < 0.18f;
-            for (int k = 1; k <= 100; ++k) { const double d = k / 100.0; const auto c = paint (q.h, q.s, up ? q.l + (1.0 - q.l) * d : q.l * (1.0 - d)); if (contrast (c, back) >= least || k == 100) { shown[(size_t) r] = c; break; } }
-            changed.addIfNotAlreadyThere (juce::String (kRoles[r].name).toUpperCase());
-        };
-        for (int on : { (int) Panel, (int) Field, (int) Toolbar, (int) Button }) lift (Text, on, 4.0f);
-        lift (Muted, Panel, 3.0f); lift (Value, Panel, 3.0f); lift (Note, Grid, 4.0f);
-        for (int r : { (int) Instrument, (int) Volume, (int) Fx }) lift (r, Grid, 3.0f);
-        for (int r : { (int) Accent, (int) Focus, (int) KnobArc, (int) KnobPointer, (int) Record, (int) MeterHigh, (int) MeterClip }) lift (r, Panel, 2.2f);
-        lift (ModAccent, ModPanel, 2.2f); lift (Wave, GraphBg, 2.2f); lift (MeterLow, MeterOff, 1.6f);
-        for (int r = Source1; r < Roles; ++r) lift (r, Panel, 2.0f);
-        // recording and clipping are never mistaken for the accent or a signal that is fine: then they stay POLAR's red
-        auto alike = [&] (int a, int b) { const auto x = lab (shown[(size_t) a]), y = lab (shown[(size_t) b]); return std::sqrt ((x.L - y.L) * (x.L - y.L) + (x.a - y.a) * (x.a - y.a) + (x.b - y.b) * (x.b - y.b)) < 0.07f; };
-        for (auto [r, o] : { std::pair<int, int> { Record, Accent }, { MeterClip, MeterLow }, { MeterClip, MeterMid } })
-            if (alike (r, o)) { shown[(size_t) r] = kRoles[r].original; changed.addIfNotAlreadyThere (juce::String (kRoles[r].name).toUpperCase()); lift (r, Panel, 2.2f); }
+            if (std::all_of (needs().begin(), needs().end(), [] (const Need& n) { return met (n); })) break;
+            if (round == 0) { fit (Text); fit (Note); }
+            if (round >= 24)   // (two needs pulling against each other - only a palette of plain greys does it: words and surfaces drift apart until there is room)
+                for (int r : surfaces)
+                {
+                    if (r == Selection || r == Cursor || r == Play) continue;
+                    const int ink = r == Grid || r == Beat ? (int) Note : (int) Text; const auto w = hsl (shown[(size_t) ink]), q = hsl (shown[(size_t) r]); const double way = w.l > q.l ? 1.0 : -1.0;
+                    shown[(size_t) r] = paint (q.h, q.s, q.l - 0.01 * way); shown[(size_t) ink] = paint (w.h, w.s, w.l + 0.005 * way);
+                }
+            for (int r : surfaces)
+                if (! fit (r) && r == Selection)   // (dark words on the pages and light notes in the pattern, or the other way: a highlight has to carry both - each a step stronger)
+                    for (auto [ink, back] : { std::pair<int, int> { Text, Panel }, { Note, Grid } })
+                    {
+                        const auto q = hsl (shown[(size_t) ink]);
+                        shown[(size_t) ink] = paint (q.h, q.s, q.l + (luminance (shown[(size_t) ink]) > luminance (shown[(size_t) back]) ? 0.04 : -0.04));
+                    }
+            for (int r = 0; r < Roles; ++r)
+            {
+                if (surface (r) || r == Text || r == Note || fit (r)) continue;
+                // no colour does on all it is drawn on: those surfaces a step further from their own words' side (which only helps the words)
+                for (const auto& n : needs())
+                    if (n.of == r && ! n.apart && surface (n.with) && n.with != MeterOff)
+                    {
+                        auto& b = shown[(size_t) n.with]; const auto q = hsl (b); const bool tracker = n.with == Grid || n.with == Beat || n.with == Cursor || n.with == Play;
+                        b = paint (q.h, q.s, q.l + (luminance (shown[(size_t) (tracker ? Note : Text)]) > luminance (b) ? -0.03 : 0.03));
+                    }
+            }
+        }
+        for (int r = 0; r < Roles; ++r) if (shown[(size_t) r] != now.rgb[(size_t) r]) changed.addIfNotAlreadyThere (juce::String (kRoles[r].name).toUpperCase());
     }
 }
+
+juce::StringArray unmet() { juce::StringArray v; for (const auto& n : needs()) if (! met (n)) v.add (juce::String (kRoles[n.of].key) + (n.apart ? " / " : " on ") + kRoles[n.with].key); return v; }
 
 const RoleInfo& info (int role) { return kRoles[juce::jlimit (0, (int) Roles - 1, role)]; }
 

@@ -288,3 +288,168 @@
         const auto keep = f.getSiblingFile (f.getFileNameWithoutExtension() + " (before fades).prv"); if (! ed.statusText.contains ("FADE OUT") || ! keep.existsAsFile() || prv::songFileVersion (f) != 43) bad.add ("SAVE: " + ed.statusText); keep.deleteFile(); f.deleteFile();
         check (bad.isEmpty(), "EF8 and % typed (one undo step), in the command list once, said in words; a MOD's ~31 can't be typed; not offered in TABLEs; SAVE says the format and keeps the older file" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
+    // ---- the review of PW.9 (ChatGPT, 28 Dec 2026): E01, E02, E03 and PF-074
+    static float pw9Contrast (juce::uint32 a, juce::uint32 b)
+    {
+        auto l = [] (juce::uint32 c) { const juce::Colour q (c); auto f = [] (float v) { return v <= 0.04045f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f (q.getFloatRed()) + 0.7152f * f (q.getFloatGreen()) + 0.0722f * f (q.getFloatBlue()); };
+        const float x = l (a), y = l (b); return (std::max (x, y) + 0.05f) / (std::min (x, y) + 0.05f);
+    }
+    static void pw9Read (const juce::File& out)
+    {
+        using V = PaulaProcessor::EditorState::View; namespace C = prv::ui::scheme;
+        line ("PW.9 REVIEW, E03: WHATEVER THE PALETTE, IT CAN BE READ AND ITS STATES TOLD APART");
+        auto at = [] (int k) { return C::as (k, C::info (k).original).getARGB(); };
+        auto pairs = [] { std::vector<std::array<int, 3>> v; for (int b : { C::Panel, C::Toolbar, C::Button, C::Field, C::Background, C::Selection, C::ModPanel }) v.push_back ({ C::Text, b, 40 }); for (int b : { C::Grid, C::Beat, C::Cursor, C::Play }) { v.push_back ({ C::Note, b, 40 }); v.push_back ({ C::Volume, b, 30 }); } for (int b : { C::Panel, C::Toolbar, C::Button, C::Field, C::Background }) { v.push_back ({ C::Muted, b, 30 }); v.push_back ({ C::Record, b, 22 }); v.push_back ({ C::Focus, b, 22 }); } return v; };
+        // measured here, not by the app's own sum: words on every surface they stand on
+        auto unreadable = [&] (bool raw) { juce::StringArray o; for (const auto& p : pairs()) { const auto a = raw ? C::current().rgb[(size_t) p[0]] : at (p[0]), b = raw ? C::current().rgb[(size_t) p[1]] : at (p[1]); if (pw9Contrast (a, b) < (float) p[2] * 0.1f - 0.12f) o.add (juce::String (C::info (p[0]).key) + " on " + C::info (p[1]).key); } return o; };
+        juce::StringArray bad;
+        for (const char* f : { "Moss", "Sandstone", "Ultraviolet_contrast", "Rosewood_light", "POLAR_original" }) { const auto s = tgPalette ((juce::String (f) + "_POLAR.json").toRawUTF8(), f); C::use (s); if (! C::lifted().isEmpty() || ! C::unmet().isEmpty() || ! unreadable (false).isEmpty()) bad.add (juce::String (f) + ": " + C::lifted().joinIntoString (",") + " / " + C::unmet().joinIntoString (",") + " / " + unreadable (false).joinIntoString (",")); }
+        check (bad.isEmpty(), "TG CHROMA's own five are readable as they are: not one colour is changed" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+        // three made hard on purpose, and random ones. Mixed: dark, light and middling surfaces beside each other, so no one ink suits all
+        auto hard = [] (const char* name, std::initializer_list<juce::uint32> surfaces, juce::uint32 ink)
+        {
+            auto s = C::originalPolar(); s.name = name; int n = 0; const std::vector<juce::uint32> c (surfaces);
+            for (int k : { C::Background, C::Panel, C::Toolbar, C::Button, C::Field, C::Selection, C::Grid, C::Beat, C::Cursor, C::Play, C::GraphBg, C::ModPanel }) s.rgb[(size_t) k] = 0xff000000u | c[(size_t) (n++) % c.size()];
+            for (int k : { C::Text, C::Note, C::Muted, C::Value, C::Volume, C::Record, C::Focus }) s.rgb[(size_t) k] = 0xff000000u | ink;
+            return s;
+        };
+        std::vector<C::Scheme> all { hard ("DARK", { 0x101418, 0x181c22, 0x20262c }, 0x2c3238), hard ("LIGHT", { 0xf4f0e8, 0xe8e2d6, 0xdcd6c8 }, 0xd0c8b8), hard ("MIXED", { 0x101418, 0xf0ece4, 0x808080, 0x402020, 0xc0d0e0 }, 0x7a7a7a) };
+        juce::Random rnd (928); for (int i = 0; i < 300; ++i) { auto s = C::originalPolar(); s.name = "RANDOM " + juce::String (i); for (auto& c : s.rgb) c = 0xff000000u | (juce::uint32) rnd.nextInt (0x1000000); all.push_back (s); }
+        bad.clear(); int planted = 0, kept = 0;
+        for (const auto& s : all)
+        {
+            C::use (s); if (! unreadable (true).isEmpty()) ++planted; if (C::current().rgb == s.rgb) ++kept;
+            const auto u = C::unmet(), w = unreadable (false); if (! u.isEmpty() || ! w.isEmpty()) bad.add (s.name + ": " + u.joinIntoString (",") + " / " + w.joinIntoString (","));
+            for (auto [a, b] : { std::pair<int, int> { C::Record, C::Accent }, { C::Record, C::Focus }, { C::Selection, C::Panel }, { C::Cursor, C::Grid }, { C::MeterClip, C::MeterLow }, { C::Muted, C::Text } }) if (at (a) == at (b)) bad.add (s.name + ": " + C::info (a).key + " looks like " + C::info (b).key);
+        }
+        check (bad.isEmpty() && kept == (int) all.size(), "a dark, a light and a mixed palette with unreadable words, and 300 random ones: every word readable on every surface it stands on, selected, focused, off, recording and clipping apart; the palettes themselves kept as given" + (bad.isEmpty() ? juce::String() : " - WRONG " + juce::String (bad.size()) + ": " + bad.joinIntoString ("; ").substring (0, 400)));
+        check (planted == (int) all.size(), "PLANTED: without it, every one of them fails the same reading test (" + juce::String (planted) + " of " + juce::String ((int) all.size()) + ")");
+        C::use (C::originalPolar()); juce::StringArray off; for (int k = 0; k < C::Roles; ++k) if (at (k) != C::info (k).original) off.add (C::info (k).key);
+        check (off.isEmpty() && C::lifted().isEmpty(), "Original POLAR after all of them: every colour exactly the design's");
+        Rig r (22, 1440, 940); auto& ed = *r.ed; for (int k = 0; k < 3; ++k) { ed.applyScheme (all[(size_t) k]); ed.setView (V::Pattern); ed.refreshAll(); pump (2); juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); auto f = out.getChildFile ("pw9_read_" + all[(size_t) k].name.toLowerCase() + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (im, o); }
+        ed.applyScheme (C::originalPolar()); C::use (C::originalPolar());
+    }
+    // E01: a file PW.8 opens is kept before a save it can't open - v43 or older; and only then
+    static void pw9Keep()
+    {
+        line ("PW.9 REVIEW, E01: A SONG FILE PW.8 OPENS IS KEPT BEFORE FADES OR REVERB THROWS GO INTO IT");
+        const auto dir = juce::File::createTempFile ("keep"); dir.createDirectory(); juce::StringArray bad;
+        auto bytes = [] (const juce::File& f) { juce::MemoryBlock m; f.loadFileAsData (m); return m; };
+        auto copies = [&] { return dir.findChildFiles (juce::File::findFiles, false, "* (before *"); };
+        for (int kind = 0; kind < 6; ++kind)   // what goes in: fades, throws, both; then the file already has fades; PW.8 data only; an unreadable v43
+        {
+            const juce::String at = juce::StringArray { "fades", "throws", "both", "already", "no new data", "unreadable" }[kind] + ": ";
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto cell = [&] (int l) -> prv::Cell& { return pr.song.blocks[0].at (l, 2); };
+            pr.withLock ([&] { for (auto& i : pr.song.instruments) i.sourcePath.clear(); for (auto& b : pr.song.blocks) for (auto& row : b.rows) for (auto& c : row) if (c.cmd == prv::kCmdVerb || prv::isFadeCommand (c.cmd, c.param)) c.cmd = c.param = 0;
+                                 pr.song.instruments[0].sourcePath = "/samples/amen.wav"; if (kind == 3) { cell (1).cmd = 0xE; cell (1).param = 0xF4; } });   // (a sample's folder: v43, and PW.8 opens it)
+            const auto f = dir.getChildFile ("SONG.prv"); auto d = prv::writeSong (pr.song); if (kind == 5) { auto* p = static_cast<char*> (d.getData()); std::memset (p + d.getSize() / 2, 0x55, d.getSize() / 3); } f.replaceWithData (d.getData(), d.getSize());
+            if (prv::songFileVersion (f) != 43 || (kind < 5 && prv::songFileLevel (f) != (kind == 3 ? prv::kSongLevelPw9 : 43))) bad.add (at + "the file to start from: v" + juce::String (prv::songFileVersion (f)) + ", level " + juce::String (prv::songFileLevel (f)));
+            const auto was = bytes (f); auto save = [&] { ed.writeSongTo (f, false); ed.waitForSave(); ed.finishSaving(); settle(); return ed.statusLabel.getText(); };
+            pr.withLock ([&] { if (kind == 0 || kind == 2 || kind >= 5) { cell (3).cmd = 0xE; cell (3).param = 0xF8; } if (kind == 1 || kind == 2 || kind == 3) { cell (4).cmd = prv::kCmdVerb; cell (4).param = 0xF0; } if (kind == 4) pr.song.name = "OTHER"; });
+            const bool wants = kind < 3 || kind == 5;
+            if (wants)
+            {
+                // the copy fails, or comes out different: nothing is written
+                PaulaEditor::backupFaultHook() = [] (const juce::File&) { return true; }; auto s = save(); PaulaEditor::backupFaultHook() = nullptr;
+                if (bytes (f) != was || ! copies().isEmpty() || ! s.contains ("NOT SAVED") || ! s.contains ("PW.8")) bad.add (at + "a copy that can't be made: " + s);
+                PaulaEditor::backupTamperHook() = [] (const juce::File& k) { juce::MemoryBlock m; k.loadFileAsData (m); static_cast<char*> (m.getData())[m.getSize() - 3] ^= 1; k.replaceWithData (m.getData(), m.getSize()); return false; }; s = save(); PaulaEditor::backupTamperHook() = nullptr;
+                if (bytes (f) != was || ! copies().isEmpty() || ! s.contains ("NOT SAVED")) bad.add (at + "a copy that differs: " + s);
+            }
+            auto s = save(); const auto k = copies();
+            if (k.size() != (wants ? 1 : 0)) bad.add (at + juce::String (k.size()) + " copies");
+            if (wants && k.size() == 1 && (bytes (k[0]) != was || ! k[0].getFileName().contains (kind == 1 ? "(before reverb throws)" : "(before fades)"))) bad.add (at + "the copy isn't the file as it was: " + k[0].getFileName());
+            if (wants && (! s.contains ("WON'T OPEN IN PW.8 OR EARLIER") || (kind != 1 && ! s.contains ("FADE OUT")) || ((kind == 1 || kind == 2) && ! s.contains ("REVERB THROW")))) bad.add (at + "said: " + s);
+            if (prv::songFileLevel (f) != (kind == 4 ? 43 : prv::kSongLevelPw9)) bad.add (at + "not saved");
+            // later saves of the same song, more of the same in it: no second copy; and the copy opens
+            pr.withLock ([&] { if (kind != 4) { cell (6).cmd = 0xE; cell (6).param = 0xF2; } pr.song.name = "LATER"; }); save(); save(); if (copies().size() != (wants ? 1 : 0)) bad.add (at + "a later save made another copy: " + juce::String (copies().size()));
+            if (wants && kind != 5 && k.size() == 1) { prv::Song o; juce::String e; const auto m = bytes (k[0]); if (! prv::readSong (m.getData(), m.getSize(), o, e) || prv::songLevel (o) != 43 || o.instruments[0].sourcePath != "/samples/amen.wav") bad.add (at + "the copy doesn't open as the older song: " + e); }
+            for (const auto& x : copies()) x.deleteFile(); f.deleteFile();
+        }
+        dir.deleteRecursively();
+        check (bad.isEmpty(), "a v43 song PW.8 opens, saved over with fades, throws or both: one copy byte for byte, named and said for PW.8; the copy failing or differing stops the save; later saves, a file that has them already and an ordinary save make none" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ").substring (0, 700)));
+    }
+    // E02: the copy is a new instrument with effects of its own; whatever moves the original still moves the original, and only that
+    static void pw9CopyFx()
+    {
+        using namespace prv_test; using V = PaulaProcessor::EditorState::View;
+        line ("PW.9 REVIEW, E02: THE COPIED INSTRUMENT'S EFFECTS ARE ITS OWN");
+        juce::StringArray bad;
+        for (bool earlier : { true, false })
+        {
+            const juce::String at = earlier ? "a free slot before it: " : "a free slot after it: "; constexpr int src = 5; const int to = earlier ? 2 : 6;
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& song = pr.song; auto& mx = ed.mixer;
+            addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false } });
+            pr.withLock ([&] { for (int i = 0; i < prv::kMaxInstruments; ++i) { song.instruments[(size_t) i] = {}; for (auto& x : song.mixer.inst[i]) x = {}; if (i == to || i > 6) continue; if (! earlier && i == 6) continue; auto& in = song.instruments[(size_t) i]; in.name = "I"; for (int k = 0; k < 4000; ++k) in.data.push_back ((int16_t) (k * 7)); }
+                                 prv::initFxSlot (song.mixer.inst[src][0], prv::FxType::Drive); prv::initFxSlot (song.mixer.inst[src][2], prv::FxType::Filter); });   // (the third: nothing names it, so only its place could settle whose number it is)
+            pr.updateMixerEffects(); st.instrument = src; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4);
+            mx.fxTabBtn[1].onClick(); pump (3); chooseTestEffect (mx, "PRV FX A"); pump (5); const int hs = prv::instrumentSlot (src, 1), bs = prv::instrumentSlot (src, 0);
+            auto plug = [&] (int slot) { auto* p = pr.pluginAt (slot); return p != nullptr ? dynamic_cast<TestPlugin*> (&p->instance()) : nullptr; };
+            if (plug (hs) == nullptr) { bad.add (at + "the hosted effect didn't load"); continue; }
+            // everything that can name an effect or the instrument names the original's
+            pr.withLock ([&]
+            {
+                prv::fxid::ensure (song); const auto bid = song.mixer.slot (bs).fxId, hid = song.mixer.slot (hs).fxId;
+                for (auto [slot, id] : { std::pair<int, uint32_t> { bs, bid }, { hs, hid } }) { prv::AutoLane l; l.target = slot; l.param = 0; l.fxId = id; l.points.push_back ({ 0, 0.3f }); song.blocks[0].lanes.push_back (l); }
+                prv::ModRoute m; m.target = bs; m.param = 0; m.fxId = bid; song.mixer.mods.mod[0].source = prv::ModSource::Lfo; song.mixer.mods.mod[0].route[0] = m; m.target = hs; m.fxId = hid; song.mixer.instMacro[src][0].route[0] = m;
+                auto& in = song.instruments[src]; in.bank.p = std::make_unique<prv::ModBank>(); in.knobs[0].target = prv::kAutoInstrumentBase + src; in.knobs[0].param = 1;
+                song.mixer.instMacro[to][3].value = 0.7f;
+            });
+            ed.refreshAll(); *plug (hs)->gain = 0.83f; plug (hs)->marker = 41;   // (turned in its window since the last save: only the running plug-in knows)
+            auto ids = [&] { std::vector<std::pair<int, uint32_t>> v; prv::fxid::eachTarget (std::as_const (song), [&] (int s, uint32_t i) { v.push_back ({ s, i }); }); for (int k = 0; k < prv::kInstInserts; ++k) v.push_back ({ k, song.mixer.inst[src][k].fxId }); return v; };
+            const auto wasIds = ids(); const auto was = prv::writeSong (song); auto* const running = plug (hs); const int u = pr.history.undoCount();
+            ed.setView (V::SampleEdit); ed.refreshAll(); ed.sampleEditor.setSelection (500, 1500);
+            if (! ed.sampleEditor.copyToNewInstrument() || st.instrument != to || pr.history.undoCount() != u + 1) { bad.add (at + "not made in slot " + juce::String (to + 1) + " in one step"); continue; }
+            settle(); pump (3); const auto& n = song.instruments[(size_t) to]; const auto* nf = song.mixer.inst[to];
+            if (ids() != wasIds) bad.add (at + "a target or an identity of the original changed");
+            if (plug (hs) != running || ! juce::approximatelyEqual (running->gain->get(), 0.83f) || running->marker != 41) bad.add (at + "the original's running plug-in was touched");
+            if (nf[0].type != prv::FxType::Drive || nf[1].type != prv::FxType::Plugin) bad.add (at + "its effects");
+            std::set<uint32_t> seen; for (int i = 0; i < prv::kTotalSlots; ++i) if (song.mixer.slot (i).type != prv::FxType::None && ! seen.insert (song.mixer.slot (i).fxId).second) bad.add (at + "two effects with one identity"); if (nf[0].fxId == 0 || nf[1].fxId == 0) bad.add (at + "a copied effect with none");
+            auto* mine = plug (prv::instrumentSlot (to, 1)); if (mine == nullptr || mine == running || ! juce::approximatelyEqual (mine->gain->get(), 0.83f) || mine->marker != 41) bad.add (at + "the copy's plug-in isn't one of its own with the settings it had just now");
+            if (n.bank || n.knobs[0].target >= 0 || song.mixer.instMacro[to][3].value != 0.0f || song.mixer.instMacro[to][0].routes() != 0) bad.add (at + "a modulation shared with the original, or left from before");
+            // turned apart
+            if (mine != nullptr) { *mine->gain = 0.1f; if (! juce::approximatelyEqual (running->gain->get(), 0.83f)) bad.add (at + "the copy's plug-in turns the original's"); *mine->gain = 0.83f; }
+            // saved and read: the same targets, the same identities; UNDO: the song as it was
+            prv::Song back; juce::String e; const auto now = prv::writeSong (song); if (! prv::readSong (now.getData(), now.getSize(), back, e)) bad.add (at + "read again: " + e);
+            else { prv::fxid::ensure (back); std::vector<std::pair<int, uint32_t>> v; prv::fxid::eachTarget (std::as_const (back), [&] (int s, uint32_t i) { v.push_back ({ s, i }); }); for (int k = 0; k < prv::kInstInserts; ++k) v.push_back ({ k, back.mixer.inst[src][k].fxId }); if (v != wasIds || back.mixer.inst[to][1].fxId != nf[1].fxId || back.mixer.inst[to][1].pluginState != nf[1].pluginState) bad.add (at + "saved and read again it isn't the same"); }
+            pr.history.undo(); ed.refreshAll(); settle(); if (prv::writeSong (song) != was || ids() != wasIds || plug (hs) != running) bad.add (at + "UNDO isn't the song as it was"); pr.history.redo(); ed.refreshAll(); settle(); if (ids() != wasIds || song.instruments[(size_t) to].data.size() != 1000) bad.add (at + "REDO");
+        }
+        check (bad.isEmpty(), "into a free slot before and after the original, with a built-in and a hosted effect: its own identities, the hosted one's settings of this moment, nothing that moves the original moved or shared; turned apart; saved, read, UNDO, REDO" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }
+    // PF-074: what an Audio Unit does when its preset changes - every control reported at once, each value read from the plug-in. A model of it, not Serum
+    static void pw9Storm()
+    {
+        using namespace prv_test;
+        line ("PW.9, PF-074: A PLUG-IN THAT REPORTS ALL ITS CONTROLS AT ONCE (AN AUDIO UNIT'S PRESET)");
+        Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.mixer; TestPlugin::Kind big { "PRV FX MANY", false, 480, 220, false }; big.extra = 500;
+        addTestPlugins (pr.pluginHost, { big }); st.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4); chooseTestEffect (mx, "PRV FX MANY"); pump (5); const int slot = mx.effectSlot();
+        auto* pl = pr.pluginAt (slot); if (pl == nullptr) { check (false, "the test plug-in didn't load"); return; } auto& ps = pl->instance().getParameters();
+        ed.recordPluginAutomation(); juce::Random rnd (74); std::vector<float> last ((size_t) ps.size());
+        auto storm = [&] (int times) { for (int k = 0; k < times; ++k) for (int i = 0; i < ps.size(); ++i) { last[(size_t) i] = rnd.nextFloat(); ps[i]->setValueNotifyingHost (last[(size_t) i]); } };
+        auto timed = [&] { TestParam::reads = 0; TestParam::readMicros = 5; const double t = juce::Time::getMillisecondCounterHiRes(); ed.recordPluginAutomation(); const double ms = juce::Time::getMillisecondCounterHiRes() - t; TestParam::readMicros = 0; return ms; };
+        storm (3); const double ms = timed(); const int reads = TestParam::reads.load();
+        std::cout << "        502 controls reported three times over: " << reads << " values read back, " << ms << " ms of the window's time (a value: 5 us)" << std::endl;
+        check (reads <= 2 * ps.size(), "each control is looked at a set number of times, not once for every other one: " + juce::String (reads) + " reads for " + juce::String (ps.size()) + " controls");
+        // one control under the hand is followed as before; a preset doesn't move the list
+        juce::StringArray bad; auto target = [&] { return ed.lastTouched; };
+        ps[7]->beginChangeGesture(); ps[7]->setValueNotifyingHost (0.4f); ps[7]->endChangeGesture(); ed.recordPluginAutomation(); if (target() != std::pair<int, int> { slot, 7 }) bad.add ("one control moved: the list isn't on it");
+        ps[9]->setValueNotifyingHost (0.4f); ps[9]->setValueNotifyingHost (0.6f); ed.recordPluginAutomation(); if (target() != std::pair<int, int> { slot, 9 }) bad.add ("a control moved without saying it was taken hold of");
+        storm (1); ed.recordPluginAutomation(); if (target() != std::pair<int, int> { slot, 9 }) bad.add ("a preset moved the list");
+        // REC AUTO: the last value of every one is written down
+        st.editMode = true; st.recAuto = true; pr.withLock ([&] { pr.player.playSong(); }); r.play (4); if (! pr.player.isPlaying()) bad.add ("not playing"); storm (2); ed.recordPluginAutomation(); int right = 0;
+        for (const auto& b : pr.song.blocks) for (const auto& l : b.lanes) if (l.target == slot && l.param >= 0 && l.param < ps.size() && ! l.points.empty()) for (const auto& p : l.points) if (std::abs (p.value - last[(size_t) l.param]) < 0.002f) { ++right; break; }
+        if (right != ps.size()) bad.add ("REC AUTO: the last value of " + juce::String (right) + " of " + juce::String (ps.size())); pr.withLock ([&] { pr.player.stop(); }); st.recAuto = false;
+        // a real Audio Unit of Apple's with many controls, where there is one (macOS): its settings put back as a preset does. Measured, no gate; it says nothing about Serum
+       #if JUCE_MAC
+        {
+            juce::AudioUnitPluginFormat au; juce::OwnedArray<juce::PluginDescription> d; au.findAllTypesForFile (d, "AudioUnit:Effects/aufx,nbeq,appl");
+            if (d.isEmpty()) line ("EXTENDED  PF-074: Apple's N-band equaliser was not found");
+            else
+            {
+                pr.pluginHost.known.addType (*d[0]); pr.withLock ([&] { auto& x = pr.song.mixer.slot (slot); x = {}; x.type = prv::FxType::Plugin; x.pluginKey = prv::PluginHost::keyFor (*d[0]); x.pluginName = d[0]->name.toStdString(); }); pr.updateMixerEffects(); settle(); for (int k = 0; k < 40 && pr.pluginAt (slot) == nullptr; ++k) pump (10);
+                if (auto* q = pr.pluginAt (slot); q == nullptr) line ("EXTENDED  PF-074: Apple's N-band equaliser didn't load");
+                else { juce::MemoryBlock m; q->instance().getStateInformation (m); pump (10); ed.lastBurst = {}; const double t = juce::Time::getMillisecondCounterHiRes(); q->instance().setStateInformation (m.getData(), (int) m.getSize()); const double set = juce::Time::getMillisecondCounterHiRes() - t; pump (30); line ("EXTENDED  PF-074 (measured, no gate): " + d[0]->name + ", an Audio Unit with " + juce::String (q->instance().getParameters().size()) + " controls, given its settings (" + juce::String (set, 2) + " ms): " + juce::String (ed.lastBurst.controls) + " controls reported together in " + juce::String (ed.lastBurst.reports) + " reports, worked through in " + juce::String (ed.lastBurst.ms, 2) + " ms"); }
+            }
+        }
+       #endif
+        check (bad.isEmpty(), "a control moved by hand is followed, a preset isn't; REC AUTO keeps the last value of every control" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }

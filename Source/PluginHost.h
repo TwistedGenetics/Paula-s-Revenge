@@ -2,6 +2,8 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <algorithm>
+#include <map>
 #include "engine/Effects.h"
 #include "engine/PluginSynth.h"
 #include "engine/EventQueue.h"
@@ -115,14 +117,18 @@ public:
     // editor (the AUTOMATION list follows, and REC AUTO writes them as envelope points). Changes made on any other thread
     // are not kept - among them the player's own envelopes and knob commands (the audio thread), so playback is never
     // recorded back as if a hand had moved the control. Only the address is kept: it is compared, never followed.
-    struct ParamEvent { const juce::AudioProcessor* plugin = nullptr; int index = -1; float value = 0; int kind = 0; };   // kind 0 value, 1 grab, 2 let go
+    struct ParamEvent { const juce::AudioProcessor* plugin = nullptr; int index = -1; float value = 0; int kind = 0; uint32_t order = 0; };   // kind 0 value, 1 grab, 2 let go
     struct ParamWatch : public juce::AudioProcessorListener
     {
+        // (PW.9, PF-074) one entry a control, its last value: a preset in an Audio Unit reports every control there is, some more than once, and each
+        // report used to be worked through on its own. `order`: which was heard last. `reports`, `refreshes`: how many came (for the log)
         std::vector<ParamEvent> events;
+        std::map<std::pair<const void*, int>, size_t> where;
+        uint32_t order = 0; int reports = 0, refreshes = 0;
         void audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float v) override { add ({ p, index, v, 0 }); }
         void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 1 }); }
         void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index) override { add ({ p, index, 0.0f, 2 }); }
-        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override { if (juce::MessageManager::existsAndIsCurrentThread()) ++refreshes; }
         // (PW.6 corrections, R03) LEARN: the controls grabbed and let go by hand in this plug-in's window (gestures only: a value alone can be
         // the player's own modulation come back - an Audio Unit tells of every change, whoever made it). Compared, never followed
         const juce::AudioProcessor* learnFrom = nullptr;
@@ -131,11 +137,23 @@ public:
         {
             if (! juce::MessageManager::existsAndIsCurrentThread()) return;
             if (e.kind != 0 && learnFrom != nullptr && e.plugin == learnFrom && grabs.size() < 1024) grabs.push_back (e);
-            if (events.size() >= 4096) return;
-            events.push_back (e);
+            if (e.kind == 0) ++reports;
+            if (events.size() >= 32768) return;
+            if (e.kind == 0)
+            {
+                const auto [it, isNew] = where.try_emplace ({ e.plugin, e.index }, events.size());
+                if (! isNew) { events[it->second].value = e.value; events[it->second].order = ++order; return; }
+            }
+            events.push_back (e); events.back().order = ++order;
         }
     } paramWatch;
-    std::vector<ParamEvent> takeParamEvents() { std::vector<ParamEvent> out; out.swap (paramWatch.events); return out; }
+    // in the order they were last heard
+    std::vector<ParamEvent> takeParamEvents()
+    {
+        std::vector<ParamEvent> out; out.swap (paramWatch.events); paramWatch.where.clear();
+        std::stable_sort (out.begin(), out.end(), [] (const ParamEvent& a, const ParamEvent& b) { return a.order < b.order; });
+        return out;
+    }
 
     juce::AudioPluginFormatManager formats;
     juce::KnownPluginList known;

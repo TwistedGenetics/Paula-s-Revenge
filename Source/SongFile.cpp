@@ -1981,6 +1981,17 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
+int songLevel (const Song& s) { return s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songFileLevel (const juce::File& file)
+{
+    juce::MemoryBlock mb;
+    if (! file.loadFileAsData (mb)) return 0;
+    const int version = songFileVersion (mb.getData(), mb.getSize());
+    if (version != 43) return version;
+    auto s = std::make_unique<Song>(); juce::String why;
+    return readSong (mb.getData(), mb.getSize(), *s, why) ? songLevel (*s) : 43;
+}
+
 bool readSong (const void* data, size_t size, Song& out, juce::String& error) { return readSongLimited (data, size, out, error, kMaxUnpacked); }
 
 bool readSongLimited (const void* data, size_t size, Song& out, juce::String& error, uint64_t maxUnpacked)

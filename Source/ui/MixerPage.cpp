@@ -2269,7 +2269,7 @@ void MixerPage::showMacroMenu (int k)
             if (sl.type == FxType::Plugin)
             {
                 if (auto* pe = safe->proc.pluginAt (slot))
-                    for (int i = 0; i < (int) prv::PluginHost::parameterValues (pe->instance()).size() && i < 16; ++i)
+                    for (int i = 0; i < pe->instance().getParameters().size() && i < 16; ++i)
                         ps.push_back ({ prv::PluginHost::parameterName (pe->instance(), i).toUpperCase(), [safe, k, slot, i] { if (safe) safe->addMacroTarget (k, slot, i); } });
             }
             else

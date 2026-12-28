@@ -2,6 +2,8 @@
 #include "../project/StorageLocations.h"
 #include "modern/ModernTheme.h"
 #include "SampleEditor.h"
+#include "../engine/FxIdentity.h"
+#include "../PluginHost.h"
 #include "InstrumentDials.h"
 #include "modern/PolarPaint.h"
 #include "Tooltips.h"
@@ -400,13 +402,30 @@ bool SampleEditor::copyToNewInstrument()
     e.phrases.clear(); e.layerFrom = e.layerTrack = -1;   // (a phrase plays notes, a layer follows a track: the original's own)
     const juce::String base = cur.name.empty() ? "SAMPLE " + juce::String::toHexString (src + 1).toUpperCase().paddedLeft ('0', 2) : juce::String (cur.name);
     if (sel) { e.name = (base.substring (0, 17).trimEnd() + " PART").toStdString(); e.sourcePath.clear(); e.sourceRel.clear(); }   // (no longer the file it came from)
-    FxSlot fx[kInstInserts]; for (int k = 0; k < kInstInserts; ++k) fx[k] = proc.song.mixer.inst[src][k];
+    // What goes with it (review E02): the sound settings on its pages, EQ, UTILITY, OUT, its TABLE, its own envelopes and filter, and its effects as they are
+    // now - a plug-in's settings read from the running plug-in (as SAVE does), not from the last save. The copied effects are NEW effects: no identity
+    // here, a free one each below - else, in a slot before the original's, the copy would have kept the number and the original been given another.
+    // What stays with the original alone: automation, modulators, its modulation bank and MACROS, MIDI knobs - so nothing ever moves both
+    e.bank = {}; e.dials.clear(); for (auto& k : e.knobs) k = AutoTarget {};
+    FxSlot fx[kInstInserts];
+    for (int k = 0; k < kInstInserts; ++k)
+    {
+        const int slot = instrumentSlot (src, k);
+        fx[k] = proc.song.mixer.slot (slot); fx[k].fxId = 0;
+        if (fx[k].type == FxType::Plugin) if (auto* pe = proc.pluginAt (slot)) fx[k].pluginState = pe->state();
+    }
+    proc.withLock ([&] { fxid::ensure (proc.song); });   // (every effect there with its own first: a free number is then really free)
     stop();
     proc.history.instrument (to, sel ? "COPY SELECTION TO NEW INSTRUMENT" : "COPY SAMPLE TO NEW INSTRUMENT");
     proc.withLock ([&]
     {
         std::swap (proc.song.instruments[(size_t) to], e);
-        for (int k = 0; k < kInstInserts; ++k) std::swap (proc.song.mixer.inst[to][k], fx[k]);
+        for (int k = 0; k < kInstInserts; ++k)
+        {
+            std::swap (proc.song.mixer.inst[to][k], fx[k]);
+            if (auto& f = proc.song.mixer.inst[to][k]; f.type != FxType::None) f.fxId = fxid::fresh (proc.song, instrumentSlot (to, k));
+        }
+        for (auto& m : proc.song.mixer.instMacro[to]) m = InstMacro {};   // (left by whatever was in this slot before)
     });
     proc.updateMixerEffects();
     proc.editorState.instrument = to;
