@@ -6,7 +6,7 @@
 #include <random>
 static std::vector<float> take (const Song& song, int step, int block, int total)
 {
-    auto p = std::make_unique<Player>(); p->setSampleRate (48000); p->exactStep = step;
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); if (std::getenv ("FINE") != nullptr) p->mixer().fineStep = step; else p->exactStep = step;
     p->synths().factory = [] (int, const Instrument& in, double r) -> std::unique_ptr<PluginSynth> { if (in.isBuiltin()) return createBuiltinSynth (in, r); return std::make_unique<HostedSynth>(); };
     p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<HostedFx>(); };
     p->setSong (&song); p->synths().syncNow (song, 48000); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
@@ -20,11 +20,17 @@ int main()
     auto square = [] { auto s = std::make_unique<Song>(); s->numTracks = 8; s->tempo = 125; auto& in = s->instruments[0]; for (int i = 0; i < 480; ++i) in.data.push_back ((int16_t) (14000 * std::sin (i * 6.283185 / 48))); in.loopStart = 0; in.loopLength = 480; in.volume = 48;
                        s->blocks[0].at (0, 0).note = 37; s->blocks[0].at (0, 0).instr = 1; auto& m = s->mixer.mods.mod[0]; m.source = ModSource::Lfo; m.p[0] = 0.5f; m.p[1] = 0.7f; m.p[3] = 1.0f; m.route[0].target = kModStripBase; m.route[0].param = 0; m.route[0].amount = 0.9f; return s; };
     const int total = 48000 * 6; const auto moved = studioSong (true), plain = studioSong (false); auto sq = square(); sq->mixer.mods.mod[0].p[0] = 0.8000f;   // (SQUARE)
-    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
-        for (int step : { 0, 32, 64, 128 })
+    // one destination at a time
+    auto fx = square(); fx->mixer.mods.mod[0].route[0] = ModRoute {}; { auto& r = fx->mixer.mods.mod[0].route[0]; initFxSlot (fx->mixer.slot (trackSlot (0, 0)), FxType::Filter); r.target = trackSlot (0, 0); r.param = 1; r.amount = -0.6f; }
+    auto fxSq = std::make_unique<Song> (*fx); fxSq->mixer.mods.mod[0].p[0] = 0.8f;
+    auto send = square(); { send->mixer.mods.mod[0].p[0] = 0.8f; send->mixer.mods.mod[0].route[0].param = 1; send->mixer.ch[0].send[0] = 0.8f; initFxSlot (send->mixer.ret[0].inserts[0], FxType::Filter); }
+    auto env = square(); { auto& m = env->mixer.mods.mod[0]; m.source = ModSource::Env; for (int l = 1; l < 16; l += 3) { env->blocks[0].at (l, 0).note = 37; env->blocks[0].at (l, 0).instr = 1; env->blocks[0].at (l, 0).cmd = cmdLetter ('M'); env->blocks[0].at (l, 0).param = 0x31; } }
+    auto still = square(); still->mixer.mods.mod[0].route[0] = ModRoute {};
+    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "nothing moves", still.get() }, S { "LFO (sine) on FILTER's cutoff", fx.get() }, S { "LFO (square) on it", fxSq.get() }, S { "LFO (square) on a send", send.get() }, S { "ENV from notes on volume", env.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
+        for (int step : { 0, 32 })
         {
             const auto a = take (*x.s, step, 256, total); double w = 0; std::string bits; for (int b : { 64, 128, 333, 512, 0 }) { const auto c = take (*x.s, step, b, total); w = std::max (w, worst (a, c)); bits += std::memcmp (a.data(), c.data(), a.size() * 4) == 0 ? "=" : "x"; }
             const auto now = take (*x.s, 0, 256, total);
-            std::printf ("%-28s step %-4d buffers 64 128 333 512 irregular against 256: %s, furthest apart %.6f; against today's at 256: %.6f\n", x.n, step, bits.c_str(), w, worst (a, now));
+            std::printf ("%-32s step %-4d buffers 64 128 333 512 irregular against 256: %s, furthest apart %.6f; against today's at 256: %.6f\n", x.n, step, bits.c_str(), w, worst (a, now));
         }
 }

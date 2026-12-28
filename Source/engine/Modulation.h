@@ -167,6 +167,8 @@ private:
     float level[kMixTracks] {};                            // each track's peak this block
     float macroAuto[N] {};
 public:
+    bool onTimeline = false;                               // (EXACT MODULATION, STUDY) the 32-sample steps links already use (D8), for every source
+    int64_t clock() const { return modClock; }
     bool plantBlockRate = false;                           // (planted control only - PRV_ONLY=modlinks: links once a block, the buffer-size drift)
     bool plantLead = false, plantNoteAtBlock = false;      // (planted controls only - PRV_ONLY=modbuffers: the last step applied as it is, up to
                                                            // 31 samples early; notes seen by whatever step the block computes)

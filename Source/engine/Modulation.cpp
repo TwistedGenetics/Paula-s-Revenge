@@ -725,7 +725,7 @@ void ModEngineT<N>::runView (const Modulator* const* mods, const int* instrOf, c
     // engine's own sample count - computed when the block reaches a step, so up to kLinkStep - 1 samples ahead of the block's end - and
     // nothing about them depends on how the host or the tracker's ticks split the audio into blocks: a rate one moves advances the same,
     // a note triggers at the first step at or after it. Without links: once a block, exactly as before
-    const bool grid = links && ! plantBlockRate;
+    const bool grid = (links || onTimeline) && ! plantBlockRate;
     modClock += n;
     startPending = startPending || started;
     const int stepLen = grid ? kLinkStep : n;

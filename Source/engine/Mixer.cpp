@@ -605,7 +605,18 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
                 // in a song that has switched a GATE on (an older song's leftovers stay inert)
                 if (s.type == FxType::Tremolo) p[kGateMode] = gateAllowed ? s.p[kGateMode] : 0.0f;
                 if (morphInert) p[kMorphLfoShape] = 0.0f;   // (its twelfth place inert: SINE, as it played)
-                fx[sn]->process (L, R, n, p, bpm);
+                int fineAt = -1; if (fineStep > 0 && modded && finePieces > 1) for (size_t k = 0; k < fineSlots.size(); ++k) if (fineSlots[k] == sn) fineAt = (int) k;
+                if (fineAt >= 0)
+                {
+                    const auto& info = fxParams (s.type); int from = 0;
+                    for (int j = 0; j < finePieces; ++j)
+                    {
+                        const float* off = fineOff.data() + ((size_t) j * fineSlots.size() + (size_t) fineAt) * kFxParams;
+                        for (int i = 0; i < kFxParams; ++i) { if (off[i] == 0.0f) continue; p[i] = std::clamp ((a[i] >= 0 ? a[i] : s.p[i]) + off[i], 0.0f, 1.0f); if (i < (int) info.size() && info[(size_t) i].toggle) p[i] = p[i] > 0.5f ? 1.0f : 0.0f; }
+                        fx[sn]->process (L + from, R + from, fineEnd[j] - from, p, bpm); from = fineEnd[j];
+                    }
+                }
+                else fx[sn]->process (L, R, n, p, bpm);
                 publishEffective (sn, p);
             }
             else { fx[sn]->process (L, R, n, s.p, bpm); publishEffective (sn, s.p); }
@@ -788,6 +799,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                            const float* exL, const float* exR, float* outL, float* outR, int n, double bpm)
 {
     uiBlocks.store (++blockCount, std::memory_order_relaxed);   // (MF-004: the block the live markers are stamped with)
+    struct FineClock { int64_t& c; int n; ~FineClock() { c += n; } } fineTick { fineClock, n };   // (STUDY)
     takePerformanceSkips();   // (CP12 review A: before the latencies are added up)
     mixSamples += n;
     gateAllowed = m.gateOn;   // (Test Build 6, D7)
@@ -1068,7 +1080,10 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     for (const auto* b : bankOf) if (b != nullptr && b->any()) { banksOn = true; break; }
     if (modsOn || anyModLeft || banksOn || anyBankLeft)
     {
-        if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t], tR[t], n);
+        const bool fine = fineStep > 0; finePieces = 0; mods.onTimeline = fine; if (bankMods) bankMods->onTimeline = fine; if (fine) { fineSlots.clear(); fineSlots.reserve (kTotalSlots); for (auto& f : fineStrip) f = false; }
+        const double ppqWas = songPpq; const int nWhole = n;
+        auto runOnce = [&] (int at, int n) {
+        if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t] + at, tR[t] + at, n);
         mods.fxIdsFrom = &m;   // (mixer stage 1: routes stay with their effect)
         mods.fxIdAt = [] (const void* mx, int slot) { return static_cast<const MixerSettings*> (mx)->slot (slot).fxId; };
         mods.run (m.mods, n, bpm, m.instMacro);   // (with none left on: everything goes back to where it's set)
@@ -1130,6 +1145,22 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             }
             for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v, is.base });
             anyBankLeft = banksOn;
+        }
+        };
+        if (! fine) runOnce (0, n);
+        else
+        {
+            fineOff.reserve ((size_t) kTotalSlots * kFxParams);
+            for (int at = 0; at < nWhole;)
+            {
+                const int len = std::min (nWhole - at, fineStep - (int) (mods.clock() % fineStep));
+                const double here = ppqWas + (songPlaying ? at * bpm / 60.0 / sr : 0.0); mods.setTransport (here, songPlaying); if (bankMods) bankMods->setTransport (here, songPlaying);
+                runOnce (at, len);
+                if (finePieces == 0) { for (int t = 0; t < kTotalSlots; ++t) if (mods.slotModded[t]) fineSlots.push_back (t); fineOff.assign (fineSlots.size() * kFxParams * (size_t) (nWhole / fineStep + 2), 0.0f); }
+                for (size_t k = 0; k < fineSlots.size(); ++k) std::copy (mods.slotOffset[fineSlots[k]], mods.slotOffset[fineSlots[k]] + kFxParams, fineOff.data() + ((size_t) finePieces * fineSlots.size() + k) * kFxParams);
+                std::memcpy (fineMul[finePieces], mods.stripMul, sizeof mods.stripMul); at += len; fineEnd[finePieces++] = at;
+            }
+            for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < kModStripParams; ++k) { for (int j = 0; j < finePieces; ++j) fineStrip[t] |= fineMul[j][t][k] != 1.0f; fineStrip[t] |= stripMulNow[t][k] != 1.0f; }
         }
         for (const auto& ps : mods.pluginSets)
             if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot])
@@ -1303,8 +1334,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         // modulated VOLUME / SENDS glide across the block from where the last one ended
         const float* mulNew = mods.stripMul[t];
         float* mulOld = stripMulNow[t];
-        const bool ramp = mulNew[0] != mulOld[0] || mulNew[1] != mulOld[1] || mulNew[2] != mulOld[2] || mulNew[0] != 1.0f || mulNew[1] != 1.0f || mulNew[2] != 1.0f;
+        const bool ramp = (fineStep > 0 && finePieces > 0 && fineStrip[t]) || mulNew[0] != mulOld[0] || mulNew[1] != mulOld[1] || mulNew[2] != mulOld[2] || mulNew[0] != 1.0f || mulNew[1] != 1.0f || mulNew[2] != 1.0f;
         const float inv = 1.0f / (float) std::max (1, n);
+        const bool fineT = fineStep > 0 && finePieces > 0 && fineStrip[t];
+        if (fineT) for (int k = 0; k < kModStripParams; ++k) { float was = mulOld[k]; int from = 0; for (int j = 0; j < finePieces; ++j) { const float to = fineMul[j][t][k], step = (to - was) / (float) (fineEnd[j] - from); for (int i = from; i < fineEnd[j]; ++i) fineGain[k][i] = was + step * (float) (i - from + 1); was = to; from = fineEnd[j]; } }
+        auto volAt = [&] (int i) { return fineT ? fineGain[0][i] : mulOld[0] + (mulNew[0] - mulOld[0]) * (float) (i + 1) * inv; };
+        auto sendAt = [&] (int r, int i) { return fineT ? fineGain[1 + r][i] : mulOld[1 + r] + (mulNew[1 + r] - mulOld[1 + r]) * (float) (i + 1) * inv; };
         for (int r = 0; r < kReturns; ++r)
         {
             auto& sgl = trkSendGl[t][r];
@@ -1324,7 +1359,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 {
                     const float si = (sv != nullptr ? sv[i] : sgl.value()) * (c.sendPre[r] ? 1.0f : (gvs != nullptr ? gvs[i] : g));
                     const float f = (i + 1) * inv;
-                    const float sg = ramp ? si * (a + (b - a) * f) * (c.sendPre[r] ? 1.0f : (va + (vb - va) * f)) * (eg != nullptr ? eg[i] : 1.0f)
+                    const float sg = ramp ? si * sendAt (r, i) * (c.sendPre[r] ? 1.0f : volAt (i)) * (eg != nullptr ? eg[i] : 1.0f)
                                           : (eg != nullptr ? si * eg[i] : si);
                     sendL[r][(size_t) i] += L[i] * sg; sendR[r][(size_t) i] += R[i] * sg;
                 }
@@ -1337,7 +1372,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int i = 0; i < n; ++i)
             {
                 const float f = (i + 1) * inv;
-                const float sg = s * (a + (b - a) * f) * (c.sendPre[r] ? 1.0f : (va + (vb - va) * f)) * (eg != nullptr ? eg[i] : 1.0f);
+                const float sg = s * sendAt (r, i) * (c.sendPre[r] ? 1.0f : volAt (i)) * (eg != nullptr ? eg[i] : 1.0f);
                 sendL[r][(size_t) i] += L[i] * sg; sendR[r][(size_t) i] += R[i] * sg;
             }
         }
@@ -1365,7 +1400,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 const float a = mulOld[0], b = mulNew[0];
                 for (int i = 0; i < n; ++i)
                 {
-                    const float gg = ramp ? gv[i] * (a + (b - a) * (i + 1) * inv) : gv[i];
+                    const float gg = ramp ? gv[i] * volAt (i) : gv[i];
                     L[i] *= gg; R[i] *= gg; toL[i] += L[i]; toR[i] += R[i];
                 }
             }
@@ -1375,7 +1410,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 const float a = mulOld[0], b = mulNew[0];
                 for (int i = 0; i < n; ++i)
                 {
-                    const float gg = g * (a + (b - a) * (i + 1) * inv);
+                    const float gg = g * volAt (i);
                     L[i] *= gg; R[i] *= gg; toL[i] += L[i]; toR[i] += R[i];
                 }
             }
@@ -1386,13 +1421,13 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             if (gv != nullptr)
             {
                 const float a = mulOld[0], b = mulNew[0];
-                for (int i = 0; i < n; ++i) { const float gg = ramp ? gv[i] * (a + (b - a) * (i + 1) * inv) : gv[i]; L[i] *= gg; R[i] *= gg; }
+                for (int i = 0; i < n; ++i) { const float gg = ramp ? gv[i] * volAt (i) : gv[i]; L[i] *= gg; R[i] *= gg; }
             }
             else if (! ramp) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; }
             else
             {
                 const float a = mulOld[0], b = mulNew[0];
-                for (int i = 0; i < n; ++i) { const float gg = g * (a + (b - a) * (i + 1) * inv); L[i] *= gg; R[i] *= gg; }
+                for (int i = 0; i < n; ++i) { const float gg = g * volAt (i); L[i] *= gg; R[i] *= gg; }
             }
             // (CP11 review A) moved to another destination: what its line holds still reaches where it was going; from now, the new one
             routeTrack[t].set (m.trackDest[t] == 0 ? routeM : gIn[std::clamp (m.trackDest[t], 1, kGroups) - 1], std::clamp (m.trackDest[t], 0, kGroups), hoTrack);
