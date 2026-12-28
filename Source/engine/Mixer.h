@@ -409,10 +409,12 @@ public:
     // (EXACT MODULATION, STUDY only) DESTINATION LEVEL: the engine and the hosted plug-ins keep their full buffers; the modulators are worked out every `fineStep` samples of
     // the song's own clock (cut there, not at the buffer's edges), and only what a route moves follows: a built-in insert runs in those pieces, a track's VOLUME and SENDS
     // go in straight lines between them. 0: off, as every build
-    int fineStep = 0;
+    int fineStep = 0;   // (only through setFineStep)
+    void setFineStep (int samples);   // (the message thread: everything it needs is made here, nothing on the audio thread)
+    static constexpr int kFineSlots = 64;   // (slots a route moves at once; one past them moves once a buffer, as now)
 private:
     int64_t fineClock = 0; int finePieces = 0; int fineEnd[kMaxBlock + 1] {};
-    std::vector<int> fineSlots; std::vector<float> fineOff;                 // the slots a route moves this block; each piece's offsets, slot by slot
+    int fineRow[kTotalSlots] {}, fineRows = 0; std::vector<float> fineOff;                 // the slots a route moves this block; each piece's offsets, slot by slot
     float fineMul[kMaxBlock][kMixTracks][kModStripParams] {}; bool fineStrip[kMixTracks] {};
     float fineGain[kModStripParams][kMaxBlock] {};
     bool   songPlaying = false, gateAllowed = false, smoothAllowed = false, morphShapeAllowed = false;

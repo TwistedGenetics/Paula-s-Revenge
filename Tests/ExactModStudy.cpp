@@ -6,12 +6,12 @@
 #include <random>
 static std::vector<float> take (const Song& song, int step, int block, int total)
 {
-    auto p = std::make_unique<Player>(); p->setSampleRate (48000); if (std::getenv ("FINE") != nullptr) p->mixer().fineStep = step; else p->exactStep = step;
+    auto p = std::make_unique<Player>(); p->setSampleRate (48000); if (std::getenv ("FINE") != nullptr) p->mixer().setFineStep (step); else p->exactStep = step;
     p->synths().factory = [] (int, const Instrument& in, double r) -> std::unique_ptr<PluginSynth> { if (in.isBuiltin()) return createBuiltinSynth (in, r); return std::make_unique<HostedSynth>(); };
     p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<HostedFx>(); };
     p->setSong (&song); p->synths().syncNow (song, 48000); p->mixer().syncEffectsNow (song.mixer); p->playBlock (0);
     std::vector<float> l ((size_t) total), r ((size_t) total); std::mt19937 g (3);
-    for (int d = 0; d < total;) { const int n = std::min (total - d, block > 0 ? block : 1 + (int) (g() % 700)); p->render (l.data() + d, r.data() + d, n); d += n; }
+    for (int d = 0; d < total;) { const int n = std::min (total - d, block > 0 ? block : 1 + (int) (g() % 700)); counting = true; p->render (l.data() + d, r.data() + d, n); counting = false; d += n; }
     return l;
 }
 static double worst (const std::vector<float>& a, const std::vector<float>& b) { double w = 0; for (size_t i = 0; i < a.size(); ++i) w = std::max (w, (double) std::abs (a[i] - b[i])); return w; }
@@ -26,11 +26,16 @@ int main()
     auto send = square(); { send->mixer.mods.mod[0].p[0] = 0.8f; send->mixer.mods.mod[0].route[0].param = 1; send->mixer.ch[0].send[0] = 0.8f; initFxSlot (send->mixer.ret[0].inserts[0], FxType::Filter); }
     auto env = square(); { auto& m = env->mixer.mods.mod[0]; m.source = ModSource::Env; for (int l = 1; l < 16; l += 3) { env->blocks[0].at (l, 0).note = 37; env->blocks[0].at (l, 0).instr = 1; env->blocks[0].at (l, 0).cmd = cmdLetter ('M'); env->blocks[0].at (l, 0).param = 0x31; } }
     auto still = square(); still->mixer.mods.mod[0].route[0] = ModRoute {};
-    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "nothing moves", still.get() }, S { "LFO (sine) on FILTER's cutoff", fx.get() }, S { "LFO (square) on it", fxSq.get() }, S { "LFO (square) on a send", send.get() }, S { "ENV from notes on volume", env.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
+    // a hard-edged LFO that only opens: half of the time its offset is nothing, and the control must be exactly where it is set
+    auto rest = std::make_unique<Song> (*fxSq); { auto& m = rest->mixer.mods.mod[0]; m.x.unipolar = true; m.route[0].amount = -0.6f; }
+    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "nothing moves", still.get() }, S { "LFO (sine) on FILTER's cutoff", fx.get() }, S { "LFO (square) on it", fxSq.get() }, S { "LFO (square, one way) on it", rest.get() }, S { "LFO (square) on a send", send.get() }, S { "ENV from notes on volume", env.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
         for (int step : { 0, 32 })
         {
             const auto a = take (*x.s, step, 256, total); double w = 0; std::string bits; for (int b : { 64, 128, 333, 512, 0 }) { const auto c = take (*x.s, step, b, total); w = std::max (w, worst (a, c)); bits += std::memcmp (a.data(), c.data(), a.size() * 4) == 0 ? "=" : "x"; }
             const auto now = take (*x.s, 0, 256, total);
             std::printf ("%-32s step %-4d buffers 64 128 333 512 irregular against 256: %s, furthest apart %.6f; against today's at 256: %.6f\n", x.n, step, bits.c_str(), w, worst (a, now));
         }
+    // against the same song in buffers of one step: nothing to restore there
+    { const auto a = take (*rest, 32, 32, total); double w = 0; for (int b : { 64, 128, 256, 512 }) w = std::max (w, worst (a, take (*rest, 32, b, total))); std::printf ("%s a control back where it is set when its offset is nothing: furthest from buffers of one step %.6f\n", w < 1e-5 ? "PASS" : "FAIL", w); }
+    std::printf ("%s %ld allocations while rendering\n", allocs == 0 ? "PASS" : "FAIL", allocs.load());
 }

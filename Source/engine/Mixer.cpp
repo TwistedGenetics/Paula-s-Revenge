@@ -605,14 +605,15 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
                 // in a song that has switched a GATE on (an older song's leftovers stay inert)
                 if (s.type == FxType::Tremolo) p[kGateMode] = gateAllowed ? s.p[kGateMode] : 0.0f;
                 if (morphInert) p[kMorphLfoShape] = 0.0f;   // (its twelfth place inert: SINE, as it played)
-                int fineAt = -1; if (fineStep > 0 && modded && finePieces > 1) for (size_t k = 0; k < fineSlots.size(); ++k) if (fineSlots[k] == sn) fineAt = (int) k;
+                const int fineAt = fineStep > 0 && modded && finePieces > 1 ? fineRow[sn] : -1;
                 if (fineAt >= 0)
                 {
-                    const auto& info = fxParams (s.type); int from = 0;
+                    const auto& info = fxParams (s.type); int from = 0; uint32_t moves = 0;   // (what a route moves in any piece: in the others it is where it is set - never what the piece before left)
+                    for (int j = 0; j < finePieces; ++j) { const float* off = fineOff.data() + ((size_t) j * kFineSlots + (size_t) fineAt) * kFxParams; for (int i = 0; i < kFxParams; ++i) if (off[i] != 0.0f) moves |= 1u << i; }
                     for (int j = 0; j < finePieces; ++j)
                     {
-                        const float* off = fineOff.data() + ((size_t) j * fineSlots.size() + (size_t) fineAt) * kFxParams;
-                        for (int i = 0; i < kFxParams; ++i) { if (off[i] == 0.0f) continue; p[i] = std::clamp ((a[i] >= 0 ? a[i] : s.p[i]) + off[i], 0.0f, 1.0f); if (i < (int) info.size() && info[(size_t) i].toggle) p[i] = p[i] > 0.5f ? 1.0f : 0.0f; }
+                        const float* off = fineOff.data() + ((size_t) j * kFineSlots + (size_t) fineAt) * kFxParams;
+                        for (int i = 0; i < kFxParams; ++i) { if ((moves >> i & 1u) == 0) continue; p[i] = std::clamp ((a[i] >= 0 ? a[i] : s.p[i]) + off[i], 0.0f, 1.0f); if (i < (int) info.size() && info[(size_t) i].toggle) p[i] = p[i] > 0.5f ? 1.0f : 0.0f; }
                         fx[sn]->process (L + from, R + from, fineEnd[j] - from, p, bpm); from = fineEnd[j];
                     }
                 }
@@ -636,6 +637,8 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
         finishFade (fade, sn, s, mode, modeLat, lineFed, L, R, n, bpm);
     }
 }
+
+void MixerEngine::setFineStep (int samples) { fineStep = std::clamp (samples, 0, kMaxBlock); if (fineStep > 0) fineOff.assign ((size_t) (kMaxBlock / fineStep + 2) * kFineSlots * kFxParams, 0.0f); }
 
 // (CP11 review A) a slot whose effect changed while playing: its old output (straight through, its old effect, or its BYPASS line at the
 // old latency - from this block's input) fades out over kEdge samples as the new one fades in; a longer latency pauses (the new output
@@ -1080,7 +1083,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     for (const auto* b : bankOf) if (b != nullptr && b->any()) { banksOn = true; break; }
     if (modsOn || anyModLeft || banksOn || anyBankLeft)
     {
-        const bool fine = fineStep > 0; finePieces = 0; mods.onTimeline = fine; if (bankMods) bankMods->onTimeline = fine; if (fine) { fineSlots.clear(); fineSlots.reserve (kTotalSlots); for (auto& f : fineStrip) f = false; }
+        const bool fine = fineStep > 0; finePieces = 0; mods.onTimeline = fine; if (bankMods) bankMods->onTimeline = fine; if (fine) { fineRows = 0; for (auto& f : fineRow) f = -1; for (auto& f : fineStrip) f = false; }
         const double ppqWas = songPpq; const int nWhole = n;
         auto runOnce = [&] (int at, int n) {
         if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t] + at, tR[t] + at, n);
@@ -1150,14 +1153,14 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         if (! fine) runOnce (0, n);
         else
         {
-            fineOff.reserve ((size_t) kTotalSlots * kFxParams);
             for (int at = 0; at < nWhole;)
             {
                 const int len = std::min (nWhole - at, fineStep - (int) (mods.clock() % fineStep));
                 const double here = ppqWas + (songPlaying ? at * bpm / 60.0 / sr : 0.0); mods.setTransport (here, songPlaying); if (bankMods) bankMods->setTransport (here, songPlaying);
                 runOnce (at, len);
-                if (finePieces == 0) { for (int t = 0; t < kTotalSlots; ++t) if (mods.slotModded[t]) fineSlots.push_back (t); fineOff.assign (fineSlots.size() * kFxParams * (size_t) (nWhole / fineStep + 2), 0.0f); }
-                for (size_t k = 0; k < fineSlots.size(); ++k) std::copy (mods.slotOffset[fineSlots[k]], mods.slotOffset[fineSlots[k]] + kFxParams, fineOff.data() + ((size_t) finePieces * fineSlots.size() + k) * kFxParams);
+                // (a slot first moved in a later piece: not moved in the ones before)
+                for (int t = 0; t < kTotalSlots; ++t) if (mods.slotModded[t] && fineRow[t] < 0 && fineRows < kFineSlots) { fineRow[t] = fineRows++; for (int j = 0; j < finePieces; ++j) std::fill_n (fineOff.data() + ((size_t) j * kFineSlots + (size_t) fineRow[t]) * kFxParams, kFxParams, 0.0f); }
+                for (int t = 0; t < kTotalSlots; ++t) if (fineRow[t] >= 0) { float* to = fineOff.data() + ((size_t) finePieces * kFineSlots + (size_t) fineRow[t]) * kFxParams; if (mods.slotModded[t]) std::copy (mods.slotOffset[t], mods.slotOffset[t] + kFxParams, to); else std::fill_n (to, kFxParams, 0.0f); }
                 std::memcpy (fineMul[finePieces], mods.stripMul, sizeof mods.stripMul); at += len; fineEnd[finePieces++] = at;
             }
             for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < kModStripParams; ++k) { for (int j = 0; j < finePieces; ++j) fineStrip[t] |= fineMul[j][t][k] != 1.0f; fineStrip[t] |= stripMulNow[t][k] != 1.0f; }
