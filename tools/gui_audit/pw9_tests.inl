@@ -171,7 +171,7 @@
         // (NEW-098, Mac preflight 52283409038) three parts of these pages change by themselves, and did between the two pictures there: the spectrum draws one unbroken line
         // until its first reading; RADIO asks the internet for its stations; the plug-in list looks for plug-ins. So: the first reading waited for, a station and a
         // plug-in of the test's own (nothing asked, nothing looked for). UI2_PLANT_MOVING: without that, as it was on the Mac (must fail)
-        const bool planted = std::getenv ("UI2_PLANT_MOVING") != nullptr;
+        const juce::String plant (std::getenv ("UI2_PLANT_MOVING") != nullptr ? std::getenv ("UI2_PLANT_MOVING") : ""); const bool planted = plant == "1", unasked = plant == "live";   // (live: the content changes between the pictures all the same - said, never a failure)
         if (! planted)
         {
             prv_test::addTestPlugins (pr.pluginHost, { { "PRV SYNTH A", true, 560, 200, false } }); ed.synthPage.refreshList();
@@ -183,30 +183,62 @@
             { "effect", [&] { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); } }, { "synth", [&] { st.instrument = 6; ed.setView (V::Engine); } }, { "params", [&] { ed.setView (V::Params); } }, { "sample", [&] { st.instrument = 0; ed.setView (V::SampleEdit); } },
             { "matrix", [&] { ed.setView (V::Matrix); } }, { "table", [&] { ed.setView (V::Table); } }, { "chords", [&] { ed.setView (V::Chords); } }, { "help", [&] { ed.setView (V::Help); } }, { "storage", [&] { ed.setView (V::Storage); } }, { "browser", [&] { ed.setView (V::Browser); } }, { "record", [&] { ed.setView (V::Sample); } }, { "break", [&] { ed.setView (V::Break); } }, { "radio", [&] { ed.setView (V::Radio); } }, { "plugin", [&] { ed.setView (V::Synth); } } };
         const auto warm = tgPalette ("Sandstone_POLAR.json", "SANDSTONE"), light = tgPalette ("Rosewood_light_POLAR.json", "ROSEWOOD LIGHT");
-        juce::StringArray moved, notBack, unchanged, blue, restless;
+        juce::StringArray moved, notBack, unchanged, blue, restless, missed; int exact = 0;
+        // (NEW-098; owner, 28 Dec 2026: what changes by itself must not fail a still picture) what the moving parts show right now: two pictures are held against each other only when it is
+        // the same in both. And what still moves with nothing done is left out of the comparison and said - the planted colour below has to be seen in what is left
+        auto live = [&] { juce::String o; for (float v : ed.spectrum.ball.cols) o << juce::roundToInt (v * 100.0f) << " "; for (float v : ed.spectrum.ball.peaks) o << juce::roundToInt (v * 100.0f) << " ";
+                          o << "|" << ed.radioPage.loading << " " << (int) ed.radioPage.stations.size() << "|" << (pr.pluginHost.isScanning() ? 1 : 0) << pr.pluginHost.scanStatus() << "|" << ed.statusText; return o; };
+        using Mask = std::vector<uint8_t>;
+        auto differ = [] (const juce::Image& a, const juce::Image& b, const Mask& m, Mask* add) -> juce::Rectangle<int>
+        {
+            if (a.getBounds() != b.getBounds()) return a.getBounds();
+            const juce::Image::BitmapData x (a, juce::Image::BitmapData::readOnly), y (b, juce::Image::BitmapData::readOnly); int x0 = a.getWidth(), y0 = a.getHeight(), x1 = -1, y1 = -1;
+            for (int v = 0; v < a.getHeight(); ++v) for (int h = 0; h < a.getWidth(); ++h)
+            {
+                const size_t at = (size_t) v * (size_t) a.getWidth() + (size_t) h; if (m[at] != 0 || x.getPixelColour (h, v) == y.getPixelColour (h, v)) continue;
+                if (add != nullptr) (*add)[at] = 1;
+                x0 = std::min (x0, h); x1 = std::max (x1, h); y0 = std::min (y0, v); y1 = std::max (y1, v);
+            }
+            return x1 < 0 ? juce::Rectangle<int>() : juce::Rectangle<int> (x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        };
+        // Original POLAR but for one colour a shade out: the smallest wrong restoration worth the name
+        auto wrong = C::originalPolar(); wrong.name = "ONE COLOUR WRONG"; wrong.rgb[(size_t) C::Text] ^= 0x00060000u;
         for (const auto& p : pages)
         {
-            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (15);
-            if (planted) { ed.spectrum.ball = {}; ed.radioPage.loading = juce::String (p.n) == "radio" ? 1 : 0; }
-            else for (int k = 0; k < 200 && ((ed.spectrum.isVisible() && ed.spectrum.ball.cols.empty()) || ed.radioPage.loading > 0 || pr.pluginHost.isScanning()); ++k) pump (3);
-            const auto b0 = bounds(); const auto i0 = grab(); ed.radioPage.loading = 0;
-            // (nothing done in between: what differs now moves by itself, and is said)
-            settle(); pump (2); if (! same (i0, grab())) restless.add (juce::String (p.n) + " (first reading " + (ed.spectrum.ball.cols.empty() ? "no" : "yes") + ", loading " + juce::String (ed.radioPage.loading) + ", scanning " + (pr.pluginHost.isScanning() ? "yes" : "no") + ")");
-            for (const auto* s : { &warm, &light })
+            const juce::String page (p.n);
+            for (int attempt = 0; attempt < 3; ++attempt)
             {
-                ed.applyScheme (*s); settle(); pump (2); const auto i1 = grab(); if (bounds() != b0) moved.add (juce::String (p.n) + " " + s->name); if (same (i0, i1)) unchanged.add (p.n);
-                { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase().replaceCharacter (' ', '_') + "_" + p.n + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
-                if (s == &warm) { int n = 0; for (int y = 0; y < i1.getHeight(); y += 2) for (int x = 0; x < i1.getWidth(); x += 2) { const auto c = i1.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) ++n; } if (n > 40) blue.add (juce::String (p.n) + " " + juce::String (n)); }
-            }
-            ed.applyScheme (C::originalPolar()); settle(); pump (2);
-            const auto i2 = grab(); if (! same (i0, i2) || bounds() != b0)
-            {
-                juce::Rectangle<int> d; for (int y = 0; y < i0.getHeight(); ++y) for (int x = 0; x < i0.getWidth(); ++x) if (i0.getPixelAt (x, y) != i2.getPixelAt (x, y)) d = d.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : d.getUnion ({ x, y, 1, 1 });
-                notBack.add (juce::String (p.n) + " at " + d.toString());
+                ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (15);
+                if (planted) { ed.spectrum.ball = {}; ed.radioPage.loading = page == "radio" ? 1 : 0; }
+                else for (int k = 0; k < 200 && ((ed.spectrum.isVisible() && ed.spectrum.ball.cols.empty()) || ed.radioPage.loading > 0 || pr.pluginHost.isScanning()); ++k) pump (3);
+                Mask mask ((size_t) (ed.getWidth() * ed.getHeight()), 0); const Mask none = mask;
+                // still? three pictures with nothing done in between
+                const auto b0 = bounds(); const auto s0 = live(); const auto i0 = grab(); if (planted) ed.radioPage.loading = 0;
+                juce::Rectangle<int> by; if (! planted) for (int k = 0; k < 2; ++k) { settle(); pump (4); by = by.getUnion (differ (i0, grab(), none, &mask)); }
+                for (const auto* s : { &warm, &light })
+                {
+                    ed.applyScheme (*s); settle(); pump (2); const auto i1 = grab(); if (bounds() != b0) moved.addIfNotAlreadyThere (page + " " + s->name); if (same (i0, i1)) unchanged.addIfNotAlreadyThere (page);
+                    { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase().replaceCharacter (' ', '_') + "_" + page + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
+                    if (s == &warm) { int n = 0; for (int y = 0; y < i1.getHeight(); y += 2) for (int x = 0; x < i1.getWidth(); x += 2) { const auto c = i1.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) ++n; } if (n > 40) blue.addIfNotAlreadyThere (page + " " + juce::String (n)); }
+                }
+                ed.applyScheme (C::originalPolar()); settle(); pump (2);
+                if (unasked) { ed.stopTimer(); ed.spectrum.ball = {}; ed.radioPage.loading = 1; }
+                const auto s2 = live(); const auto i2 = grab(); if (bounds() != b0) moved.addIfNotAlreadyThere (page + " back");
+                const auto d = differ (i0, i2, mask, nullptr);
+                if (unasked) { ed.radioPage.loading = 0; ed.startTimerHz (60); }
+                if (! d.isEmpty() && s0 != s2 && ! planted) { restless.add (page + " at " + d.toString() + ": what it shows changed meanwhile, " + (attempt < 2 ? "taken again" : "NOT JUDGED")); continue; }
+                if (! by.isEmpty()) restless.add (page + ": moves by itself at " + by.toString() + ", left out");
+                if (! d.isEmpty()) notBack.add (page + " at " + d.toString()); else ++exact;
+                ed.applyScheme (wrong); settle(); pump (2); if (differ (i0, grab(), mask, nullptr).isEmpty()) missed.add (page);
+                break;
             }
         }
+        ed.applyScheme (C::originalPolar()); settle(); if (! restless.isEmpty()) line ("EXTENDED  pw9Scheme, moving content (diagnostic, no gate): " + restless.joinIntoString ("; "));
+        // and without any picture: every shade the design is drawn in, resolved, is itself again
+        { int off = 0; for (int k = 0; k < C::Roles; ++k) if (C::as (k, C::info (k).original).getARGB() != C::info (k).original || C::resolve (C::info (k).original) != C::info (k).original) ++off; if (off > 0 || C::active) notBack.add (juce::String (off) + " colours of the design itself"); }
+        check (missed.isEmpty(), "PLANTED: Original POLAR put back with one colour a shade wrong is seen on every page" + (missed.isEmpty() ? juce::String() : " - NOT SEEN: " + missed.joinIntoString (", ")));
         check (moved.isEmpty() && unchanged.isEmpty(), juce::String ((int) pages.size()) + " pages in two schemes: every colour page changes, and nothing has another size or place" + (moved.isEmpty() ? juce::String() : " - MOVED: " + moved.joinIntoString (", ")) + (unchanged.isEmpty() ? juce::String() : " - THE SAME PICTURE: " + unchanged.joinIntoString (", ")));
-        check (notBack.isEmpty(), "Original POLAR again: every page pixel for pixel as it was" + (notBack.isEmpty() ? juce::String() : " - NOT: " + notBack.joinIntoString (", ") + (restless.isEmpty() ? juce::String() : "; MOVING BY ITSELF: " + restless.joinIntoString (", "))));
+        check (notBack.isEmpty(), "Original POLAR again: every page pixel for pixel as it was, and all 89 colours the design's (pictures judged: " + juce::String (exact) + " of " + juce::String ((int) pages.size()) + ")" + (notBack.isEmpty() ? juce::String() : " - NOT: " + notBack.joinIntoString (", ")));
         check (blue.isEmpty(), "no page keeps POLAR's own cyan in a warm scheme" + (blue.isEmpty() ? juce::String() : " - LEFT (pixels of a quarter): " + blue.joinIntoString (", ")));
         check (prv::writeSong (pr.song) == song && pr.history.undoCount() == u, "the song and its undo steps are untouched by any of it");
         C::use (C::originalPolar()); F::choose ({}); F::folder().deleteRecursively(); if (had) kept.moveFileTo (F::folder());

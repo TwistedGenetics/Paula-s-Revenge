@@ -93,6 +93,8 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - **C. Test integrity.** Never weaken a test for a green result; never call an unexplained intermittent failure resolved; never report incomplete or skipped validation as passed. Say
   application, test or infrastructure fault only on evidence. Never hide an application problem with test-only window management (raising, moving). Tests put the app's settings and
   window state back.
+- **Tests and moving content (owner, 28 Dec 2026).** Automated tests must distinguish actual product defects from environmental variation and nondeterministic interface content. Live meters, the
+  spectrum, loading messages and scan progress never fail a still picture's comparison on their own: fixtures, a stillness check, exact comparison, a planted fault (BUILD_RELIABILITY.md).
 - **D. Efficiency.** Compile once, test in parallel and isolated; reuse caches and verified outputs where safe; fail early; keep the evidence at once; keep resource monitoring and
   progress. No further large testing framework.
 - **E. The owner is a musician and product owner, not QA.** His testing covers musical workflows, usability, audio, real plug-ins and new functions only. Accepted, unchanged functions
