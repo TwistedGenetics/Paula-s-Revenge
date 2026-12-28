@@ -80,6 +80,33 @@ static int failures = 0, checks = 0;
 static void line (const juce::String& s) { report << s << "\n"; std::printf ("%s\n", s.toRawUTF8()); }
 static void check (bool ok, const juce::String& what) { ++checks; if (! ok) ++failures; line ((ok ? "  PASS  " : "  FAIL  ") + what); prv_test::runGuardProgress (what.toRawUTF8(), checks); }
 
+// (NEW-099, Mac preflight 52297927988) a plug-in's window as the system has it. macOS brings its answers when it has time, and a busy machine takes longer than any fixed pause: so the
+// facts - shown, on this space, in front of the app's window - are waited for (a good answer costs nothing; the limit only makes one that never comes a failure). "Unobscured" is a
+// notice the window server sends when it likes, not a fact about the window: waited for as well, said with what the system has at that place when it doesn't come, and no gate
+// (owner, 28 Dec 2026: BUILD_RELIABILITY.md "What a test may stop a build for"; the product's own floating windows were never judged by it)
+static bool windowFacts (const std::function<prv_native::WindowState()>& now, juce::String& why, const std::function<juce::String()>& whatIsThere, double limitMs = 5000.0)
+{
+    prv_native::WindowState ws; const double t0 = juce::Time::getMillisecondCounterHiRes();
+    const bool ok = waitUntil ([&] { ws = now(); return ws.known ? ws.visible && ws.onActiveSpace && ws.inFrontOfApp : ws.visible; }, limitMs);
+    if (ok && ws.known && ! ws.unobscured && ws.appUnobscured)
+    {
+        const bool came = waitUntil ([&] { ws = now(); return ws.unobscured; }, std::min (limitMs, 2000.0));
+        line ("EXTENDED  (diagnostic, no gate) a plug-in's window: \"unobscured\" " + (came ? "came after " + juce::String (juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - t0)) + " ms" : juce::String ("never came")) + "; at its middle, front first:" + whatIsThere());
+        if (! (ws.visible && ws.onActiveSpace && ws.inFrontOfApp)) { why = "it went again"; return false; }
+    }
+    why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", on the active space " + juce::String ((int) ws.onActiveSpace) + ", in front of the app " + juce::String ((int) ws.inFrontOfApp)
+                     + " (level " + juce::String (ws.level) + " / app " + juce::String (ws.appLevel) + "), unobscured " + juce::String ((int) ws.unobscured) + " (the app's " + juce::String ((int) ws.appUnobscured) + ")"
+                   : "showing " + juce::String ((int) ws.visible);
+    return ok;
+}
+static bool windowFacts (juce::DocumentWindow* w, juce::Component& app, juce::String& why)
+{
+    if (w == nullptr) { why = "no window"; return false; }
+    const juce::Component::SafePointer<juce::Component> safe (w);
+    return windowFacts ([&] { return safe != nullptr ? prv_native::pluginWindow (*safe, app) : prv_native::WindowState {}; }, why,
+                        [&] { return safe != nullptr ? prv_native::windowsAt (safe->getScreenBounds().getCentre().toFloat()) : juce::String(); });
+}
+
 // (NEW-031) the test song, made on the heap: a Song is ~265 KB with the TABLE BANK, and a test function holding a few of
 // them (or a whole PaulaProcessor) outgrew Windows' 1 MB main-thread stack - audioDropdown's frame was 1.4 MB (GCC
 // -fstack-usage). The test program's large objects live on the heap, as the app's have since Test Build 4 (NEW-036)
@@ -4320,14 +4347,7 @@ struct Ui2Test
         auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& mx = ed.mixer; auto& sp = ed.synthPage;
         for (auto& d : found) pr.pluginHost.known.addType (d);
         auto tag = [] (const juce::PluginDescription& d) { return (d.pluginFormatName == "AudioUnit" ? juce::String ("AU ") : d.pluginFormatName + " ") + d.name; };
-        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why)
-        {
-            if (w == nullptr) { why = "no window"; return false; }
-            const auto ws = prv_native::pluginWindow (*w, ed);
-            why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", in front of the app " + juce::String ((int) ws.inFrontOfApp) + ", on the active space " + juce::String ((int) ws.onActiveSpace)
-                           : "showing " + juce::String ((int) ws.visible);
-            return ws.known ? ws.visible && ws.onActiveSpace && ws.inFrontOfApp : ws.visible;
-        };
+        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why) { return windowFacts (w, ed, why); };
         auto capture = [&] (juce::Component& w, const juce::String& name)
         {
             if (out == juce::File()) return;
@@ -4365,6 +4385,7 @@ struct Ui2Test
             // 1. loaded: its editor in a window of its own at once - not in the page - at its own size, unscaled, in front of the app's window
             juce::String why;
             auto* w = pluginWindowFor (inst);
+            if (w != nullptr) if (auto* c = dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent())) waitUntil ([&] { const auto x = prv_native::embeddedView (*c, ed); return x.found && x.shown; }, prv_native::pluginWindow (*w, ed).known ? 5000.0 : 0.0);   // (NEW-099)
             auto* e = w != nullptr ? dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()) : nullptr;
             const bool known = d.name.startsWith ("PRV Test");
             const int wantW = d.name.containsIgnoreCase ("SYNTH") ? 620 : 460, wantH = d.name.containsIgnoreCase ("SYNTH") ? 300 : 200;
@@ -4497,17 +4518,7 @@ struct Ui2Test
         auto viewText = [] (const prv_native::ViewState& v)
         { return v.found ? v.kind + " " + juce::String (v.w) + " x " + juce::String (v.h) + (v.inAppWindow ? " in the app's window" : " NOT in the app's window") + (v.shown ? ", shown" : ", HIDDEN")
                          : juce::String ("no native view"); };
-        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why)
-        {
-            if (w == nullptr) { why = "no window"; return false; }
-            const auto ws = prv_native::pluginWindow (*w, ed);
-            why = ws.known ? "visible " + juce::String ((int) ws.visible) + ", on the active space " + juce::String ((int) ws.onActiveSpace) + ", unobscured " + juce::String ((int) ws.unobscured)
-                             + " (the app's window " + juce::String ((int) ws.appUnobscured) + "), in front of the app " + juce::String ((int) ws.inFrontOfApp)
-                             + " (level " + juce::String (ws.level) + " / app " + juce::String (ws.appLevel) + ")"
-                           : "showing " + juce::String ((int) ws.visible);
-            if (ws.known && ! ws.appUnobscured) why << " - the screen isn't shown (occlusion not judged)";
-            return ws.known ? ws.visible && ws.onActiveSpace && ws.inFrontOfApp && (ws.unobscured || ! ws.appUnobscured) : ws.visible;
-        };
+        auto windowOk = [&] (juce::DocumentWindow* w, juce::String& why) { return windowFacts (w, ed, why); };
         int fxSlotKey = 0, instrument = 2;
         for (auto& d : found)
         {
@@ -4563,7 +4574,7 @@ struct Ui2Test
             capture (ed, file (d, isFx ? "fx_detached_page" : "instrument_detached_page"));
             // ATTACH: back in the page (unless it is too big for it)
             if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
-            pump (150);
+            pump (150); if (! big) waitUntil ([&] { return area.editor() != nullptr && prv_native::embeddedView (*area.editor(), ed).shown; }, 5000.0);   // (NEW-099)
             // ATTACH (NEW-041): back in the page - the expanded view if need be; too big even expanded: its window stays,
             // visible, and the page says why. The plug-in itself is the same one throughout
             const auto v2 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
@@ -4582,7 +4593,7 @@ struct Ui2Test
                 if (isFx) mx.detachBtn.onClick(); else sp.detachBtn.onClick();
                 pump (100);
                 if (auto* w2 = pluginWindowFor (inst)) w2->closeButtonPressed();
-                pump (150);
+                pump (150); waitUntil ([&] { return area.editor() != nullptr && prv_native::embeddedView (*area.editor(), ed).shown; }, 5000.0);
                 const auto v3 = area.editor() != nullptr ? prv_native::embeddedView (*area.editor(), ed) : prv_native::ViewState {};
                 check (pluginWindowFor (inst) == nullptr && v3.found && v3.inAppWindow && v3.shown, t + ": its window closed - the native editor back in the page: " + viewText (v3));
             }
@@ -4609,13 +4620,14 @@ struct Ui2Test
         const auto remembered = r.proc->pluginHost.windowPos.count (fxi) ? r.proc->pluginHost.windowPos[fxi].toString() : juce::String ("nowhere");
         mx.detachBtn.onClick(); juce::String went; for (int ms : { 0, 10, 40, 250 }) { if (ms) pump (ms); if (auto* q = pluginWindowFor (fxi)) went << " [+" << ms << ": JUCE " << q->getScreenBounds().toString() << ", the system " << systemPlace (*q) << "]"; }   // (NEW-050: said when it fails)
         auto* w = pluginWindowFor (fxi);
+        waitUntil ([&] { return w == nullptr || ed.getScreenBounds().contains (w->getScreenBounds().getCentre()); }, 5000.0);
         const auto app = ed.getScreenBounds();
         check (w != nullptr && app.contains (w->getScreenBounds().getCentre()) && displays.getDisplayForRect (w->getScreenBounds()) == displays.getDisplayForRect (app),
                t + ": DETACH with the app's window moved - its window opens over the app's window (centre " + (w ? w->getScreenBounds().getCentre().toString() : juce::String ("-"))
                + " in " + app.toString() + "), on the same screen; remembered " + remembered + ";" + went);
         // keyboard focus
         const bool active = prv_native::appIsActive();
-        if (active && w != nullptr) check (prv_native::hasKeyFocus (*w), t + ": DETACH - its window has the keyboard"
+        if (active && w != nullptr) check (waitUntil ([&] { return prv_native::hasKeyFocus (*w); }, 5000.0), t + ": DETACH - its window has the keyboard"
                                            + (prv_native::hasKeyFocus (*w) || prv_native::focusState (ed).isEmpty() ? juce::String() : " [" + prv_native::focusState (ed) + "]"));
         else line ("  NOT JUDGED  keyboard focus: this process is not the active app here");
         // (NEW-043) where the focus is before ATTACH, as the system has it (Windows): the state line below is read against it
@@ -4635,7 +4647,7 @@ struct Ui2Test
         detach (false);
         if (prv_native::appIsActive())
         {
-            const bool ok = prv_native::hasKeyFocus (ed);
+            const bool ok = waitUntil ([&] { return prv_native::hasKeyFocus (ed); }, 5000.0);   // (NEW-099)
             juce::String why;
             if (! ok)
             {
@@ -12401,7 +12413,7 @@ int main (int argc, char** argv)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
         { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } }, { "pw9Scheme", true, [&] { Ui2Test::pw9Scheme (out); } }, { "pw9Files", true, [&] { Ui2Test::pw9Files (out); } }, { "pw9Fx", true, [&] { Ui2Test::pw9Fx (out); } }, { "pw9Read", true, [&] { Ui2Test::pw9Read (out); } }, { "pw9Keep", true, [&] { Ui2Test::pw9Keep(); } },
-        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } },
+        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } }, { "windowFacts", true, [&] { Ui2Test::windowFactsControls(); } },
         { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
