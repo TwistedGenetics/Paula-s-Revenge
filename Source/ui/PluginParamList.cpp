@@ -8,12 +8,17 @@
 
 namespace prv::ui
 {
+void PluginParamList::lookAndFeelChanged()
+{
+    search.setColour (juce::TextEditor::backgroundColourId, pc (0xff15181d));
+    search.setColour (juce::TextEditor::textColourId, pc (0xffffffff)); search.applyColourToAllText (pc (0xffffffff));
+    search.setColour (juce::TextEditor::outlineColourId, pc (0xff3a4250));
+}
+
 PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
 {
     search.setTextToShowWhenEmpty ("SEARCH THE PLUG-IN'S PARAMETERS", juce::Colours::grey);
-    search.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff15181d));
-    search.setColour (juce::TextEditor::textColourId, juce::Colours::white);
-    search.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff3a4250));
+    lookAndFeelChanged();
     search.onTextChange = [this] { refresh(); };
     addAndMakeVisible (search);
     learnBtn.setClickingTogglesState (false);
@@ -32,7 +37,7 @@ PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
     {
         dials[k] = std::make_unique<PixSlider> ("PARAM " + juce::String (k + 1));
         auto& d = *dials[k];
-        d.rotary = d.knob = d.nameBelow = true; d.arcColour = juce::Colour (0xff39c8f4); d.dialPx = 34.0f;
+        d.rotary = d.knob = d.nameBelow = true; d.arcColour = pc (0xff39c8f4); d.dialPx = 34.0f;
         d.setName ("PARAM " + juce::String (k + 1));
         d.format = [this, k] (float v) -> juce::String
         {
@@ -487,8 +492,8 @@ void PluginParamList::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black.withAlpha (0.25f));
     g.fillRoundedRectangle (getLocalBounds().toFloat(), Theme::px * 2.0f);
     const float px = Theme::px;
-    g.setColour (juce::Colour (0xff222932)); g.fillRoundedRectangle (dialsArea, px * 1.5f);
-    g.setColour (juce::Colour (0xff42606c)); g.drawRoundedRectangle (dialsArea, px * 1.5f, 1.0f);
+    g.setColour (pc (0xff222932)); g.fillRoundedRectangle (dialsArea, px * 1.5f);
+    g.setColour (pc (0xff42606c)); g.drawRoundedRectangle (dialsArea, px * 1.5f, 1.0f);
     M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW - ESC CANCELS" : juce::String ("ASSIGNABLE PLUG-IN DIALS"), dialsArea.withHeight (px * 10.0f), T.label (px * 6.6f / T.scale), T.text, juce::Justification::centred);
     if (instance() == nullptr)
     {

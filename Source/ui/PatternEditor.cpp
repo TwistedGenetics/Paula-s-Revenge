@@ -208,7 +208,7 @@ void TrackBankBar::paint (juce::Graphics& g)
                 else if (i == cur)
                 {
                     g.setColour (t.hot); g.fillRoundedRectangle (r, t.s (t.keyRadius));
-                    modern::paint::text (g, name (i), r, t.label (th), juce::Colours::white, juce::Justification::centred);
+                    modern::paint::text (g, name (i), r, t.label (th), pc (0xffffffff), juce::Justification::centred);
                 }
                 else modern::paint::key (g, r, t, name (i), false, modern::KeyKind::Normal, {}, th);
                 // (Production Workflow item 22, POLAR) a bank holding a track that plays the selected instrument: outlined in the accent
@@ -1555,7 +1555,7 @@ void PatternEditor::paint (juce::Graphics& g)
                 g.setColour (tk.accent.withAlpha (0.7f));
                 g.fillRect (rowRect.withHeight (tk.s (1))); g.fillRect (rowRect.withY (rowRect.getBottom() - tk.s (1)).withHeight (tk.s (1)));
             }
-            else if (l % gridLines() == 0) { g.setColour (juce::Colours::white.withAlpha (0.035f)); g.fillRect (rowRect); }
+            else if (l % gridLines() == 0) { g.setColour (pc (0xffffffff).withAlpha (0.035f)); g.fillRect (rowRect); }
         }
         else if (cursorRow)
         {
@@ -1626,7 +1626,7 @@ void PatternEditor::paint (juce::Graphics& g)
                     const uint8_t cm = k ? c.cmd2 : c.cmd, pa = k ? c.param2 : c.param;
                     if (pre2 != nullptr && fillShown->fx == k)
                     {
-                        const auto a = cellArea (s, 2 + k); g.setColour (juce::Colour (0xff4a3510)); g.fillRect (juce::Rectangle<float> (a.getX(), y + 1.0f, a.getWidth(), rh - 2.0f));
+                        const auto a = cellArea (s, 2 + k); g.setColour (pc (0xff4a3510)); g.fillRect (juce::Rectangle<float> (a.getX(), y + 1.0f, a.getWidth(), rh - 2.0f));
                         cellWord (fillCells, fx (pre2->cmd, pre2->param), colX (s, k ? 6 : 3), y);
                         continue;
                     }
@@ -1707,7 +1707,7 @@ void PatternEditor::paint (juce::Graphics& g)
             if (pre != nullptr && (fillShown->fx == 0 || st.showFx2))
             {
                 const float fxX = x + (fillShown->fx == 0 ? 7 : 11) * cw;
-                g.setColour (juce::Colour (0xff4a3510)); g.fillRect (juce::Rectangle<float> (fxX - px * 0.8f, y + 1.0f, 3 * cw + px * 0.8f, rh - 2.0f));
+                g.setColour (pc (0xff4a3510)); g.fillRect (juce::Rectangle<float> (fxX - px * 0.8f, y + 1.0f, 3 * cw + px * 0.8f, rh - 2.0f));
                 PixelFont::addText (fillText, fx (pre->cmd, pre->param), fxX, ty, px);
             }
             if (pre == nullptr || fillShown->fx != 0) PixelFont::addText (fxList (c.cmd, c.param, c.fx1Empty()), fx (c.cmd, c.param), x + 7 * cw, ty, px);
@@ -1824,18 +1824,18 @@ void PatternEditor::paint (juce::Graphics& g)
         const juce::Colour ink[kPolarColours] = { P::col::note, P::col::inst, P::col::fx, P::col::of (0x65798a), P::col::of (0x6f8ba0), P::col::of (0xc1f4ff) };
         for (int k = 0; k < kPolarColours; ++k) { g.setColour (ink[k]); cells[k].draw (g); }
         for (int k = 0; k < kChordColours; ++k) { g.setColour (chordColours::colour (k + 1)); chordCells[k].draw (g); }
-        g.setColour (juce::Colour (0xffffd58d)); fillCells.draw (g);
+        g.setColour (pc (0xffffd58d)); fillCells.draw (g);
     }
     g.setColour (mod ? tk.dim : sk.dim);
     dimText.fill (g);
     g.setColour (mod ? tk.text : sk.text);
     text.fill (g);
-    if (! fillText.isEmpty()) { g.setColour (juce::Colour (0xffffd58d)); fillText.fill (g); }
+    if (! fillText.isEmpty()) { g.setColour (pc (0xffffd58d)); fillText.fill (g); }
     if (! lnAccent.isEmpty()) { g.setColour (tk.accent); lnAccent.fill (g); }
     if (! lnMuted.isEmpty())  { g.setColour (tk.muted); lnMuted.fill (g); }
     for (int k = 0; k < kChordColours; ++k)
         if (! chordText[k].isEmpty()) { g.setColour (chordColours::colour (k + 1)); chordText[k].fill (g); }
-    if (! onBar.isEmpty()) { g.setColour (juce::Colour (0xff14161a)); onBar.fill (g); }
+    if (! onBar.isEmpty()) { g.setColour (pc (0xff14161a)); onBar.fill (g); }
     for (int k = 0; k < 8; ++k)
     {
         if (! trackText[k].isEmpty()) { g.setColour (trackCol (k)); trackText[k].fill (g); }

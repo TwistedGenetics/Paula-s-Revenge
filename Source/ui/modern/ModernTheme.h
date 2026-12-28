@@ -7,6 +7,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "../PolarScheme.h"
 
 namespace prv::ui::modern
 {
@@ -69,6 +70,7 @@ struct Tokens
 // look and the scale on every resize
 Tokens& live();
 void setLive (Look, float scale);
+void remakeLive();   // (PW.9: the live tokens again, in the colours the scheme has now)
 // a widget draws the modern way when the skin is MUTATOR or POLAR and it, or a component it sits in, carries the
 // "prvModern" property (the editor marks the main window's controls, panels and pattern; pages not yet redesigned keep
 // their current drawing until UI-3..UI-5)

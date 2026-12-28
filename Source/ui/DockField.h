@@ -93,12 +93,12 @@ public:
             auto fit = [&] (const juce::String& s, float h, float room) { auto f = T.label (h / T.scale); const float w = juce::GlyphArrangement::getStringWidth (f, s); return w > room && w > 0 ? T.label (std::max (0.6f * h, h * room / w) / T.scale) : f; };
             const auto name = r.removeFromTop (nameH);
             const auto nm = kind == Kind::Key ? juce::String() : getName();
-            if (! bare) M::paint::text (g, nm, name.reduced (2.0f, 0), fit (nm, nameH * 0.86f, name.getWidth() - 4.0f), linked ? T.mod : juce::Colour (0xffafbed1), juce::Justification::centredLeft);
+            if (! bare) M::paint::text (g, nm, name.reduced (2.0f, 0), fit (nm, nameH * 0.86f, name.getWidth() - 4.0f), linked ? T.mod : pc (0xffafbed1), juce::Justification::centredLeft);
             const bool on = lit || held, hover = isMouseOver();
             auto box = r.reduced (1.0f);
-            g.setColour (kind == Kind::Key ? (on ? juce::Colour (0xff185267) : juce::Colour (0xff2a3541)) : juce::Colour (0xff141b24));
+            g.setColour (kind == Kind::Key ? (on ? pc (0xff185267) : pc (0xff2a3541)) : pc (0xff141b24));
             g.fillRoundedRectangle (box, 3.0f);
-            g.setColour (on ? T.accent : hover ? juce::Colour (0xff52d8ff) : juce::Colour (0xff475764));
+            g.setColour (on ? T.accent : hover ? pc (0xff52d8ff) : pc (0xff475764));
             g.drawRoundedRectangle (box, 3.0f, on ? 1.6f : 1.0f);
             auto words = box.reduced (5.0f, 0);
             if (kind == Kind::Choice)

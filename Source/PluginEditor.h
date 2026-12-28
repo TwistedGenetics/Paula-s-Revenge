@@ -40,6 +40,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/RadioPage.h"
 #include "ui/CommandPalette.h"
 #include "ui/ShortcutSheet.h"
+#include "ui/ColourSheet.h"
 #include "ui/NotesPanel.h"
 #include "ui/ProjectControl.h"
 #include "ui/TimingPanel.h"
@@ -458,6 +459,12 @@ private:
     prv::ui::DragReadout dragReadout;   // the value beside whatever is being dragged
     prv::ui::CommandPalette palette;    // Cmd+K
     prv::ui::ShortcutSheet shortcuts;   // (PW.8 C) Help > Keyboard Shortcuts...
+    juce::String schemeSaid;            // (a scheme that could not be read at the start, said once)
+    prv::ui::ColourSheet colours;       // (PW.9 s5) DISPLAY & APPEARANCE > Colour Scheme...
+public:
+    void applyScheme (const prv::ui::scheme::Scheme&);   // every colour of the app from it, at once; nothing else
+    void showColours();
+private:
     prv::ui::FoldBar seqFold { "SEQUENCE" }, blockFold { "BLOCK" }, instFold { "INSTRUMENTS" };
     // (PB-002, Beta 3.1) section-specific keyboard focus
     struct FocusClicks : juce::MouseListener { PaulaEditor* ed = nullptr; void mouseDown (const juce::MouseEvent&) override; } focusClicks;

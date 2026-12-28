@@ -12,7 +12,8 @@ namespace prv::ui
 {
 namespace boardcol
 {
-    const juce::Colour text { 0xffe6eef5 }, soft { 0xffb8c6d4 }, cyan { 0xff39c8f4 }, amber { 0xfff3c06b }, red { 0xfff28b82 }, green { 0xff74dba6 }, back { 0xff13171e };
+    inline juce::Colour text { 0xffe6eef5 }, soft { 0xffb8c6d4 }, cyan { 0xff39c8f4 }, amber { 0xfff3c06b }, red { 0xfff28b82 }, green { 0xff74dba6 }, back { 0xff13171e };
+    inline void remake() { text = pc (0xffe6eef5); soft = pc (0xffb8c6d4); cyan = pc (0xff39c8f4); amber = pc (0xfff3c06b); red = pc (0xfff28b82); green = pc (0xff74dba6); back = pc (0xff13171e); }   // (PW.9: in the colours the scheme has now)
 }
 class Board
 {
@@ -84,13 +85,13 @@ public:
         namespace M = modern; const auto& T = M::live();
         for (const auto& p : plates)
         {
-            g.setGradientFill (juce::ColourGradient (p.warn ? juce::Colour (0xff31270f) : juce::Colour (0xff222933), p.r.getX(), p.r.getY(), p.warn ? juce::Colour (0xff2a210c) : juce::Colour (0xff1a2029), p.r.getX(), p.r.getBottom(), false));
+            g.setGradientFill (juce::ColourGradient (p.warn ? pc (0xff31270f) : pc (0xff222933), p.r.getX(), p.r.getY(), p.warn ? pc (0xff2a210c) : pc (0xff1a2029), p.r.getX(), p.r.getBottom(), false));
             g.fillRoundedRectangle (p.r, S (5));
-            g.setColour (p.warn ? juce::Colour (0xffa57c32) : juce::Colour (0xff35707f));
+            g.setColour (p.warn ? pc (0xffa57c32) : pc (0xff35707f));
             g.drawRoundedRectangle (p.r.reduced (0.5f), S (5), 1.0f);
             if (p.title.isEmpty()) continue;
             auto t = p.r.withHeight (S (kTitleH)).reduced (1.0f);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff303a47), 0, t.getY(), juce::Colour (0xff25303c), 0, t.getBottom(), false));
+            g.setGradientFill (juce::ColourGradient (pc (0xff303a47), 0, t.getY(), pc (0xff25303c), 0, t.getBottom(), false));
             g.fillRoundedRectangle (t, S (4));
             t = t.reduced (S (12), 0);
             const float h = S (19), w = widthOf (p.title, h) * 1.04f + S (14);
@@ -99,15 +100,15 @@ public:
         }
         for (const auto& b : bars)
         {
-            g.setColour (juce::Colour (0xff0f141a)); g.fillRoundedRectangle (b.r, S (3));
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5fd6ff), 0, b.r.getY(), juce::Colour (0xff1b82ad), 0, b.r.getBottom(), false));
+            g.setColour (pc (0xff0f141a)); g.fillRoundedRectangle (b.r, S (3));
+            g.setGradientFill (juce::ColourGradient (pc (0xff5fd6ff), 0, b.r.getY(), pc (0xff1b82ad), 0, b.r.getBottom(), false));
             g.fillRoundedRectangle (b.r.withWidth (b.r.getWidth() * (float) juce::jlimit (0.0, 1.0, b.part)), S (3));
-            g.setColour (juce::Colour (0xff42525f)); g.drawRoundedRectangle (b.r.reduced (0.5f), S (3), 1.0f);
+            g.setColour (pc (0xff42525f)); g.drawRoundedRectangle (b.r.reduced (0.5f), S (3), 1.0f);
         }
         for (const auto& c : chips)
         {
-            static const juce::Colour f[] = { juce::Colour (0xff17302b), juce::Colour (0xff1b222c), juce::Colour (0xff392c14), juce::Colour (0xff3c1c1c) }, e[] = { juce::Colour (0xff3d5a56), juce::Colour (0xff445261), juce::Colour (0xff86662c), juce::Colour (0xff8b4744) },
-                                      t[] = { juce::Colour (0xff9ff0c8), juce::Colour (0xffc5d1dd), juce::Colour (0xffffd58d), juce::Colour (0xffffb4ad) };
+            const juce::Colour f[] = { pc (0xff17302b), pc (0xff1b222c), pc (0xff392c14), pc (0xff3c1c1c) }, e[] = { pc (0xff3d5a56), pc (0xff445261), pc (0xff86662c), pc (0xff8b4744) },
+                                      t[] = { pc (0xff9ff0c8), pc (0xffc5d1dd), pc (0xffffd58d), pc (0xffffb4ad) };
             const int k = (int) c.tone;
             g.setColour (f[k]); g.fillRoundedRectangle (c.r, S (3)); g.setColour (e[k]); g.drawRoundedRectangle (c.r.reduced (0.5f), S (3), 1.0f);
             fit (g, c.t, c.r.reduced (S (4), 0), S (16), t[k], juce::Justification::centred);

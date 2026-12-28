@@ -9,11 +9,10 @@ namespace prv::ui::modern::polar
 // colours the reference names (its other colours are in Tokens::make)
 namespace col
 {
-    inline juce::Colour of (juce::uint32 rgb) { return juce::Colour (0xff000000 | rgb); }
-    const juce::Colour heading = of (0xa7e4f9), panelEdge = of (0x3c6879), rowOn = of (0x163b4d), rowOnEdge = of (0x39c6eb), reused = of (0xe5c480), focus = of (0x31d3f7),
-                       input = of (0x121922), inputEdge = of (0x445364), moduleEdge = of (0x39707e), dockEdge = of (0x6b608a), dockHead = of (0xd2c9ef), value = of (0x56cffa),
-                       note = of (0xc3e8f5), inst = of (0x77b9db), vol = of (0xadd1b7), fx = of (0xc7b084), hex = of (0xf2c14e), record = of (0xff5971), soft = of (0x98a6b4),
-                       rowActive = of (0x174052), rowActiveEdge = of (0x34c2ed), rowBeat = of (0x1d2833), graph = of (0x101721), graphEdge = of (0x3f4857);
+    inline juce::Colour of (juce::uint32 rgb) { return pc (0xff000000 | rgb); }
+    inline juce::Colour heading = juce::Colour (0xffa7e4f9), panelEdge = juce::Colour (0xff3c6879), rowOn = juce::Colour (0xff163b4d), rowOnEdge = juce::Colour (0xff39c6eb), reused = juce::Colour (0xffe5c480), focus = juce::Colour (0xff31d3f7), input = juce::Colour (0xff121922), inputEdge = juce::Colour (0xff445364), moduleEdge = juce::Colour (0xff39707e), dockEdge = juce::Colour (0xff6b608a), dockHead = juce::Colour (0xffd2c9ef), value = juce::Colour (0xff56cffa), note = juce::Colour (0xffc3e8f5), inst = juce::Colour (0xff77b9db), vol = juce::Colour (0xffadd1b7), fx = juce::Colour (0xffc7b084), hex = juce::Colour (0xfff2c14e), record = juce::Colour (0xffff5971), soft = juce::Colour (0xff98a6b4), rowActive = juce::Colour (0xff174052), rowActiveEdge = juce::Colour (0xff34c2ed), rowBeat = juce::Colour (0xff1d2833), graph = juce::Colour (0xff101721), graphEdge = juce::Colour (0xff3f4857);
+    inline void remake()   // (PW.9: in the colours the scheme has now)
+    { heading = of (0xa7e4f9); panelEdge = of (0x3c6879); rowOn = of (0x163b4d); rowOnEdge = of (0x39c6eb); reused = of (0xe5c480); focus = of (0x31d3f7); input = of (0x121922); inputEdge = of (0x445364); moduleEdge = of (0x39707e); dockEdge = of (0x6b608a); dockHead = of (0xd2c9ef); value = of (0x56cffa); note = of (0xc3e8f5); inst = of (0x77b9db); vol = of (0xadd1b7); fx = of (0xc7b084); hex = of (0xf2c14e); record = of (0xff5971); soft = of (0x98a6b4); rowActive = of (0x174052); rowActiveEdge = of (0x34c2ed); rowBeat = of (0x1d2833); graph = of (0x101721); graphEdge = of (0x3f4857); }
 }
 inline float css (float px) { return px * 1.2f; }   // the browser's font size (its em) as JUCE's font height (Barlow's ascent + descent)
 

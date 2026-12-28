@@ -43,7 +43,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (juce::Colour (0xb8080b0f));
+        g.fillAll (pc (0xb8080b0f));
         board.paint (g);
         const auto& T = modern::live();
         g.setColour (boardcol::cyan); g.setFont (T.label (24));
@@ -91,7 +91,7 @@ private:
                 if (f.edit)
                 {
                     name.setVisible (true); name.setBounds (row.toNearestInt());
-                    name.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff10151c)); name.setColour (juce::TextEditor::textColourId, boardcol::text); name.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff475764)); name.setColour (juce::TextEditor::focusedOutlineColourId, boardcol::cyan);
+                    name.setColour (juce::TextEditor::backgroundColourId, pc (0xff10151c)); name.setColour (juce::TextEditor::textColourId, boardcol::text); name.setColour (juce::TextEditor::outlineColourId, pc (0xff475764)); name.setColour (juce::TextEditor::focusedOutlineColourId, boardcol::cyan);
                     name.applyFontToAllText (modern::live().label (20)); name.setIndents ((int) S (10), (int) S (9));
                 }
                 else board.text (f.value, row, 19);
@@ -106,10 +106,10 @@ private:
             {
                 static const char* mark[] = { "\xc2\xb7", "\xe2\x96\xb8", "\xe2\x9c\x93", "!" };
                 auto m = row.removeFromLeft (S (34));
-                board.text (l.state == 2 ? juce::String ("OK") : l.state == 1 ? juce::String (">") : l.state == 3 ? juce::String ("!") : juce::String ("-"), m, 18, l.state == 2 ? boardcol::green : l.state == 1 ? boardcol::cyan : l.state == 3 ? boardcol::amber : juce::Colour (0xff8997a6));
+                board.text (l.state == 2 ? juce::String ("OK") : l.state == 1 ? juce::String (">") : l.state == 3 ? juce::String ("!") : juce::String ("-"), m, 18, l.state == 2 ? boardcol::green : l.state == 1 ? boardcol::cyan : l.state == 3 ? boardcol::amber : pc (0xff8997a6));
                 juce::ignoreUnused (mark);
                 const float tw = Board::widthOf (l.text, S (19)) * 1.04f + S (12);
-                board.text (l.text, row.removeFromLeft (std::min (tw, row.getWidth())), 19, l.state == 0 ? juce::Colour (0xff8997a6) : l.colour);
+                board.text (l.text, row.removeFromLeft (std::min (tw, row.getWidth())), 19, l.state == 0 ? pc (0xff8997a6) : l.colour);
                 board.text (l.small, row, 17, boardcol::soft);
             }
             else board.text (l.text, row, l.h, l.colour, 8, juce::Justification::topLeft);

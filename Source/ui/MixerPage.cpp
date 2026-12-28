@@ -106,7 +106,7 @@ void MiniBar::paint (juce::Graphics& g)
                 auto in = r.reduced (px * 0.8f);
                 const float a0 = juce::jlimit (0.0f, 1.0f, std::min (modLo, modHi)), a1 = juce::jlimit (0.0f, 1.0f, std::max (modLo, modHi));
                 g.setColour (mc.withAlpha (0.26f)); g.fillRect (in.withX (in.getX() + in.getWidth() * a0).withWidth (in.getWidth() * (a1 - a0)));
-                if (modNow >= 0.0f) { g.setColour (juce::Colours::white.withAlpha (0.55f)); g.fillRect (in.withX (in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 0.75f).withWidth (1.5f)); }
+                if (modNow >= 0.0f) { g.setColour (pc (0xffffffff).withAlpha (0.55f)); g.fillRect (in.withX (in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 0.75f).withWidth (1.5f)); }
             }
             // (MOD-V4 D) the reach along the foot, the marker where it is now; the foot lit as a handle while the dock can drag it (under the words)
             const auto foot = modFootArea();
@@ -119,7 +119,7 @@ void MiniBar::paint (juce::Graphics& g)
                 g.fillRoundedRectangle (juce::Rectangle<float> (x0, foot.getY(), std::max (px, x1 - x0), foot.getHeight()), px * 0.5f);
                 if (modNow >= 0.0f)
                 {
-                    g.setColour (juce::Colours::white);
+                    g.setColour (pc (0xffffffff));
                     g.fillRect (juce::Rectangle<float> (px * 1.4f, foot.getHeight()).withCentre ({ xAt (modNow), foot.getCentreY() }));   // (within the foot: the words stay clear)
                 }
             }
@@ -134,10 +134,10 @@ void MiniBar::paint (juce::Graphics& g)
             if (wt + ww + px * 5.0f <= r.getWidth())
             {
                 M::paint::text (g, t, r.reduced (px * 1.5f, 0), f, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
-                M::paint::text (g, tag, r.reduced (px * 1.5f, 0), f, automated && modTag.isEmpty() ? juce::Colour (0xffffc45c) : modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredRight);
+                M::paint::text (g, tag, r.reduced (px * 1.5f, 0), f, automated && modTag.isEmpty() ? pc (0xffffc45c) : modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredRight);
                 return;
             }
-            if (automated) { g.setColour (juce::Colour (0xffffc45c)); g.fillEllipse (r.getRight() - px * 3.0f, r.getY() + px, px * 1.8f, px * 1.8f); }   // (no room for the word: its amber dot)
+            if (automated) { g.setColour (pc (0xffffc45c)); g.fillEllipse (r.getRight() - px * 3.0f, r.getY() + px, px * 1.8f, px * 1.8f); }   // (no room for the word: its amber dot)
         }
         M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
         return;
@@ -295,7 +295,7 @@ void FaderMeter::paint (juce::Graphics& g)
             // what moves it: its reach along the channel, in the source's colour, and where it is now
             const float x = trough.getCentreX() - cw * 0.5f - T.s (6), y0 = yAt (modHi), y1 = yAt (modLo), bw = T.s (5);
             g.setColour (mc); g.fillRoundedRectangle (x - bw * 0.5f, y0, bw, std::max (2.0f, y1 - y0), bw * 0.4f);
-            if (modNow >= 0.0f) { g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ x, yAt (modNow) })); g.setColour (mc.interpolatedWith (juce::Colours::white, 0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (7), T.s (7)).withCentre ({ x, yAt (modNow) })); }
+            if (modNow >= 0.0f) { g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ x, yAt (modNow) })); g.setColour (mc.interpolatedWith (pc (0xffffffff), 0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (7), T.s (7)).withCentre ({ x, yAt (modNow) })); }
         }
         else if (modHandle) { g.setColour (mc.withAlpha (0.8f)); g.fillRoundedRectangle (juce::Rectangle<float> (T.s (4), T.s (16)).withCentre ({ trough.getCentreX() - cw * 0.5f - T.s (6), y }), T.s (2)); }
         auto m = r.removeFromRight (mw).withTop (trough.getY()).withBottom (trough.getBottom());
@@ -345,7 +345,7 @@ void FaderMeter::paint (juce::Graphics& g)
             {
                 const auto m = juce::Rectangle<float> (bw * 1.7f, px * 1.8f).withCentre ({ mh.getCentreX(), yAt (modNow) });
                 g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillRoundedRectangle (m.expanded (1.0f), px * 0.6f);
-                g.setColour (juce::Colours::white); g.fillRoundedRectangle (m, px * 0.6f);
+                g.setColour (pc (0xffffffff)); g.fillRoundedRectangle (m, px * 0.6f);
             }
         }
         if (modHandle && modLo < 0.0f)   // (once something moves it, the reach itself is what is dragged)
@@ -363,8 +363,8 @@ void FaderMeter::paint (juce::Graphics& g)
             auto foot = getLocalBounds().toFloat().removeFromBottom (px * 5.0f);
             auto tf = T.label (px * 4.8f / T.scale);
             if (const float w = juce::GlyphArrangement::getStringWidth (tf, tag); w > foot.getWidth()) tf = T.label (std::max (px * 3.2f, px * 4.8f * foot.getWidth() / w) / T.scale);
-            g.setColour (juce::Colour (0xe61b212b)); g.fillRect (foot);
-            M::paint::text (g, tag, foot, tf, automated && modTag.isEmpty() ? juce::Colour (0xffffc45c) : mc, juce::Justification::centred);
+            g.setColour (pc (0xe61b212b)); g.fillRect (foot);
+            M::paint::text (g, tag, foot, tf, automated && modTag.isEmpty() ? pc (0xffffc45c) : mc, juce::Justification::centred);
         }
         return;
     }
@@ -1081,14 +1081,14 @@ public:
         const float px = Theme::px;
         auto r = fader.getBounds().toFloat().removeFromTop (px * 7.0f).reduced (px * 0.5f, 0.0f);
         const juce::String t = pt == 1 ? "PRE" : "INPUT";
-        g.setColour (juce::Colour (0xcc101418));
+        g.setColour (pc (0xcc101418));
         g.fillRoundedRectangle (r.withSizeKeepingCentre (std::min (r.getWidth(), px * (pt == 1 ? 13.0f : 20.0f)), r.getHeight()), px);
         if (modern::appliesTo (*this))
         {
             const auto& T = modern::live();
-            modern::paint::text (g, t, r, T.label (std::min (r.getHeight() / T.scale * 0.85f, 15.0f)), juce::Colour (0xffe0a030), juce::Justification::centred);
+            modern::paint::text (g, t, r, T.label (std::min (r.getHeight() / T.scale * 0.85f, 15.0f)), pc (0xffe0a030), juce::Justification::centred);
         }
-        else PixelFont::drawCentred (g, t, r, px * 0.8f, juce::Colour (0xffe0a030));
+        else PixelFont::drawCentred (g, t, r, px * 0.8f, pc (0xffe0a030));
     }
 
     void paint (juce::Graphics& g) override
@@ -1111,13 +1111,13 @@ public:
                 g.setColour (P::col::of (0x111a24)); g.fillRoundedRectangle (dbArea, T.s (3));
                 const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e dB") : FaderMeter::dbText (currentDb()) + " dB";
                 M::paint::text (g, level, dbArea, T.label (std::min ({ P::css (18), dbArea.getHeight() / T.scale * 0.76f, dbArea.getWidth() / T.scale * 0.30f })), P::col::of (0x59cbed), juce::Justification::centred);
-                if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));
+                if (inOver > 0) paintKeyBadge (g, dbArea, "IN", pc (0xffe03a3a));
                 if (! destArea.isEmpty()) M::paint::textFit (g, destWords(), destArea, T, false, P::col::of (0xa4b2be), juce::Justification::centred, T.s (P::css (10)));
                 if (! spacerArea.isEmpty()) { g.setColour (P::col::of (0x39414b)); g.fillRoundedRectangle (spacerArea, T.s (3)); g.setColour (P::col::of (0x47505a)); g.drawRoundedRectangle (spacerArea.reduced (0.5f), T.s (3), 1.0f); }
                 if (fader.modTag.isNotEmpty() || fader.automated)
                 {
                     const auto tag = (fader.automated ? juce::String ("AUTO") + (fader.modTag.isNotEmpty() ? "  " : "") : juce::String()) + fader.modTag;
-                    M::paint::textFit (g, tag, tagArea, T, false, fader.modTag.isEmpty() ? juce::Colour (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
+                    M::paint::textFit (g, tag, tagArea, T, false, fader.modTag.isEmpty() ? pc (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
                 }
                 return;
             }
@@ -1128,7 +1128,7 @@ public:
             M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (juce::jlimit (8.0f, 18.0f, (dbArea.getHeight() - T.s (4)) / T.scale)), T.accent,   // (CP16 review s4: as large as its row holds)
                           
                             juce::Justification::centred);
-            if (inOver > 0) paintKeyBadge (g, dbArea, "IN", juce::Colour (0xffe03a3a));   // (item 39: the channel's input overloaded)
+            if (inOver > 0) paintKeyBadge (g, dbArea, "IN", pc (0xffe03a3a));   // (item 39: the channel's input overloaded)
             for (auto& [area, text] : spare)
                 M::paint::text (g, T.caps (text), area, T.labelLight (px * 6.5f), T.muted, juce::Justification::centred, T.letterSpacing);
             return;
@@ -4149,15 +4149,15 @@ juce::Colour MixerPage::fxAccent (FxType t, juce::Colour filterCyan)
     switch (t)
     {
         case FxType::Filter: case FxType::AutoFilter: case FxType::Morph: return filterCyan;                       // filters
-        case FxType::PhatCrusher: return juce::Colour (0xffd9a441);                                                // distortion / saturation: amber
-        case FxType::Drive: return juce::Colour (0xffc98a55);                                                      // vintage degradation (DRIVE / CRUSH): muted orange
+        case FxType::PhatCrusher: return pc (0xffd9a441);                                                // distortion / saturation: amber
+        case FxType::Drive: return pc (0xffc98a55);                                                      // vintage degradation (DRIVE / CRUSH): muted orange
         case FxType::Delay: case FxType::TapeEcho: case FxType::DubDelay: case FxType::BbdDelay:
-        case FxType::Grain: case FxType::MultiTap: return juce::Colour (0xff5a8fdc);                               // delays: blue
+        case FxType::Grain: case FxType::MultiTap: return pc (0xff5a8fdc);                               // delays: blue
         case FxType::Reverb: case FxType::Vast: case FxType::Space: case FxType::Rooms: case FxType::Spring:
-            return juce::Colour (0xff9a7ad8);                                                                      // reverbs: violet
-        case FxType::Compressor: return juce::Colour (0xffbfa65e);                                                 // dynamics: muted gold
+            return pc (0xff9a7ad8);                                                                      // reverbs: violet
+        case FxType::Compressor: return pc (0xffbfa65e);                                                 // dynamics: muted gold
         case FxType::Chorus: case FxType::Ensemble: case FxType::Flanger: case FxType::Phaser: case FxType::Rotary:
-        case FxType::Tremolo: case FxType::FreqShift: case FxType::Dimension: return juce::Colour (0xff3fbfac);   // modulation: turquoise
+        case FxType::Tremolo: case FxType::FreqShift: case FxType::Dimension: return pc (0xff3fbfac);   // modulation: turquoise
         default: return filterCyan;
     }
 }
@@ -4221,7 +4221,7 @@ void MixerPage::paintModern (juce::Graphics& g)
             const auto bar = juce::Rectangle<float> (w, a.getHeight() * 0.92f).withCentre (a.getCentre());
             M::paint::well (g, bar.expanded (px * 0.8f), T, true);
             const float f = std::clamp (-grShownDb / 24.0f, 0.0f, 1.0f);
-            g.setColour (juce::Colour (0xffe0a020));
+            g.setColour (pc (0xffe0a020));
             g.fillRect (bar.withHeight (bar.getHeight() * f));   // (from the top down, as gain reduction meters read)
             g.setColour (T.text.withAlpha (0.5f));
             for (int db : { 6, 12, 18 })
@@ -4592,7 +4592,7 @@ void MixerPage::paintDuck (juce::Graphics& g)
         const int shown = std::min (lines.size(), 3);
         if (lines.size() > 3) lines.set (2, lines[2] + "..");
         const float lh = a.getHeight() / 3.0f;
-        for (int i = 0; i < shown; ++i) PixelFont::drawLeft (g, lines[i], a.removeFromTop (lh), px, juce::Colour (0xffe0a020));
+        for (int i = 0; i < shown; ++i) PixelFont::drawLeft (g, lines[i], a.removeFromTop (lh), px, pc (0xffe0a020));
     }
     PixelFont::drawLeft (g, "DUCKED", duckToLabel, px, pal.ink);
     // the meter: how far down the ducked tracks are right now
@@ -4604,7 +4604,7 @@ void MixerPage::paintDuck (juce::Graphics& g)
         g.setColour (pal.faint.withAlpha (0.35f));
         g.fillRect (m);
         const float f = std::clamp (-duckShownDb / 24.0f, 0.0f, 1.0f);
-        g.setColour (juce::Colour (0xffe0a020));
+        g.setColour (pc (0xffe0a020));
         g.fillRect (m.withWidth (m.getWidth() * f));
         Theme::bevel (g, m, true, std::max (1.0f, px * 0.5f), pal);
         PixelFont::drawCentred (g, duckShownDb < -0.05f ? juce::String (duckShownDb, 1) + " DB" : juce::String ("0 DB"), m, px, pal.ink);
@@ -4648,7 +4648,7 @@ void MixerPage::paintLowEnd (juce::Graphics& g)
         auto row = in.removeFromTop (lineH);
         // the lamp: green fine, amber worth a look, red fix it
         const auto lamp = row.removeFromLeft (lineH).reduced (px * 1.5f);
-        g.setColour (l.level == 0 ? juce::Colour (0xff35b04a) : l.level == 1 ? juce::Colour (0xffe0a020) : juce::Colour (0xffe03535));
+        g.setColour (l.level == 0 ? pc (0xff35b04a) : l.level == 1 ? pc (0xffe0a020) : pc (0xffe03535));
         g.fillRect (lamp);
         Theme::bevel (g, lamp, true, std::max (1.0f, px * 0.5f));
         row.removeFromLeft (px * 3);

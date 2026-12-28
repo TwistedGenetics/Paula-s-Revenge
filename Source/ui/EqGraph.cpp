@@ -640,7 +640,7 @@ void EqGraph::paint (juce::Graphics& g)
     {
         const juce::String ab = q.bypass ? juce::String (q.onB ? "B" : "A") + " - BYPASSED: HEARD FLAT" : juce::String (q.onB ? "SET B" : "SET A");
         if (q.bypass) { g.setColour (sk.bg.withAlpha (0.45f)); g.fillRect (in); }
-        PixelFont::draw (g, ab, in.getX() + px * 4, in.getY() + px * 3, px, q.bypass ? juce::Colour (0xffe0a030) : sk.dim);
+        PixelFont::draw (g, ab, in.getX() + px * 4, in.getY() + px * 3, px, q.bypass ? pc (0xffe0a030) : sk.dim);
     }
     if (! pol) Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
 }

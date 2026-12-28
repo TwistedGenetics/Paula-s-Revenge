@@ -36,7 +36,9 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
 {
     auto& st = proc.editorState;
     st.skin = Theme::allowedSkin (st.skin); st.darkSkin = Theme::skinIsDark (st.skin);
+    { juce::String said; prv::ui::scheme::use (prv::ui::schemefile::atStart (said)); schemeSaid = said; }   // (PW.9: the colour scheme picked)
     Theme::setSkinId ((Theme::SkinId) st.skin);
+    prv::ui::modern::remakeLive(); prv::ui::modern::polar::col::remake(); prv::ui::boardcol::remake();
     Theme::crt = st.crt;
     // DARK: click flips WORKBENCH / DARK; right-click (or the View menu) has every SKIN and CRT
     skinBtn.setClickingTogglesState (false);
@@ -1449,7 +1451,7 @@ void PaulaEditor::paint (juce::Graphics& g)
         Theme::softGlow (g, edge, 1.0f, Theme::skin.accentSel, px * 1.5f, 0.8f);
         g.setColour (Theme::skin.accentSel);
         g.fillRect (edge);
-        g.setColour (juce::Colour (0xff12161d));
+        g.setColour (pc (0xff12161d));
         for (float y = edge.getY() + px * 12; y < edge.getBottom() - px * 6; y += px * 24)
             g.fillRect (edge.getX(), y, edge.getWidth(), px * 2);
     }
@@ -1509,22 +1511,22 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
     const bool mut = K.ledTitles;
     if (mut)
     {
-        g.setColour (juce::Colour (0xff151515));
+        g.setColour (pc (0xff151515));
         g.fillRect (title);
-        g.setColour (juce::Colour (0xff3a3a3a));
+        g.setColour (pc (0xff3a3a3a));
         g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
     }
     else
     {
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff222833), 0, title.getY(), juce::Colour (0xff161a22), 0, title.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (pc (0xff222833), 0, title.getY(), pc (0xff161a22), 0, title.getBottom(), false));
         g.fillRect (title);
-        g.setColour (juce::Colour (0xff0b0e13));
+        g.setColour (pc (0xff0b0e13));
         g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
-        g.setColour (juce::Colour (0xff2fc8ff).withAlpha (0.25f));
+        g.setColour (pc (0xff2fc8ff).withAlpha (0.25f));
         g.fillRect (title.getX(), title.getBottom() - hair * 2, title.getWidth(), hair);
     }
-    const auto colA = mut ? juce::Colour (0xff7ee08a) : juce::Colour (0xff7fe2ff);
-    const auto colB = mut ? juce::Colour (0xff3fd0d8) : juce::Colour (0xff1d9be0);
+    const auto colA = mut ? pc (0xff7ee08a) : pc (0xff7fe2ff);
+    const auto colB = mut ? pc (0xff3fd0d8) : pc (0xff1d9be0);
     const float right = (float) helpBtn.getX() - px * 3;
 
     // the helix: two strands crossing, joined by rungs
@@ -1570,7 +1572,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
         {
             auto small = PixelFont::face (PixelFont::Montserrat, title.getHeight() * 0.22f).withExtraKerningFactor (0.18f);
             g.setFont (small);
-            g.setColour (juce::Colour (0xff9fb0c0));
+            g.setColour (pc (0xff9fb0c0));
             g.drawText ("TWISTED GENETICS", nameArea.withHeight (title.getHeight() * 0.42f).withTrimmedTop (title.getHeight() * 0.1f), juce::Justification::bottomLeft, false);
             nameArea = nameArea.withTrimmedTop (title.getHeight() * 0.40f).withTrimmedBottom (title.getHeight() * 0.06f);
         }
@@ -1582,7 +1584,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
                 g.drawText (name, nameArea.translated (d.x * k * px * 0.5f, d.y * k * px * 0.5f), juce::Justification::centredLeft, false);
             }
         juce::ColourGradient grad (colA, nameArea.getX(), 0, colB, nameArea.getX() + nameW, 0, false);
-        if (! mut) grad.addColour (0.5, juce::Colour (0xff2fc8ff));
+        if (! mut) grad.addColour (0.5, pc (0xff2fc8ff));
         g.setGradientFill (grad);
         g.drawText (name, nameArea, juce::Justification::centredLeft, false);
         nameRight = x + nameW;
@@ -4527,6 +4529,28 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
 
 // (PW.8 C) a reference, over the window: nothing in it runs; closed, the keyboard is back where it was
 void PaulaEditor::showShortcuts() { shortcuts.open (*this); }
+
+// (PW.9 s5) POLAR's colours: the resolver first, then what was made from it - the palettes, the tokens, the named colours, the pictures kept - and
+// the window drawn again. No size, place or setting is touched
+static void takeSchemeColours()
+{
+    using namespace prv::ui;
+    Theme::setSkinId ((Theme::SkinId) Theme::skin.id); modern::remakeLive(); modern::polar::col::remake(); boardcol::remake();
+}
+void PaulaEditor::applyScheme (const prv::ui::scheme::Scheme& s)
+{
+    prv::ui::scheme::use (s); takeSchemeColours();
+    polarMenuLook->setColour (juce::PopupMenu::backgroundColourId, prv::ui::pc (0xff1d2630));
+    modernBack = {}; modernBackKey.clear();
+    sendLookAndFeelChange();   // (boxes to type in take their colours again: lookAndFeelChanged)
+    refreshAll(); resized(); repaint();
+}
+void PaulaEditor::showColours()
+{
+    colours.onShow = [this] (const prv::ui::scheme::Scheme& s) { applyScheme (s); };
+    colours.onStatus = [this] (const juce::String& m) { setStatus (m); };
+    colours.open (*this);
+}
 
 void PaulaEditor::showPalette()
 {

@@ -22,6 +22,7 @@ public:
     static constexpr int kPool = 1000;       // (the group of the song's 32 modulators)
     enum class Filter { All, Instruments, Mixer, Legacy };
     explicit ModMatrix (PaulaProcessor&);
+    void lookAndFeelChanged() override;   // (PW.9: its search box in the scheme's colours)
     ~ModMatrix() override;
 
     void refresh (bool force = false);       // follows the song (rebuilt only when its routes changed)

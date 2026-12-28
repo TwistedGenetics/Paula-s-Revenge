@@ -7,7 +7,7 @@ namespace prv::ui
 namespace
 {
     // the digits' colour: yellow on a dark panel, a deep amber on a light one (always readable)
-    juce::Colour digitColour() { return Theme::panel.getPerceivedBrightness() < 0.5f ? juce::Colour (0xfff2c14e) : juce::Colour (0xff7a4a00); }
+    juce::Colour digitColour() { return Theme::panel.getPerceivedBrightness() < 0.5f ? pc (0xfff2c14e) : pc (0xff7a4a00); }
     juce::String afterDash (const std::string& label)
     {
         const juce::String l (label);

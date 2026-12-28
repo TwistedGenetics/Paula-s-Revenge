@@ -153,7 +153,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         const float sn = std::sin (at), cs = std::cos (at), r0 = face * 0.50f, r1 = face * 0.88f;
         g.setColour (col::of (0xd3f6ff)); g.drawLine (c.x + r0 * sn, c.y - r0 * cs, c.x + r1 * sn, c.y - r1 * cs, std::max (1.6f, R * 0.066f));
     }
-    if ((st.hover || st.pressed) && st.enabled) { g.setColour (juce::Colours::white.withAlpha (st.pressed ? 0.08f : 0.05f)); g.fillEllipse (f); }
+    if ((st.hover || st.pressed) && st.enabled) { g.setColour (pc (0xffffffff).withAlpha (st.pressed ? 0.08f : 0.05f)); g.fillEllipse (f); }
     if (st.focus && st.enabled) { g.setColour (col::focus.withAlpha (0.8f)); g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (c).reduced (0.5f), 1.0f); }
     if (! st.enabled) g.endTransparencyLayer();
 }
@@ -169,7 +169,7 @@ void ring (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         const float a = angle (live), dot = std::max (4.0f, w * 1.15f);
         const auto q = juce::Rectangle<float> (dot, dot).withCentre ({ m.x + r * std::sin (a), m.y - r * std::cos (a) });
         g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillEllipse (q.expanded (1.0f));
-        g.setColour (c.interpolatedWith (juce::Colours::white, 0.55f)); g.fillEllipse (q);
+        g.setColour (c.interpolatedWith (pc (0xffffffff), 0.55f)); g.fillEllipse (q);
     }
 }
 
@@ -184,7 +184,7 @@ void fader (juce::Graphics& g, juce::Rectangle<float> chan, juce::Rectangle<floa
     g.setGradientFill (gr); g.fillRoundedRectangle (cap, rad);
     g.setColour (col::of (0x6ed5ee)); g.fillRect (cap.withSizeKeepingCentre (cap.getWidth(), std::max (1.5f, cap.getHeight() * 0.08f)));
     border (g, cap, rad, hair (t), st.focus || st.pressed ? col::focus : col::of (0x7991a6));
-    if (st.hover && ! st.pressed) { g.setColour (juce::Colours::white.withAlpha (0.10f)); g.fillRoundedRectangle (cap, rad); }
+    if (st.hover && ! st.pressed) { g.setColour (pc (0xffffffff).withAlpha (0.10f)); g.fillRoundedRectangle (cap, rad); }
     if (! st.enabled) g.endTransparencyLayer();
 }
 
@@ -205,7 +205,7 @@ void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
                           : juce::Rectangle<float> (r.getX() + step * (float) i, r.getY(), on, r.getHeight());
         const auto bright = p >= red ? col::of (0xff5a5f) : p >= amber ? col::of (0xe9bd58) : col::of (0x27b8ee).interpolatedWith (col::of (0x4aa2db), p / amber);
         const auto dark = p >= red ? col::of (0x492f3a) : p >= amber ? col::of (0x453f2e) : col::of (0x1d4456).interpolatedWith (col::of (0x274c49), p / amber);
-        g.setColour (i < lit ? bright : i == held && held > 0 ? bright.interpolatedWith (juce::Colours::white, 0.5f) : dark);
+        g.setColour (i < lit ? bright : i == held && held > 0 ? bright.interpolatedWith (pc (0xffffffff), 0.5f) : dark);
         g.fillRect (s);
     }
 }
@@ -259,7 +259,7 @@ void adsr (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float a
     const juce::Point<float> q[] = { at (0, 0), at (a, 1), at (a + d, s), at (a + d + hold, s), at (all, 0) };
     juce::Path p; p.startNewSubPath (q[0]); for (int i = 1; i < 5; ++i) p.lineTo (q[i]);
     trace (g, p, t, c);
-    for (int i = 1; i < 4; ++i) { const float e = t.s (2.6f); g.setColour (c.interpolatedWith (juce::Colours::white, 0.6f)); g.fillEllipse (q[i].x - e, q[i].y - e, e * 2, e * 2); }
+    for (int i = 1; i < 4; ++i) { const float e = t.s (2.6f); g.setColour (c.interpolatedWith (pc (0xffffffff), 0.6f)); g.fillEllipse (q[i].x - e, q[i].y - e, e * 2, e * 2); }
 }
 void pageTitle (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& title, const juce::String& after)
 {

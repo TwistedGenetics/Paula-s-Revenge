@@ -44,7 +44,7 @@ void PaulaEditor::MasterDial::paint (juce::Graphics& g)
     const juce::String v = juce::String (ed.masterPercent()) + "%";
     const float w = juce::GlyphArrangement::getStringWidth (f, v);
     if (isMouseOver() || isMouseButtonDown()) { g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRoundedRectangle (r, t.s (3)); }
-    md::paint::text (g, v, r.removeFromRight (w + t.s (3)), f, juce::Colour (0xfff3f6f7), juce::Justification::centredRight);
+    md::paint::text (g, v, r.removeFromRight (w + t.s (3)), f, prv::ui::pc (0xfff3f6f7), juce::Justification::centredRight);
     md::paint::text (g, "MONITOR", r.withTrimmedRight (t.s (5)), f, t.text, juce::Justification::centredRight);
 }
 void PaulaEditor::MasterDial::mouseDown (const juce::MouseEvent& e)
@@ -247,6 +247,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
 
     m.addSeparator();
     m.addSectionHeader ("DISPLAY & APPEARANCE");
+    item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
     if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
     {
         juce::PopupMenu skins;

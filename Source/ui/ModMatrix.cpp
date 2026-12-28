@@ -111,21 +111,21 @@ struct ModMatrix::GroupHead : juce::Component
             return;
         }
         auto bar = r.removeFromTop (open ? r.getHeight() * 0.58f : r.getHeight()).reduced (0, 1);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff303a47), 0, bar.getY(), juce::Colour (0xff25303c), 0, bar.getBottom(), false));
-        g.fillRoundedRectangle (bar, 4.0f); g.setColour (juce::Colour (0xff455564)); g.drawRoundedRectangle (bar, 4.0f, 1.0f);
+        g.setGradientFill (juce::ColourGradient (pc (0xff303a47), 0, bar.getY(), pc (0xff25303c), 0, bar.getBottom(), false));
+        g.fillRoundedRectangle (bar, 4.0f); g.setColour (pc (0xff455564)); g.drawRoundedRectangle (bar, 4.0f, 1.0f);
         const float h = bar.getHeight() * 0.62f;
         auto put = [&] (const juce::String& s, juce::Rectangle<float> a, float th, juce::Colour c, juce::Justification j) { M::paint::text (g, s, a, T.label (th / T.scale), c, j); };
         auto a = bar.reduced (h * 0.5f, 0);
         juce::Path p; const auto tri = a.removeFromLeft (h).withSizeKeepingCentre (h * 0.5f, h * 0.5f);
         if (open) p.addTriangle (tri.getTopLeft(), tri.getTopRight(), { tri.getCentreX(), tri.getBottom() }); else p.addTriangle (tri.getTopLeft(), tri.getBottomLeft(), { tri.getRight(), tri.getCentreY() });
         g.setColour (T.accent); g.fillPath (p);
-        put (meta, a, h * 0.85f, juce::Colour (0xffb8c4d6), juce::Justification::centredRight);
+        put (meta, a, h * 0.85f, pc (0xffb8c4d6), juce::Justification::centredRight);
         const float w = juce::GlyphArrangement::getStringWidth (T.label (h / T.scale), title) + h;
         put (title, a.removeFromLeft (w), h, T.accent, juce::Justification::centredLeft);
-        put (scope, a, h * 0.8f, juce::Colour (0xff8795a6), juce::Justification::centredLeft);
+        put (scope, a, h * 0.8f, pc (0xff8795a6), juce::Justification::centredLeft);
         if (! open) return;
         for (int k = 0; k < 9; ++k)
-            put (kHeads[k], { r.getX() + 8.0f + (r.getWidth() - 16.0f) * kCols[k], r.getY(), (r.getWidth() - 16.0f) * (kCols[k + 1] - kCols[k]), r.getHeight() }, r.getHeight() * 0.68f, juce::Colour (0xff9baec4), juce::Justification::centredLeft);
+            put (kHeads[k], { r.getX() + 8.0f + (r.getWidth() - 16.0f) * kCols[k], r.getY(), (r.getWidth() - 16.0f) * (kCols[k + 1] - kCols[k]), r.getHeight() }, r.getHeight() * 0.68f, pc (0xff9baec4), juce::Justification::centredLeft);
     }
 };
 
@@ -158,24 +158,29 @@ struct ModMatrix::RouteLine : juce::Component
     }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (juce::Colour (0xff1d2530)); g.fillAll();
-        g.setColour (juce::Colour (0xff303b49)); g.fillRect (0, getHeight() - 1, getWidth(), 1);
-        g.setColour (juce::Colour (0xff101721)); g.fillRoundedRectangle (liveArea, 2.0f);
+        g.setColour (pc (0xff1d2530)); g.fillAll();
+        g.setColour (pc (0xff303b49)); g.fillRect (0, getHeight() - 1, getWidth(), 1);
+        g.setColour (pc (0xff101721)); g.fillRoundedRectangle (liveArea, 2.0f);
         // (what it adds now: from the middle, down or up)
         const float x = liveArea.getCentreX(), w = liveArea.getWidth() * 0.5f * juce::jlimit (-1.0f, 1.0f, live);
         g.setColour (colour); g.fillRect (juce::Rectangle<float> (std::min (x, x + w), liveArea.getY(), std::max (1.0f, std::abs (w)), liveArea.getHeight()));
     }
 };
 
+void ModMatrix::lookAndFeelChanged()
+{
+    search.setTextToShowWhenEmpty ("SEARCH INSTRUMENT, SOURCE OR DESTINATION", pc (0xff8795a6));
+    search.setColour (juce::TextEditor::backgroundColourId, pc (0xff141b24));
+    search.setColour (juce::TextEditor::textColourId, pc (0xffffffff)); search.applyColourToAllText (pc (0xffffffff));
+    search.setColour (juce::TextEditor::outlineColourId, pc (0xff475764));
+}
+
 ModMatrix::ModMatrix (PaulaProcessor& p) : proc (p)
 {
     setOpaque (true);
     setWantsKeyboardFocus (true);
     getProperties().set ("prvModern", true);
-    search.setTextToShowWhenEmpty ("SEARCH INSTRUMENT, SOURCE OR DESTINATION", juce::Colour (0xff8795a6));
-    search.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff141b24));
-    search.setColour (juce::TextEditor::textColourId, juce::Colours::white);
-    search.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff475764));
+    lookAndFeelChanged();
     search.onTextChange = [this] { refresh (true); };
     search.onEscapeKey = [this] { search.setText ({}); grabKeyboardFocus(); };
     addAndMakeVisible (search);
@@ -278,7 +283,7 @@ void ModMatrix::rebuild()
             const auto& rt = m.route[at.route];
             auto ln = std::make_unique<RouteLine>();
             ln->at = at;
-            ln->colour = pool ? juce::Colour (0xffc9b9a1) : bankSourceColour (at.source);
+            ln->colour = pool ? pc (0xffc9b9a1) : bankSourceColour (at.source);
             ln->source.setText (pool ? "MOD " + juce::String (at.source + 1) + " " + juce::String (modSourceName (m.source)) : bankSourceName (at.source));
             ln->source.textColour = ln->colour;
             ln->dest.setText (juce::String (rt.name).toUpperCase() + (rt.missing ? " (MISSING: KEPT)" : ""));
@@ -504,7 +509,7 @@ void ModMatrix::resized()
 void ModMatrix::paint (juce::Graphics& g)
 {
     namespace M = modern; const auto& T = M::live(); const float px = Theme::px;
-    g.fillAll (juce::Colour (0xff151921));
+    g.fillAll (pc (0xff151921));
     if (T.polar())
     {
         namespace P = M::polar; P::pageTitle (g, titleArea, T, "MODULATION MATRIX", "SOURCE / DESTINATION / DEPTH");
@@ -514,11 +519,11 @@ void ModMatrix::paint (juce::Graphics& g)
     else
     {
     M::paint::text (g, "PROJECT MODULATION", titleArea, T.label (px * 7.4f / T.scale), T.accent, juce::Justification::centredLeft);
-    M::paint::text (g, counts, countArea, T.label (px * 6.0f / T.scale), juce::Colour (0xff9daab9), juce::Justification::centredLeft);
+    M::paint::text (g, counts, countArea, T.label (px * 6.0f / T.scale), pc (0xff9daab9), juce::Justification::centredLeft);
     }
     if (items.empty())
     {
-        g.setColour (juce::Colour (0xffa6b2c3)); g.setFont (T.label (px * 7.0f / T.scale));
+        g.setColour (pc (0xffa6b2c3)); g.setFont (T.label (px * 7.0f / T.scale));
         g.drawFittedText (search.getText().isNotEmpty() || filter != Filter::All ? "NO MATCHING ROUTES" : "NOTHING IS MODULATED YET: DRAG A SOURCE'S TAB ONTO A CONTROL, RIGHT-CLICK A CONTROL, OR + ADD ROUTE", view.getBounds(), juce::Justification::centred, 2);
     }
 }

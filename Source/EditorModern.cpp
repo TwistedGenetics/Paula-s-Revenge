@@ -395,14 +395,14 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
         return;
     }
     // the title area: a hard rule under it
-    g.setColour (t.polar() ? juce::Colour (0xff1b2029) : t.plate);
+    g.setColour (t.polar() ? prv::ui::pc (0xff1b2029) : t.plate);
     g.fillRect (mr.title);
     if (t.polar())
     {
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff232934), 0, 0, juce::Colour (0xff1b2029), 0, mr.title.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (prv::ui::pc (0xff232934), 0, 0, prv::ui::pc (0xff1b2029), 0, mr.title.getBottom(), false));
         g.fillRect (mr.title);
     }
-    g.setColour (t.polar() ? juce::Colour (0xff0b0e13) : t.edge);
+    g.setColour (t.polar() ? prv::ui::pc (0xff0b0e13) : t.edge);
     g.fillRect (mr.title.withY (mr.title.getBottom() - S (1)).withHeight (S (1)));
     // the wordmark (only as wide as the room left of the song)
     if (mr.songBox.getX() - S (24) > S (300)) md::paint::wordmark (g, juce::Rectangle<float> (S (14), S (3), std::min (S (520), mr.songBox.getX() - S (30)), S (46)), t);

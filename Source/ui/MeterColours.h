@@ -54,7 +54,7 @@ inline juce::Colour spectrum (int band, int bands)
     if (Theme::skin.custom() && ! prv::prefs().containsKey ("spectrumColour"))   // MUTATOR / POLAR: their own gradient until one is picked
     {
         const bool mut = Theme::skin.ledTitles;
-        const auto a = juce::Colour (mut ? 0xff7ee08a : 0xff1a6fc4), b = juce::Colour (mut ? 0xff3fd0d8 : 0xff36d0ff);
+        const auto a = pc (mut ? 0xff7ee08a : 0xff1a6fc4), b = pc (mut ? 0xff3fd0d8 : 0xff36d0ff);
         return a.interpolatedWith (b, (float) band / (float) std::max (1, bands - 1));
     }
     if (spectrumChoice() == count() - 1)

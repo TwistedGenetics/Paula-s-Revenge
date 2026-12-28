@@ -28,7 +28,7 @@ public:
             const auto box = juce::Rectangle<float> ((float) img.getWidth() * k, (float) img.getHeight() * k).withCentre (r.getCentre());
             g.drawImage (img, box, juce::RectanglePlacement::stretchToFit);
         }
-        g.setColour (juce::Colours::white);
+        g.setColour (pc (0xffffffff));
         g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
         g.drawFittedText (caption, cap.toNearestInt(), juce::Justification::centred, 1);
     }
@@ -530,10 +530,10 @@ void NotesPanel::resized()
                 half.removeFromTop (k * Board::kTitleH);
                 auto& b = cmpBox[i];
                 b.setVisible (true); b.setBounds (half.reduced (k * 6).toNearestInt());
-                b.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff0f141a)); b.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff37434f)); b.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour (0xff37434f));
+                b.setColour (juce::TextEditor::backgroundColourId, pc (0xff0f141a)); b.setColour (juce::TextEditor::outlineColourId, pc (0xff37434f)); b.setColour (juce::TextEditor::focusedOutlineColourId, pc (0xff37434f));
                 b.setFont (modern::live().mono (18.0f));
                 b.clear();
-                for (const auto& l : juce::StringArray::fromLines (i == 0 ? compare->here : compare->outside)) { b.setColour (juce::TextEditor::textColourId, base.contains (l) ? boardcol::text : juce::Colour (0xff8ff0bf)); b.insertTextAtCaret ((base.contains (l) || l.isEmpty() ? juce::String ("  ") : juce::String ("+ ")) + l + "\n"); }
+                for (const auto& l : juce::StringArray::fromLines (i == 0 ? compare->here : compare->outside)) { b.setColour (juce::TextEditor::textColourId, base.contains (l) ? boardcol::text : pc (0xff8ff0bf)); b.insertTextAtCaret ((base.contains (l) || l.isEmpty() ? juce::String ("  ") : juce::String ("+ ")) + l + "\n"); }
                 b.setCaretPosition (0);
             }
         }

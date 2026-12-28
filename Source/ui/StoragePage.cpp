@@ -144,7 +144,7 @@ void StoragePage::locations (juce::Rectangle<float> r)
             board.chip (l.removeFromRight (S (184)).withSizeKeepingCentre (S (184), std::min (S (29), row - S (8))), storage::stateText (st), tone);
             l.removeFromRight (S (10));
             board.text (i.name, l.removeFromLeft (S (236)), 19);
-            board.text (storage::shown (i.place), l, 18, juce::Colour (0xffcfdae5));
+            board.text (storage::shown (i.place), l, 18, pc (0xffcfdae5));
         }
     };
     group (false, "WHERE NEW FILES GO", "Changing a place never moves or deletes the files you already have", files);
@@ -177,7 +177,7 @@ void StoragePage::projectTab (juce::Rectangle<float> r)
     if (made)
     {
         board.text ("IT IS HERE", line (26), 21);
-        board.text (storage::pretty (p.folder), line (56), 19, juce::Colour (0xffcfdae5), 3, juce::Justification::topLeft);
+        board.text (storage::pretty (p.folder), line (56), 19, pc (0xffcfdae5), 3, juce::Justification::topLeft);
     }
     else
     {
@@ -271,10 +271,10 @@ void StoragePage::archive (juce::Rectangle<float> r)
         if (w.on == nullptr) board.chip (sw, "ALWAYS", Board::Tone::Good);
         else { auto* v = w.on; board.key (on ? "ON" : "OFF", sw, [this, v] { *v = ! *v; refresh(); }, on ? Board::Look::On : Board::Look::Normal, w.enabled); }
         x.removeFromLeft (S (12));
-        board.text (on && w.size.isNotEmpty() ? w.size : juce::String ("-"), x.removeFromRight (S (108)), 17, juce::Colour (0xffcfdae5), 1, juce::Justification::centredRight);
+        board.text (on && w.size.isNotEmpty() ? w.size : juce::String ("-"), x.removeFromRight (S (108)), 17, pc (0xffcfdae5), 1, juce::Justification::centredRight);
         board.text (w.name, x.removeFromLeft (S (244)), 19);
         if (w.extraText.isNotEmpty()) { const float ew = board.keyWidth (w.extraText, S (31)); board.key (w.extraText, x.removeFromRight (ew).withSizeKeepingCentre (ew, std::min (S (31), rh - S (8))), w.extra); x.removeFromRight (S (8)); }
-        board.text (w.detail, x, 17, w.warn ? boardcol::amber : juce::Colour (0xffbccad7), 2);
+        board.text (w.detail, x, 17, w.warn ? boardcol::amber : pc (0xffbccad7), 2);
     }
     auto top = right.removeFromTop (S (300)); right.removeFromTop (S (9));
     board.plate (top, "THE ARCHIVE");
@@ -312,7 +312,7 @@ void StoragePage::check (juce::Rectangle<float> r)
     const int as = (int) host.assets.size() + 1, ps = std::max (1, (int) host.plugins.size());
     const float room = r.getHeight() - 2 * (th + hh) - S (9) - S (12);
     const int fit = std::max (2, (int) (room / rh)), af = std::min (as, std::max (1, std::max (fit - ps, fit / 2))), pf = std::max (1, fit - af);
-    auto head = [&] (juce::Rectangle<float>& a, std::initializer_list<std::pair<const char*, float>> cols) { auto x = a.removeFromTop (hh).reduced (S (14), 0); const float tw = x.getWidth(); for (auto& [n, f] : cols) board.text (n, x.removeFromLeft (tw * f), 16, juce::Colour (0xffa9bacb)); };
+    auto head = [&] (juce::Rectangle<float>& a, std::initializer_list<std::pair<const char*, float>> cols) { auto x = a.removeFromTop (hh).reduced (S (14), 0); const float tw = x.getWidth(); for (auto& [n, f] : cols) board.text (n, x.removeFromLeft (tw * f), 16, pc (0xffa9bacb)); };
     auto fa = r.removeFromTop (th + hh + rh * (float) af + S (4)); r.removeFromTop (S (9));
     board.plate (fa, "FILES");
     fa.removeFromTop (th);
@@ -329,7 +329,7 @@ void StoragePage::check (juce::Rectangle<float> r)
         if (i == af - 2 && (int) host.assets.size() > af - 1) { board.text ("... and " + juce::String ((int) host.assets.size() - i) + " more (all are in the archive's list)", x, 18, boardcol::amber); break; }
         const bool picked = host.chosenAssets.count (a.need.id) != 0;
         board.text (a.need.name() + (a.need.kind == AssetNeed::Kind::Break ? " (break)" : a.need.kind == AssetNeed::Kind::Cycles ? " (cycles)" : " (wavetable)"), x.removeFromLeft (tw * 0.28f), 18);
-        board.text (a.need.usedBy, x.removeFromLeft (tw * 0.24f), 18, juce::Colour (0xffcfdae5));
+        board.text (a.need.usedBy, x.removeFromLeft (tw * 0.24f), 18, pc (0xffcfdae5));
         if (a.local == juce::File() || picked) { const auto need = a.need; const juce::String t = picked ? "CHANGE..." : "FIND IT..."; board.key (t, x.removeFromRight (board.keyWidth (t, S (32))).withSizeKeepingCentre (board.keyWidth (t, S (32)), S (32)), [this, need] { host.findAsset (need); }, picked ? Board::Look::Normal : Board::Look::Main); }
         board.text (picked ? "You picked " + host.chosenAssets.at (a.need.id).getFileName() : a.local != juce::File() ? (a.state == AssetReport::State::ChangedOutside ? juce::String ("In the project (the file it came from has changed since)") : a.local.isAChildOf (host.project().folder) && host.project().valid() ? juce::String ("In the project") : juce::String ("Found")) : a.note.isEmpty() ? juce::String ("Not found") : words (a.note),
                     x, 18, picked || a.local != juce::File() ? boardcol::green : boardcol::amber, 2);
@@ -343,7 +343,7 @@ void StoragePage::check (juce::Rectangle<float> r)
         const auto& p = host.plugins[(size_t) i];
         auto x = row (r); const float tw = x.getWidth();
         if (i == pf - 1 && (int) host.plugins.size() > pf) { board.text ("... and " + juce::String ((int) host.plugins.size() - i) + " more (all are in the archive's list)", x, 18, boardcol::amber); break; }
-        board.text (p.name + (p.maker.isNotEmpty() ? " (" + p.maker + ")" : juce::String()), x.removeFromLeft (tw * 0.26f), 18); board.text (p.format, x.removeFromLeft (tw * 0.1f), 18); board.text (p.usedBy, x.removeFromLeft (tw * 0.26f), 17, juce::Colour (0xffcfdae5), 2);
+        board.text (p.name + (p.maker.isNotEmpty() ? " (" + p.maker + ")" : juce::String()), x.removeFromLeft (tw * 0.26f), 18); board.text (p.format, x.removeFromLeft (tw * 0.1f), 18); board.text (p.usedBy, x.removeFromLeft (tw * 0.26f), 17, pc (0xffcfdae5), 2);
         board.text (p.version.isEmpty() ? juce::String ("-") : p.version, x.removeFromLeft (tw * 0.12f), 18); board.text (p.installed ? "Installed" : "Not installed here", x, 18, p.installed ? boardcol::green : boardcol::amber);
     }
 }

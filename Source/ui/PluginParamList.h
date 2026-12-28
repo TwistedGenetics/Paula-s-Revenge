@@ -18,6 +18,7 @@ class PluginParamList : public juce::Component, private juce::ListBoxModel, priv
 public:
     float extraKeyW = 0.0f;   // (PW.7, POLAR) room kept at the right of its heading for a page's own key (OPEN PLUG-IN WINDOW), reference pixels
     explicit PluginParamList (PaulaProcessor&);
+    void lookAndFeelChanged() override;   // (PW.9: its search box in the scheme's colours)
     ~PluginParamList() override;
 
     void setTarget (int target);             // a slot holding a plug-in, or kAutoInstrumentBase + instrument (a plug-in instrument); -1: none

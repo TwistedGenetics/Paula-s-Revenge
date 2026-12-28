@@ -437,8 +437,8 @@ void ModGraph::paint (juce::Graphics& g)
         // (PW.6) where it is now: the graph's columns begin at PHASE
         float t = livePos - md.p[4]; t -= std::floor (t);
         const auto at = toLocal (t, drawn[(size_t) juce::jlimit (0, (int) drawn.size() - 1, juce::roundToInt (t * (float) (drawn.size() - 1)))]);
-        g.setColour (juce::Colour (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
-        g.setColour (juce::Colours::white); g.fillEllipse (juce::Rectangle<float> (px * 3.0f, px * 3.0f).withCentre (at));
+        g.setColour (pc (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
+        g.setColour (pc (0xffffffff)); g.fillEllipse (juce::Rectangle<float> (px * 3.0f, px * 3.0f).withCentre (at));
     }
     if (editsPoints())
     {
@@ -788,8 +788,8 @@ void ModGraph::paintDraw (juce::Graphics& g)
     if (livePlaying && livePos >= 0.0f)
     {
         const float t = livePos - std::floor (livePos); const auto at = toLocal (t, (float) modShapeAt (x, t));   // (where the engine is in the shape, PHASE included)
-        g.setColour (juce::Colour (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
-        g.setColour (juce::Colours::white); g.fillEllipse (juce::Rectangle<float> (T.s (8), T.s (8)).withCentre (at));
+        g.setColour (pc (0xffdcecff).withAlpha (0.7f)); g.fillRect (at.x, a.getY(), 1.2f, a.getHeight());
+        g.setColour (pc (0xffffffff)); g.fillEllipse (juce::Rectangle<float> (T.s (8), T.s (8)).withCentre (at));
     }
     if (foot.isEmpty()) return;
     auto f = foot.reduced (T.s (8), 0);

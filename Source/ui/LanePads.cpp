@@ -323,7 +323,7 @@ void ArrangeLane::paint (juce::Graphics& g)
                 const float fy = clip.getY() + gapY + (hi == lo ? inner * 0.5f : inner * (1.0f - (float) (nn - lo) / (float) (hi - lo)));
                 dashes.addWithoutMerging ({ fx, fy, fw, dh });
             }
-            g.setColour (juce::Colour (0xff14161a).withAlpha (0.6f));
+            g.setColour (pc (0xff14161a).withAlpha (0.6f));
             g.fillRectList (dashes);
         }
         if (const auto cued = proc.player.cuedSong(); playing && pos == cued.pos)   // (one read: position and NOW / NEXT together)
@@ -836,7 +836,7 @@ void PadPanel::paint (juce::Graphics& g)
         g.setColour (col.withAlpha (used ? (sk.leds ? 0.45f + 0.55f * lit : 0.9f) : 0.3f));
         g.fillRoundedRectangle (r.getX() + px * 1.5f, r.getBottom() - fh - px * 1.2f, r.getWidth() - px * 3, fh, fh * 0.5f);
         // the number, and the name as far as it fits
-        const auto ink = lit > 0.5f ? juce::Colour (0xff14161a) : (used ? P.ink : P.faint);
+        const auto ink = lit > 0.5f ? pc (0xff14161a) : (used ? P.ink : P.faint);
         PixelFont::draw (g, juce::String (ins + 1).paddedLeft ('0', 2), r.getX() + px * 1.5f, r.getY() + px * 1.5f, px, ink);
         if (used)
         {

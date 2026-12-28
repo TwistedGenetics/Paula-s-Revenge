@@ -63,8 +63,8 @@ public:
     // a control whose moves are recorded as a pattern command (a track's V / J knob, a plug-in instrument's L / Q / H / W):
     // never written as an envelope too (issue #4: no automation applied twice)
     bool recordedAsCommand (int target, int param) const;
-    static juce::Colour activeStar() { return juce::Colour (0xff22d3ee); }    // cyan
-    static juce::Colour bypassedStar() { return juce::Colour (0xff8a9099); }  // grey
+    static juce::Colour activeStar() { return pc (0xff22d3ee); }    // cyan
+    static juce::Colour bypassedStar() { return pc (0xff8a9099); }  // grey
     const AutoLane* lane() const;   // the selected target's envelope in this block (null = none)
     // the graph's coordinates (tests): a position and value as a point on the graph, and back
     juce::Point<float> toScreen (double pos, float value) const;

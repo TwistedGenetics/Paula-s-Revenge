@@ -61,21 +61,21 @@ Tokens Tokens::make (Look look, float scale)
     else
     {
         // (PW.7) the approved reference's own colours (docs/design/approved-polar-v3-2026-12-25)
-        t.window = c (0xff151a22); t.windowLift = c (0xff151a22);
-        t.plate = c (0xff202630); t.plateTop = c (0xff252d38); t.plateFoot = c (0xff1b222b); t.plateRim = c (0xff394b58); t.edge = c (0xff394b58);
-        t.keyTop = c (0xff34434e); t.keyMid = c (0xff27333e); t.keyFoot = c (0xff202832); t.keyEdge = c (0xff465866);
-        t.text = c (0xffdce6ee); t.muted = c (0xffa3b0bc); t.dim = c (0xff657783); t.disabledText = c (0xff6d7986); t.fieldLabel = c (0xffb5c5cf);
-        t.screen = c (0xff121922); t.screenTop = c (0xff121922); t.well = c (0xff121922); t.wellEdge = c (0xff445364);
-        t.dropdown = c (0xff121922); t.grid = c (0xff263442); t.track = c (0xff10161f); t.bezel = c (0xff121820);
-        t.accent = c (0xff39c5f0); t.accentDeep = c (0xff173b4d); t.second = c (0xff31d3f7); t.mod = c (0xffb391fa);
-        t.hot = c (0xffff5971); t.amber = c (0xfff2c14e); t.rim = c (0xff32d0f1); t.ice = c (0xffd3f6ff);
-        t.onTop = c (0xff173b4d); t.onFoot = c (0xff15313e); t.onRim = c (0xff32d0f1);
-        t.onBTop = c (0xff173b4d); t.onBFoot = c (0xff15313e); t.onBRim = c (0xff32d0f1);
-        t.recTop = c (0xff612b3c); t.recFoot = c (0xff35222d); t.recRim = c (0xffff5971);
-        t.sliderFrom = c (0xff27b8ee); t.sliderTo = c (0xff3dc6f2);
-        t.specFrom = c (0xff27b8ee); t.specTo = c (0xff5ecded);
+        t.window = pc (0xff151a22); t.windowLift = pc (0xff151a22);
+        t.plate = pc (0xff202630); t.plateTop = pc (0xff252d38); t.plateFoot = pc (0xff1b222b); t.plateRim = pc (0xff394b58); t.edge = pc (0xff394b58);
+        t.keyTop = pc (0xff34434e); t.keyMid = pc (0xff27333e); t.keyFoot = pc (0xff202832); t.keyEdge = pc (0xff465866);
+        t.text = pc (0xffdce6ee); t.muted = pc (0xffa3b0bc); t.dim = pc (0xff657783); t.disabledText = pc (0xff6d7986); t.fieldLabel = pc (0xffb5c5cf);
+        t.screen = pc (0xff121922); t.screenTop = pc (0xff121922); t.well = pc (0xff121922); t.wellEdge = pc (0xff445364);
+        t.dropdown = pc (0xff121922); t.grid = pc (0xff263442); t.track = pc (0xff10161f); t.bezel = pc (0xff121820);
+        t.accent = pc (0xff39c5f0); t.accentDeep = pc (0xff173b4d); t.second = pc (0xff31d3f7); t.mod = pc (0xffb391fa);
+        t.hot = pc (0xffff5971); t.amber = pc (0xfff2c14e); t.rim = pc (0xff32d0f1); t.ice = pc (0xffd3f6ff);
+        t.onTop = pc (0xff173b4d); t.onFoot = pc (0xff15313e); t.onRim = pc (0xff32d0f1);
+        t.onBTop = pc (0xff173b4d); t.onBFoot = pc (0xff15313e); t.onBRim = pc (0xff32d0f1);
+        t.recTop = pc (0xff612b3c); t.recFoot = pc (0xff35222d); t.recRim = pc (0xffff5971);
+        t.sliderFrom = pc (0xff27b8ee); t.sliderTo = pc (0xff3dc6f2);
+        t.specFrom = pc (0xff27b8ee); t.specTo = pc (0xff5ecded);
         const juce::uint32 tc[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
-        for (int i = 0; i < 8; ++i) t.trackColour[i] = c (tc[i]);
+        for (int i = 0; i < 8; ++i) t.trackColour[i] = scheme::track (i, tc[i]);
         t.plateRadius = 5; t.keyRadius = 4; t.wellRadius = 3;
         t.letterSpacing = 0.025f; t.uppercaseLabels = true;
     }
@@ -84,12 +84,15 @@ Tokens Tokens::make (Look look, float scale)
 
 const Tokens& Tokens::get (Look look)
 {
-    static const Tokens m = make (Look::Mutator, 1.0f), p = make (Look::Polar, 1.0f);
+    static const Tokens m = make (Look::Mutator, 1.0f);
+    static Tokens p = make (Look::Polar, 1.0f); static scheme::Scheme of = scheme::current();
+    if (! (of == scheme::current())) { p = make (Look::Polar, 1.0f); of = scheme::current(); }   // (PW.9: another colour scheme)
     return look == Look::Polar ? p : m;
 }
 
 Tokens& live() { static Tokens t = Tokens::make (Look::Mutator, 1.0f); return t; }
 void setLive (Look l, float scale) { if (live().look != l || live().scale != scale) live() = Tokens::make (l, scale); }
+void remakeLive() { live() = Tokens::make (live().look, live().scale); }
 bool appliesTo (const juce::Component& c)
 {
     if (! Theme::skin.custom()) return false;
@@ -217,7 +220,7 @@ juce::Rectangle<float> plate (juce::Graphics& g, juce::Rectangle<float> r, const
     // inner highlight along the top, a dark line in the foot (POLAR)
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
-    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.setColour (pc (0xffffffff).withAlpha (0.07f));
     g.drawRoundedRectangle (r.reduced (t.s (1)).withTrimmedBottom (r.getHeight() * 0.5f).translated (0, t.s (0.5f)), rad, t.s (1));
     g.restoreState();
     if (t.polar())
@@ -278,7 +281,7 @@ void well (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, bool sc
     g.drawRoundedRectangle (r.reduced (t.s (0.5f)), rad, t.s (focus ? 1.5f : 1));
     if (t.polar())
     {   // a faint light line under the well
-        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.setColour (pc (0xffffffff).withAlpha (0.05f));
         g.fillRect (r.reduced (rad, 0).withY (r.getBottom() + t.s (0.5f)).withHeight (t.s (1)));
     }
 }
@@ -309,7 +312,7 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
         else if (kind == KeyKind::Secondary) { top = t.onBTop; foot = t.onBFoot; rim = t.onBRim; }
         else { top = t.onTop; foot = t.onFoot; rim = t.onRim; }
         mid = top.interpolatedWith (foot, 0.5f);
-        ink = juce::Colours::white;
+        ink = pc (0xffffffff);
     }
     if (! st.enabled) ink = t.disabledText;
     // drop shadow (POLAR's keys sit on the plate)
@@ -328,7 +331,7 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     // a hover lift
     if (st.hover && st.enabled && ! st.pressed)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.09f)); g.fillPath (shape);
+        g.setColour (pc (0xffffffff).withAlpha (0.09f)); g.fillPath (shape);
     }
     if (st.pressed && st.enabled)
     {
@@ -336,7 +339,7 @@ void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     }
     // the top sheen and (POLAR) the dark foot line
     g.saveState(); g.reduceClipRegion (shape);
-    g.setColour (juce::Colours::white.withAlpha (t.polar() ? 0.10f : 0.07f));
+    g.setColour (pc (0xffffffff).withAlpha (t.polar() ? 0.10f : 0.07f));
     g.fillRect (r.withHeight (t.s (1)).translated (0, t.s (1)));
     if (t.polar()) { g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (r.withY (r.getBottom() - t.s (1.5f)).withHeight (t.s (1.5f))); }
     g.restoreState();
@@ -378,15 +381,15 @@ void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bo
             g.setColour (col.withAlpha (0.10f * glow * (float) (4 - k) * (t.polar() ? 1.2f : 1.0f)));
             g.fillEllipse (r.expanded (d * 0.28f * glow * (float) k));
         }
-        juce::ColourGradient gr (t.polar() ? juce::Colour (0xffe6faff) : juce::Colours::white, c0.x - d * 0.15f, c0.y - d * 0.2f,
+        juce::ColourGradient gr (t.polar() ? pc (0xffe6faff) : pc (0xffffffff), c0.x - d * 0.15f, c0.y - d * 0.2f,
                                  t.polar() ? t.accentDeep : col.darker (0.9f), c0.x + d * 0.5f, c0.y + d * 0.5f, true);
         gr.addColour (0.45, col);
         g.setGradientFill (gr); g.fillEllipse (r);
     }
     else
     {
-        juce::ColourGradient gr (t.polar() ? juce::Colour (0xff3a4250) : juce::Colour (0xff3a3a3a), c0.x, c0.y - d * 0.3f,
-                                 t.polar() ? juce::Colour (0xff1a1f27) : juce::Colour (0xff1a1a1a), c0.x, c0.y + d * 0.5f, true);
+        juce::ColourGradient gr (t.polar() ? pc (0xff3a4250) : pc (0xff3a3a3a), c0.x, c0.y - d * 0.3f,
+                                 t.polar() ? pc (0xff1a1f27) : pc (0xff1a1a1a), c0.x, c0.y + d * 0.5f, true);
         g.setGradientFill (gr); g.fillEllipse (r);
         g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawEllipse (r, t.s (0.8f));
     }
@@ -425,7 +428,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
             if (st.enabled) glowStroke (g, vp, t.accent, arcW, d * 0.05f, 0.5f);
             g.setColour (t.accent.withMultipliedAlpha (alpha));
             g.strokePath (vp, juce::PathStrokeType (arcW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (juce::Colours::white.withAlpha (0.35f * alpha));   // the bright core
+            g.setColour (pc (0xffffffff).withAlpha (0.35f * alpha));   // the bright core
             g.strokePath (vp, juce::PathStrokeType (arcW * 0.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         if (modTo >= 0)
@@ -456,7 +459,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.fillEllipse (cap.translated (0, d * 0.02f).expanded (d * 0.01f));
         {
-            juce::ColourGradient gr (juce::Colour (0xff3a3d3b), ctr.x, cap.getY(), juce::Colour (0xff0e0f0e), ctr.x, cap.getBottom(), false);
+            juce::ColourGradient gr (pc (0xff3a3d3b), ctr.x, cap.getY(), pc (0xff0e0f0e), ctr.x, cap.getBottom(), false);
             g.setGradientFill (gr); g.fillEllipse (cap);
         }
         // 48 grip ridges round the cap's edge
@@ -464,20 +467,20 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         {
             const float a = juce::MathConstants<float>::twoPi * (float) i / 36.0f;
             const float r0 = capR * 0.80f, r1 = capR * 0.98f;
-            g.setColour ((i % 2 ? juce::Colours::white.withAlpha (0.07f) : juce::Colours::black.withAlpha (0.35f)).withMultipliedAlpha (alpha));
+            g.setColour ((i % 2 ? pc (0xffffffff).withAlpha (0.07f) : juce::Colours::black.withAlpha (0.35f)).withMultipliedAlpha (alpha));
             g.drawLine (ctr.x + r0 * std::sin (a), ctr.y - r0 * std::cos (a), ctr.x + r1 * std::sin (a), ctr.y - r1 * std::cos (a), t.s (1.3f));
         }
         // the clear top with the colour-A glow rising with the value
         auto top = cap.reduced (capR * 0.2f);
         {
             const float lift = 0.25f + 0.75f * v;
-            juce::ColourGradient gr (t.accent.withAlpha (0.85f * lift * alpha), ctr.x, ctr.y, juce::Colour (0xff141a15), ctr.x, top.getBottom(), true);
-            gr.addColour (0.45, t.accent.withAlpha (0.42f * lift * alpha).interpolatedWith (juce::Colour (0xff1a2a1c), 0.35f));   // (broader, softer: item 1)
+            juce::ColourGradient gr (t.accent.withAlpha (0.85f * lift * alpha), ctr.x, ctr.y, pc (0xff141a15), ctr.x, top.getBottom(), true);
+            gr.addColour (0.45, t.accent.withAlpha (0.42f * lift * alpha).interpolatedWith (pc (0xff1a2a1c), 0.35f));   // (broader, softer: item 1)
             g.setGradientFill (gr); g.fillEllipse (top);
         }
         // the gloss across the top
         {
-            juce::ColourGradient gr (juce::Colours::white.withAlpha (0.18f * alpha), ctr.x, top.getY(), juce::Colours::white.withAlpha (0.0f), ctr.x, ctr.y, false);
+            juce::ColourGradient gr (pc (0xffffffff).withAlpha (0.18f * alpha), ctr.x, top.getY(), pc (0xffffffff).withAlpha (0.0f), ctr.x, ctr.y, false);
             g.setGradientFill (gr); g.fillEllipse (top.withHeight (top.getHeight() * 0.55f).reduced (top.getWidth() * 0.12f, 0));
         }
         // the lit shaft at the centre
@@ -489,7 +492,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         // POLAR: a dark dome in a sunken ring; a thin cyan arc in the ring with glow; a glowing dot on the dome's rim;
         // three tick dots (minimum, 12 o'clock, maximum); a thin violet modulation arc outside the ring
         const float ringR = d * 0.40f, ringW = d * 0.07f;
-        g.setColour (juce::Colour (0xff0e1117).withMultipliedAlpha (alpha));
+        g.setColour (pc (0xff0e1117).withMultipliedAlpha (alpha));
         g.strokePath (arcPath (ringR, 0, juce::MathConstants<float>::twoPi * 0.9999f), juce::PathStrokeType (ringW));
         if (std::abs (aV - aFrom) > 0.001f)
         {
@@ -530,13 +533,13 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
         g.setColour (juce::Colours::black.withAlpha (0.55f));
         g.fillEllipse (dome.translated (0, d * 0.025f));
         {
-            juce::ColourGradient gr (juce::Colour (0xff4a5262), dome.getX() + domeR * 0.6f, dome.getY() + domeR * 0.45f,
-                                     juce::Colour (0xff15181e), dome.getRight(), dome.getBottom(), true);
-            gr.addColour (0.45, juce::Colour (0xff2a3039));
+            juce::ColourGradient gr (pc (0xff4a5262), dome.getX() + domeR * 0.6f, dome.getY() + domeR * 0.45f,
+                                     pc (0xff15181e), dome.getRight(), dome.getBottom(), true);
+            gr.addColour (0.45, pc (0xff2a3039));
             g.setGradientFill (gr); g.fillEllipse (dome);
         }
-        g.setColour (juce::Colour (0xff0b0e13)); g.drawEllipse (dome, t.s (1.5f));
-        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.setColour (pc (0xff0b0e13)); g.drawEllipse (dome, t.s (1.5f));
+        g.setColour (pc (0xffffffff).withAlpha (0.08f));
         g.drawEllipse (dome.reduced (t.s (1.5f)), t.s (0.8f));
         // the value dot on the dome's rim
         const float dr = domeR * 0.78f;
@@ -549,7 +552,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
     }
     if (st.hover && st.enabled && ! st.focus)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.setColour (pc (0xffffffff).withAlpha (0.06f));
         g.fillEllipse (r.reduced (d * 0.16f));
     }
 }
@@ -567,16 +570,16 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
         g.setColour (t.accent.withMultipliedAlpha (a0)); g.fillRoundedRectangle (tr.withRight (x0), h0 * 0.5f);
         const auto th = juce::Rectangle<float> (d0, d0).withCentre ({ x0, tr.getCentreY() });
         g.setColour (juce::Colours::black.withAlpha (0.4f * a0)); g.fillEllipse (th.translated (0, 1).expanded (0.5f));
-        g.setColour (t.accent.interpolatedWith (juce::Colours::white, st.hover || st.pressed ? 0.35f : 0.12f).withMultipliedAlpha (a0)); g.fillEllipse (th);
+        g.setColour (t.accent.interpolatedWith (pc (0xffffffff), st.hover || st.pressed ? 0.35f : 0.12f).withMultipliedAlpha (a0)); g.fillEllipse (th);
         return;
     }
     const float v = juce::jlimit (0.0f, 1.0f, value);
     const float slotH = t.s (t.polar() ? 4 : 8);
     auto slot = r.withSizeKeepingCentre (r.getWidth(), slotH);
     const float alpha = st.enabled ? 1.0f : 0.4f;
-    g.setColour ((t.polar() ? juce::Colour (0xff0a0c10) : t.track).withMultipliedAlpha (alpha));
+    g.setColour ((t.polar() ? pc (0xff0a0c10) : t.track).withMultipliedAlpha (alpha));
     g.fillRoundedRectangle (slot, slotH * 0.5f);
-    if (t.polar()) { g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRect (slot.withY (slot.getBottom()).withHeight (t.s (1))); }
+    if (t.polar()) { g.setColour (pc (0xffffffff).withAlpha (0.05f)); g.fillRect (slot.withY (slot.getBottom()).withHeight (t.s (1))); }
     const float x = slot.getX() + slot.getWidth() * v;
     if (modTo >= 0)
     {
@@ -596,7 +599,7 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
         const float d = t.s (16);
         auto th = juce::Rectangle<float> (d, d).withCentre ({ x, slot.getCentreY() });
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillEllipse (th.translated (0, t.s (1.5f)).expanded (t.s (1)));
-        juce::ColourGradient gr (juce::Colours::white, th.getCentreX(), th.getY(), juce::Colour (0xffcfd6dc), th.getCentreX(), th.getBottom(), false);
+        juce::ColourGradient gr (pc (0xffffffff), th.getCentreX(), th.getY(), pc (0xffcfd6dc), th.getCentreX(), th.getBottom(), false);
         g.setGradientFill (gr); g.setOpacity (alpha); g.fillEllipse (th); g.setOpacity (1.0f);
         if (st.focus || st.pressed) { g.setColour (t.accent); g.drawEllipse (th.expanded (t.s (2)), t.s (1.5f)); }
         else if (st.hover) { g.setColour (t.accent.withAlpha (0.4f)); g.drawEllipse (th.expanded (t.s (2)), t.s (1)); }
@@ -605,8 +608,8 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
     {
         auto th = juce::Rectangle<float> (t.s (12), t.s (26)).withCentre ({ x, slot.getCentreY() });
         g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (th.translated (0, t.s (1.5f)), t.s (2));
-        juce::ColourGradient gr (juce::Colour (0xffc9d0da), th.getX(), 0, juce::Colour (0xff7c8592), th.getRight(), 0, false);
-        gr.addColour (0.5, juce::Colour (0xffe6ebf1));
+        juce::ColourGradient gr (pc (0xffc9d0da), th.getX(), 0, pc (0xff7c8592), th.getRight(), 0, false);
+        gr.addColour (0.5, pc (0xffe6ebf1));
         g.setGradientFill (gr); g.setOpacity (alpha); g.fillRoundedRectangle (th, t.s (2)); g.setOpacity (1.0f);
         // brushed lines
         for (int i = 0; i < 6; ++i) { g.setColour (juce::Colours::black.withAlpha (0.06f)); g.fillRect (th.getX(), th.getY() + th.getHeight() * (float) i / 6.0f, th.getWidth(), t.s (0.6f)); }
@@ -614,7 +617,7 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
         juce::Path lp; lp.addRectangle (line);
         if (st.enabled) glowFill (g, lp, t.accent, t.s (3), 0.6f);
         g.setColour (st.enabled ? t.accent : t.dim); g.fillRect (line);
-        g.setColour (juce::Colour (0xff0b0e13)); g.drawRoundedRectangle (th, t.s (2), t.s (1));
+        g.setColour (pc (0xff0b0e13)); g.drawRoundedRectangle (th, t.s (2), t.s (1));
         if (st.focus || st.pressed) { g.setColour (t.accent); g.drawRoundedRectangle (th.expanded (t.s (2)), t.s (3), t.s (1.2f)); }
         else if (st.hover) { g.setColour (t.accent.withAlpha (0.4f)); g.drawRoundedRectangle (th.expanded (t.s (2)), t.s (3), t.s (1)); }
     }
@@ -654,7 +657,7 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     auto chan = area.withSizeKeepingCentre (std::max (2.0f, fs (t.polar() ? 6 : 8)), area.getHeight() - t.s (26));
     // recessed channel
     if (! t.polar()) { g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRoundedRectangle (chan, chan.getWidth() * 0.5f);
-    g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (chan.expanded (t.s (1)), chan.getWidth() * 0.5f, t.s (1)); }
+    g.setColour (pc (0xffffffff).withAlpha (0.06f)); g.drawRoundedRectangle (chan.expanded (t.s (1)), chan.getWidth() * 0.5f, t.s (1)); }
     const float y = chan.getBottom() - chan.getHeight() * v;
     if (! t.polar())
     {
@@ -698,8 +701,8 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (cap.translated (0, fs (2)).expanded (fs (1)), fs (4));
     if (! t.polar())
     {
-        juce::ColourGradient gr (juce::Colour (0xff3a3a3a), 0, cap.getY(), juce::Colour (0xff141414), 0, cap.getBottom(), false);
-        gr.addColour (0.48, juce::Colour (0xff242424)); gr.addColour (0.52, juce::Colour (0xff1a1a1a));
+        juce::ColourGradient gr (pc (0xff3a3a3a), 0, cap.getY(), pc (0xff141414), 0, cap.getBottom(), false);
+        gr.addColour (0.48, pc (0xff242424)); gr.addColour (0.52, pc (0xff1a1a1a));
         g.setGradientFill (gr); g.fillRoundedRectangle (cap, fs (5));
         g.setColour (t.edge); g.drawRoundedRectangle (cap, fs (5), t.s (1));
         auto line = cap.withSizeKeepingCentre (cap.getWidth() - fs (8), std::max (1.5f, fs (2)));
@@ -709,10 +712,10 @@ void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
     }
     else
     {
-        juce::ColourGradient gr (juce::Colour (0xffd5dbe3), 0, cap.getY(), juce::Colour (0xff6d7683), 0, cap.getBottom(), false);
-        gr.addColour (0.45, juce::Colour (0xffaab3bf)); gr.addColour (0.5, juce::Colour (0xff59616d)); gr.addColour (0.55, juce::Colour (0xff9aa3af));
+        juce::ColourGradient gr (pc (0xffd5dbe3), 0, cap.getY(), pc (0xff6d7683), 0, cap.getBottom(), false);
+        gr.addColour (0.45, pc (0xffaab3bf)); gr.addColour (0.5, pc (0xff59616d)); gr.addColour (0.55, pc (0xff9aa3af));
         g.setGradientFill (gr); g.fillRoundedRectangle (cap, fs (3));
-        g.setColour (juce::Colour (0xff0b0e13)); g.drawRoundedRectangle (cap, fs (3), t.s (1));
+        g.setColour (pc (0xff0b0e13)); g.drawRoundedRectangle (cap, fs (3), t.s (1));
         auto line = cap.withSizeKeepingCentre (cap.getWidth() - fs (6), std::max (1.5f, fs (2)));
         juce::Path lp; lp.addRectangle (line);
         if (st.enabled) glowFill (g, lp, t.accent, fs (3), 0.7f);
@@ -745,7 +748,7 @@ void meter (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float 
             g.setColour (cc.withAlpha (0.25f)); g.fillRect (s.expanded (t.s (1)));
             g.setColour (cc); g.fillRect (s);
         }
-        else if (i == pk && pk >= 0) { g.setColour (juce::Colours::white); g.fillRect (s); }
+        else if (i == pk && pk >= 0) { g.setColour (pc (0xffffffff)); g.fillRect (s); }
         else { g.setColour (cc.withAlpha (0.10f)); g.fillRect (s); }
     }
 }
@@ -805,7 +808,7 @@ void dropdown (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, con
         g.setGradientFill (gr); g.fillRoundedRectangle (r, t.s (t.wellRadius));
         g.setColour (st.focus ? t.accent : t.wellEdge.brighter (0.3f)); g.drawRoundedRectangle (r, t.s (t.wellRadius), t.s (st.focus ? 1.5f : 1));
     }
-    if (st.hover) { g.setColour (juce::Colours::white.withAlpha (0.04f)); g.fillRoundedRectangle (r, t.s (3)); }
+    if (st.hover) { g.setColour (pc (0xffffffff).withAlpha (0.04f)); g.fillRoundedRectangle (r, t.s (3)); }
     auto a = r.reduced (t.s (14), 0);
     auto arrow = a.removeFromRight (t.s (14));
     text (g, t.caps (s), a, t.polar() ? t.label (24) : t.labelLight (19), st.enabled ? t.text : t.disabledText, juce::Justification::centredLeft);
@@ -829,7 +832,7 @@ void spectrum (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, con
         if (peaks != nullptr)
         {
             const float py = r.getBottom() - r.getHeight() * juce::jlimit (0.0f, 1.0f, peaks[i]);
-            g.setColour (juce::Colours::white.withAlpha (0.9f)); g.fillRect (juce::Rectangle<float> (x, py - t.s (2), w, t.s (2)));
+            g.setColour (pc (0xffffffff).withAlpha (0.9f)); g.fillRect (juce::Rectangle<float> (x, py - t.s (2), w, t.s (2)));
         }
     }
 }
@@ -864,7 +867,7 @@ void helix (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
         }
         const auto col = strand ? t.second.interpolatedWith (t.accent, t.polar() ? 0.0f : 0.0f) : t.accent;
         glowStroke (g, p, col, t.s (2.2f), t.s (2), 0.4f);
-        g.setColour (strand && t.polar() ? juce::Colour (0xff3a7bd5) : col);
+        g.setColour (strand && t.polar() ? pc (0xff3a7bd5) : col);
         g.strokePath (p, juce::PathStrokeType (t.s (2.2f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 }
@@ -887,7 +890,7 @@ void wordmark (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
     juce::Path p; ga.createPath (p);
     glowFill (g, p, t.polar() ? t.accent : t.accent, t.s (5), 0.35f);
     juce::ColourGradient gr = t.polar()
-        ? juce::ColourGradient (juce::Colour (0xff7fe2ff), 0, p.getBounds().getY(), juce::Colour (0xff1d9be0), 0, p.getBounds().getBottom(), false)
+        ? juce::ColourGradient (pc (0xff7fe2ff), 0, p.getBounds().getY(), pc (0xff1d9be0), 0, p.getBounds().getBottom(), false)
         : juce::ColourGradient (t.accent, p.getBounds().getX(), 0, t.second, p.getBounds().getRight(), 0, false);
     if (t.polar()) gr.addColour (0.5, t.accent);
     g.setGradientFill (gr); g.fillPath (p);

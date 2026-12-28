@@ -36,7 +36,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override { if (! box.contains (e.position)) close(); }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (juce::Colour (0x99070d16)); board.paint (g);
+        g.fillAll (pc (0x99070d16)); board.paint (g);
         g.setColour (boardcol::cyan); g.setFont (modern::live().label (22)); g.drawText (name + juce::String::fromUTF8 (" \xc2\xb7 INSERT SLOTS"), titleArea, juce::Justification::centredLeft, true);
     }
 

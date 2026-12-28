@@ -31,7 +31,7 @@ namespace
         void paint (juce::Graphics& g) override
         {
             const auto& P = Theme::palFor (*this);
-            g.fillAll (juce::Colour (0xff0b0f17));
+            g.fillAll (pc (0xff0b0f17));
             const float px = Theme::px;
             g.setColour (P.panel);
             g.fillRect (getLocalBounds().toFloat().withHeight (px * 13));

@@ -233,7 +233,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         namespace P = modern::polar; const auto& T = modern::live();
-        g.fillAll (juce::Colour (0x99070d16));
+        g.fillAll (pc (0x99070d16));
         g.setGradientFill (juce::ColourGradient (P::col::of (0x29333e), box.getX(), box.getY(), P::col::of (0x1d2630), box.getX(), box.getBottom(), false)); g.fillRoundedRectangle (box, T.s (6));
         g.setColour (P::col::of (0x538593)); g.drawRoundedRectangle (box.reduced (0.5f), T.s (6), 1.0f);
         g.setColour (boardcol::cyan); g.setFont (T.label (P::css (19))); g.drawText ("KEYBOARD SHORTCUTS", titleArea, juce::Justification::centredLeft, true);

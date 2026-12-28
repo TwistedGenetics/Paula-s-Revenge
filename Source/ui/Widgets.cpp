@@ -54,6 +54,7 @@ void Theme::setSkinId (SkinId shownId)
 {
     // (Beta 2) the HERITAGE skins are their host's window exactly: build the host, then mark the presentation
     shownId = (SkinId) allowedSkin ((int) shownId);
+    scheme::active = shownId == SkinId::Polar && ! scheme::current().original();   // (PW.9: a colour scheme is POLAR's only)
     const SkinId id = hostOf (shownId);
     Skin k;
     k.id = id;
@@ -126,7 +127,7 @@ void Theme::setSkinId (SkinId shownId)
     // MUTATOR: MUTATOR X's own colours - matte black plates and keys, navy screens, colour A green, colour B cyan
     const Palette mutator   { C (0xff0d0d0d), C (0xff151515), C (0xff1c1c1c), C (0xff000000), C (0xfff2f4f3), C (0xff1f3f28), C (0xff9fb0c0), C (0xff242424), C (0xff3a3a3a), C (0xffffffff) };
     // POLAR: gunmetal slate plates, embossed keys, a lit-blue key that's on (white on it)
-    const Palette polar     { C (0xff101721), C (0xff151a22), C (0xff2d3440), C (0xff0b0e13), C (0xffdce4ee), C (0xff1a64b8), C (0xff9aa6b7), C (0xff343b48), C (0xff0b0e13), C (0xffffffff) };
+    const Palette polar     { pc (0xff101721), pc (0xff151a22), pc (0xff2d3440), pc (0xff0b0e13), pc (0xffdce4ee), pc (0xff1a64b8), pc (0xff9aa6b7), pc (0xff343b48), pc (0xff0b0e13), pc (0xffffffff) };
     switch (id)
     {
         case SkinId::Mutator:
@@ -140,13 +141,13 @@ void Theme::setSkinId (SkinId shownId)
             break;
         case SkinId::Polar:
             chromePal = polar; pagePal = polar;
-            k.bg = C (0xff101721); k.text = C (0xffdce6ee); k.dim = C (0xff6f8ba0); k.stripe = C (0xff18212b);
-            k.band = C (0xff1d2833); k.cursor = C (0xff174052); k.cursorEdge = C (0xff34c2ed); k.rule = C (0xff263442);   // (PW.7: the approved design's)
-            k.hot = C (0xffff5971); k.specBar = C (0xff2fc8ff);
-            k.accentSel = C (0xff2fc8ff); k.accentMod = C (0xffb08dff); k.accentRec = C (0xffff5c7a);
-            k.washA = C (0xff1a2029); k.washB = C (0xff1a2029);
-            k.amber = C (0xffffbf4a); k.slot = C (0xff0e1117); k.bezel = C (0xff0b0e13); k.accentB = C (0xff9fe9ff);
-            k.disabledInk = C (0xff5b6574); k.well = C (0xff171b23); k.wellTop = C (0xff191d25);
+            k.bg = pc (0xff101721); k.text = pc (0xffdce6ee); k.dim = pc (0xff6f8ba0); k.stripe = pc (0xff18212b);
+            k.band = pc (0xff1d2833); k.cursor = pc (0xff174052); k.cursorEdge = pc (0xff34c2ed); k.rule = pc (0xff263442);   // (PW.7: the approved design's)
+            k.hot = pc (0xffff5971); k.specBar = pc (0xff2fc8ff);
+            k.accentSel = pc (0xff2fc8ff); k.accentMod = pc (0xffb08dff); k.accentRec = pc (0xffff5c7a);
+            k.washA = pc (0xff1a2029); k.washB = pc (0xff1a2029);
+            k.amber = pc (0xffffbf4a); k.slot = pc (0xff0e1117); k.bezel = pc (0xff0b0e13); k.accentB = pc (0xff9fe9ff);
+            k.disabledInk = pc (0xff5b6574); k.well = pc (0xff171b23); k.wellTop = pc (0xff191d25);
             break;
         case SkinId::DarkII:
             chromePal = darkII; pagePal = darkII;
@@ -328,7 +329,7 @@ void Theme::setSkinId (SkinId shownId)
         {
             // cool and glowing: cyan, azure, teal, violet, ice, mint, pink, amber
             const juce::uint32 v[8] = { 0xff2fd0ff, 0xff6a9bff, 0xff35e3bd, 0xffb08dff, 0xff9fe9ff, 0xff46e08f, 0xffff6fb8, 0xffffc04a };
-            for (int i = 0; i < 8; ++i) k.track[i] = C (v[i]);
+            for (int i = 0; i < 8; ++i) k.track[i] = scheme::track (i, v[i]);
         }
         if (id == SkinId::Prism || id == SkinId::Prism2)
         {

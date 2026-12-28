@@ -2,6 +2,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "PolarScheme.h"
 #include "PixelFont.h"
 #include <functional>
 

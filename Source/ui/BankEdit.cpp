@@ -20,7 +20,7 @@ juce::Colour bankSourceColour (int k)
 {
     // (PW.7: the approved POLAR V3 design's twenty)
     static const juce::uint32 c[kBankSources] = { 0xffb691fa, 0xff5ecded, 0xff78d7b8, 0xffedc075, 0xffe0a7de, 0xff9baef7, 0xffb1d48a, 0xffefad9a, 0xff9f8dfa, 0xff5bc4b2, 0xffdb92d7, 0xffe1ac82, 0xffaf98ed, 0xff93c3ea, 0xff7adbb6, 0xffe7a5c7, 0xffe2cb74, 0xffa0b5ed, 0xff9bdba1, 0xffe6a8e3 };
-    return juce::Colour (c[juce::jlimit (0, kBankSources - 1, k)]);
+    return scheme::source (k, c[juce::jlimit (0, kBankSources - 1, k)]);
 }
 
 void preparedBankSource (Modulator& m, int k, int bank)
@@ -601,7 +601,7 @@ void dressModKnob (PaulaProcessor& proc, PixSlider& k, int target, int param)
     // the song's older modulators on it too: never hidden (MOD-02)
     for (int m = 0; m < kMods; ++m)
         if (const auto& md = proc.song.mixer.mods.mod[m]; md.on())
-            for (const auto& r : md.route) if (r.valid() && r.target == target && r.param == param) { t.add ("MOD " + juce::String (m + 1) + " " + pct (r.amount) + (md.x.bypass ? " OFF" : "")); if (c.isTransparent()) c = juce::Colour (0xffc9b9a1); }
+            for (const auto& r : md.route) if (r.valid() && r.target == target && r.param == param) { t.add ("MOD " + juce::String (m + 1) + " " + pct (r.amount) + (md.x.bypass ? " OFF" : "")); if (c.isTransparent()) c = pc (0xffc9b9a1); }
     k.setModSource (c, t.size() > 2 ? t[0] + " +" + juce::String (t.size() - 1) + " MORE" : t.joinIntoString ("  "), automatedNow (proc, target, param), neg);
 }
 

@@ -80,7 +80,7 @@ void PixList::paint (juce::Graphics& g)
             g.reduceClipRegion (rr.getSmallestIntegerContainer());
             P::listRow (g, rr, T, row == selected);
             if (isRowInRange && isRowInRange (row) && row != selected) { g.setColour (T.accent.withAlpha (0.20f)); g.fillRect (rr); }
-            if (row == hoverRow && row != selected) { g.setColour (juce::Colours::white.withAlpha (0.04f)); g.fillRect (rr); }
+            if (row == hoverRow && row != selected) { g.setColour (pc (0xffffffff).withAlpha (0.04f)); g.fillRect (rr); }
             if (isRowLooped && isRowLooped (row)) { g.setColour (P::col::reused); g.fillRect (rr.withWidth (T.s (2.5f))); }
             if (paintPolarRow) paintPolarRow (g, row, rr); else plainPolarRow (g, row, rr);
             if (getRowName && nameX >= 0 && (row == playing || row == selected || row == hoverRow) && nameWidth (getRowName (row)) > nameEndX - nameX) moving = true;
@@ -141,9 +141,9 @@ void PixList::paint (juce::Graphics& g)
             }
             else
             {
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a4250), 0, rr.getY(), juce::Colour (0xff262c37), 0, rr.getBottom(), false));
+                g.setGradientFill (juce::ColourGradient (pc (0xff3a4250), 0, rr.getY(), pc (0xff262c37), 0, rr.getBottom(), false));
                 g.fillRect (rr);
-                g.setColour (juce::Colours::white.withAlpha (0.10f));
+                g.setColour (pc (0xffffffff).withAlpha (0.10f));
                 g.fillRect (rr.getX(), rr.getY(), rr.getWidth(), 1.0f / Theme::deviceScale);
             }
             const float bw = std::max (2.0f, px);

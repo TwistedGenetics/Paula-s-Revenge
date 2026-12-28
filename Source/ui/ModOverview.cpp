@@ -78,7 +78,7 @@ void ModOverview::paint (juce::Graphics& g)
     namespace M = modern;
     const auto& T = M::live();
     const float px = Theme::px;
-    g.fillAll (juce::Colour (0xff101317));
+    g.fillAll (pc (0xff101317));
     g.setColour (T.text);
     g.setFont (T.label (std::min (px * 11.0f / T.scale, 20.0f)));
     g.drawFittedText ("MODULATION OVERVIEW - THE BANKS (LFO 1-8 / DRAW 1-4 / ENV 1-8)", juce::Rectangle<float> (px * 2, 0, (float) getWidth() - px * 4, px * 13).toNearestInt(), juce::Justification::centredLeft, 1);

@@ -7,7 +7,7 @@ namespace prv::ui
 {
 struct PolarMenuLook final : juce::LookAndFeel_V4
 {
-    PolarMenuLook() { setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1d2630)); }
+    PolarMenuLook() { setColour (juce::PopupMenu::backgroundColourId, pc (0xff1d2630)); }
     static float u (float v) { return modern::live().s (v); }
     juce::Font getPopupMenuFont() override { return modern::live().label (modern::polar::css (13.5f)); }
     int getPopupMenuBorderSize() override { return juce::roundToInt (u (8)); }
@@ -19,7 +19,7 @@ struct PolarMenuLook final : juce::LookAndFeel_V4
     void drawPopupMenuBackground (juce::Graphics& g, int w, int h) override
     {
         const auto& T = modern::live(); const juce::Rectangle<float> r (0, 0, (float) w, (float) h);
-        g.fillAll (juce::Colour (0xff1b222b)); g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a333f), 0, 0, juce::Colour (0xff1c242d), 0, (float) h, false)); g.fillRect (r);
+        g.fillAll (pc (0xff1b222b)); g.setGradientFill (juce::ColourGradient (pc (0xff2a333f), 0, 0, pc (0xff1c242d), 0, (float) h, false)); g.fillRect (r);
         g.setColour (modern::polar::col::of (0x49c4e4)); g.drawRect (r, std::max (1.0f, T.s (1)));
     }
     void drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& a, const juce::String& name) override

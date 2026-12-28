@@ -621,7 +621,7 @@ void BankDock::dragSource (int source, juce::Point<float> at, bool done)
     mark->setVisible (to.valid());
     if (to.valid())
     {
-        mark->colour = mine ? bankSourceColour (source) : juce::Colour (0xfff0a060);
+        mark->colour = mine ? bankSourceColour (source) : pc (0xfff0a060);
         mark->setBounds (top->getLocalArea (on, to.area.isEmpty() ? on->getLocalBounds() : to.area).expanded (3));
         mark->repaint();
         say (mine ? bankSourceName (source) + " > " + to.name : to.name + " BELONGS TO ANOTHER BANK");
