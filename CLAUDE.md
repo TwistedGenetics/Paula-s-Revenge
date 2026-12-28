@@ -230,3 +230,5 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   compares the pages. The 89 roles come from TG CHROMA's own registry (`tools/scheme/make_roles.py`); never edit `PolarRoles.inc` by hand.
 - (PW.9) In memory a pattern's E3x / EFx is always a FADE OUT. Anything that brings in E3x / EFx from a module or an older format calls `Song::keepProTrackerFades()`. Command codes 42 (`~`) and 43 (`%`) are taken.
 - (PW.9) After an engine change, `tools/legacy_compare/legacy.cpp` (300 random songs) built against the engine before and after must print the same hashes.
+- (PW.10) **Independent per-track grids are withdrawn by the owner, permanently (28 Dec 2026; docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1).** No design, code, test or merge of them, and none proposed, without a new request of his;
+  `pw/pw10-grid-study` is history only. TRIPLETS on selected notes, Mxx / EDx and GROOVE stay. The Twisted Drum Lab (`pw/drum-lab`) runs on the song's own clock.

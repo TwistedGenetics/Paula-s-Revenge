@@ -4884,12 +4884,12 @@
       "release_priority": "P3",
       "related_finding": "D7",
       "target_release": "Beta 4",
-      "status": "In development",
+      "status": "Correction implemented",
       "corrective_commit": "34402eb (pw/mod-v4)",
       "regression_test": "ui2_test triplets27 (2 checks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "PDF item 27. Option 1 (selected-note TRIPLETS..., format-free) implemented on Linux (34402eb). OUTSTANDING: the D7 independent per-track triplet grid (option 2: Player architecture + format) - not started, needs ChatGPT's architecture review; this item is NOT complete.",
+      "notes": "PDF item 27. Selected-note TRIPLETS... (format-free) implemented on Linux (34402eb) and in the PW.5 to PW.9 builds. The D7 independent per-track grid is WITHDRAWN by the owner (28 Dec 2026; PF-075), not implemented.",
       "history": [
         {
           "date": "2026-12-17",
@@ -4915,6 +4915,11 @@
           "date": "2026-12-24",
           "status": "In development",
           "note": "34402eb: option 1, selected-note triplets (Linux); the D7 per-track grid outstanding"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "The per-track grid (D7) withdrawn by the owner (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1): what is left of item 27 is the selected-note TRIPLETS, which stay"
         }
       ]
     },
@@ -5214,7 +5219,7 @@
       "release_priority": "P3",
       "related_finding": "D9, D10",
       "target_release": "Beta 5",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5230,6 +5235,11 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "In development",
+          "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13): the interactive POLAR design approved, with the live instrument on one tracker channel, the tracker exports, bounce and stems. Development on pw/drum-lab"
         }
       ]
     },
@@ -7706,15 +7716,15 @@
       "expected": "Other tracks, block length and existing songs unchanged",
       "actual": "-",
       "severity": "Normal",
-      "release_priority": "P2",
+      "release_priority": "P3",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.10)",
-      "status": "Reported",
+      "status": "Rejected with justification",
       "corrective_commit": "pw/pw10-grid-study (not in the app)",
       "regression_test": "engine.grid on that branch",
-      "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
-      "notes": "Development and prototype authorised (PW.10 s2A); integration needs ChatGPT's review and the owner's approval",
+      "independent_verification": "Not applicable",
+      "owner_confirmation": "Withdrawn by the owner",
+      "notes": "WITHDRAWN BY THE OWNER, 28 Dec 2026. Not implemented, and not to be taken up again without a new request of his. Archived: pw/pw10-grid-study (891fb8a)",
       "history": [
         {
           "date": "2026-12-28",
@@ -7725,6 +7735,11 @@
           "date": "2026-12-28",
           "status": "Reported",
           "note": "Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Rejected with justification",
+          "note": "WITHDRAWN by the owner, permanently - a cancellation, not a deferral (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Development stopped; the branch is kept for history only and is never merged"
         }
       ]
     }

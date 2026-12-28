@@ -43,7 +43,7 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCTION_WORKFLOW_REGISTER.md, "Reconciliation, PW.8").
 
 1. **Now:** PW.7's studio results; ChatGPT's review of PW.8; one preflight and one delivery build, if the owner approves.
-2. **Beta 4:** the per-track grid (27), whose timing and song format are reviewed before any code; fade commands (PF-007); throws (PF-013);
+2. **Beta 4:** fade commands (PF-007); throws (PF-013);
    OctaMED playback models (PF-023); MP3 export once its licence is settled (PF-020).
 3. **Beta 5:** a proof of concept of the Twisted Drum Lab (34), then the Lab once the owner approves it; the animated logo (25); the POLAR
    leftovers the studio tests name, NEW-087 among them; final screenshots.
@@ -62,12 +62,15 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - A late note followed by an early one is lost (NEW-102) - open, needs a decision
 - Modulation timing that doesn't depend on the block size: by destination, built and measured on a study branch, PW.10 (PW10_REPORT.md s4); the rest of the destinations and review next, not in the app
 - Animated logo (item 25) - **implemented on Linux, PW.10**
-- A track's own grid (item 27) - Option B approved as the architecture (28 Dec); review findings corrected and integration prepared on a study branch; owner's approval of the look pending
+- **Twisted Drum Lab (item 34) - design, live instrument on one tracker channel, tracker exports, bounce and stems approved by the owner (28 Dec 2026)**; in development on `pw/drum-lab`; PW.10's delivery doesn't wait for it
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality
 - POLAR-only interface development
 - Incremental feature documentation
 - PW: sequencer editing tools (items 20, 21, 23 / 49, 24, 27, 48); instrument workflows (28, 41, 57 - **CP21: implemented, Linux-tested**); EQ and FX extensions (14, 15, 40); modulation (32 - **CP21: implemented, Linux-tested**, 33); bounce modes A / B / C (8); arrangement operations (9, 16 / 50, 42); playback clock (56); instrument OUT after EQ / FX (29, from Beta 6 - **CP21: implemented, Linux-tested**); the Modulation V4 overhaul (proposed, below)
+
+**Withdrawn by the owner (28 Dec 2026; docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1), permanently:** independent per-track grids (item 27's D7 part, PF-075). Not implemented and not counted as such; not to be taken up again
+without a new request of his. Selected-note TRIPLETS, micro-timing (Mxx, EDx) and GROOVE stay as they are.
 
 ## Beta 5 — POLAR interface completion
 

@@ -1,5 +1,7 @@
 # Item 27, D7: a track with its own grid. Timing and format review (28 Dec 2026, PW.9)
 
+**WITHDRAWN by the owner on 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Kept for history only.**
+
 **For ChatGPT's review and the owner's decision. Nothing here is built.** The PW.9 brief asks for this review before any engine or format change. Selected-note
 TRIPLETS (PW-WP1, option 1) are in the app and stay as they are.
 
