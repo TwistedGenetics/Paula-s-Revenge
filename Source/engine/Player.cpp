@@ -2729,7 +2729,8 @@ void Player::render (float* left, float* right, int numSamples)
     // in blocks the mixer can take
     for (int done = 0; done < numSamples;)
     {
-        const int n = std::min (numSamples - done, MixerEngine::kMaxBlock);
+        int n = std::min (numSamples - done, MixerEngine::kMaxBlock);
+        if (exactStep > 0) n = std::min (n, exactStep - (int) (clockTotal % exactStep));   // (STUDY)
         cv.base = done;
         masterPkL = masterPkR = 0.0f;
         renderChunk (left + done, right + done, n);

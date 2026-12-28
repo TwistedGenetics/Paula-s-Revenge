@@ -610,6 +610,9 @@ private:
     void tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int& trem, int& arp);
     void tickEffects (int ch);
     void scheduleEarlyNotes();
+public:
+    int exactStep = 0;   // (EXACT MODULATION, STUDY only: 0 off; else the engine runs in pieces of this many samples, cut at the song's own clock and not at the buffer's edges)
+private:
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;

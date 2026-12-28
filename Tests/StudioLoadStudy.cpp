@@ -124,7 +124,7 @@ struct Run { double mean = 0, p99 = 0, worst = 0; long allocations = 0; int late
 Run play (const Song& song, double sr, int n, double seconds)
 {
     auto p = std::make_unique<Player>();
-    p->setSampleRate (sr);
+    p->setSampleRate (sr); if (const char* e = std::getenv ("EXACT")) p->exactStep = std::atoi (e);
     p->synths().factory = [] (int, const Instrument& in, double r) -> std::unique_ptr<PluginSynth> { if (in.isBuiltin()) return createBuiltinSynth (in, r); return std::make_unique<HostedSynth>(); };
     p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<HostedFx>(); };
     p->setSong (&song); p->synths().syncNow (song, sr); p->mixer().syncEffectsNow (song.mixer);
