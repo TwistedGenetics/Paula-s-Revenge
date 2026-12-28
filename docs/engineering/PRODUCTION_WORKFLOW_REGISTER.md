@@ -412,3 +412,13 @@ The count stays **49 of 52**. PW.9 adds no numbered requirement; it moves the th
 | 25, animated logo | Specified: off by default, still with Reduce Motion, PW9_PREPARATION.md s6. About 3 hours | Any later package |
 
 Roadmap features outside the 52: PF-007 (fades) and PF-013 (reverb throw) implemented on Linux; PF-020 and PF-023 blocked as before.
+
+## Reconciliation, PW.10 (28 Dec 2026)
+
+**50 of 52 on Linux**, item 25 awaiting the owner. PW10_REPORT.md.
+
+| Item | State now | Next |
+|---|---|---|
+| 25, animated logo | In the app, off by default (`pw/pw10`, PF-074) | Owner's confirmation |
+| 27, per-track grid (D7) | Engine, format and tests on `pw/pw10-grid-study`; interface prototype PW10_track_grid/poc (PF-075). Not in the app | ChatGPT's review, Jamie's approval, then the editor |
+| 34, Twisted Drum Lab | Prototype with Jamie | His decision |

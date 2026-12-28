@@ -34,9 +34,10 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 20 |
+| PF | Correction implemented | 21 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
+| PF | Reported | 1 |
 | PF | Triaged | 4 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
@@ -44,7 +45,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **153** |
+| **All** | | **155** |
 
 ## Bugs (PB)
 
@@ -434,6 +435,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-071 | 2026-12-27 | Keys for the 1/4, 1/2 and track pages of the tracker | Alt+Left / Right: the tracks shown; Alt+Shift+Left / Right: the part of the block shown | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | PatternEditor | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Pages | Pending | Pending |
 | PF-072 | 2026-12-27 | Highlight part of a sample and make a new instrument of it | Cmd+D, right-click or TOOLS: the highlighted samples with the instrument settings, effects, slices and loop into the first free slot | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SampleEditor | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Copy | Pending | Pending |
 | PF-073 | 2026-12-27 | Colour schemes for POLAR from TG CHROMA palettes | One resolver for every POLAR colour (TG CHROMA's 89 roles and its own shading), import / export of its file, saved schemes, live preview, Original POLAR always there | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | PolarScheme, SchemeFile, ColourSheet | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Scheme, pw9Files; tools/scheme/make_palettes.js check | Pending | Pending |
+| PF-074 | 2026-12-28 | Animated Twisted Genetics logo (item 25) | A slow band of the scheme's colours along the genome mark; off by default; rests while recording or out of sight; still with Reduce Motion | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | LogoMark, SystemMotion, EditorModern | Normal | P2 | none | Beta 4 (PW.10) | Correction implemented | pw/pw10, 28 Dec 2026 | ui2_test pw10Logo | Pending | Pending |
+| PF-075 | 2026-12-28 | A track with a grid of its own (item 27, D7) | Option B: the song's clock, the track's own lines started at their exact sample; REQUIRED chunk LGRD | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | Player, Song, SongFile (study branch only) | Normal | P2 | none | Beta 4 (PW.10) | Reported | pw/pw10-grid-study (not in the app) | engine.grid on that branch | Pending | Pending |
 
 ### PF-001
 
@@ -1018,6 +1021,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** -
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
 - **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-27 Approved for implementation (PW.9 brief (owner), s5, asked for by the owner); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+
+### PF-074
+
+- **Reproduction:** -
+- **Expected:** The mark's shape unchanged; nothing runs when off
+- **Actual:** -
+- **Notes:** PW10_REPORT.md; Linux only
+- **History:** 2026-12-28 Reported (PW.10 brief (owner)); 2026-12-28 Approved for implementation (PW.10 brief (owner), s2B); 2026-12-28 Correction implemented (Linux only; owner confirmation pending)
+
+### PF-075
+
+- **Reproduction:** -
+- **Expected:** Other tracks, block length and existing songs unchanged
+- **Actual:** -
+- **Notes:** Development and prototype authorised (PW.10 s2A); integration needs ChatGPT's review and the owner's approval
+- **History:** 2026-12-28 Reported (PW.10 brief (owner))
 
 ## GUI and usability (PG)
 

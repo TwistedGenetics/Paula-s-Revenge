@@ -58,7 +58,9 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - Creative delay and reverb throws (PF-013) - **REVERB THROW `%xy` implemented on Linux, PW.9**; review and owner pending
 - Colour schemes for POLAR (PF-073, TG CHROMA) - **implemented on Linux, PW.9**
 - Audio Unit presets slow in Paula (PB-034, Serum) - **corrected on Linux with a model, PW.9**; Jamie's test with Serum decides
-- Modulation timing that doesn't depend on the block size: opt-in proposal for review (PW9_PREPARATION.md s1)
+- Modulation timing that doesn't depend on the block size: measured in PW.10 (PW10_REPORT.md s5); recommendation for review, nothing built
+- Animated logo (item 25) - **implemented on Linux, PW.10**
+- A track's own grid (item 27) - engine and format on a study branch, interface prototype; review and owner's approval pending
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality
 - POLAR-only interface development
