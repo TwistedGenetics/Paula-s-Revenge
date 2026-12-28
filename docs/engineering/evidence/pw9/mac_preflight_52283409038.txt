@@ -1,0 +1,212 @@
+== R01: the file itself
+ok   made
+ok   making it where one has come: refused, left as it is
+ok   written over the version expected
+ok   changed since: refused, theirs kept
+ok   an edit in the last moment, after the check: put back, not lost
+ok   a failure at 'write': the file is as it was, nothing left behind
+ok   a failure at 'exchange': the file is as it was, nothing left behind
+ok   longer than a song holds: left alone, not cut
+ok   half a letter at the end (still syncing): not read as text
+ok   in iCloud, not on this computer: not taken for missing
+ok   its folder or drive gone: not taken for missing
+== a project folder: made, moved, saved into, interrupted
+ok   the song names three files it doesn't hold: two wavetables with the same name and a break (CHOPPAGE's demo left out)
+ok   made: the song copied byte for byte, the original untouched
+ok   R02: two different wavetables called Growl.wav are both in it, under two names (Assets/Wavetables/Growl.wav, Assets/Wavetables/Growl (1b8aaca2).wav)
+ok   made again: a new folder, never over the first
+ok   control: a song played twice is the same
+ok   moved and renamed: still the project
+ok   every file found in the project; the other Growl.wav at the old place is said, not used
+ok   it plays exactly as it did (peak 0.900)
+ok   control: without the look-up the same-named file would have been played, and is heard
+ok   CHOPPAGE's settings aren't touched when there is nothing to look up
+ok   a break plays from the project, and the song keeps its own path
+ok   R02: one bit wrong in the copy, and another file with its name: neither is used
+ok   HELIX is told it is missing
+ok   the right file back at its old place: used, by its contents
+ok   a folder of single cycles is kept as its five files
+== R01: saves and notes, stopped between the song, the notes and Project.json
+ok   saved: Song Notes.md follows
+ok   stopped after the song: the next opening finishes the notes by itself
+ok   stopped there and edited on a phone meanwhile: asked, the edit kept
+ok   joined: both
+ok   an old copy arriving late from the cloud: known as one, not taken
+ok   changed here and outside: SAVE keeps the song, leaves the file, says so
+ok   closed without answering: asked again, no side taken quietly
+[...]
+ok   changed: the old folder as it was, nothing in the new one
+ok   a folder that isn't there: refused, the old choice kept (THAT ISN'T A FOLDER, OR IT ISN'T THERE NOW)
+ok   one that can't be written in: THE APP ISN'T ALLOWED TO SAVE FILES THERE
+ok   taken away: said, the choice stays, nothing else is used instead
+ok   a drive that isn't connected: said by its name
+ok   kept in the settings file
+ok   RESTORE ALL DEFAULTS
+ok   WP3-D3: the presets copied, the app's own kept
+ok   ... and again after a change
+ok   the last preset removed in the app: the copy isn't deleted
+188 checks, 0 failed
+PASSED
+=================== windows
+PASSED    editorReproduction                    7 checks    2.1 s   155 MB
+PASSED    editorPresentation                   37 checks   10.1 s   273 MB
+PASSED    nativeEditors                        22 checks   13.3 s   236 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+PASSED    nativeFloating                       16 checks    6.8 s   238 MB
+PASSED    instrumentBackgroundLoad              7 checks    2.5 s   213 MB
+PASSED    expandedEditorView                   12 checks    1.8 s   174 MB
+PASSED    modv4Floating                         6 checks    2.8 s   168 MB
+PASSED    pw7Faults                            21 checks   34.6 s   347 MB
+
+128 checks, 0 failed, in 8 processes
+outcomes: 8 passed
+SECTIONS 8 / 8 PASSED
+PASSED    together                            128 checks   64.9 s   612 MB
+    NOT RUN  another display: only one display here (the owner's checklist)
+
+128 checks, 0 failed, in 1 processes
+outcomes: 1 passed
+SECTIONS 1 / 1 PASSED
+=================== whole
+NOT PASSED together                           2396 checks  813.5 s  1808 MB  - CHECKS FAILED: exit status 1; 1 checks failed
+    FAIL  Original POLAR again: every page pixel for pixel as it was - NOT: pattern at 386 858 1018 2, radio at 52 243 889 12, plugin at 171 879 110 11
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 11 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 31 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 14 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1280 800 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 640 428] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 11 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 684
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1280 744 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 640 400] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 10 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    [WINDOW] the system answered for the whole window after 40 ms: 0 0 1440 940 [the system: Dock, pid 336, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1349, layer 0, 0 25 720 498] (this program: pid 1349)
+    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.06 ms): 0 controls reported together in 0 reports, worked through in 0.00 ms
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 11.1 ms, limit 19.4 (three times the retro skins' 3.1 / 2.4 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 39.9 ms, limit 34.9 (three times the retro skins' 8.0 / 8.3 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 8.9 8.3 7.9 8.0 8.0 7.9 | 1: 8.3 8.5 8.3 8.5 8.2 8.3 | 21: 37.1 36.5 39.9 40.4 40.6 39.0 | 22: 27.9 28.2 26.8 28.4 34.8 29.6
+
+2396 checks, 1 failed, in 1 processes
+NOT PASSED: together: exit status 1; 1 checks failed
+outcomes: 1 checks failed
+SECTIONS 0 / 1 PASSED
+=================== alone-1
+PASSED    controls (21)                        31 checks    1.4 s   109 MB
+PASSED    dpi                                   8 checks    2.4 s   377 MB
+PASSED    sequencer                            45 checks    4.8 s   189 MB
+PASSED    audioDropdown                        16 checks    3.3 s   267 MB
+PASSED    pagedViews                           84 checks    4.9 s   129 MB
+PASSED    editorTips                           13 checks    4.7 s   170 MB
+PASSED    tableNav                             15 checks    4.5 s   229 MB
+PASSED    fxDeviceStandard                     20 checks    5.2 s   194 MB
+PASSED    deviceMods                           68 checks    5.1 s   176 MB
+PASSED    automationManagement                 23 checks    1.0 s   163 MB
+PASSED    macFeedback                         408 checks   46.4 s   403 MB
+PASSED    focusSweep                           19 checks   15.8 s   246 MB
+PASSED    c07to10                               4 checks    1.3 s   122 MB
+PASSED    modv4D                                2 checks    1.6 s   120 MB
+PASSED    pw6Threads                            1 checks    6.4 s   141 MB
+PASSED    pw7Look                              24 checks   22.3 s   388 MB
+PASSED    pw8Draw                              22 checks   12.6 s   281 MB
+    [WINDOW] the system answered for the whole window after 3 ms: 0 0 1280 800 [the system: Dock, pid 317, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3529, layer 0, 0 25 640 428] (this program: pid 3529)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1440 940 [the system: Dock, pid 317, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3529, layer 0, 0 25 720 498] (this program: pid 3529)
+    [WINDOW] LARGER THAN THE DISPLAY even at half size: 0 0 2056 1224 on 0 25 1024 681
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 2056 1224 [the system: Dock, pid 317, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3529, layer 0, 0 25 1028 640] (this program: pid 3529)
+PASSED    pw8rBlock                             1 checks   10.1 s   287 MB
+PASSED    pw8rMixer                             5 checks   21.2 s   205 MB
+PASSED    pw8rTransport                         1 checks    6.3 s   217 MB
+PASSED    wp3Keys                               4 checks    9.7 s   165 MB
+PASSED    keys21                                2 checks    1.4 s   114 MB
+PASSED    patternLanes                         19 checks    2.0 s   138 MB
+PASSED    songJumps                             8 checks    1.3 s   126 MB
+PASSED    pw9Pages                              2 checks   31.3 s   260 MB
+PASSED    pw9Files                              6 checks    2.1 s   181 MB
+PASSED    pw9Keep                               1 checks    3.9 s   236 MB
+PASSED    polarOnly                             7 checks   25.9 s   647 MB
+
+859 checks, 0 failed, in 28 processes
+outcomes: 28 passed
+SECTIONS 28 / 28 PASSED
+=================== alone-2
+PASSED    controls (22)                        31 checks    1.7 s   110 MB
+PASSED    keyboard                             24 checks    2.9 s   213 MB
+PASSED    arranger                            270 checks    6.4 s   164 MB
+PASSED    audioDevices                          3 checks    1.1 s    13 MB
+PASSED    liveCommands                         22 checks    1.6 s   145 MB
+PASSED    polarRevision2                       58 checks    5.5 s   180 MB
+PASSED    tableBank                           104 checks    4.5 s   222 MB
+PASSED    tremoloGate                           7 checks    1.0 s   107 MB
+PASSED    wp7Fx                                24 checks    3.9 s   182 MB
+PASSED    eqFxPages                            29 checks    4.3 s   215 MB
+PASSED    productionWorkflow                  174 checks   92.1 s   770 MB
+PASSED    c11Focus                              4 checks    2.1 s   163 MB
+PASSED    modv4Map                             11 checks    8.2 s   168 MB
+PASSED    pw6Keys                               2 checks   45.1 s   484 MB
+    [WINDOW] the system answered for the whole window after 32 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3840, layer 0, 0 25 720 498] (this program: pid 3840)
+    [WINDOW] the system answered for the whole window after 6 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3840, layer 0, 0 25 720 498] (this program: pid 3840)
+PASSED    pw6Corrections                       10 checks   13.0 s   235 MB
+PASSED    pw7Drag                               4 checks   31.5 s   167 MB
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 4912, layer 0, 0 25 720 498] (this program: pid 4912)
+PASSED    pw8Keys                               5 checks    9.6 s   444 MB
+    [WINDOW] the system answered for the whole window after 48 ms: 0 0 1440 940 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 5707, layer 0, 0 25 720 498] (this program: pid 5707)
+PASSED    pw8rMeters                            2 checks    6.1 s   108 MB
+PASSED    pw8rWindow                            2 checks   25.4 s   180 MB
+PASSED    wp3Pages                             66 checks   20.6 s   365 MB
+    [WINDOW] the system answered for the whole window after 3 ms: 0 0 1280 800 [the system: Dock, pid 327, layer 20, 0 0 1024 768] [the system: ui2_test, pid 6441, layer 0, 0 25 640 428] (this program: pid 6441)
+PASSED    wp3Fill                               6 checks    1.4 s   141 MB
+PASSED    triplets27                            2 checks    0.8 s   124 MB
+PASSED    cloneRange                            4 checks    1.0 s   131 MB
+PASSED    fxLayoutValidation                   11 checks  114.1 s   380 MB
+PASSED    pw9Copy                               1 checks    1.3 s   127 MB
+PASSED    pw9Fx                                 1 checks    0.9 s   125 MB
+PASSED    pw9CopyFx                             1 checks    1.8 s   167 MB
+PASSED    performance                           2 checks    6.8 s   305 MB
+    EXTENDED (not judged for a studio beta)  1440 x 940: MUTATOR's whole paint, a retired skin: 12.2 ms, limit 19.2 (three times the retro skins' 2.6 / 3.1 ms, and 10) - within
+    EXTENDED (not judged for a studio beta)  3840 x 2160: MUTATOR's whole paint, a retired skin: 56.6 ms, limit 50.6 (three times the retro skins' 10.7 / 13.5 ms, and 10) - OVER THE LIMIT (NEW-094); each paint: | 0: 10.7 10.4 10.6 10.6 10.7 11.1 | 1: 13.5 15.1 12.7 21.6 13.4 13.0 | 21: 57.3 60.6 47.6 51.1 51.2 56.6 | 22: 31.5 31.2 28.1 30.3 32.2 31.6
+
+880 checks, 0 failed, in 28 processes
+outcomes: 28 passed
+SECTIONS 28 / 28 PASSED
+=================== alone-3
+PASSED    resizing                             29 checks    4.2 s   171 MB
+PASSED    dialogKeys                           27 checks    1.4 s   155 MB
+PASSED    scrolling                            10 checks    2.8 s   108 MB
+PASSED    integratedEqFx                       28 checks    9.6 s   240 MB
+PASSED    instrumentsAndPurge                 122 checks    3.1 s   234 MB
+PASSED    focusAudit                           27 checks    3.0 s   176 MB
+PASSED    tableCommandEntry                    24 checks    2.2 s   157 MB
+PASSED    modCapacity                          66 checks    2.6 s   168 MB
+PASSED    presetBrowsers                       44 checks    4.4 s   181 MB
+PASSED    polarGlow                            14 checks    3.7 s   175 MB
+PASSED    instrumentWorkflow                   15 checks    6.4 s   248 MB
+PASSED    c06LoadAsk                            5 checks    1.1 s   110 MB
+PASSED    m5Shots                               1 checks   13.2 s   249 MB
+PASSED    pw6Interface                         30 checks   50.1 s   269 MB
+PASSED    pw6Shots                              1 checks   17.3 s   368 MB
+PASSED    pw8Mixer                              6 checks   14.4 s   253 MB
+PASSED    pw8Inserts                           13 checks   27.7 s   305 MB
+    [WINDOW] the system answered for the whole window after 8 ms: 0 0 1440 940 [the system: Dock, pid 329, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3828, layer 0, 0 25 720 498] (this program: pid 3828)
+    [WINDOW] the system answered for the whole window after 1 ms: 0 0 1440 940 [the system: Dock, pid 329, layer 20, 0 0 1024 768] [the system: ui2_test, pid 3828, layer 0, 0 25 720 498] (this program: pid 3828)
+PASSED    pw8rDraw                              8 checks    3.5 s   205 MB
+PASSED    pw8rCovered                           1 checks    1.3 s   120 MB
+PASSED    wp3Journeys                          27 checks   34.4 s   577 MB
+PASSED    item45                                4 checks    1.5 s   149 MB
+PASSED    mute24                                2 checks    0.7 s   105 MB
+PASSED    fillCommands                          8 checks    1.4 s   127 MB
+PASSED    pw9Nav                                4 checks    5.5 s   340 MB
+NOT PASSED pw9Scheme                             4 checks   14.7 s   177 MB  - CHECKS FAILED: exit status 1; 1 checks failed
+    FAIL  Original POLAR again: every page pixel for pixel as it was - NOT: radio at 66 243 873 12, plugin at 171 879 110 11
+PASSED    pw9Read                               4 checks    1.6 s   134 MB
+PASSED    pw9Storm                              2 checks    0.9 s   103 MB
+    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.16 ms): 0 controls reported together in 0 reports, worked through in 0.00 ms
+PASSED    audioThread                           3 checks    5.4 s   180 MB
+
+529 checks, 1 failed, in 28 processes
+NOT PASSED: pw9Scheme: exit status 1; 1 checks failed
+outcomes: 1 checks failed, 27 passed
+SECTIONS 27 / 28 PASSED
+1Z Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
