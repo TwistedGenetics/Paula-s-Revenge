@@ -361,7 +361,7 @@ void MorphSynth::render (float* left, float* right, int n)
             for (int c = 0; c < 2; ++c)
             {
                 const double d = (0.008 + 0.004 * std::sin (kTwoPi * (chPh + c * 0.25))) * sr;
-                double rp = chPos - d; while (rp < 0) rp += chLen;
+                double rp = chPos - d; while (rp < 0) rp += chLen; if (rp >= chLen) rp = 0;   // (NEW-100)
                 const int i0 = (int) rp; const float fr = (float) (rp - i0);
                 const float a = chBuf[(size_t) (1 - c)][(size_t) i0], b = chBuf[(size_t) (1 - c)][(size_t) ((i0 + 1) % chLen)];
                 wet[c] = a + (b - a) * fr;
