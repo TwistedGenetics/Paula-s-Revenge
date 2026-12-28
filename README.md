@@ -71,6 +71,10 @@ Colour means the same thing everywhere: a button that's on has a stripe along it
 * If a palette would make words, recording or clipping hard to see, the app makes those colours clearer on the screen and tells you which. The palette itself isn't changed.
 * Plug-ins' own windows keep their own colours.
 
+## Animated logo
+
+☰ → **DISPLAY & APPEARANCE** → **Animated Logo** lets colour drift slowly along the genome mark, in your scheme's colours. It is off to begin with. It rests while you record, while EDIT is on and the song plays, and when the window can't be seen, and it stays still if your Mac is set to Reduce Motion.
+
 ## Right-click menus
 
 Right-click almost anything for what you can do with it (a big-text list; `Esc` or CANCEL closes it, and each action is one undo step):

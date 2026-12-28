@@ -6,6 +6,7 @@
 // PaulaEditor::resized()'s retro layout; the other pages (mixer, params...) keep theirs until UI-3 to UI-5.
 #include "ui/PolarMenu.h"
 #include "PluginEditor.h"
+#include "SystemMotion.h"
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
 #include "ui/modern/PolarPaint.h"
@@ -350,7 +351,8 @@ void PaulaEditor::paintModern (juce::Graphics& g)
     // the parts that only change with the layout (the window, the title area, the wordmark, the pattern's plate, bezel
     // and POLAR's edge) are drawn once into an image at the screen's scale and reused; the read-outs are drawn over it
     const float ds = (float) g.getInternalContext().getPhysicalPixelScaleFactor();
-    const juce::String key = juce::String (getWidth()) + "x" + juce::String (getHeight()) + " " + juce::String (ds) + " " + juce::String ((int) t.look) + " "
+    logoMark.place (mr.title, t.s (1));
+    const juce::String key = juce::String ((int) logoMark.isVisible()) + " " + juce::String (getWidth()) + "x" + juce::String (getHeight()) + " " + juce::String (ds) + " " + juce::String ((int) t.look) + " "
                            + juce::String (t.scale) + " " + mr.patternPlate.toString() + " " + pattern.getBounds().toString() + juce::String ((int) pattern.isVisible())
                            + spectrum.getBounds().toString() + juce::String ((int) spectrum.isVisible()) + mr.patternBar.toString() + mr.patternFoot.toString() + mr.songBox.toString() + juce::String ((int) lane.isVisible()) + juce::String ((int) mr.tools.isEmpty());
     if (key != modernBackKey || ! modernBack.isValid())
@@ -383,9 +385,7 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
         {   // the mark and the name
             const auto f = t.label (P::css (21)).withExtraKerningFactor (0.09f);
             auto r = mr.title.withTrimmedLeft (S (13));
-            juce::Path bow; const float bx = r.getX(), by = r.getCentreY(), bw = S (19), bh = S (6.5f);
-            bow.startNewSubPath (bx, by - bh); bow.lineTo (bx + bw, by + bh); bow.lineTo (bx + bw, by - bh); bow.lineTo (bx, by + bh); bow.closeSubPath();
-            g.setColour (P::col::of (0x4bcbf5)); g.strokePath (bow, juce::PathStrokeType (S (1.8f), juce::PathStrokeType::mitered));
+            if (! logoMark.isVisible()) prv::ui::LogoMark::drawStill (g, mr.title, S (1));   // (PW.10: else it draws itself)
             r.removeFromLeft (S (28));
             md::paint::text (g, "TWISTED TRACKER", r.withRight (mr.songBox.getX() - S (6)), f, P::col::of (0x4bcbf5), juce::Justification::centredLeft);
         }
@@ -507,6 +507,30 @@ void PaulaEditor::paintModernPlate (juce::Graphics& g)
             }
         }
     }
+}
+
+// (PW.10, item 25) the animated logo: off, this is one comparison 15 times a second. Shown but held - recording, out of sight - it rests where it is, unpainted;
+// with the Mac's Reduce Motion it goes back to the still mark
+void PaulaEditor::tickLogo()
+{
+    if (! logoWanted && ! logoMark.isVisible()) return;
+    if (logoCheck == 0)
+    {
+        logoReduced = logoReduceHook ? logoReduceHook() : prv::systemReducesMotion();
+        auto* peer = getPeer(); logoHidden = peer == nullptr ? ! logoCheckHook : peer->isMinimised() || ! isShowing() || prv::windowIsCovered (peer->getNativeHandle());
+    }
+    logoCheck = (logoCheck + 1) % 8;
+    const bool show = logoWanted && polarR2 && ! mr.nav.isEmpty() && ! logoReduced;
+    if (show != logoMark.isVisible()) { logoMark.setVisible (show); repaint (logoMark.getBounds().expanded (2)); }
+    const auto rec = proc.recorder.state();
+    const bool recording = rec == prv::TakeRecorder::State::Armed || rec == prv::TakeRecorder::State::Recording || chords.isRecording() || livePage.recording()
+                        || (proc.editorState.editMode && proc.player.isPlaying());   // (EDIT on and playing: notes and REC AUTO are being written)
+    logoMark.tick (show && ! logoHidden && ! recording, juce::Time::getMillisecondCounterHiRes());
+}
+void PaulaEditor::setAnimatedLogo (bool on)
+{
+    prv::ui::LogoMark::setWanted (on); logoWanted = on; logoCheck = 0; tickLogo();
+    setStatus (! on ? "ANIMATED LOGO OFF" : logoReduced ? "ANIMATED LOGO ON - BUT YOUR SYSTEM ASKS FOR REDUCED MOTION, SO IT STAYS STILL" : "ANIMATED LOGO ON - IT RESTS WHILE YOU RECORD");
 }
 
 void PaulaEditor::tickModern()

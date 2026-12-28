@@ -248,6 +248,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSeparator();
     m.addSectionHeader ("DISPLAY & APPEARANCE");
     item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
+    item (m, "Animated Logo", [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted);
     if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
     {
         juce::PopupMenu skins;

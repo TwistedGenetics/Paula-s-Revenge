@@ -759,6 +759,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     radioBtn.icon = Icon::Radio; autoBtn.icon = Icon::Curve;
     prv::ui::DragReadout::instance = &dragReadout;
 
+    addChildComponent (logoMark);   // (PW.10: shown only while it is on)
     for (auto* c : std::initializer_list<juce::Component*> {
             &helpBtn, &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &zoomOut, &zoomIn, &outMeter,
             &playSongBtn, &playBlockBtn, &stopBtn, &editBtn, &captureBtn, &loopBtn, &followBtn, &panelsBtn, &tempoBox, &speedBox, &octBox, &stepBox, &posLabel,
@@ -1231,6 +1232,7 @@ void PaulaEditor::timerCallback()
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
+    if ((frame & 3) == 1) tickLogo();   // (PW.10, item 25: 15 times a second, nothing at all while it is off)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
     // (mixer stage 9) while anything is soloed, what it reaches follows the song's routing as it is now (an UNDO, a load, a destination
     // changed anywhere): worked out again 7.5 times a second - only flags that change are written

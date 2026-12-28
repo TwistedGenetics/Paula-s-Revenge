@@ -8,6 +8,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include <optional>
 #include <thread>
 #include "PluginProcessor.h"
+#include "ui/LogoMark.h"
 #include "ui/PolarMenu.h"
 #include "ui/TilePage.h"
 #include "ui/AutomationPanel.h"
@@ -409,6 +410,11 @@ private:
     juce::Image modernBack;
     juce::String modernBackKey;
     void tickModern();
+    prv::ui::LogoMark logoMark;                // (PW.10, item 25)
+    bool logoWanted = prv::ui::LogoMark::wanted(), logoReduced = false, logoHidden = false; int logoCheck = 0;
+    bool logoCheckHook = false; std::function<bool()> logoReduceHook;   // (tests: no window on the screen; what the system says)
+    void tickLogo();
+    void setAnimatedLogo (bool);
     void setModernKeysBuffered (bool);
     void showOverflow (PixButton& from, const std::vector<PixButton*>& keys);
 public:
