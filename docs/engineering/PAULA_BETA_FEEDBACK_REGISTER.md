@@ -80,11 +80,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
 | PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
 | PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | PASS (owner, 27 Dec 2026) |
-| PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
+| PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw10Block | Pending | Pending |
 | PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Appears fixed (owner, 27 Dec 2026) |
 | PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | PASS (owner, 27 Dec 2026) |
-| PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav | Pending | Pending |
-| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum) | Pending | Pending |
+| PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav; pw10Instruments | Pending | Pending |
+| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4 and pw/pw10, 28 Dec 2026 | ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum) | Pending | Pending |
 
 ### PB-001
 
@@ -324,7 +324,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The block steps
 - **Actual:** The pattern's cursor moves
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021)
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021); 2026-12-28 Correction implemented (PW.10 review s4C: 21 ways into the page and back (click, GRID and view menus, LINES typed, CLONE, another program, a plug-in's window; stopped and playing) step the block on Linux: no failing path found, nothing changed. Owner's report on PW.9 decides)
 
 ### PB-031
 
@@ -348,7 +348,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The instrument stays loaded
 - **Actual:** The synth or plug-in was removed
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
-- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending); 2026-12-28 Correction implemented (PW.10 review s4D: PASTE over a synth, plug-in, MIDI OUT or CV OUT asked nothing: it asks now, CANCEL keeps it. With it NEW-101 (copied and saved instruments))
 
 ### PB-034
 
@@ -356,7 +356,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** As fast as in other hosts
 - **Actual:** Very slow
 - **Notes:** docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here
-- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending)
+- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending); 2026-12-28 Correction implemented (PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say)
 
 ## Feature requests (PF)
 
@@ -1020,7 +1020,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** Colours change, nothing else
 - **Actual:** -
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
-- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-27 Approved for implementation (PW.9 brief (owner), s5, asked for by the owner); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-27 Approved for implementation (PW.9 brief (owner), s5, asked for by the owner); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending); 2026-12-28 Correction implemented (PW.10 review s4E: 25 effects and 13 synths looked at one by one in a warm scheme: none keeps POLAR's own cyan (pw10Schemes))
 
 ### PF-074
 
@@ -1036,7 +1036,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** Other tracks, block length and existing songs unchanged
 - **Actual:** -
 - **Notes:** Development and prototype authorised (PW.10 s2A); integration needs ChatGPT's review and the owner's approval
-- **History:** 2026-12-28 Reported (PW.10 brief (owner))
+- **History:** 2026-12-28 Reported (PW.10 brief (owner)); 2026-12-28 Reported (Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner)
 
 ## GUI and usability (PG)
 

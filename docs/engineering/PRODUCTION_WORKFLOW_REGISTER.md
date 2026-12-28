@@ -420,5 +420,5 @@ Roadmap features outside the 52: PF-007 (fades) and PF-013 (reverb throw) implem
 | Item | State now | Next |
 |---|---|---|
 | 25, animated logo | In the app, off by default (`pw/pw10`, PF-074) | Owner's confirmation |
-| 27, per-track grid (D7) | Engine, format and tests on `pw/pw10-grid-study`; interface prototype PW10_track_grid/poc (PF-075). Not in the app | ChatGPT's review, Jamie's approval, then the editor |
+| 27, per-track grid (D7) | Engine, format and tests on `pw/pw10-grid-study`; interface prototype PW10_track_grid/poc (PF-075). Reviewed 28 Dec: Option B approved, five findings corrected, integration prepared (PW10_REPORT.md s3). Not in the app | Jamie's approval of the look, then the editor (8 to 12 hours) |
 | 34, Twisted Drum Lab | Prototype with Jamie | His decision |

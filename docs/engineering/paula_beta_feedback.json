@@ -7076,7 +7076,7 @@
       "target_release": "Beta 4 (PW.7)",
       "status": "Correction implemented",
       "corrective_commit": "d4c211a",
-      "regression_test": "ui2_test pw7Faults",
+      "regression_test": "ui2_test pw7Faults; pw10Block",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "unknown",
@@ -7100,6 +7100,11 @@
           "date": "2026-12-27",
           "status": "Correction implemented",
           "note": "Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4C: 21 ways into the page and back (click, GRID and view menus, LINES typed, CLONE, another program, a plug-in's window; stopped and playing) step the block on Linux: no failing path found, nothing changed. Owner's report on PW.9 decides"
         }
       ]
     },
@@ -7456,7 +7461,7 @@
       "target_release": "Beta 4 (PW.9)",
       "status": "Correction implemented",
       "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
-      "regression_test": "ui2_test pw9Nav",
+      "regression_test": "ui2_test pw9Nav; pw10Instruments",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
@@ -7470,6 +7475,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4D: PASTE over a synth, plug-in, MIDI OUT or CV OUT asked nothing: it asks now, CANCEL keeps it. With it NEW-101 (copied and saved instruments)"
         }
       ]
     },
@@ -7590,6 +7600,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4E: 25 effects and 13 synths looked at one by one in a warm scheme: none keeps POLAR's own cyan (pw10Schemes)"
         }
       ]
     },
@@ -7610,8 +7625,8 @@
       "related_finding": "none",
       "target_release": "Beta 4 (PW.9)",
       "status": "Correction implemented",
-      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
-      "regression_test": "ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum)",
+      "corrective_commit": "pw/pw9-beta4 and pw/pw10, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here",
@@ -7630,6 +7645,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "Fault reproduced with a model; owner's test with Serum pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say"
         }
       ]
     },
@@ -7700,6 +7720,11 @@
           "date": "2026-12-28",
           "status": "Reported",
           "note": "PW.10 brief (owner)"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner"
         }
       ]
     }

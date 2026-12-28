@@ -57,10 +57,12 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - OctaMED playback models (PF-023)
 - Creative delay and reverb throws (PF-013) - **REVERB THROW `%xy` implemented on Linux, PW.9**; review and owner pending
 - Colour schemes for POLAR (PF-073, TG CHROMA) - **implemented on Linux, PW.9**
-- Audio Unit presets slow in Paula (PB-034, Serum) - **corrected on Linux with a model, PW.9**; Jamie's test with Serum decides
-- Modulation timing that doesn't depend on the block size: measured in PW.10 (PW10_REPORT.md s5); recommendation for review, nothing built
+- Audio Unit presets slow in Paula (PB-034, Serum) - **corrected on Linux with a model, PW.9 and PW.10**; Jamie's test with Serum decides
+- Copied, duplicated and saved instruments keep their own modulation (NEW-101) - **corrected on Linux, PW.10**
+- A late note followed by an early one is lost (NEW-102) - open, needs a decision
+- Modulation timing that doesn't depend on the block size: by destination, built and measured on a study branch, PW.10 (PW10_REPORT.md s4); the rest of the destinations and review next, not in the app
 - Animated logo (item 25) - **implemented on Linux, PW.10**
-- A track's own grid (item 27) - engine and format on a study branch, interface prototype; review and owner's approval pending
+- A track's own grid (item 27) - Option B approved as the architecture (28 Dec); review findings corrected and integration prepared on a study branch; owner's approval of the look pending
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality
 - POLAR-only interface development
