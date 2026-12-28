@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-100",
+   "title": "A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory",
+   "priority": "H",
+   "location": "Source/engine/Effects.cpp (DELAY, CHORUS); BuiltinSynths.cpp, MorphSynth.cpp, PadSynth.cpp, RaveSynth.cpp, ReeseSynth.cpp, RomSynth.cpp; third_party/helix-core megafx DSP.h",
+   "disposition": "CONFIRMED",
+   "evidence": "Found in PW.10: one of 300 random songs (seed 44, with the dub echo) gave a different result after other songs than alone. Valgrind: DELAY read 4 bytes past its buffer, twice. The position rounds up to exactly the length. What is heard is whatever lies there: nothing, a click, or - were it not a number - a dead echo. In the app since the effect was written.",
+   "plan": "The position goes to 0, which is the same place in the ring. Only that case changes: 299 of the 300 songs bit for bit as before, song 44 now the same alone and in a row. The same line corrected in the chorus and in six synths. Valgrind clean on song 44; all 300 under the address and undefined-behaviour checks: nothing. Native NOT RUN.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "pw/pw10",
+   "class": "CORRECTED",
+   "class_note": "PW.10 (28 Dec 2026): Linux, Valgrind and the address checks; native NOT RUN."
+  },
+  {
    "id": "NEW-099",
    "title": "Three historical DETACH checks read macOS's 'unobscured' notice once after a fixed pause (preflight 52297927988: 3 of 2397)",
    "priority": "M",

@@ -7632,6 +7632,76 @@
           "note": "Fault reproduced with a model; owner's test with Serum pending"
         }
       ]
+    },
+    {
+      "id": "PF-074",
+      "date_reported": "2026-12-28",
+      "owner_description": "Animated Twisted Genetics logo (item 25)",
+      "technical_description": "A slow band of the scheme's colours along the genome mark; off by default; rests while recording or out of sight; still with Reduce Motion",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.9",
+      "os": "macOS, M2 Max (owner)",
+      "component": "LogoMark, SystemMotion, EditorModern",
+      "reproduction": "-",
+      "expected": "The mark's shape unchanged; nothing runs when off",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.10)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw10, 28 Dec 2026",
+      "regression_test": "ui2_test pw10Logo",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "PW10_REPORT.md; Linux only",
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "PW.10 brief (owner)"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "PW.10 brief (owner), s2B"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-075",
+      "date_reported": "2026-12-28",
+      "owner_description": "A track with a grid of its own (item 27, D7)",
+      "technical_description": "Option B: the song's clock, the track's own lines started at their exact sample; REQUIRED chunk LGRD",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.9",
+      "os": "macOS, M2 Max (owner)",
+      "component": "Player, Song, SongFile (study branch only)",
+      "reproduction": "-",
+      "expected": "Other tracks, block length and existing songs unchanged",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.10)",
+      "status": "Reported",
+      "corrective_commit": "pw/pw10-grid-study (not in the app)",
+      "regression_test": "engine.grid on that branch",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Development and prototype authorised (PW.10 s2A); integration needs ChatGPT's review and the owner's approval",
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "PW.10 brief (owner)"
+        }
+      ]
     }
   ]
 }

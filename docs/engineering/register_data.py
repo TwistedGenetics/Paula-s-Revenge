@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-100', "A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory", 'H',
+  'Source/engine/Effects.cpp (DELAY, CHORUS); BuiltinSynths.cpp, MorphSynth.cpp, PadSynth.cpp, RaveSynth.cpp, ReeseSynth.cpp, RomSynth.cpp; third_party/helix-core megafx DSP.h',
+  'CONFIRMED',
+  "Found in PW.10: one of 300 random songs (seed 44, with the dub echo) gave a different result after other songs than alone. Valgrind: DELAY read 4 bytes past its buffer, twice. The position rounds up to exactly the length. What is heard is whatever lies there: nothing, a click, or - were it not a number - a dead echo. In the app since the effect was written.",
+  "The position goes to 0, which is the same place in the ring. Only that case changes: 299 of the 300 songs bit for bit as before, song 44 now the same alone and in a row. The same line corrected in the chorus and in six synths. Valgrind clean on song 44; all 300 under the address and undefined-behaviour checks: nothing. Native NOT RUN.",
+  'G2', status='CORRECTED', fix='pw/pw10')
 I('NEW-099', "Three historical DETACH checks read macOS's 'unobscured' notice once after a fixed pause (preflight 52297927988: 3 of 2397)", 'M',
   'tools/gui_audit/ui2_test.cpp (windowFacts)',
   'CONFIRMED',
@@ -945,6 +951,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
+ "NEW-100":    ("CORRECTED", "PW.10 (28 Dec 2026): Linux, Valgrind and the address checks; native NOT RUN."),
  "NEW-099":    ("CORRECTED", "Mac preflight 52297927988 (28 Dec 2026): a test fault; corrected on Linux; native NOT RUN."),
  "NEW-095":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E01: Linux; the test fails on the old code; owner confirmation pending."),
  "NEW-096":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E02: Linux; the test fails on the old code; owner confirmation pending."),
