@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-098', "The colour scheme test compared pages that change by themselves on a Mac (preflight 52283409038: 1 check of 2396)", 'M',
+  'tools/gui_audit/pw9_tests.inl (pw9Scheme)',
+  'CONFIRMED',
+  "Original POLAR's pages must be pixel for pixel the same after two schemes. On the Mac three differed: PATTERN (386, 858, 1018 x 2), RADIO's STATIONS heading, the plug-in page's status line. PATTERN reproduced on Linux to the pixel: the spectrum draws one unbroken line until its first reading, separate marks after it. RADIO reproduced at the same line: LOADING... against the number of stations. The plug-in line (SCANNING... against the number found) is read from the code and its place, not reproduced here.",
+  "Tests only, app code unchanged: the three are held still; what moves by itself is named in the FAIL line; planted control UI2_PLANT_MOVING. Native NOT RUN.",
+  'G2', status='CORRECTED', fix='pw/pw9-beta4')
 I('NEW-097', 'A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03)', 'M',
   'Source/ui/PolarScheme.cpp',
   'CONFIRMED',
@@ -932,6 +938,7 @@ CLASS_OVERRIDE = {
  "NEW-066":    ("CORRECTED", "PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending."),
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
+ "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; corrected on Linux; native NOT RUN."),
  "NEW-095":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E01: Linux; the test fails on the old code; owner confirmation pending."),
  "NEW-096":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E02: Linux; the test fails on the old code; owner confirmation pending."),
  "NEW-097":    ("CORRECTED", "PW.9 corrections (28 Dec 2026), review E03: Linux; the test fails on the old code; owner confirmation pending."),

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **97**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **98**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 134 |
+| CONFIRMED | 135 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **97**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 45 |
+| CORRECTED | 46 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-098](#new-098) | The colour scheme test compared pages that change by themselves on a Mac (preflight 52283409038: 1 check of 2396) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-097](#new-097) | A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-096](#new-096) | A part of a sample copied to a new instrument carried the original's modulation, and a plug-in effect's settings as last saved (PW.9 review E02) | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-095](#new-095) | A v43 song that PW.8 opens was replaced without a copy when fades or reverb throws went into it (PW.9 review E01) | H | CONFIRMED | G2 | CORRECTED |
@@ -1792,6 +1793,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-098
+
+**The colour scheme test compared pages that change by themselves on a Mac (preflight 52283409038: 1 check of 2396)** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `tools/gui_audit/pw9_tests.inl (pw9Scheme)`
+- **Evidence:** Original POLAR's pages must be pixel for pixel the same after two schemes. On the Mac three differed: PATTERN (386, 858, 1018 x 2), RADIO's STATIONS heading, the plug-in page's status line. PATTERN reproduced on Linux to the pixel: the spectrum draws one unbroken line until its first reading, separate marks after it. RADIO reproduced at the same line: LOADING... against the number of stations. The plug-in line (SCANNING... against the number found) is read from the code and its place, not reproduced here.
+- **Plan:** Tests only, app code unchanged: the three are held still; what moves by itself is named in the FAIL line; planted control UI2_PLANT_MOVING. Native NOT RUN.
+- **Fix:** pw/pw9-beta4
 
 ## NEW-097
 

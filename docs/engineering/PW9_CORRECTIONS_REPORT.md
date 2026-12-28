@@ -39,6 +39,7 @@ Version 1.01.0-beta.3.1-pw.9. Nothing of PW.9 was taken out; the audio engine's 
 | The window stands still for | 3,062 ms | 0.1 ms |
 
 - Unchanged: the audio thread, how plug-ins are loaded and their windows. The VST3 path gets the same shorter list work, as both use it. REC AUTO still writes the last value of all 502 controls (tested).
+- On the Mac, one of Apple's own Audio Units (41 controls) was given back settings it already had and reported nothing. So "every control" is what JUCE asks for, not something seen natively yet. The next run changes the controls first.
 - Another cause inside Serum's AU can't be ruled out. The diagnostics now say how many controls came together and how long Paula took, and when reading a plug-in's settings for UNDO is slow.
 
 ## 5. Owner feedback, reconciled (brief s6)
@@ -87,3 +88,28 @@ Nothing of it is in this build. Per-track grids: PW9_PER_TRACK_GRID_REVIEW.md. T
 | 10 | Every line of part 1 covered: 743 and 681 displays, bounded waits, no program left running, paint budget in the suite |
 | 11 | Delivery-only steps unaffected: no build file, engine code, launch or packaging change |
 | 12 | The Audio Unit cause rests on Paula's and JUCE's code and a model. The preflight measures one of Apple's own Audio Units (no gate); Serum is Jamie's test |
+
+## 9. The Mac preflight: NOT PASSED, on one check (28 Dec, 11:15 to 11:53)
+Run 52283409038, `integration/pw9-mac`, code `0996a0d`. **The delivery build was not started and there is no DMG.** No second run was started.
+
+| Part on the Mac (Apple Silicon) | Result |
+|---|---|
+| Compile, window code, project files | Passed (188 checks) |
+| Plug-in windows, separately and together | Passed (128 and 128) |
+| Interface suite, sections alone | 859 / 859, 880 / 880, 528 / 529 |
+| Interface suite, whole | 2395 / 2396 |
+| The three corrections and PB-034's tests | Passed |
+
+The one check, in both places: after two colour schemes, Original POLAR must be pixel for pixel as before. Three pages weren't. **It is a fault in the test, not in the app (NEW-098):** parts of those pages change by themselves on a
+Mac. RADIO was asking the internet for stations, the plug-in list was looking for plug-ins, and the spectrum had not had its first reading. This Linux machine has neither internet nor plug-ins.
+
+- The spectrum's difference is reproduced here to the pixel: 386, 858, 1018 x 2. RADIO's is at the same line. The plug-in line is read from the code and its place on the page, not reproduced.
+- What else could give the same: colours left over from a scheme. Ruled out for the spectrum: its marks came back in their exact colour, only the gaps between them differ. No other part of 17 pages differs.
+- Corrected in the test only. The app's code is still `0996a0d`'s. With the moving parts put back, the test fails as on the Mac.
+
+## 10. Recovery (owner, 28 Dec, 12:31; docs/tasks/PW9_RECOVERY_AND_DELIVERY_2026-12-28.md)
+Tests and policy only (`03a48c9`); Source, README, the manual and the build files are those of `0996a0d`.
+- Fixtures: a station and a plug-in of the test's own; the spectrum's first reading waited for; three pictures with nothing done in between before anything is compared.
+- What still moves is left out and said as a diagnostic, never called passed. The rest is compared exactly, and the 89 colours are also checked without a picture.
+- Controls: one colour a shade wrong is seen on all 17 pages; the Mac's own failure is given again by UI2_PLANT_MOVING=1; content that changes all the same (=live) is a diagnostic only.
+- Linux: 2366 / 2366 at the 743 display, all 17 pages judged.

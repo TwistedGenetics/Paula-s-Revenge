@@ -19,10 +19,18 @@ Kind: APP = a fault in Paula; TEST = a fault in our tests; INFRA = the build mac
 | 51981937420 (PW.7) | Machine stopped answering | TEST: NEW-091, explained here | 9af4158 | As above |
 | 52098351126 (PW.8) | Whole test 2355 / 2362 | TEST (NEW-093): the test window became 1280 wide at full size on a display 1024 wide, and presses past its edge can't arrive. The scale was chosen from the size asked for, not the size macOS holds it to | First explained wrongly, see the next line | The next line |
 | 52112416239 (PW.8) | Whole test 2355 / 2363 | TEST: NEW-093 again. My correction rested on a mechanism that gave the same seven failures on Linux but was not the Mac's: I had not looked for other display sizes that fit as well. Also NEW-094: MUTATOR's paint 46.2 ms, limit 43.9, cause not established | The final size first, then the scale; passed natively in 52135864162 and 52139830015 | `UI2_MAC_DISPLAY` at 681, 743 and 768; planted control. NEW-094: a retired skin; the owner put it outside a studio beta (27 Dec 2026). Measured and said, same limit |
+| 52283409038 (PW.9) | Whole test 2395 / 2396; the same section alone | TEST (NEW-098): two pictures of a page compared pixel for pixel while parts of it moved by themselves: RADIO asking the internet for stations, the plug-in list scanning, the spectrum before its first reading. The Linux machine has no internet and no plug-ins, so it never showed | The test waits for the first reading, brings a station and a plug-in of its own, and compares only what is seen to be still. The spectrum's place reproduced to the pixel (386, 858, 1018 x 2) | Planted controls: one colour a shade wrong is caught on all 17 pages; UI2_PLANT_MOVING=1 gives the Mac's failure, =live a diagnostic only. Readiness line 13 |
 
 ## Which checks stop what (validation levels: CLAUDE.md)
 A studio beta stops on any failed check in `ui2_test`, the engine suites, project files, launch, signing or the DMG. Lines marked **EXTENDED** (today only MUTATOR's paint time) are measured, reported
 with their unchanged limit and never called passed.
+
+## What a test may stop a build for (owner, 28 Dec 2026; docs/tasks/PW9_RECOVERY_AND_DELIVERY_2026-12-28.md s3)
+**Automated tests must distinguish actual product defects from environmental variation and nondeterministic interface content.**
+- Mandatory gates: compilation; the app's launch; crashes and memory safety; the audio engine; project integrity and compatibility; core functions; genuine interface defects.
+- Live meters, the spectrum, loading messages, scan progress and the like never fail a still picture's comparison on their own. Hold them still with fixtures, check that the picture is
+  still before comparing, and compare exactly. What moves all the same is left out, said (EXTENDED) and never called passed.
+- Every such comparison carries a planted fault: one that is really wrong must be caught in what is left.
 
 ## 2. Readiness checklist (every line answered with evidence in the build's report)
 | | Before a paid Mac run | How |
@@ -39,6 +47,7 @@ with their unchanged limit and never called passed.
 | 10 | Past failures | Every line of part 1 covered; none recurred, or the recurrence explained |
 | 11 | Delivery-only steps | Anything the full build does and the preflight does not (Intel half, engine suites, page pictures, launch, disk image) looked at against the change |
 | 12 | An explanation is not a proof | Before a paid run rests on a cause worked out on Linux: list what else would give the same result, and what in the Mac's own log tells them apart |
+| 13 | What Linux doesn't have | A new test that shows pages: internet, plug-ins, sound devices and a slow first second change them on a Mac. Hold them still, or say why they can't matter |
 
 ## 3. Repeated compiling
 The preflight compiles once and hands its programs to four machines. The delivery build compiles again because it is universal (Apple Silicon and Intel) and the
