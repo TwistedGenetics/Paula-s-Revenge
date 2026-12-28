@@ -4,6 +4,7 @@
 #include "engine/Song.h"
 #include "engine/Commands.h"
 #include <cstdio>
+#include <cstring>
 #include <cmath>
 #include <memory>
 #include <random>

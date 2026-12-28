@@ -1,0 +1,91 @@
+// Paula's Revenge - (item 34) TWISTED DRUM LAB: the instrument against the same drums written out on ordinary tracks, its timing against the arithmetic, its patterns' changes
+#include "engine/Player.h"
+#include "engine/DrumLab.h"
+#include "engine/BuiltinSynths.h"
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <random>
+#include <string>
+using namespace prv;
+static int failed = 0, checks = 0; static std::string bad;
+static void add (const std::string& s) { bad += (bad.empty() ? "" : "; ") + s; }
+static void check (const char* what) { ++checks; if (! bad.empty()) ++failed; std::printf ("%s %s%s%s\n", bad.empty() ? "PASS" : "FAIL", what, bad.empty() ? "" : " - WRONG: ", bad.c_str()); bad.clear(); }
+constexpr int LAB = 20;
+static Instrument drum (int k) { Instrument in; const int len = 900 + 700 * k; std::mt19937 g ((unsigned) k); for (int i = 0; i < len; ++i) in.data.push_back ((int16_t) (15000 * std::sin (i * (0.03 + 0.02 * k)) * std::exp (-i / (300.0 + 100 * k)) + (k % 3 == 1 ? (int) (g() % 6000) - 3000 : 0))); in.volume = 50 - k; in.amigaPan = false; in.pan = 128 + (k % 2 ? 30 : -30) * (k > 0); in.name = "D" + std::to_string (k); return in; }
+static std::unique_ptr<Song> song (int lines = 32) { auto s = std::make_unique<Song>(); s->numTracks = 16; s->blocks.assign (2, Block {}); for (auto& b : s->blocks) b.lines = lines; s->sequence = { 0, 0, 1 }; s->tempo = 174; makeDrumLab (s->instruments[LAB]); return s; }
+static DrumKit& kit (Song& s) { return *s.instruments[LAB].kit.get(); }
+static Cell trig (int pattern) { Cell c; c.note = (uint8_t) (37 + pattern); c.instr = LAB + 1; return c; }
+static PaulaOptions clean() { PaulaOptions o; o.model = PaulaOptions::Model::Clean; return o; }   // (the A500's own high-pass leaves a tail after each hit)
+struct Out { std::vector<float> l, r; };
+static Out play (Song& s, int samples, int chunk = 512, std::function<void (Player&, int)> at = {}, bool asSong = false, double rate = 48000, PaulaOptions o = clean(), bool start = true)
+{
+    auto p = std::make_unique<Player>(); p->options = o; p->setSampleRate (rate); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+    p->setSong (&s); p->synths().syncNow (s, rate); p->mixer().syncEffectsNow (s.mixer); p->forceMixPath = true; if (start) { if (asSong) p->playSong(); else p->playBlock (0); }
+    Out x; x.l.resize ((size_t) samples); x.r = x.l; std::mt19937 g (7);
+    for (int d = 0; d < samples;) { const int n = std::min (samples - d, chunk > 0 ? chunk : 1 + (int) (g() % 900)); if (at) at (*p, d); p->render (x.l.data() + d, x.r.data() + d, n); d += n; }
+    return x;
+}
+static double apart (const Out& a, const Out& b) { double w = 0; for (size_t i = 0; i < a.l.size(); ++i) w = std::max ({ w, (double) std::abs (a.l[i] - b.l[i]), (double) std::abs (a.r[i] - b.r[i]) }); return w; }
+static double peak (const Out& a) { double w = 0; for (float v : a.l) w = std::max (w, (double) std::abs (v)); return w; }
+static Instrument tick() { Instrument in; in.data.assign (60, 20000); in.volume = 64; in.amigaPan = false; return in; }
+static std::vector<int> starts (const Out& o) { std::vector<int> v; int quiet = 1000; for (size_t i = 0; i < o.l.size(); ++i) { const bool on = std::abs (o.l[i]) + std::abs (o.r[i]) > 0.004f; if (on && quiet > 60) v.push_back ((int) i); quiet = on ? 0 : quiet + 1; } return v; }
+
+int main()
+{
+    // 1. a full kit through one channel is what the same drums on their own tracks are, sample for sample: simultaneous hits, velocity, pitch, pan, envelopes, filters, FX commands, delays, rolls SPD can hold
+    const PaulaOptions::Model models[] = { PaulaOptions::Model::A500, PaulaOptions::Model::Clean, PaulaOptions::Model::S950 };
+    for (auto model : models) for (int shaped = 0; shaped < 2; ++shaped)
+    {
+        PaulaOptions o; o.model = model; o.crunch8ch = false; auto a = song(), b = song(); auto& k = kit (*a); std::mt19937 g (11);
+        for (int l = 0; l < 16; ++l) { auto in = drum (l); if (shaped) { if (l % 3 == 0) { in.volEnv = { true, 0.001f, 0.05f, 0.4f, 0.05f }; } if (l % 4 == 1) { in.filter = FilterType::LowPass; in.cutoff = 3000; in.filterEnvAmount = 2; } if (l == 5) { in.eq.band[0].on = true; in.eq.band[0].gain = 6; } } k.setLane (l, in, in.name); b->instruments[(size_t) l] = in; }
+        for (int s = 0; s < 32; ++s) for (int l = 0; l < 16; ++l) if (g() % 3 == 0)
+        {
+            DrumStep st; st.vel = (uint8_t) (20 + g() % 108); st.pitch = (int8_t) ((int) (g() % 13) - 6); if (g() % 5 == 0) { st.cmd = 0xA; st.param = 0x04; } k.pattern[0].at (l, s) = st; b->blocks[0].at (s, l) = DrumKit::cellFor (st, l);
+        }
+        k.compile (0); a->blocks[0].at (0, 0) = trig (0); const int len = 48000 * 5; const auto x = play (*a, len, 512, {}, false, 48000, o), y = play (*b, len, 512, {}, false, 48000, o);
+        if (peak (y) < 0.1) add ("nothing plays"); if (const double w = apart (x, y); w > 1e-5) add ("model " + std::to_string ((int) model) + (shaped ? ", shaped" : "") + ": furthest apart " + std::to_string (w) + " of " + std::to_string (peak (y)));
+        auto c = song(); c->instruments[LAB] = a->instruments[LAB]; c->blocks[0].at (0, 0) = trig (0); if (apart (x, play (*c, len, 512, {}, false, 48000, o)) != 0) add ("a copy of the kit plays differently");
+    }
+    check ("16 lanes through one channel are the same drums on 16 tracks, sample for sample (3 machines; with envelopes, filters and EQ)");
+    // 2. where hits start: rolls, delays, tempo and SPD changes, any buffer, long runs
+    const double L = 48000 * 2.5 / 174 * 6;
+    auto expect = [&] (const char* what, Song& s, const std::vector<double>& want, int len, std::function<void (Player&, int)> f = {}, bool asSong = false, bool begin = true)
+    {
+        for (int chunk : { 512, 1, 100, 0 }) { if (chunk == 1 && f) continue; const auto got = starts (play (s, len, chunk, f, asSong, 48000, clean(), begin)); double off = got.size() == want.size() ? 0 : 1e9; for (size_t i = 0; i < std::min (got.size(), want.size()); ++i) off = std::max (off, std::abs (got[i] - got[0] - (want[i] - want[0]))); if (off > 1.5) { std::string g; for (size_t i = 0; i < std::min<size_t> (got.size(), 14); ++i) g += std::to_string ((got[i] - (got.empty() ? 0 : got[0])) / L).substr (0, 5) + " "; add (std::string (what) + " in pieces of " + std::to_string (chunk) + ": " + g); break; } }
+    };
+    auto four = [&] (Song& s, int p, int every, int off = 0) { auto& k = kit (s); k.setLane (0, tick(), "T"); for (int l = off; l < k.pattern[(size_t) p].lines(); l += every) k.pattern[(size_t) p].at (0, l).vel = 127; k.compile (p); };
+    { auto s = song(); four (*s, 0, 32); auto& k = kit (*s); for (int h = 2; h <= 6; ++h) { auto& st = k.pattern[0].at (0, 4 * (h - 1)); st.vel = 120; st.hits = (uint8_t) h; } k.pattern[0].at (0, 28).vel = 100; k.pattern[0].at (0, 28).late = 3; k.pattern[0].at (0, 30) = { 100, 0, 2, 2, 0, 0 }; k.compile (0); s->blocks[0].at (0, 3) = trig (0);
+      std::vector<double> w { 0 }; for (int h = 2; h <= 6; ++h) for (int q = 0; q < h; ++q) w.push_back (L * (4 * (h - 1) + (double) q / h)); w.push_back (L * 28.5); w.push_back (L * (30 + 1.0 / 3)); w.push_back (L * (30 + 2.0 / 3)); expect ("rolls of 2 to 6 and delays", *s, w, (int) (L * 32) - 50); }
+    { auto s = song(); four (*s, 0, 4); s->blocks[0].at (0, 0) = trig (0); s->blocks[0].at (6, 5).cmd = 0xF; s->blocks[0].at (6, 5).param = 87; s->blocks[0].at (18, 5).cmd = 0xF; s->blocks[0].at (18, 5).param = 3; s->blocks[0].at (25, 5).cmd = 0xE; s->blocks[0].at (25, 5).param = 0xE1; s->blocks[0].at (31, 5).cmd = 0xF; s->blocks[0].at (31, 5).param = 174;
+      std::vector<double> w; double t = 0; for (int l = 0; l < 32; ++l) { const double len = l < 6 ? 1 : l < 18 ? 2 : 1; if (l % 4 == 0 && l < 25) w.push_back (t * L); t += len; } w.push_back (0); w.pop_back();
+      const auto got = starts (play (*s, (int) (L * 41))); bool ok = got.size() >= w.size(); for (size_t i = 0; ok && i < w.size(); ++i) ok = std::abs (got[i] - got[0] - w[i]) < 1.5; if (! ok) { std::string g; for (int v : got) g += std::to_string ((v - got[0]) / L).substr (0, 5) + " "; add ("tempo and SPD changed on the way: " + g); } }
+    { auto s = song(); four (*s, 0, 8); s->blocks[0].at (0, 0) = trig (0); auto t = song(); t->instruments[0] = tick(); for (int l = 0; l < 32; l += 8) t->blocks[0].at (l, 0) = { 37, 1, 0xC, 64 }; const int len = 48000 * 60; const auto x = starts (play (*s, len)), y = starts (play (*t, len)); if (x != y) add ("a minute of it leaves the tracker's own beat: " + std::to_string (x.size()) + " / " + std::to_string (y.size())); }
+    { auto s = song(); four (*s, 0, 4); auto c = trig (0); c.cmd = 0xE; c.param = 0xD2; s->blocks[0].at (4, 0) = c; std::vector<double> w; for (int l = 0; l < 27; l += 4) w.push_back (L * (l + 4 + 1.0 / 3)); expect ("started two ticks into a line (EDx)", *s, w, (int) (L * 31)); }
+    { auto s = song(); four (*s, 0, 4); auto c = trig (0); c.cmd = cmdLetter ('M'); c.param = 0x20; s->blocks[0].at (4, 0) = c; std::vector<double> w; for (int l = 0; l < 27; l += 4) w.push_back (L * (l + 4.25)); expect ("started between two ticks (Mxx)", *s, w, (int) (L * 31)); }
+    check ("rolls and delays at their exact samples; a tempo, SPD or line delay on the way; a minute without drift; a start between ticks; buffers of 1 to 900");
+    // 3. patterns change as asked; the block's loop, OFF, jumps, STOP
+    for (auto how : { DrumChange::Now, DrumChange::NextBar, DrumChange::PatternEnd })
+    {
+        auto s = song (64); four (*s, 0, 4); four (*s, 1, 4, 2); kit (*s).change = how; s->blocks[0].at (0, 0) = trig (0); s->blocks[0].at (7, 0) = trig (1);
+        const int from = how == DrumChange::Now ? 7 : how == DrumChange::NextBar ? 16 : 32; std::vector<double> w; for (int l = 0; l < from; l += 4) w.push_back (L * l); for (int l = from + 2; l < 63; l += 4) w.push_back (L * l); expect (how == DrumChange::Now ? "AT ONCE" : how == DrumChange::NextBar ? "AT THE NEXT BAR" : "AT THE PATTERN'S END", *s, w, (int) (L * 63));
+    }
+    { auto s = song (32); four (*s, 0, 4); for (auto how : { DrumChange::Now, DrumChange::NextBar, DrumChange::PatternEnd }) { kit (*s).change = how; s->blocks[0].at (0, 0) = trig (0); std::vector<double> w; for (int l = 0; l < 95; l += 4) w.push_back (L * l); expect ("started again by each pass of its block", *s, w, (int) (L * 95)); } }
+    { auto s = song (32); four (*s, 0, 4); s->blocks[0].at (0, 0) = trig (0); s->blocks[0].at (9, 0).note = kNoteOff; expect ("OFF", *s, { 0, L * 4, L * 8 }, (int) (L * 31)); }
+    { auto s = song (32); four (*s, 0, 4); s->blocks[0].at (0, 0) = trig (0); s->instruments[0].data.assign (50, 0); s->blocks[0].at (9, 0) = { 37, 1, 0, 0 }; expect ("another instrument's note on its track", *s, { 0, L * 4, L * 8 }, (int) (L * 31)); }
+    { auto s = song (32); four (*s, 0, 4); s->blocks[0].at (0, 0) = trig (0); s->blocks[0].at (5, 3).cmd = 0xD; s->sequence = { 0, 1 }; s->blocks[1].at (6, 2) = { kNoteOff, 0, 0, 0 }; std::vector<double> w; for (int l = 0; l < 30; l += 4) w.push_back (L * l); expect ("a jump: it plays on until told otherwise", *s, w, (int) (L * 29), {}, true); }
+    { auto s = song (32); four (*s, 0, 4); s->blocks[0].at (0, 0) = trig (0); int n = 0; for (int chunk : { 512 }) { const auto got = starts (play (*s, (int) (L * 30), chunk, [&] (Player& p, int d) { if (d > L * 9 && n++ == 0) p.stop(); })); if (got.size() != 3) add ("STOP: " + std::to_string (got.size()) + " hits"); } }
+    // from the keys: with the song stopped it keeps the song's tempo; while it plays it comes in with the next line; the key up ends it
+    { auto s = song (32); four (*s, 0, 4); int n = 0; std::vector<double> w; for (int l = 0; l < 20; l += 4) w.push_back (L * l); const auto got = starts (play (*s, (int) (L * 30), 512, [&] (Player& p, int d) { if (n == 0) { p.jamNoteOn (37, LAB, 127); ++n; } if (n == 1 && d > L * 17) { p.jamNoteOff (37); ++n; } }, false, 48000, clean(), false)); bool ok = got.size() == w.size(); for (size_t i = 0; ok && i < w.size(); ++i) ok = std::abs (got[i] - got[0] - w[i]) < 1.5; if (! ok) add ("a key with the song stopped: " + std::to_string (got.size()) + " hits"); }
+    { auto s = song (32); four (*s, 0, 4); s->instruments[0] = tick(); s->blocks[0].at (0, 1) = { 37, 1, 0, 0 }; int n = 0; const auto got = starts (play (*s, (int) (L * 14), 512, [&] (Player& p, int d) { if (n == 0 && d > L * 2.3) { p.jamNoteOn (37, LAB, 127); ++n; } })); if (got.size() != 4 || std::abs (got[1] - got[0] - L * 3) > 2 || std::abs (got[2] - got[0] - L * 7) > 2) add ("a key while the song plays: not with the next line"); }
+    check ("a pattern asked for comes at once, at the next bar or at the end; its block's loop, OFF, another note, a jump, STOP; the keys, stopped and playing");
+    // 4. mute, solo, velocity of the trigger, a lane's own effect and modulation, the tails after OFF; other instruments' output untouched
+    {
+        auto s = song(); auto& k = kit (*s); k.setLane (0, tick(), "A"); k.setLane (1, tick(), "B"); for (int l = 0; l < 32; l += 8) { k.pattern[0].at (0, l).vel = 127; k.pattern[0].at (1, l + 4).vel = 127; } k.compile (0); s->blocks[0].at (0, 0) = trig (0); const int len = (int) (L * 31);
+        auto n = [&] { return starts (play (*s, len)).size(); }; if (n() != 8) add ("both"); k.mute = 1; if (n() != 4) add ("MUTE"); k.mute = 0; k.solo = 2; if (n() != 4) add ("SOLO"); k.solo = 0; const double full = peak (play (*s, len)); s->blocks[0].at (0, 0).cmd = 0xC; s->blocks[0].at (0, 0).param = 32; if (const double h = peak (play (*s, len)); std::abs (h / full - 64.0 / 127) > 0.02) add ("the trigger's Cxx"); s->blocks[0].at (0, 0).cmd = s->blocks[0].at (0, 0).param = 0;
+        const auto dry = play (*s, len); initFxSlot (k.song.mixer.inst[1][0], FxType::Delay); const auto wet = play (*s, len); if (apart (dry, wet) < 0.01) add ("a lane's effect"); s->blocks[0].at (6, 0).note = kNoteOff; const auto cut = play (*s, len); double tail = 0; for (int i = (int) (L * 7); i < (int) (L * 12); ++i) tail = std::max (tail, (double) std::abs (cut.l[(size_t) i])); if (tail < 0.003) add ("its echo is cut by OFF"); s->blocks[0].at (6, 0) = Cell {};
+        k.song.mixer.inst[1][0] = FxSlot {}; auto& in = k.song.instruments[0]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.route[0].target = kModInstStripBase; m.route[0].param = 0; m.route[0].amount = -1.0f; if (apart (dry, play (*s, len)) < 0.01) add ("a lane's modulation");
+    }
+    check ("MUTE, SOLO, the trigger's volume, a lane's effect with its tail, a lane's modulation");
+    std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
+}

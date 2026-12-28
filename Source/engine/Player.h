@@ -257,6 +257,15 @@ public:
         const uint64_t m = instSolo.load (std::memory_order_relaxed);
         return m != 0 && (instrument < 0 || instrument >= kMaxInstruments || ((m >> instrument) & 1) == 0);
     }
+    // (item 34) a Player inside an instrument (DRUM LAB): it has no clock of its own - runTick is the song's tick, at the sample render() starts with - and no output
+    // stage: what it plays goes into the song's own channel. steps: its lines' rolls and delays. All off in the song's own Player, which never sets them
+    bool inner = false; const struct StepSource* steps = nullptr;
+    void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }
+    void startInner (int newBlock);                          // that block from its top, at the next tick; what sounds rings on
+    void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on
+    bool innerAtLine() const { return tick == 0 && firstTickOfRow; }
+    int  innerLine() const { return line; }
+    void strikeTrack (int ch, const Cell& c) { if (song != nullptr && ch >= 0 && ch < kMaxTracks) { const auto m = mode; if (rowLen <= 0) rowLen = samplesPerTick() * speed; processCell (ch, c); if (mode != m) setMode (m); } }
     bool forceMixPath = false;    // tests (and stem renders): use the mixer path even when flat
     CvBus cv;                     // CV out: the app points this at the interface's outputs for each render (all null: no CV)
 
@@ -564,6 +573,7 @@ private:
     bool clockStartPending = false;
     bool clockOwner[kMaxInstruments] {};
     void updateSynths (int numSamples);
+    void tickSynths();
     void sendClock (int kind, int offset);
     double positionInBeats (int seqPos, int line) const;
     bool isSynthVoice (const Voice& v) const;
@@ -610,6 +620,9 @@ private:
     void tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int& trem, int& arp);
     void tickEffects (int ch);
     void scheduleEarlyNotes();
+    bool innerTick = false; double innerRemain = 0.0;
+    struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][6]; bool stepBusy = false;
+    void stepRow (int ch, const Cell& c, int hits, int late);
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;

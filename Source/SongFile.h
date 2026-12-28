@@ -16,6 +16,7 @@ juce::MemoryBlock writeSong (const Song& song);
 int songFileVersion (const juce::File& file);
 // (PW.9, review E01) what a song needs of the app that opens it: its file's version, or - v43 is written since the Production Workflow, and its required
 // chunks grew - a step above it for what only a later build reads. A new required chunk that the last build delivered refuses gets the next step here
+constexpr int kSongLevelDrumLab = 45;             // DLAB (item 34): the first build with TWISTED DRUM LAB on
 constexpr int kSongLevelPw9 = 44;                  // FADE, RTHR: PW.9 on (not a file version: never written)
 int songLevel (const Song&);                       // (a song that needs none of the gated data: 43 or less, 43 said)
 int songFileLevel (const juce::File& file);        // 0: not a song; a v43 one that can't be read: 43 (so it is kept before it is replaced)
@@ -124,4 +125,13 @@ juce::String stemFileName (int stem, const Song* song = nullptr);
 // (PW08) the text of "00 STEMS GUIDE.txt", written beside stems that include a group's: which files add up to the mix, which are inside a group
 juce::String stemsGuide (const Song&, const std::vector<int>& stems);
 std::vector<bool> usedTracks (const Song&);     // tracks with notes (or a plug-in instrument's output)
+
+// ---- (item 34) TWISTED DRUM LAB: its kit (a song's DLAB chunk, a .prvkit file) and one pattern (.prvpat)
+struct DrumKit; struct DrumPattern;
+void writeKit (juce::OutputStream&, const DrumKit&);
+bool readKit (juce::InputStream&, DrumKit&, juce::String& why);
+bool saveKitFile (const DrumKit&, const juce::File&, juce::String& error);
+bool loadKitFile (const juce::File&, DrumKit&, juce::String& error);
+bool savePatternFile (const DrumPattern&, const juce::File&, juce::String& error);
+bool loadPatternFile (const juce::File&, DrumPattern&, juce::String& error);
 } // namespace prv

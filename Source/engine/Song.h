@@ -265,6 +265,18 @@ struct Phrase
     }
 };
 
+// (item 34) an instrument's Drum Lab kit, copied with it as its sample is. Defined in DrumLab.cpp: a kit holds a Song
+struct DrumKit;
+struct KitRef
+{
+    KitRef() noexcept; ~KitRef(); KitRef (const KitRef&); KitRef& operator= (const KitRef&); KitRef (KitRef&&) noexcept; KitRef& operator= (KitRef&&) noexcept;
+    DrumKit* get() const { return p; }
+    void reset (DrumKit* k);                             // (takes it over)
+    explicit operator bool() const { return p != nullptr; }
+private:
+    DrumKit* p = nullptr;
+};
+
 struct Instrument
 {
     std::string name;
@@ -416,6 +428,7 @@ struct Instrument
     bool chord = false;                     // (v0.13 songs: 0xy played chords; converted to #xy on loading)
     bool isPlugin() const { return plugin; }   // (also true for MIDI out: both play through the synth rack)
     bool isBuiltin() const { return plugin && pluginKey.rfind ("SYN:", 0) == 0; }   // a built-in synth (SUB, GRANULAR)
+    bool isDrumLab() const { return plugin && kit && pluginKey == "SYN:DRUMLAB"; }
     bool isChoppage() const { return plugin && pluginKey == "BUILTIN:CHOPPAGE"; }   // (its own Uxy / Sxx / 9xx)
 
     // MIDI out to hardware instead of a sample (plugin is true as well; pluginKey = "MIDI:" + device)
@@ -468,6 +481,7 @@ struct Instrument
     float outGain() const { return outDb <= kOutMinDb ? 0.0f : outDb == 0.0f ? 1.0f : std::pow (10.0f, std::min (outDb, kOutMaxDb) / 20.0f); }
     // (Modulation V4) its modulation bank (LFO 1-8, DRAW 1-4, ENV 1-8) - none until something is mapped. A song with one: the REQUIRED chunk IBNK (v43)
     BankRef bank;
+    KitRef kit;   // (item 34) a TWISTED DRUM LAB's kit - its lanes, their samples and its patterns (DrumLab.h); none for any other instrument. A song with one: the REQUIRED chunk DLAB
     std::vector<HostDial> dials;   // (PW.6) a plug-in instrument's five dials (HDIA)
 
     bool hasData() const { return ! data.empty(); }
@@ -657,7 +671,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -668,6 +682,7 @@ struct Song
         return mixer.master.eq.abUsed();
     }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
+    bool usesDrumLab() const { for (const auto& in : instruments) if (in.kit) return true; return false; }   // (item 34: DLAB)
     bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
     bool usesModNotesByInstrument() const { for (const auto& m : mixer.mods.mod) if (m.on() && m.x.notesInstr >= 0) return true; return false; }   // (item 32: MNIN)
     bool usesInstrumentBanks() const { for (const auto& in : instruments) if (in.bank) return true; return false; }   // (MOD-V4: IBNK)

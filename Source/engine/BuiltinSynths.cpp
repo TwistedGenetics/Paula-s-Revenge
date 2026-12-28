@@ -1,5 +1,7 @@
 // Paula's Revenge - the built-in synths (SUB, GRANULAR)
 #include "BuiltinSynths.h"
+#include "DrumLab.h"
+#include "Mixer.h"
 #include <map>
 #include "ReeseSynth.h"
 #include "RaveSynth.h"
@@ -357,6 +359,10 @@ std::unique_ptr<PluginSynth> createBuiltinSynth (const Instrument& in, double sa
     if (in.pluginKey == kDrum808Key) s = std::make_unique<DrumSynth> (false);
     if (in.pluginKey == kDrum909Key) s = std::make_unique<DrumSynth> (true);
     if (in.pluginKey == kGrainKey) s = std::make_unique<GrainSynth>();
+    if (in.pluginKey == kDrumLabKey && in.kit)   // (item 34: its lanes' effects made here, never on the audio thread)
+    {
+        auto lab = std::make_unique<DrumLabSynth>(); lab->prepare (sampleRate, 512); lab->mixer().syncEffectsNow (in.kit.get()->song.mixer); return lab;
+    }
     if (s) s->prepare (sampleRate, 4096);
     return s;
 }

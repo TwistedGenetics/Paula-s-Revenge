@@ -1,5 +1,6 @@
 // Paula's Revenge - replayer and Paula-style output stage
 #include "Player.h"
+#include "DrumLab.h"
 #include "Commands.h"
 #include "FxIdentity.h"
 #include "Groove.h"
@@ -995,6 +996,8 @@ void Player::processRow()
         const auto& in = song->instruments[(size_t) i];
         if (in.layered() && in.layerTrack < nt && in.layerFrom < nt && layerOf[in.layerTrack] < 0) layerOf[in.layerTrack] = i;
     }
+    const StepTiming* stepRowNow = steps != nullptr ? steps->row (block, line) : nullptr;
+    if (steps != nullptr) { for (auto& t : stepHits) for (auto& h : t) h.left = -1; stepBusy = false; }
     for (int ch = 0; ch < kMaxTracks; ++ch)
     {
         if (ch < song->numTracks)
@@ -1028,6 +1031,7 @@ void Player::processRow()
             dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
             if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
+            if (stepRowNow != nullptr) { stepRow (ch, c, stepRowNow[ch].hits, stepRowNow[ch].late); continue; }   // (item 34)
             processCell (ch, c);
         }
         else voices[ch].active = false;
@@ -1035,6 +1039,31 @@ void Player::processRow()
     scheduleEarlyNotes();
     uiSeqPos = seqPos; uiBlock = block; uiLine = line;
     uiSpeed = speed; uiTempo = tempo; uiLed = ledOn;
+}
+
+// (item 34) a step of a DRUM LAB: its note after `late` ticks, and a roll's hits evenly over what is left of the line - each at its own sample, whatever SPD is
+void Player::stepRow (int ch, const Cell& c, int hits, int late)
+{
+    if (c.note == 0 || (hits <= 1 && late <= 0)) { processCell (ch, c); return; }
+    const double from = std::min (rowLen, late * samplesPerTick()), gap = (rowLen - from) / std::max (1, hits);
+    if (late > 0) processCell (ch, Cell {}); else processCell (ch, c);
+    for (int k = late > 0 ? 0 : 1; k < std::min (hits, 6); ++k)
+    {
+        const double at = from + k * gap; if (at >= rowLen) break;   // (a delay past its own line never sounds, as EDx)
+        // on a tick: the very sample the song's tick comes at, counted as render() counts it. Between two: rounded up, as a tick is
+        const double ticks = at / samplesPerTick(); const int whole = (int) std::lround (ticks); long long left = 0;
+        if (std::abs (ticks - whole) < 1e-6) { double r = tickRemain; for (int t = 0; t < whole; ++t) { r += samplesPerTick(); while (r > 0.0) { r -= 1.0; ++left; } } }
+        else left = std::max (0ll, (long long) std::ceil (at + tickRemain - 1e-6));
+        stepHits[ch][k] = { c, left, at }; stepBusy = true;
+    }
+}
+void Player::startInner (int newBlock)
+{
+    if (song == nullptr || song->blocks.empty()) return;
+    if (mode == Mode::Stopped) { rng = 0x9E3779B9u; std::fill (blockPass.begin(), blockPass.end(), 0); condBlock = condLine = condSeq = -1; ppq = 0.0; }
+    block = song->safeBlock (newBlock); line = 0; tick = 0; firstTickOfRow = true; breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; ledOn = song->ledFilterAtStart;
+    for (auto& v : voices) v.earlyDone = false;
+    setMode (Mode::Block); ++pass; lastRowOrder = -1;
 }
 
 // M81-MFF on the next line: start that note early, inside this line
@@ -1202,6 +1231,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         }
     }
     if (isSynthVoice (v)) { synthTrigger (v, cell, ch); return; }
+    if (v.synthNote >= 0 && song->instruments[(size_t) v.synthInstr].isDrumLab()) synthRelease (v);   // (item 34: another instrument's note on its channel ends a drum pattern. Other synths ring on, as they always have)
     const auto& in = song->instruments[(size_t) v.instr];
     if (! in.hasData()) { v.active = false; return; }
     if (! instrumentIsOn (v.instr))
@@ -2818,6 +2848,14 @@ void Player::alignInstruments (int nt)
     uiInstLate.store (late, std::memory_order_relaxed);   // (D16: what keys played straight out (DIRECT) still wait for)
 }
 
+// (item 34) the tick just run, for an instrument that follows it (DRUM LAB): `remain` - how far into it this sample is (a part of a sample, 0 or less)
+void Player::tickSynths()
+{
+    if (mode == Mode::Stopped) return;
+    SongTick t; t.offset = chunkPos; t.tick = rowTicks - 1; t.speed = std::max (1, speed); t.samplesPerTick = samplesPerTick(); t.remain = tickRemain - t.samplesPerTick; t.tempo = tempo; t.tempoOverride = tempoOverride;
+    for (int i = 0; i < kMaxInstruments; ++i) if (auto* s = rack.at (i)) s->songTick (t);
+}
+
 void Player::updateSynths (int numSamples)
 {
     (void) numSamples;
@@ -2832,6 +2870,7 @@ void Player::updateSynths (int numSamples)
         const auto& in = song->instruments[(size_t) i];
         s->update (in);
         s->updateSong (*song);
+        s->playerOptions (options);   // (item 34)
         if (in.isMidiOut())
         {
             lead = std::max (lead, -in.midiDelayMs);
@@ -3183,7 +3222,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     // removed, a group or return left with its tail): it comes out, never cut off when the settings alone stop needing the mixer
     bool banksMove = false;   // (MOD-V4: an instrument's bank moves something - the mixer path runs its modulation)
     if (song != nullptr) for (const auto& bi : song->instruments) if (bi.bank && bi.bank.get()->any()) { banksMove = true; break; }
-    const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || banksMove || mixerEngine.dubEver
+    const bool mixActive = song != nullptr && (forceMixPath || inner || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || banksMove || mixerEngine.dubEver
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0 || mixerEngine.holdsAudio());
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
@@ -3276,11 +3315,16 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
         if (mode != Mode::Stopped && song != nullptr)
         {
-            tickRemain -= 1.0;
-            if (tickRemain <= 0.0)
+            if (inner) { if (innerTick) { innerTick = false; tickRemain = innerRemain; doTick(); } }
+            else
             {
-                doTick();
-                tickRemain += samplesPerTick();
+                tickRemain -= 1.0;
+                if (tickRemain <= 0.0)
+                {
+                    doTick();
+                    tickRemain += samplesPerTick();
+                    if (rack.any()) tickSynths();
+                }
             }
             // MIDI clock: 24 a beat (4 lines a beat)
             if (mode != Mode::Stopped)
@@ -3291,6 +3335,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 else nextClock = (long long) std::ceil (ppq * 24.0 - 1e-9);
             }
             stepPhrases();   // (PHRASE: their next lines)
+            if (stepBusy)   // (item 34)
+            {
+                bool more = false;
+                for (int ch = 0; ch < kMaxTracks; ++ch) for (auto& h : stepHits[ch]) if (h.left >= 0) { if (h.left-- == 0) { voices[ch].lateBy = h.lateBy; processCell (ch, h.cell); } else more = true; }
+                stepBusy = more;
+            }
             // micro-moved notes (Mxx) start part-way through a line
             for (int ch = 0; ch < kMaxTracks; ++ch)
             {
@@ -3733,7 +3783,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             mixerEngine.extPauses = pz; mixerEngine.extSkips = sk; mixerEngine.extPaused = pzs; mixerEngine.extSkipped = sks;
         }
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
-        for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
+        if (! inner) for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)
         {
             if (stemAlign == nullptr)
