@@ -12414,7 +12414,7 @@ int main (int argc, char** argv)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
         { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } }, { "pw9Scheme", true, [&] { Ui2Test::pw9Scheme (out); } }, { "pw9Files", true, [&] { Ui2Test::pw9Files (out); } }, { "pw9Fx", true, [&] { Ui2Test::pw9Fx (out); } }, { "pw9Read", true, [&] { Ui2Test::pw9Read (out); } }, { "pw9Keep", true, [&] { Ui2Test::pw9Keep(); } },
-        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } }, { "pw10Logo", true, [&] { Ui2Test::pw10Logo (out); } }, { "windowFacts", true, [&] { Ui2Test::windowFactsControls(); } },
+        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } }, { "pw10Logo", true, [&] { Ui2Test::pw10Logo (out); } }, { "pw10Block", true, [&] { Ui2Test::pw10Block(); } }, { "pw10Meters", true, [&] { Ui2Test::pw10Meters(); } }, { "pw10Instruments", true, [&] { Ui2Test::pw10Instruments(); } }, { "windowFacts", true, [&] { Ui2Test::windowFactsControls(); } },
         { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },

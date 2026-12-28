@@ -1022,6 +1022,7 @@ public:
             fader.setLevels (lvl, lvl);
         }
         else if (kind == Kind::Group) { const float lvl = pt == 1 ? hm.groupPre[index] : pt == 2 ? hm.groupIn[index] : hm.group[index]; fader.setLevels (lvl, lvl); refreshMutes(); }
+        else if (page.outputMeter) fader.show (page.outputMeter());
         else fader.setLevels (hm.outL, hm.outR);
         // (MOD-V4 B) its VOLUME's modulation (the mixer bank): the reach beside the fader, the handle while the dock shows the mixer bank
         {
@@ -3701,6 +3702,9 @@ void MixerPage::tickMeters()
     // 60 frames a second: the strips' meters - the shared meters as heard now (stages 10 / 11: the pattern's track meters read the same)
     if (currentPage == Page::Strips)
     {
+        const auto now = juce::Time::getMillisecondCounter();
+        if (now - metersAt > 250u) for (auto& s : strips) s->fader.clearLevels();   // (not on the screen for a while)
+        metersAt = now;
         heard = proc.heardMeters (meterClock);
         for (auto& s : strips) if (s->isVisible()) s->tick();
     }

@@ -759,6 +759,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     radioBtn.icon = Icon::Radio; autoBtn.icon = Icon::Curve;
     prv::ui::DragReadout::instance = &dragReadout;
 
+    mixer.outputMeter = [this]() -> prv::ui::FaderMeter::Shown { const auto o = outMeter.now(); return { o.l, o.r, o.holdL, o.holdR }; };   // (ticked before the mixer, in the same frame)
     addChildComponent (logoMark);   // (PW.10: shown only while it is on)
     for (auto* c : std::initializer_list<juce::Component*> {
             &helpBtn, &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &zoomOut, &zoomIn, &outMeter,
