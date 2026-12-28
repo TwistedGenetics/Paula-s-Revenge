@@ -235,6 +235,7 @@
         auto press = [&] (const juce::String& t) { if (auto* k = sh.shown().find (t); k != nullptr && k->isEnabled()) { k->triggerClick(); settle(); return true; } bad.add ("no key " + t); return false; };
         auto rgb = [] { return C::current().rgb; }; const auto orig = C::originalPolar().rgb;
         if (! sh.importFile (dir.getChildFile ("Moss_POLAR.json")) || C::current().name != "Moss" || sh.list() != juce::StringArray { "Moss" } || F::chosen().isNotEmpty()) bad.add ("IMPORT: not shown, not listed, or kept before APPLY");
+        pump (2); { juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); auto pf = out.getChildFile ("pw9_colour_scheme_page.png"); pf.deleteFile(); juce::FileOutputStream o (pf); juce::PNGImageFormat().writeImageToStream (im, o); }
         const auto moss = rgb(); press ("CANCEL"); if (rgb() != orig || sh.isVisible()) bad.add ("CANCEL");
         ed.showColours(); press ("MOSS"); if (rgb() != moss) bad.add ("a click on its name"); press ("APPLY"); if (F::chosen() != "Moss" || rgb() != moss || sh.isVisible()) bad.add ("APPLY");
         ed.showColours(); if (! sh.importFile (dir.getChildFile ("Moss_POLAR.json")) || C::current().name != "Moss 2") bad.add ("a second one with the same name: " + C::current().name); if (! sh.saveAs ("NIGHT BUS") || C::current().name != "NIGHT BUS") bad.add ("SAVE AS");
