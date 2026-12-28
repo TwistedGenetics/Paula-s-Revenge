@@ -526,6 +526,13 @@ if(PRV_BUILD_TESTS)
         target_link_options(prv_file_test PRIVATE /STACK:8388608)
     endif()
     add_test(NAME files.robustness COMMAND prv_file_test)
+    # (item 27, STUDY) a track's own grid: timing, other tracks, commands, the file
+    juce_add_console_app(prv_grid_test PRODUCT_NAME "prv_grid_test")
+    juce_generate_juce_header(prv_grid_test)
+    target_sources(prv_grid_test PRIVATE Tests/GridTest.cpp Source/SongFile.cpp)
+    target_compile_definitions(prv_grid_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(prv_grid_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+    add_test(NAME engine.grid COMMAND prv_grid_test)
     # (PW-WP3) projects, Song Notes.md, assets, archives, installers, storage places: made, moved, damaged and interrupted on purpose
     juce_add_console_app(prv_project_test PRODUCT_NAME "prv_project_test")
     juce_generate_juce_header(prv_project_test)

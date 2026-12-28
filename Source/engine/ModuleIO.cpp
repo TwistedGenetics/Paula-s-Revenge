@@ -409,8 +409,12 @@ IOResult loadMED (const std::vector<uint8_t>& bytes, Song& out)
 }
 
 // ===========================================================================
-IOResult saveMOD (const Song& song, std::vector<uint8_t>& out)
+IOResult saveMOD (const Song& song, std::vector<uint8_t>& out, bool withoutGrids)
 {
+    if (const int lost = song.gridNotes(); song.gridTracks() > 0 && ! withoutGrids)
+    {
+        IOResult no; no.error = std::to_string (song.gridTracks()) + " TRACK(S) WITH A GRID OF THEIR OWN (" + std::to_string (lost) + " NOTES) DON'T FIT IN A MOD"; return no;
+    }
     IOResult res;
     out.clear();
 

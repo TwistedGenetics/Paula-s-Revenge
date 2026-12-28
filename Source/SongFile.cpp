@@ -1777,6 +1777,22 @@ juce::MemoryBlock writeSong (const Song& songIn)
             writeEqBands (q, song.mixer.master.eq);
             chunks.push_back ({ "RMEQ", true, q.getMemoryBlock() });
         }
+        // "LGRD" (REQUIRED; item 27 / D7, STUDY: not reviewed): tracks with a grid of their own. Layout 1; how many; for each, by block then track: the block, the track, the
+        // ratio (its lines, the song's), how many cells, the cells. The block's ordinary cells for such a track are empty. An earlier build would play nothing there: it refuses
+        if (song.gridTracks() > 0)
+        {
+            juce::MemoryOutputStream c; c.writeByte (1); c.writeShortBigEndian ((short) song.gridTracks());
+            for (size_t b = 0; b < song.blocks.size(); ++b)
+            {
+                std::vector<const LineGrid*> gs; for (const auto& g : song.blocks[b].grids) gs.push_back (&g); std::sort (gs.begin(), gs.end(), [] (auto* x, auto* y) { return x->track < y->track; });
+                for (const auto* g : gs)
+                {
+                    c.writeShortBigEndian ((short) b); c.writeByte ((char) g->track); c.writeByte ((char) g->num); c.writeByte ((char) g->den); c.writeShortBigEndian ((short) g->cells.size());
+                    for (const auto& x : g->cells) for (uint8_t v : { x.note, x.instr, x.cmd, x.param, x.cmd2, x.param2 }) c.writeByte ((char) v);
+                }
+            }
+            chunks.push_back ({ "LGRD", true, c.getMemoryBlock() });
+        }
         // "FADE" (REQUIRED; PF-007): the song holds FADE OUT commands (E3x / EFx in its pattern) - layout 1, how many, and how many E3x / EFx of a MOD
         // it keeps as marks (command 42). Without it E3x / EFx are a MOD's and play nothing. An earlier build would play the notes hard over each other: it refuses the song
         if (fadeCount.first > 0)
@@ -1981,7 +1997,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.gridTracks() > 0 ? kSongLevelPw9 + 1 : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -1990,6 +2006,24 @@ int songFileLevel (const juce::File& file)
     if (version != 43) return version;
     auto s = std::make_unique<Song>(); juce::String why;
     return readSong (mb.getData(), mb.getSize(), *s, why) ? songLevel (*s) : 43;
+}
+
+static bool applyLineGrids (const juce::MemoryBlock& data, Song& s)
+{
+    juce::MemoryInputStream r (data, false); auto left = [&] { return r.getNumBytesRemaining(); };
+    if (left() < 3 || r.readByte() != 1) return false;
+    const int n = (uint16_t) r.readShortBigEndian(); int last = -1; if (n < 1) return false;
+    for (int i = 0; i < n; ++i)
+    {
+        if (left() < 7) return false;
+        const int b = (uint16_t) r.readShortBigEndian(), t = (uint8_t) r.readByte(); LineGrid g; g.track = t; g.num = (uint8_t) r.readByte(); g.den = (uint8_t) r.readByte(); const int cells = (uint16_t) r.readShortBigEndian();
+        if (b >= (int) s.blocks.size() || t >= kMaxTracks || ! LineGrid::known (g.num, g.den) || b * kMaxTracks + t <= last || cells > LineGrid::count (kMaxLines, g.num, g.den) || left() < cells * 6) return false;
+        last = b * kMaxTracks + t;
+        for (int k = 0; k < cells; ++k) { Cell c; for (uint8_t* v : { &c.note, &c.instr, &c.cmd, &c.param, &c.cmd2, &c.param2 }) *v = (uint8_t) r.readByte(); g.cells.push_back (c); }
+        for (int l = 0; l < s.blocks[(size_t) b].lines; ++l) if (! (s.blocks[(size_t) b].at (l, t) == Cell {})) return false;   // (two sets of notes for one track: not something this writes)
+        s.blocks[(size_t) b].grids.push_back (std::move (g));
+    }
+    return left() == 0;
 }
 
 bool readSong (const void* data, size_t size, Song& out, juce::String& error) { return readSongLimited (data, size, out, error, kMaxUnpacked); }
@@ -2764,15 +2798,22 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR" });
+        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "LGRD" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "LGRD" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
+        bool haveGrids = false;
+        for (const auto& ch : res.chunks)   // (item 27, STUDY: before what counts the song's cells)
+            if (ch.tag == "LGRD")
+            {
+                if (haveGrids || ! applyLineGrids (ch.data, s)) { error = "This song's file is damaged: its tracks' own grids " + juce::String (haveGrids ? "are in it twice" : "don't read") + "."; return false; }
+                haveGrids = true;
+            }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
             if (ch.tag == "INS8")
             {

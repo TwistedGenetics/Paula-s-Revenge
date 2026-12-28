@@ -610,6 +610,13 @@ private:
     void tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int& trem, int& arp);
     void tickEffects (int ch);
     void scheduleEarlyNotes();
+    // (item 27, STUDY: option B) a track's own grid: the song's clock stays the only one; what starts inside a song line starts at its exact sample
+    void scheduleGrids();
+    void fireGrid (int ch);
+    void gridEarly (const LineGrid& g, int k, int ch);
+    struct GridRun { long long left = -1; int block = 0, k = 0; } gridRun[kMaxTracks];
+    bool gridBusy = false;
+    double lineScale = 1.0;     // (a grid's line in song lines, while one of its cells is handled; else 1)
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;
@@ -724,7 +731,7 @@ private:
     const Song* song = nullptr;
     double sampleRate = 44100.0;
     Mode mode = Mode::Stopped;
-    void setMode (Mode m) { mode = m; uiMode.store ((int) m, std::memory_order_relaxed); }   // (MF-003: every change, published)
+    void setMode (Mode m) { mode = m; for (auto& g : gridRun) g.left = -1; gridBusy = false; uiMode.store ((int) m, std::memory_order_relaxed); }   // (MF-003: every change, published)
 
     Voice voices[kVoices];
 

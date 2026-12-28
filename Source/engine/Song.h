@@ -171,12 +171,28 @@ struct AutoLane
     void sort() { std::stable_sort (points.begin(), points.end(), [] (const AutoPoint& x, const AutoPoint& y) { return x.pos < y.pos; }); }
 };
 
+// (item 27 / D7, STUDY: not reviewed, nothing in the app makes one) a track of a block with a grid of its own: `num` of its lines in the time of `den` of the
+// song's. Its line k starts at k * den / num song lines from the block's top - always worked out from the block, never from the line before, so nothing adds up
+struct LineGrid
+{
+    int track = 0; uint8_t num = 3, den = 2;
+    std::vector<Cell> cells;                 // (its own lines; the block's ordinary cells for this track stay empty)
+    static bool known (int n, int d) { return (n == 3 && d == 2) || (n == 3 && d == 4) || (n == 4 && d == 3); }
+    static int count (int lines, int n, int d) { return (lines * n + d - 1) / d; }   // those that start inside the block
+    int startsOn (int line) const { return (line * num) % den == 0 ? line * num / den : -1; }       // the one that starts with this song line
+    int startsInside (int line) const { const int k = line * num / den + 1; return k * den < (line + 1) * num ? k : -1; }   // the one that starts after it and before the next (never two)
+    double into (int k, int line) const { return (double) (k * den - line * num) / num; }            // how far into that song line (0..1)
+    bool operator== (const LineGrid& o) const { return track == o.track && num == o.num && den == o.den && cells == o.cells; }
+};
+
 struct Block
 {
     int lines = kDefaultLines;
     std::string name;                  // shown in the sequence list (empty = none)
     std::vector<std::array<Cell, kMaxTracks>> rows = std::vector<std::array<Cell, kMaxTracks>> (kMaxLines);
     std::vector<AutoLane> lanes;       // AUTOMATION envelopes
+    std::vector<LineGrid> grids;       // (item 27, STUDY) tracks with a grid of their own: copied, cloned and moved with the block
+    const LineGrid* grid (int track) const { for (const auto& g : grids) if (g.track == track) return &g; return nullptr; }
     AutoLane* lane (int target, int param) { for (auto& l : lanes) if (l.target == target && l.param == param) return &l; return nullptr; }
     const AutoLane* lane (int target, int param) const { for (auto& l : lanes) if (l.target == target && l.param == param) return &l; return nullptr; }
 
@@ -641,23 +657,30 @@ struct Song
     // (Production Workflow item 30) v43: an instrument remembers where its sample came from - written only by such a song
     // (item 24) a muted note anywhere in the song (the REQUIRED NMUT chunk; v43)
     // (PF-007) the pattern's fades and the kept ProTracker marks: how many of each
+    template <typename Fn> void eachCell (Fn&& fn) const   // every cell the pattern holds, those of a track's own grid too (item 27, STUDY)
+    {
+        for (const auto& b : blocks) { for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) fn (b.at (l, t)); for (const auto& g : b.grids) for (const auto& c : g.cells) fn (c); }
+    }
     std::pair<int, int> fades() const
     {
         std::pair<int, int> n { 0, 0 };
-        for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n.first += isFadeCommand (c.cmd, c.param) + isFadeCommand (c.cmd2, c.param2); n.second += (c.cmd == kCmdPtLegacy) + (c.cmd2 == kCmdPtLegacy); }
+        eachCell ([&] (const Cell& c) { n.first += isFadeCommand (c.cmd, c.param) + isFadeCommand (c.cmd2, c.param2); n.second += (c.cmd == kCmdPtLegacy) + (c.cmd2 == kCmdPtLegacy); });
         return n;
     }
-    int reverbThrows() const { int n = 0; for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n += (c.cmd == kCmdVerb) + (c.cmd2 == kCmdVerb); } return n; }   // (PF-013)
+    int reverbThrows() const { int n = 0; eachCell ([&] (const Cell& c) { n += (c.cmd == kCmdVerb) + (c.cmd2 == kCmdVerb); }); return n; }   // (PF-013)
+    // (item 27, STUDY) every cell the song plays, those of a track's own grid too
+    int gridNotes() const { int n = 0; for (const auto& b : blocks) for (const auto& g : b.grids) for (const auto& c : g.cells) n += c.note != 0; return n; }   // (what a MOD can't hold: asked about before SAVE MOD)
+    int gridTracks() const { int n = 0; for (const auto& b : blocks) n += (int) b.grids.size(); return n; }
     // what a module or a song from before fades holds as E3x / EFx never was a fade: kept, and silent
     void keepProTrackerFades()
     {
         for (auto& b : blocks) for (auto& r : b.rows) for (auto& c : r) { if (isFadeCommand (c.cmd, c.param)) c.cmd = kCmdPtLegacy; if (isFadeCommand (c.cmd2, c.param2)) c.cmd2 = kCmdPtLegacy; }
     }
-    int mutedNotes() const { int n = 0; for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) n += b.at (l, t).muted(); return n; }
-    bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
+    int mutedNotes() const { int n = 0; eachCell ([&] (const Cell& c) { n += c.muted(); }); return n; }
+    bool usesMutedNotes() const { return mutedNotes() > 0; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || gridTracks() > 0 || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

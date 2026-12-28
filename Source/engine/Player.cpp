@@ -901,7 +901,7 @@ double Player::samplesPerTick() const
     return sampleRate * 2.5 / std::max (1.0, bpm);
 }
 
-double Player::lineSamples() const { return samplesPerTick() * speed; }
+double Player::lineSamples() const { return samplesPerTick() * speed * lineScale; }
 
 void Player::doTick()
 {
@@ -959,6 +959,16 @@ void Player::processRow()
 {
     breakLine = jumpPos = loopJumpLine = -1;
     const Block& b = song->blocks[(size_t) block];
+    // (item 27, STUDY) the cell that starts with this song line: a track's own grid has one only where its line and the song's meet
+    static const Cell noCell {};
+    const bool grids = ! b.grids.empty();
+    if (gridBusy) for (int ch = 0; ch < kMaxTracks; ++ch) if (gridRun[ch].left >= 0) fireGrid (ch);   // (the clock was sped up inside the line: late, never lost)
+    auto cellAt = [&] (int ch) -> const Cell&
+    {
+        if (! grids) return b.at (line, ch);
+        const auto* g = b.grid (ch); if (g == nullptr) return b.at (line, ch);
+        const int k = g->startsOn (line); return k >= 0 && k < (int) g->cells.size() ? g->cells[(size_t) k] : noCell;
+    };
     // CONDITIONS: a block starts a new pass when it's entered (another block or position before it) or
     // playback goes back into it (a looping block, the song's end); a repeated line (EEx) isn't one
     {
@@ -974,7 +984,7 @@ void Player::processRow()
     const int nt = std::min (song->numTracks, kMaxTracks);
     for (int ch = 0; ch < nt; ++ch)
     {
-        const Cell& c = b.at (line, ch);
+        const Cell& c = cellAt (ch);
         uint8_t chance = 0, cond = 0;
         plays[ch] = ! c.muted()                                                           // (item 24) a muted note: nothing of the cell plays
                  && ! (c.has (C_K, chance) && (nextRandom() % 255u) >= chance)          // Kxx: this step doesn't play this time
@@ -984,7 +994,7 @@ void Player::processRow()
     {
         int sp = speed, bpm = tempo, again = 0;
         auto timing = [&] (uint8_t cm, uint8_t pa) { if (cm == 0xF && pa > 0) { if (pa < 0x20) sp = pa; else bpm = pa; } else if (cm == 0xE && (pa >> 4) == 0xE) again = pa & 15; };
-        for (int ch = 0; ch < nt; ++ch) if (plays[ch]) { const Cell& c = b.at (line, ch); timing (c.cmd, c.param); timing (c.cmd2, c.param2); }
+        for (int ch = 0; ch < nt; ++ch) if (plays[ch]) { const Cell& c = cellAt (ch); timing (c.cmd, c.param); timing (c.cmd2, c.param2); }
         rowLen = sampleRate * 2.5 / std::max (1.0, tempoOverride > 0 ? tempoOverride : (double) bpm) * std::max (1, sp) * (1 + again);
     }
     // (v0.95) LAYER: an instrument playing another track's notes on its own track
@@ -999,12 +1009,14 @@ void Player::processRow()
     {
         if (ch < song->numTracks)
         {
-            const Cell* cp = &b.at (line, ch);
+            const auto* own = grids ? b.grid (ch) : nullptr;
+            if (own != nullptr && own->startsOn (line) < 0) continue;   // (its last cell goes on)
+            const Cell* cp = &cellAt (ch);
             Cell layerCell;
             if (const int li = layerOf[ch]; li >= 0 && cp->note == 0 && cp->instr == 0)
             {
                 const int from = song->instruments[(size_t) li].layerFrom;
-                const Cell& s = b.at (line, from);
+                const Cell& s = cellAt (from);
                 if (plays[from] && s.note != 0 && (s.note == kNoteOff || s.note <= kNoteMax))
                 {
                     // the note (or OFF), with its volume and its timing (a micro-move, a note delay) - this track's own effects stay
@@ -1027,14 +1039,73 @@ void Player::processRow()
             static const Cell silent {};
             dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
-            if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
+            if (cp != &layerCell && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
+            if (own != nullptr)
+            {
+                const double len = rowLen; lineScale = (double) own->den / own->num; rowLen *= lineScale;
+                processCell (ch, c); gridEarly (*own, own->startsOn (line), ch);
+                rowLen = len; lineScale = 1.0; if (mode == Mode::Stopped) return;
+                continue;
+            }
             processCell (ch, c);
         }
         else voices[ch].active = false;
     }
     scheduleEarlyNotes();
+    if (grids) scheduleGrids();
     uiSeqPos = seqPos; uiBlock = block; uiLine = line;
     uiSpeed = speed; uiTempo = tempo; uiLed = ledOn;
+}
+
+// (item 27, STUDY) what starts inside this song line. Its sample comes from where the line's own start truly lies (tickRemain: the part of a sample the tick came late
+// by), rounded up as a tick is - so a start that falls on a tick is that tick's sample, and an error never reaches the next line
+void Player::scheduleGrids()
+{
+    const Block& b = song->blocks[(size_t) block];
+    for (const auto& g : b.grids)
+    {
+        if (g.track < 0 || g.track >= std::min (song->numTracks, kMaxTracks)) continue;
+        const int k = g.startsInside (line); if (k < 0 || k >= (int) g.cells.size() || k >= LineGrid::count (b.lines, g.num, g.den)) continue;
+        gridRun[g.track] = { std::max (0ll, (long long) std::ceil (g.into (k, line) * rowLen + tickRemain - 1e-6)), block, k }; gridBusy = true;
+    }
+}
+void Player::fireGrid (int ch)
+{
+    const auto run = gridRun[ch]; gridRun[ch].left = -1;
+    if (song == nullptr || run.block >= (int) song->blocks.size() || mode == Mode::Stopped) return;
+    const auto* g = song->blocks[(size_t) run.block].grid (ch); if (g == nullptr || run.k >= (int) g->cells.size()) return;   // (edited meanwhile)
+    Cell c = g->cells[(size_t) run.k]; uint8_t p = 0;
+    const int pass = blockPass[(size_t) std::clamp (run.block, 0, kMaxBlocks - 1)];
+    // what moves the whole song (F, B, D, E6, EE) belongs to a song line: between two it does nothing (the editor will refuse it)
+    auto songs = [] (uint8_t cm, uint8_t pa) { return cm == 0xF || cm == 0xB || cm == 0xD || (cm == 0xE && ((pa >> 4) == 6 || (pa >> 4) == 14)); };
+    if (songs (c.cmd, c.param)) c.cmd = c.param = 0;
+    if (songs (c.cmd2, c.param2)) c.cmd2 = c.param2 = 0;
+    const bool muted = c.muted(), plays = ! muted && ! (c.has (C_K, p) && (nextRandom() % 255u) >= p) && ! (c.has (kCmdCond, p) && ! conditionPlays (p, pass, fill.load (std::memory_order_relaxed)));
+    static const Cell silent {};
+    dubLine (ch, muted ? silent : c); chopLine (ch);
+    const double len = rowLen; lineScale = (double) g->den / g->num; rowLen *= lineScale;
+    if (plays)
+    {
+        // EDx counts ticks from here: as samples, since the next song line comes in between
+        int ed = 0; if (c.cmd == 0xE && (c.param >> 4) == 0xD) { ed = c.param & 15; c.cmd = c.param = 0; } else if (c.cmd2 == 0xE && (c.param2 >> 4) == 0xD) { ed = c.param2 & 15; c.cmd2 = c.param2 = 0; }
+        if (ed > 0 && (c.note != 0 || c.instr != 0)) { Cell late = c; c.note = c.instr = 0; processCell (ch, c); voices[ch].microCell = late; voices[ch].microDelay = std::lround (ed * samplesPerTick()); voices[ch].lateBy = (double) voices[ch].microDelay; }
+        else processCell (ch, c);
+    }
+    gridEarly (*g, run.k, ch);
+    // (v0.95) an instrument layered on this track plays its notes with it
+    if (plays && c.note != 0) for (int i = 0; i < kMaxInstruments; ++i)
+        if (const auto& in = song->instruments[(size_t) i]; in.layered() && in.layerFrom == ch && in.layerTrack < std::min (song->numTracks, kMaxTracks) && song->blocks[(size_t) run.block].grid (in.layerTrack) == nullptr)
+        { Cell l; l.note = c.note; l.instr = c.note == kNoteOff ? 0 : (uint8_t) (i + 1); if (c.cmd == 0xC || c.cmd == C_M) { l.cmd = c.cmd; l.param = c.param; } if (c.cmd2 == 0xC || c.cmd2 == C_M) { l.cmd2 = c.cmd2; l.param2 = c.param2; } processCell (in.layerTrack, l); }
+    rowLen = len; lineScale = 1.0;
+}
+// M81-MFF on its next line: early, inside this one
+void Player::gridEarly (const LineGrid& g, int k, int ch)
+{
+    if (k + 1 >= (int) g.cells.size()) return;
+    const Cell& c = g.cells[(size_t) k + 1]; uint8_t m = 0;
+    if (! c.has (C_M, m) || m <= 0x80 || c.note == 0 || c.note > kNoteMax) return;
+    Voice& v = voices[ch]; const double early = std::min (1.0, (m - 0x80) / 128.0);
+    v.microCell = c; v.microDelay = (long long) std::max (0.0, rowLen * (1.0 - early)); v.lateBy = -rowLen * early; v.earlyDone = true;
 }
 
 // M81-MFF on the next line: start that note early, inside this line
@@ -2034,7 +2105,7 @@ void Player::processCell (int ch, const Cell& cell)
         v.microCell = cell;
         v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.lateBy = (double) v.microDelay;
     }
-    else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0)
+    else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0 && lineScale == 1.0)
                                     ? grooveOffset ((GrooveKind) song->grooveKind, song->grooveAmount, line, ch) : 0.0;
              gro > 0.004 && ! (cell.cmd == 0x3 || cell.cmd == 0x5 || cell.cmd2 == 0x3 || cell.cmd2 == 0x5))
     {
@@ -3289,6 +3360,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 ppq += beatBpm / 60.0 / sampleRate;
                 if (anyClock) while (ppq * 24.0 >= (double) nextClock) { sendClock (0, i); ++nextClock; }
                 else nextClock = (long long) std::ceil (ppq * 24.0 - 1e-9);
+            }
+            if (gridBusy)   // (item 27, STUDY)
+            {
+                bool more = false;
+                for (int ch = 0; ch < kMaxTracks; ++ch) if (gridRun[ch].left >= 0) { if (gridRun[ch].left-- == 0) fireGrid (ch); else more = true; }
+                gridBusy = more;
             }
             stepPhrases();   // (PHRASE: their next lines)
             // micro-moved notes (Mxx) start part-way through a line
