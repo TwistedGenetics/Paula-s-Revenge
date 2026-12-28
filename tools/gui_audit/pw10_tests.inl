@@ -138,3 +138,50 @@
         }
         hook = before; check (bad.isEmpty(), "DUPLICATE, COPY / PASTE and a saved instrument loaded elsewhere: its LFO, EQ, effect, knob and macro move itself; the hosted effect with the settings of the moment; PASTE over a synth asks, CANCEL keeps it; UNDO" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
+
+    // s4A, PB-034: stepping through the presets of an Audio Unit whose settings are slow to read
+    static void pw10PresetSteps()
+    {
+        using namespace prv_test;
+        line ("PW.10 s4A: PRESETS STEPPED THROUGH - AN AUDIO UNIT WITH SLOW SETTINGS IS READ ONCE AT THE END, ANY OTHER PLUG-IN AS BEFORE");
+        juce::StringArray bad; int reads[2] {}, steps[2] {};
+        for (int au = 0; au < 2; ++au)
+        {
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; const auto keep = PluginUndoWatch::costlyFormat; if (au) PluginUndoWatch::costlyFormat = "PRVTEST";
+            addTestPlugins (pr.pluginHost, { { "PRV FX A", false, 480, 220, false } }); pr.editorState.instrument = 0; ed.refreshAll(); ed.instruments.fxOnlyBtn.onClick(); pump (4); TestPlugin::stateMillis = 100; chooseTestEffect (ed.mixer, "PRV FX A"); pump (5);
+            auto* p = pr.pluginAt (ed.mixer.effectSlot()); auto* t = p != nullptr ? dynamic_cast<TestPlugin*> (&p->instance()) : nullptr; if (t == nullptr) { check (false, "the test plug-in didn't load"); TestPlugin::stateMillis = 0; PluginUndoWatch::costlyFormat = keep; return; }
+            const float first = t->gain->get(); juce::MessageManager::getInstance()->runDispatchLoopUntil (2200); const int u = pr.history.undoCount(); TestPlugin::stateReads = 0;
+            for (int k = 0; k < 5; ++k) { *t->gain = 0.1f + 0.15f * (float) k; t->updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true)); juce::MessageManager::getInstance()->runDispatchLoopUntil (650); }
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (1500); reads[au] = TestPlugin::stateReads.load(); steps[au] = pr.history.undoCount() - u;
+            TestPlugin::stateMillis = 0; PluginUndoWatch::costlyFormat = keep;
+            if (au) { pr.history.undo(); settle(); if (auto* q = pr.pluginAt (ed.mixer.effectSlot())) if (auto* x = dynamic_cast<TestPlugin*> (&q->instance()); x != nullptr && std::abs (x->gain->get() - first) > 0.001f) bad.add ("UNDO: not the preset before"); }
+        }
+        std::cout << "        five presets, 650 ms apart, settings 100 ms to read: any other plug-in " << reads[0] << " reads, " << steps[0] << " undo steps; an Audio Unit " << reads[1] << " reads, " << steps[1] << std::endl;
+        if (reads[0] < 5) bad.add ("another plug-in is no longer read after each preset"); if (reads[1] != 1 || steps[1] != 1) bad.add ("an Audio Unit: " + juce::String (reads[1]) + " reads, " + juce::String (steps[1]) + " steps");
+        check (bad.isEmpty(), "presets stepped through" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+    }
+
+    // s4E: a colour scheme goes everywhere - every built-in effect's page and every synth's, a section at a time (pw9Scheme holds the app's pages to it; this, what those pages show)
+    static void pw10Schemes (const juce::File& out)
+    {
+        using V = PaulaProcessor::EditorState::View; namespace C = prv::ui::scheme; using namespace prv_test;
+        line ("PW.10 s4E: EVERY EFFECT AND SYNTH IN A WARM SCHEME - NONE KEEPS POLAR'S OWN CYAN");
+        Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; juce::StringArray left; int seen = 0;
+        ed.applyScheme (tgPalette ("Sandstone_POLAR.json", "SANDSTONE")); settle();
+        auto look = [&] (const juce::String& name)
+        {
+            ed.refreshAll(); settle(); pump (4); juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); { juce::Graphics g (im); ed.paintEntireComponent (g, true); } ++seen; int n = 0; juce::Rectangle<int> at;
+            for (int y = 0; y < im.getHeight(); y += 2) for (int x = 0; x < im.getWidth(); x += 2) { const auto c = im.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) { ++n; at = at.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : at.getUnion ({ x, y, 1, 1 }); } }
+            if (n > 12) { left.add (name + " " + juce::String (n) + " at " + at.toString()); juce::PNGImageFormat png; auto f = out.getChildFile ("pw10_scheme_" + name.replaceCharacters (" /:", "___") + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (im, o); }
+        };
+        for (int t = 1; t < (int) prv::FxType::Count; ++t) if (prv::isBuiltinFx ((prv::FxType) t))
+        {
+            pr.withLock ([&] { prv::initFxSlot (pr.song.mixer.slot (prv::trackSlot (0, 0)), (prv::FxType) t); }); pr.updateMixerEffects(); ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); look ("FX " + juce::String (t));
+        }
+        for (const char* key : { "SYN:808", "SYN:909", "SYN:ACID", "SYN:CRAFTY", "SYN:GRAIN", "SYN:HELIX", "SYN:MORPH", "SYN:PAD", "SYN:RAVE", "SYN:REESE", "SYN:ROM", "SYN:SUB", "SYN:TG101" })
+        {
+            pr.withLock ([&] { prv::makeBuiltin (pr.song.instruments[6], key); }); pr.updateMixerEffects(); st.instrument = 6; ed.setView (V::Engine); look ("SYNTH " + juce::String (key));
+        }
+        ed.applyScheme (C::originalPolar()); settle();
+        check (left.isEmpty(), juce::String (seen) + " effects and synths in a warm scheme" + (left.isEmpty() ? juce::String() : " - POLAR'S CYAN LEFT (pixels of a quarter): " + left.joinIntoString ("; ")));
+    }

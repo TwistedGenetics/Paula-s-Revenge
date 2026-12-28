@@ -27,7 +27,8 @@ void PluginUndoWatch::watch (bool fx, int index, void* wrapper, juce::AudioProce
         if (it != taps.end()) { retired.push_back (std::move (it->second)); taps.erase (it); }
         auto t = std::make_unique<Tap>();
         t->wrapper = wrapper; t->inst = inst; t->key = key;
-        t->baseline = stateOf (fx, index);
+        t->costly = juce::String (key).startsWith (costlyFormat);
+        const double t0 = juce::Time::getMillisecondCounterHiRes(); t->baseline = stateOf (fx, index); t->readMs = juce::Time::getMillisecondCounterHiRes() - t0;
         t->baselineAt = now;
         t->ignoreUntil = now + 1500;     // (a plug-in loading sends changes of its own)
         inst->addListener (t.get());
@@ -38,11 +39,12 @@ void PluginUndoWatch::watch (bool fx, int index, void* wrapper, juce::AudioProce
     if (t.edited.load())
     {
         if (now < t.ignoreUntil) { t.edited.store (false); t.touching.store (false); return; }
-        if (t.touching.load() || now - t.lastMs.load() < (uint32_t) kSettleMs) return;   // still turning
+        if (t.touching.load() || now - t.lastMs.load() < settleMs (t.costly, t.readMs)) return;   // still turning
         t.edited.store (false);
         const double t0 = juce::Time::getMillisecondCounterHiRes();
         auto after = stateOf (fx, index);
-        if (const double ms = juce::Time::getMillisecondCounterHiRes() - t0; ms > 20.0) prv::Diagnostics::get().log ("PLUG-IN " + name.toUpperCase() + ": READING ITS SETTINGS FOR UNDO TOOK " + juce::String (ms, 0) + " MS (" + juce::String ((int) after.size() / 1024) + " KB)");
+        t.readMs = juce::Time::getMillisecondCounterHiRes() - t0;
+        if (const double ms = t.readMs; ms > 20.0) prv::Diagnostics::get().log ("PLUG-IN " + name.toUpperCase() + ": READING ITS SETTINGS FOR UNDO TOOK " + juce::String (ms, 0) + " MS (" + juce::String ((int) after.size() / 1024) + " KB)");
         if (after == t.baseline || t.baseline.empty()) { t.baseline = std::move (after); return; }
         proc.history.pluginState (fx, index, std::move (t.baseline), name.toUpperCase() + ": PLUG-IN SETTINGS");
         t.baseline = std::move (after);
@@ -50,9 +52,9 @@ void PluginUndoWatch::watch (bool fx, int index, void* wrapper, juce::AudioProce
         return;
     }
     // stopped and nobody touching: keep the starting point fresh (automation may have moved it), now and then
-    if (! proc.player.isPlaying() && now - t.baselineAt > 5000)
+    if (! proc.player.isPlaying() && now - t.baselineAt > freshenMs (t.costly, t.readMs))
     {
-        t.baseline = stateOf (fx, index);
+        const double t0 = juce::Time::getMillisecondCounterHiRes(); t.baseline = stateOf (fx, index); t.readMs = juce::Time::getMillisecondCounterHiRes() - t0;
         t.baselineAt = now;
     }
 }
