@@ -168,30 +168,45 @@
         auto grab = [&] { juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); return im; };
         auto bounds = [&] { juce::String o; std::function<void (juce::Component&)> w = [&] (juce::Component& c) { o << c.getBounds().toString() << (c.isVisible() ? "v " : "- "); for (auto* k : c.getChildren()) w (*k); }; w (ed); return o; };
         auto same = [] (const juce::Image& a, const juce::Image& b) { if (a.getBounds() != b.getBounds()) return false; for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) return false; return true; };
+        // (NEW-098, Mac preflight 52283409038) three parts of these pages change by themselves, and did between the two pictures there: the spectrum draws one unbroken line
+        // until its first reading; RADIO asks the internet for its stations; the plug-in list looks for plug-ins. So: the first reading waited for, a station and a
+        // plug-in of the test's own (nothing asked, nothing looked for). UI2_PLANT_MOVING: without that, as it was on the Mac (must fail)
+        const bool planted = std::getenv ("UI2_PLANT_MOVING") != nullptr;
+        if (! planted)
+        {
+            prv_test::addTestPlugins (pr.pluginHost, { { "PRV SYNTH A", true, 560, 200, false } }); ed.synthPage.refreshList();
+            prv::RadioStation own; own.uuid = "test"; own.name = "TEST STATION"; own.url = "http://127.0.0.1/none"; own.codec = "MP3"; ed.radioPage.stations = { own };
+        }
         const auto song = prv::writeSong (pr.song); const int u = pr.history.undoCount();
         struct P { const char* n; std::function<void()> go; };
         const std::vector<P> pages { { "pattern", [&] { ed.setView (V::Pattern); } }, { "arranger", [&] { ed.setView (V::Pattern); ed.setLane (true); ed.refreshAll(); } }, { "mixer", [&] { ed.setLane (false); ed.setView (V::Mixer); ed.getMixer().showStrips(); } },
             { "effect", [&] { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); } }, { "synth", [&] { st.instrument = 6; ed.setView (V::Engine); } }, { "params", [&] { ed.setView (V::Params); } }, { "sample", [&] { st.instrument = 0; ed.setView (V::SampleEdit); } },
             { "matrix", [&] { ed.setView (V::Matrix); } }, { "table", [&] { ed.setView (V::Table); } }, { "chords", [&] { ed.setView (V::Chords); } }, { "help", [&] { ed.setView (V::Help); } }, { "storage", [&] { ed.setView (V::Storage); } }, { "browser", [&] { ed.setView (V::Browser); } }, { "record", [&] { ed.setView (V::Sample); } }, { "break", [&] { ed.setView (V::Break); } }, { "radio", [&] { ed.setView (V::Radio); } }, { "plugin", [&] { ed.setView (V::Synth); } } };
         const auto warm = tgPalette ("Sandstone_POLAR.json", "SANDSTONE"), light = tgPalette ("Rosewood_light_POLAR.json", "ROSEWOOD LIGHT");
-        juce::StringArray moved, notBack, unchanged, blue;
+        juce::StringArray moved, notBack, unchanged, blue, restless;
         for (const auto& p : pages)
         {
-            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (15); const auto b0 = bounds(); const auto i0 = grab();
+            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (15);
+            if (planted) { ed.spectrum.ball = {}; ed.radioPage.loading = juce::String (p.n) == "radio" ? 1 : 0; }
+            else for (int k = 0; k < 200 && ((ed.spectrum.isVisible() && ed.spectrum.ball.cols.empty()) || ed.radioPage.loading > 0 || pr.pluginHost.isScanning()); ++k) pump (3);
+            const auto b0 = bounds(); const auto i0 = grab(); ed.radioPage.loading = 0;
+            // (nothing done in between: what differs now moves by itself, and is said)
+            settle(); pump (2); if (! same (i0, grab())) restless.add (juce::String (p.n) + " (first reading " + (ed.spectrum.ball.cols.empty() ? "no" : "yes") + ", loading " + juce::String (ed.radioPage.loading) + ", scanning " + (pr.pluginHost.isScanning() ? "yes" : "no") + ")");
             for (const auto* s : { &warm, &light })
             {
                 ed.applyScheme (*s); settle(); pump (2); const auto i1 = grab(); if (bounds() != b0) moved.add (juce::String (p.n) + " " + s->name); if (same (i0, i1)) unchanged.add (p.n);
                 { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase().replaceCharacter (' ', '_') + "_" + p.n + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
                 if (s == &warm) { int n = 0; for (int y = 0; y < i1.getHeight(); y += 2) for (int x = 0; x < i1.getWidth(); x += 2) { const auto c = i1.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) ++n; } if (n > 40) blue.add (juce::String (p.n) + " " + juce::String (n)); }
             }
-            ed.applyScheme (C::originalPolar()); settle(); pump (2); const auto i2 = grab(); if (! same (i0, i2) || bounds() != b0)
+            ed.applyScheme (C::originalPolar()); settle(); pump (2);
+            const auto i2 = grab(); if (! same (i0, i2) || bounds() != b0)
             {
                 juce::Rectangle<int> d; for (int y = 0; y < i0.getHeight(); ++y) for (int x = 0; x < i0.getWidth(); ++x) if (i0.getPixelAt (x, y) != i2.getPixelAt (x, y)) d = d.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : d.getUnion ({ x, y, 1, 1 });
                 notBack.add (juce::String (p.n) + " at " + d.toString());
             }
         }
         check (moved.isEmpty() && unchanged.isEmpty(), juce::String ((int) pages.size()) + " pages in two schemes: every colour page changes, and nothing has another size or place" + (moved.isEmpty() ? juce::String() : " - MOVED: " + moved.joinIntoString (", ")) + (unchanged.isEmpty() ? juce::String() : " - THE SAME PICTURE: " + unchanged.joinIntoString (", ")));
-        check (notBack.isEmpty(), "Original POLAR again: every page pixel for pixel as it was" + (notBack.isEmpty() ? juce::String() : " - NOT: " + notBack.joinIntoString (", ")));
+        check (notBack.isEmpty(), "Original POLAR again: every page pixel for pixel as it was" + (notBack.isEmpty() ? juce::String() : " - NOT: " + notBack.joinIntoString (", ") + (restless.isEmpty() ? juce::String() : "; MOVING BY ITSELF: " + restless.joinIntoString (", "))));
         check (blue.isEmpty(), "no page keeps POLAR's own cyan in a warm scheme" + (blue.isEmpty() ? juce::String() : " - LEFT (pixels of a quarter): " + blue.joinIntoString (", ")));
         check (prv::writeSong (pr.song) == song && pr.history.undoCount() == u, "the song and its undo steps are untouched by any of it");
         C::use (C::originalPolar()); F::choose ({}); F::folder().deleteRecursively(); if (had) kept.moveFileTo (F::folder());
@@ -447,7 +462,7 @@
             {
                 pr.pluginHost.known.addType (*d[0]); pr.withLock ([&] { auto& x = pr.song.mixer.slot (slot); x = {}; x.type = prv::FxType::Plugin; x.pluginKey = prv::PluginHost::keyFor (*d[0]); x.pluginName = d[0]->name.toStdString(); }); pr.updateMixerEffects(); settle(); for (int k = 0; k < 40 && pr.pluginAt (slot) == nullptr; ++k) pump (10);
                 if (auto* q = pr.pluginAt (slot); q == nullptr) line ("EXTENDED  PB-034: Apple's N-band equaliser didn't load");
-                else { juce::MemoryBlock m; q->instance().getStateInformation (m); pump (10); ed.lastBurst = {}; const double t = juce::Time::getMillisecondCounterHiRes(); q->instance().setStateInformation (m.getData(), (int) m.getSize()); const double set = juce::Time::getMillisecondCounterHiRes() - t; pump (30); line ("EXTENDED  PB-034 (measured, no gate): " + d[0]->name + ", an Audio Unit with " + juce::String (q->instance().getParameters().size()) + " controls, given its settings (" + juce::String (set, 2) + " ms): " + juce::String (ed.lastBurst.controls) + " controls reported together in " + juce::String (ed.lastBurst.reports) + " reports, worked through in " + juce::String (ed.lastBurst.ms, 2) + " ms"); }
+                else { juce::MemoryBlock m; q->instance().getStateInformation (m); pump (10); for (auto* x : q->instance().getParameters()) x->setValue (0.35f); pump (10); ed.lastBurst = {}; const double t = juce::Time::getMillisecondCounterHiRes(); q->instance().setStateInformation (m.getData(), (int) m.getSize()); const double set = juce::Time::getMillisecondCounterHiRes() - t; pump (30); line ("EXTENDED  PB-034 (measured, no gate): " + d[0]->name + ", an Audio Unit with " + juce::String (q->instance().getParameters().size()) + " controls, given its settings (" + juce::String (set, 2) + " ms): " + juce::String (ed.lastBurst.controls) + " controls reported together in " + juce::String (ed.lastBurst.reports) + " reports, worked through in " + juce::String (ed.lastBurst.ms, 2) + " ms"); }
             }
         }
        #endif
