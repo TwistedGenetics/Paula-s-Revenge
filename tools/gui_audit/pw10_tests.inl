@@ -199,10 +199,10 @@
         // saved over a file earlier builds open: that one is kept, byte for byte; a second save makes no other
         const auto said = save(); auto copies = dir.findChildFiles (juce::File::findFiles, false, "*before track grids*"); juce::MemoryBlock kept; if (copies.size() == 1) copies[0].loadFileAsData (kept); if (copies.size() != 1 || kept != was || ! said.contains ("GRID OF ITS OWN")) bad.add ("SAVE: " + juce::String (copies.size()) + " copies, " + said);
         pr.withLock ([&] { pr.song.name = "LATER"; }); save(); if (dir.findChildFiles (juce::File::findFiles, false, "*before track grids*").size() != 1) bad.add ("a second copy");
-        auto back = std::make_unique<prv::Song>(); juce::String e; if (! prv::loadSongFile (f, *back, e) || ! (back->blocks[0].grids == pr.song.blocks[0].grids)) bad.add ("opened again: " + e);
+        auto back = std::make_unique<prv::Song>(); juce::String e; juce::StringArray said2; if (! prv::loadSongFile (f, *back, e, said2) || ! (back->blocks[0].grids == pr.song.blocks[0].grids)) bad.add ("opened again: " + e);
         // SAVE MOD asks, says what each way costs, and writes nothing until one is chosen
-        const auto mod = dir.getChildFile ("song.mod"); ed.askModGrids (mod); settle(); if (! ed.choice.isVisible() || mod.existsAsFile()) bad.add ("SAVE MOD: not asked"); const auto q = ed.choice.title; if (! q.contains ("96 NOTES")) bad.add ("the question: " + q);
-        auto answer = [&] (int a) { auto d = ed.choice.onDone; ed.choice.setVisible (false); if (d) d (a); settle(); }; answer (-1); if (mod.existsAsFile() || ! ed.statusText.contains ("NO MOD WRITTEN")) bad.add ("CANCEL: " + ed.statusText);
+        const auto mod = dir.getChildFile ("song.mod"); ed.askModGrids (mod); settle(); if (! ed.choice.isVisible() || mod.existsAsFile()) bad.add ("SAVE MOD: not asked"); const auto q = ed.choice.getTitle(); if (! q.contains ("96 NOTES")) bad.add ("the question: " + q);
+        auto answer = [&] (int a) { ed.choice.choose (a); settle(); }; answer (-1); if (mod.existsAsFile() || ! ed.statusText.contains ("NO MOD WRITTEN")) bad.add ("CANCEL: " + ed.statusText);
         ed.askModGrids (mod); settle(); answer (0); if (! mod.existsAsFile() || ! ed.statusText.contains ("32 NOTES LEFT OUT")) bad.add ("ONTO THE LINES: " + ed.statusText); const auto a = mod.getSize(); juce::MemoryBlock m1, m2; mod.loadFileAsData (m1); mod.deleteFile();
         ed.askModGrids (mod); settle(); answer (1); mod.loadFileAsData (m2); if (! mod.existsAsFile() || ! ed.statusText.contains ("96 NOTES LEFT OUT") || m1 == m2 || a == 0) bad.add ("WITHOUT THEM: " + ed.statusText);
         if (prv::writeSong (pr.song).getSize() == 0 || pr.song.gridTracks() != 1) bad.add ("the song itself changed");
