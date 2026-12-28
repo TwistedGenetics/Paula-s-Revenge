@@ -1282,7 +1282,7 @@ public:
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
 
     bool pol() const { return modern::appliesTo (page) && modern::live().polar(); }
-    juce::Colour inkOf() const { const auto& T = modern::live(); return kind == Kind::Track || kind == Kind::Group ? T.trackColour[index % 8] : kind == Kind::Return ? modern::polar::col::of (index == 0 ? 0x78d7b8 : 0xe5a0c7) : modern::polar::col::of (0xb391fa); }
+    juce::Colour inkOf() const { const auto& T = modern::live(); return kind == Kind::Track || kind == Kind::Group ? T.trackColour[index % 16] : kind == Kind::Return ? scheme::as (index == 0 ? scheme::SendA : scheme::SendB, index == 0 ? 0xff78d7b8 : 0xffe5a0c7) : scheme::as (scheme::Master, 0xffb391fa); }
     juce::String overLine() const { return kind == Kind::Track ? "TRK " + juce::String (index + 1).paddedLeft ('0', 2) : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("RETURN") : juce::String ("MASTER"); }
     void paintName (juce::Graphics& g)
     {

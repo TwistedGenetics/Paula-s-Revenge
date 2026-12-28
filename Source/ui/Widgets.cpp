@@ -141,8 +141,8 @@ void Theme::setSkinId (SkinId shownId)
             break;
         case SkinId::Polar:
             chromePal = polar; pagePal = polar;
-            k.bg = pc (0xff101721); k.text = pc (0xffdce6ee); k.dim = pc (0xff6f8ba0); k.stripe = pc (0xff18212b);
-            k.band = pc (0xff1d2833); k.cursor = pc (0xff174052); k.cursorEdge = pc (0xff34c2ed); k.rule = pc (0xff263442);   // (PW.7: the approved design's)
+            k.bg = scheme::as (scheme::Grid, 0xff101721); k.text = pc (0xffdce6ee); k.dim = scheme::as (scheme::RowNum, 0xff6f8ba0); k.stripe = scheme::as (scheme::Beat, 0xff18212b);
+            k.band = pc (0xff1d2833); k.cursor = pc (0xff174052); k.cursorEdge = scheme::as (scheme::Accent, 0xff34c2ed); k.rule = pc (0xff263442);   // (PW.7: the approved design's)
             k.hot = pc (0xffff5971); k.specBar = pc (0xff2fc8ff);
             k.accentSel = pc (0xff2fc8ff); k.accentMod = pc (0xffb08dff); k.accentRec = pc (0xffff5c7a);
             k.washA = pc (0xff1a2029); k.washB = pc (0xff1a2029);
@@ -338,6 +338,7 @@ void Theme::setSkinId (SkinId shownId)
         }
     }
     for (int i = 8; i < 16; ++i) k.track[i] = k.track[i - 8];   // (tracks 9-16: the same colours as 1-8)
+    if (scheme::active) for (int i = 8; i < 16; ++i) k.track[i] = scheme::track (i, k.track[i].getARGB());   // (PW.9: a scheme has sixteen)
     k.id = shownId;
     k.host = id;
     k.presentation = presentationOf (shownId);

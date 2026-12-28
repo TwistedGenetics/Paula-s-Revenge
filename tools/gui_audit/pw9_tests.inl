@@ -150,3 +150,123 @@
         }
         check (bad.isEmpty(), "Cmd+D: the highlighted samples exactly, with the instrument's settings, effects, loop and slices, in the first free slot; the original and all else untouched; one undo step; no slot free is said" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
+    // s5: POLAR's colours. Two palettes far from the design's own: warm and dark, and light
+    static prv::ui::scheme::Scheme testScheme (const juce::String& name, float hue, bool light)
+    {
+        namespace C = prv::ui::scheme; auto s = C::originalPolar(); s.name = name;
+        for (int r = 0; r < C::Roles; ++r)
+        {
+            const juce::Colour c (C::info (r).original); float h, sat, v; c.getHSB (h, sat, v);
+            juce::Colour n = juce::Colour::fromHSV (std::fmod (h + hue, 1.0f), sat, v, 1.0f);
+            const bool ink = r == C::Accent || (r >= C::Text && r <= C::Focus) || (r >= C::Note && r <= C::RowNum) || r == C::Record || r == C::KnobArc || r == C::KnobPointer || r == C::FaderLine || r == C::Wave || r >= C::ModAccent;
+            if (light) { const float L = 1.0f - n.getPerceivedBrightness(); n = ink && r != C::MeterOff ? n.darker (0.7f) : juce::Colour::fromHSV (n.getHue(), sat * 0.35f, 0.12f + L * 0.86f, 1.0f); }
+            s.rgb[(size_t) r] = n.getARGB();
+        }
+        return s;
+    }
+    static void pw9Scheme (const juce::File& out)
+    {
+        using V = PaulaProcessor::EditorState::View; namespace C = prv::ui::scheme; namespace F = prv::ui::schemefile;
+        line ("PW.9: COLOUR SCHEMES - ONLY COLOURS CHANGE, AND ORIGINAL POLAR COMES BACK EXACTLY");
+        const auto kept = F::folder().getSiblingFile ("Colour Schemes kept by the test"); const bool had = F::folder().isDirectory(); if (had) F::folder().moveFileTo (kept);
+        F::choose ({}); C::use (C::originalPolar());
+        Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState;
+        pr.withLock ([&] { pr.song.numTracks = 16; prv::makeBuiltin (pr.song.instruments[6], prv::kReeseKey); prv::initFxSlot (pr.song.mixer.slot (prv::trackSlot (0, 0)), prv::FxType::Filter); prv::initFxSlot (pr.song.mixer.inst[6][0], prv::FxType::Reverb); });
+        pr.updateMixerEffects(); ed.refreshAll(); pump (5);
+        auto grab = [&] { juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); return im; };
+        auto bounds = [&] { juce::String o; std::function<void (juce::Component&)> w = [&] (juce::Component& c) { o << c.getBounds().toString() << (c.isVisible() ? "v " : "- "); for (auto* k : c.getChildren()) w (*k); }; w (ed); return o; };
+        auto same = [] (const juce::Image& a, const juce::Image& b) { if (a.getBounds() != b.getBounds()) return false; for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) return false; return true; };
+        const auto song = prv::writeSong (pr.song); const int u = pr.history.undoCount();
+        struct P { const char* n; std::function<void()> go; };
+        const std::vector<P> pages { { "pattern", [&] { ed.setView (V::Pattern); } }, { "arranger", [&] { ed.setView (V::Pattern); st.showLane = true; ed.refreshAll(); ed.resized(); } }, { "mixer", [&] { st.showLane = false; ed.setView (V::Mixer); ed.getMixer().showStrips(); } },
+            { "effect", [&] { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); } }, { "synth", [&] { st.instrument = 6; ed.setView (V::Engine); } }, { "params", [&] { ed.setView (V::Params); } }, { "sample", [&] { st.instrument = 0; ed.setView (V::SampleEdit); } },
+            { "matrix", [&] { ed.setView (V::Matrix); } }, { "table", [&] { ed.setView (V::Table); } }, { "chords", [&] { ed.setView (V::Chords); } }, { "help", [&] { ed.setView (V::Help); } }, { "storage", [&] { ed.setView (V::Storage); } }, { "browser", [&] { ed.setView (V::Browser); } }, { "record", [&] { ed.setView (V::Sample); } }, { "break", [&] { ed.setView (V::Break); } }, { "radio", [&] { ed.setView (V::Radio); } }, { "plugin", [&] { ed.setView (V::Synth); } } };
+        const auto warm = testScheme ("RUST", 0.52f, false), light = testScheme ("PAPER", 0.05f, true);
+        juce::StringArray moved, notBack, unchanged, blue;
+        for (const auto& p : pages)
+        {
+            ed.applyScheme (C::originalPolar()); p.go(); ed.refreshAll(); settle(); pump (3); const auto b0 = bounds(); const auto i0 = grab();
+            for (const auto* s : { &warm, &light })
+            {
+                ed.applyScheme (*s); settle(); pump (2); const auto i1 = grab(); if (bounds() != b0) moved.add (juce::String (p.n) + " " + s->name); if (same (i0, i1)) unchanged.add (p.n);
+                { juce::PNGImageFormat png; auto f = out.getChildFile ("pw9_scheme_" + s->name.toLowerCase() + "_" + p.n + ".png"); f.deleteFile(); juce::FileOutputStream o (f); png.writeImageToStream (i1, o); }
+                if (s == &warm) { int n = 0; for (int y = 0; y < i1.getHeight(); y += 2) for (int x = 0; x < i1.getWidth(); x += 2) { const auto c = i1.getPixelAt (x, y); if (c.getSaturation() > 0.45f && c.getBrightness() > 0.35f && std::abs (c.getHue() - 0.54f) < 0.03f) ++n; } if (n > 40) blue.add (juce::String (p.n) + " " + juce::String (n)); }
+            }
+            ed.applyScheme (C::originalPolar()); settle(); pump (2); const auto i2 = grab(); if (! same (i0, i2) || bounds() != b0)
+            {
+                juce::Rectangle<int> d; for (int y = 0; y < i0.getHeight(); ++y) for (int x = 0; x < i0.getWidth(); ++x) if (i0.getPixelAt (x, y) != i2.getPixelAt (x, y)) d = d.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : d.getUnion ({ x, y, 1, 1 });
+                notBack.add (juce::String (p.n) + " at " + d.toString());
+            }
+        }
+        check (moved.isEmpty() && unchanged.isEmpty(), juce::String ((int) pages.size()) + " pages in two schemes: every colour page changes, and nothing has another size or place" + (moved.isEmpty() ? juce::String() : " - MOVED: " + moved.joinIntoString (", ")) + (unchanged.isEmpty() ? juce::String() : " - THE SAME PICTURE: " + unchanged.joinIntoString (", ")));
+        check (notBack.isEmpty(), "Original POLAR again: every page pixel for pixel as it was" + (notBack.isEmpty() ? juce::String() : " - NOT: " + notBack.joinIntoString (", ")));
+        check (blue.isEmpty(), "no page keeps POLAR's own cyan in a warm scheme" + (blue.isEmpty() ? juce::String() : " - LEFT (pixels of a quarter): " + blue.joinIntoString (", ")));
+        check (prv::writeSong (pr.song) == song && pr.history.undoCount() == u, "the song and its undo steps are untouched by any of it");
+        C::use (C::originalPolar()); F::choose ({}); F::folder().deleteRecursively(); if (had) kept.moveFileTo (F::folder());
+    }
+    // s5: the palette file is TG CHROMA's own, both ways; the page's keys; what a bad file does; the next start
+    static void pw9Files (const juce::File& out)
+    {
+        namespace C = prv::ui::scheme; namespace F = prv::ui::schemefile;
+        line ("PW.9: COLOUR SCHEME FILES - TG CHROMA'S OWN PALETTES, IN AND OUT, AND NOTHING LOST TO A BAD ONE");
+        const auto kept = F::folder().getSiblingFile ("Colour Schemes kept by the test"); const bool had = F::folder().isDirectory(); if (had) F::folder().moveFileTo (kept);
+        F::choose ({}); C::use (C::originalPolar());
+        const auto dir = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("scheme/palettes");
+        juce::StringArray bad; const char* made[] = { "Moss", "Sandstone", "Ultraviolet_contrast", "Rosewood_light", "POLAR_original" };
+        // 1. each palette the tool made reads complete, and written again holds the same 89 colours
+        for (const char* n : made)
+        {
+            const auto t = dir.getChildFile (juce::String (n) + "_POLAR.json").loadFileAsString(); C::Scheme s; juce::String e; if (! F::read (t, s, e)) { bad.add (juce::String (n) + ": " + e); continue; }
+            const auto a = juce::JSON::parse (t), b = juce::JSON::parse (F::write (s)); const auto* x = a["colours"].getDynamicObject(); const auto* y = b["colours"].getDynamicObject();
+            if (x == nullptr || y == nullptr || x->getProperties().size() != 89 || y->getProperties().size() != 89) { bad.add (juce::String (n) + ": not 89 colours"); continue; }
+            for (const auto& p : x->getProperties()) if (! y->getProperty (p.name).toString().equalsIgnoreCase (p.value.toString())) bad.add (juce::String (n) + ": " + p.name.toString());
+            out.getChildFile ("app_" + juce::String (n) + "_POLAR.json").replaceWithText (F::write (s));   // (tools/scheme/make_palettes.js check: the tool's own import test on them)
+            if (juce::String (n) == "POLAR_original") for (int r = 0; r < C::Roles; ++r) if (s.rgb[(size_t) r] != C::info (r).original) bad.add (juce::String ("the tool's own POLAR differs: ") + C::info (r).name);
+        }
+        check (bad.isEmpty(), "five palettes made by TG CHROMA's own code: each read whole, all 89 colours, and the same when written again" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ").substring (0, 300)));
+        // 2. the shades between: what the tool's preview makes of each
+        bad.clear(); int compared = 0; const auto sums = juce::JSON::parse (dir.getChildFile ("shades.json").loadFileAsString());
+        for (const char* n : { "Moss", "Sandstone", "Ultraviolet contrast" })
+        {
+            C::Scheme s; juce::String e; F::read (dir.getChildFile (juce::String (n).replaceCharacter (' ', '_') + "_POLAR.json").loadFileAsString(), s, e); C::use (s);
+            if (! C::lifted().isEmpty()) bad.add (juce::String (n) + " was changed: " + C::lifted().joinIntoString (", "));
+            for (const auto& q : *sums[n].getArray())
+            {
+                const auto from = (juce::uint32) q[1].toString().substring (1).getHexValue32(), to = (juce::uint32) q[2].toString().substring (1).getHexValue32(); if (q[0].toString() != C::info (C::roleOf (0xff000000u | from)).key) continue;
+                const auto got = C::resolve (0xff000000u | from); ++compared; for (int k = 0; k < 24; k += 8) if (std::abs ((int) ((got >> k) & 255) - (int) ((to >> k) & 255)) > 1) { bad.add (juce::String (n) + " " + q[1].toString() + ": " + juce::String::toHexString ((int) got) + " not " + q[2].toString()); break; }
+            }
+        }
+        C::use (C::originalPolar());
+        check (bad.isEmpty() && compared > 600, juce::String (compared) + " shades in three of them: as the tool's own preview shows them, and none needs lifting" + (bad.isEmpty() ? juce::String() : " - WRONG " + juce::String (bad.size()) + ": " + bad.joinIntoString ("; ").substring (0, 300)));
+        // 3. the page
+        Rig r (22, 1440, 940); auto& ed = *r.ed; bad.clear(); ed.showColours(); auto& sh = ed.colours; pump (2);
+        auto press = [&] (const juce::String& t) { if (auto* k = sh.shown().find (t); k != nullptr && k->isEnabled()) { k->triggerClick(); settle(); return true; } bad.add ("no key " + t); return false; };
+        auto rgb = [] { return C::current().rgb; }; const auto orig = C::originalPolar().rgb;
+        if (! sh.importFile (dir.getChildFile ("Moss_POLAR.json")) || C::current().name != "Moss" || sh.list() != juce::StringArray { "Moss" } || F::chosen().isNotEmpty()) bad.add ("IMPORT: not shown, not listed, or kept before APPLY");
+        const auto moss = rgb(); press ("CANCEL"); if (rgb() != orig || sh.isVisible()) bad.add ("CANCEL");
+        ed.showColours(); press ("MOSS"); if (rgb() != moss) bad.add ("a click on its name"); press ("APPLY"); if (F::chosen() != "Moss" || rgb() != moss || sh.isVisible()) bad.add ("APPLY");
+        ed.showColours(); if (! sh.importFile (dir.getChildFile ("Moss_POLAR.json")) || C::current().name != "Moss 2") bad.add ("a second one with the same name: " + C::current().name); if (! sh.saveAs ("NIGHT BUS") || C::current().name != "NIGHT BUS") bad.add ("SAVE AS");
+        if (sh.rename ("Moss") || C::current().name != "NIGHT BUS") bad.add ("RENAME to one that is there"); if (! sh.rename ("LAST BUS") || sh.list() != juce::StringArray { "LAST BUS", "Moss", "Moss 2" }) bad.add ("RENAME: " + sh.list().joinIntoString (","));
+        const auto f = out.getChildFile ("pw9_export.json"); C::Scheme back; juce::String e; if (! sh.exportFile (f) || ! F::read (f.loadFileAsString(), back, e) || back.name != "LAST BUS" || back.rgb != moss) bad.add ("EXPORT");
+        sh.remove(); if (rgb() != orig || sh.list().size() != 2) bad.add ("DELETE"); sh.keyPressed (juce::KeyPress (juce::KeyPress::downKey)); if (C::current().name != "Moss") bad.add ("the down arrow: " + C::current().name);
+        press ("RESTORE ORIGINAL POLAR"); if (rgb() != orig) bad.add ("RESTORE"); sh.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)); if (rgb() != moss || F::chosen() != "Moss") bad.add ("ESC doesn't put back the one that was there");
+        check (bad.isEmpty(), "IMPORT, EXPORT, SAVE AS, RENAME, DELETE, RESTORE, APPLY, CANCEL, the arrows and ESC" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+        // 4. bad files: said, and the colours stay
+        bad.clear(); ed.showColours(); const auto good = dir.getChildFile ("Sandstone_POLAR.json").loadFileAsString(); const auto g2 = [&] (const char* a, const char* b) { return good.replaceFirstOccurrenceOf (a, b); };
+        const std::pair<const char*, juce::String> files[] = { { "empty", {} }, { "not JSON", "hello" }, { "cut short", good.substring (0, 900) }, { "another format", g2 ("Paula POLAR palette", "Paula DARK palette") }, { "version 2", g2 ("\"version\": 1", "\"version\": 2") }, { "a colour missing", g2 ("\"panel\"", "\"pannel\"") },
+            { "a short colour", good.replace ("\"accent\": \"#", "\"accent\": \"#f") }, { "a colour by name", good.replace ("\"accent\": \"#", "\"accent\": \"red") }, { "one too many", g2 ("\"panel\"", "\"extra\": \"#112233\", \"panel\"") }, { "no colours", "{\"format\":\"Paula POLAR palette\",\"version\":1,\"name\":\"X\"}" }, { "colours in a list", "{\"format\":\"Paula POLAR palette\",\"version\":1,\"name\":\"X\",\"colours\":[]}" }, { "too big", good + juce::String::repeatedString (" ", 110000) } };
+        const auto bf = out.getChildFile ("pw9_bad.json");
+        for (const auto& [n, t] : files) { bf.replaceWithText (t); const auto list = sh.list(); if (sh.importFile (bf)) bad.add (juce::String (n) + ": taken"); if (rgb() != moss || sh.list() != list || F::chosen() != "Moss") bad.add (juce::String (n) + ": something changed"); if (! ed.statusText.startsWith ("NOT IMPORTED")) bad.add (juce::String (n) + ": not said"); }
+        bf.replaceWithText (good); if (! sh.importFile (bf)) bad.add ("PLANTED: the good file they were made from must be taken"); sh.cancel(); bf.deleteFile();
+        check (bad.isEmpty(), juce::String ((int) std::size (files)) + " bad files: each refused and said why, the colours and the list as they were (the good file they were made from is taken)" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+        // 5. the next start
+        bad.clear(); C::use (C::originalPolar()); { Rig q (22, 1440, 940); if (rgb() != moss) bad.add ("not worn at the next start"); }
+        F::folder().getChildFile ("Moss.json").replaceWithText ("broken"); C::use (C::originalPolar()); { Rig q (22, 1440, 940); settle(); if (rgb() != orig) bad.add ("a broken one isn't Original POLAR"); if (! q.ed->statusText.contains ("MOSS COULDN'T BE READ")) bad.add ("not said at the start: " + q.ed->statusText); }
+        check (bad.isEmpty(), "the next start wears it; when its file can't be read, Original POLAR, and it says so" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+        // 6. a palette nobody could read is made readable on the screen only
+        auto grey = C::originalPolar(); grey.name = "GREY"; for (auto& c : grey.rgb) c = 0xff303030; C::use (grey); auto ratio = [] (juce::uint32 a, juce::uint32 b) { auto l = [] (juce::uint32 c) { const juce::Colour q (c); auto f2 = [] (float v) { return v <= 0.04045f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f2 (q.getFloatRed()) + 0.7152f * f2 (q.getFloatGreen()) + 0.0722f * f2 (q.getFloatBlue()); }; const float x = l (a), y = l (b); return (std::max (x, y) + 0.05f) / (std::min (x, y) + 0.05f); };
+        auto at = [] (int k) { return C::as (k, C::info (k).original).getARGB(); };
+        const bool ok = ratio (at (C::Text), at (C::Panel)) >= 3.9f && ratio (at (C::Note), at (C::Grid)) >= 3.9f && ratio (at (C::Record), at (C::Panel)) >= 2.1f && at (C::Record) != at (C::Accent) && at (C::MeterClip) != at (C::MeterLow) && ! C::lifted().isEmpty() && C::current().rgb == grey.rgb;
+        check (ok, "one grey for all 89: words, notes, recording and clipping are still told apart on the screen, it is said, and the palette itself is kept as given");
+        C::use (C::originalPolar()); F::choose ({}); F::folder().deleteRecursively(); if (had) kept.moveFileTo (F::folder());
+    }

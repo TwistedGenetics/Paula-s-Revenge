@@ -122,7 +122,8 @@ juce::Colour ArrangeLane::sectionColour (int pos, int track) const
     int idx = -1;
     for (int i = 0; i < (int) proc.song.sections.size(); ++i)
         if (proc.song.sections[(size_t) i].pos <= pos) idx = i;
-    return idx < 0 ? sk.track[track % 8] : sk.track[idx % 8];
+    if (idx >= 0 && scheme::active) return scheme::section (juce::String (proc.song.sections[(size_t) idx].name), idx, sk.track[idx % 8].getARGB());   // (PW.9)
+    return idx < 0 ? sk.track[track % 16] : sk.track[idx % 8];
 }
 
 void ArrangeLane::tick()

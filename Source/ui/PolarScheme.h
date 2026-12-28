@@ -2,9 +2,9 @@
 // the same colour out, or the chosen scheme's in its place. A scheme is only colours: nothing here knows a size, a shape, a font or a page, and with
 // Original POLAR on, pc() hands back exactly what it was given.
 //
-// A scheme sets ROLES (the window, a panel, a key, the text, the accent, each track, each modulation source ...). The design has far more shades
-// than roles - a panel's own top, foot, rim, the rows on it. Each shade belongs to the role it is nearest to and keeps its distance from it: lighter
-// by as much, towards the role's own hue. So a new panel colour brings its edges and rows along, and nothing is left behind in the old colours.
+// A scheme sets the 89 ROLES of TG CHROMA (docs/design/tg-chroma: the owner's palette tool and its registry). The design has far more shades than
+// roles - a panel's own top, foot, rim, the rows on it. Each belongs to a role by the tool's own table (one it doesn't list: the nearest shade it does)
+// and is carried over by the tool's own sum, so the app shows what the tool's preview shows, and nothing is left behind in the old colours.
 #pragma once
 
 #include <JuceHeader.h>
@@ -12,12 +12,12 @@
 
 namespace prv::ui::scheme
 {
-enum Role { Window = 0, Panel, PanelEdge, Well, WellEdge, Key, KeyEdge, KeyOn, Text, TextMuted, TextDim, Accent, Selection, SelectionEdge, Focus,
-            TrackerBack, TrackerBeat, TrackerNote, TrackerInstrument, TrackerVolume, TrackerFx, Record, RecordFace, Warning, Good, Modulation, ModulationEdge,
-            MeterLow, MeterHigh, Automation,
-            Track1, Track8 = Track1 + 7, Source1, Source20 = Source1 + 19, Roles };
+// (positions in the registry, PolarRoles.inc: checked when it is compiled)
+enum Role { Background = 0, Panel, Toolbar, Button, Field, Border, Accent, Selection, Text, Muted, Value, Focus, Grid, Beat, GridLine, Note, Instrument, Volume, Fx, Empty, RowNum, Cursor, Play, Record,
+            KnobArc, KnobBody, KnobTrack, KnobPointer, Fader, FaderLine, GraphBg, GraphGrid, Wave, ModPanel, ModAccent, MeterLow, MeterMid, MeterHigh, MeterClip, MeterOff, Activity,
+            Source1, Track1 = Source1 + 20, SendA = Track1 + 16, SendB, Master, Section1, Roles = Section1 + 9 };
 
-struct RoleInfo { const char* name; const char* group; juce::uint32 original; };
+struct RoleInfo { const char* key; const char* name; const char* group; juce::uint32 original; };
 const RoleInfo& info (int role);
 
 struct Scheme
@@ -33,9 +33,12 @@ void use (const Scheme&);                           // the colours from here on;
 const Scheme& current();
 juce::StringArray lifted();                         // the roles whose colour was made lighter or darker to stay readable or tell apart (never written back)
 
+int roleOf (juce::uint32 argb);                      // the role a shade of the design belongs to
 juce::uint32 resolve (juce::uint32 argb);           // a shade of the design
-juce::Colour track (int t, juce::uint32 argb);      // track t's colour (1-8, and 9-16 the same); argb: the design's shade for it there
-juce::Colour source (int k, juce::uint32 argb);     // a modulation source's (0..19: LFO 1-8, DRAW 1-4, ENV 1-8)
+juce::Colour as (int role, juce::uint32 argb);      // a shade of the design that is this role's whatever it is near to
+inline juce::Colour track (int t, juce::uint32 argb)  { return as (Track1 + (t & 15), argb); }                        // (0..15)
+inline juce::Colour source (int k, juce::uint32 argb) { return as (Source1 + juce::jlimit (0, 19, k), argb); }        // (LFO 1-8, DRAW 1-4, ENV 1-8)
+juce::Colour section (const juce::String& name, int number, juce::uint32 argb);   // an arranger section's: by its name (INTRO, BUILD, DROP ...), else by its number
 extern bool active;                                 // (a scheme is on and the app wears POLAR)
 
 inline juce::Colour pc (juce::uint32 argb) { return juce::Colour (active ? resolve (argb) : argb); }

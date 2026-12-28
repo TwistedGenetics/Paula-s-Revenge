@@ -9,8 +9,7 @@ namespace
 {
     constexpr const char* kFormat = "Paula POLAR palette";
     constexpr int kVersion = 1;
-    juce::String key (int role) { return juce::String (info (role).name).toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789 ").replace ("  ", " ").replaceCharacter (' ', '-'); }
-    juce::String tidy (const juce::String& n) { return n.removeCharacters ("\r\n\t").trim().substring (0, 40).trim(); }
+    juce::String tidy (const juce::String& n) { return n.removeCharacters ("\r\n\t").trim().substring (0, 60).trim(); }
     juce::File fileOf (const juce::String& name) { return folder().getChildFile (juce::File::createLegalFileName (tidy (name)) + ".json"); }
     bool hex (const juce::var& v, juce::uint32& out)
     {
@@ -25,30 +24,31 @@ juce::File folder() { return prv::prefs().getFile().getParentDirectory().getChil
 juce::String write (const Scheme& s)
 {
     auto* roles = new juce::DynamicObject();
-    for (int r = 0; r < Roles; ++r) roles->setProperty (key (r), "#" + juce::String::toHexString ((int) (s.rgb[(size_t) r] & 0xffffffu)).paddedLeft ('0', 6).toUpperCase());
+    for (int r = 0; r < Roles; ++r) roles->setProperty (info (r).key, "#" + juce::String::toHexString ((int) (s.rgb[(size_t) r] & 0xffffffu)).paddedLeft ('0', 6));
     auto* o = new juce::DynamicObject();
-    o->setProperty ("format", kFormat); o->setProperty ("version", kVersion); o->setProperty ("name", s.original() ? "Original POLAR" : s.name); o->setProperty ("roles", juce::var (roles));
+    o->setProperty ("format", kFormat); o->setProperty ("version", kVersion); o->setProperty ("name", s.original() ? "POLAR original" : s.name); o->setProperty ("colours", juce::var (roles));
     return juce::JSON::toString (juce::var (o)) + "\n";
 }
 
 bool read (const juce::String& text, Scheme& out, juce::String& error)
 {
     auto no = [&] (const juce::String& w) { error = w; return false; };
-    if (text.length() > 200000) return no ("IT IS TOO BIG TO BE A PALETTE");
+    if (text.length() > 100000) return no ("IT IS TOO BIG TO BE A PALETTE");
     juce::var v; if (juce::JSON::parse (text, v).failed() || v.getDynamicObject() == nullptr) return no ("IT ISN'T A PALETTE (NOT READABLE AS JSON)");
     if (v["format"].toString() != kFormat) return no ("IT ISN'T A PAULA POLAR PALETTE");
     if (! (v["version"].isInt() || v["version"].isInt64() || v["version"].isDouble()) || (double) v["version"] != (double) kVersion) return no ("IT IS VERSION " + v["version"].toString() + " - THIS APP READS VERSION " + juce::String (kVersion));
     const auto name = tidy (v["name"].toString()); if (! v["name"].isString() || name.isEmpty()) return no ("IT HAS NO NAME");
-    const auto* roles = v["roles"].getDynamicObject(); if (roles == nullptr) return no ("IT HAS NO COLOURS");
+    const auto* roles = v["colours"].getDynamicObject(); if (roles == nullptr) return no ("IT HAS NO COLOURS");
     Scheme s; s.name = name; juce::StringArray missing, wrong;
     for (int r = 0; r < Roles; ++r)
     {
-        const juce::Identifier k (key (r));
-        if (! roles->hasProperty (k)) missing.add (info (r).name);
-        else if (! hex (roles->getProperty (k), s.rgb[(size_t) r])) wrong.add (info (r).name);
+        const juce::Identifier k (info (r).key);
+        if (! roles->hasProperty (k)) missing.add (juce::String (info (r).name).toUpperCase());
+        else if (! hex (roles->getProperty (k), s.rgb[(size_t) r])) wrong.add (juce::String (info (r).name).toUpperCase());
     }
     if (! missing.isEmpty()) return no (juce::String (missing.size()) + (missing.size() == 1 ? " COLOUR IS" : " COLOURS ARE") + " MISSING: " + missing.joinIntoString (", ").substring (0, 90));
     if (! wrong.isEmpty()) return no ("NOT A COLOUR (#RRGGBB): " + wrong.joinIntoString (", ").substring (0, 90));
+    if (roles->getProperties().size() != Roles) return no ("IT HAS " + juce::String (roles->getProperties().size()) + " COLOURS - A PALETTE HAS " + juce::String ((int) Roles));
     out = s; return true;
 }
 
@@ -87,7 +87,7 @@ bool remove (const juce::String& name) { const bool ok = fileOf (name).moveToTra
 juce::String freeName (const juce::String& wanted)
 {
     const auto w = tidy (wanted).isEmpty() ? juce::String ("MY COLOURS") : tidy (wanted); auto n = w;
-    for (int k = 2; fileOf (n).existsAsFile() || n.equalsIgnoreCase ("Original POLAR"); ++k) n = w.substring (0, 36).trim() + " " + juce::String (k);
+    for (int k = 2; fileOf (n).existsAsFile() || n.equalsIgnoreCase ("Original POLAR") || n.equalsIgnoreCase ("POLAR original"); ++k) n = w.substring (0, 36).trim() + " " + juce::String (k);
     return n;
 }
 juce::String chosen() { return prv::prefs().getValue ("polarScheme"); }

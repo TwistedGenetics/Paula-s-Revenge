@@ -30,7 +30,7 @@ public:
     bool importFile (const juce::File& f)
     {
         scheme::Scheme s; juce::String e; const auto n = f.getFileName().toUpperCase();
-        if (! f.existsAsFile()) e = "IT ISN'T THERE"; else if (f.getSize() > 200000) e = "IT IS TOO BIG TO BE A PALETTE";
+        if (! f.existsAsFile()) e = "IT ISN'T THERE"; else if (f.getSize() > 100000) e = "IT IS TOO BIG TO BE A PALETTE";
         if (e.isEmpty() && schemefile::read (f.loadFileAsString(), s, e)) { s.name = schemefile::freeName (s.name); if (schemefile::save (s, e)) { wear (s); note (s.name.toUpperCase() + " IMPORTED", false); reload(); return true; } }
         note ("NOT IMPORTED: " + n + " - " + e + ". THE COLOURS ARE AS THEY WERE", true); return false;
     }
@@ -45,7 +45,7 @@ public:
     {
         const auto from = scheme::current().name; juce::String e; if (from.isEmpty()) return false;
         if (! schemefile::rename (from, to, e)) { note ("NOT RENAMED: " + e, true); return false; }
-        const auto n = to.removeCharacters ("\r\n\t").trim().substring (0, 40).trim(); if (was.name == from) was.name = n;
+        const auto n = to.removeCharacters ("\r\n\t").trim().substring (0, 60).trim(); if (was.name == from) was.name = n;
         auto s = scheme::current(); s.name = n; wear (s); note (from.toUpperCase() + " IS NOW " + n.toUpperCase(), false); reload(); return true;
     }
     void remove() { const auto n = scheme::current().name; if (n.isEmpty()) return; const bool ok = schemefile::remove (n); if (ok) { wear (scheme::originalPolar()); if (was.name == n) was = scheme::originalPolar(); } note (ok ? n.toUpperCase() + " DELETED - ORIGINAL POLAR" : "COULDN'T DELETE " + n.toUpperCase(), ! ok); reload(); }
@@ -76,9 +76,9 @@ public:
         const auto& T = modern::live(); auto S = [this] (float v) { return board.S (v); };
         g.setColour (boardcol::cyan); g.setFont (T.label (24)); g.drawText ("COLOUR SCHEME", titleArea, juce::Justification::centredLeft, true);
         // what it does to each kind of thing, in a line of swatches
-        const int k[] = { scheme::Window, scheme::Panel, scheme::Key, scheme::Text, scheme::Accent, scheme::Selection, scheme::Record, scheme::Warning, scheme::Modulation, scheme::Track1, scheme::Track1 + 1, scheme::Track1 + 3, scheme::Track1 + 4, scheme::Track1 + 5 };
+        const int k[] = { scheme::Background, scheme::Panel, scheme::Button, scheme::Text, scheme::Accent, scheme::Selection, scheme::Record, scheme::MeterHigh, scheme::Activity, scheme::ModAccent, scheme::Source1 + 1, scheme::Track1, scheme::Track1 + 1, scheme::Track1 + 3, scheme::Track1 + 5 };
         auto r = swatches; const float w = r.getWidth() / (float) std::size (k);
-        for (int i : k) { auto c = r.removeFromLeft (w).reduced (S (2), 0); g.setColour (i >= scheme::Track1 ? scheme::track (i - scheme::Track1, scheme::info (i).original) : pc (scheme::info (i).original)); g.fillRoundedRectangle (c, S (3)); g.setColour (pc (0xff445364)); g.drawRoundedRectangle (c.reduced (0.5f), S (3), 1.0f); }
+        for (int i : k) { auto c = r.removeFromLeft (w).reduced (S (2), 0); g.setColour (scheme::as (i, scheme::info (i).original)); g.fillRoundedRectangle (c, S (3)); g.setColour (pc (0xff445364)); g.drawRoundedRectangle (c.reduced (0.5f), S (3), 1.0f); }
     }
 
 private:
@@ -113,7 +113,7 @@ private:
         auto act = [&] (const juce::String& t, std::function<void()> fn, bool on = true) { board.key (t, side.removeFromTop (S (38)), std::move (fn), Board::Look::Normal, on); side.removeFromTop (S (8)); };
         act ("IMPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Import a colour scheme", juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"), "*.json");
                                    juce::Component::SafePointer<ColourSheet> safe (this); chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& c) { if (safe != nullptr && c.getResult() != juce::File()) safe->importFile (c.getResult()); }); });
-        act ("EXPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Export this colour scheme", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName ((scheme::current().original() ? juce::String ("Original POLAR") : scheme::current().name) + ".json")), "*.json");
+        act ("EXPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Export this colour scheme", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName ((scheme::current().original() ? juce::String ("POLAR original") : scheme::current().name) + "_POLAR.json")), "*.json");
                                    juce::Component::SafePointer<ColourSheet> safe (this); chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& c) { if (safe != nullptr && c.getResult() != juce::File()) safe->exportFile (c.getResult()); }); });
         act ("SAVE AS...", [this] { ask ("Save as", schemefile::freeName (scheme::current().name.isEmpty() ? juce::String ("MY POLAR") : scheme::current().name), [this] (const juce::String& n) { saveAs (n); }); });
         act ("RENAME...", [this] { ask ("Rename", scheme::current().name, [this] (const juce::String& n) { rename (n); }); }, ! now.original());

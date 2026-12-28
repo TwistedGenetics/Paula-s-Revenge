@@ -793,6 +793,11 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         return keyPressed (k);
     };
     proc.pluginHost.onWindowKeyState = [this] (bool down) { keyStateFromElsewhere (down); };
+    if (schemeSaid.isNotEmpty())   // (PW.9: after the start's own messages)
+    {
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->setStatus (safe->schemeSaid); });
+    }
     proc.pluginHost.appWindow = this;   // (TB4 owner feedback, NEW-038: plug-in windows open over this window and stay in front of it)
 }
 
@@ -4543,6 +4548,8 @@ void PaulaEditor::applyScheme (const prv::ui::scheme::Scheme& s)
     polarMenuLook->setColour (juce::PopupMenu::backgroundColourId, prv::ui::pc (0xff1d2630));
     modernBack = {}; modernBackKey.clear();
     sendLookAndFeelChange();   // (boxes to type in take their colours again: lookAndFeelChanged)
+    if (projects.page.isVisible()) projects.page.refresh();   // (a board keeps its words' colours from when it was laid out)
+    if (matrix.isVisible()) matrix.refresh (true);
     refreshAll(); resized(); repaint();
 }
 void PaulaEditor::showColours()

@@ -1090,7 +1090,7 @@ void PatternEditor::paintScope (juce::Graphics& g, juce::Rectangle<float> r, int
     }
     const int cols = std::max (2, (int) (in.getWidth() / dot));
     const float half = in.getHeight() * 0.5f - dot;
-    g.setColour (mod ? modern::live().trackColour[t % 8] : sk.track[t]);
+    g.setColour (mod ? modern::live().trackColour[t % 16] : sk.track[t]);
     float lastY = 0;
     for (int c = 0; c < cols; ++c)
     {
@@ -1182,7 +1182,7 @@ void PatternEditor::paintPolarHeader (juce::Graphics& g)
         const int tr = first + s;
         const auto h = headerRect (s).toNearestInt().toFloat();
         const bool muted = proc.player.mute[tr].load(), on = tr == st.track;
-        const auto col = muted ? P::col::of (0x657783) : t.trackColour[tr % 8];
+        const auto col = muted ? P::col::of (0x657783) : t.trackColour[tr % 16];
         g.setGradientFill (juce::ColourGradient (on ? P::col::of (0x173b4d) : P::col::of (0x34434e), 0, h.getY(), on ? P::col::of (0x15313e) : P::col::of (0x202832), 0, h.getBottom(), false)); g.fillRect (h);
         if (! muted && flash[tr] > 0.02f) { g.setColour (col.withAlpha (0.20f * flash[tr])); g.fillRect (h); }
         g.setColour (P::col::of (0x465561)); g.drawRect (h, 1.0f);
@@ -1228,7 +1228,7 @@ void PatternEditor::paintModernHeader (juce::Graphics& g)
         auto h = headerRect (s);
         const bool muted = proc.player.mute[tr].load();       // (heard or not)
         const bool solo = proc.muteSolo.trackSolo[tr];        // (mixer stage 9: its own SOLO)
-        const auto col = t.trackColour[tr % 8];
+        const auto col = t.trackColour[tr % 16];
         modern::paint::key (g, h, t, {}, false, modern::KeyKind::Normal, {});
         if (! muted && flash[tr] > 0.02f)
         {
@@ -1345,7 +1345,7 @@ void PatternEditor::paint (juce::Graphics& g)
     const float tw = trackW();
     const float lnw = lineNumW();
     const float cw = px * PixelFont::kCellW;
-    auto trackCol = [&] (int t) { return mod ? tk.trackColour[t % 8] : sk.track[t % 8]; };
+    auto trackCol = [&] (int t) { return mod ? tk.trackColour[t % 16] : sk.track[t % 16]; };
 
     if (mod)
     {
@@ -1635,7 +1635,7 @@ void PatternEditor::paint (juce::Graphics& g)
                     if (! off && cm == kCmdChord && pa > 0) if (const int ch = proc.song.chords[(size_t) pa].colour; ch >= 1 && ch <= kChordColours) ga = &chordCells[ch - 1];
                     cellWord (*ga, fx (cm, pa), colX (s, k ? 6 : 3), y);
                 }
-                if (off) { g.setColour (tk.trackColour[t % 8].withAlpha (0.8f)); g.fillRect (juce::Rectangle<float> (colX (s, 0), y + rh * 0.5f - 0.5f, colX (s, st.showFx2 ? 8 : 5) + cw - colX (s, 0), std::max (1.0f, tk.s (1.2f)))); }
+                if (off) { g.setColour (tk.trackColour[t % 16].withAlpha (0.8f)); g.fillRect (juce::Rectangle<float> (colX (s, 0), y + rh * 0.5f - 0.5f, colX (s, st.showFx2 ? 8 : 5) + cw - colX (s, 0), std::max (1.0f, tk.s (1.2f)))); }
                 continue;
             }
             bool barStart = false;
@@ -1647,7 +1647,7 @@ void PatternEditor::paint (juce::Graphics& g)
                 {
                     const bool last = l + 1 >= barRows || heldFrom[(size_t) (s * barRows + l + 1)] != from;
                     barStart = from == l;
-                    const auto col = sk.track[t % 8];
+                    const auto col = sk.track[t % 16];
                     auto bar = juce::Rectangle<float> (x - px * 0.75f, y, (noteAlone ? 3 : 6) * cw + px * 0.5f, rh);
                     const float rad = std::min (px * 1.4f, rh * 0.4f);
                     if (barStart) bar = bar.withTrimmedTop (px * 0.5f);
@@ -1699,7 +1699,7 @@ void PatternEditor::paint (juce::Graphics& g)
                 if (! c.fx1Empty() || (st.showFx2 && ! c.fx2Empty()))
                 {
                     const float dr = std::max (1.5f, std::min (tk.s (2.5f), gutter() * 0.42f));
-                    g.setColour (tk.trackColour[t % 8].withAlpha (0.9f));
+                    g.setColour (tk.trackColour[t % 16].withAlpha (0.9f));
                     g.fillEllipse (x - std::max (gutter() * 0.5f, tk.s (2)) - dr, y + rh * 0.5f - dr, dr * 2, dr * 2);
                 }
                 continue;
@@ -1715,7 +1715,7 @@ void PatternEditor::paint (juce::Graphics& g)
             if (c.muted())
             {
                 // (item 24) struck through: the note, its number and its commands play nothing
-                g.setColour ((mod ? tk.trackColour[t % 8] : Theme::skin.hot).withAlpha (0.85f));
+                g.setColour ((mod ? tk.trackColour[t % 16] : Theme::skin.hot).withAlpha (0.85f));
                 g.fillRect (juce::Rectangle<float> (x - px * 0.5f, y + rh * 0.5f - std::max (1.0f, px * 0.3f), (float) (st.showFx2 ? 14 : 10) * cw, std::max (1.5f, px * 0.6f)));
             }
         }

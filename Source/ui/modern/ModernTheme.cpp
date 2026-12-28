@@ -54,7 +54,7 @@ Tokens Tokens::make (Look look, float scale)
         t.sliderFrom = c (0xff7ee08a); t.sliderTo = c (0xff3fd0d8);
         t.specFrom = c (0xff7ee08a); t.specTo = c (0xff3fd0d8);
         const juce::uint32 tc[8] = { 0xff7ee08a, 0xff3fd0d8, 0xffff8a3d, 0xffff5faa, 0xffffcd3c, 0xffad7bff, 0xffff4fe0, 0xff5b8cff };
-        for (int i = 0; i < 8; ++i) t.trackColour[i] = c (tc[i]);
+        for (int i = 0; i < 16; ++i) t.trackColour[i] = c (tc[i & 7]);
         t.plateRadius = 7; t.keyRadius = 6; t.wellRadius = 5;
         t.letterSpacing = 0; t.uppercaseLabels = false;
     }
@@ -75,7 +75,7 @@ Tokens Tokens::make (Look look, float scale)
         t.sliderFrom = pc (0xff27b8ee); t.sliderTo = pc (0xff3dc6f2);
         t.specFrom = pc (0xff27b8ee); t.specTo = pc (0xff5ecded);
         const juce::uint32 tc[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
-        for (int i = 0; i < 8; ++i) t.trackColour[i] = scheme::track (i, tc[i]);
+        for (int i = 0; i < 16; ++i) t.trackColour[i] = scheme::track (i, tc[i & 7]);
         t.plateRadius = 5; t.keyRadius = 4; t.wellRadius = 3;
         t.letterSpacing = 0.025f; t.uppercaseLabels = true;
     }

@@ -8,21 +8,10 @@ namespace prv::ui::scheme
 bool active = false;
 namespace
 {
-    // (the approved design's own colours: docs/design/approved-polar-v3-2026-12-25, ModernTheme.cpp, PolarPaint.h)
-    const RoleInfo kInfo[] = {
-        { "WINDOW", "BACKGROUNDS", 0xff151a22 }, { "PANEL", "BACKGROUNDS", 0xff202630 }, { "PANEL EDGE", "BACKGROUNDS", 0xff394b58 }, { "FIELD", "BACKGROUNDS", 0xff121922 },
-        { "FIELD EDGE", "BACKGROUNDS", 0xff445364 }, { "KEY", "CONTROLS", 0xff27333e }, { "KEY EDGE", "CONTROLS", 0xff465866 }, { "KEY ON", "CONTROLS", 0xff173b4d },
-        { "TEXT", "TEXT", 0xffdce6ee }, { "TEXT, QUIET", "TEXT", 0xffa3b0bc }, { "TEXT, DIM", "TEXT", 0xff657783 }, { "ACCENT", "CONTROLS", 0xff39c5f0 },
-        { "SELECTION", "SELECTION", 0xff174052 }, { "SELECTION EDGE", "SELECTION", 0xff34c2ed }, { "FOCUS", "SELECTION", 0xff31d3f7 },
-        { "PATTERN", "TRACKER", 0xff101721 }, { "BEAT LINE", "TRACKER", 0xff1d2833 }, { "NOTE", "TRACKER", 0xffc3e8f5 }, { "INSTRUMENT", "TRACKER", 0xff77b9db },
-        { "VOLUME", "TRACKER", 0xffadd1b7 }, { "EFFECT", "TRACKER", 0xffc7b084 }, { "RECORD / CLIP", "RECORDING", 0xffff5971 }, { "RECORD KEY", "RECORDING", 0xff612b3c },
-        { "WARNING", "RECORDING", 0xfff2c14e }, { "GOOD", "RECORDING", 0xff74dba6 }, { "MODULATION", "MODULATION", 0xffb391fa }, { "MODULATION EDGE", "MODULATION", 0xff6b608a },
-        { "METER, LOW", "METERS", 0xff27b8ee }, { "METER, HIGH", "METERS", 0xff5ecded }, { "AUTOMATION", "MODULATION", 0xffffc45c },
-    };
-    static_assert (sizeof (kInfo) / sizeof (kInfo[0]) == Track1, "a role without its row");
-    const juce::uint32 kTracks[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
-    const juce::uint32 kSources[20] = { 0xffb691fa, 0xff5ecded, 0xff78d7b8, 0xffedc075, 0xffe0a7de, 0xff9baef7, 0xffb1d48a, 0xffefad9a, 0xff9f8dfa, 0xff5bc4b2, 0xffdb92d7, 0xffe1ac82, 0xffaf98ed, 0xff93c3ea,
-                                        0xff7adbb6, 0xffe7a5c7, 0xffe2cb74, 0xffa0b5ed, 0xff9bdba1, 0xffe6a8e3 };
+    struct Shade { juce::uint32 rgb; int role; };
+    #include "PolarRoles.inc"
+    static_assert (sizeof (kRoles) / sizeof (kRoles[0]) == Roles, "the registry and the positions don't match");
+    static_assert (kRoles[Record].original == 0xffff5971 && kRoles[Wave].original == 0xff35c9ef && kRoles[Source1].original == 0xffb691fa && kRoles[Track1].original == 0xff55c8e8 && kRoles[Master].original == 0xffb798ff && kRoles[Section1].original == 0xff47cdec, "a position moved");
 
     // OKLab: equal steps look equal, so "as much lighter" means the same on any colour
     struct Lab { float L = 0, a = 0, b = 0; float chroma() const { return std::sqrt (a * a + b * b); } };
@@ -34,23 +23,22 @@ namespace
         const float l = std::cbrt (0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b), m = std::cbrt (0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b), s = std::cbrt (0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
         return { 0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s, 1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s, 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s };
     }
-    juce::uint32 rgb (Lab q)
+    // hue 0..360, saturation, lightness, and back: TG CHROMA's hsl() and paint()
+    struct Hsl { double h = 0, s = 0, l = 0; };
+    Hsl hsl (juce::uint32 c)
     {
-        q.L = juce::jlimit (0.0f, 1.0f, q.L);
-        for (int k = 0; k < 24; ++k)   // (a colour a screen can't show: less of it, the same lightness and hue)
-        {
-            const float l = q.L + 0.3963377774f * q.a + 0.2158037573f * q.b, m = q.L - 0.1055613458f * q.a - 0.0638541728f * q.b, s = q.L - 0.0894841775f * q.a - 1.2914855480f * q.b;
-            const float L = l * l * l, M = m * m * m, S = s * s * s;
-            const float c[3] = { 4.0767416621f * L - 3.3077115913f * M + 0.2309699292f * S, -1.2684380046f * L + 2.6097574011f * M - 0.3413193965f * S, -0.0041960863f * L - 0.7034186147f * M + 1.7076147010f * S };
-            bool in = true; for (float v : c) in = in && v > -0.0005f && v < 1.0005f;
-            if (in || k == 23)
-            {
-                juce::uint32 out = 0xff000000u; for (int i = 0; i < 3; ++i) out |= (juce::uint32) juce::jlimit (0, 255, juce::roundToInt (gam (juce::jlimit (0.0f, 1.0f, c[i])) * 255.0f)) << (16 - 8 * i);
-                return out;
-            }
-            q.a *= 0.92f; q.b *= 0.92f;
-        }
-        return 0xff000000u;
+        const double r = (double) ((c >> 16) & 255) / 255.0, g = (double) ((c >> 8) & 255) / 255.0, b = (double) (c & 255) / 255.0;
+        const double hi = std::max (r, std::max (g, b)), lo = std::min (r, std::min (g, b)), d = hi - lo, l = (hi + lo) / 2.0;
+        const double h = d == 0 ? 0 : hi == r ? std::fmod ((g - b) / d + 6.0, 6.0) : hi == g ? (b - r) / d + 2.0 : (r - g) / d + 4.0;
+        return { h * 60.0, d != 0 ? d / (1.0 - std::abs (2.0 * l - 1.0)) : 0.0, l };
+    }
+    juce::uint32 paint (double h, double s, double l)
+    {
+        h = std::fmod (std::fmod (h, 360.0) + 360.0, 360.0); s = juce::jlimit (0.0, 1.0, s); l = juce::jlimit (0.0, 1.0, l);
+        const double c = (1.0 - std::abs (2.0 * l - 1.0)) * s, x = c * (1.0 - std::abs (std::fmod (h / 60.0, 2.0) - 1.0)), m = l - c / 2.0;
+        const double a[6][3] = { { c, x, 0 }, { x, c, 0 }, { 0, c, x }, { 0, x, c }, { x, 0, c }, { c, 0, x } }; const auto& q = a[std::min (5, (int) (h / 60.0))];
+        juce::uint32 out = 0xff000000u; for (int i = 0; i < 3; ++i) out |= (juce::uint32) std::floor (juce::jlimit (0.0, 255.0, (q[i] + m) * 255.0) + 0.5) << (16 - 8 * i);
+        return out;
     }
     float luminance (juce::uint32 c) { return 0.2126f * lin ((float) ((c >> 16) & 255) / 255.0f) + 0.7152f * lin ((float) ((c >> 8) & 255) / 255.0f) + 0.0722f * lin ((float) (c & 255) / 255.0f); }
     float contrast (juce::uint32 a, juce::uint32 b) { const float x = luminance (a) + 0.05f, y = luminance (b) + 0.05f; return x > y ? x / y : y / x; }
@@ -60,89 +48,82 @@ namespace
     juce::StringArray changed;
     std::unordered_map<juce::uint32, juce::uint32> made;    // (the message thread's: every shade worked out once a scheme)
 
-    // the shade `from` of role r's original colour, on its new one: as much lighter or darker (the other way round where a dark surface became a light
-    // one, so an edge still stands off it), and its tint turned and scaled with the role's
+    // is this role drawn ON a surface (words, lines, lights), rather than being one?
+    bool onTop (int r) { return r == Accent || (r >= Text && r <= Focus) || (r >= Note && r <= RowNum) || r == Record || r == KnobArc || r == KnobPointer || r == FaderLine || r == Wave || r == ModAccent || (r >= MeterLow && r <= MeterClip) || r >= Activity; }
+
+    // the shade `from` of role r, on the scheme's colour for it: TG CHROMA's variables(). A shade a tenth of the way from the role to white is a tenth
+    // of the way to white from the new one; towards black the same; the hue is the new one's, the strength in proportion.
+    // One thing is the app's own: words and lights that were light on a dark surface and are now dark on a light one go the other way, or a brighter
+    // word would vanish into the paper
     juce::uint32 carry (juce::uint32 from, int r)
     {
-        const juce::uint32 was = info (r).original | 0xff000000u, is = shown[(size_t) r];
+        const juce::uint32 was = kRoles[r].original, is = shown[(size_t) r], alpha = from & 0xff000000u;
         if (is == was) return from;
-        if ((from & 0xffffffu) == (was & 0xffffffu)) return (from & 0xff000000u) | (is & 0xffffffu);
-        const Lab f = lab (from), a = lab (was), b = lab (is);
-        const bool turned = (a.L < 0.5f) != (b.L < 0.5f);
-        Lab o; o.L = b.L + (f.L - a.L) * (turned ? -1.0f : 1.0f);
-        const float ca = a.chroma(), cb = b.chroma();
-        if (ca > 0.012f)
-        {
-            const float turn = std::atan2 (b.b, b.a) - std::atan2 (a.b, a.a), k = cb / ca, c = std::cos (turn) * k, s = std::sin (turn) * k;
-            o.a = f.a * c - f.b * s; o.b = f.a * s + f.b * c;
-        }
-        else { o.a = b.a + (f.a - a.a); o.b = b.b + (f.b - a.b); }
-        const float oc = o.chroma(), most = std::max (cb * 1.6f, 0.03f);
-        if (oc > most) { o.a *= most / oc; o.b *= most / oc; }
-        return (from & 0xff000000u) | (rgb (o) & 0xffffffu);
+        const auto to = hsl (is), base = hsl (was), f = hsl (from);
+        double t = f.l >= base.l ? to.l + (1.0 - to.l) * (f.l - base.l) / std::max (0.001, 1.0 - base.l) : to.l * f.l / std::max (0.001, base.l);
+        if (onTop (r) && base.l > 0.5 && to.l < 0.5)
+            t = f.l >= base.l ? to.l * (1.0 - (f.l - base.l) / std::max (0.001, 1.0 - base.l)) : to.l + (0.75 - to.l) * (1.0 - f.l / std::max (0.001, base.l));
+        const double sf = base.s > 0.035 ? juce::jlimit (0.45, 1.35, f.s / base.s) : 1.0;
+        return alpha | (paint (to.h, to.s * sf, t) & 0xffffffu);
     }
 
     void settle()
     {
         shown = now.rgb; changed.clear(); made.clear();
         if (now.original()) return;
-        // what has to be read or told apart at a glance stays so, whatever the palette: moved along its own lightness, never its hue, and only as far
-        // as it needs to go. The palette itself is kept as it was given
+        // what has to be read or told apart at a glance stays so, whatever the palette. (TG CHROMA's own palettes pass untouched: its guard asks for more
+        // than this. A palette edited by hand may not.) The colour goes only as far as it needs to, and the palette itself is kept as it was given
         auto lift = [&] (int r, int on, float least)
         {
             const juce::uint32 back = shown[(size_t) on]; if (contrast (shown[(size_t) r], back) >= least) return;
-            const Lab q = lab (shown[(size_t) r]); const float dir = luminance (back) < 0.18f ? 1.0f : -1.0f;
-            for (float d = 0.01f; d <= 1.0f; d += 0.01f) { Lab t = q; t.L = q.L + dir * d; const auto c = rgb (t); if (contrast (c, back) >= least || t.L <= 0.0f || t.L >= 1.0f) { shown[(size_t) r] = c; break; } }
-            changed.add (info (r).name);
+            const auto q = hsl (shown[(size_t) r]); const bool up = luminance (back) < 0.18f;
+            for (int k = 1; k <= 100; ++k) { const double d = k / 100.0; const auto c = paint (q.h, q.s, up ? q.l + (1.0 - q.l) * d : q.l * (1.0 - d)); if (contrast (c, back) >= least || k == 100) { shown[(size_t) r] = c; break; } }
+            changed.addIfNotAlreadyThere (juce::String (kRoles[r].name).toUpperCase());
         };
-        lift (Text, Panel, 7.0f); lift (Text, TrackerBack, 7.0f); lift (TextMuted, Panel, 4.5f); lift (TextDim, Panel, 2.5f);
-        for (int r : { (int) TrackerNote, (int) TrackerInstrument, (int) TrackerVolume, (int) TrackerFx }) lift (r, TrackerBack, 4.5f);
-        for (int r : { (int) Accent, (int) SelectionEdge, (int) Focus, (int) Record, (int) Warning, (int) Good, (int) Modulation, (int) MeterLow, (int) MeterHigh, (int) Automation }) { lift (r, Panel, 3.0f); lift (r, Well, 3.0f); }
-        for (int r = Track1; r < Roles; ++r) lift (r, Panel, 3.0f);
-        changed.removeDuplicates (false);
+        for (int on : { (int) Panel, (int) Field, (int) Toolbar, (int) Button }) lift (Text, on, 4.0f);
+        lift (Muted, Panel, 3.0f); lift (Value, Panel, 3.0f); lift (Note, Grid, 4.0f);
+        for (int r : { (int) Instrument, (int) Volume, (int) Fx }) lift (r, Grid, 3.0f);
+        for (int r : { (int) Accent, (int) Focus, (int) KnobArc, (int) KnobPointer, (int) Record, (int) MeterHigh, (int) MeterClip }) lift (r, Panel, 2.2f);
+        lift (ModAccent, ModPanel, 2.2f); lift (Wave, GraphBg, 2.2f); lift (MeterLow, MeterOff, 1.6f);
+        for (int r = Source1; r < Roles; ++r) lift (r, Panel, 2.0f);
+        // recording and clipping are never mistaken for the accent or a signal that is fine: then they stay POLAR's red
+        auto alike = [&] (int a, int b) { const auto x = lab (shown[(size_t) a]), y = lab (shown[(size_t) b]); return std::sqrt ((x.L - y.L) * (x.L - y.L) + (x.a - y.a) * (x.a - y.a) + (x.b - y.b) * (x.b - y.b)) < 0.07f; };
+        for (auto [r, o] : { std::pair<int, int> { Record, Accent }, { MeterClip, MeterLow }, { MeterClip, MeterMid } })
+            if (alike (r, o)) { shown[(size_t) r] = kRoles[r].original; changed.addIfNotAlreadyThere (juce::String (kRoles[r].name).toUpperCase()); lift (r, Panel, 2.2f); }
     }
 }
 
-const RoleInfo& info (int role)
-{
-    static const std::vector<RoleInfo> all = []
-    {
-        static juce::StringArray names; for (int i = 1; i <= 8; ++i) names.add ("TRACK " + juce::String (i));
-        for (int i = 0; i < 20; ++i) names.add (i < 8 ? "LFO " + juce::String (i + 1) : i < 12 ? "DRAW " + juce::String (i - 7) : "ENV " + juce::String (i - 11));
-        std::vector<RoleInfo> v (std::begin (kInfo), std::end (kInfo));
-        for (int i = 0; i < 8; ++i) v.push_back ({ names[i].toRawUTF8(), "TRACKS", kTracks[i] });
-        for (int i = 0; i < 20; ++i) v.push_back ({ names[8 + i].toRawUTF8(), "MODULATION SOURCES", kSources[i] });
-        return v;
-    }();
-    return all[(size_t) juce::jlimit (0, (int) Roles - 1, role)];
-}
+const RoleInfo& info (int role) { return kRoles[juce::jlimit (0, (int) Roles - 1, role)]; }
 
 Scheme originalPolar() { Scheme s; for (int r = 0; r < Roles; ++r) s.rgb[(size_t) r] = info (r).original; return s; }
 void use (const Scheme& s) { now = s; if (s.original()) now = originalPolar(); active = ! now.original(); settle(); }
 const Scheme& current() { return now; }
 juce::StringArray lifted() { return changed; }
 
+int roleOf (juce::uint32 argb)
+{
+    static const std::unordered_map<juce::uint32, int> table = [] { std::unordered_map<juce::uint32, int> m; for (const auto& q : kShades) m[q.rgb] = q.role; return m; }();
+    if (const auto it = table.find (argb & 0xffffffu); it != table.end()) return it->second;
+    static const std::vector<Lab> at = [] { std::vector<Lab> v; for (const auto& q : kShades) v.push_back (lab (q.rgb)); return v; }();
+    const Lab f = lab (argb); int best = 0; float least = 1.0e9f;
+    for (size_t i = 0; i < at.size(); ++i) { const auto& q = at[i]; const float d = (f.L - q.L) * (f.L - q.L) + 4.0f * ((f.a - q.a) * (f.a - q.a) + (f.b - q.b) * (f.b - q.b)); if (d < least) { least = d; best = (int) i; } }
+    return kShades[best].role;
+}
 juce::uint32 resolve (juce::uint32 argb)
 {
     if (const auto it = made.find (argb); it != made.end()) return it->second;
-    // the role it is nearest to (tracks and sources are asked for by number, never guessed at)
-    const Lab f = lab (argb); int best = 0; float least = 1.0e9f;
-    for (int r = 0; r < Track1; ++r)
-    {
-        static const std::array<Lab, Track1> base = [] { std::array<Lab, Track1> b; for (int i = 0; i < Track1; ++i) b[(size_t) i] = lab (kInfo[i].original); return b; }();
-        const auto& q = base[(size_t) r]; const float d = (f.L - q.L) * (f.L - q.L) + 4.0f * ((f.a - q.a) * (f.a - q.a) + (f.b - q.b) * (f.b - q.b));
-        if (d < least) { least = d; best = r; }
-    }
-    return made[argb] = carry (argb, best);
+    return made[argb] = carry (argb, roleOf (argb));
 }
-juce::Colour track (int t, juce::uint32 argb)
+juce::Colour as (int role, juce::uint32 argb)
 {
-    if (! active) return juce::Colour (argb);
-    const int r = Track1 + (t & 7); return juce::Colour (shown[(size_t) r] == info (r).original ? argb : (argb & 0xff000000u) | (shown[(size_t) r] & 0xffffffu));
+    // (a track, a source, a section is its colour itself: the app's two tables of track colours become the one)
+    if (! active || shown[(size_t) role] == kRoles[role].original) return juce::Colour (argb);
+    return juce::Colour (role >= Source1 ? (argb & 0xff000000u) | (shown[(size_t) role] & 0xffffffu) : carry (argb, role));
 }
-juce::Colour source (int k, juce::uint32 argb)
+juce::Colour section (const juce::String& name, int number, juce::uint32 argb)
 {
-    if (! active) return juce::Colour (argb);
-    const int r = Source1 + juce::jlimit (0, 19, k); return juce::Colour (shown[(size_t) r] == info (r).original ? argb : (argb & 0xff000000u) | (shown[(size_t) r] & 0xffffffu));
+    static const std::pair<const char*, int> names[] = { { "SECOND DROP", 4 }, { "DROP 2", 4 }, { "DROP A", 8 }, { "DROP B", 7 }, { "DROP", 2 }, { "INTRO", 0 }, { "BUILD", 1 }, { "BREAK", 3 }, { "OUTRO", 5 }, { "BRIDGE", 6 } };
+    for (const auto& [n, k] : names) if (name.containsIgnoreCase (n)) return as (Section1 + k, argb);
+    return as (Section1 + std::max (0, number) % 9, argb);
 }
 } // namespace prv::ui::scheme

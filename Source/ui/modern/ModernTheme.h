@@ -44,7 +44,7 @@ struct Tokens
     juce::Colour recTop, recFoot, recRim;            // REC
     juce::Colour sliderFrom, sliderTo;               // slider / meter fill
     juce::Colour specFrom, specTo;                   // spectrum bars, foot to top
-    juce::Colour trackColour[8];
+    juce::Colour trackColour[16];                    // (9-16 as 1-8, but in a colour scheme)
 
     // --- geometry, in logical pixels at scale 1 (1440 x 940); multiply by scale
     float scale = 1.0f;

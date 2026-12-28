@@ -12400,7 +12400,7 @@ int main (int argc, char** argv)
         { "fillCommands", true, [&] { Ui2Test::fillCommands (out); } },   // (PW-WP1, item 48)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
-        { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } },
+        { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } }, { "pw9Scheme", true, [&] { Ui2Test::pw9Scheme (out); } }, { "pw9Files", true, [&] { Ui2Test::pw9Files (out); } },
         { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
