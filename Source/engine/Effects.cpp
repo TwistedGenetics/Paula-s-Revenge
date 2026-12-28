@@ -276,6 +276,7 @@ namespace
                 smoothed += (target - smoothed) * 0.0005;   // glide when the time changes
                 double rp = pos - smoothed;
                 if (rp < 0) rp += size;
+                if (rp >= size) rp = 0;   // (NEW-100: a hair under 0, plus the size, is the size - one past the end)
                 const int i0 = (int) rp; const int i1 = (i0 + 1) % size; const float fr = (float) (rp - i0);
                 float d[2];
                 for (int c = 0; c < 2; ++c) d[c] = buf[c][(size_t) i0] + (buf[c][(size_t) i1] - buf[c][(size_t) i0]) * fr;
@@ -462,6 +463,7 @@ namespace
                     const double lfo = std::sin (kTwoPi * (phase + (c ? 0.25 : 0.0)));
                     double rp = pos - std::clamp (bs + dp * (0.5 + 0.5 * lfo), 1.0, (double) size - 3.0);
                     if (rp < 0) rp += size;
+                if (rp >= size) rp = 0;   // (NEW-100: a hair under 0, plus the size, is the size - one past the end)
                     const int i0 = (int) rp; const int i1 = (i0 + 1) % size; const float fr = (float) (rp - i0);
                     d[c] = buf[c][(size_t) i0] + (buf[c][(size_t) i1] - buf[c][(size_t) i0]) * fr;
                 }

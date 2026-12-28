@@ -1225,7 +1225,7 @@ void GrainSynth::render (float* left, float* right, int n)
                 const float* wt = g.win == 0 ? win : window (g.win);
                 const float w = wt[wi];
                 double rp = g.readPos;
-                if (rp < 0 || rp >= (double) wrap) { rp = std::fmod (rp, (double) wrap); if (rp < 0) rp += (double) wrap; }
+                if (rp < 0 || rp >= (double) wrap) { rp = std::fmod (rp, (double) wrap); if (rp < 0) rp += (double) wrap; if (rp >= (double) wrap) rp = 0; }   // (NEW-100)
                 const size_t i0 = (size_t) rp;
                 const float fr = (float) (rp - (double) i0);
                 size_t i1 = i0 + 1; if (i1 >= wrap) i1 = 0;
