@@ -217,7 +217,7 @@ static void testTableBank()
         s.tableBank[5].name = "NAME ONLY";   // (&06: a slot with a name and no rows)
         s.instruments[1].table.speed = 1; s.instruments[1].table.rows[1].note = 12;
     };
-    CHECK (commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank && commandKnown (kCmdBank) && ! commandKnown (42) && ! commandKnown (43));
+    CHECK (commandChar (kCmdBank) == '&' && commandFromChar ('&') == kCmdBank && commandKnown (kCmdBank) && commandKnown (42) && commandFromChar ('~') < 0 && commandKnown (kCmdVerb) && commandFromChar ('%') == kCmdVerb && ! commandKnown (45));
     CHECK (commandName (kCmdBank) == "TABLE BANK" && describeCommand (kCmdBank, 0x07).find ("TABLE BANK TABLE 07") != std::string::npos);
     CHECK (! isProTrackerCommand (kCmdBank));
     bool inList = false; for (const auto& c : commandList()) if (c.cmd == kCmdBank && std::string (c.code) == "&") inList = true;
