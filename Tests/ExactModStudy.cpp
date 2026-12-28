@@ -19,7 +19,7 @@ int main()
 {
     auto square = [] { auto s = std::make_unique<Song>(); s->numTracks = 8; s->tempo = 125; auto& in = s->instruments[0]; for (int i = 0; i < 480; ++i) in.data.push_back ((int16_t) (14000 * std::sin (i * 6.283185 / 48))); in.loopStart = 0; in.loopLength = 480; in.volume = 48;
                        s->blocks[0].at (0, 0).note = 37; s->blocks[0].at (0, 0).instr = 1; auto& m = s->mixer.mods.mod[0]; m.source = ModSource::Lfo; m.p[0] = 0.5f; m.p[1] = 0.7f; m.p[3] = 1.0f; m.route[0].target = kModStripBase; m.route[0].param = 0; m.route[0].amount = 0.9f; return s; };
-    const int total = 48000 * 6; const auto moved = studioSong (true), plain = studioSong (false); auto sq = square(); for (int shape = 0; shape < kLfoShapes; ++shape) if (std::string (lfoShapeName (shape)).find ("SQUARE") != std::string::npos) sq->mixer.mods.mod[0].p[0] = (float) shape / (float) (kLfoShapes - 1);
+    const int total = 48000 * 6; const auto moved = studioSong (true), plain = studioSong (false); auto sq = square(); sq->mixer.mods.mod[0].p[0] = 0.8000f;   // (SQUARE)
     struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
         for (int step : { 0, 32, 64, 128 })
         {
