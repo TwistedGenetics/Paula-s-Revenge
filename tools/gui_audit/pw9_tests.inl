@@ -283,7 +283,7 @@
         { juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); auto f = out.getChildFile ("pw9_fx.png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (im, o); }
         // what SAVE says, and the older file kept
         const auto f = juce::File::createTempFile (".prv"); { prv::Song old = pr.song; for (auto& b : old.blocks) for (auto& row : b.rows) for (auto& c : row) { if (c.cmd == prv::kCmdVerb || prv::isFadeCommand (c.cmd, c.param)) c.cmd = c.param = 0; } for (auto& i : old.instruments) i.sourcePath.clear(); const auto d = prv::writeSong (old); f.replaceWithData (d.getData(), d.getSize()); if (prv::songFileVersion (f) >= 43) bad.add ("the older file isn't one"); }
-        pr.withLock ([&] { for (auto& i : pr.song.instruments) i.sourcePath.clear(); }); ed.saveSongTo (f); settle(); for (int k = 0; k < 80 && ! ed.statusText.contains ("FADE OUT"); ++k) pump (3);
+        pr.withLock ([&] { for (auto& i : pr.song.instruments) i.sourcePath.clear(); }); ed.writeSongTo (f, false); settle(); for (int k = 0; k < 80 && ! ed.statusText.contains ("FADE OUT"); ++k) pump (3);
         const auto keep = f.getSiblingFile (f.getFileNameWithoutExtension() + " (before fades).prv"); if (! ed.statusText.contains ("FADE OUT") || ! keep.existsAsFile() || prv::songFileVersion (f) != 43) bad.add ("SAVE: " + ed.statusText); keep.deleteFile(); f.deleteFile();
         check (bad.isEmpty(), "EF8 and % typed (one undo step), in the command list once, said in words; a MOD's ~31 can't be typed; not offered in TABLEs; SAVE says the format and keeps the older file" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }

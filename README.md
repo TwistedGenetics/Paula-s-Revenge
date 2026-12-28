@@ -60,6 +60,17 @@ Colour means the same thing everywhere: a button that's on has a stripe along it
 
 **Live feedback:** the meters, scopes and play line move 60 times a second. While you drag a slider, a mixer fader or one of the strips' small bars, its value shows big beside it. Buttons light up under the mouse and sink when pressed.
 
+## Colour schemes
+
+☰ → **DISPLAY & APPEARANCE** → **Colour Scheme...** changes POLAR's colours and nothing else: every panel, knob and fader stays where it is. **ORIGINAL POLAR** is always there and is what the app comes with.
+
+* **IMPORT...** takes a palette made in **TG CHROMA** (its *Paula POLAR JSON* export). It joins your list and shows at once.
+* Click a name, or use the up and down arrows, to see it on the whole app. **APPLY** keeps it, also for the next time you start. **CANCEL** (or ESC) puts back what was there.
+* **SAVE AS**, **RENAME**, **DELETE** and **EXPORT** work on the one showing. An exported file opens in TG CHROMA again.
+* A palette that isn't complete is refused, and says what is wrong; your colours stay as they were.
+* If a palette would make words, recording or clipping hard to see, the app makes those colours clearer on the screen and tells you which. The palette itself isn't changed.
+* Plug-ins' own windows keep their own colours.
+
 ## Right-click menus
 
 Right-click almost anything for what you can do with it (a big-text list; `Esc` or CANCEL closes it, and each action is one undo step):
@@ -178,6 +189,8 @@ Every control glides to its new value (no zipper noise, so they can be automated
 **Returns** — SEND A starts with a reverb and SEND B with a delay, both fully wet; they're silent until a track sends to them. Each has its EQ, eight inserts, a fader, a balance and a mute, and (POLAR) **G1 … G8** under its PAN: the group it goes into (its only output - the lit one again: back to the master; a group that sends to that return is greyed out - a loop). **Master** has its EQ, eight inserts and a fader, and then comes the machine's output stage (A500/A1200/A4000/CLEAN/S950/S1000 and their options).
 
 **Dub throws** — a dub engineer's trick in the pattern: a single snare, vocal or stab thrown into the echo and left to ring while the rest plays on dry. Put **`!xy`** on a note's line (type `!` with Shift+1, or right-click the effect cell → **DUB THROW**):
+
+**Reverb throws** — the same trick into the reverb: **`%xy`** (type `%`, Shift+5) sends the track into SEND A, `x` how much (1–F), `y` for how many lines (0: to its next note). `%F1` on a snare: one line of it into the hall, and the hall rings on while the track plays dry. Both throws can be on one note, one in each effect column. `%0y` does nothing. A song with a `%` in it won't open in earlier versions; the first time you save one, the older file is kept beside it.
 * `x` is how much of the track goes into the echo (`1`–`F`, `F` = all of it), `y` how many lines it stays open (`0` = until the track's next note, so just that hit). `!F0` on a snare throws just that snare; `!84` throws four lines' worth at half level.
 * `!0y` rides the echo's **feedback** up while the song plays (`!08` longer, `!0F` nearly endless - the classic runaway build), `!00` puts it back. It goes back by itself when playback stops.
 * The throw goes into **SEND B** before the fader, on top of the track's own send, and fades in and out over a few milliseconds, so it never clicks. The echoes ring on after the throw closes.
@@ -787,6 +800,7 @@ Same numbering as ProTracker, so MOD files load straight in.
 | `@xx` | **Phrase**: the note plays the instrument's phrase `xx` (`@01`–`@10`); `@00` plays its sample, not a phrase. See Phrases |
 | `$xx` | **Table**: the note plays with instrument `xx`'s TABLE (`$00`: none). See Tables |
 | `&xx` | **Table bank**: the note plays with TABLE BANK table `xx` (`&01`–`&FF`), this note only; it wins over `$xx` and the instrument's own table. `&00`, or a slot with no rows: no effect. Type `&` with Shift+7. See Tables |
+| `%xy` | **Reverb throw**: the track into the reverb (SEND A) at `x`/F, for `y` lines (0: to its next note). See *Reverb throws* |
 | `!xy` | **Dub throw**: throws this track into the dub echo on SEND B - `x` how much (`1`–`F`), `y` for how many lines (`0` = until the track's next note). `!0y` rides the echo's feedback up (`!0F` nearly endless, `!00` back to its own setting). Type `!` with Shift+1. See Dub throws |
 | `0xy` | Arpeggio (+x, +y semitones) |
 | `1xx` / `2xx` | Slide pitch up / down |
@@ -807,12 +821,25 @@ Same numbering as ProTracker, so MOD files load straight in.
 | `E5x` | Set finetune |
 | `E6x` | Loop: `E60` set start, `E6x` repeat x times |
 | `E8x` | Coarse pan |
+| `E3x` | **Fade out** over `x` ticks what is already sounding on the track; `E30`: over the whole step. It follows the tempo. See *Fading out* |
 | `E9x` | Retrigger every x ticks |
 | `EAx` / `EBx` | Fine volume up / down |
 | `ECx` | Cut note at tick x |
 | `EDx` | Delay note by x ticks |
 | `EEx` | Delay the line by x lines |
+| `EFx` | **Fade out** over a time, the same at any tempo: `x` = 1–F is 1, 2, 3, 4, 5, 8, 12, 20, 30, 50, 75, 100, 150, 250, 400 ms. `EF0` does nothing |
 | `Fxx` | `01–1F` speed, `20–FF` BPM, `00` stop |
+
+### Fading out (E3x and EFx)
+
+A fade acts on **the sound already playing** on the track, never on the note you write on the same step:
+
+* **No note on the step:** the sound fades to silence. `EF8` closes it in 20 ms; `E36` takes six ticks, in time with the song.
+* **A note on the step:** the old sound fades *under* the new note, which starts on time and at full level. `EF3` or `EF5` on a retriggered break takes the edge off the join; `EFD` lets one bass note melt into the next.
+* With `EDx` the fade waits for the delayed note. An OFF doesn't cut a fade short. `E9x` carries on inside one: a fading ratchet. A fade in both effect columns: the shorter one.
+* Samples only. Synths and plug-ins have their own release.
+* A song with a fade in it won't open in earlier versions: the first time you save one, the older file is kept beside it.
+* A MOD's own `E3x` and `EFx` mean something else (glissando, invert loop). They are kept, shown as `~3x` and `~Fx`, play nothing, and go back into a MOD you save. Your fades are left out of a MOD, and the app says how many.
 
 ### Extra commands (G–Z)
 
