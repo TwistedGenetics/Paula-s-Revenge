@@ -505,7 +505,17 @@ int adoptInstrument (Song& song, int index, int from, bool keepShared)
         }
         else if (copy && ! keepShared && ! (r.target >= kModModBase && r.target < kModModBase + kBankSources)) { r = ModRoute {}; ++left; }   // (a link inside the bank names a source of that bank)
     };
-    if (auto* b = in.bank.get()) for (auto& m : b->src) { for (auto& r : m.route) route (r); if (copy && m.x.notesInstr == from) m.x.notesInstr = index; }
+    // (ChatGPT, 28 Dec 2026) TRIGGER: INSTRUMENT set to itself. A file doesn't say which number it was saved from; what it moves of itself does (all of it names that number). One that
+    // moves nothing of itself is taken as its own trigger too: another song's number would mean whatever instrument happens to be there
+    int was = from;
+    if (from < 0)
+    {
+        auto look = [&] (int target) { if (const int i = target >= 0 ? targetInstrument (target) : -1; was < 0 && i >= 0) was = i; };
+        if (auto* b = in.bank.get()) for (auto& m : b->src) for (auto& r : m.route) if (r.valid()) look (r.target);
+        if (strips) for (auto& m : song.mixer.instMacro[index]) for (auto& r : m.route) if (r.valid()) look (r.target);
+        for (auto& k : in.knobs) look (k.target);
+    }
+    if (auto* b = in.bank.get()) for (auto& m : b->src) { for (auto& r : m.route) route (r); if (m.x.notesInstr >= 0 && (m.x.notesInstr == was || was < 0)) m.x.notesInstr = index; }
     if (strips) for (auto& m : song.mixer.instMacro[index]) for (auto& r : m.route) route (r);
     for (auto& k : in.knobs) if (k.target >= 0 && itself (k.target)) { k.target = movedTarget (k.target, to); if (k.target < kTotalSlots) k.fxId = song.mixer.slot (k.target).fxId; }
     if (copy)

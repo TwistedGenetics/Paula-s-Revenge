@@ -139,6 +139,16 @@
             pr.withLock ([&] { song.instruments[7].knobs[0].target = prv::kAutoInstrumentBase + 7; song.instruments[7].knobs[0].param = 1; }); if (! prv::saveInstrumentFile (song, 7, f, e) || ! ip.loadInstrument (11, f)) bad.add ("a synth's file: " + ed.statusText); settle();
             if (song.instruments[11].knobs[0].target != prv::kAutoInstrumentBase + 11) bad.add ("a synth's file: its knob moves " + juce::String (song.instruments[11].knobs[0].target)); f.deleteFile();
         }
+        {   // (ChatGPT, 28 Dec 2026) TRIGGER: INSTRUMENT set to itself: itself again wherever it goes; another instrument stays that one where the song is the same
+            auto trig = [&] (int at) { auto* b = song.instruments[(size_t) at].bank.get(); return b != nullptr ? b->src[0].x.notesInstr : -99; };
+            auto set = [&] (int n) { pr.withLock ([&] { auto& m = song.instruments[src].bank.get()->src[0]; m.source = prv::ModSource::Env; m.x.trig = prv::ModTrig::Instrument; m.x.notesInstr = n; }); };
+            auto raw = [&] (const juce::File& to) { auto old = std::make_unique<prv::Song>(); old->instruments[0] = song.instruments[src]; const auto mb = prv::writeSong (*old); to.replaceWithData (mb.getData(), mb.getSize()); };
+            set (src); if (! prv::saveInstrumentFile (song, src, f, e) || ! ip.loadInstrument (11, f) || trig (11) != 11) bad.add ("TRIGGER itself, loaded elsewhere: instrument " + juce::String (trig (11) + 1)); pr.history.undo(); settle();
+            raw (f); if (! ip.loadInstrument (11, f) || trig (11) != 11) bad.add ("the same from an earlier build's file: instrument " + juce::String (trig (11) + 1)); pr.history.undo(); settle();
+            pick (src, "COPY"); pick (9, "PASTE"); if (trig (9) != 9) bad.add ("TRIGGER itself, pasted"); pr.history.undo(); settle();
+            set (3); if (! prv::saveInstrumentFile (song, src, f, e) || ! ip.loadInstrument (11, f) || trig (11) != 3) bad.add ("TRIGGER another instrument: " + juce::String (trig (11) + 1)); pr.history.undo(); settle();
+            pr.withLock ([&] { for (auto& r : song.instruments[src].bank.get()->src[0].route) r = prv::ModRoute {}; }); set (src); raw (f); if (! ip.loadInstrument (11, f) || trig (11) != 11) bad.add ("one that moves nothing of itself: instrument " + juce::String (trig (11) + 1)); pr.history.undo(); settle(); f.deleteFile();
+        }
         hook = before; check (bad.isEmpty(), "DUPLICATE, COPY / PASTE and a saved instrument loaded elsewhere: its LFO, EQ, effect, knob and macro move itself; the hosted effect with the settings of the moment; PASTE over a synth asks, CANCEL keeps it; UNDO" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
 
