@@ -2783,13 +2783,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR" });
+        const auto res = readSongChunks (in, { "NTIM", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "NTIM" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)

@@ -18,7 +18,7 @@
             ed.chooseNoteTiming(); settle(); if (! ed.getChoice().isVisible()) bad.add (k + "it isn't asked"); else ed.getChoice().choose (0); settle(); if (pr.song.noteTimingLegacy) bad.add (k + "CORRECT does nothing"); pr.history.undo(); if (! pr.song.noteTimingLegacy) bad.add (k + "UNDO"); pr.history.redo(); if (pr.song.noteTimingLegacy) bad.add (k + "REDO");
             ed.startSaving (f, PaulaEditor::Changed::Ignore); ed.waitForSave(); ed.finishPendingSave(); const auto kept = dir.findChildFiles (juce::File::findFiles, false, juce::String (kind) + " (before*"); juce::MemoryBlock was; if (kept.size() == 1) kept[0].loadFileAsData (was); if (was != before) bad.add (k + "the file from before isn't kept: " + ed.statusText);
         }
-        pr.withLock ([&] { pr.song.clear(); }); ed.refreshAll(); if (pr.song.noteTimingLegacy) bad.add ("a new song starts on the old timing");
+        pr.withLock ([&] { pr.song.reset(); }); ed.refreshAll(); if (pr.song.noteTimingLegacy) bad.add ("a new song starts on the old timing");
         dir.deleteRecursively();
         check (bad.isEmpty(), "a song from before plays, opens and is saved as before; corrected by its owner it is marked, needs PW.11, keeps the older file, and UNDO takes it back; a new song is right from the start" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
