@@ -212,7 +212,7 @@ struct DrumLabSynth::Impl
                 auto shape = [&] (int p) { m.shapeOn |= 1u << (p - kModInstStripGains); m.shape[p - kModInstStripGains] = d; };
                 switch (k)
                 {
-                    case dpPitch: semis += d * 48.0; break; case dpFine: semis += d * 2.0; break; case dpVolume: m.vol = b > 0.0f ? at[l][k] / b : 1.0f; break; case dpPan: m.pan = d * 2.0f; break;
+                    case dpPitch: semis += d * 48.0; break; case dpFine: semis += d * 2.0; break; case dpVolume: m.volFull = b <= 0.0f; m.vol = m.volFull ? at[l][k] : at[l][k] / b; break; case dpPan: m.pan = d * 2.0f; break;
                     case dpStart: m.start = d; break; case dpEnd: m.end = d; break; case dpLoopStart: m.loopStart = d; break; case dpLoopLength: m.loopLen = d; break; case dpCutoff: shape (kShapeCutoff); break; case dpReso: shape (kShapeReso); break; case dpFilterEnv: shape (kShapeEnvAmt); break; case dpDrive: shape (kShapeDrive); break;
                     case dpAttack: shape (kShapeVolA); break; case dpDecay: shape (kShapeVolD); break; case dpSustain: shape (kShapeVolS); break; default: shape (kShapeVolR); break;
                 }

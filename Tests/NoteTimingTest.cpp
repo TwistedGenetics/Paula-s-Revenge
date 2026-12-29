@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include <functional>
+#include "engine/BuiltinSynths.h"
 #include "engine/Player.h"
 using namespace prv;
 static int failed = 0, checks = 0;
@@ -21,6 +23,8 @@ static std::vector<Hit> play (const Song& s, int len, int block = 512)
     std::vector<Hit> h; int quiet = 1000; for (int i = 0; i < len; ++i) { const float a = std::abs (l[(size_t) i]); if (a > 0.01f && quiet > 200) h.push_back ({ i, 0 }); quiet = a > 0.01f ? 0 : quiet + 1; if (! h.empty()) h.back().level = std::max (h.back().level, a); } return h;
 }
 static void put (Song& s, int line, int cmd = 0, int param = 0, int cmd2 = 0, int param2 = 0) { auto& c = s.blocks[0].at (line, 0); c.note = 37; c.instr = 1; c.cmd = (uint8_t) cmd; c.param = (uint8_t) param; c.cmd2 = (uint8_t) cmd2; c.param2 = (uint8_t) param2; }
+// an instrument that is a synth, as the app's hosted ones are to the player: what it is told, and when
+struct Heard : PluginSynth { struct N { int at, vel; }; std::vector<N>* n; int at = 0; explicit Heard (std::vector<N>* x) : n (x) {} void prepare (double, int) override {} void noteOn (int, int v, int o) override { n->push_back ({ at + o, v }); } void noteOff (int, int) override {} void allNotesOff (int) override {} void pitchBend (int, int) override {} void controller (int, int, int) override {} void setParameter (int, float) override {} void render (float* l, float* r, int k) override { at += k; std::fill (l, l + k, 0.0f); std::fill (r, r + k, 0.0f); } };
 int main()
 {
     const double line = 48000 * 2.5 / 125 * 6; auto near = [] (int a, double b) { return std::abs (a - b) < 12; };
@@ -38,5 +42,14 @@ int main()
     }
     { auto s = song(); s->instruments[0].loopStart = 0; s->instruments[0].loopLength = 200; put (*s, 0); put (*s, 1, 0xE, 0xD5, 0xC, 0); auto level = [&] { auto p = std::make_unique<Player>(); p->options.model = PaulaOptions::PaulaOptions::Model::Clean; p->setSampleRate (48000); p->setSong (s.get()); p->playBlock (0); std::vector<float> l (12000), r (12000); p->render (l.data(), r.data(), (int) (line * 1.4)); std::fill (l.begin(), l.end(), 0.0f); p->render (l.data(), r.data(), 480); float m = 0; for (float v : l) m = std::max (m, std::abs (v)); return m; }; const float now = level(); s->noteTimingLegacy = true; check (now > 0.05f && level() < 0.01f, "the note before a delayed one keeps its level until then; legacy: it took the Cxx, as before"); }
     { auto s = song(); put (*s, 0, M, 0x20); put (*s, 3, 0xE, 0xD2); put (*s, 5, M, 0xA0); put (*s, 8, 0xC, 0x20); check (! s->usesNoteTiming(), "a song with none of these isn't touched"); }
+    // the same for synths: a hosted one is given the velocity; a built-in one is heard at it
+    for (int swap = 0; swap < 2; ++swap)
+    {
+        auto s = song(); auto& in = s->instruments[0]; in.data.clear(); in.plugin = true; in.pluginKey = "VST3:x"; auto fill = [&] (Song& q) { put (q, 0); if (swap) put (q, 2, 0xC, 0x20, 0xE, 0xD2); else put (q, 2, 0xE, 0xD2, 0xC, 0x20); put (q, 4, M, 0x20); put (q, 5, M, 0xA0); }; fill (*s);
+        std::vector<Heard::N> n; auto run = [&] (const Song& q, std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> f) { auto p = std::make_unique<Player>(); p->options.model = PaulaOptions::PaulaOptions::Model::Clean; p->setSampleRate (48000); p->synths().factory = f; p->setSong (&q); p->synths().syncNow (q, 48000); p->playBlock (0); std::vector<float> l (60000), r (60000); for (int d = 0; d < 60000; d += 480) p->render (l.data() + d, r.data() + d, 480); return l; };
+        run (*s, [&] (int, const Instrument&, double) { return std::make_unique<Heard> (&n); });
+        check (n.size() == 4 && n[0].vel == 127 && std::abs (n[1].vel - 64) <= 1 && near (n[1].at - n[0].at, line * 2 + line / 3) && n[2].vel == 127 && near (n[2].at - n[0].at, line * 4.25) && near (n[3].at - n[0].at, line * 4.75), swap ? "a hosted synth, C20 then ED2: the velocity, the tick, and a late note before an early one" : "a hosted synth, ED2 then C20: the velocity, the tick, and a late note before an early one");
+        auto b = song(); makeBuiltin (b->instruments[0], kSubKey); auto level = [&] (bool quiet) { auto q = std::make_unique<Song> (*b); for (int l : { 2, 8 }) { put (*q, l, 0xE, 0xD2); if (quiet && l == 2) { auto& c = q->blocks[0].at (l, 0); if (swap) { c.cmd2 = 0xE; c.param2 = 0xD2; c.cmd = 0xC; c.param = 0x10; } else { c.cmd2 = 0xC; c.param2 = 0x10; } } } const auto x = run (*q, [] (int, const Instrument& i, double sr) { return createBuiltinSynth (i, sr); }); float m = 0; for (size_t i = (size_t) (line * 2.4); i < (size_t) (line * 3.4); ++i) m = std::max (m, std::abs (x[i])); return m; }; const float loud = level (false), soft = level (true); check (loud > 0.02f && soft < loud * 0.7f && soft > 0.0f, swap ? "a built-in synth, C10 then ED2: quieter" : "a built-in synth, ED2 then C10: quieter"); std::printf ("     built-in: %.4f, C10 %.4f\n", loud, soft);
+    }
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed == 0 ? 0 : 1;
 }

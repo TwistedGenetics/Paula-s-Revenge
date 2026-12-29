@@ -142,6 +142,12 @@ bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan);
 // or what is wrong.
 std::vector<std::string> checkInstrumentReferences (const Song& song);
 bool instrumentHoldsSomething (const Instrument& in);
+// is a track, or an instrument's number, named by anything in the song - set up, moved, listened to, played, by a leftover note, knob, route or table - although it looks empty?
+bool trackSpokenFor (const Song& song, int track);
+bool instrumentSpokenFor (const Song& song, int index);
+bool instrumentMovedFromOutside (const Song& song, int index);   // (an envelope, a knob or a modulator of the song's moves something of it)
+// something plays along with a track's notes (a LAYER, a modulator's NOTES FROM / TRACK): more notes there would be more of it
+bool trackListenedTo (const Song& song, int track);
 
 // ---- (Production Workflow item 9; CP12 review priority 1) TRACK ORDER: tracks moved to other places, every reference with them.
 // perm[t] = the place track t goes to (a permutation of 0 .. kMaxTracks - 1). What follows its track:

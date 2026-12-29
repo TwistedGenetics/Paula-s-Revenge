@@ -811,6 +811,7 @@ namespace
 
     // (PW.10, NEW-101) reading a saved instrument: its targets are put right afterwards (adoptInstrument), so one that names the place it was saved from is no damage
     thread_local bool readingInstrument = false;
+    thread_local bool readingKit = false;   // (item 34: the song inside a DRUM LAB's kit is being read: no lab in it)
     // (v43) FXID: every effect's id (each effect once, in a slot that has one) and every target's; anything that doesn't fit: false
     bool applyFxIds (const juce::MemoryBlock& body, Song& s)
     {
@@ -1930,7 +1931,7 @@ bool readKit (juce::InputStream& r, DrumKit& k, juce::String& why)
     for (auto& p : k.pattern) if (! readPattern (r, p)) return false;
     if (r.getNumBytesRemaining() < 4) return false;
     const int size = r.readIntBigEndian(); if (size < 1 || size > r.getNumBytesRemaining()) return false;
-    juce::MemoryBlock mb; r.readIntoMemoryBlock (mb, size); auto t = std::make_unique<Song>(); if (! readSong (mb.getData(), mb.getSize(), *t, why)) return false;
+    juce::MemoryBlock mb; r.readIntoMemoryBlock (mb, size); auto t = std::make_unique<Song>(); { const juce::ScopedValueSetter<bool> in (readingKit, true); if (! readSong (mb.getData(), mb.getSize(), *t, why)) return false; }
     if (t->usesDrumLab() || t->numTracks != kDrumLanes) return false;   // (a lab in a lab: not something this writes)
     k.song = std::move (*t); k.song.blocks.assign (kDrumPatterns, Block {}); k.song.sequence = { 0 }; k.compileAll(); return true;
 }
@@ -2948,6 +2949,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             }
             if (ch.tag == "DLAB")
             {
+                if (readingKit) { error = "a DRUM LAB inside a DRUM LAB"; return false; }   // (refused before anything of it is read)
                 juce::String why; if (haveKits || ! applyDrumLabs (ch.data, s, why)) { error = "This song's file is damaged: its DRUM LAB " + (haveKits ? juce::String ("is in it twice") : why.isNotEmpty() ? "doesn't read (" + why + ")" : juce::String ("doesn't read")) + "."; return false; }
                 haveKits = true;
             }
@@ -3038,6 +3040,9 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // and a song without any reads new lanes at the heard tick (nothing it holds can sound different)
     if (! haveAutoTiming) s.automationLegacy = s.usesLanes();
     if (! haveNoteTiming) s.noteTimingLegacy = s.usesNoteTiming();
+    // (item 34) a DRUM LAB whose kit isn't in the file at all: damaged - never opened as an empty one
+    for (int i = 0; i < kMaxInstruments; ++i)
+        if (const auto& in = s.instruments[(size_t) i]; in.pluginKey == kDrumLabKey && ! in.isDrumLab()) { error = "This song's file is damaged: instrument " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " is a DRUM LAB, but its kit isn't in it."; return false; }
     // (CP18 review s3, owner decision D2 = A) the duck's timing: as the file says (DKGR); else a song with a track duck keeps its historical
     // timing (LINE UP off - it can be turned on), and one without any lines up whatever duck is added later (nothing it holds can sound different)
     if (! haveDuckGroups) s.mixer.duck.aligned = ! s.trackDuckSet();

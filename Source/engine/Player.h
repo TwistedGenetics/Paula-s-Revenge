@@ -261,9 +261,10 @@ public:
     // stage: what it plays goes into the song's own channel. steps: its lines' rolls and delays. All off in the song's own Player, which never sets them
     bool inner = false; const struct StepSource* steps = nullptr;
     // ... and what the song's modulation and automation add to each lane's own knobs: null in every other Player (nothing read, nothing changed)
-    struct LaneMove { bool any = false; float vol = 1.0f, pan = 0.0f, start = 0.0f, end = 0.0f, loopStart = 0.0f, loopLen = 0.0f; double pitch = 1.0; uint32_t shapeOn = 0; float shape[kModInstShapes] {}; };
+    struct LaneMove { bool any = false, volFull = false; float vol = 1.0f, pan = 0.0f, start = 0.0f, end = 0.0f, loopStart = 0.0f, loopLen = 0.0f; double pitch = 1.0; uint32_t shapeOn = 0; float shape[kModInstShapes] {}; };
     const LaneMove* laneMoves = nullptr; static constexpr int kLaneMoves = 16;
     const LaneMove* laneMove (int ins) const { return laneMoves != nullptr && ins >= 0 && ins < kLaneMoves && laneMoves[ins].any ? laneMoves + ins : nullptr; }
+    bool laneFull[kLaneMoves] {};       // (VOLUME set to nothing and moved: vol is the level itself, over a full VOL - volFull)
     float laneLoop[kLaneMoves][2] {};   // (LOOP START / LENGTH moved: as they were when the drum was struck)
     double lanePitch (int ins) const { const auto* m = laneMove (ins); return m != nullptr ? m->pitch : 1.0; }
     void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }

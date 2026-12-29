@@ -3299,6 +3299,17 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             modVolNow[ins] = moved ? md.instMul[ins][0] : 1.0f;
             modOutNow[ins] = moved ? md.instMul[ins][1] : 1.0f;
             modPanNow[ins] = moved ? std::clamp (md.instPan[ins], -1.0f, 1.0f) : 0.0f;
+            if (laneMoves != nullptr && ins < kLaneMoves)
+            {
+                // a lane whose VOLUME is set to 0, raised: the lane plays at full VOL with the level asked for as its gain - in from silence, and out to it before VOL is 0 again
+                const auto* lm = laneMove (ins); const bool full = lm != nullptr && lm->volFull; auto level = [&] (float v) { volGl[ins].snap(); volGl[ins].set (v, glideLen); };
+                if (full && ! laneFull[ins]) modVolWas[ins] *= volGl[ins].start / 64.0f;
+                if (full) level (64.0f);
+                else if (laneFull[ins] && cin.volume > 0) { modVolWas[ins] *= 64.0f / (float) std::min (64, (int) cin.volume); level ((float) std::min (64, (int) cin.volume)); }
+                else if (laneFull[ins]) { level (64.0f); modVolNow[ins] = 0.0f; }
+                else if (cin.volume <= 0 && modVolWas[ins] == 0.0f) level (0.0f);
+                laneFull[ins] = full;
+            }
             if (const auto* lm = laneMove (ins)) { modVolNow[ins] *= lm->vol; modPanNow[ins] = std::clamp (modPanNow[ins] + lm->pan, -1.0f, 1.0f); }   // (item 34)
             modStrip[ins] = moved || modVolNow[ins] != 1.0f || modPanNow[ins] != 0.0f || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
         }
