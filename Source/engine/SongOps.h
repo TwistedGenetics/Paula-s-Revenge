@@ -144,6 +144,7 @@ std::vector<std::string> checkInstrumentReferences (const Song& song);
 bool instrumentHoldsSomething (const Instrument& in);
 // is a track (or are instruments' numbers) named by anything in the song - set up, moved, listened to, played, by a leftover note, knob, route or table - although it looks empty?
 bool trackSpokenFor (const Song& song, int track);
+bool trackSetUp (const Song& song, int track);   // (the same, its notes apart: a fader, an effect, a name, something that moves or follows it)
 uint64_t instrumentsSpokenFor (const Song& song);   // (a bit each)
 bool instrumentMovedFromOutside (const Song& song, int index);   // (an envelope, a knob or a modulator of the song's moves something of it)
 // something plays along with a track's notes (a LAYER, a modulator's NOTES FROM / TRACK): more notes there would be more of it

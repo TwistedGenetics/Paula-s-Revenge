@@ -624,10 +624,6 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     // (PB-002) the side lists never keep Delete, and the instrument list never keeps the keyboard
     instruments.returnFocus = [this] { if (sequence.returnFocus) sequence.returnFocus(); };
-    sequence.keyToPage = instruments.keyToPage = [this] (const juce::KeyPress& k)
-    {
-        if (proc.editorState.view == View::Pattern) pattern.keyPressed (k);
-    };
     arrange.onClose = [this] { setView (View::Pattern); };
     arrange.onChanged = [this] { sequence.refresh(); blockPanel.refresh(); };
     arrange.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -813,6 +809,7 @@ void PaulaEditor::keyStateFromElsewhere (bool down)
     // knob or button (the window had the focus) or a change of page, the note never stopped
     sampleEditor.keyStateChanged (down);
     browser.keyStateChanged (down);
+    instruments.keyStateChanged (down);
     enginePage.keyStateChanged (down);
     params.keyStateChanged (down);
     synthPage.keyStateChanged (down);
@@ -952,9 +949,9 @@ void PaulaEditor::setFocusSection (PaulaProcessor::FocusSection f)
     if (was)
     {
         repaint();
-        if (f == PaulaProcessor::FocusSection::Sequence) setStatus ("SEQUENCE LIST: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
+        if (f == PaulaProcessor::FocusSection::Sequence) setStatus ("SEQUENCE LIST: UP / DOWN PICK THE POSITION; DELETE TAKES IT OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY AND PASTE WORK HERE; RETURN GOES BACK TO THE PATTERN");
         if (f == PaulaProcessor::FocusSection::Arranger) setStatus ("ARRANGER: DELETE TAKES THE POSITION OUT OF THE SONG (THE BLOCK IS KEPT) - CUT, COPY, PASTE AND THE ARROWS WORK HERE; RETURN GOES BACK TO THE PATTERN");
-        if (f == PaulaProcessor::FocusSection::Instruments) setStatus ("INSTRUMENTS: UP / DOWN, PAGE UP / DOWN, HOME / END PICK THE INSTRUMENT; DELETE ASKS BEFORE CLEARING IT - THE PATTERN STAYS AS IT IS; NOTES STILL GO TO THE PAGE; RETURN OR A CLICK ON THE PAGE GIVES IT THE KEYBOARD BACK");
+        if (f == PaulaProcessor::FocusSection::Instruments) setStatus ("INSTRUMENTS: UP / DOWN, PAGE UP / DOWN, HOME / END PICK THE INSTRUMENT; THE NOTE KEYS PLAY IT (NOTHING IS WRITTEN); CMD+C / X / V COPY, CUT, PASTE IT; DELETE ASKS BEFORE CLEARING IT; RETURN OR A CLICK ON THE PAGE GIVES IT THE KEYBOARD BACK");
         if (f == PaulaProcessor::FocusSection::Block)    setStatus ("BLOCK: DELETE ASKS BEFORE DELETING THE BLOCK ITSELF - COPY, CUT, PASTE AND THE ARROWS WORK ON BLOCKS HERE; RETURN GOES BACK TO THE PATTERN");
     }
 }
@@ -993,6 +990,7 @@ void PaulaEditor::paintOverChildren (juce::Graphics& g)
             // (Production Workflow item 18, PG-032) never over an open menu / question: the line was drawn over the children,
             // the arrangement position menu included (owner image p07_18)
             if (const auto menu = choice.panelInParent(); ! menu.isEmpty()) g.excludeClipRegion (menu);
+            if (tips.isVisible() && tips.getParentComponent() == this) g.excludeClipRegion (tips.getBounds());   // (PW.12, brief s3) nor across a tooltip's words
             const float t = 2.0f;
             g.setColour (polarR2 ? prv::ui::modern::polar::col::focus : prv::ui::Theme::skin.hot);   // (PW.7: the approved cyan)
             if (polarR2) g.drawRoundedRectangle (sec->getBounds().toFloat().reduced (1.0f), prv::ui::modern::live().s (sec == &lane ? 2.0f : 4.0f), t);
@@ -3225,6 +3223,8 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
                        + " - CLICK THE PATTERN (OR PRESS RETURN / ESC) TO TYPE NOTES");
         return true;
     }
+    // (PW.12) a plug-in's window in front while a side section was last clicked: the note keys play the instrument (the pattern takes no key then)
+    if (keyFromPluginWindow && focusComponent() != nullptr && proc.editorState.view == View::Pattern) return instruments.playKey (k);
     // keys that land on the window (e.g. after clicking a button) go to the active view
     switch (proc.editorState.view)
     {
@@ -3572,7 +3572,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
         else if (! proc.song.noteTimingLegacy && proc.song.usesNoteTiming()) { now = prv::kSongLevelPw11; why = " - IT HAS LATE, EARLY OR DELAYED NOTES IN THE CORRECTED TIMING: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before note timing)"; }
         else if (fades || throws)
         {
@@ -3746,12 +3746,13 @@ bool PaulaEditor::saveSongDirect()
 }
 
 // (PW-WP3 item 6) where a file window starts: the place the user set, when it is there; else as it always did
-juce::File PaulaEditor::placeOr (prv::storage::Place p, const juce::File& usual) { return prv::storage::isSet (p) && prv::storage::chosen (p).isDirectory() ? prv::storage::chosen (p) : usual; }
+juce::File PaulaEditor::placeOr (prv::storage::Place p, const juce::File& usual) { juce::String said; const auto f = prv::storage::startAt (p, usual, said); if (said.isNotEmpty()) setStatus (said); return f; }
 juce::File PaulaEditor::exportsFolder (const juce::File& usual)
 {
-    if (prv::storage::isSet (prv::storage::Place::Exports)) return placeOr (prv::storage::Place::Exports, usual);
+    // (the place set for exports alone; else the project's own Exports; else the DEFAULT FOLDER's)
+    if (prv::storage::ownChoice (prv::storage::Place::Exports) != juce::File()) return placeOr (prv::storage::Place::Exports, usual);
     if (projects.isProject()) { const auto e = projects.current().folder.getChildFile ("Exports"); if (e.isDirectory()) return e; }
-    return usual;
+    return placeOr (prv::storage::Place::Exports, usual);
 }
 
 void PaulaEditor::openStorage (prv::ui::StoragePage::Tab t)
@@ -4103,7 +4104,7 @@ void PaulaEditor::saveSongAs (const juce::String& newName)
 void PaulaEditor::exportMod()
 {
     auto& st = proc.editorState;
-    juce::File start = prv::startFolder (st.lastFolder, "songFolder")
+    juce::File start = exportsFolder (prv::startFolder (st.lastFolder, "songFolder"))
                            .getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".mod");
     chooser = std::make_unique<juce::FileChooser> ("Save as MOD", start, "*.mod");
     juce::Component::SafePointer<PaulaEditor> safe (this);

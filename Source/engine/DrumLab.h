@@ -1,6 +1,6 @@
 // Paula's Revenge - TWISTED DRUM LAB (Production Workflow item 34; owner's approval of 28 Dec 2026, docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13)
 //
-// One instrument that plays whole drum patterns: up to 16 sample lanes and eight patterns of 2, 4 or 8 bars, all heard through the one tracker channel its note is on.
+// One instrument that plays whole drum patterns: up to 16 sample lanes and eight patterns of 1, 2, 4 or 8 bars, all heard through the one tracker channel its note is on.
 // A kit holds a small song of its own - each lane an ordinary Paula instrument with its own track, each pattern a block - and a second Player plays it, so samples,
 // envelopes, filters, EQ, insert effects, modulation and the tracker's commands are the app's own, not another version of them. It has no clock: the song's Player tells
 // it every tick, at its exact sample. The notes C-3 to G-3 start patterns 1 to 8.
@@ -25,12 +25,13 @@ struct DrumStep
     uint8_t hits = 1;                                    // a roll: this many, evenly over what is left of the step
     uint8_t late = 0;                                    // ticks after the step's start, 0 .. 5
     uint8_t cmd = 0, param = 0;                          // one tracker command
+    uint8_t over = 1;                                    // (PW.12) the roll's hits evenly over this many steps: 1, 2 or 4 (cut short by the lane's next step, or the pattern's end)
     bool on() const { return vel > 0; }
-    bool operator== (const DrumStep& o) const { return vel == o.vel && pitch == o.pitch && hits == o.hits && late == o.late && cmd == o.cmd && param == o.param; }
+    bool operator== (const DrumStep& o) const { return vel == o.vel && pitch == o.pitch && hits == o.hits && late == o.late && cmd == o.cmd && param == o.param && over == o.over; }
 };
 struct DrumPattern
 {
-    int bars = 2;                                        // 2, 4 or 8
+    int bars = 2;                                        // 1, 2, 4 or 8
     std::vector<DrumStep> steps = std::vector<DrumStep> ((size_t) (kDrumLanes * kDrumStepsPerBar * 2));   // step by step, 16 lanes each
     int lines() const { return bars * kDrumStepsPerBar; }
     DrumStep& at (int lane, int step) { return steps[(size_t) (step * kDrumLanes + lane)]; }
@@ -45,7 +46,10 @@ struct DrumPattern
 enum class DrumChange { Now, NextBar, PatternEnd };      // when a pattern asked for while one plays takes over
 
 // what the Player that plays a kit needs beside its cells: a roll's hits and a delay for each step
-struct StepTiming { uint8_t hits = 1, late = 0; };
+// (first and gap: a roll over several steps, in lines - gap 0: evenly over what is left of its own line)
+struct StepTiming { uint8_t hits = 1, late = 0; float first = 0, gap = 0; };
+// (PW.12, brief s11) what a lane is, for the KICK + SNARE export. FromName: not said - taken from its sample's name, and shown as a guess
+enum class DrumRole : uint8_t { FromName, Kick, Snare, Percussion };
 struct StepSource { virtual ~StepSource() = default; virtual const StepTiming* row (int block, int line) const = 0; };   // (one for each track)
 
 struct DrumKit : StepSource
@@ -57,9 +61,14 @@ struct DrumKit : StepSource
     std::array<DrumPattern, kDrumPatterns> pattern;
     DrumChange change = DrumChange::NextBar;
     uint16_t mute = 0, solo = 0;                         // a bit a lane
+    std::array<DrumRole, kDrumLanes> role {};
+    DrumRole roleOf (int lane) const;                    // (never FromName: said, or guessed)
+    bool needsPw12() const;                              // one-bar patterns, rolls over several steps or roles: a PW.11 can't read them
     bool heard (int lane) const { return solo != 0 ? (solo >> lane) & 1 : ! ((mute >> lane) & 1); }
     void compile (int p);                                // the pattern into its block; after any change to it
     void compileAll() { for (int p = 0; p < kDrumPatterns; ++p) compile (p); }
+    // the hits of a lane that fall in one line, a roll over several steps' included: whose step they are (-1: none)
+    static int hitsInLine (const DrumPattern&, int lane, int line, StepTiming&);
     static Cell cellFor (const DrumStep&, int lane);     // the step as the tracker would write it (its roll and delay apart)
     const StepTiming* row (int block, int line) const override;
     std::array<std::vector<StepTiming>, kDrumPatterns> timing;

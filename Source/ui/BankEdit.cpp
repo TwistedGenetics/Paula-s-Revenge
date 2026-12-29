@@ -206,6 +206,18 @@ BankReach bankReach (const PaulaProcessor& proc, int target, int param)
     return r;
 }
 
+bool modulationEngineRuns (const PaulaProcessor& proc)
+{
+    static const void* of = nullptr; static uint32_t seen = 0; static double at = -1.0e9;   // (message thread)
+    auto& p = const_cast<PaulaProcessor&> (proc).player;
+    const uint32_t now = p.mixer().uiModRuns.load (std::memory_order_relaxed);
+    const double ms = juce::Time::getMillisecondCounterHiRes();
+    if (of != &proc) { of = &proc; seen = now; at = -1.0e9; }
+    if (now != seen) { seen = now; at = ms; }
+    return p.isPlaying() || ms - at < 400.0;
+}
+bool modulationMoves (const PaulaProcessor& proc, int bank) { return modulationEngineRuns (proc) || BankPreview::get().live (proc, bank); }
+
 // ---- (MOD-V4 D, M-10) PREVIEW
 BankPreview& BankPreview::get() { static BankPreview p; return p; }
 BankPreview::BankPreview() = default;
@@ -221,6 +233,7 @@ void BankPreview::setOn (bool o)
 bool BankPreview::live (const PaulaProcessor& proc, int bank) const
 {
     return isOn && bank >= 0 && bank == ranBank && eng != nullptr && ! const_cast<PaulaProcessor&> (proc).player.isPlaying()
+           && ! proc.player.uiKeySounding.load (std::memory_order_relaxed)   // (a key played: what it really does, never the preview's)
            && juce::Time::getMillisecondCounterHiRes() - lastRunMs < 500.0;
 }
 
@@ -600,7 +613,7 @@ void ringRoundValue (PaulaProcessor& proc, PixSlider& k, int target, int param)
 {
     const auto br = bankReach (proc, target, param);
     auto at = [&k] (float v) { return juce::jlimit (0.0f, 1.0f, k.value + v); };
-    const bool live = proc.player.isPlaying() || BankPreview::get().live (proc, bankFor (target));
+    const bool live = modulationMoves (proc, bankFor (target));
     if (br.any) k.setMod (at (br.lo), at (br.hi), live ? at (br.now) : -2.0f); else k.setMod (-1, -1, -1);
     dressModKnob (proc, k, target, param);
 }

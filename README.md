@@ -514,7 +514,7 @@ LOAD in the instrument panel opens a browser in place of the pattern. Every samp
 
 Shortcut buttons cover Home, Music, Desktop, Downloads, Documents and Drives; FINDER… opens the normal Mac file dialog.
 
-**Favourite folders**: the row under DOWNLOADS / DOCUMENTS / DRIVES / FINDER… has four buttons for your own folders. Click an empty one (SET FAV 1–4) to pick a folder; after that it shows the folder's name and one click goes there. `Shift`-click changes it, `Alt`-click clears it. They're remembered on this computer, whatever song is loaded. If a favourite's drive isn't plugged in, the status line says so.
+**Favourite folders**: **FAVOURITES** shows or hides a list of your own folders beside the files, as many as you like. **+ THIS FOLDER** adds the folder you are in (or the folder picked in the list). Click one to go there; right-click it to **RENAME**, **MOVE** or **REMOVE** it, or drag it to another place. Removing one only takes it off the list: the folder isn't touched. They're remembered on this computer, for every song and for the Twisted Drum Lab's lanes, and the four FAV folders of earlier versions are in the list already. If a favourite's drive isn't plugged in, the status line says so and the favourite stays.
 
 ## Sampling (recording audio)
 
@@ -1000,7 +1000,8 @@ Every **instrument** and every **mixer channel** - tracks, groups, SEND A / B an
 * **TRIGGER:** **FREE** runs on and is never restarted - also in SYNC; **SONG** follows the song's position; **TRACK** and **INSTRUMENT** start again on that track's or instrument's notes (**FROM** picks which); **MANUAL** starts from its **TRIGGER NOW** key.
 * **DRAW:** drag the points, double-click to add one, right-click one to delete it, or **EDIT MODE: FREE DRAW** to draw the line. **CYCLE GRID** divides the cycle into **8**, **16** or **32** (whatever its RATE); **SNAP** puts the points you add or move on those lines, **Y SNAP** on eight levels - changing either never moves a point or the sound. Every slope has its own bend: drag its **diamond** up or down (double-click or right-click it: straight), or pick it and use **SELECTED SLOPE** at the right - the line, **BEND DOWN**, **LINEAR**, **BEND UP**. **SHAPE** has five shapes to start from, and **SMOOTHED LINE** (songs that had CURVE: SMOOTH keep it); **RESET SHAPE** starts again.
 * **ENV:** DELAY, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE, a **CURVE** for the attack, decay and release, and **ONE-SHOT**.
-* **PREVIEW** (stopped): the sources run for the pictures only; nothing sounds different.
+* Stopped, the rings show what the modulators really do too: a FREE LFO goes on moving, an ENV moves when you play a key.
+* **PREVIEW** (stopped): the sources run for the pictures only, their envelopes struck in time; nothing sounds different. While you play a key the rings show the real thing.
 * **AUTO** on a control says an automation lane plays it.
 
 **The modulation matrix.** **MODULATION** beside MIXER in the transport row lists every route in the song, grouped by instrument and channel, with the song's older modulators under **SONG MODULATORS (LEGACY)**. Change a route's source, destination, amount, polarity or trigger, switch it off, or **REMOVE** just that route; **OPEN** goes to the page the control is on. **SONG MODULATORS** opens the older modulators' own page.

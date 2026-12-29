@@ -4,6 +4,7 @@
 #include "FxIdentity.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace prv
 {
@@ -33,13 +34,31 @@ DrumInsert insertDrumPattern (Song& s, int instrument, int pattern, int block, i
     auto& c = s.blocks[(size_t) block].at (line, track); c.note = (uint8_t) (37 + pattern); c.instr = (uint8_t) (instrument + 1); return r;   // (its commands stay)
 }
 
-DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why, bool legacyTiming)
+DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why, bool legacyTiming, const StepTiming* part)
 {
     c = DrumKit::cellFor (st, lane); if (! st.on()) return DrumCell::Exact;
     const bool own = st.cmd != 0 || st.param != 0, full = c.param >= 64; DrumCell how = DrumCell::Exact;
     auto close = [&] (const char* w) { how = DrumCell::Close; why = w; };
     std::vector<std::pair<uint8_t, uint8_t>> want; bool volume = ! full;   // (full: what a note has without Cxx)
-    if (st.hits > 1)
+    if (part != nullptr && part->gap > 0)
+    {
+        // (PW.12) this line's hits of a roll over several steps: each a note struck again at its own place
+        const double first = part->first * speed, gap = part->gap * speed; const int f = (int) std::lround (first), g = (int) std::lround (gap), n = part->hits;
+        if (std::abs (first - f) > 1e-3 || (n > 1 && std::abs (gap - g) > 1e-3)) { why = "A ROLL OF " + std::to_string ((int) st.hits) + " OVER " + std::to_string ((int) st.over) + " STEPS FALLS BETWEEN THE TICKS OF SPD " + std::to_string (speed); return DrumCell::No; }
+        if (n > 1 && (f > 0 || g > 15 || (speed + g - 1) / g != n)) { why = "A ROLL OVER SEVERAL STEPS THAT NO COMMAND CAN SAY"; return DrumCell::No; }
+        if (n > 1)
+        {
+            want.push_back ({ 0xE, (uint8_t) (0x90 | g) }); if (own) close ("A ROLL'S COMMAND RUNS THROUGH ALL ITS HITS");
+            if (in.volEnv.on || (in.filter != FilterType::Off && in.filterEnvAmount != 0.0f)) close ("A ROLL (E9x) DOESN'T START THE ENVELOPES AGAIN");
+            if (in.rangeStart() > 0) { why = "A ROLL (E9x) WOULD PLAY FROM BEFORE THE SAMPLE'S START"; return DrumCell::No; }
+        }
+        else if (f > 0)
+        {
+            if (! full && legacyTiming) { why = "A LATE HIT WITH A VOLUME NEEDS THE CORRECTED NOTE TIMING"; return DrumCell::No; }
+            want.push_back ({ 0xE, (uint8_t) (0xD0 | f) }); if (own) close ("A DELAYED NOTE'S COMMAND STARTS WITH ITS LINE");
+        }
+    }
+    else if (st.hits > 1)
     {
         if (st.late > 0) { why = "A ROLL WITH A DELAY"; return DrumCell::No; }
         if (speed % st.hits != 0 || speed / st.hits > 15) { why = "A ROLL OF " + std::to_string ((int) st.hits) + " DOESN'T DIVIDE SPD " + std::to_string (speed); return DrumCell::No; }
@@ -119,6 +138,8 @@ bool copyInstrumentToLane (const Song& s, int instrument, DrumKit& k, int lane)
     takeInstrument (k.song, lane, s, instrument); const auto made = k.song.instruments[(size_t) lane]; k.setLane (lane, made, from.name); return true;
 }
 
+std::function<bool (const Song&, int, const Song&)>& drumInstrumentTwin() { static std::function<bool (const Song&, int, const Song&)> f; return f; }
+
 DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
 {
     DrumExportPlan p; auto no = [&] (std::string w) { p.why.push_back (std::move (w)); };
@@ -134,8 +155,24 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
     const int need = (int) p.lanes.size(); if (need == 0) { no (p.muted.empty() ? "THE PATTERN HAS NO HITS WITH A SAMPLE" : "EVERY LANE WITH HITS IS MUTED"); return p; }
     // where: room for all of it, or nothing
     const auto named = instrumentsSpokenFor (s);
-    for (int i = 0; i < kMaxInstruments; ++i) if (instrumentFree (s, i)) { if (named >> i & 1) { ++p.setUpInstruments; continue; } ++p.freeInstruments; if ((int) p.instruments.size() < need) p.instruments.push_back (i); }
-    if (p.freeInstruments < need) { p.needsInstruments = true; no (std::to_string (need) + " INSTRUMENTS NEEDED, " + std::to_string (p.freeInstruments) + " FREE" + (p.setUpInstruments > 0 ? " (" + std::to_string (p.setUpInstruments) + " MORE LOOK EMPTY, BUT THE SONG USES THEIR NUMBERS)" : "")); }
+    // (PW.12) exported before, and neither changed since: that instrument again, not another copy. Never one that something outside it moves, or with a plug-in in it (its state isn't known here)
+    std::vector<int> twin ((size_t) need, -1);
+    if (const auto& same = drumInstrumentTwin(); same) for (int k = 0; k < need; ++k)
+    {
+        const int lane = p.lanes[(size_t) k]; const auto& li = kit.song.instruments[(size_t) lane]; std::unique_ptr<Song> as; bool plug = false; for (const auto& f : kit.song.mixer.inst[lane]) plug = plug || f.type == FxType::Plugin; if (plug) continue;
+        for (int i = 0; i < kMaxInstruments && twin[(size_t) k] < 0; ++i)
+        {
+            const auto& x = s.instruments[(size_t) i]; if (x.isPlugin() || x.name != li.name || x.rate != li.rate || x.data.size() != li.data.size() || x.data != li.data || x.dataR != li.dataR || std::find (twin.begin(), twin.end(), i) != twin.end() || instrumentMovedFromOutside (s, i)) continue;
+            as = std::make_unique<Song>(); takeInstrument (*as, i, kit.song, lane);
+            if (same (s, i, *as)) twin[(size_t) k] = i;
+        }
+        p.reused += twin[(size_t) k] >= 0;
+    }
+    std::vector<int> fresh0; const int wanted = need - p.reused;
+    for (int i = 0; i < kMaxInstruments; ++i) if (instrumentFree (s, i)) { if (named >> i & 1) { ++p.setUpInstruments; continue; } ++p.freeInstruments; if ((int) fresh0.size() < wanted) fresh0.push_back (i); }
+    if (p.freeInstruments >= wanted) for (int k = 0, f = 0; k < need; ++k) p.instruments.push_back (twin[(size_t) k] >= 0 ? twin[(size_t) k] : fresh0[(size_t) f++]);
+    p.twin = twin;
+    if (p.freeInstruments < wanted) { p.needsInstruments = true; no (std::to_string (wanted) + " INSTRUMENTS NEEDED, " + std::to_string (p.freeInstruments) + " FREE" + (p.setUpInstruments > 0 ? " (" + std::to_string (p.setUpInstruments) + " MORE LOOK EMPTY, BUT THE SONG USES THEIR NUMBERS)" : "")); }
     if (a.line < 0 || a.line + p.lines > blk.lines)
     {
         if (a.lengthenBlock && a.line >= 0 && a.line + p.lines <= kMaxLines) { p.newLines = a.line + p.lines; bool old = false; for (int l = blk.lines; l < std::min (p.newLines, (int) blk.rows.size()); ++l) for (const auto& c : blk.rows[(size_t) l]) old = old || ! c.isEmpty(); if (old) no ("BLOCK " + std::to_string (a.block) + " HAS OLD NOTES PAST ITS END, WHICH A LONGER BLOCK WOULD PLAY"); }
@@ -161,48 +198,81 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
         else if (trackListenedTo (s, a.track)) { p.notFaithful = true; no ("SOMETHING FOLLOWS TRACK " + std::to_string (a.track + 1) + "'S NOTES (A LAYER OR A MODULATOR): IT WOULD ANSWER EVERY HIT, NOT THE PATTERN'S ONE NOTE"); }
         p.freeTracks = 1; p.tracks.assign ((size_t) need, a.track);
     }
-    // what each step says as a cell
+    // what each line says as a cell
     auto rolledBank = [&] (int lane) { const auto* b = kit.song.instruments[(size_t) lane].bank.get(); if (b != nullptr) for (const auto& m : b->src) { bool used = false; for (const auto& r : m.route) used = used || r.valid(); if (used && (m.source == ModSource::Env || m.x.trig == ModTrig::Track || m.x.trig == ModTrig::Instrument)) return true; } return false; };
     p.cells.assign ((size_t) (p.lines * need), { 0, Cell {} }); std::vector<std::string> odd;
     auto unfaithful = [&] (const std::string& w) { p.notFaithful = true; if (std::find (odd.begin(), odd.end(), w) == odd.end() && odd.size() < 6) { odd.push_back (w); no (w); } };
-    const double lineSeconds = 2.5 / std::clamp (s.tempo, 32, 255) * speed; int lastLane = -1, lastLine = 0, firstLane = -1, firstLine = 0; double until = 0;
-    for (int l = 0; l < p.lines; ++l)
+    const double lineSeconds = 2.5 / std::clamp (s.tempo, 32, 255) * speed;
+    struct Hit { bool on = false, own = false, safe = true; double start = 0, until = 0; std::string close; }; std::vector<Hit> hit ((size_t) (p.lines * need));
+    for (int l = 0; l < p.lines; ++l) for (int k = 0; k < need; ++k)
     {
-        int here = 0;
+        const int lane = p.lanes[(size_t) k]; StepTiming t; const int from = DrumKit::hitsInLine (pt, lane, l, t); if (from < 0) continue;
+        const auto& st = pt.at (lane, from); const auto& ins = kit.song.instruments[(size_t) lane]; Cell c; std::string why; const std::string at = "STEP " + std::to_string (l + 1) + ", " + p.names[(size_t) k];
+        const auto how = drumStepCell (st, lane, ins, lineSeconds * 48000.0, speed, c, why, s.noteTimingLegacy, &t);
+        if (how == DrumCell::No) { unfaithful (at + ": " + why); continue; }
+        c.instr = (size_t) k < p.instruments.size() ? (uint8_t) (p.instruments[(size_t) k] + 1) : c.instr; p.cells[(size_t) (l * need + k)] = { k, c };
+        auto& h = hit[(size_t) (l * need + k)]; h.on = true; h.own = st.cmd != 0 || st.param != 0; h.safe = staysOnItsHit (st.cmd);
+        const double first = t.gap > 0 ? t.first : (double) t.late / speed, last = t.gap > 0 ? t.first + (t.hits - 1) * t.gap : t.hits > 1 ? first + (1.0 - first) * (t.hits - 1.0) / t.hits : first;
+        h.start = (l + first) * lineSeconds; h.until = ringsOn (kit.song, lane) ? 1e9 : (l + last) * lineSeconds + drumSoundSeconds (ins, st.pitch);
+        if (how == DrumCell::Close) h.close = why; else if (t.hits > 1 && rolledBank (lane)) h.close = "A ROLL (E9x) DOESN'T START THE LANE'S MODULATION AGAIN";
+        if (h.close.empty()) continue;
+        ++p.close; if (std::find (p.notes.begin(), p.notes.end(), h.close) == p.notes.end()) p.notes.push_back (h.close);
+    }
+    // may these lanes (as many as there are) share one track and sound just as they do now? Each reason why not is said; false at the first when nobody listens
+    auto shares = [&] (const std::vector<int>& ks, int track, const std::function<void (const std::string&)>& say)
+    {
+        bool ok = true; auto bad = [&] (const std::string& w) { ok = false; if (say) say (w); }; int lastLane = -1, firstLane = -1; double until = 0, firstStart = 0;
+        for (int l = 0; l < p.lines && (ok || say); ++l)
+        {
+            int here = 0;
+            for (int k : ks)
+            {
+                const auto& h = hit[(size_t) (l * need + k)]; if (! h.on) continue; const std::string step = "STEP " + std::to_string (l + 1);
+                if (++here > 1) bad (step + ": HITS AT THE SAME MOMENT (" + p.names[(size_t) lastLane] + " AND " + p.names[(size_t) k] + ")");
+                if (lastLane >= 0 && lastLane != k && until > h.start + 1e-4) bad (step + ": " + p.names[(size_t) k] + " WOULD CUT " + p.names[(size_t) lastLane] + " SHORT");
+                if (firstLane < 0) { firstLane = k; firstStart = h.start; }
+                lastLane = k; until = h.until;
+                if (ks.size() > 1 && h.own && ! h.safe) bad (step + ", " + p.names[(size_t) k] + ": ITS COMMAND WOULD REACH THE NEXT DRUM ON THE TRACK");
+                if (! h.close.empty() && (ks.size() > 1 || a.how == DrumExport::SingleTrack)) bad (step + ", " + p.names[(size_t) k] + ": " + h.close);
+            }
+        }
+        if (firstLane >= 0 && lastLane != firstLane && until > p.lines * lineSeconds + firstStart + 1e-4) bad ("ROUND AGAIN: " + p.names[(size_t) firstLane] + " WOULD CUT " + p.names[(size_t) lastLane] + " SHORT");
+        // (its last sound against the next note already on the track)
+        if (track >= 0 && track < nt && a.line >= 0) for (int l = a.line + p.lines; l < blk.lines; ++l) if (! blk.at (l, track).isEmpty()) { if (until > (l - a.line) * lineSeconds + 1e-4) bad ("LINE " + std::to_string (l) + ": THE NEXT NOTE ON THE TRACK WOULD CUT THE LAST DRUM SHORT"); break; }
+        return ok;
+    };
+    std::vector<int> every ((size_t) need); for (int k = 0; k < need; ++k) every[(size_t) k] = k;
+    if (a.how == DrumExport::SingleTrack) shares (every, a.track, unfaithful);
+    if (a.how == DrumExport::KickSnare)
+    {
+        // kick and snare: the track picked, or nothing. The rest: first on a track of theirs that they share without a sound changed, else on another
+        std::vector<int> main; std::vector<std::vector<int>> group; std::vector<int> at;
+        for (int k = 0; k < need; ++k) { const int lane = p.lanes[(size_t) k]; p.roles.push_back (kit.roleOf (lane)); p.guessed.push_back (kit.role[(size_t) lane] == DrumRole::FromName); if (p.roles.back() != DrumRole::Percussion) main.push_back (k); }
+        if (main.empty()) no ("NO LANE WITH HITS IS A KICK OR A SNARE: SAY WHICH IS WHICH WITH THE LANE'S ROLE KEY");
+        shares (main, a.track, unfaithful);
+        // (the tracks after the picked one with nothing there and nothing set up on them; then new ones)
+        const auto usable = [&] (int t) { return t < nt ? clear (t) && ! trackSetUp (s, t) : columnEmpty (s, t) && ! trackSetUp (s, t); };
+        std::vector<int> next; int passed = 0; for (int t = std::max (0, a.track + 1); t < kMaxTracks; ++t) { if (usable (t)) next.push_back (t); else if (t >= nt && ! columnEmpty (s, t)) break; else ++passed; }
         for (int k = 0; k < need; ++k)
         {
-            const auto& st = pt.at (p.lanes[(size_t) k], l); Cell c; std::string why; const std::string at = "STEP " + std::to_string (l + 1) + ", " + p.names[(size_t) k];
-            const auto how = drumStepCell (st, p.lanes[(size_t) k], kit.song.instruments[(size_t) p.lanes[(size_t) k]], lineSeconds * 48000.0, speed, c, why, s.noteTimingLegacy);
-            if (how == DrumCell::No) { unfaithful (at + ": " + why); continue; }
-            if (how == DrumCell::Close && a.how == DrumExport::SingleTrack) { unfaithful (at + ": " + why); continue; }
-            if (how == DrumCell::Close) { ++p.close; if (std::find (p.notes.begin(), p.notes.end(), why) == p.notes.end()) p.notes.push_back (why); }
-            if (! st.on()) continue;
-            if (st.hits > 1 && how == DrumCell::Exact && rolledBank (p.lanes[(size_t) k])) { ++p.close; const std::string w = "A ROLL (E9x) DOESN'T START THE LANE'S MODULATION AGAIN"; if (std::find (p.notes.begin(), p.notes.end(), w) == p.notes.end()) p.notes.push_back (w); }
-            c.instr = (size_t) k < p.instruments.size() ? (uint8_t) (p.instruments[(size_t) k] + 1) : c.instr; p.cells[(size_t) (l * need + k)] = { k, c };
-            if (a.how != DrumExport::SingleTrack) continue;
-            if (++here > 1) unfaithful ("STEP " + std::to_string (l + 1) + ": HITS AT THE SAME MOMENT");
-            const double start = (l + (double) st.late / speed) * lineSeconds;
-            if (lastLane >= 0 && lastLane != k && until > start + 1e-4) unfaithful ("STEP " + std::to_string (l + 1) + ": " + p.names[(size_t) k] + " WOULD CUT " + p.names[(size_t) lastLane] + " SHORT");
-            if (firstLane < 0) { firstLane = k; firstLine = l; }
-            lastLane = k; lastLine = l; until = (l + (st.hits > 1 ? (st.hits - 1.0) / st.hits : (double) st.late / speed)) * lineSeconds + drumSoundSeconds (kit.song.instruments[(size_t) p.lanes[(size_t) k]], st.pitch);
-            if (ringsOn (kit.song, p.lanes[(size_t) k])) until = 1e9;
-            if (need > 1 && (st.cmd != 0 || st.param != 0) && ! staysOnItsHit (st.cmd)) unfaithful (at + ": ITS COMMAND WOULD REACH THE NEXT DRUM ON THE TRACK");
+            if (p.roles[(size_t) k] != DrumRole::Percussion) continue; bool put = false;
+            for (size_t g = 0; g < group.size() && ! put; ++g) { auto with = group[g]; with.push_back (k); std::sort (with.begin(), with.end()); if (shares (with, at[g], {})) { group[g] = with; put = true; } }
+            for (size_t n = group.size(); n < next.size() && ! put; ++n) { if (! shares ({ k }, next[n], {})) { next.erase (next.begin() + (long) n); --n; ++passed; continue; } group.push_back ({ k }); at.push_back (next[n]); put = true; }
+            if (! put) { group.push_back ({ k }); at.push_back (-1); }
         }
+        int lacking = 0, most = nt; for (size_t g = 0; g < group.size(); ++g) { if (at[g] < 0) { ++lacking; continue; } most = std::max (most, at[g] + 1); for (int k : group[g]) p.tracks[(size_t) k] = at[g]; }
+        if (lacking > 0) no ("NO ROOM: " + std::to_string (lacking) + (lacking == 1 ? " MORE TRACK" : " MORE TRACKS") + " NEEDED AFTER TRACK " + std::to_string (a.track + 1));
+        else if (most > nt) { if (a.addTracks) p.newTracks = most; else { p.needsTracks = true; no ("THE OTHER DRUMS NEED " + std::to_string (group.size()) + (group.size() == 1 ? " TRACK" : " TRACKS") + " AFTER TRACK " + std::to_string (a.track + 1) + ": THE SONG WOULD GO TO " + std::to_string (most) + " TRACKS" + (passed > 0 ? " (TRACKS WITH NOTES THERE OR SET UP ARE LEFT ALONE)" : "")); } }
+        p.freeTracks = (int) next.size() + 1;
     }
-    (void) lastLine;
-    if (a.how == DrumExport::SingleTrack && firstLane >= 0 && lastLane != firstLane && until > (p.lines + firstLine) * lineSeconds + 1e-4) unfaithful ("ROUND AGAIN: " + p.names[(size_t) firstLane] + " WOULD CUT " + p.names[(size_t) lastLane] + " SHORT");
+    { auto t = p.tracks; std::sort (t.begin(), t.end()); p.tracksUsed = (int) (std::unique (t.begin(), t.end()) - t.begin()); }
     // (the instrument the kit is in has a strip and modulation of its own, over all of it: that isn't in any lane)
     {
         const auto& lab = s.instruments[(size_t) a.instrument]; bool own = lab.volume != 64 || lab.outGain() != 1.0f || lab.layered() || instrumentMovedFromOutside (s, a.instrument) || lab.eq.heard() || lab.hasUtility() || (a.instrument < kMixInstruments && s.mixer.instrumentChain (a.instrument));
         if (const auto* b = lab.bank.get()) for (const auto& m : b->src) for (const auto& r : m.route) own = own || (m.on() && r.valid());
         if (own) { p.close += need; p.notes.push_back ("THE LAB'S OWN VOLUME, EQ, EFFECTS AND MODULATION STAY IN THE LAB"); }
     }
-    if (a.how == DrumExport::SingleTrack)
-    {
-        // (its last sound against the next note already on the track; and nothing "nearly the same" on one track, agreed to or not)
-        if (a.track >= 0 && a.track < nt && a.line >= 0) for (int l = a.line + p.lines; l < blk.lines; ++l) if (! blk.at (l, a.track).isEmpty()) { if (until > (l - a.line) * lineSeconds + 1e-4) unfaithful ("LINE " + std::to_string (l) + ": THE NEXT NOTE ON THE TRACK WOULD CUT THE LAST DRUM SHORT"); break; }
-        if (p.close > 0) for (const auto& w : p.notes) unfaithful (w);
-    }
+    if (a.how == DrumExport::SingleTrack) { if (p.close > 0) for (const auto& w : p.notes) unfaithful (w); }   // (nothing "nearly the same" on one track, agreed to or not)
     else if (p.close > 0 && ! a.allowClose) no (std::to_string (p.close) + (p.close == 1 ? " HIT WOULD" : " HITS WOULD") + " SOUND A LITTLE DIFFERENT");
     p.ok = p.why.empty(); return p;
 }
@@ -212,7 +282,7 @@ bool applyDrumExport (Song& s, const DrumExportAsk& a, const DrumExportPlan& pla
     const auto p = planDrumExport (s, a);
     if (! p.ok || p.tracks != plan.tracks || p.instruments != plan.instruments || p.lanes != plan.lanes || p.lines != plan.lines) return false;
     const auto kit = std::make_unique<DrumKit> (*s.instruments[(size_t) a.instrument].kit.get()); auto& b = s.blocks[(size_t) a.block];
-    for (size_t k = 0; k < p.lanes.size(); ++k) takeInstrument (s, p.instruments[k], kit->song, p.lanes[k]);
+    for (size_t k = 0; k < p.lanes.size(); ++k) if (p.twin[k] < 0) takeInstrument (s, p.instruments[k], kit->song, p.lanes[k]);
     if (p.newTracks > 0) s.numTracks = p.newTracks;
     if (p.newLines > 0) b.lines = p.newLines;
     for (int l = 0; l < p.lines; ++l) for (int k = 0; k < (int) p.lanes.size(); ++k) if (const auto* c = p.cellAt (k, l)) b.at (a.line + l, p.tracks[(size_t) k]) = *c;

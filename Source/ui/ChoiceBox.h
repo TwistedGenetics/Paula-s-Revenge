@@ -13,14 +13,14 @@ class ChoiceBox : public juce::Component
 public:
     // (Beta 2, workstream C) marked modern: under MUTATOR / POLAR (and their HERITAGE skins) its keys are the design system's
     // and it is drawn as a plate over a dimmed window; the retro skins as before
-    ChoiceBox() { setWantsKeyboardFocus (true); setAlwaysOnTop (true); getProperties().set ("prvModern", true); }
+    ChoiceBox() { view.setViewedComponent (&holder, false); view.setScrollBarsShown (true, false); addChildComponent (view); setWantsKeyboardFocus (true); setAlwaysOnTop (true); getProperties().set ("prvModern", true); }
 
     // shows it over `parent` (the whole of it); `done` gets the answer's index, or -1 (CANCEL / Esc)
     void show (juce::Component& parent, const juce::String& question, const juce::StringArray& answers, std::function<void (int)> done)
     {
         title = question;
         onDone = std::move (done);
-        cursor = -1;
+        cursor = -1; find.clear(); scrolls = false; view.setVisible (false);
         buttons.clear();
         for (int i = 0; i <= answers.size(); ++i)
         {
@@ -61,6 +61,7 @@ public:
                 if (w > titleArea.getWidth()) g.drawFittedText (title.toUpperCase(), titleArea.toNearestInt(), juce::Justification::centredLeft, 3, 0.8f);
                 else g.drawText (title.toUpperCase(), titleArea, juce::Justification::centredLeft, false);
                 g.setColour (P::col::of (0x425464)); g.fillRect (titleArea.getX(), titleArea.getBottom(), titleArea.getWidth(), 1.0f);
+                if (scrolls) { g.setFont (T.label (P::css (13.5f))); g.setColour (P::col::of (find.isEmpty() ? 0xa7b6c5 : 0xe8edf1)); g.drawText (find.isEmpty() ? juce::String (numAnswers()) + " IN THIS LIST: TYPE TO FIND ONE, OR SCROLL" : "FIND: " + find.toUpperCase() + "_   (" + juce::String (shownAnswers()) + " OF " + juce::String (numAnswers()) + ")", findArea, juce::Justification::centredLeft, true); }
                 return;
             }
             g.fillAll (juce::Colours::black.withAlpha (0.55f));
@@ -89,6 +90,19 @@ public:
             const int lines = juce::jlimit (1, 3, (tw + w0 - 1) / std::max (1, w0)), headH = T.si (34) + (lines - 1) * T.si (21);
             const auto heightFor = [&] (int rows) { return headH + gap * 2 + rows * (kh + gap) + pad * 2 - gap; };
             const int cols = heightFor (n) > getHeight() - T.si (24) && n > 4 ? 2 : 1, rows = (n + cols - 1) / cols;
+            // (PW.12) too many for the window even so (a big plug-in collection): one column that scrolls, CANCEL always in sight below it
+            const bool was = std::exchange (scrolls, heightFor (rows) > getHeight() - T.si (24)); view.setVisible (scrolls);
+            for (int i = 0; i + 1 < n && was != scrolls; ++i) { if (scrolls) holder.addAndMakeVisible (*buttons[(size_t) i]); else addAndMakeVisible (*buttons[(size_t) i]); }
+            if (scrolls)
+            {
+                view.setScrollBarThickness (T.si (14)); view.setSingleStepSizes (10, kh + gap);
+                const int wide = std::min (most, w0 + pad * 2 + view.getScrollBarThickness() + T.si (6)); box = getLocalBounds().withSizeKeepingCentre (wide, getHeight() - T.si (24)).toFloat();
+                auto in = box.toNearestInt().reduced (pad); titleArea = in.removeFromTop (headH).toFloat(); in.removeFromTop (gap); findArea = in.removeFromTop (T.si (24)); in.removeFromTop (gap);
+                buttons.back()->setBounds (in.removeFromBottom (kh)); in.removeFromBottom (gap * 2); view.setBounds (in); rowStep = kh + gap;
+                const int cw = in.getWidth() - view.getScrollBarThickness() - T.si (6); int y = 0;
+                for (int i = 0; i + 1 < n; ++i) { auto& b = *buttons[(size_t) i]; const bool on = matches (i); b.setVisible (on); if (on) { b.setBounds (0, y, cw, kh); y += rowStep; } }
+                holder.setSize (cw, std::max (1, y)); return;
+            }
             const int w = std::min (most, w0 * cols + gap * (cols - 1) + pad * 2);
             box = getLocalBounds().withSizeKeepingCentre (w, std::min (heightFor (rows), getHeight())).toFloat();
             auto r = box.toNearestInt().reduced (pad); titleArea = r.removeFromTop (headH).toFloat(); r.removeFromTop (gap * 2);
@@ -134,14 +148,35 @@ public:
     bool keyPressed (const juce::KeyPress& k) override
     {
         const int n = (int) buttons.size();
-        if (k == juce::KeyPress::escapeKey) { finish (-1); return true; }
-        auto move = [&] (int d) { highlight (cursor < 0 ? (d > 0 ? 0 : n - 1) : (cursor + d + n) % n); };
+        if (k == juce::KeyPress::escapeKey) { if (scrolls && find.isNotEmpty()) look ({}); else finish (-1); return true; }
+        auto move = [&] (int d)
+        {
+            int c = cursor < 0 ? (d > 0 ? 0 : n - 1) : (cursor + d + n) % n;
+            for (int i = 0; scrolls && i < n && c < n - 1 && ! matches (c); ++i) c = (c + d + n) % n;
+            highlight (c);
+        };
+        if (scrolls)
+        {
+            const auto ch = k.getTextCharacter(); const int page = std::max (1, view.getHeight() / std::max (1, rowStep) - 1);
+            if (k.isKeyCode (juce::KeyPress::pageDownKey) || k.isKeyCode (juce::KeyPress::pageUpKey)) { const int d = k.isKeyCode (juce::KeyPress::pageDownKey) ? 1 : -1; for (int i = 0; i < page; ++i) { const int was = cursor; move (d); if (cursor == n - 1 || (d < 0 && was >= 0 && cursor > was)) { move (-d); break; } } return true; }
+            if (k.isKeyCode (juce::KeyPress::homeKey)) { cursor = -1; move (1); return true; }
+            if (k.isKeyCode (juce::KeyPress::endKey)) { cursor = n - 1; move (-1); return true; }
+            if (k.isKeyCode (juce::KeyPress::backspaceKey)) { look (find.dropLastCharacters (1)); return true; }
+            // (typing only narrows the list: it never picks anything)
+            if (ch > ' ' && ! k.getModifiers().isCommandDown() && ! k.getModifiers().isCtrlDown()) { look (find + juce::String::charToString (ch)); return true; }
+            if (ch == ' ' && find.isNotEmpty() && cursor < 0) { look (find + " "); return true; }
+        }
         if (k.isKeyCode (juce::KeyPress::downKey) || (k.isKeyCode (juce::KeyPress::tabKey) && ! k.getModifiers().isShiftDown())) { move (1); return true; }
         if (k.isKeyCode (juce::KeyPress::upKey) || (k.isKeyCode (juce::KeyPress::tabKey) && k.getModifiers().isShiftDown())) { move (-1); return true; }
         if ((k.isKeyCode (juce::KeyPress::returnKey) || k.isKeyCode (juce::KeyPress::spaceKey)) && cursor >= 0)
         { finish (cursor == n - 1 ? -1 : cursor); return true; }
         return true;   // (nothing else while it's up)
     }
+    // (PW.12) the scrolling list
+    bool scrolling() const { return scrolls; }
+    int  shownAnswers() const { int c = 0; for (int i = 0; i < numAnswers(); ++i) c += matches (i); return c; }
+    void look (const juce::String& words) { find = words; cursor = -1; for (auto& b : buttons) b->setToggleState (false, juce::dontSendNotification); view.setViewPosition (0, 0); resized(); repaint(); }
+    juce::Viewport view;
     int highlighted() const { return cursor; }   // (tests)
     const juce::String& question() const { return title; }   // (tests)
     juce::StringArray answers() const { juce::StringArray a; for (size_t i = 0; i + 1 < buttons.size(); ++i) a.add (buttons[i]->getButtonText()); return a; }   // (tests; CANCEL left out)
@@ -155,11 +190,14 @@ private:
     std::vector<std::unique_ptr<PixButton>> buttons;
     std::function<void (int)> onDone;
     juce::Rectangle<float> box, titleArea;
+    juce::Component holder; juce::Rectangle<int> findArea; juce::String find; bool scrolls = false; int rowStep = 1;
+    bool matches (int i) const { if (find.trim().isEmpty()) return true; const auto t = buttons[(size_t) i]->getButtonText(); for (const auto& w : juce::StringArray::fromTokens (find.trim(), " ", {})) if (! t.containsIgnoreCase (w)) return false; return true; }
     int cursor = -1;   // the answer the keyboard is on (-1: none yet - nothing drawn differently until a key moves it)
     void highlight (int i)
     {
         cursor = i;
         for (int k = 0; k < (int) buttons.size(); ++k) buttons[(size_t) k]->setToggleState (k == cursor, juce::dontSendNotification);
+        if (scrolls && i >= 0 && i < numAnswers()) { const auto b = buttons[(size_t) i]->getBounds(); if (b.getY() < view.getViewPositionY()) view.setViewPosition (0, b.getY()); else if (b.getBottom() > view.getViewPositionY() + view.getHeight()) view.setViewPosition (0, b.getBottom() - view.getHeight()); }
     }
     void finish (int answer)
     {

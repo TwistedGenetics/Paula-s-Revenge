@@ -23,7 +23,7 @@ struct DrumLabPage::Render : RenderJob
     }
 };
 
-DrumLabPage::DrumLabPage (PaulaProcessor& p) : proc (p) { Theme::markDarkPage (*this); setWantsKeyboardFocus (true); setOpaque (true); body = std::make_unique<Body> (*this); view.setViewedComponent (body.get(), false); view.setScrollBarsShown (true, false); addAndMakeVisible (view); }
+DrumLabPage::DrumLabPage (PaulaProcessor& p) : proc (p) { setDrumInstrumentTwin(); Theme::markDarkPage (*this); setWantsKeyboardFocus (true); setOpaque (true); body = std::make_unique<Body> (*this); view.setViewedComponent (body.get(), false); view.setScrollBarsShown (true, false); addAndMakeVisible (view); }
 DrumLabPage::~DrumLabPage() { RenderJob::release (std::move (job)); view.setViewedComponent (nullptr, false); }
 DrumLabSynth* DrumLabPage::synth() const { return dynamic_cast<DrumLabSynth*> (const_cast<PaulaProcessor&> (proc).player.synths().at (proc.editorState.instrument)); }
 void DrumLabPage::paint (juce::Graphics& g) { const auto& T = modern::live(); g.fillAll (P::col::of (0x151a22)); auto r = getLocalBounds().toFloat().removeFromTop (T.s (44)); const int i = proc.editorState.instrument; P::pageTitle (g, r.reduced (T.s (12), 0), T, "TWISTED DRUM LAB", isLab() ? "Instrument " + hex2 (i + 1) + ", " + juce::String (proc.song.instruments[(size_t) i].name) : juce::String()); }
@@ -70,14 +70,16 @@ bool DrumLabPage::keyPressed (const juce::KeyPress& k)
     if ((k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) && selLane >= 0) { edit ("DRUM LAB: STEP OFF", false, [this] (DrumKit& q) { auto& p = q.pattern[(size_t) pat]; if (selStep < p.lines()) p.at (selLane, selStep) = DrumStep {}; q.compile (pat); }); return true; }
     return false;
 }
+// where a file window starts: the place set for that kind of file (said when it can't be used)
+juce::File DrumLabPage::place (storage::Place p, const juce::File& usual) { juce::String said; const auto f = storage::startAt (p, usual, said); if (said.isNotEmpty()) say (said); return f; }
 // ---- as audio
 void DrumLabPage::askAudio()
 {
     if (job != nullptr) { job->requestStop(); say ("STOPPING THE EXPORT - NOTHING WILL BE MADE"); return; }
     if (audioWhat == 0) { startAudio (0); return; }
     juce::Component::SafePointer<DrumLabPage> s (this); const int w = audioWhat; const auto name = juce::File::createLegalFileName (juce::String (proc.song.instruments[(size_t) proc.editorState.instrument].name) + " " + juce::String (pat + 1) + ".wav");
-    chooser = std::make_unique<juce::FileChooser> (w == 2 ? "Export stems: each lane's name goes after this one" : "Export the pattern", juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (name), "*.wav");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s, w] (const juce::FileChooser& c) { if (s && c.getResult() != juce::File()) s->startAudio (w, c.getResult().withFileExtension ("wav")); });
+    chooser = std::make_unique<juce::FileChooser> (w == 2 ? "Export stems: each lane's name goes after this one" : "Export the pattern", place (storage::Place::Exports, startFolder ({}, "drumAudioFolder")).getChildFile (name), "*.wav");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s, w] (const juce::FileChooser& c) { if (s && c.getResult() != juce::File()) { prefs().setValue ("drumAudioFolder", c.getResult().getParentDirectory().getFullPathName()); s->startAudio (w, c.getResult().withFileExtension ("wav")); } });
 }
 bool DrumLabPage::startAudio (int w, const juce::File& to)
 {
@@ -141,16 +143,16 @@ bool DrumLabPage::copyFrom (int l, int i)
 // ---- kits, patterns, commands
 void DrumLabPage::kitMenu()
 {
-    juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = instrumentFolder().getSiblingFile ("Drum Kits"); const auto name = isLab() ? juce::File::createLegalFileName (juce::String (proc.song.instruments[(size_t) proc.editorState.instrument].name)) : juce::String ("KIT");
-    showMenu ("DRUM LAB KIT", { { "SAVE KIT... (SAMPLES, PATTERNS, SETTINGS, EFFECTS, MODULATION)", [s, dir, name] { if (! s) return; dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save drum kit", dir.getChildFile (name + ".prvkit"), "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvkit"); s->say (saveKitFile (*s->kit(), f, e) ? "KIT SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
+    juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = place (storage::Place::DrumKits, storage::standard (storage::Place::DrumKits)); const auto name = isLab() ? juce::File::createLegalFileName (juce::String (proc.song.instruments[(size_t) proc.editorState.instrument].name)) : juce::String ("KIT");
+    showMenu ("DRUM LAB KIT", { { "SAVE KIT... (SAMPLES, PATTERNS, SETTINGS, EFFECTS, MODULATION)", [s, dir, name] { if (! s) return; if (! storage::isSet (storage::Place::DrumKits)) dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save drum kit", dir.getChildFile (name + ".prvkit"), "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvkit"); s->say (saveKitFile (*s->kit(), f, e) ? "KIT SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
                                 { "LOAD KIT... (THIS KIT AND ITS PATTERNS GO; UNDO BRINGS THEM BACK)", [s, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load drum kit", dir, "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto k = std::make_shared<DrumKit>(); juce::String e; if (! loadKitFile (c.getResult(), *k, e)) { s->say ("NOT LOADED: " + e); return; } s->editWhole ("DRUM LAB: LOAD KIT", [k] (DrumKit& q) { q = *k; }); s->say ("KIT LOADED: " + c.getResult().getFileName().toUpperCase()); }); } } });
 }
 void DrumLabPage::patternMenu()
 {
-    juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = instrumentFolder().getSiblingFile ("Drum Patterns"); const int p = pat;
+    juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = place (storage::Place::DrumPatterns, storage::standard (storage::Place::DrumPatterns)); const int p = pat;
     showMenu ("PATTERN " + juce::String (p + 1), {
         { "DUPLICATE TO THE NEXT EMPTY PATTERN", [s, p] { if (! s || ! s->isLab()) return; int to = -1; for (int k = 0; k < kDrumPatterns && to < 0; ++k) if (k != p && s->kit()->pattern[(size_t) k].empty()) to = k; if (to < 0) { s->say ("ALL EIGHT PATTERNS HAVE STEPS - CLEAR ONE FIRST"); return; } s->edit ("DRUM LAB: DUPLICATE PATTERN", false, [p, to] (DrumKit& q) { q.pattern[(size_t) to] = q.pattern[(size_t) p]; q.compile (to); }); s->showPattern (to); s->say ("PATTERN " + juce::String (p + 1) + " DUPLICATED TO " + juce::String (to + 1)); } },
-        { "SAVE PATTERN...", [s, p, dir] { if (! s) return; dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save pattern", dir.getChildFile ("Pattern " + juce::String (p + 1) + ".prvpat"), "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s, p] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvpat"); s->say (savePatternFile (s->kit()->pattern[(size_t) p], f, e) ? "PATTERN SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
+        { "SAVE PATTERN...", [s, p, dir] { if (! s) return; if (! storage::isSet (storage::Place::DrumPatterns)) dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save pattern", dir.getChildFile ("Pattern " + juce::String (p + 1) + ".prvpat"), "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s, p] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvpat"); s->say (savePatternFile (s->kit()->pattern[(size_t) p], f, e) ? "PATTERN SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
         { "LOAD PATTERN... (OVER THIS ONE; UNDO BRINGS IT BACK)", [s, p, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load pattern", dir, "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s, p] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto d = std::make_shared<DrumPattern>(); juce::String e; if (! loadPatternFile (c.getResult(), *d, e)) { s->say ("NOT LOADED: " + e); return; } s->edit ("DRUM LAB: LOAD PATTERN", false, [d, p] (DrumKit& q) { q.pattern[(size_t) p] = *d; q.compile (p); }); }); } } });
 }
 void DrumLabPage::commandMenu()

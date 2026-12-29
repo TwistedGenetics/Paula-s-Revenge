@@ -803,6 +803,27 @@ void SequencePanel::selectPosition (int r)
     changed();
 }
 
+// the arrows' own step: picks the position (never starts, queues or jumps anything) and shows it. While the song plays with FOLLOW on the view
+// would go straight back to what plays, so stepping lets go of FOLLOW, as in the BLOCK section
+void SequencePanel::stepTo (int r, bool stretch)
+{
+    auto& st = proc.editorState;
+    const auto num = [] (int v) { return juce::String (v).paddedLeft ('0', 3); };
+    if (r == st.seqPos && ! stretch)
+    {
+        if (onStatus) onStatus (r == 0 ? "POSITION 000 IS THE FIRST" : "POSITION " + num (r) + " IS THE LAST");
+        return;
+    }
+    const bool letGo = st.follow && songPlaying();
+    if (letGo) st.follow = false;
+    if (stretch) { ops.select (ops.anchor(), r); if (! (proc.player.getMode() == Player::Mode::Block)) st.line = 0; changed(); }
+    else selectPosition (r);
+    list.ensureVisible (r);
+    const auto nm = shownName (juce::String (proc.song.blocks[(size_t) proc.song.safeBlock (proc.song.sequence[(size_t) r])].name)).trim();
+    if (onStatus) onStatus ("POSITION " + num (r) + ": BLOCK " + num (proc.song.sequence[(size_t) r]) + (nm.isEmpty() ? juce::String() : " " + nm)
+                            + (letGo ? " - FOLLOW OFF WHILE THE SONG PLAYS ON (CMD+F OR FOLLOW TO FOLLOW AGAIN)" : ""));
+}
+
 void SequencePanel::moveSelected (int delta)
 {
     ops.moveBy (delta);   // the highlighted range, or the one position
@@ -834,6 +855,15 @@ bool SequencePanel::keyPressed (const juce::KeyPress& k)
         const int gone = before - (int) proc.song.sequence.size();
         if (onStatus && gone > 0) onStatus (juce::String (gone) + (gone == 1 ? " POSITION" : " POSITIONS") + " TAKEN OUT OF THE SONG - THE BLOCK ITSELF IS KEPT (UNDO PUTS IT BACK)");
         return true;
+    }
+    // (PW.12, the owner's failed test 03) Up / Down: the position before / after, whichever block it plays - six positions in a row may all play
+    // block 000. Until now the list had no arrow keys at all: they were used up and nothing moved. Shift stretches the highlight
+    {
+        using KP = juce::KeyPress;
+        const int page = std::max (1, list.shownRows() - 1), n = (int) proc.song.sequence.size(), at = proc.editorState.seqPos;
+        const int to = code == KP::upKey || code == KP::leftKey ? at - 1 : code == KP::downKey || code == KP::rightKey ? at + 1 : code == KP::pageUpKey ? at - page : code == KP::pageDownKey ? at + page
+                       : code == KP::homeKey ? 0 : code == KP::endKey ? n - 1 : -9999;
+        if (to != -9999 && ! m.isCommandDown() && ! m.isAltDown() && ! m.isCtrlDown()) { stepTo (juce::jlimit (0, n - 1, to), m.isShiftDown()); return true; }
     }
     if (! m.isAnyModifierKeyDown() && (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey)) { if (openBlock) openBlock(); return true; }
     return false;   // (the window's own keys - play, undo, save - still work; nothing goes on to the pattern)
@@ -2247,12 +2277,12 @@ void InstrumentPanel::askClearInstrument()
               std::move (items));
 }
 
-void InstrumentPanel::clearInstrument()
+void InstrumentPanel::clearInstrument (const juce::String& what)
 {
     {
         Instrument empty;
         const int idx = proc.editorState.instrument;
-        proc.history.instrument (idx, "CLEAR INSTRUMENT");
+        proc.history.instrument (idx, what);
         proc.withLock ([&]
         {
             std::swap (proc.song.instruments[(size_t) idx], empty);
@@ -2273,6 +2303,14 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
     {
         nameBtn.onClick();
         return true;
+    }
+    if (k.getModifiers().isCommandDown() && ! k.getModifiers().isShiftDown() && ! k.getModifiers().isAltDown())
+    {
+        // (PW.12) the instrument's own clipboard, the right-click's COPY and PASTE: never the pattern's or the sequence's
+        const auto c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
+        if (c == 'c') { copyInstrument (proc.editorState.instrument); return true; }
+        if (c == 'x') { cutInstrument (proc.editorState.instrument); return true; }
+        if (c == 'v') { pasteInstrument (proc.editorState.instrument); return true; }
     }
     if (k.getModifiers().isCommandDown() || k.getModifiers().isCtrlDown() || k.getModifiers().isAltDown()) return false;
     auto& st = proc.editorState;
@@ -2301,9 +2339,55 @@ bool InstrumentPanel::keyPressed (const juce::KeyPress& k)
     if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey || code == juce::KeyPress::tabKey) return true;   // (navigation the list has no use for: never the pattern's)
     if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey) { if (toPage) toPage(); return true; }   // (the page has the keyboard again)
     if (code == juce::KeyPress::spaceKey) return false;   // (play / stop: the window's, as from any section)
-    if (keyToPage) { keyToPage (k); return true; }   // (notes and the rest: the page's, as before - picking an instrument then typing notes works)
+    if (playKey (k)) return true;
     return false;   // (everything else: the window's keys)
 }
+
+// (PW.12) the musical keys play the instrument picked, as they do on its own pages: heard, given to CAPTURE, and never written into the
+// pattern. (They were handed to the pattern, which since item 38 takes no key while a side list has the keyboard: silence)
+bool InstrumentPanel::playKey (const juce::KeyPress& k)
+{
+    if (k.getModifiers().isCommandDown() || k.getModifiers().isCtrlDown() || k.getModifiers().isAltDown()) return false;
+    auto& st = proc.editorState; const int code = k.getKeyCode();
+    const auto ch = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
+    if (ch == '[' || ch == ']') { st.octave = juce::jlimit (0, 6, st.octave + (ch == ']' ? 1 : -1)); changed(); status ("OCTAVE " + juce::String (st.octave) + " ([ DOWN, ] UP)"); return true; }
+    if (const int note = noteOfKey (k, st.octave); note > 0)
+    {
+        if (heldKeys.count (code) == 0)
+        {
+            heldKeys[code] = note; proc.jamInstrument = st.instrument;
+            proc.withLock ([&] { proc.player.jamNoteOn (note, st.instrument); });
+            proc.keyNoteInput (note, true);
+        }
+        return true;
+    }
+    return false;
+}
+
+// the same two rows of keys as the pattern's (Z = C, Q = C an octave up)
+int InstrumentPanel::noteOfKey (const juce::KeyPress& k, int octave)
+{
+    static const juce::String lower ("zsxdcvgbhnjm,l.;/"), upper ("q2w3er5t6y7ui9o0p");
+    const auto ch = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
+    if (ch == 0) return -1;
+    if (const int i = lower.indexOfChar (ch); i >= 0) return juce::jlimit (1, (int) kNoteMax, octave * 12 + i + 1);
+    if (const int i = upper.indexOfChar (ch); i >= 0) return juce::jlimit (1, (int) kNoteMax, (octave + 1) * 12 + i + 1);
+    return -1;
+}
+
+void InstrumentPanel::letGoOfKeys (bool all)
+{
+    for (auto it = heldKeys.begin(); it != heldKeys.end();)
+    {
+        if (! all && juce::KeyPress::isKeyCurrentlyDown (it->first)) { ++it; continue; }
+        const int n = it->second;
+        proc.withLock ([&] { proc.player.jamNoteOff (n); });
+        proc.keyNoteInput (n, false);
+        it = heldKeys.erase (it);
+    }
+}
+bool InstrumentPanel::keyStateChanged (bool) { letGoOfKeys (false); return false; }
+void InstrumentPanel::focusLost (FocusChangeType) { letGoOfKeys (true); }   // (nothing left sounding when another part of the window, or another app, has the keyboard)
 
 void InstrumentPanel::setupRest()
 {
@@ -2751,6 +2835,7 @@ bool InstrumentPanel::saveInstrument (int r, const juce::String& name)
     if (r < 0 || r >= kMaxInstruments) return false;
     const auto& in = proc.song.instruments[(size_t) r];
     if (! in.hasData() && ! in.isPlugin()) { status ("NOTHING IN THIS INSTRUMENT TO SAVE"); return false; }
+    if (storage::fromDefault (storage::Place::Instruments) && instrumentFolder() == storage::chosen (storage::Place::Instruments)) storage::ready (storage::Place::Instruments);
     const auto file = instrumentFolder().getChildFile (fileNameFor (name));
     if (storage::isSet (storage::Place::Instruments) && ! instrumentFolder().isDirectory()) { status ("NOT SAVED: THE INSTRUMENTS' FOLDER ISN'T THERE (" + instrumentFolder().getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return false; }
     const bool had = file.existsAsFile();
@@ -2877,43 +2962,68 @@ void InstrumentPanel::setLayer (int r, int from, int track)
     changed();
 }
 
+void InstrumentPanel::putInstrument (int idx, const Instrument& in, const FxSlot* fx, const InstMacro* macros, int from, const juce::String& what)
+{
+    Instrument copy = in;
+    FxSlot fxCopy[kInstInserts];
+    for (int k = 0; k < kInstInserts; ++k) fxCopy[k] = fx[k];   // (its own inserts go with it)
+    InstMacro mc[kInstMacros]; for (int k = 0; k < kInstMacros; ++k) mc[k] = macros[k];
+    proc.history.instrument (idx, what);
+    proc.withLock ([&]
+    {
+        proc.player.jamAllOff();
+        std::swap (proc.song.instruments[(size_t) idx], copy);
+        for (int k = 0; k < kInstInserts; ++k) std::swap (proc.song.mixer.inst[idx][k], fxCopy[k]);
+        for (int k = 0; k < kInstMacros; ++k) std::swap (proc.song.mixer.instMacro[idx][k], mc[k]);
+        adoptInstrument (proc.song, idx, from == idx ? -1 : from);   // (NEW-101: what it moves is itself, not the one it came from)
+    });
+    proc.updateMixerEffects();   // (plug-in instruments: load / drop their plug-in)
+    changed();
+}
+
+static juce::String instrumentHex (int r) { return juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2); }
+
+bool InstrumentPanel::copyInstrument (int r)
+{
+    if (! instrumentHoldsSomething (proc.song.instruments[(size_t) r]) && ! proc.song.mixer.instrumentChain (r)) { status ("INSTRUMENT " + instrumentHex (r) + " IS EMPTY - NOTHING COPIED"); return false; }
+    proc.capturePluginStates();   // (plug-ins as they are set now)
+    instrumentClipFrom = r; instrumentClip = proc.song.instruments[(size_t) r];
+    for (int k = 0; k < kInstMacros; ++k) instrumentMacroClip[k] = proc.song.mixer.instMacro[r][k];
+    for (int k = 0; k < kInstInserts; ++k) instrumentFxClip[k] = proc.song.mixer.inst[r][k];
+    haveInstrumentClip = true;
+    status ("INSTRUMENT " + instrumentHex (r) + " COPIED");
+    return true;
+}
+
+// (PW.12) copied, then its place emptied: one undo step brings it back; the notes that play it stay, silent
+void InstrumentPanel::cutInstrument (int r)
+{
+    if (! copyInstrument (r)) return;
+    proc.editorState.instrument = r; proc.jamInstrument = r;
+    clearInstrument ("CUT INSTRUMENT");
+    status ("INSTRUMENT " + instrumentHex (r) + " CUT - CMD+V PUTS IT IN THE INSTRUMENT PICKED (UNDO BRINGS IT BACK)");
+}
+
+void InstrumentPanel::pasteInstrument (int r)
+{
+    if (! haveInstrumentClip) { status ("NOTHING COPIED YET"); return; }
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    const auto hex = instrumentHex (r);
+    // (PW.10 s4D) a synth, a plug-in, MIDI OUT or CV OUT there: asked first, as every other way to put something in its place
+    askReplaceSynth (proc.song.instruments[(size_t) r], r, "THE COPIED INSTRUMENT",
+                     [safe, r, hex] { if (safe == nullptr) return; safe->putInstrument (r, instrumentClip, instrumentFxClip, instrumentMacroClip, instrumentClipFrom, "PASTE INSTRUMENT"); safe->status ("PASTED INTO INSTRUMENT " + hex); },
+                     [safe, hex] { if (safe != nullptr) safe->status ("NOTHING PASTED - INSTRUMENT " + hex + " IS AS IT WAS"); });
+}
+
 void InstrumentPanel::showInstrumentMenu (int r)
 {
     const auto name = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2);
     juce::Component::SafePointer<InstrumentPanel> safe (this);
-    auto put = [safe] (int idx, const Instrument& in, const FxSlot* fx, const InstMacro* macros, int from, const juce::String& what)
-    {
-        if (safe == nullptr) return;
-        auto& self = *safe;
-        Instrument copy = in;
-        FxSlot fxCopy[kInstInserts];
-        for (int k = 0; k < kInstInserts; ++k) fxCopy[k] = fx[k];   // (its own inserts go with it)
-        InstMacro mc[kInstMacros]; for (int k = 0; k < kInstMacros; ++k) mc[k] = macros[k];
-        self.proc.history.instrument (idx, what);
-        self.proc.withLock ([&]
-        {
-            self.proc.player.jamAllOff();
-            std::swap (self.proc.song.instruments[(size_t) idx], copy);
-            for (int k = 0; k < kInstInserts; ++k) std::swap (self.proc.song.mixer.inst[idx][k], fxCopy[k]);
-            for (int k = 0; k < kInstMacros; ++k) std::swap (self.proc.song.mixer.instMacro[idx][k], mc[k]);
-            adoptInstrument (self.proc.song, idx, from == idx ? -1 : from);   // (NEW-101: what it moves is itself, not the one it came from)
-        });
-        self.proc.updateMixerEffects();   // (plug-in instruments: load / drop their plug-in)
-        self.changed();
-    };
     showMenu ("INSTRUMENT " + name, {
-        { "COPY", [safe, r] { if (safe == nullptr) return; safe->proc.capturePluginStates();   // (plug-ins as they are set now)
-                               instrumentClipFrom = r; for (int k = 0; k < kInstMacros; ++k) instrumentMacroClip[k] = safe->proc.song.mixer.instMacro[r][k]; instrumentClip = safe->proc.song.instruments[(size_t) r];
-                               for (int k = 0; k < kInstInserts; ++k) instrumentFxClip[k] = safe->proc.song.mixer.inst[r][k];
-                               haveInstrumentClip = true;
-                               safe->status ("INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2) + " COPIED"); } },
-        { "PASTE", [safe, r, put] { if (safe == nullptr) return; if (! haveInstrumentClip) { safe->status ("NOTHING COPIED YET"); return; }
-                                    const auto hex = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2);
-                                    // (PW.10 s4D) a synth, a plug-in, MIDI OUT or CV OUT there: asked first, as every other way to put something in its place
-                                    askReplaceSynth (safe->proc.song.instruments[(size_t) r], r, "THE COPIED INSTRUMENT",
-                                                     [safe, r, put, hex] { if (safe == nullptr) return; put (r, instrumentClip, instrumentFxClip, instrumentMacroClip, instrumentClipFrom, "PASTE INSTRUMENT"); safe->status ("PASTED INTO INSTRUMENT " + hex); },
-                                                     [safe, hex] { if (safe != nullptr) safe->status ("NOTHING PASTED - INSTRUMENT " + hex + " IS AS IT WAS"); }); } },
-        { "DUPLICATE TO NEXT FREE", [safe, r, put]
+        { "COPY (CMD+C)", [safe, r] { if (safe != nullptr) safe->copyInstrument (r); } },
+        { "CUT (CMD+X)", [safe, r] { if (safe != nullptr) safe->cutInstrument (r); } },
+        { "PASTE (CMD+V)", [safe, r] { if (safe != nullptr) safe->pasteInstrument (r); } },
+        { "DUPLICATE TO NEXT FREE", [safe, r]
             {
                 if (safe == nullptr) return;
                 auto& song = safe->proc.song;
@@ -2924,7 +3034,7 @@ void InstrumentPanel::showInstrumentMenu (int r)
                     safe->proc.capturePluginStates();
                     FxSlot fx[kInstInserts];
                     for (int k = 0; k < kInstInserts; ++k) fx[k] = song.mixer.inst[r][k];
-                    put (i, song.instruments[(size_t) r], fx, song.mixer.instMacro[r], r, "DUPLICATE INSTRUMENT");
+                    safe->putInstrument (i, song.instruments[(size_t) r], fx, song.mixer.instMacro[r], r, "DUPLICATE INSTRUMENT");
                     safe->proc.editorState.instrument = i;
                     safe->status ("DUPLICATED TO INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2));
                     safe->changed();

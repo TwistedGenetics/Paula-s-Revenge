@@ -114,25 +114,25 @@ void StoragePage::locations (juce::Rectangle<float> r)
         board.text ("Nothing has been moved, and nothing is saved anywhere else without asking you.", in, 18);
     }
     auto foot = r.removeFromBottom (S (44));
-    int files = 0, libs = 0; for (const auto& i : storage::all()) (i.library ? libs : files)++;
-    const float gap = S (7), row = std::min (S (45), (r.getHeight() - 2 * S (Board::kTitleH) - gap - S (12)) / (float) (files + libs));
-    auto group = [&] (bool lib, const juce::String& title, const juce::String& small, int n)
+    int files = -1, libs = 0; for (const auto& i : storage::all()) (i.library ? libs : files)++;
+    const float gap = S (7), row = std::min (S (45), (r.getHeight() - 3 * S (Board::kTitleH) - 2 * gap - S (18)) / (float) (files + libs + 1));
+    auto group = [&] (int which, const juce::String& title, const juce::String& small, int n)   // (0 the places, 1 the libraries, 2 the default folder)
     {
         auto p = r.removeFromTop (S (Board::kTitleH) + row * (float) n + S (6)); r.removeFromTop (gap);
         board.plate (p, title, small);
         p.removeFromTop (S (Board::kTitleH) + S (3));
         for (const auto& i : storage::all())
         {
-            if (i.library != lib) continue;
+            if ((i.place == storage::Place::Default ? 2 : i.library ? 1 : 0) != which) continue;
             auto l = p.removeFromTop (row).reduced (S (12), 0);
             const auto it = states.find (i.place);
             const auto st = it != states.end() ? it->second.state : storage::isSet (i.place) ? State::Checking : storage::standard (i.place) != juce::File() ? State::Standard : State::AsBefore;
-            const bool set = storage::isSet (i.place), known = storage::folder (i.place) != juce::File(), off = st == State::NotConnected || st == State::Gone;
+            const bool set = storage::ownChoice (i.place) != juce::File(), known = storage::folder (i.place) != juce::File(), off = st == State::NotConnected || st == State::Gone;
             const float kh = std::min (S (33), row - S (6));
             auto key = [&] (const juce::String& t, float w, std::function<void()> fn, bool on) { board.key (t, l.removeFromRight (S (w)).withSizeKeepingCentre (S (w), kh), std::move (fn), Board::Look::Normal, on); l.removeFromRight (S (8)); };
             const auto place = i.place;
-            key ("RESET", 92, [this, place] { const juce::String n = storage::info (place).name; storage::reset (place); if (onPlaceChanged) onPlaceChanged (place); say (n + ": BACK TO THE DEFAULT - NO FILES WERE MOVED"); lookAgain(); refresh(); }, set);
-            key ("OPEN", 84, [this, place] { auto f = storage::folder (place); if (! storage::isSet (place)) f.createDirectory(); if (f.isDirectory()) f.revealToUser(); else say ("THAT FOLDER ISN'T THERE NOW"); }, known && ! off);
+            key ("RESET", 92, [this, place] { const juce::String n = storage::info (place).name; storage::reset (place); if (onPlaceChanged) onPlaceChanged (place); say (n + (storage::fromDefault (place) ? ": IN THE DEFAULT FOLDER AGAIN" : ": BACK TO THE DEFAULT") + juce::String (" - NO FILES WERE MOVED")); lookAgain(); refresh(); }, set);
+            key ("OPEN", 84, [this, place] { const auto f = storage::ready (place); if (f.isDirectory()) f.revealToUser(); else say ("THAT FOLDER ISN'T THERE NOW"); }, known && ! off);
             key ("CHANGE...", 118, [this, place]
             {
                 const juce::String n = storage::info (place).name;
@@ -144,11 +144,12 @@ void StoragePage::locations (juce::Rectangle<float> r)
             board.chip (l.removeFromRight (S (184)).withSizeKeepingCentre (S (184), std::min (S (29), row - S (8))), storage::stateText (st), tone);
             l.removeFromRight (S (10));
             board.text (i.name, l.removeFromLeft (S (236)), 19);
-            board.text (storage::shown (i.place), l, 18, pc (0xffcfdae5));
+            board.text (storage::shown (i.place) + (storage::fromDefault (i.place) ? "  (in the default folder)" : ""), l, 18, pc (0xffcfdae5));
         }
     };
-    group (false, "WHERE NEW FILES GO", "Changing a place never moves or deletes the files you already have", files);
-    group (true, "SOUND LIBRARIES", "Folders the app looks in", libs);
+    group (2, "ONE FOLDER FOR EVERYTHING", "Each kind below then gets its own folder inside it, unless you choose another place for it", 1);
+    group (0, "WHERE NEW FILES GO", "Changing a place never moves or deletes the files you already have", files);
+    group (1, "SOUND LIBRARIES", "Folders the app looks in", libs);
     foot = foot.reduced (S (6), S (4));
     const float a = board.keyWidth ("RESTORE ALL DEFAULTS", S (34)), b = board.keyWidth ("OPEN THAT FOLDER", S (34));
     board.key ("RESTORE ALL DEFAULTS", foot.removeFromRight (a), [this]

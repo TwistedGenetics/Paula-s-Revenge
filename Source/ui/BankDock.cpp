@@ -545,7 +545,7 @@ void BankDock::tick()
     const int slot = modBankSlot (shownBank, sel);
     const float out = preview ? pv.out (shownBank, sel) : eng != nullptr ? eng->uiOut[slot].load (std::memory_order_relaxed) : 0.0f;
     graphView->livePos = preview ? pv.position (shownBank, sel) : eng != nullptr ? eng->uiPos[slot].load (std::memory_order_relaxed) : -1.0f;
-    graphView->tick (0, out, proc.player.isPlaying() || preview);
+    graphView->tick (0, out, preview || modulationEngineRuns (proc));
     if (buildKey() != shapeKey) refresh();   // (the song changed under it: undo, another page)
 }
 

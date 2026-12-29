@@ -15,6 +15,7 @@
 
 namespace prv::ui
 {
+namespace { juce::File presetsStart (EnginePage& e) { juce::String said; const auto f = prv::storage::startAt (prv::storage::Place::Presets, juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), said); if (said.isNotEmpty() && e.onStatus) e.onStatus (said); return f; } }
 namespace
 {
     juce::String hex2 (int v) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', 2); }
@@ -670,7 +671,7 @@ void EnginePage::showPresets()
     items.push_back ({ "EXPORT THESE SETTINGS AS A PRESET FILE...", [safe]
     {
         if (safe == nullptr) return;
-        auto fc = std::make_shared<juce::FileChooser> ("Export preset", (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)).getChildFile (juce::String (safe->inst().name).toUpperCase() + synthpresets::kPresetExt), juce::String ("*") + synthpresets::kPresetExt);
+        auto fc = std::make_shared<juce::FileChooser> ("Export preset", presetsStart (*safe).getChildFile (juce::String (safe->inst().name).toUpperCase() + synthpresets::kPresetExt), juce::String ("*") + synthpresets::kPresetExt);
         fc->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe, fc] (const juce::FileChooser& c)
         {
             if (safe == nullptr || c.getResult() == juce::File()) return;
@@ -680,7 +681,7 @@ void EnginePage::showPresets()
     items.push_back ({ "IMPORT A PRESET FILE...", [safe]
     {
         if (safe == nullptr) return;
-        auto fc = std::make_shared<juce::FileChooser> ("Import preset", (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), juce::String ("*") + synthpresets::kPresetExt);
+        auto fc = std::make_shared<juce::FileChooser> ("Import preset", presetsStart (*safe), juce::String ("*") + synthpresets::kPresetExt);
         fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, fc] (const juce::FileChooser& c)
         {
             if (safe != nullptr && c.getResult().existsAsFile()) safe->importPreset (c.getResult());
@@ -1118,7 +1119,7 @@ void EnginePage::tick()
     // (MOD-V4 B) a control its bank moves: the ring - the routes' reach from its own setting and, while playing, where the sources are now
     {
         const int i = proc.editorState.instrument;
-        const bool playing = proc.player.isPlaying() || BankPreview::get().live (proc, i);   // (M-10: PREVIEW moves the marker while stopped)
+        const bool playing = modulationMoves (proc, i);   // (M-10: PREVIEW moves the marker while stopped)
         for (auto& rw : rows)
         {
             if (! rw.slider) continue;

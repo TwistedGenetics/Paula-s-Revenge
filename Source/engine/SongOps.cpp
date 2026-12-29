@@ -480,6 +480,11 @@ bool trackSpokenFor (const Song& song, int t)
 {
     if (t < 0 || t >= kMaxTracks) return true;
     for (const auto& b : song.blocks) for (const auto& row : b.rows) if (! row[(size_t) t].isEmpty()) return true;
+    return trackSetUp (song, t);
+}
+bool trackSetUp (const Song& song, int t)
+{
+    if (t < 0 || t >= kMaxTracks) return true;
     if (! song.trackNames[(size_t) t].empty() || song.trackPan[t] >= 0 || trackListenedTo (song, t)) return true;
     const auto& m = song.mixer; const ChannelStrip none {}; const auto& c = m.ch[t];
     if (c.volumeDb != 0.0f || ! (c.eq == none.eq) || m.trackDest[t] != 0 || ((m.duck.from | m.duck.to) >> t & 1u) != 0 || (m.chanBank[t].get() != nullptr && m.chanBank[t].get()->any())) return true;

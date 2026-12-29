@@ -612,7 +612,7 @@ void ParamsPage::tick()
     {
         const auto br = bankReach (proc, kModInstStripBase + i, 2);
         auto at = [this] (float v) { return juce::jlimit (0.0f, 1.0f, pan.value + v * 0.5f); };
-        const bool live = proc.player.isPlaying() || BankPreview::get().live (proc, i);
+        const bool live = modulationMoves (proc, i);
         if (br.any) pan.setMod (at (br.lo), at (br.hi), live ? at (br.now) : -2.0f); else pan.setMod (-1, -1, -1);
         dressModKnob (proc, pan, kModInstStripBase + i, 2);
     }

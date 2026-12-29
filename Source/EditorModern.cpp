@@ -516,20 +516,36 @@ void PaulaEditor::tickLogo()
     if (logoCheck == 0)
     {
         logoReduced = logoReduceHook ? logoReduceHook() : prv::systemReducesMotion();
-        auto* peer = getPeer(); logoHidden = peer == nullptr ? ! logoCheckHook : peer->isMinimised() || ! isShowing() || prv::windowIsCovered (peer->getNativeHandle());
+        auto* peer = getPeer(); logoHidden = peer == nullptr ? ! logoCheckHook : peer->isMinimised() || ! isShowing() || (! peer->isFocused() && prv::windowIsCovered (peer->getNativeHandle()));   // (PW.12: the window being typed in is never taken for a covered one)
     }
     logoCheck = (logoCheck + 1) % 8;
     const bool show = logoWanted && polarR2 && ! mr.nav.isEmpty() && ! logoReduced;
     if (show != logoMark.isVisible()) { logoMark.setVisible (show); repaint (logoMark.getBounds().expanded (2)); }
-    const auto rec = proc.recorder.state();
-    const bool recording = rec == prv::TakeRecorder::State::Armed || rec == prv::TakeRecorder::State::Recording || chords.isRecording() || livePage.recording()
-                        || (proc.editorState.editMode && proc.player.isPlaying());   // (EDIT on and playing: notes and REC AUTO are being written)
-    logoMark.tick (show && ! logoHidden && ! recording, juce::Time::getMillisecondCounterHiRes());
+    logoMark.tick (show && ! logoHidden && ! logoRecording(), juce::Time::getMillisecondCounterHiRes());
 }
 void PaulaEditor::setAnimatedLogo (bool on)
 {
     prv::ui::LogoMark::setWanted (on); logoWanted = on; logoCheck = 0; tickLogo();
     setStatus (! on ? "ANIMATED LOGO OFF" : logoReduced ? "ANIMATED LOGO ON - BUT YOUR SYSTEM ASKS FOR REDUCED MOTION, SO IT STAYS STILL" : "ANIMATED LOGO ON - IT RESTS WHILE YOU RECORD");
+}
+// (PW.12, brief s13) why it stands still, in the menu's own line; empty: it moves, or it is off
+juce::String PaulaEditor::logoRestsBecause() const
+{
+    if (! logoWanted) return {};
+    if (logoReduceHook ? logoReduceHook() : prv::systemReducesMotion())
+       #if JUCE_MAC
+        return "Still: Reduce Motion is on in System Settings > Accessibility";
+       #else
+        return "Still: reduced motion is on in the system's settings";
+       #endif
+    if (logoRecording()) return "Resting while you record (EDIT is on and playing)";
+    return {};
+}
+bool PaulaEditor::logoRecording() const
+{
+    const auto rec = proc.recorder.state();
+    return rec == prv::TakeRecorder::State::Armed || rec == prv::TakeRecorder::State::Recording || chords.isRecording() || livePage.recording()
+           || (proc.editorState.editMode && proc.player.isPlaying());   // (EDIT on and playing: notes and REC AUTO are being written)
 }
 
 void PaulaEditor::tickModern()

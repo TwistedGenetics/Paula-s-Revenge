@@ -97,7 +97,7 @@ void ProjectControl::later (std::function<void()> work, std::function<void()> th
 juce::String ProjectControl::projectName() const { const auto n = juce::File::isAbsolutePath (proc.editorState.currentFile) ? juce::File (proc.editorState.currentFile).getFileNameWithoutExtension() : juce::String (proc.song.name); return legalName (n); }
 juce::File ProjectControl::projectsFolder() const
 {
-    if (storage::isSet (storage::Place::Songs)) return storage::chosen (storage::Place::Songs);
+    if (storage::isSet (storage::Place::Songs)) return storage::ready (storage::Place::Songs);
     return juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Twisted Tracker");
 }
 juce::Array<std::pair<juce::String, juce::File>> ProjectControl::cloudFolders() const
@@ -676,8 +676,7 @@ void ProjectControl::collect()
 {
     if (job != nullptr) return;
     if (RenderJob::live() > 0) { say ("NOT STARTED: " + RenderJob::busyText()); return; }
-    auto dir = storage::folder (storage::Place::Archives);
-    if (! storage::isSet (storage::Place::Archives)) dir.createDirectory();
+    const auto dir = storage::ready (storage::Place::Archives);
     if (! dir.isDirectory())
     {
         juce::WeakReference<ProjectControl> w (this);
@@ -952,7 +951,7 @@ void ProjectControl::tick()
 void ProjectControl::useInstrumentPlace()
 {
     if (! storage::isSet (storage::Place::Instruments)) { setInstrumentFolder ({}); return; }
-    setInstrumentFolder (storage::chosen (storage::Place::Instruments));
+    setInstrumentFolder (storage::ready (storage::Place::Instruments));
 }
 
 void ProjectControl::startUp()
@@ -981,9 +980,10 @@ void ProjectControl::startUp()
 
 void ProjectControl::placeChanged (storage::Place p)
 {
+    if (p == storage::Place::Default) { for (auto x : { storage::Place::Instruments, storage::Place::Songs, storage::Place::Presets }) if (storage::ownChoice (x) == juce::File()) placeChanged (x); return; }
     if (p == storage::Place::Instruments) { useInstrumentPlace(); ed.refreshAll(); }
     if (p == storage::Place::Samples && storage::isSet (p)) proc.editorState.sampleFolder = storage::chosen (p).getFullPathName();
-    if (p == storage::Place::Songs && storage::isSet (p)) rememberFolder (proc.editorState.lastFolder, "songFolder", storage::chosen (p));
+    if (p == storage::Place::Songs && storage::isSet (p)) rememberFolder (proc.editorState.lastFolder, "songFolder", storage::ready (p));
     if (p == storage::Place::Presets) presetsSeen = {};
 }
 } // namespace prv::ui
