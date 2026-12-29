@@ -468,14 +468,14 @@ juce::StringArray PaulaProcessor::refreshStretches()
         const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
         if (! want && ! in.stretchSrc.empty())
         {
-            withLock ([&] { prv::stretch::restore (in); });
+            { decltype (in.data) l, r; withLock ([&] { l.swap (in.data); r.swap (in.dataR); prv::stretch::restore (in); }); }   // (PR-AUD-001 rank 5: the stretched copy freed after the lock)
             said.add ("STRETCH OFF: INSTRUMENT " + hex + " IS ITS ORIGINAL AGAIN");
             continue;
         }
         if (! want) continue;
         if (prv::stretch::edited (in))
         {
-            withLock ([&] { prv::stretch::bake (in); });
+            { decltype (in.stretchSrc) was; withLock ([&] { std::swap (was, in.stretchSrc); prv::stretch::bake (in); }); }
             said.add ("INSTRUMENT " + hex + " WAS EDITED: ITS STRETCH IS KEPT AS THE SAMPLE (STRETCH OFF)");
             continue;
         }
@@ -593,11 +593,12 @@ void PaulaProcessor::loadClearingSettings (int i, prv::Instrument& made, const j
     if (i < 0 || i >= prv::kMaxInstruments) return;
     capturePluginStates();
     history.instrument (i, label);
+    prv::FxSlot were[prv::kInstInserts];
     withLock ([&]
     {
         player.jamAllOff();
         std::swap (song.instruments[(size_t) i], made);
-        if (i < prv::kMixInstruments) for (auto& sl : song.mixer.inst[i]) sl = prv::FxSlot {};
+        if (i < prv::kMixInstruments) for (int k = 0; k < prv::kInstInserts; ++k) std::swap (song.mixer.inst[i][k], were[k]);
     });
     made = prv::Instrument {};   // (the old instrument freed here, after the lock)
     updateMixerEffects();

@@ -232,11 +232,12 @@ void AkaiPanel::transferDone()
         {
             const auto& smp = transfer.result;
             proc.history.instrument (slot, "GET SAMPLE FROM THE " + model());
+            auto left = smp.data; decltype (left) right;   // (PR-AUD-001 rank 3: copied here, changed over inside; what was there is freed after the lock)
             proc.withLock ([&]
             {
                 auto& in = proc.song.instruments[(size_t) slot];
                 in.name = juce::String (smp.name).substring (0, 22).toStdString();
-                in.data = smp.data; in.dataR.clear();
+                in.data.swap (left); in.dataR.swap (right);
                 in.sourcePath.clear(); in.sourceRel.clear();   // (item 30: from a disk image - no folder to go back to)
                 in.rate = smp.rate; in.natRate = 0;
                 in.loopStart = smp.loopLength >= 4 ? smp.loopStart : 0;

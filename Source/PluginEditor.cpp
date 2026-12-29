@@ -2705,21 +2705,13 @@ void PaulaEditor::makeChoppageNow()
 {
     // CHOPPAGE is hosted like a plug-in (its own S950 window), but comes with the app
     const int i = proc.editorState.instrument;
-    proc.capturePluginStates();
-    proc.history.instrument (i, "CHOPPAGE");
-    proc.withLock ([&] {
-        proc.player.jamAllOff();
-        auto& in = proc.song.instruments[(size_t) i];
-        const auto vol = in.volume;
-        in = prv::Instrument {};
-        in.volume = vol;
-        in.plugin = true;
-        in.pluginKey = prv::kChoppageKey;
-        in.pluginName = "CHOPPAGE";
-        in.name = "CHOPPAGE";
-        for (auto& sl : proc.song.mixer.inst[i]) sl = prv::FxSlot {};
-    });
-    proc.updateMixerEffects();
+    prv::Instrument made;   // (PR-AUD-001 rank 4: made here and changed over; the old one is freed after the lock)
+    made.volume = proc.song.instruments[(size_t) i].volume;
+    made.plugin = true;
+    made.pluginKey = prv::kChoppageKey;
+    made.pluginName = "CHOPPAGE";
+    made.name = "CHOPPAGE";
+    proc.loadClearingSettings (i, made, "CHOPPAGE");
     refreshAll();
     setView (View::Synth);
     synthPage.openWindow();   // (its panel, in the page)
