@@ -133,7 +133,8 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
     }
     const int need = (int) p.lanes.size(); if (need == 0) { no (p.muted.empty() ? "THE PATTERN HAS NO HITS WITH A SAMPLE" : "EVERY LANE WITH HITS IS MUTED"); return p; }
     // where: room for all of it, or nothing
-    for (int i = 0; i < kMaxInstruments; ++i) if (instrumentFree (s, i)) { if (instrumentSpokenFor (s, i)) { ++p.setUpInstruments; continue; } ++p.freeInstruments; if ((int) p.instruments.size() < need) p.instruments.push_back (i); }
+    const auto named = instrumentsSpokenFor (s);
+    for (int i = 0; i < kMaxInstruments; ++i) if (instrumentFree (s, i)) { if (named >> i & 1) { ++p.setUpInstruments; continue; } ++p.freeInstruments; if ((int) p.instruments.size() < need) p.instruments.push_back (i); }
     if (p.freeInstruments < need) { p.needsInstruments = true; no (std::to_string (need) + " INSTRUMENTS NEEDED, " + std::to_string (p.freeInstruments) + " FREE" + (p.setUpInstruments > 0 ? " (" + std::to_string (p.setUpInstruments) + " MORE LOOK EMPTY, BUT THE SONG USES THEIR NUMBERS)" : "")); }
     if (a.line < 0 || a.line + p.lines > blk.lines)
     {
