@@ -101,6 +101,22 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   are not retested without evidence of a regression risk.
 - **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
 
+## Continuous development (owner, 29 Dec 2026; docs/tasks/PW11_CONTINUOUS_DEVELOPMENT_2026-12-29.md; GOVERNANCE.md)
+- Don't stop for studio test results, for a routine correction, or for an approval already given; no intermediate checkpoints. When a task is blocked, go on with independent work. Studio feedback goes into the next
+  consolidated build. Implementation before documents; documents short and current.
+- Stop only for: a genuine product design decision, a significant compatibility risk, an unresolved critical defect, or spending that needs approval (every paid Mac run is one).
+- Focused tests while developing; no exhaustive rerun of what didn't change; existing safety and compatibility coverage stays.
+- Order: PW.11 (Drum Lab, NEW-102 / NEW-103 with compatibility protection, PW.10's feedback, approved roadmap items), then the rest of the approved roadmap in functional packages. Exact modulation stays research.
+  A change to how saved songs play stays on its own branch until independently reviewed.
+- Progress reports, short: implemented; actual work left; blockers; commits; roadmap; the next studio build's contents; implementing told apart from testing, documents and delivery.
+
+## Studio builds and production releases are separate (owner, 29 Dec 2026; docs/tasks/PW10_STUDIO_DELIVERY_2026-12-29.md s5; GOVERNANCE.md)
+- **Owner studio build (routine):** Apple Silicon only, GitHub-hosted, compiler caches reused. Keeps: compilation, project-file and data-safety checks, focused checks of what changed, launch, signing, build identity,
+  DMG integrity. A compilation failure, crash, hang or project-safety fault stops it; another failed check is named in the image and the report. No separate preflight, no whole native test, no Intel, no Windows.
+  What wasn't run natively is said in the disk image and the report. Never called validated.
+- **Milestone or production release:** nothing is relaxed. Preflight, the whole native test matrix, universal packaging and every gate below and above.
+- The preflight-first rule and "Validation levels" 2 and 3 are the release route. A studio build still needs the owner's word for each paid run, and never goes to main or the public.
+
 ## Validation levels (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md s5; GOVERNANCE.md)
 - **1 Studio beta - mandatory:** compiles; launches; engine and DSP regression; project safety and compatibility; save, restore and export; AU / VST hosting; POLAR's functions and layout;
   the new features; build identity and dependencies; signing and DMG; no unresolved critical crash or data-loss defect. Extended benchmarks and non-critical findings are reported and
