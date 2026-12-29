@@ -840,6 +840,7 @@ A fade acts on **the sound already playing** on the track, never on the note you
 
 * **No note on the step:** the sound fades to silence. `EF8` closes it in 20 ms; `E36` takes six ticks, in time with the song.
 * **A note on the step:** the old sound fades *under* the new note, which starts on time and at full level. `EF3` or `EF5` on a retriggered break takes the edge off the join; `EFD` lets one bass note melt into the next.
+* **Note timing (new and old songs):** a late note (`Mxx` or groove) followed by an early one on the next line now plays both, and an `EDx` note takes the volume of a `Cxx` on its line. A song saved by an earlier version that has such notes keeps sounding as it did: right-click **SONG** -> **NOTES: LEGACY TIMING** to correct it, and the same line to go back. One undo step. A song that uses the correction needs this version or later to open; every other song is saved as before.
 * With `EDx` the fade waits for the delayed note. An OFF doesn't cut a fade short. `E9x` carries on inside one: a fading ratchet. A fade in both effect columns: the shorter one.
 * Samples only. Synths and plug-ins have their own release.
 * A song with a fade in it won't open in earlier versions: the first time you save one, the older file is kept beside it.
