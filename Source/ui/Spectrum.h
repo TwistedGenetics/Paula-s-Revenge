@@ -70,6 +70,7 @@ public:
     void tick();
     void mouseDown (const juce::MouseEvent&) override;
     std::function<void()> onColourMenu;        // right-click: the meters' colour
+    struct Now { float l, r, holdL, holdR; }; Now now() const { return { l, r, holdL, holdR }; }   // (PW.10: the MASTER strip shows the same)
     bool stacked = false;                      // (POLAR Design A R2) L over R, compact, beside MASTER (same levels, same scale, same peak hold)
     void paint (juce::Graphics&) override;
 private:

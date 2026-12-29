@@ -131,6 +131,11 @@ struct InstrumentPurgePlan
     int renumbered = 0;            // how many of those change number
 };
 InstrumentPurgePlan planInstrumentPurge (const Song& song);
+// (PW.10 review s4D, NEW-101) an instrument has just been put at `index` with its effects and MACROs - a copy of instrument `from`, or read from a file (from = -1): what in it names
+// itself (its modulation bank, knobs, macros, TRIGGER, a GRANULAR's own sample) now names it where it is, never the instrument it came from; its effects get identities of their
+// own. A copy's routes to something shared - a track's volume - and its LAYER stay with the original, or both would move it: returns how many routes that left out
+// (keepShared: written to a file, where nothing is moved twice - all of it goes)
+int adoptInstrument (Song& song, int index, int from, bool keepShared = false);
 // Does it, on this song: false (nothing changed) if the plan isn't for the song as it is.
 bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan);
 // Every instrument number the song holds is 1-63 (or none), and every target is one the song can have: an empty list,

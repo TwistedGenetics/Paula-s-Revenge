@@ -300,6 +300,7 @@ struct DelayLine
         delaySamples = clampv (delaySamples, 0.0, (double) (size - 3));
         double rp = (double) w - 1.0 - delaySamples;
         while (rp < 0) rp += size;
+        if (rp >= size) rp = 0;   // (NEW-100: a hair under 0, plus the size, is the size - one past the end)
         int i0 = (int) rp;
         float f = (float) (rp - i0);
         int i1 = i0 + 1; if (i1 >= size) i1 = 0;

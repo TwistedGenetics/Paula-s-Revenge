@@ -95,6 +95,12 @@ public:
     void setDb (float d, bool notify = false);
     void setLevels (float l, float r);    // latest peaks (linear), decays by itself
     float levelNow() const { return levelL; }   // (tests, item 39)
+    // (PW.10, s4B) the MASTER strip shows the top bar's own meter, fall and peak hold included: two meters of one sound, each with a memory of its own, stood apart for up to
+    // a second and a half after the mixer was opened. clearLevels: nothing kept from before the strips were last on the screen
+    struct Shown { float l = 0, r = 0, holdL = 0, holdR = 0; };
+    void show (const Shown& s) { if (s.l != levelL || s.r != levelR || s.holdL != holdL || s.holdR != holdR) { levelL = s.l; levelR = s.r; holdL = s.holdL; holdR = s.holdR; holdCountL = holdCountR = 0; repaint(); } }
+    void clearLevels() { show ({}); }
+    Shown shown() const { return { levelL, levelR, holdL, holdR }; }
     float levelNowR() const { return levelR; }
     // (CP16 review s5; tests) the fader's travel: the length its whole range (-INF .. +6 dB) is dragged over, and the meter's height (logical px)
     float travelPx() const { return troughArea().getHeight(); }
@@ -231,7 +237,7 @@ public:
     bool insertsOpen() const { return insOpen; }
     void setInsertsOpen (bool open);
     const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
-    void tickStripsWith (const prv::Player::Meters& m) { heard = m; tickStripsNow(); }   // (tests, item 39: the strips' meters from these)
+    void tickStripsWith (const prv::Player::Meters& m) { heard = m; auto live = std::exchange (outputMeter, nullptr); tickStripsNow(); outputMeter = std::move (live); }   // (tests, item 39: the strips' meters from these, the MASTER's too)
     void tickStripsNow();
     float stripMeterLevel (int strip) const;   // (tests: its meter's level now)
     // (tests) a strip's insert keys (in order; hidden ones too) and its "+n" / LESS key - the strips in shown order (tracks, returns, master)
@@ -386,6 +392,7 @@ public:
     juce::Rectangle<int> stripPanBounds (int i) const;     // (tests)
     juce::Rectangle<int> stripFaderBounds (int i) const;   // (tests)
     int  stripCount() const { return (int) strips.size(); }
+    std::function<FaderMeter::Shown()> outputMeter;   // (the top bar's, as it shows now)
     const FaderMeter* masterMeter() const;   // (tests, AUDIO-01: the MASTER strip's)
 private:
     bool lowEndOn = false;
@@ -474,6 +481,7 @@ private:
     bool insOpen = false;   // (mixer stage 6: "+n" pressed)
     prv::Player::Meters heard;   // (stages 10 / 11)
     int64_t meterClock = 0;
+    juce::uint32 metersAt = 0;
 public:
     PixButton& channelInsertKey (int k) { return chInsert[juce::jlimit (0, kChannelInserts - 1, k)]; }   // (tests)
     int channelInsertColumns() const { return chInsertCols; }

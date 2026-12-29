@@ -2781,7 +2781,7 @@ bool InstrumentPanel::loadInstrument (int r, const juce::File& f)
     proc.withLock ([&]
     {
         proc.player.jamAllOff();
-        placeInstrument (proc.song, r, inf);   // (NEW-030: a swap; the old instrument is freed with `inf`, after the lock)
+        placeInstrument (proc.song, r, inf); adoptInstrument (proc.song, r, -1);   // (NEW-101: its modulation was saved with the number it had; NEW-030: a swap; the old instrument is freed with `inf`, after the lock)
     });
     inf = InstrumentFile {};
     proc.updateMixerEffects();   // (a VST / AU instrument: its plug-in loads)
@@ -2817,7 +2817,7 @@ void InstrumentPanel::showLoadInstrument (int r)
 }
 
 // ---- right-click on an instrument
-namespace { Instrument instrumentClip; FxSlot instrumentFxClip[kInstInserts]; bool haveInstrumentClip = false; }
+namespace { Instrument instrumentClip; FxSlot instrumentFxClip[kInstInserts]; InstMacro instrumentMacroClip[kInstMacros]; bool haveInstrumentClip = false; int instrumentClipFrom = -1; }
 
 // (v0.95) LAYER: this instrument plays every note of one track, on a track of its own (with its own mixer strip)
 void InstrumentPanel::showLayerMenu (int r)
@@ -2881,30 +2881,38 @@ void InstrumentPanel::showInstrumentMenu (int r)
 {
     const auto name = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2);
     juce::Component::SafePointer<InstrumentPanel> safe (this);
-    auto put = [safe] (int idx, const Instrument& in, const FxSlot* fx, const juce::String& what)
+    auto put = [safe] (int idx, const Instrument& in, const FxSlot* fx, const InstMacro* macros, int from, const juce::String& what)
     {
         if (safe == nullptr) return;
         auto& self = *safe;
         Instrument copy = in;
         FxSlot fxCopy[kInstInserts];
         for (int k = 0; k < kInstInserts; ++k) fxCopy[k] = fx[k];   // (its own inserts go with it)
+        InstMacro mc[kInstMacros]; for (int k = 0; k < kInstMacros; ++k) mc[k] = macros[k];
         self.proc.history.instrument (idx, what);
         self.proc.withLock ([&]
         {
             self.proc.player.jamAllOff();
             std::swap (self.proc.song.instruments[(size_t) idx], copy);
             for (int k = 0; k < kInstInserts; ++k) std::swap (self.proc.song.mixer.inst[idx][k], fxCopy[k]);
+            for (int k = 0; k < kInstMacros; ++k) std::swap (self.proc.song.mixer.instMacro[idx][k], mc[k]);
+            adoptInstrument (self.proc.song, idx, from == idx ? -1 : from);   // (NEW-101: what it moves is itself, not the one it came from)
         });
         self.proc.updateMixerEffects();   // (plug-in instruments: load / drop their plug-in)
         self.changed();
     };
     showMenu ("INSTRUMENT " + name, {
-        { "COPY", [safe, r] { if (safe == nullptr) return; instrumentClip = safe->proc.song.instruments[(size_t) r];
+        { "COPY", [safe, r] { if (safe == nullptr) return; safe->proc.capturePluginStates();   // (plug-ins as they are set now)
+                               instrumentClipFrom = r; for (int k = 0; k < kInstMacros; ++k) instrumentMacroClip[k] = safe->proc.song.mixer.instMacro[r][k]; instrumentClip = safe->proc.song.instruments[(size_t) r];
                                for (int k = 0; k < kInstInserts; ++k) instrumentFxClip[k] = safe->proc.song.mixer.inst[r][k];
                                haveInstrumentClip = true;
                                safe->status ("INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2) + " COPIED"); } },
         { "PASTE", [safe, r, put] { if (safe == nullptr) return; if (! haveInstrumentClip) { safe->status ("NOTHING COPIED YET"); return; }
-                                    put (r, instrumentClip, instrumentFxClip, "PASTE INSTRUMENT"); safe->status ("PASTED INTO INSTRUMENT " + juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2)); } },
+                                    const auto hex = juce::String::toHexString (r + 1).toUpperCase().paddedLeft ('0', 2);
+                                    // (PW.10 s4D) a synth, a plug-in, MIDI OUT or CV OUT there: asked first, as every other way to put something in its place
+                                    askReplaceSynth (safe->proc.song.instruments[(size_t) r], r, "THE COPIED INSTRUMENT",
+                                                     [safe, r, put, hex] { if (safe == nullptr) return; put (r, instrumentClip, instrumentFxClip, instrumentMacroClip, instrumentClipFrom, "PASTE INSTRUMENT"); safe->status ("PASTED INTO INSTRUMENT " + hex); },
+                                                     [safe, hex] { if (safe != nullptr) safe->status ("NOTHING PASTED - INSTRUMENT " + hex + " IS AS IT WAS"); }); } },
         { "DUPLICATE TO NEXT FREE", [safe, r, put]
             {
                 if (safe == nullptr) return;
@@ -2913,9 +2921,10 @@ void InstrumentPanel::showInstrumentMenu (int r)
                 {
                     const auto& in = song.instruments[(size_t) i];
                     if (i == r || in.hasData() || in.isPlugin() || ! in.name.empty()) continue;
+                    safe->proc.capturePluginStates();
                     FxSlot fx[kInstInserts];
                     for (int k = 0; k < kInstInserts; ++k) fx[k] = song.mixer.inst[r][k];
-                    put (i, song.instruments[(size_t) r], fx, "DUPLICATE INSTRUMENT");
+                    put (i, song.instruments[(size_t) r], fx, song.mixer.instMacro[r], r, "DUPLICATE INSTRUMENT");
                     safe->proc.editorState.instrument = i;
                     safe->status ("DUPLICATED TO INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2));
                     safe->changed();

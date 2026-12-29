@@ -248,6 +248,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSeparator();
     m.addSectionHeader ("DISPLAY & APPEARANCE");
     item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
+    item (m, "Animated Logo", [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted);
     if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
     {
         juce::PopupMenu skins;
@@ -358,6 +359,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     auto S = [&] (float v) { return t.s (v); };
     const bool home = st.view == View::Pattern;
     mr.title = { 0, 0, W, S (46) };
+    logoMark.place (mr.title, S (1));   // (PW.10)
     const juce::Rectangle<float> commands (S (12), S (53.5f), W - S (24), S (30.3f));
     mr.nav = { 0, S (92), W, S (48) };
     mr.tools = home ? juce::Rectangle<float> (0, S (140), W, S (31)) : juce::Rectangle<float>();

@@ -785,6 +785,8 @@ namespace
         return r.getNumBytesRemaining() == 0;
     }
 
+    // (PW.10, NEW-101) reading a saved instrument: its targets are put right afterwards (adoptInstrument), so one that names the place it was saved from is no damage
+    thread_local bool readingInstrument = false;
     // (v43) FXID: every effect's id (each effect once, in a slot that has one) and every target's; anything that doesn't fit: false
     bool applyFxIds (const juce::MemoryBlock& body, Song& s)
     {
@@ -826,7 +828,7 @@ namespace
         fxid::eachTarget (s, [&] (int& tslot, uint32_t& id)
         {
             if (id > fxid::kMaxFxId) ok = false;
-            else if (id != 0) if (auto it = slotOf.find (id); it != slotOf.end() && it->second != tslot) ok = false;
+            else if (id != 0) if (auto it = slotOf.find (id); it != slotOf.end() && it->second != tslot && ! readingInstrument) ok = false;
         });
         return ok;
     }
@@ -1864,13 +1866,15 @@ juce::MemoryBlock writeInstrument (const Song& song, int index)
         for (int k = 0; k < kInstInserts; ++k) t.mixer.inst[0][k] = song.mixer.inst[index][k];
         for (int k = 0; k < kInstMacros; ++k) t.mixer.instMacro[0][k] = song.mixer.instMacro[index][k];
     }
+    if (index != 0) adoptInstrument (t, 0, index, true);   // (NEW-101: in the file it is the first instrument, and what it moves is itself there)
     return writeSong (t);
 }
 
 bool readInstrument (const void* data, size_t size, InstrumentFile& out, juce::String& error)
 {
     auto tHeld = std::make_unique<Song>(); auto& t = *tHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
-    if (! readSong (data, size, t, error)) return false;
+    readingInstrument = true; const bool read = readSong (data, size, t, error); readingInstrument = false;
+    if (! read) return false;
     const auto& in = t.instruments[0];
     if (! in.hasData() && ! in.isPlugin() && in.name.empty()) { error = "THERE'S NO INSTRUMENT IN IT"; return false; }
     out.instrument = in;

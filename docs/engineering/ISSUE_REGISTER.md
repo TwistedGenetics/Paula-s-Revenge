@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **99**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **103**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 136 |
+| CONFIRMED | 140 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **99**.
 
 | Status | Count |
 |---|---|
-| CORRECTED | 47 |
+| CORRECTED | 49 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 101 |
+| OPEN | 103 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,10 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
+| [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
+| [NEW-101](#new-101) | A copied, duplicated or saved instrument's modulation, knobs and MACROs still moved the instrument it came from; some saved instruments could not be opened again | H | CONFIRMED | G2 | CORRECTED |
+| [NEW-100](#new-100) | A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-099](#new-099) | Three historical DETACH checks read macOS's 'unobscured' notice once after a fixed pause (preflight 52297927988: 3 of 2397) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-098](#new-098) | The colour scheme test compared pages that change by themselves on a Mac (preflight 52283409038: 1 check of 2396) | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-097](#new-097) | A palette whose words and surfaces pull against each other could leave words unreadable or states alike (PW.9 review E03) | M | CONFIRMED | G2 | CORRECTED |
@@ -1794,6 +1798,40 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-103
+
+**A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (the delayed note is struck on its tick, after Cxx was read with the line)`
+- **Evidence:** Found while exporting the Drum Lab. ED2 with C20 peaks as the plain note does (0.357); C20 alone is half that (0.178). A volume with Mxx is kept. In every build so far.
+- **Plan:** Not corrected: it changes how loud such notes are in saved songs. Proposed as for NEW-102: right in new songs, an existing song keeps its sound until its owner turns the correction on. The Drum Lab's export writes Mxx for those notes, so it isn't affected.
+
+## NEW-102
+
+**A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (scheduleEarlyNotes: one place for both)`
+- **Evidence:** Found in PW.10 while correcting the same fault in the grid study. Played by the engine: a note, M20, then MA0 gives two notes, not three; the same with GROOVE instead of M20. A delayed note (EDx) is not affected. In every build so far.
+- **Plan:** Not corrected: a song that has it would play a note more than its owner has heard. ChatGPT (28 Dec 2026, PW10_FINAL_DECISIONS s2) recommends: correct it in new songs, and offer an existing song the correction as a choice. Existing songs play as before until Jamie decides.
+
+## NEW-101
+
+**A copied, duplicated or saved instrument's modulation, knobs and MACROs still moved the instrument it came from; some saved instruments could not be opened again** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/SongOps.cpp (adoptInstrument); Source/ui/Panels.cpp; Source/SongFile.cpp (writeInstrument, readInstrument)`
+- **Evidence:** PW.10 review s4D. DUPLICATE and COPY / PASTE left its filter, EQ, effect, knob and MACRO routes on the first instrument, left the MACROs behind, moved a shared track's volume twice and took a hosted plug-in's settings from the last save. A saved instrument with a MACRO on its own effect was refused as damaged when opened (unless saved from slot 01); others opened with their modulation on another slot.
+- **Plan:** What moves itself is pointed at its new place, its effects get identities of their own, plug-ins are read as they are set. Files earlier builds wrote and then refused open again, put right. UNDO exact. ui2_test pw10Instruments: fails on the old code. Copies already made in a saved song are left as they are. Native NOT RUN.
+- **Fix:** pw/pw10
+
+## NEW-100
+
+**A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory** · priority H · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/Effects.cpp (DELAY, CHORUS); BuiltinSynths.cpp, MorphSynth.cpp, PadSynth.cpp, RaveSynth.cpp, ReeseSynth.cpp, RomSynth.cpp; third_party/helix-core megafx DSP.h`
+- **Evidence:** Found in PW.10: one of 300 random songs (seed 44, with the dub echo) gave a different result after other songs than alone. Valgrind: DELAY read 4 bytes past its buffer, twice. The position rounds up to exactly the length. What is heard is whatever lies there: nothing, a click, or - were it not a number - a dead echo. In the app since the effect was written.
+- **Plan:** The position goes to 0, which is the same place in the ring. Only that case changes: 299 of the 300 songs bit for bit as before, song 44 now the same alone and in a row. The same line corrected in the chorus and in six synths. Valgrind clean on song 44; all 300 under the address and undefined-behaviour checks: nothing. Native NOT RUN.
+- **Fix:** pw/pw10
 
 ## NEW-099
 

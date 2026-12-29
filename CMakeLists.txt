@@ -337,6 +337,8 @@ target_sources(PaulasRevenge PRIVATE
     Source/OutputFollower.cpp
     Source/PluginHost.cpp
     Source/PluginWindowFront.cpp
+    Source/SystemMotion.cpp
+    Source/ui/LogoMark.cpp
     Source/ClipboardImage.cpp
     Source/ui/PluginEditorArea.cpp
     Source/MidiOutHost.cpp
@@ -357,7 +359,7 @@ target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
 # branch, empty on main) and the commit it was built from (read when CMake configures; CI configures every build)
-set(PRV_BUILD_LABEL "beta.3.1-pw.9" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
+set(PRV_BUILD_LABEL "beta.3.1-pw.10" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
 execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE PRV_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT PRV_GIT_COMMIT)
@@ -368,7 +370,7 @@ string(JSON PRV_CHOPPAGE_VERSION GET "${PRV_INSTRUMENTS_JSON}" choppage version)
 target_compile_definitions(PaulasRevenge PRIVATE PRV_EMBED_CHOPPAGE=1 PRV_CHOPPAGE_VERSION="${PRV_CHOPPAGE_VERSION}")
 
 if(APPLE)
-    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp Source/mac/PluginWindowFront.mm Source/mac/ClipboardImage.mm)
+    target_sources(PaulasRevenge PRIVATE Source/mac/FullScreen.mm Source/mac/DefaultOutput.cpp Source/mac/PluginWindowFront.mm Source/mac/SystemMotion.mm Source/mac/ClipboardImage.mm)
 elseif(WIN32)
     target_sources(PaulasRevenge PRIVATE Source/win/DefaultOutput.cpp)
     target_link_libraries(PaulasRevenge PRIVATE ole32)

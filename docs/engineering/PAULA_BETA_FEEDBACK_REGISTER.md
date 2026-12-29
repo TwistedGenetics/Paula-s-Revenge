@@ -34,17 +34,18 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 1 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 20 |
+| PF | Correction implemented | 22 |
 | PF | Deferred | 1 |
 | PF | In development | 7 |
-| PF | Triaged | 4 |
+| PF | Rejected with justification | 1 |
+| PF | Triaged | 3 |
 | PG | Automated validation complete | 17 |
 | PG | Awaiting independent verification | 13 |
 | PG | Closed | 7 |
 | PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 2 |
-| **All** | | **153** |
+| **All** | | **155** |
 
 ## Bugs (PB)
 
@@ -79,11 +80,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-027 | 2026-12-24 | MOD-03: thin modulation rings, hard to drag, little movement, no source or amount | Thick rings in the source's colour with a live marker and 'LFO 1 +42%' under the knob; the ring dragged is the depth it shows; the same on faders and bars | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Modulation rings | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 3eaa84b, d37c6b4 | ui2_test pw6Interface, modv4Map, modv4D | Pending | Pending |
 | PB-028 | 2026-12-24 | AUDIO-01: PW.5 test 28: the mixer's master meter and the top bar's do not match | Same tap, different scale, fall and window; both now use one measurement (MeterScale.h) | 1.01.0-beta.3.1-pw.5 (run 51600291308, 1032bd0) / macOS (owner) | Master meters | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | 2c962f2 | ui2_test AUDIO-01 | Pending | Pending |
 | PB-029 | 2026-12-25 | R03: LEARN on a plug-in's dial can take a parameter being modulated or automated instead of the one moved | LEARN went by the largest value change; an Audio Unit reports the host's own changes too. Now by the plug-in's gesture, with a guarded fallback, cancel, and picking by hand | pw/mod-v4 6dc5c53 (reviewed checkpoint) / macOS (owner) | Hosted plug-in page | Normal | P2 | none | Beta 4 (PW.6) | Correction implemented | b659c7a | ui2_test pw6Corrections (R03) | Pending | PASS (owner, 27 Dec 2026) |
-| PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | Pending |
+| PB-030 | 2026-12-25 | A2: Up / Down on the BLOCK page still doesn't step the block | BLOCK's title and folded title didn't give it the keyboard | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | BLOCK panel | Normal | P2 | NEW-082 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw10Block | Pending | Pending |
 | PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Appears fixed (owner, 27 Dec 2026) |
 | PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | PASS (owner, 27 Dec 2026) |
-| PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav | Pending | Pending |
-| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum) | Pending | Pending |
+| PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav; pw10Instruments | Pending | Pending |
+| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4 and pw/pw10, 28 Dec 2026 | ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum) | Pending | Pending |
 
 ### PB-001
 
@@ -323,7 +324,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The block steps
 - **Actual:** The pattern's cursor moves
 - **Notes:** unknown
-- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021)
+- **History:** 2026-12-25 Reported (PW.6 studio walkthrough (owner's results, docs/design/approved-polar-v3-2026-12-25, 25 Dec 2026)); 2026-12-26 Approved for implementation (docs/tasks/PW7_IMPLEMENTATION_AUTHORISATION_2026-12-26.md); 2026-12-26 Correction implemented (docs/engineering/PW7_REPORT.md s3; Linux only, native NOT RUN; owner confirmation pending); 2026-12-27 Correction implemented (Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021); 2026-12-28 Correction implemented (PW.10 review s4C: 21 ways into the page and back (click, GRID and view menus, LINES typed, CLONE, another program, a plug-in's window; stopped and playing) step the block on Linux: no failing path found, nothing changed. Owner's report on PW.9 decides)
 
 ### PB-031
 
@@ -347,7 +348,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** The instrument stays loaded
 - **Actual:** The synth or plug-in was removed
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
-- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending); 2026-12-28 Correction implemented (PW.10 review s4D: PASTE over a synth, plug-in, MIDI OUT or CV OUT asked nothing: it asks now, CANCEL keeps it. With it NEW-101 (copied and saved instruments))
 
 ### PB-034
 
@@ -355,7 +356,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** As fast as in other hosts
 - **Actual:** Very slow
 - **Notes:** docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here
-- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending)
+- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending); 2026-12-28 Correction implemented (PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say)
 
 ## Feature requests (PF)
 
@@ -403,10 +404,10 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-040 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 21: 'keyboard shortcuts for the missing actions in program' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 21 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Command registry, tools/make_shortcuts.py | unknown | P2 | PB-010 | Beta 4 | Automated validation complete | 34402eb (pw/mod-v4); 2520179 (pw/wp3-storage) | ui2_test keys21 (2 checks: every key, and the planted controls Cmd+F / Cmd+2 kept); ui2_test wp3Pages / wp3Journeys / wp3Keys / wp3Fill; files.project | Pending | Pending |
 | PF-041 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 23, 49: 'select the instrument lane separate ... change instrument ... up/down arrows / batch change an instrument from a selection or shift notes up and down (transpose)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 23, 49 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | PatternEditor selection | unknown | P1 | unknown | Beta 4 | Automated validation complete | dc8d586 | ui2_test patternLanes (items 23 + 49, 19 checks) | Pending | Pending |
 | PF-042 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 24: 'mute single or groups of notes - right click mute and have a key command' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 24 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Song (cell data), PatternEditor, Player | unknown | P2 | unknown | Beta 4 | Correction implemented | unknown | FileTest COMPAT-030; EngineTest notemute (render = the cell empty, timeline, planted control); ui2_test mute24 (2 checks) | Pending | Pending |
-| PF-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 27: 'Triplets option for any single lane from right click menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 27 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Timing / pattern representation | unknown | P3 | D7 | Beta 4 | In development | 34402eb (pw/mod-v4) | ui2_test triplets27 (2 checks) | Pending | Pending |
+| PF-043 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 27: 'Triplets option for any single lane from right click menu' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 27 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Timing / pattern representation | unknown | P3 | D7 | Beta 4 | Correction implemented | 34402eb (pw/mod-v4) | ui2_test triplets27 (2 checks) | Pending | Pending |
 | PF-044 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 28: 'a button in params somewhere which sets the instrument to mono/poly. This stops any tails over lapping' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 28 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Player voices, ParamsPage | unknown | P2 | PB-008; D6 | Beta 4 | Automated validation complete | 1aaaa25 | EngineTest instworkflow item 28; FileTest COMPAT-025; ui2_test instrumentWorkflow item 28 | Pending | Pending |
 | PF-045 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 33: 'Right clicking any fx knob should also have ... a modulation source ... envelopes, lfo's and steppers should have other modulators as their destinations' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 33 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | ModEngine, DeviceModPanel, AUTOMATION | unknown | P2 | PF-012, PF-025, PF-026, PF-028; D8 | Beta 4 | In development | unknown | unknown | Pending | Pending |
-| PF-046 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 34: 'an instrument like an fl studio style sequencer (but in Polar theme) ... up to 16 samples ... 8 pages ... export' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 34 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Twisted Drum Lab (new) | unknown | P3 | D9, D10 | Beta 5 | Triaged | unknown | unknown | Pending | Pending |
+| PF-046 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 34: 'an instrument like an fl studio style sequencer (but in Polar theme) ... up to 16 samples ... 8 pages ... export' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 34 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | Twisted Drum Lab (new) | unknown | P3 | D9, D10 | Beta 5 | In development | unknown | unknown | Pending | Pending |
 | PF-047 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 36: 'I need the option to delete a plugin from a slot if not needed' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 36 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | MixerPage slot | unknown | P1 | PF-029 | Beta 3.1 | Automated validation complete | unknown | unknown | Pending | Pending |
 | PF-048 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 40: 'a bypass on the eq page to do a/b ... save different eq's' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 40 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | EqGraph, ChannelEq | unknown | P2 | D12 | Beta 4 | In development | unknown | unknown | Pending | Pending |
 | PF-049 | 2026-12-17 | Production Workflow Programme, owner PDF of 17 Dec 2026 (docs/design/production-workflow/source/Original_Owner_Feedback.pdf), item 41: 'a solo button on the instrument panel (next to loop)' | See docs/engineering/PRODUCTION_WORKFLOW_REGISTER.md, PDF item 41 (the permanent map; item detail there). | 1.01.0-beta.3.1-mac.3 (inferred: the current Mac owner-testing build; the owner did not name it) / macOS (owner) | InstrumentPanel, Player | unknown | P2 | unknown | Beta 4 | Automated validation complete | 880d1b0 | EngineTest instworkflow item 41; ui2_test instrumentWorkflow item 41 | Pending | Pending |
@@ -434,6 +435,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-071 | 2026-12-27 | Keys for the 1/4, 1/2 and track pages of the tracker | Alt+Left / Right: the tracks shown; Alt+Shift+Left / Right: the part of the block shown | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | PatternEditor | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Pages | Pending | Pending |
 | PF-072 | 2026-12-27 | Highlight part of a sample and make a new instrument of it | Cmd+D, right-click or TOOLS: the highlighted samples with the instrument settings, effects, slices and loop into the first free slot | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SampleEditor | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Copy | Pending | Pending |
 | PF-073 | 2026-12-27 | Colour schemes for POLAR from TG CHROMA palettes | One resolver for every POLAR colour (TG CHROMA's 89 roles and its own shading), import / export of its file, saved schemes, live preview, Original POLAR always there | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | PolarScheme, SchemeFile, ColourSheet | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Scheme, pw9Files; tools/scheme/make_palettes.js check | Pending | Pending |
+| PF-074 | 2026-12-28 | Animated Twisted Genetics logo (item 25) | A slow band of the scheme's colours along the genome mark; off by default; rests while recording or out of sight; still with Reduce Motion | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | LogoMark, SystemMotion, EditorModern | Normal | P2 | none | Beta 4 (PW.10) | Correction implemented | pw/pw10, 28 Dec 2026 | ui2_test pw10Logo | Pending | Pending |
+| PF-075 | 2026-12-28 | A track with a grid of its own (item 27, D7) | Option B: the song's clock, the track's own lines started at their exact sample; REQUIRED chunk LGRD | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | Player, Song, SongFile (study branch only) | Normal | P3 | none | Beta 4 (PW.10) | Rejected with justification | pw/pw10-grid-study (not in the app) | engine.grid on that branch | Not applicable | Withdrawn by the owner |
 
 ### PF-001
 
@@ -776,8 +779,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Reproduction:** unknown
 - **Expected:** unknown
 - **Actual:** unknown
-- **Notes:** PDF item 27. Option 1 (selected-note TRIPLETS..., format-free) implemented on Linux (34402eb). OUTSTANDING: the D7 independent per-track triplet grid (option 2: Player architecture + format) - not started, needs ChatGPT's architecture review; this item is NOT complete.
-- **History:** 2026-12-17 Reported (owner PDF item 27); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Triaged (PW-WP1: timing study done; option 1 (Mxx on a lane's highlight, format-free) / option 2 (per-lane grid, architecture) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md); 2026-12-23 Approved for implementation (Owner, 23 Dec 2026 12:48 (docs/tasks/PW4_AUTH_MOD_V4_CONTINUATION_2026-12-23.md): 'Item 27: Implement selected-note triplets first. Retain independent per-track grids as an outstanding D7 requirement; do not mark that part complete.'); 2026-12-24 In development (34402eb: option 1, selected-note triplets (Linux); the D7 per-track grid outstanding)
+- **Notes:** PDF item 27. Selected-note TRIPLETS... (format-free) implemented on Linux (34402eb) and in the PW.5 to PW.9 builds. The D7 independent per-track grid is WITHDRAWN by the owner (28 Dec 2026; PF-075), not implemented.
+- **History:** 2026-12-17 Reported (owner PDF item 27); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-23 Triaged (PW-WP1: timing study done; option 1 (Mxx on a lane's highlight, format-free) / option 2 (per-lane grid, architecture) for review - docs/engineering/PW_WP1_NOTE_MUTE_TRIPLETS_PROPOSAL.md); 2026-12-23 Approved for implementation (Owner, 23 Dec 2026 12:48 (docs/tasks/PW4_AUTH_MOD_V4_CONTINUATION_2026-12-23.md): 'Item 27: Implement selected-note triplets first. Retain independent per-track grids as an outstanding D7 requirement; do not mark that part complete.'); 2026-12-24 In development (34402eb: option 1, selected-note triplets (Linux); the D7 per-track grid outstanding); 2026-12-28 Correction implemented (The per-track grid (D7) withdrawn by the owner (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1): what is left of item 27 is the selected-note TRIPLETS, which stay)
 
 ### PF-044
 
@@ -801,7 +804,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Production Workflow Programme; PDF item 34.
-- **History:** 2026-12-17 Reported (owner PDF item 34); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4)
+- **History:** 2026-12-17 Reported (owner PDF item 34); 2026-12-20 Triaged (PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4); 2026-12-28 Approved for implementation (Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3): the interactive POLAR design approved for implementation); 2026-12-28 In development (Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13): the interactive POLAR design approved, with the live instrument on one tracker channel, the tracker exports, bounce and stems. Development on pw/drum-lab)
 
 ### PF-047
 
@@ -1017,7 +1020,23 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** Colours change, nothing else
 - **Actual:** -
 - **Notes:** docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md
-- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-27 Approved for implementation (PW.9 brief (owner), s5, asked for by the owner); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending)
+- **History:** 2026-12-27 Reported (PW.9 brief (owner)); 2026-12-27 Approved for implementation (PW.9 brief (owner), s5, asked for by the owner); 2026-12-28 Correction implemented (PW9_REPORT.md; Linux only; owner confirmation pending); 2026-12-28 Correction implemented (PW.10 review s4E: 25 effects and 13 synths looked at one by one in a warm scheme: none keeps POLAR's own cyan (pw10Schemes))
+
+### PF-074
+
+- **Reproduction:** -
+- **Expected:** The mark's shape unchanged; nothing runs when off
+- **Actual:** -
+- **Notes:** PW10_REPORT.md; Linux only
+- **History:** 2026-12-28 Reported (PW.10 brief (owner)); 2026-12-28 Approved for implementation (PW.10 brief (owner), s2B); 2026-12-28 Correction implemented (Linux only; owner confirmation pending)
+
+### PF-075
+
+- **Reproduction:** -
+- **Expected:** Other tracks, block length and existing songs unchanged
+- **Actual:** -
+- **Notes:** WITHDRAWN BY THE OWNER, 28 Dec 2026. Not implemented, and not to be taken up again without a new request of his. Archived: pw/pw10-grid-study (891fb8a)
+- **History:** 2026-12-28 Reported (PW.10 brief (owner)); 2026-12-28 Reported (Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner); 2026-12-28 Rejected with justification (WITHDRAWN by the owner, permanently - a cancellation, not a deferral (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Development stopped; the branch is kept for history only and is never merged)
 
 ## GUI and usability (PG)
 

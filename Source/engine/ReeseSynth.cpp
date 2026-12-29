@@ -505,7 +505,7 @@ void ReeseSynth::render (float* left, float* right, int n)
                 const float m = wobTarget == TFlanger ? 0.5f + 0.5f * wobNow * p[WobbleDepth] * 0.01f
                                                       : 0.5f + 0.5f * (float) std::sin (kTwoPiR * (flPh + c * 0.25)) * p[FlangeDepth] * 0.01f;
                 const double d = (0.0006 + 0.008 * m) * sr;
-                double rp = flPos - d; while (rp < 0) rp += flLen;
+                double rp = flPos - d; while (rp < 0) rp += flLen; if (rp >= flLen) rp = 0;   // (NEW-100)
                 const int i0 = (int) rp; const float fr = (float) (rp - i0);
                 const float a = flBuf[(size_t) c][(size_t) i0], b = flBuf[(size_t) c][(size_t) ((i0 + 1) % flLen)];
                 wet[c] = a + (b - a) * fr;
@@ -526,7 +526,7 @@ void ReeseSynth::render (float* left, float* right, int n)
             for (int c = 0; c < 2; ++c)
             {
                 const double d = (0.007 + 0.003 * std::sin (kTwoPiR * (chPh + c * 0.25))) * sr;
-                double rp = chPos - d; while (rp < 0) rp += chLen;
+                double rp = chPos - d; while (rp < 0) rp += chLen; if (rp >= chLen) rp = 0;   // (NEW-100)
                 const int i0 = (int) rp; const float fr = (float) (rp - i0);
                 const float a = chBuf[(size_t) (1 - c)][(size_t) i0], b = chBuf[(size_t) (1 - c)][(size_t) ((i0 + 1) % chLen)];
                 wet[c] = a + (b - a) * fr;

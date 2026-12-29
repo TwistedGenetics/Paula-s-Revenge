@@ -4884,12 +4884,12 @@
       "release_priority": "P3",
       "related_finding": "D7",
       "target_release": "Beta 4",
-      "status": "In development",
+      "status": "Correction implemented",
       "corrective_commit": "34402eb (pw/mod-v4)",
       "regression_test": "ui2_test triplets27 (2 checks)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
-      "notes": "PDF item 27. Option 1 (selected-note TRIPLETS..., format-free) implemented on Linux (34402eb). OUTSTANDING: the D7 independent per-track triplet grid (option 2: Player architecture + format) - not started, needs ChatGPT's architecture review; this item is NOT complete.",
+      "notes": "PDF item 27. Selected-note TRIPLETS... (format-free) implemented on Linux (34402eb) and in the PW.5 to PW.9 builds. The D7 independent per-track grid is WITHDRAWN by the owner (28 Dec 2026; PF-075), not implemented.",
       "history": [
         {
           "date": "2026-12-17",
@@ -4915,6 +4915,11 @@
           "date": "2026-12-24",
           "status": "In development",
           "note": "34402eb: option 1, selected-note triplets (Linux); the D7 per-track grid outstanding"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "The per-track grid (D7) withdrawn by the owner (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1): what is left of item 27 is the selected-note TRIPLETS, which stay"
         }
       ]
     },
@@ -5214,7 +5219,7 @@
       "release_priority": "P3",
       "related_finding": "D9, D10",
       "target_release": "Beta 5",
-      "status": "Triaged",
+      "status": "In development",
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
@@ -5230,6 +5235,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3): the interactive POLAR design approved for implementation"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "In development",
+          "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13): the interactive POLAR design approved, with the live instrument on one tracker channel, the tracker exports, bounce and stems. Development on pw/drum-lab"
         }
       ]
     },
@@ -7076,7 +7091,7 @@
       "target_release": "Beta 4 (PW.7)",
       "status": "Correction implemented",
       "corrective_commit": "d4c211a",
-      "regression_test": "ui2_test pw7Faults",
+      "regression_test": "ui2_test pw7Faults; pw10Block",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "unknown",
@@ -7100,6 +7115,11 @@
           "date": "2026-12-27",
           "status": "Correction implemented",
           "note": "Still failing in PW.7 (owner, E01): the PW.7 correction didn't reach the cause. Found and corrected now: see PB-021"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4C: 21 ways into the page and back (click, GRID and view menus, LINES typed, CLONE, another program, a plug-in's window; stopped and playing) step the block on Linux: no failing path found, nothing changed. Owner's report on PW.9 decides"
         }
       ]
     },
@@ -7456,7 +7476,7 @@
       "target_release": "Beta 4 (PW.9)",
       "status": "Correction implemented",
       "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
-      "regression_test": "ui2_test pw9Nav",
+      "regression_test": "ui2_test pw9Nav; pw10Instruments",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "docs/tasks/PW9_BETA4_CONTINUATION_2026-12-27.md",
@@ -7470,6 +7490,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4D: PASTE over a synth, plug-in, MIDI OUT or CV OUT asked nothing: it asks now, CANCEL keeps it. With it NEW-101 (copied and saved instruments)"
         }
       ]
     },
@@ -7590,6 +7615,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW9_REPORT.md; Linux only; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4E: 25 effects and 13 synths looked at one by one in a warm scheme: none keeps POLAR's own cyan (pw10Schemes)"
         }
       ]
     },
@@ -7610,8 +7640,8 @@
       "related_finding": "none",
       "target_release": "Beta 4 (PW.9)",
       "status": "Correction implemented",
-      "corrective_commit": "pw/pw9-beta4, 28 Dec 2026",
-      "regression_test": "ui2_test pw9Storm (a model of an Audio Unit with 502 controls; not Serum)",
+      "corrective_commit": "pw/pw9-beta4 and pw/pw10, 28 Dec 2026",
+      "regression_test": "ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here",
@@ -7630,6 +7660,91 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "Fault reproduced with a model; owner's test with Serum pending"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say"
+        }
+      ]
+    },
+    {
+      "id": "PF-074",
+      "date_reported": "2026-12-28",
+      "owner_description": "Animated Twisted Genetics logo (item 25)",
+      "technical_description": "A slow band of the scheme's colours along the genome mark; off by default; rests while recording or out of sight; still with Reduce Motion",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.9",
+      "os": "macOS, M2 Max (owner)",
+      "component": "LogoMark, SystemMotion, EditorModern",
+      "reproduction": "-",
+      "expected": "The mark's shape unchanged; nothing runs when off",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.10)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw10, 28 Dec 2026",
+      "regression_test": "ui2_test pw10Logo",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "PW10_REPORT.md; Linux only",
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "PW.10 brief (owner)"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "PW.10 brief (owner), s2B"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Correction implemented",
+          "note": "Linux only; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-075",
+      "date_reported": "2026-12-28",
+      "owner_description": "A track with a grid of its own (item 27, D7)",
+      "technical_description": "Option B: the song's clock, the track's own lines started at their exact sample; REQUIRED chunk LGRD",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.9",
+      "os": "macOS, M2 Max (owner)",
+      "component": "Player, Song, SongFile (study branch only)",
+      "reproduction": "-",
+      "expected": "Other tracks, block length and existing songs unchanged",
+      "actual": "-",
+      "severity": "Normal",
+      "release_priority": "P3",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.10)",
+      "status": "Rejected with justification",
+      "corrective_commit": "pw/pw10-grid-study (not in the app)",
+      "regression_test": "engine.grid on that branch",
+      "independent_verification": "Not applicable",
+      "owner_confirmation": "Withdrawn by the owner",
+      "notes": "WITHDRAWN BY THE OWNER, 28 Dec 2026. Not implemented, and not to be taken up again without a new request of his. Archived: pw/pw10-grid-study (891fb8a)",
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "PW.10 brief (owner)"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Reported",
+          "note": "Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Rejected with justification",
+          "note": "WITHDRAWN by the owner, permanently - a cancellation, not a deferral (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Development stopped; the branch is kept for history only and is never merged"
         }
       ]
     }

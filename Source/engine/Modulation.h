@@ -165,7 +165,7 @@ private:
     void  instGate (int instrument);                       // its held count again, from the two above
     void  rebuildInstTracks();                             // (CP21 review) instTracks from trackInstr (after a track reorder)
     float level[kMixTracks] {};                            // each track's peak this block
-    float macroAuto[N];
+    float macroAuto[N] {};
 public:
     bool plantBlockRate = false;                           // (planted control only - PRV_ONLY=modlinks: links once a block, the buffer-size drift)
     bool plantLead = false, plantNoteAtBlock = false;      // (planted controls only - PRV_ONLY=modbuffers: the last step applied as it is, up to
@@ -191,8 +191,8 @@ private:
     // (CP12 review B) automation on a modulator's control, as it was at a step's start (with links; INT64_MAX: as it is now)
     float   paramPrev[N][kModModParams];
     int64_t paramAt[N][kModModParams];
-    float   macroPrev[N];
-    int64_t macroAt[N];
+    float   macroPrev[N] {};
+    int64_t macroAt[N] {};
     float autoAt (int m, int i, int64_t at) const { return at < paramAt[m][i] ? paramPrev[m][i] : paramAuto[m][i]; }
     float linkOff[N][kModModParams] {};                // (D8) what the modulators before it add to its controls this block
     float outPrev[N] {}, linkPrev[N][kModModParams] {};   // (CP12 review B) the step before the last one computed: what the routes

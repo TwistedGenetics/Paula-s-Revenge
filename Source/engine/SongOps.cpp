@@ -1,5 +1,6 @@
 // Paula's Revenge - song structure operations
 #include "SongOps.h"
+#include "FxIdentity.h"
 #include "BuiltinSynths.h"
 #include "Modulation.h"
 #include <cmath>
@@ -481,6 +482,48 @@ InstrumentPurgePlan planInstrumentPurge (const Song& songIn)
         else if (instrumentHoldsSomething (songIn.instruments[(size_t) i])) p.unused.push_back (i);
     }
     return p;
+}
+
+int adoptInstrument (Song& song, int index, int from, bool keepShared)
+{
+    if (index < 0 || index >= kMaxInstruments) return 0;
+    auto& in = song.instruments[(size_t) index];
+    const bool copy = from >= 0 && from != index; const bool strips = index < kMixInstruments;
+    if (strips) for (int k = 0; k < kInstInserts; ++k) { auto& f = song.mixer.inst[index][k]; f.fxId = 0; }
+    fxid::ensure (song);   // (every other effect has its own first)
+    if (strips) for (int k = 0; k < kInstInserts; ++k) if (auto& f = song.mixer.inst[index][k]; f.type != FxType::None) f.fxId = fxid::fresh (song, instrumentSlot (index, k));
+    int left = 0;
+    auto itself = [&] (int target) { const int i = targetInstrument (target); return i >= 0 && (from < 0 || i == from || i == index); };
+    const std::vector<int> to ((size_t) std::max (kMaxInstruments, kMixInstruments), index);
+    auto route = [&] (ModRoute& r)
+    {
+        if (! r.valid()) return;
+        if (itself (r.target))
+        {
+            r.target = movedTarget (r.target, to);
+            if (r.target >= 0 && r.target < kTotalSlots) r.fxId = song.mixer.slot (r.target).fxId;
+        }
+        else if (copy && ! keepShared && ! (r.target >= kModModBase && r.target < kModModBase + kBankSources)) { r = ModRoute {}; ++left; }   // (a link inside the bank names a source of that bank)
+    };
+    // (ChatGPT, 28 Dec 2026) TRIGGER: INSTRUMENT set to itself. A file doesn't say which number it was saved from; what it moves of itself does (all of it names that number). One that
+    // moves nothing of itself is taken as its own trigger too: another song's number would mean whatever instrument happens to be there
+    int was = from;
+    if (from < 0)
+    {
+        auto look = [&] (int target) { if (const int i = target >= 0 ? targetInstrument (target) : -1; was < 0 && i >= 0) was = i; };
+        if (auto* b = in.bank.get()) for (auto& m : b->src) for (auto& r : m.route) if (r.valid()) look (r.target);
+        if (strips) for (auto& m : song.mixer.instMacro[index]) for (auto& r : m.route) if (r.valid()) look (r.target);
+        for (auto& k : in.knobs) look (k.target);
+    }
+    if (auto* b = in.bank.get()) for (auto& m : b->src) { for (auto& r : m.route) route (r); if (m.x.notesInstr >= 0 && (m.x.notesInstr == was || was < 0)) m.x.notesInstr = index; }
+    if (strips) for (auto& m : song.mixer.instMacro[index]) for (auto& r : m.route) route (r);
+    for (auto& k : in.knobs) if (k.target >= 0 && itself (k.target)) { k.target = movedTarget (k.target, to); if (k.target < kTotalSlots) k.fxId = song.mixer.slot (k.target).fxId; }
+    if (copy)
+    {
+        if (grainSource (in) == from) { auto v = readBuiltinState (in); v[(size_t) grain::SampleSlot] = (float) (index + 1); writeBuiltinState (in, v); }
+        if (! keepShared) in.layerFrom = in.layerTrack = -1;
+    }
+    return left;
 }
 
 bool applyInstrumentPurge (Song& song, const InstrumentPurgePlan& plan)

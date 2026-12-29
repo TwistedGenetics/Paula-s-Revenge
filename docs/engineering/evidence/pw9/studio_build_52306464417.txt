@@ -1,0 +1,160 @@
+##[endgroup]
+--prepared:/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib
+--validated:/Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: valid on disk
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: satisfies its Designated Requirement
+architectures: arm64
+running as: Code Type:       ARM64
+launch check: PASSED (running after 25 s): build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app
+0Z ##[group]Run ART="build/PaulasRevenge_artefacts/Release"
+[36;1mART="build/PaulasRevenge_artefacts/Release"[0m
+[36;1mmkdir -p dist[0m
+[36;1mditto "$ART/Standalone/Twisted Tracker.app" "dist/Twisted Tracker.app"[0m
+[36;1mcp INSTALL.txt dist/[0m
+[36;1mcp build/_deps/onnxruntime-src/LICENSE "dist/ONNX Runtime LICENSE.txt" || true[0m
+[36;1mcp docs/screenshot.png dist/ 2>/dev/null || true[0m
+[36;1mcd dist && ditto -c -k --keepParent . ../TwistedTracker-macOS.zip[0m
+shell: /bin/bash -e {0}
+env:
+  CCACHE_DIR: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+  STUDIO: true
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
+##[endgroup]
+0Z ##[group]Run mkdir -p dmg
+[36;1mmkdir -p dmg[0m
+[36;1mif [ "$STUDIO" = true ]; then[0m
+[36;1m  export LAUNCH_ARCHS=arm64[0m
+[36;1m  printf '%s\n' "Twisted Tracker 1.01.0-beta.3.1-pw.9 - development beta for the owner's studio test, Apple Silicon only." "" \[0m
+[36;1m    "NOT FULLY VALIDATED. Packed under the owner's exception of 28 Dec 2026. No tests were run on this build." \[0m
+[36;1m    "The two Mac test runs of this code did not pass: 52283409038 (1 of 2396 checks failed) and 52297927988 (3 of 2397)." \[0m
+[36;1m    "Keep PW.8 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" > "dmg/READ ME FIRST.txt"[0m
+[36;1m  echo "**PW.9 studio beta: packed under the owner's exception; tests NOT RUN on this build; preflights 52283409038 and 52297927988 NOT PASSED**" >> "$GITHUB_STEP_SUMMARY"[0m
+[36;1mfi[0m
+[36;1mditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"[0m
+[36;1mcp INSTALL.txt dmg/[0m
+[36;1mcp "dist/ONNX Runtime LICENSE.txt" dmg/ 2>/dev/null || true[0m
+[36;1mln -s /Applications dmg/Applications[0m
+[36;1mfor try in 1 2 3 4; do   # (NEW-074, run 51788505661: "Resource busy" - the runner's own disk image service)[0m
+[36;1m  hdiutil create -volname "Twisted Tracker" -srcfolder dmg -ov -format UDZO TwistedTracker-macOS.dmg && break[0m
+[36;1m  if [ "$try" = 4 ]; then echo "::error title=Disk image::hdiutil failed four times"; exit 1; fi[0m
+[36;1m  echo "hdiutil: try $try failed; again in 15 s"; sleep 15[0m
+[36;1mdone[0m
+[36;1mhdiutil verify TwistedTracker-macOS.dmg[0m
+[36;1m# the app as the owner gets it: taken out of the disk image, byte for byte the one tested, its signature whole, and it starts[0m
+[36;1mmkdir -p "$RUNNER_TEMP/image" "$RUNNER_TEMP/fromdmg"[0m
+[36;1mhdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" TwistedTracker-macOS.dmg[0m
+[36;1mditto "$RUNNER_TEMP/image/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"[0m
+[36;1mhdiutil detach "$RUNNER_TEMP/image" || hdiutil detach -force "$RUNNER_TEMP/image"[0m
+[36;1mdiff -r "dist/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"[0m
+[36;1mbash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"[0m
+[36;1mshasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip[0m
+[36;1mls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip[0m
+shell: /bin/bash -e {0}
+env:
+  CCACHE_DIR: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+  STUDIO: true
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
+##[endgroup]
+created: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/TwistedTracker-macOS.dmg
+Checksumming Protective Master Boot Record (MBR : 0)…
+Protective Master Boot Record (MBR :: verified   CRC32 $7180B192
+Checksumming GPT Header (Primary GPT Header : 1)…
+ GPT Header (Primary GPT Header : 1): verified   CRC32 $ED831A46
+Checksumming GPT Partition Data (Primary GPT Table : 2)…
+GPT Partition Data (Primary GPT Tabl: verified   CRC32 $4E5FA621
+Checksumming  (Apple_Free : 3)…
+                    (Apple_Free : 3): verified   CRC32 $00000000
+Checksumming disk image (Apple_APFS : 4)…
+         disk image (Apple_APFS : 4): verified   CRC32 $89BF3DA3
+Checksumming  (Apple_Free : 5)…
+                    (Apple_Free : 5): verified   CRC32 $00000000
+Checksumming GPT Partition Data (Backup GPT Table : 6)…
+GPT Partition Data (Backup GPT Table: verified   CRC32 $4E5FA621
+Checksumming GPT Header (Backup GPT Header : 7)…
+  GPT Header (Backup GPT Header : 7): verified   CRC32 $70B714ED
+verified   CRC32 $E6C618FA
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+expected   CRC32 $E6C618FA
+/dev/disk5          	GUID_partition_scheme          	
+/dev/disk5s1        	Apple_APFS                     	
+/dev/disk6          	EF57347C-0000-11AA-AA11-0030654	
+/dev/disk6s1        	41504653-0000-11AA-AA11-0030654	/Users/runner/work/_temp/image
+"disk5" ejected.
+--prepared:/Users/runner/work/_temp/fromdmg/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib
+--validated:/Users/runner/work/_temp/fromdmg/Twisted Tracker.app/Contents/Frameworks/libonnxruntime.1.20.1.dylib
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: valid on disk
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: satisfies its Designated Requirement
+architectures: arm64
+running as: Code Type:       ARM64
+launch check: PASSED (running after 25 s): /Users/runner/work/_temp/fromdmg/Twisted Tracker.app
+8e3896e9a9c3aac076cdd2dcb67d0e1600ec34900da0e3f73037b21858549fe0  TwistedTracker-macOS.dmg
+bb1c35ae901946be4188ff62a8e06de5db5e8a9f765e4974137e685aaea77e58  TwistedTracker-macOS.zip
+-rw-r--r--@ 1 runner  staff  41114466 Dec 28 13:45 TwistedTracker-macOS.dmg
+-rw-r--r--  1 runner  staff  36813538 Dec 28 13:45 TwistedTracker-macOS.zip
+0Z ##[group]Run actions/upload-artifact@v4
+with:
+  name: TwistedTracker-PW9-studio-beta-AppleSilicon-DMG
+  path: TwistedTracker-macOS.dmg
+  if-no-files-found: warn
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  CCACHE_DIR: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+  STUDIO: true
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
+##[endgroup]
+(node:12302) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+With the provided path, there will be 1 file uploaded
+Artifact name is valid!
+Root directory input is valid!
+Beginning upload of artifact content to blob storage
+(node:12302) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabili
+Uploaded bytes 8388608
+Uploaded bytes 16777216
+Uploaded bytes 25165824
+Uploaded bytes 33554432
+Uploaded bytes 39429193
+Finished uploading artifact content to blob storage!
+SHA256 digest of uploaded artifact zip is 4c95e477a90a734a7e0ab597570c7910a0c89af3f77fd4132961e467806cfb14
+Finalizing artifact upload
+Artifact TwistedTracker-PW9-studio-beta-AppleSilicon-DMG.zip successfully finalized. Artifact ID 18055986207
+Artifact TwistedTracker-PW9-studio-beta-AppleSilicon-DMG has been successfully uploaded! Final size is 39429193 bytes. Artifact ID is 18055986207
+Artifact download URL: https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52306464417/artifacts/18055986207
+0Z Post job cleanup.
+Cache hit occurred on the primary key juce-8.0.4-ort-macOS, not saving cache.
+(node:12309) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+0Z Post job cleanup.
+[command]/opt/homebrew/bin/git version
+git version 2.56.1
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/2c61215d-0653-44b3-99b8-9abe7d620347/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/2c61215d-0653-44b3-99b8-9abe7d620347' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.ex
+[command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+0Z Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache/restore@v4, actions/cache/save@v4, actions/cache@v4, actions/checkout@v4, actions/uplo
