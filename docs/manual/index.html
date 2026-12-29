@@ -156,11 +156,12 @@ p.tip { border-left: 4px solid var(--on); padding-left: 12px; }
     <li><a href="#midi"><span class="n">013</span><span>MIDI out</span></a></li>
     <li><a href="#cv"><span class="n">014</span><span>CV out (modular)</span></a></li>
     <li><a href="#chords"><span class="n">015</span><span>Chords</span></a></li>
-    <li><a href="#bounce"><span class="n">016</span><span>Bouncing</span></a></li>
-    <li><a href="#render"><span class="n">017</span><span>Rendering</span></a></li>
-    <li><a href="#files"><span class="n">018</span><span>Saving &amp; files</span></a></li>
-    <li><a href="#live"><span class="n">019</span><span>Live mode &amp; visuals</span></a></li>
-    <li><a href="#keys"><span class="n">020</span><span>Keys</span></a></li>
+    <li><a href="#drumlab"><span class="n">016</span><span>Twisted Drum Lab</span></a></li>
+    <li><a href="#bounce"><span class="n">017</span><span>Bouncing</span></a></li>
+    <li><a href="#render"><span class="n">018</span><span>Rendering</span></a></li>
+    <li><a href="#files"><span class="n">019</span><span>Saving &amp; files</span></a></li>
+    <li><a href="#live"><span class="n">020</span><span>Live mode &amp; visuals</span></a></li>
+    <li><a href="#keys"><span class="n">021</span><span>Keys</span></a></li>
   </ol>
 </nav>
 
@@ -1959,6 +1960,39 @@ track 2:  060 C-3 02 S04 ?01 R1A</pre>
     <li>Changing a song's chords doesn't change the global set, and changing the global set doesn't change any song. A saved song always plays its own chords, whatever the global set has become.</li>
     <li>When you load a song, the status line says how its chords compare with the global set, for example <code>SLOTS 05 1F DIFFER FROM THE GLOBAL SET</code>. It plays its own either way.</li>
     <li>Older songs are converted when they load: v0.12&ndash;v0.14 chords (<code>0xy</code> on a CHORD instrument) become <code>#xy</code>, and v0.11 chords (<code>0xy</code> as two intervals) each get a slot with the same notes. The song sounds the same.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ DRUM LAB -->
+<section class="ch raised" id="drumlab">
+  <h2>Twisted Drum Lab</h2>
+  <div class="accent t1"></div>
+  <p>A drum machine for your own samples: up to 16 drums and eight step patterns, all heard through <b>one track</b>. <span class="b">LOAD</span>, then <span class="b">BUILT-IN SYNTH</span>, then <span class="b">DRUM LAB</span>.</p>
+  <figure>
+    <div class="frame sunken"><img src="img/drum_lab.png" alt="The Twisted Drum Lab page: eight pattern keys, a grid of 16 steps for eight named drums, and the picked lane and step with their knobs." width="1600" height="1000" loading="lazy"></div>
+    <figcaption>Patterns on top, the steps, then the picked lane and step</figcaption>
+  </figure>
+  <ul>
+    <li><b>Samples:</b> pick a lane, then <span class="b">BROWSE SAMPLES</span>, drop files on the lanes, or <span class="b">FROM AN INSTRUMENT</span> for a copy of one the song has.</li>
+    <li><b>Steps:</b> click for on or off, drag up or down for velocity, right-click to select. A selected step has <span class="b">VELOCITY</span>, <span class="b">PITCH</span>, <span class="b">ROLL</span>, <span class="b">DELAY</span> and one tracker command. <span class="b">M</span> mutes a lane, <span class="b">S</span> solos it.</li>
+    <li><b>Patterns:</b> 2, 4 or 8 bars of 16 steps. <span class="b">MORE</span> duplicates, saves and loads one; <span class="b">KIT</span> saves and loads the whole kit.</li>
+    <li><b>In the song:</b> drag a pattern's number onto a line of a track. Notes <code>C-3</code> to <code>G-3</code> are patterns 1 to 8. It repeats until a note-off, another pattern or another instrument's note on that track.</li>
+  </ul>
+  <h3>A lane's sound</h3>
+  <p><span class="b">SOUND</span> has pitch, start and end, filter and envelope; <span class="b">LOOP AND EQ</span> and four <span class="b">EFFECTS</span> are beside it. An effect can be the tracker's own or a VST / AU plug-in. <span class="b">LEARN</span> one of a plug-in's five dials, then move a control in its window: that dial can now be modulated and automated, like every other knob here.</p>
+  <figure>
+    <div class="frame sunken"><img src="img/drum_lab_plugin.png" alt="A lane with a plug-in effect: five dials, the first one learned and moved by LFO 1." width="1600" height="1000" loading="lazy"></div>
+    <figcaption>A plug-in on a lane, its first dial moved by LFO 1</figcaption>
+  </figure>
+  <h3>Out of the Drum Lab</h3>
+  <figure>
+    <div class="frame sunken"><img src="img/drum_lab_export.png" alt="The EXPORT panel: which tracks and instruments the pattern needs, and the notes it would write." width="1600" height="1000" loading="lazy"></div>
+    <figcaption>What it needs, and what it would write, before you agree</figcaption>
+  </figure>
+  <ul>
+    <li><b>TO TRACKER:</b> ordinary notes and instruments, each lane on its own track, or all on one. One track is written only when it sounds exactly the same. Tracks and instrument numbers that look empty but are set up or used are left alone.</li>
+    <li><b>AS AUDIO:</b> a loop into a new instrument, a WAV file, a file for each lane, or only the soloed lanes.</li>
+    <li>A song with a Drum Lab doesn't open in versions before it. The first save over an older file keeps that file beside it.</li>
   </ul>
 </section>
 
