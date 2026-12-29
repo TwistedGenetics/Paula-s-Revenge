@@ -560,11 +560,17 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-103', "A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost", 'L',
+  'Source/engine/Player.cpp (the delayed note is struck on its tick, after Cxx was read with the line)',
+  'CONFIRMED',
+  "Found while exporting the Drum Lab. ED2 with C20 peaks as the plain note does (0.357); C20 alone is half that (0.178). A volume with Mxx is kept. In every build so far.",
+  "Not corrected: it changes how loud such notes are in saved songs. Proposed as for NEW-102: right in new songs, an existing song keeps its sound until its owner turns the correction on. The Drum Lab's export writes Mxx for those notes, so it isn't affected.",
+  'G2', status='OPEN')
 I('NEW-102', "A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds", 'M',
   'Source/engine/Player.cpp (scheduleEarlyNotes: one place for both)',
   'CONFIRMED',
   "Found in PW.10 while correcting the same fault in the grid study. Played by the engine: a note, M20, then MA0 gives two notes, not three; the same with GROOVE instead of M20. A delayed note (EDx) is not affected. In every build so far.",
-  "Not corrected: a song that has it would play a note more than its owner has heard. Proposed: correct it for new songs, keep it for a song that would change unless its owner turns the correction on (the standing rule for sound). ChatGPT and Jamie decide.",
+  "Not corrected: a song that has it would play a note more than its owner has heard. ChatGPT (28 Dec 2026, PW10_FINAL_DECISIONS s2) recommends: correct it in new songs, and offer an existing song the correction as a choice. Existing songs play as before until Jamie decides.",
   'G2', status='OPEN')
 I('NEW-101', "A copied, duplicated or saved instrument's modulation, knobs and MACROs still moved the instrument it came from; some saved instruments could not be opened again", 'H',
   'Source/engine/SongOps.cpp (adoptInstrument); Source/ui/Panels.cpp; Source/SongFile.cpp (writeInstrument, readInstrument)',
@@ -963,6 +969,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
+ "NEW-103":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."),
  "NEW-102":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs play, so it waits for a decision."),
  "NEW-101":    ("CORRECTED", "PW.10 (28 Dec 2026): Linux; the test fails on the old code; native NOT RUN; owner confirmation pending."),
  "NEW-100":    ("CORRECTED", "PW.10 (28 Dec 2026): Linux, Valgrind and the address checks; native NOT RUN."),

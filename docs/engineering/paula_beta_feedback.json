@@ -5238,6 +5238,11 @@
         },
         {
           "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3): the interactive POLAR design approved for implementation"
+        },
+        {
+          "date": "2026-12-28",
           "status": "In development",
           "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13): the interactive POLAR design approved, with the live instrument on one tracker channel, the tracker exports, bounce and stems. Development on pw/drum-lab"
         }

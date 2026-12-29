@@ -5,7 +5,7 @@
         line ("PW.10, ITEM 25: THE ANIMATED LOGO");
         const bool had = L::wanted(); L::setWanted (false); juce::StringArray bad;
         {
-            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; ed.setView (V::Pattern); ed.refreshAll(); settle(); pump (30); ed.stopTimer(); ed.logoCheckHook = true;
+            Rig r (22, 1440, 940); auto& ed = *r.ed; auto& pr = *r.proc; ed.setView (V::Pattern); ed.refreshAll(); settle(); pump (30); ed.stopTimer(); ed.logoCheckHook = true; ed.logoReduceHook = [] { return false; };   // (never the machine's own Reduce Motion setting: a Mac that has it on would fail here)
             auto grab = [&] { ed.setStatus ("-"); juce::Image im (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true); juce::Graphics g (im); ed.paintEntireComponent (g, true); return im; };
             auto differ = [] (const juce::Image& a, const juce::Image& b) { juce::Rectangle<int> d; for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) d = d.getUnion ({ x, y, 1, 1 }); return d; };
             const auto i0 = grab(); for (int k = 0; k < 60; ++k) ed.tickLogo(); if (ed.logoMark.isVisible() || ed.logoMark.paints != 0 || ed.logoMark.phase != 0) bad.add ("off to begin with, yet something runs");
@@ -33,7 +33,7 @@
             if (! moves()) bad.add ("nothing holds it, yet it stands");
             pr.editorState.editMode = true; pr.withLock ([&] { pr.player.playSong(); }); r.play (4); still ("EDIT on and playing"); pr.editorState.editMode = false; if (! moves()) bad.add ("playing alone holds it"); pr.withLock ([&] { pr.player.stop(); }); r.play (4);
             ed.logoCheckHook = false; still ("no window to be seen"); ed.logoCheckHook = true;
-            ed.logoReduceHook = [] { return true; }; still ("Reduce Motion"); if (ed.logoMark.isVisible()) bad.add ("Reduce Motion: not the still mark"); ed.setAnimatedLogo (true); if (! ed.statusText.contains ("REDUCED MOTION")) bad.add ("Reduce Motion isn't said"); ed.logoReduceHook = nullptr;
+            ed.logoReduceHook = [] { return true; }; still ("Reduce Motion"); if (ed.logoMark.isVisible()) bad.add ("Reduce Motion: not the still mark"); ed.setAnimatedLogo (true); if (! ed.statusText.contains ("REDUCED MOTION")) bad.add ("Reduce Motion isn't said"); ed.logoReduceHook = [] { return false; };
             ed.logoCheck = 0; ed.tickLogo(); if (! ed.logoMark.isVisible()) bad.add ("Reduce Motion switched off again: it doesn't come back");
             ed.setAnimatedLogo (false); const int n = ed.logoMark.paints; for (int k = 0; k < 60; ++k) ed.tickLogo(); if (ed.logoMark.paints != n) bad.add ("OFF still paints");
         }

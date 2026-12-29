@@ -1,82 +1,21 @@
-# PW.10: consolidated report (28 Dec 2026, after ChatGPT's review)
+# PW.10: consolidated report (28 Dec 2026, after the owner's final decisions)
 
-Briefs: docs/tasks/PW10_CONTINUED_DEVELOPMENT_2026-12-28.md and PW10_REVIEW_AND_CONTINUATION_2026-12-28.md. On `pw/pw10`, from PW.9's `40f49d7`. **Linux only: no Mac run was started.** PW.9's studio
-build (`8492a9e`) is untouched and stays not validated.
+Brief in force: docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md. PW.10 is on `pw/pw10`, from PW.9's `40f49d7`. **Linux only: no Mac run was started.** PW.9's studio build (`8492a9e`) is untouched and stays not validated.
 
-## 1. What is done
+## 1. Where it stands
 
 | Part | State | Where |
 |---|---|---|
-| Copied, duplicated and saved instruments (NEW-101) | **Corrected** | `003028f` |
-| PASTE over a synth or plug-in | **Asks first** | `003028f` |
-| MASTER on the mixer against the top bar | **The same meter now** | `003028f` |
-| Audio Unit presets (PB-034, Serum) | **One more cost removed**; Serum itself untested | `911e732` |
-| BLOCK page Up / Down | No failing path found; 21 ways tested; nothing changed | `003028f` |
-| Colour schemes | Complete in every page, effect and synth looked at | `911e732` |
-| Animated logo (off by default), NEW-100 | As reported before | `ea54d2f`, `e5c82cc` |
-| A track's own grid | Review findings corrected, integration prepared. **Not in the app** | `pw/pw10-grid-study`, `891fb8a` |
-| Exact modulation, by destination | Built and measured. **Not in the app** | `pw/pw10-modtiming-study`, `24cf2dd` |
-| Twisted Drum Lab | Prototype only | docs/design/production-workflow/PW10_drum_lab/poc/ |
+| PW.10's corrections (instruments, Serum AU, meters, PASTE asks first, colour schemes, animated logo, NEW-100, NEW-101) | **Done.** Ready for a studio build, once Jamie authorises the Mac run | `pw/pw10`, `866f5bf` |
+| Independent track grids | **Stopped for good.** Never merged; the branch is marked as archived; roadmap, registers and CLAUDE.md say so | `pw/pw10-grid-study`, `04cfeab` |
+| Twisted Drum Lab | **Works in the app on Linux, on its own branch.** What is left is in section 4 | `pw/drum-lab`, `1b8223c` |
+| Exact modulation | Two of the faults named in the brief corrected. **Study, not in the app** | `pw/pw10-modtiming-study`, `0212943` |
 
-## 2. Decisions wanted
-**Jamie**
-1. **Track grid:** is the look right? Rows as now, 25 % or 50 % taller? The line you are on enlarged?
-2. **Drum Lab:** is this the workflow?
-3. **NEW-102:** correct it in new songs only, or in every song? (section 6)
+## 2. Decisions wanted from Jamie
+1. **The PW.10 Mac build:** one preflight and, if it passes, one delivery build (section 8).
+2. **NEW-102 and NEW-103:** may both be corrected in new songs, with a choice for each existing song that would change? Recommended by ChatGPT for NEW-102. Until you decide, nothing changes (section 6).
 
-**ChatGPT**
-1. The grid's corrected engine and its preparation (section 3).
-2. Exact modulation by destination: carry on with the destinations that are left? (section 4)
-
-## 3. The track grid: ready to integrate, once Jamie approves the look
-
-**The review's findings.** The new test fails on the reviewed engine and passes now.
-
-| Finding | Now |
-|---|---|
-| Delayed notes (EDx) didn't start layered instruments | They do, at the same moment |
-| An early note (M81-FF) replaced a delayed note still waiting | Each has its own place; both play |
-| A file's number of grid cells wasn't checked against its block | It must be exactly what the block's length and ratio give, or the file is refused |
-| Chances in a grid changed the other tracks' chances | Grid tracks, and instruments layered on them, draw their own numbers. The other tracks are bit for bit as without the grid |
-| Songs without a grid | 300 random songs: bit for bit the same engine output |
-
-**Prepared** (Source/engine/GridOps, and everything that reads or changes a block):
-- Giving a track a grid and taking it back: keep the times, keep the lines, or start empty. Each says how many notes were kept, moved or lost.
-- Cell editing, INSERT / DELETE, COPY / PASTE between any two grids, and the line the cursor lands on when it changes track.
-- F, B, D, E6 and EE refused between song lines.
-- UNDO / REDO, CLONE, PASTE BLOCK, DOUBLE, HALVE, COMBINE, TRACK ORDER, PURGE, IN USE, block length, the song's length, range bounce and export. Where a grid can't follow, the action is refused with the reason.
-- Save and open again. The first save over a file that earlier builds open keeps that file, byte for byte, once.
-- SAVE MOD asks before it writes: onto the song's lines (so many exact, a little off, left out), without those notes, or CANCEL.
-- Break tools, REVERSE, STUTTER and CAPTURE leave such a track alone.
-- Automation beside a grid is bit for bit as before.
-
-**Left, after approval, about 8 to 12 hours:** drawing the cells and joining the pattern editor's keys, mouse and menus to the prepared functions; HELP; screenshots. Phrases don't play a block's grids.
-
-**Prototype:** docs/design/production-workflow/PW10_track_grid/poc/Track_Grid_POLAR_POC.html.
-
-## 4. Exact modulation, by destination
-The engine and hosted plug-ins keep their full buffers. The modulators run on the 32-sample steps that links between modulators already use, on the song's own clock. Only what a route moves follows them.
-Built in the study: a track's VOLUME and SENDS, and built-in effects on tracks, groups, returns and the master.
-
-| Furthest the sound differs between buffers of 64, 128, 256, 333, 512 and uneven ones (1 = full scale) | As now | By destination |
-|---|---|---|
-| Hard-edged LFO on a track's volume | 0.35 | under 0.000001 |
-| The same on a send | 0.28 | under 0.000001 |
-| An envelope started by notes, on volume | 0.027 | under 0.000001 |
-| LFO on FILTER's cutoff, smooth / hard-edged | 0.35 / 0.35 | 0.030 / 0.048, only at 333 and uneven buffers |
-
-At 64, 128, 256 and 512 all of these are bit for bit the same. An export (512) and playback at the usual buffer sizes therefore agree for these destinations.
-
-| Studio song at 48 kHz / 256, share of one core | Without modulation | With it |
-|---|---|---|
-| As now | 30 % | 35 to 36 % |
-| By destination | 30 % | 40 % |
-| Whole engine in 32s (turned down) | 33 % | 43 % |
-
-**Limits.** Not built yet: pan, EQ points, groups' and returns' own levels, instruments' filters and synth controls. The whole studio song still differs between buffers, also with no modulation: its automation
-is applied once a buffer, and its stand-ins for plug-ins depend on the buffer. **Proposal:** finish those destinations and automation in the study, then offer it as a setting in each song, off in every existing one.
-
-## 5. Jamie's reports
+## 3. Jamie's reports
 
 | Report | Found | Now |
 |---|---|---|
@@ -87,31 +26,75 @@ is applied once a buffer, and its stand-ins for plug-ins depend on the buffer. *
 | Colour schemes | Every page, 25 effects and 13 synths in a warm scheme: none keeps POLAR's cyan | Nothing to correct |
 
 **NEW-101.** A duplicated or pasted instrument's own LFO, knobs and MACROs kept moving the *first* instrument. A saved instrument with a MACRO on its own effect couldn't be opened again: Paula called the file damaged. Both
-are corrected, and files saved that way open again. Copies already in a saved song are left as they are: only you know which ones you have since put right by hand.
+are corrected, and files saved that way open again. The last part of ChatGPT's finding too (`ddd3c51`): a saved instrument whose own notes start its modulation starts itself after loading, not the slot it was saved from. Copies already in a saved song are left as they are: only you know which ones you have since put right by hand.
 
-## 6. A new finding, not corrected: NEW-102
-A note played late (Mxx 01-7F, or by GROOVE) is **lost** when the next line on its track holds an early note (M81-FF). It has always been so. A correction adds a note that wasn't heard before, so by the standing rule it can't
-simply be switched on in existing songs. **Recommended:** on in new songs; an older song that has such a place keeps its sound until you turn it on.
+## 4. Twisted Drum Lab
+An instrument like the others: LOAD > SYNTHS > DRUM LAB. Its page follows the approved prototype (screenshots: docs/engineering/evidence/pw10_drum_lab/).
+
+**How it plays.** One note on one track plays a whole pattern, through that track's mixer channel. A kit holds its own 16 ordinary Paula instruments, played by Paula's own engine on the song's clock; there is no second sound engine and no second clock.
+
+| Asked for | Now |
+|---|---|
+| 16 lanes, 8 patterns, 2 / 4 / 8 bars; velocity, pitch, roll, delay and a command on each step | Done |
+| Changes at once, at the next bar or at the end; what plays and what waits is shown; M and S | Done |
+| Samples: the browser, files dropped from Finder, a copy of a song's instrument; a new sample keeps the lane's settings; waveform, HEAR | Done. Finder itself can only be tried on a Mac |
+| Lane: pitch, fine, volume, pan, start, end, cutoff, resonance, filter envelope, drive, ADSR | Done; the song's modulation and automation move all fourteen |
+| Lane: loop, three-band EQ, four insert effects | Done, by hand. **Not yet moved by modulation or automation** |
+| Drag a pattern onto a line of a track; a double-click on the note opens it again | Done; an occupied cell asks first |
+| To tracker, a track for each lane | Done. Tracks, instruments and lines are shown before anything is written; ADD TRACKS and LENGTHEN THE BLOCK are offered; one UNDO takes it all back |
+| To tracker, one track | Done, only when it sounds the same. Else it says which step and why |
+| Bounce to an instrument, a loop, stems, only the soloed lanes, with or without tails | Done; MONITOR is not in them |
+| Kit and pattern files; copy, paste, duplicate, clear; UNDO / REDO; saved in the song | Done. A song with a Drum Lab doesn't open in PW.10 or earlier; the first save over an older file keeps that file |
+
+**Left:** modulation and automation of loop, EQ and effects; third-party plug-ins on a lane; ChatGPT's review of the engine part; merging into the main line after PW.10's delivery; a Mac.
+
+**Behaviour to know.** A pattern repeats until a note-off, another pattern or another instrument's note on its track. The drums' tails ring on, except at STOP. START, END and pitch steps are read when a drum is struck; a pitch moved by
+modulation follows while it sounds. F, B, D, E6, EE, `!` and `%` belong on the tracker's note, not inside a step.
+
+## 5. Exact modulation (study)
+- **Back to where it is set.** A control whose modulation reached zero kept the last moved value for the rest of the buffer (0.36 of full scale off in the test). Corrected.
+- **Memory on the audio thread.** It is made when the setting is switched on. Counted while rendering: none.
+- **Between buffer sizes.** Track volume, sends and note-started envelopes agree to rounding at every buffer. FILTER's cutoff agrees at 64, 128, 256 and 512; at uneven buffers it is up to 0.048 off. An export uses 512, so it agrees with playback at those sizes.
+- **Not solved:** pan, EQ points, groups' and returns' levels, instruments' filters and synth controls, and automation, which is still read once a buffer.
+
+## 6. Two findings, not corrected
+- **NEW-102:** a late note (Mxx 01-7F, or GROOVE) is lost when the next line on its track holds an early one (M81-FF).
+- **NEW-103 (new):** a note with a delay (EDx) and a volume (Cxx) plays at full volume. Mxx with Cxx is right.
+
+Both are in every build so far, and correcting them changes how some saved songs sound.
 
 ## 7. Tests (Linux)
 | Check | Result |
 |---|---|
-| Interface suite, whole, on the final code | 2373 / 2373 |
-| Engine, file and project suites (before the last two small edits: a test helper in the mixer page and a test) | 30 / 30, heritage 152 / 152 among them |
+| **PW.10, final code:** the whole interface suite, at three display heights | 2373 / 2373 each. After it only the logo's test changed; that section was run again |
+| Engine, file and project suites | 30 / 30, heritage 152 / 152 among them |
 | Engine suites with Clang and FMA, as Apple's compiler works | 21 / 21 |
-| Grid branch: engine, file and project suites | 31 / 31, heritage among them |
-| Grid branch: its own engine test; its test in the app | 7 / 7 groups; 1 / 1 |
-| Grid branch: 300 songs without a grid | Bit for bit as `pw/pw10`'s engine |
+| **Drum Lab branch:** the whole interface suite, its own section with real clicks and drags included | 2374 / 2374 |
+| Engine, file and project suites; with Clang and FMA | 32 / 32; 23 / 23, heritage in both |
+| 300 songs without a Drum Lab | Bit for bit as PW.10's engine |
+| 16 lanes on one channel against the same drums on 16 tracks | The same, sample for sample, on three machine models |
+| **Exact modulation study:** its own measurements | Section 5. Not tested further: it is off and not in the app |
 
-The first whole interface run stopped early, with 2 checks failed and a crash. All were in the tests: one gave the mixer made-up levels, which the shared MASTER meter ignored; and a new test took another test's open
-dialog for its own. Both were corrected in the tests, and the whole suite was run again. The whole interface suite has not been run on the grid branch.
+## 8. The next studio build
+One candidate from `pw/pw10`, by PW.9's delivery process: a preflight, then the delivery build if it passes. **It waits only for Jamie's authorisation.** The Drum Lab and exact modulation are not in it. Nothing in PW.10 has been compiled or run on a Mac.
 
-## 8. Roadmap of the Production Workflow
-50 of 52 items are done on Linux. **27** waits for approval of its look, then 8 to 12 hours. **34** waits for approval, then about 40 to 50 hours. Deferred as before: MP3 (licence), OctaMED models (DSP-Lab), automatic
-anti-click, audio architecture reliability, shared DSP, the illustrated manual and searchable help, removing the retired skins' code.
+**Readiness (BUILD_RELIABILITY.md part 2), on `866f5bf`**
 
-## 9. The next studio build
-One candidate, after the grid's approval and integration, by PW.9's delivery process. **Not requested yet.** Nothing in PW.10 has been compiled or run on a Mac.
+| | Checked | Evidence |
+|---|---|---|
+| 1 | Compile risks | Every changed .cpp and the interface test read by Clang: no errors, no new narrowing. **SystemMotion.mm (two system calls) can only be compiled on the Mac:** the preflight does it first |
+| 2 | Native windows | None new; the logo is drawn inside the app's own window |
+| 3, 4 | Keyboard, mouse, small displays | Whole interface test normal, and as a Mac display 681 and 743 high: 2373 / 2373 each time |
+| 5, 6 | Isolation, settings | The whole test together; each of the six new PW.10 sections alone: all pass. The logo's section puts its setting back |
+| 7 | Dependencies | Unchanged |
+| 8, 9 | Packaging, identity | Workflows as on the main PW.9 branch; `test_ci_gates.sh` passes. PW.9's packaging exception is not on this branch |
+| 10 | Past failures | NEW-069: Clang / FMA 21 / 21. NEW-070, 073, 093: line 4. NEW-091: gates. NEW-098, 099: corrected in the tests, **not yet seen to pass on a Mac** |
+| 11 | Delivery-only steps | Nothing in the change touches the Intel half, launch or disk image |
+| 12 | Causes worked out on Linux only | NEW-099's cause is likely, not proven |
+| 13 | What Linux doesn't have | **Found one:** the logo's test read the Mac's own Reduce Motion setting and would have failed on a Mac that has it on. Corrected in the test (`866f5bf`); with the setting imitated the old test fails, the new one passes |
+| 14 | Late notices from the system | The new BLOCK section makes its focus changes itself; it doesn't wait for a notice from macOS |
+
+**Time, from PW.8's successful pair:** preflight about 31 minutes (48 Mac machine minutes in all), delivery build about 65 minutes.
 
 **Jamie's checklist for it so far**
 
