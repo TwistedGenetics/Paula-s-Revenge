@@ -975,7 +975,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
- "NEW-104":    ("OPEN", "PW.10 studio build (29 Dec 2026): seen on the Mac only; the owner has it to look at."),
+ "NEW-104":    ("CORRECTED", "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. The Mac's difference was never measured; native NOT RUN, so not confirmed there."),
  "NEW-103":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."),
  "NEW-102":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs play, so it waits for a decision."),
  "NEW-101":    ("CORRECTED", "PW.10 (28 Dec 2026): Linux; the test fails on the old code; native NOT RUN; owner confirmation pending."),

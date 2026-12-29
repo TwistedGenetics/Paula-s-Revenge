@@ -6,7 +6,7 @@ Original audit items: **121**. Found while checking: **104** (NEW-001..NEW-017).
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 124 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 125 |
 | **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 21 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 46 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **104** (NEW-001..NEW-017).
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (124)
+## Confirmed and corrected (125)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -118,6 +118,7 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-060](ISSUE_REGISTER.md#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | CP12 independent review, additional validation A (21 Dec 2026, PW Checkpoint 13): changes wait for capacity, never forced; edge-difference gains; slot and PERFORMANCE waits; DIAGNOSTIC TRANSITIONS. Linux only (transitionstress 8 / 8, planted 4 / 4); native NOT RUN; owner confirmation pending. |
 | [NEW-061](ISSUE_REGISTER.md#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | CP12 independent review, additional validation B (21 Dec 2026, PW Checkpoint 13): grid steps independent of the partition, events stamped, routes applied at the block's end. Linux only (modbuffers: 21 / 21 partitions bit-identical; audio to 3.2e-5 of the control-rate model); native NOT RUN; owner confirmation pending. |
 | [NEW-062](ISSUE_REGISTER.md#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending. |
+| [NEW-104](ISSUE_REGISTER.md#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. The Mac's difference was never measured; native NOT RUN, so not confirmed there. |
 | [NEW-101](ISSUE_REGISTER.md#new-101) | A copied, duplicated or saved instrument's modulation, knobs and MACROs still moved the instrument it came from; some saved instruments could not be opened again | H | CONFIRMED | PW.10 (28 Dec 2026): Linux; the test fails on the old code; native NOT RUN; owner confirmation pending. |
 | [NEW-100](ISSUE_REGISTER.md#new-100) | A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory | H | CONFIRMED | PW.10 (28 Dec 2026): Linux, Valgrind and the address checks; native NOT RUN. |
 | [NEW-099](ISSUE_REGISTER.md#new-099) | Three historical DETACH checks read macOS's 'unobscured' notice once after a fixed pause (preflight 52297927988: 3 of 2397) | M | CONFIRMED | Mac preflight 52297927988 (28 Dec 2026): a test fault; corrected on Linux; native NOT RUN. |
