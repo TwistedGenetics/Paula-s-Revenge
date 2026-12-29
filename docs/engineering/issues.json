@@ -2561,7 +2561,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. The Mac's difference was never measured; native NOT RUN, so not confirmed there."
+   "class_note": "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. Passed on the Mac in the PW.11 studio build, run 52502560001; owner confirmation pending."
   },
   {
    "id": "NEW-103",

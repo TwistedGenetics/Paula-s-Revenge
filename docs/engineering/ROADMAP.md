@@ -62,7 +62,7 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - A late note followed by an early one is lost (NEW-102) - open, needs a decision
 - Modulation timing that doesn't depend on the block size: by destination, built and measured on a study branch, PW.10 (PW10_REPORT.md s4); the rest of the destinations and review next, not in the app
 - Animated logo (item 25) - **implemented on Linux, PW.10**
-- **Twisted Drum Lab (item 34) - design, live instrument on one tracker channel, tracker exports, bounce and stems approved by the owner (28 Dec 2026)**; works in the app on Linux on `pw/drum-lab`; modulation and automation of every lane knob, and plug-ins on a lane with five movable dials, added 29 Dec 2026; in `pw/pw11`. Left: the independent review, a Mac build, the owner's studio test
+- **Twisted Drum Lab (item 34) - design, live instrument on one tracker channel, tracker exports, bounce and stems approved by the owner (28 Dec 2026)**; works in the app on Linux on `pw/drum-lab`; modulation and automation of every lane knob, and plug-ins on a lane with five movable dials, added 29 Dec 2026; in `pw/pw11`. Reviewed; in the PW.11 studio build (29 Dec 2026). Left: the owner's studio test
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality
 - POLAR-only interface development

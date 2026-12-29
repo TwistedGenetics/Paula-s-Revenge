@@ -36,4 +36,6 @@ Exact modulation is the same at every buffer size made of whole 32-sample steps 
 - The changed app and test sources compile with Clang (Apple's compiler refuses some things GCC takes).
 
 ## 5. The studio build
-Run 52502560001, `integration/pw9-mac` `7584661`, source `pw/pw11` `ed3636e` - started 29 Dec 2026, 10:37.
+Run 52502560001, `integration/pw9-mac` `7584661`, source `pw/pw11` `ed3636e`: **delivered 29 Dec 2026**, first run, no retry. Version 1.01.0-beta.3.1-pw.11, Apple Silicon. DMG 41,354,816 bytes, SHA-256 `b685fdca8696acf29931bc8d6a1f4ec1a08df39d9caa3a6e41c52cbb620798ed`, https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52502560001/artifacts/18138771433
+
+On the Mac: compiled; project files, robustness and the Drum Lab's files 3 / 3; the signed project test passed; the sections `drumLab`, `pw11NoteTiming`, `pw10Logo` (**NEW-104 confirmed there**) and `pw10Instruments` 4 / 4; engine tests of the Drum Lab and the note timing 2 / 2; signature, disk image and start-up from the disk image passed. **Not run on a Mac:** the whole interface test and the other engine suites. A studio beta, not a validated release. Waits for the owner's studio test. PW.10 kept as the fallback.
