@@ -2550,13 +2550,27 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-103",
+   "title": "A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost",
+   "priority": "L",
+   "location": "Source/engine/Player.cpp (the delayed note is struck on its tick, after Cxx was read with the line)",
+   "disposition": "CONFIRMED",
+   "evidence": "Found while exporting the Drum Lab. ED2 with C20 peaks as the plain note does (0.357); C20 alone is half that (0.178). A volume with Mxx is kept. In every build so far.",
+   "plan": "Not corrected: it changes how loud such notes are in saved songs. Proposed as for NEW-102: right in new songs, an existing song keeps its sound until its owner turns the correction on. The Drum Lab's export writes Mxx for those notes, so it isn't affected.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OPEN",
+   "class_note": "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."
+  },
+  {
    "id": "NEW-102",
    "title": "A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds",
    "priority": "M",
    "location": "Source/engine/Player.cpp (scheduleEarlyNotes: one place for both)",
    "disposition": "CONFIRMED",
    "evidence": "Found in PW.10 while correcting the same fault in the grid study. Played by the engine: a note, M20, then MA0 gives two notes, not three; the same with GROOVE instead of M20. A delayed note (EDx) is not affected. In every build so far.",
-   "plan": "Not corrected: a song that has it would play a note more than its owner has heard. Proposed: correct it for new songs, keep it for a song that would change unless its owner turns the correction on (the standing rule for sound). ChatGPT and Jamie decide.",
+   "plan": "Not corrected: a song that has it would play a note more than its owner has heard. ChatGPT (28 Dec 2026, PW10_FINAL_DECISIONS s2) recommends: correct it in new songs, and offer an existing song the correction as a choice. Existing songs play as before until Jamie decides.",
    "gate": "G2",
    "status": "OPEN",
    "fix": "",

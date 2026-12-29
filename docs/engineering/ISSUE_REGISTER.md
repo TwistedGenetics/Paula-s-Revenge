@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **102**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **103**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 139 |
+| CONFIRMED | 140 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **102**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 102 |
+| OPEN | 103 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
 | [NEW-101](#new-101) | A copied, duplicated or saved instrument's modulation, knobs and MACROs still moved the instrument it came from; some saved instruments could not be opened again | H | CONFIRMED | G2 | CORRECTED |
 | [NEW-100](#new-100) | A delay's read position a hair under zero, plus the delay's length, read one sample past the end of its memory | H | CONFIRMED | G2 | CORRECTED |
@@ -1798,13 +1799,21 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
 
+## NEW-103
+
+**A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (the delayed note is struck on its tick, after Cxx was read with the line)`
+- **Evidence:** Found while exporting the Drum Lab. ED2 with C20 peaks as the plain note does (0.357); C20 alone is half that (0.178). A volume with Mxx is kept. In every build so far.
+- **Plan:** Not corrected: it changes how loud such notes are in saved songs. Proposed as for NEW-102: right in new songs, an existing song keeps its sound until its owner turns the correction on. The Drum Lab's export writes Mxx for those notes, so it isn't affected.
+
 ## NEW-102
 
 **A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds** · priority M · CONFIRMED · gate G2 · **OPEN**
 
 - **Location (verified):** `Source/engine/Player.cpp (scheduleEarlyNotes: one place for both)`
 - **Evidence:** Found in PW.10 while correcting the same fault in the grid study. Played by the engine: a note, M20, then MA0 gives two notes, not three; the same with GROOVE instead of M20. A delayed note (EDx) is not affected. In every build so far.
-- **Plan:** Not corrected: a song that has it would play a note more than its owner has heard. Proposed: correct it for new songs, keep it for a song that would change unless its owner turns the correction on (the standing rule for sound). ChatGPT and Jamie decide.
+- **Plan:** Not corrected: a song that has it would play a note more than its owner has heard. ChatGPT (28 Dec 2026, PW10_FINAL_DECISIONS s2) recommends: correct it in new songs, and offer an existing song the correction as a choice. Existing songs play as before until Jamie decides.
 
 ## NEW-101
 
