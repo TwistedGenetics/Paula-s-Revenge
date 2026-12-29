@@ -57,11 +57,13 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - OctaMED playback models (PF-023)
 - Creative delay and reverb throws (PF-013) - **REVERB THROW `%xy` implemented on Linux, PW.9**; review and owner pending
 - Colour schemes for POLAR (PF-073, TG CHROMA) - **implemented on Linux, PW.9**
-- Audio Unit presets slow in Paula (PB-034, Serum) - **corrected on Linux with a model, PW.9 and PW.10**; Jamie's test with Serum decides
+- Audio Unit presets slow in Paula (PB-034, Serum) - **accepted by the owner with Serum, PW.11 studio test, 29 Dec 2026**
 - Copied, duplicated and saved instruments keep their own modulation (NEW-101) - **corrected on Linux, PW.10**
-- A late note followed by an early one is lost (NEW-102) - open, needs a decision
+- A late note followed by an early one (NEW-102), a delayed note's volume (NEW-103) - **accepted by the owner, PW.11 studio test**
 - Modulation timing that doesn't depend on the block size: by destination, built and measured on a study branch, PW.10 (PW10_REPORT.md s4); the rest of the destinations and review next, not in the app
-- Animated logo (item 25) - **implemented on Linux, PW.10**
+- Animated logo (item 25) - failed the PW.11 studio test (PB-041); **corrected on Linux, PW.12**, his eyes decide
+- **PW.12 (PW12_REPORT.md): list keys, tooltips, rings while stopped, FILE LOCATIONS, named favourites, Drum Lab 1 bar / long rolls / KICK + SNARE export / double-click loading / long lists - implemented on Linux**; in the next authorised build
+- **Twisted Drum Lab: accepted by the owner in the PW.11 studio test (29 Dec 2026)**; its additions above are PW.12
 - **Twisted Drum Lab (item 34) - design, live instrument on one tracker channel, tracker exports, bounce and stems approved by the owner (28 Dec 2026)**; works in the app on Linux on `pw/drum-lab`; modulation and automation of every lane knob, and plug-ins on a lane with five movable dials, added 29 Dec 2026; in `pw/pw11`. Reviewed; in the PW.11 studio build (29 Dec 2026). Left: the owner's studio test
 - MP3 export, subject to licensing (PF-020)
 - Outstanding approved functionality

@@ -432,3 +432,14 @@ docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md. Of the 52, **50 are implemented o
 | 27 | TRIPLETS on selected notes: implemented, kept. The per-track grid (D7): **withdrawn by the owner, permanently; not implemented and not counted**. Its branch is kept for history only |
 | 34, Twisted Drum Lab | Approved: the look, one live instrument on one tracker channel, exports to tracks, bounce and stems. In development |
 | 25, animated logo | In the app, off by default; owner's confirmation pending |
+
+## Reconciliation, the PW.11 studio test (29 Dec 2026)
+
+docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md; the register of what came out of it: PW12_REPORT.md s2.
+
+| Item | State now |
+|---|---|
+| 34, Twisted Drum Lab | **Accepted by the owner** (PW.11, run 52502560001). Its additions (one bar, long rolls, KICK + SNARE export, double-click loading) are implemented on Linux, PW.12 |
+| 25, animated logo | Failed (test 18, no movement seen). Corrected on Linux, PW.12 (PB-041); owner's confirmation pending |
+| 38, the lists' keys | Failed for SEQUENCE (test 03). Corrected on Linux, PW.12 (PB-035, PB-037); owner's confirmation pending |
+| 6, storage locations | Extended: one default folder and the kinds that were missing (PF-076) |
