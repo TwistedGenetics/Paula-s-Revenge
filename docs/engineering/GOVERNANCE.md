@@ -148,6 +148,18 @@ These stand for every later task, review and chat until the owner changes them. 
   are not retested without evidence of a regression risk.
 - **F. GitHub-hosted Apple Silicon runners only.** Never install development software or dependencies on the owner's MacBook Pro.
 
+## Continuous development, and studio builds apart from releases (owner, 29 Dec 2026; docs/tasks/PW10_STUDIO_DELIVERY_2026-12-29.md s5, PW11_CONTINUOUS_DEVELOPMENT_2026-12-29.md s5-6)
+| | Owner studio build | Milestone or production release |
+|---|---|---|
+| For | Jamie's studio, routine | Release acceptance |
+| Machine | Apple Silicon, GitHub-hosted, caches reused | Universal (and Windows where it applies) |
+| Stops on | Compilation, crash, hang, project safety, launch, signing, build identity, DMG integrity | Every mandatory gate, unchanged |
+| Tests on the Mac | Project files; what changed | Preflight and the whole native matrix |
+| Says | What wasn't run natively | Full evidence |
+| Approval | Jamie, for each paid run | Jamie, after ChatGPT's readiness review |
+
+Development doesn't wait for studio results, routine approvals or intermediate checkpoints (the working rules are in CLAUDE.md, "Continuous development"). Production requirements are not relaxed by any of this.
+
 ## Validation levels (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md s5; GOVERNANCE.md)
 - **1 Studio beta - mandatory:** compiles; launches; engine and DSP regression; project safety and compatibility; save, restore and export; AU / VST hosting; POLAR's functions and layout;
   the new features; build identity and dependencies; signing and DMG; no unresolved critical crash or data-loss defect. Extended benchmarks and non-critical findings are reported and

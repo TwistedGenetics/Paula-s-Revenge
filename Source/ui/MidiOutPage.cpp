@@ -173,13 +173,14 @@ void MidiOutPage::useDevice (const juce::String& name)
     const int i = proc.editorState.instrument;
     const bool was = inst().isMidiOut();
     proc.history.instrument (i, "MIDI OUT " + name.toUpperCase());
+    Instrument old;   // (PR-AUD-001 rank 4: freed after the lock)
     proc.withLock ([&]
     {
         auto& in = inst();
         if (! was)
         {
             // a fresh MIDI-out instrument (the sample goes)
-            in = Instrument {};
+            std::swap (in, old);
             in.name = name.toUpperCase().substring (0, 22).toStdString();
         }
         in.plugin = true; in.midiOut = true;

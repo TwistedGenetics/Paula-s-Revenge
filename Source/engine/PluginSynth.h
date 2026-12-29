@@ -10,6 +10,9 @@
 namespace prv
 {
 struct CvBus;
+struct PaulaOptions;
+// (item 34) one tick of the song as its Player ran it: at which sample of the coming render, which tick of its line, SPD and tempo from there on
+struct SongTick { int offset = 0, tick = 0, speed = 6; double samplesPerTick = 960.0, remain = 0.0; int tempo = 125; double tempoOverride = 0.0; };
 // Events are timed by a sample offset into the next render() call.
 class PluginSynth
 {
@@ -42,6 +45,9 @@ public:
     // (PR-AUD-028 / PR-DSP-027) where the song is at the start of this render: its position in beats (it follows
     // jumps, loops and tempo changes), the beat tempo, and whether it's playing
     virtual void transport (double /*ppq*/, double /*bpm*/, bool /*playing*/) {}
+    // (item 34: DRUM LAB) every tick of the song, and how the machine sounds (its own Player plays the same way)
+    virtual void songTick (const SongTick&) {}
+    virtual void playerOptions (const PaulaOptions&) {}
     // CV OUT instruments: their voltages into the interface's outputs (after render, the same block)
     virtual void renderCv (struct CvBus&, int /*numSamples*/) {}
 };

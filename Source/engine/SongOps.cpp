@@ -439,6 +439,57 @@ namespace
     }
 }
 
+namespace
+{
+    int trackOfTarget (int target);
+    template <typename Fn> void eachModulator (const Song& songIn, Fn&& fn)
+    {
+        auto& song = const_cast<Song&> (songIn);   // (only read)
+        for (auto& m : song.mixer.mods.mod) fn (m);
+        song.mixer.eachMixerBank ([&] (ModBank& b) { for (auto& m : b.src) fn (m); });
+        for (auto& in : song.instruments) if (auto* b = in.bank.get()) for (auto& m : b->src) fn (m);
+    }
+}
+bool instrumentSpokenFor (const Song& song, int index)
+{
+    bool named = false; const int number = index + 1; auto rows = [&] (const InstrumentTable& t) { for (const auto& r : t.rows) named = named || (r.cmd == kCmdTable && r.param == number) || (r.cmd2 == kCmdTable && r.param2 == number); };
+    for (const auto& b : song.blocks) for (const auto& row : b.rows) for (const auto& c : row) named = named || c.instr == number || (c.cmd == kCmdTable && c.param == number) || (c.cmd2 == kCmdTable && c.param2 == number);
+    for (const auto& bt : song.tableBank) rows (bt.table);
+    for (int i = 0; i < kMaxInstruments; ++i) if (i != index) { rows (song.instruments[(size_t) i].table); named = named || grainSource (song.instruments[(size_t) i]) == index; }
+    eachTarget (const_cast<Song&> (song), [&] (int& target, int owner) { named = named || (owner != index && targetInstrument (target) == index); });
+    eachModulator (song, [&] (const Modulator& m) { named = named || (m.on() && m.x.notesInstr == index); });
+    return named;
+}
+bool instrumentMovedFromOutside (const Song& song, int index)
+{
+    bool moved = false; eachTarget (const_cast<Song&> (song), [&] (int& target, int owner) { moved = moved || (owner != index && targetInstrument (target) == index); }); return moved;
+}
+bool trackListenedTo (const Song& song, int t)
+{
+    bool heard = false; for (const auto& in : song.instruments) heard = heard || (in.layered() && in.layerFrom == t);
+    eachModulator (song, [&] (const Modulator& m)
+    {
+        if (! m.on()) return; const auto& ps = modParams (m.source);
+        for (int i = 0; i < (int) ps.size() && i < kModParams; ++i)
+            heard = heard || (ps[(size_t) i].name == "TRACK" && (int) std::lround (m.p[i] * (kMixTracks - 1)) == t) || (ps[(size_t) i].name == "NOTES FROM" && (int) std::lround (m.p[i] * kMixTracks) == t + 1);
+    });
+    return heard;
+}
+bool trackSpokenFor (const Song& song, int t)
+{
+    if (t < 0 || t >= kMaxTracks) return true;
+    for (const auto& b : song.blocks) for (const auto& row : b.rows) if (! row[(size_t) t].isEmpty()) return true;
+    if (! song.trackNames[(size_t) t].empty() || song.trackPan[t] >= 0 || trackListenedTo (song, t)) return true;
+    const auto& m = song.mixer; const ChannelStrip none {}; const auto& c = m.ch[t];
+    if (c.volumeDb != 0.0f || ! (c.eq == none.eq) || m.trackDest[t] != 0 || ((m.duck.from | m.duck.to) >> t & 1u) != 0 || (m.chanBank[t].get() != nullptr && m.chanBank[t].get()->any())) return true;
+    for (const auto& f : c.inserts) if (f.type != FxType::None) return true;
+    for (int s = 0; s < kSends; ++s) if (c.send[s] != 0.0f || c.sendPre[s]) return true;
+    for (const auto& k : m.trackAuto[t]) if (k.target >= 0) return true;
+    for (const auto& in : song.instruments) { if ((in.layered() && in.layerTrack == t) || in.pluginOutput == t) return true; for (const auto& ph : in.phrases) if (ph.track == t) return true; }
+    for (const auto& cv : song.cvSources) if (cv.track == t) return true;
+    bool aimed = false; eachTarget (const_cast<Song&> (song), [&] (int& target, int) { aimed = aimed || trackOfTarget (target) == t; }); return aimed;
+}
+
 InstrumentPurgePlan planInstrumentPurge (const Song& songIn)
 {
     auto& song = const_cast<Song&> (songIn);   // (eachTarget only reads here)

@@ -1,5 +1,6 @@
 // Paula's Revenge - replayer and Paula-style output stage
 #include "Player.h"
+#include "DrumLab.h"
 #include "Commands.h"
 #include "FxIdentity.h"
 #include "Groove.h"
@@ -730,7 +731,7 @@ void Player::stop()
     for (auto& t : verbLines) t = 0;
     for (int i = 0; i < kMaxTracks; ++i) { chopPad[i] = -1; chopPadLines[i] = 0; }   // (synthAllOff let the pads go)
     if (feedbackRidden && song != nullptr) { mixerEngine.setFeedbackRide (song->mixer, -1.0f); feedbackRidden = false; }
-    for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = -1; }
+    for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = voices[i].microNextDelay = -1; }
     if (! stopReleaseApplies())   // (PF-007: a written fade under way stops with the song, as the notes do)
     {
         for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); tails[k].fadeCmd) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
@@ -995,6 +996,8 @@ void Player::processRow()
         const auto& in = song->instruments[(size_t) i];
         if (in.layered() && in.layerTrack < nt && in.layerFrom < nt && layerOf[in.layerTrack] < 0) layerOf[in.layerTrack] = i;
     }
+    const StepTiming* stepRowNow = steps != nullptr ? steps->row (block, line) : nullptr;
+    if (steps != nullptr) { for (auto& t : stepHits) for (auto& h : t) h.left = -1; stepBusy = false; }
     for (int ch = 0; ch < kMaxTracks; ++ch)
     {
         if (ch < song->numTracks)
@@ -1028,6 +1031,7 @@ void Player::processRow()
             dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
             if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
+            if (stepRowNow != nullptr) { stepRow (ch, c, stepRowNow[ch].hits, stepRowNow[ch].late); continue; }   // (item 34)
             processCell (ch, c);
         }
         else voices[ch].active = false;
@@ -1037,7 +1041,43 @@ void Player::processRow()
     uiSpeed = speed; uiTempo = tempo; uiLed = ledOn;
 }
 
+// (item 34) a step of a DRUM LAB: its note after `late` ticks, and a roll's hits evenly over what is left of the line - each at its own sample, whatever SPD is
+void Player::stepRow (int ch, const Cell& c, int hits, int late)
+{
+    if (c.note == 0 || (hits <= 1 && late <= 0)) { processCell (ch, c); return; }
+    const double from = std::min (rowLen, late * samplesPerTick()), gap = (rowLen - from) / std::max (1, hits);
+    if (late > 0) processCell (ch, Cell {}); else processCell (ch, c);
+    for (int k = late > 0 ? 0 : 1; k < std::min (hits, 6); ++k)
+    {
+        const double at = from + k * gap; if (at >= rowLen) break;   // (a delay past its own line never sounds, as EDx)
+        // on a tick: the very sample the song's tick comes at, counted as render() counts it. Between two: rounded up, as a tick is
+        const double ticks = at / samplesPerTick(); const int whole = (int) std::lround (ticks); long long left = 0;
+        if (std::abs (ticks - whole) < 1e-6) { double r = tickRemain; for (int t = 0; t < whole; ++t) { r += samplesPerTick(); while (r > 0.0) { r -= 1.0; ++left; } } }
+        else left = std::max (0ll, (long long) std::ceil (at + tickRemain - 1e-6));
+        stepHits[ch][k] = { c, left, at }; stepBusy = true;
+    }
+}
+void Player::startInner (int newBlock)
+{
+    if (song == nullptr || song->blocks.empty()) return;
+    if (mode == Mode::Stopped) { rng = 0x9E3779B9u; std::fill (blockPass.begin(), blockPass.end(), 0); condBlock = condLine = condSeq = -1; ppq = 0.0; }
+    block = song->safeBlock (newBlock); line = 0; tick = 0; firstTickOfRow = true; breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; ledOn = song->ledFilterAtStart;
+    for (auto& v : voices) v.earlyDone = false;
+    setMode (Mode::Block); ++pass; lastRowOrder = -1;
+}
+
 // M81-MFF on the next line: start that note early, inside this line
+// a note part-way through the line. (NEW-102) One waiting already - this line's late note, when the next line's comes early - keeps its place: both sound,
+// each at its own time. A song on the legacy timing loses it, as every build before did
+void Player::queueMicro (Voice& v, const Cell& c, long long delay, double lateBy)
+{
+    v.microNextDelay = -1;
+    if (song->noteTimingLegacy || v.microDelay < 0) { v.microCell = c; v.microDelay = v.microAt = delay; v.lateBy = lateBy; return; }
+    if (delay >= v.microDelay) { v.microNext = c; v.microNextDelay = delay; v.microNextLate = lateBy; return; }
+    v.microNext = v.microCell; v.microNextDelay = v.microDelay; v.microNextLate = v.lateBy;
+    v.microCell = c; v.microDelay = v.microAt = delay; v.lateBy = lateBy;
+}
+
 void Player::scheduleEarlyNotes()
 {
     const Block& b = song->blocks[(size_t) block];
@@ -1051,9 +1091,7 @@ void Player::scheduleEarlyNotes()
         if (c.note == 0 || c.note > kNoteMax) continue;
         Voice& v = voices[ch];
         const double early = std::min (1.0, (m - 0x80) / 128.0);
-        v.microCell = c;
-        v.microDelay = (long long) std::max (0.0, lineSamples() * (1.0 - early));
-        v.lateBy = -lineSamples() * early;
+        queueMicro (v, c, (long long) std::max (0.0, lineSamples() * (1.0 - early)), -lineSamples() * early);
         v.earlyDone = true;
     }
 }
@@ -1131,7 +1169,7 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
         shortenFade (t, relLen);   // (checkpoint 8, DSP-Lab round 15 point 1) ... but ends within the release if it is longer
     if (written) t.fadeCmd = true;   // (PF-007)
     else if (stopping) ++stopReleases;
-    t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
+    t.jamNote = -1; t.microDelay = t.microNextDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
     if (options.usesBlep() && ch < kVoices)
     {
@@ -1202,6 +1240,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         }
     }
     if (isSynthVoice (v)) { synthTrigger (v, cell, ch); return; }
+    if (v.synthNote >= 0 && song->instruments[(size_t) v.synthInstr].isDrumLab()) synthRelease (v);   // (item 34: another instrument's note on its channel ends a drum pattern. Other synths ring on, as they always have)
     const auto& in = song->instruments[(size_t) v.instr];
     if (! in.hasData()) { v.active = false; return; }
     if (! instrumentIsOn (v.instr))
@@ -1249,7 +1288,13 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     v.note = std::clamp (note, 1, (int) kNoteMax);
     v.period = v.outPeriod = v.targetPeriod = periodFor (v.note, v.finetune);
     // START / END: what plays (offsets count from START)
-    const double lo = in.rangeStart(), hi = in.rangeEnd();
+    double lo = in.rangeStart(), hi = in.rangeEnd();
+    if (laneMoves != nullptr && v.instr >= 0 && v.instr < kLaneMoves) { const auto* lm = laneMove (v.instr); laneLoop[v.instr][0] = lm != nullptr ? lm->loopStart : 0.0f; laneLoop[v.instr][1] = lm != nullptr ? lm->loopLen : 0.0f; }
+    if (const auto* lm = laneMove (v.instr); lm != nullptr && (lm->start != 0.0f || lm->end != 0.0f))   // (item 34: START / END moved - as they are when the drum is struck)
+    {
+        hi = std::clamp (hi + std::floor (lm->end * len), 1.0, len); lo = std::clamp (lo + std::floor (lm->start * len), 0.0, hi - 1.0);
+        v.regionStart = lo; v.regionEnd = hi;
+    }
     v.pos = lo;
 
     if (cell.cmd == 0x9 || cell.cmd2 == 0x9)
@@ -1777,7 +1822,8 @@ void Player::beginShapeMod (int ins, bool live, int n)
 {
     auto& s = shapeMod[ins];
     const auto& md = mixerEngine.mods;
-    const uint32_t now = live && ins < kMixInstruments ? md.instShapeOn[ins] : 0u;
+    const auto* lm = laneMove (ins);   // (item 34)
+    const uint32_t bank = live && ins < kMixInstruments ? md.instShapeOn[ins] : 0u, now = bank | (lm != nullptr ? lm->shapeOn : 0u);
     shapeLen = std::max (1, n);
     s.step = -1;
     if ((now | s.on) == 0) return;
@@ -1785,7 +1831,8 @@ void Player::beginShapeMod (int ins, bool live, int n)
     for (int k = 0; k < kModInstShapes; ++k)
     {
         s.was[k] = s.now[k];
-        s.now[k] = (now >> k & 1u) != 0 ? md.instShape[ins][k] : 0.0f;
+        s.now[k] = (bank >> k & 1u) != 0 ? md.instShape[ins][k] : 0.0f;
+        if (lm != nullptr && (lm->shapeOn >> k & 1u) != 0) s.now[k] += lm->shape[k];
         if (s.was[k] != 0.0f) on |= 1u << k;   // (let go: back to its knob across this block)
     }
     s.on = on;
@@ -2032,7 +2079,7 @@ void Player::processCell (int ch, const Cell& cell)
     else if (late)
     {
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.lateBy = (double) v.microDelay;
+        v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.microAt = v.microDelay; v.microNextDelay = -1; v.lateBy = (double) v.microDelay;
     }
     else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0)
                                     ? grooveOffset ((GrooveKind) song->grooveKind, song->grooveAmount, line, ch) : 0.0;
@@ -2040,7 +2087,7 @@ void Player::processCell (int ch, const Cell& cell)
     {
         // GROOVE: this line's notes a little late (as a micro-move would)
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * gro); v.lateBy = (double) v.microDelay;
+        v.microDelay = (long long) (lineSamples() * gro); v.microAt = v.microDelay; v.microNextDelay = -1; v.lateBy = (double) v.microDelay;
     }
     else if (edDelay && hasNotePart)
     {
@@ -2195,7 +2242,9 @@ void Player::applyRowCommand (Voice& v, uint8_t cmd, uint8_t param, const Cell& 
         case 0x7: if (x) v.tremSpeed = (uint8_t) x; if (y) v.tremDepth = (uint8_t) y; break;
         case 0x8: v.pan = param; break;
         case 0xB: jumpPos = param; break;
-        case 0xC: v.volume = std::min ((int) param, 64); break;
+        case 0xC:
+            if (! song->noteTimingLegacy && v.delayTick >= 0 && cell.note > 0 && cell.note <= kNoteMax) break;   // (NEW-103: the delayed note's own, not the one before it's)
+            v.volume = std::min ((int) param, 64); break;
         case 0xD: breakLine = x * 10 + y; break;
         case 0xE:
             switch (x)
@@ -2300,11 +2349,16 @@ void Player::tickEffects (int ch)
     {
         v.delayTick = -1;
         Cell c = v.delayedCell; c.cmd = 0; c.param = 0;
+        if (! song->noteTimingLegacy && v.delayedCell.cmd == 0xC) { c.cmd = 0xC; c.param = v.delayedCell.param; }   // (NEW-103: its Cxx, for a plug-in's velocity too)
         v.lateBy = samplesPerTick() * tick;
         if (c.note == 0 || c.note > kNoteMax) fadeSounding (v, ch, fadeSamples (v.delayedCell, v.lateBy), c.instr);   // (PF-007: with the delayed note, not before)
         setInstrument (v, c.instr);
         if (c.note == kNoteOff) releaseVoice (v);
-        else if (c.note > 0) { chordSource = &v.delayedCell; triggerNote (v, c, ch); chordSource = nullptr; }
+        else if (c.note > 0)
+        {
+            chordSource = &v.delayedCell; triggerNote (v, c, ch); chordSource = nullptr;
+            if (uint8_t vol = 0; ! song->noteTimingLegacy && v.delayedCell.has (0xC, vol)) v.volume = std::min ((int) vol, 64);
+        }
     }
 
     double vib = 0; int trem = 0; int arpSemis = 0;
@@ -2501,7 +2555,7 @@ int Player::onsetLimitedFade (const Voice& v, int fadeLen) const
     const auto& d = in.data;
     const int last = (int) d.size() - 1;
     if (last < 1) return fadeLen;
-    const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateFactor (in) * v.pitchMul * v.tblPitch;
+    const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateFactor (in) * v.pitchMul * v.tblPitch * lanePitch (v.instr);
     const double dir = v.reverse ? -1.0 : 1.0;
     const int ms = std::max (1, (int) std::lround (sampleRate * 0.001));
     auto at = [&] (double p) -> int
@@ -2540,9 +2594,14 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     // playback window: a slice/selection region, or the instrument's loop
     // START / END: the part that plays; a loop is cut at END
     const double rs = in.rangeStart(), re = in.rangeEnd();
-    bool looped = in.isLooped() && in.loopStart < re - 4;
-    double loopStart = looped ? std::max ((double) in.loopStart, rs) : 0.0;
-    double end = looped ? std::min ((double) (in.loopStart + in.loopLength), re) : re;
+    int loopAt = in.loopStart, loopFor = in.loopLength;
+    if (laneMoves != nullptr && v.instr >= 0 && v.instr < kLaneMoves && in.isLooped() && (laneLoop[v.instr][0] != 0.0f || laneLoop[v.instr][1] != 0.0f))   // (item 34)
+    {
+        const int len = (int) in.data.size(); loopAt = std::clamp (loopAt + (int) std::lround (laneLoop[v.instr][0] * (float) len), 0, std::max (0, len - 32)); loopFor = std::clamp (loopFor + (int) std::lround (laneLoop[v.instr][1] * (float) len), std::min (32, len), std::max (1, len - loopAt));
+    }
+    bool looped = in.isLooped() && loopAt < re - 4;
+    double loopStart = looped ? std::max ((double) loopAt, rs) : 0.0;
+    double end = looped ? std::min ((double) (loopAt + loopFor), re) : re;
     double begin = rs;
     if (v.regionStart >= 0 && v.regionEnd > v.regionStart)
     {
@@ -2818,6 +2877,14 @@ void Player::alignInstruments (int nt)
     uiInstLate.store (late, std::memory_order_relaxed);   // (D16: what keys played straight out (DIRECT) still wait for)
 }
 
+// (item 34) the tick just run, for an instrument that follows it (DRUM LAB): `remain` - how far into it this sample is (a part of a sample, 0 or less)
+void Player::tickSynths()
+{
+    if (mode == Mode::Stopped) return;
+    SongTick t; t.offset = chunkPos; t.tick = rowTicks - 1; t.speed = std::max (1, speed); t.samplesPerTick = samplesPerTick(); t.remain = tickRemain - t.samplesPerTick; t.tempo = tempo; t.tempoOverride = tempoOverride;
+    for (int i = 0; i < kMaxInstruments; ++i) if (auto* s = rack.at (i)) s->songTick (t);
+}
+
 void Player::updateSynths (int numSamples)
 {
     (void) numSamples;
@@ -2832,6 +2899,7 @@ void Player::updateSynths (int numSamples)
         const auto& in = song->instruments[(size_t) i];
         s->update (in);
         s->updateSong (*song);
+        s->playerOptions (options);   // (item 34)
         if (in.isMidiOut())
         {
             lead = std::max (lead, -in.midiDelayMs);
@@ -3183,7 +3251,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     // removed, a group or return left with its tail): it comes out, never cut off when the settings alone stop needing the mixer
     bool banksMove = false;   // (MOD-V4: an instrument's bank moves something - the mixer path runs its modulation)
     if (song != nullptr) for (const auto& bi : song->instruments) if (bi.bank && bi.bank.get()->any()) { banksMove = true; break; }
-    const bool mixActive = song != nullptr && (forceMixPath || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || banksMove || mixerEngine.dubEver
+    const bool mixActive = song != nullptr && (forceMixPath || inner || ! song->mixer.isFlat() || rack.any() || anyUtility || envelopes || banksMove || mixerEngine.dubEver
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0 || mixerEngine.holdsAudio());
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
@@ -3231,7 +3299,19 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             modVolNow[ins] = moved ? md.instMul[ins][0] : 1.0f;
             modOutNow[ins] = moved ? md.instMul[ins][1] : 1.0f;
             modPanNow[ins] = moved ? std::clamp (md.instPan[ins], -1.0f, 1.0f) : 0.0f;
-            modStrip[ins] = moved || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
+            if (laneMoves != nullptr && ins < kLaneMoves)
+            {
+                // a lane whose VOLUME is set to 0, raised: the lane plays at full VOL with the level asked for as its gain - in from silence, and out to it before VOL is 0 again
+                const auto* lm = laneMove (ins); const bool full = lm != nullptr && lm->volFull; auto level = [&] (float v) { volGl[ins].snap(); volGl[ins].set (v, glideLen); };
+                if (full && ! laneFull[ins]) modVolWas[ins] *= volGl[ins].start / 64.0f;
+                if (full) level (64.0f);
+                else if (laneFull[ins] && cin.volume > 0) { modVolWas[ins] *= 64.0f / (float) std::min (64, (int) cin.volume); level ((float) std::min (64, (int) cin.volume)); }
+                else if (laneFull[ins]) { level (64.0f); modVolNow[ins] = 0.0f; }
+                else if (cin.volume <= 0 && modVolWas[ins] == 0.0f) level (0.0f);
+                laneFull[ins] = full;
+            }
+            if (const auto* lm = laneMove (ins)) { modVolNow[ins] *= lm->vol; modPanNow[ins] = std::clamp (modPanNow[ins] + lm->pan, -1.0f, 1.0f); }   // (item 34)
+            modStrip[ins] = moved || modVolNow[ins] != 1.0f || modPanNow[ins] != 0.0f || modVolWas[ins] != 1.0f || modOutWas[ins] != 1.0f || modPanWas[ins] != 0.0f;
         }
         beginShapeMod (ins, mixActive, numSamples);   // (PW.6 corrections, R01: its filter, envelopes and WIDTH, the same way)
         const bool widthMoves = shapeMod[ins].moves (kShapeWidth) && ! cin.isMidiOut() && ! cin.isCvOut();
@@ -3276,11 +3356,16 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
         if (mode != Mode::Stopped && song != nullptr)
         {
-            tickRemain -= 1.0;
-            if (tickRemain <= 0.0)
+            if (inner) { if (innerTick) { innerTick = false; tickRemain = innerRemain; doTick(); } }
+            else
             {
-                doTick();
-                tickRemain += samplesPerTick();
+                tickRemain -= 1.0;
+                if (tickRemain <= 0.0)
+                {
+                    doTick();
+                    tickRemain += samplesPerTick();
+                    if (rack.any()) tickSynths();
+                }
             }
             // MIDI clock: 24 a beat (4 lines a beat)
             if (mode != Mode::Stopped)
@@ -3291,6 +3376,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 else nextClock = (long long) std::ceil (ppq * 24.0 - 1e-9);
             }
             stepPhrases();   // (PHRASE: their next lines)
+            if (stepBusy)   // (item 34)
+            {
+                bool more = false;
+                for (int ch = 0; ch < kMaxTracks; ++ch) for (auto& h : stepHits[ch]) if (h.left >= 0) { if (h.left-- == 0) { voices[ch].lateBy = h.lateBy; processCell (ch, h.cell); } else more = true; }
+                stepBusy = more;
+            }
             // micro-moved notes (Mxx) start part-way through a line
             for (int ch = 0; ch < kMaxTracks; ++ch)
             {
@@ -3298,10 +3389,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 if (v.microDelay >= 0 && v.microDelay-- == 0)
                 {
                     Cell c = v.microCell;
+                    const long long at = v.microAt;
                     setInstrument (v, c.instr);
                     if (c.note == kNoteOff) releaseVoice (v);
                     else if (c.note > 0) triggerNote (v, c, ch);
                     v.microDelay = -1;
+                    if (v.microNextDelay >= 0) { v.microCell = v.microNext; v.microDelay = std::max<long long> (0, v.microNextDelay - at - 1); v.lateBy = v.microNextLate; v.microNextDelay = -1; v.microAt = at + 1 + v.microDelay; }
                 }
             }
         }
@@ -3351,7 +3444,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     continue;
                 }
                 const double rateMul = v.instr >= 0 ? rateFactor (song->instruments[(size_t) v.instr]) : 1.0;
-                const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateMul * v.pitchMul * v.tblPitch;
+                const double inc = kPaulaClock / std::max (kMinPeriod, v.outPeriod) / sampleRate * rateMul * v.pitchMul * v.tblPitch * lanePitch (v.instr);
                 float sl, sr;
                 renderVoice (v, inc, sl, sr, ch);
                 if (v.active || sl != 0.0f || sr != 0.0f)
@@ -3383,7 +3476,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     else
                     {
                         const auto& tin = song->instruments[(size_t) t.instr];
-                        const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch;
+                        const double inc = kPaulaClock / std::max (kMinPeriod, t.outPeriod) / sampleRate * rateFactor (tin) * t.pitchMul * t.tblPitch * lanePitch (t.instr);
                         blepBank = &tb;
                         renderVoice (t, inc, sl, sr, ch);
                         blepBank = nullptr;
@@ -3733,7 +3826,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             mixerEngine.extPauses = pz; mixerEngine.extSkips = sk; mixerEngine.extPaused = pzs; mixerEngine.extSkipped = sks;
         }
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
-        for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
+        if (! inner) for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)
         {
             if (stemAlign == nullptr)

@@ -129,6 +129,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     enginePage.onOptions = [this] { setView (View::Synth); };
     addChildComponent (enginePage);
+    drumLab.onAutomate = enginePage.onAutomate; drumLab.automationItems = enginePage.automationItems; setUpDrumLab();   // (item 34)
     bankDock.onStatus = [this] (const juce::String& m) { setStatus (m); };   // (MOD-V4 B)
     bankDock.onClose = [this] { setMixerModulation (false); };                // (M-5: MIXER MODULATION's CLOSE)
     bankDock.onSize = [this] (prv::ui::BankDock::Size z)
@@ -329,12 +330,14 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         items.add (proc.performing() ? "MODE: PERFORMANCE (CHANGE TO STUDIO - FULL DELAY COMPENSATION, EVERYTHING BACK)"
                                      : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
         items.add (automationTimingText (proc.song) + (proc.song.automationLegacy ? " (CORRECT IT...)" : " (BACK TO LEGACY...)"));   // (NEW-062 Option B)
+        items.add (noteTimingText (proc.song) + (proc.song.noteTimingLegacy ? " (CORRECT IT...)" : proc.song.usesNoteTiming() ? " (BACK TO LEGACY...)" : ""));
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
             if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 2) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseLatencyMode(); }); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 3) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseAutomationTiming(); }); return; }
+            if (safe != nullptr && a == (int) std::size (offsets) + 4) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseNoteTiming(); }); return; }
             if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
             const int o = offsets[a - 1];
             safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
@@ -732,7 +735,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::Theme::markDarkPage (stemsPanel);
     addChildComponent (stemsPanel);
     browser.onLoaded = [this] { refreshAll(); setView (returnView); };
-    browser.onClose = [this] { browser.padLayer = -1; setView (returnView); };
+    browser.onClose = [this] { browser.padLayer = browser.drumLane = -1; setView (returnView); };
     browser.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (sampleEditor);
     addChildComponent (browser);
@@ -1041,7 +1044,7 @@ void PaulaEditor::setView (View v)
     chords.setVisible (v == View::Chords);
     samplePage.setVisible (v == View::Sample);
     cvPage.setVisible (v == View::CvOut);
-    enginePage.setVisible (v == View::Engine);
+    showEnginePages();
     cvSources.setVisible (v == View::CvSources);
     radioPage.setVisible (v == View::Radio);
     breakPage.setVisible (v == View::Break);
@@ -1069,7 +1072,7 @@ void PaulaEditor::setView (View v)
     else if (v == View::Chords) chords.opened();
     else if (v == View::Sample) samplePage.opened();
     else if (v == View::CvOut) cvPage.opened();
-    else if (v == View::Engine) { enginePage.refresh(); enginePage.grabKeyboardFocus(); }
+    else if (v == View::Engine) { if (drumLab.isVisible()) drumLab.grabKeyboardFocus(); else { enginePage.refresh(); enginePage.grabKeyboardFocus(); } }
     else if (v == View::CvSources) cvSources.opened();
     else if (v == View::Radio) radioPage.opened();
     else if (v == View::Break) breakPage.opened();
@@ -1351,7 +1354,9 @@ void PaulaEditor::timerCallback()
     if (samplePage.isVisible() || proc.recorder.state() != prv::TakeRecorder::State::Idle) samplePage.tick();
     if (midiPage.isVisible()) midiPage.tick();
     if (cvPage.isVisible()) cvPage.tick();
+    if (proc.editorState.view == View::Engine && drumLab.isVisible() != drumLab.isLab()) { showEnginePages(); if (enginePage.isVisible()) enginePage.refresh(); }   // (another instrument picked, an UNDO)
     if (enginePage.isVisible()) enginePage.tick();
+    if (drumLab.isVisible() || drumLab.rendering()) drumLab.tick();
     if (const int db = modulationDockBank(); (db >= 0) != bankDock.isVisible() || (db >= 0 && db != bankDock.bank())) resized();   // (MOD-V4 B: another instrument, page)
     if (bankDock.isVisible()) bankDock.tick();
     if (matrix.isVisible()) { matrix.refresh(); matrix.tick(); }
@@ -1814,6 +1819,7 @@ int PaulaEditor::modulationDockBank() const
     const int i = st.instrument;
     if (i < 0 || i >= prv::kMixInstruments) return -1;
     const auto& in = proc.song.instruments[(size_t) i];
+    if (st.view == View::Engine && in.isDrumLab() && ! drumLab.modulationOpen) return -1;   // (item 34: its steps have the page; the dock is under it when MODULATION is pressed)
     if (st.view == View::Engine && prv::isBuiltinKey (in.pluginKey)) return i;
     if (st.view == View::SampleEdit && ! in.isPlugin()) return i;   // (PW.7, the approved sample page: the instrument's modulation under it too)
     if (v4 && ! in.isMidiOut() && ! in.isCvOut() && (st.view == View::Params || (st.view == View::Synth && in.isPlugin() && ! in.isBuiltin()))) return i;   // (PW.6: the same bank on every page of the instrument)
@@ -2168,6 +2174,7 @@ void PaulaEditor::resized()
     params.setBounds (main);
     if (mixerInset) mixer.setBounds (main);   // (PG-021: where PARAMS is)
     enginePage.setBounds (main);
+    drumLab.setBounds (main);
     {
         // LOAD's tabs over the sample browser, the plug-in list and the MIDI outputs: SAMPLES, VST / AU, MIDI OUT, CV OUT
         const int lit = loadTabShown();
@@ -2548,7 +2555,7 @@ void PaulaEditor::openLoad (int kind)
                 { "TG 101", "A CLASSIC MONOSYNTH: SAW, PULSE, SUB, SQUELCHY FILTER, PORTAMENTO, ARPEGGIO", prv::kTg101Key }, { "HELIX", "WAVETABLE SYNTH: TWO TABLES, TWO FILTERS, MACROS, 54 PRESETS", prv::kHelixKey },
                 { "CRAFTY", "A WAVETABLE MONOSYNTH WITH ARP, 64 PRESETS", prv::kCraftyKey }, { "PAD", "FOUR LAYERS: UNISON, SPLITS, VELOCITY LAYERS, LFOS, REVERB", prv::kPadKey },
                 { "GRANULAR", "GRAINS OF WAVETABLES, A SAMPLE OR THE INPUT: FREEZE, LFOS", prv::kGrainKey }, { "808", "DRUM MACHINE: BOOM KICK, SNARE, CLAP, HATS, COWBELL (C = KICK, D = SNARE...)", prv::kDrum808Key },
-                { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
+                { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "DRUM LAB", "SIXTEEN SAMPLE LANES, EIGHT STEP PATTERNS, ALL ON ONE TRACK", prv::kDrumLabKey }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
             std::vector<prv::ui::TilePage::Tile> tiles; int now = -1;
             for (int k = 0; k < (int) std::size (all); ++k) { tiles.push_back ({ all[k].name, all[k].detail, k }); if (all[k].key != nullptr && in.pluginKey == all[k].key) now = k; }
             synthTiles.showCancel = false; synthTiles.asRows = false;
@@ -2640,7 +2647,7 @@ void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
 {
     const int i = proc.editorState.instrument;
     auto made = std::make_shared<prv::Instrument>();
-    if (key == prv::kRaveKey) prv::makeRave (*made, raveType); else prv::makeBuiltin (*made, key);
+    if (key == prv::kRaveKey) prv::makeRave (*made, raveType); else if (key == prv::kDrumLabKey) prv::makeDrumLab (*made); else prv::makeBuiltin (*made, key);
     juce::Component::SafePointer<PaulaEditor> safe (this);
     prv::ui::askLoadInto (proc.song.instruments[(size_t) i], i, juce::String (made->pluginName) + (key == prv::kRaveKey ? " " + juce::String (prv::raveTypeName (raveType)) : juce::String()),
         [safe, made, i]
@@ -2658,16 +2665,18 @@ void PaulaEditor::makeBuiltinSynth (const std::string& key, int raveType)
 void PaulaEditor::makeBuiltinSynthNow (const std::string& key, int raveType)
 {
     const int i = proc.editorState.instrument;
-    proc.history.instrument (i, key == prv::kSubKey ? "SUB SYNTH" : key == prv::kReeseKey ? "REESE SYNTH" : key == prv::kRaveKey ? "RAVE SYNTH" : key == prv::kRomKey ? "ROM SYNTH" : key == prv::kMorphKey ? "MORPH SYNTH" : key == prv::kAcidKey ? "ACID SYNTH" : key == prv::kTg101Key ? "TG 101" : key == prv::kHelixKey ? "HELIX" : key == prv::kCraftyKey ? "CRAFTY" : key == prv::kPadKey ? "PAD SYNTH" : key == prv::kDrum808Key ? "808 DRUMS" : key == prv::kDrum909Key ? "909 DRUMS" : "GRANULAR SYNTH");
+    proc.history.instrument (i, key == prv::kSubKey ? "SUB SYNTH" : key == prv::kReeseKey ? "REESE SYNTH" : key == prv::kRaveKey ? "RAVE SYNTH" : key == prv::kRomKey ? "ROM SYNTH" : key == prv::kMorphKey ? "MORPH SYNTH" : key == prv::kAcidKey ? "ACID SYNTH" : key == prv::kTg101Key ? "TG 101" : key == prv::kHelixKey ? "HELIX" : key == prv::kCraftyKey ? "CRAFTY" : key == prv::kPadKey ? "PAD SYNTH" : key == prv::kDrum808Key ? "808 DRUMS" : key == prv::kDrum909Key ? "909 DRUMS" : key == prv::kDrumLabKey ? "TWISTED DRUM LAB" : "GRANULAR SYNTH");
     proc.withLock ([&] {
         proc.player.jamAllOff();
         if (key == prv::kRaveKey) prv::makeRave (proc.song.instruments[(size_t) i], raveType);
+        else if (key == prv::kDrumLabKey) prv::makeDrumLab (proc.song.instruments[(size_t) i]);
         else prv::makeBuiltin (proc.song.instruments[(size_t) i], key);
         for (auto& sl : proc.song.mixer.inst[i]) sl = prv::FxSlot {};
     });
     proc.updateMixerEffects();
     refreshAll();
     setView (View::Engine);
+    if (key == prv::kDrumLabKey) { setStatus ("INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " IS A TWISTED DRUM LAB - PICK A LANE, BROWSE SAMPLES, THEN CLICK STEPS"); return; }
     setStatus ("INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " IS A " + juce::String (key == prv::kSubKey ? "SUB" : key == prv::kReeseKey ? "REESE" : key == prv::kRaveKey ? "RAVE " + juce::String (prv::raveTypeName (raveType)) : key == prv::kRomKey ? juce::String ("ROM - LOAD ITS TONES' SAMPLES ON ITS PAGE") : key == prv::kMorphKey ? juce::String ("MORPH - PRESETS... HAS SOUNDS TO START FROM") : key == prv::kAcidKey ? juce::String ("ACID - C40 NOTES ARE ACCENTED, PRESETS... HAS SOUNDS") : key == prv::kTg101Key ? juce::String ("TG 101 - A MONOSYNTH; PRESETS... HAS SOUNDS, ARP ON ITS LAST TAB") : key == prv::kHelixKey ? juce::String ("HELIX - PICK A SOUND WITH PRESET, THEN SHAPE IT") : key == prv::kCraftyKey ? juce::String ("CRAFTY - PICK A SOUND WITH PRESET, THEN SHAPE IT") : key == prv::kPadKey ? juce::String ("PAD - FOUR LAYERS, ONE TAB EACH; PRESETS... HAS SOUNDS") : prv::isDrumKey (key) ? juce::String (key == prv::kDrum808Key ? "808" : "909") + " DRUM KIT - C KICK, C# RIM, D SNARE, D# CLAP, F CLOSED HAT, G OPEN HAT (ANY OCTAVE)" : "GRANULAR")
                + " - PLAY IT WITH THE NOTE KEYS; RIGHT-CLICK A CONTROL TO MAKE IT A KNOB (LXX...)");
 }
@@ -2696,21 +2705,13 @@ void PaulaEditor::makeChoppageNow()
 {
     // CHOPPAGE is hosted like a plug-in (its own S950 window), but comes with the app
     const int i = proc.editorState.instrument;
-    proc.capturePluginStates();
-    proc.history.instrument (i, "CHOPPAGE");
-    proc.withLock ([&] {
-        proc.player.jamAllOff();
-        auto& in = proc.song.instruments[(size_t) i];
-        const auto vol = in.volume;
-        in = prv::Instrument {};
-        in.volume = vol;
-        in.plugin = true;
-        in.pluginKey = prv::kChoppageKey;
-        in.pluginName = "CHOPPAGE";
-        in.name = "CHOPPAGE";
-        for (auto& sl : proc.song.mixer.inst[i]) sl = prv::FxSlot {};
-    });
-    proc.updateMixerEffects();
+    prv::Instrument made;   // (PR-AUD-001 rank 4: made here and changed over; the old one is freed after the lock)
+    made.volume = proc.song.instruments[(size_t) i].volume;
+    made.plugin = true;
+    made.pluginKey = prv::kChoppageKey;
+    made.pluginName = "CHOPPAGE";
+    made.name = "CHOPPAGE";
+    proc.loadClearingSettings (i, made, "CHOPPAGE");
     refreshAll();
     setView (View::Synth);
     synthPage.openWindow();   // (its panel, in the page)
@@ -3229,7 +3230,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
     {
         case View::SampleEdit: return sampleEditor.keyPressed (k);
         case View::Browser:    return browser.keyPressed (k);
-        case View::Engine:     return enginePage.keyPressed (k);
+        case View::Engine:     return drumLab.isVisible() ? drumLab.keyPressed (k) : enginePage.keyPressed (k);
         case View::Params:     return params.keyPressed (k);
         case View::Synth:      return synthPage.keyPressed (k);
         case View::MidiOut:    return midiPage.keyPressed (k);
@@ -3571,7 +3572,9 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (fades || throws)
+        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        else if (! proc.song.noteTimingLegacy && proc.song.usesNoteTiming()) { now = prv::kSongLevelPw11; why = " - IT HAS LATE, EARLY OR DELAYED NOTES IN THE CORRECTED TIMING: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before note timing)"; }
+        else if (fades || throws)
         {
             now = prv::kSongLevelPw9;
             why = " - IT USES " + juce::String (fades && throws ? "FADE OUT (E3 / EF) AND REVERB THROW (%)" : fades ? "FADE OUT (E3 / EF)" : "REVERB THROW (%)") + ": THIS FILE WON'T OPEN IN PW.8 OR EARLIER";
@@ -4829,6 +4832,33 @@ void PaulaEditor::setAutomationTiming (bool legacy)
     proc.withLock ([&] { proc.song.automationLegacy = legacy; });
     setStatus (legacy ? "AUTOMATION LANES: LEGACY TIMING - A TICK EARLY, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)"
                       : "AUTOMATION LANES CORRECTED: READ AT THE TICK YOU HEAR (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
+    refreshAll();
+}
+
+juce::String PaulaEditor::noteTimingText (const prv::Song& song)
+{
+    return song.noteTimingLegacy ? juce::String ("NOTES: LEGACY TIMING - SOME LATE NOTES LOST, DELAYED ONES AT FULL VOLUME, AS THIS SONG WAS SAVED")
+                                 : juce::String ("NOTES: CORRECTED TIMING - EVERY LATE, EARLY AND DELAYED NOTE AS WRITTEN");
+}
+void PaulaEditor::chooseNoteTiming()
+{
+    juce::Component::SafePointer<PaulaEditor> safe (this); const bool legacy = proc.song.noteTimingLegacy;
+    if (! legacy && ! proc.song.usesNoteTiming()) { setStatus ("NO NOTE IN THIS SONG PLAYS DIFFERENTLY EITHER WAY"); return; }
+    if (legacy)
+        choice.show (*this, "IN THIS SONG A LATE NOTE (MXX OR GROOVE) BEFORE AN EARLY ONE IS LOST, OR A DELAYED NOTE (EDX) IGNORES ITS CXX. CORRECT THEM?",
+                     { "CORRECT: PLAY THEM AS WRITTEN (THE SONG WILL SOUND DIFFERENT THERE; UNDO PUTS IT BACK; SAVED, IT NEEDS THIS VERSION OR LATER)", "KEEP THEM AS SAVED" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setNoteTiming (false); });
+    else
+        choice.show (*this, "THIS SONG'S LATE, EARLY AND DELAYED NOTES PLAY AS WRITTEN. GO BACK TO THE LEGACY TIMING, AS BUILDS BEFORE PLAYED THEM?",
+                     { "BACK TO LEGACY TIMING (UNDO PUTS IT BACK)", "KEEP THE CORRECTED TIMING" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setNoteTiming (true); });
+}
+void PaulaEditor::setNoteTiming (bool legacy)
+{
+    if (proc.song.noteTimingLegacy == legacy) return;
+    proc.history.settings (legacy ? "NOTE TIMING: LEGACY" : "NOTE TIMING: CORRECTED");
+    proc.withLock ([&] { proc.song.noteTimingLegacy = legacy; });
+    setStatus (legacy ? "NOTES: LEGACY TIMING, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)" : "NOTES CORRECTED: EVERY ONE AS WRITTEN (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
     refreshAll();
 }
 

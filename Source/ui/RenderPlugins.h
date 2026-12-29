@@ -12,6 +12,7 @@
 #include "../engine/BuiltinSynths.h"
 #include "../engine/Mixer.h"
 #include "../engine/Bounce.h"
+#include "../engine/DrumLabOps.h"
 
 namespace prv::ui
 {
@@ -115,6 +116,18 @@ inline void holdPlugins (HeldPlugins& h, const Song& song, double rate,
         if (auto sy = realSynth ? realSynth (i, in, rate) : nullptr) { sy->prepare (rate, MixerEngine::kMaxBlock); h.synths[i] = std::move (sy); h.names[1000 + i] = juce::String (in.pluginName).toUpperCase(); }
         else { leftOut.push_back (juce::String (in.pluginName).toUpperCase()); if (failedSynths != nullptr) failedSynths->push_back (i); }
     }
+    // (item 34) a DRUM LAB's lanes' own plug-ins, held the same way
+    for (int i = 0; i < kMaxInstruments; ++i)
+    {
+        const auto& in = song.instruments[(size_t) i]; if (! in.isDrumLab()) continue;
+        for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kInstInserts; ++k)
+        {
+            const auto& sl = in.kit.get()->song.mixer.inst[l][k]; if (sl.type != FxType::Plugin || sl.bypass || ! in.kit.get()->laneUsed (l)) continue;
+            const int at = lanePluginPlace (i, instrumentSlot (l, k));
+            if (auto e = realFx ? realFx (at, sl, rate) : nullptr) { e->prepare (rate); h.fx[at] = std::move (e); h.names[at] = juce::String (sl.pluginName).toUpperCase(); }
+            else leftOut.push_back (juce::String (sl.pluginName).toUpperCase());
+        }
+    }
     auto* hp = &h;
     fxOut = [hp] (int s, const FxSlot&, double) -> std::unique_ptr<Effect>
     {
@@ -124,7 +137,11 @@ inline void holdPlugins (HeldPlugins& h, const Song& song, double rate,
     };
     synthOut = [hp] (int i, const Instrument& in, double sr) -> std::unique_ptr<PluginSynth>
     {
-        if (in.isBuiltin()) return createBuiltinSynth (in, sr);   // (a built-in synth: plain C++, made where it plays)
+        if (in.isBuiltin()) return createBuiltinSynth (in, sr, [hp, i] (int s, const FxSlot&, double) -> std::unique_ptr<Effect>
+        {
+            const int at = lanePluginPlace (i, s); auto it = hp->fx.find (at); if (it == hp->fx.end() || ! hp->fxGiven.insert (at).second) return nullptr;
+            return std::make_unique<HeldEffect> (it->second.get(), &hp->watch, at);
+        });   // (a built-in synth: plain C++, made where it plays)
         auto it = hp->synths.find (i);
         if (it == hp->synths.end() || ! hp->synthsGiven.insert (i).second) return nullptr;
         return std::make_unique<HeldSynth> (it->second.get(), &hp->watch, 1000 + i);

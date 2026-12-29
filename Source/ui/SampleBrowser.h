@@ -16,6 +16,8 @@ public:
     ~SampleBrowser() override;
 
     std::function<void()> onLoaded;   // a sample went into the current instrument
+    int drumLane = -1;                // (item 34) >= 0: the sample goes into this lane of the DRUM LAB
+    std::function<bool (int lane, const Instrument&, const juce::File&)> onDrumLane;
     int padLayer = -1;                // (v0.85) >= 0: the sample goes into this PAD layer (its SAMPLE wave), not over the instrument
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onStatus;

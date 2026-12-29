@@ -116,6 +116,8 @@ add_library(prv_engine STATIC
     Source/engine/RadioFormats.cpp
     Source/engine/ChordDatabase.cpp
     Source/engine/BuiltinSynths.cpp
+    Source/engine/DrumLab.cpp
+    Source/engine/DrumLabOps.cpp
     Source/engine/ReeseSynth.cpp
     Source/engine/RaveSynth.cpp
     Source/engine/RomSynth.cpp
@@ -290,6 +292,8 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/LanePads.cpp
     Source/ui/PhraseView.cpp
     Source/ui/EnginePage.cpp
+    Source/ui/DrumLabPage.cpp
+    Source/ui/DrumLabEditor.cpp
     Source/ui/HelixTables.cpp
     Source/ui/LivePage.cpp
     Source/ui/VisualsPage.cpp
@@ -526,6 +530,18 @@ if(PRV_BUILD_TESTS)
         target_link_options(prv_file_test PRIVATE /STACK:8388608)
     endif()
     add_test(NAME files.robustness COMMAND prv_file_test)
+    # (item 34) TWISTED DRUM LAB: played against the same drums on tracks, its timing, its patterns' changes; its file, kits, exports and bounce
+    add_executable(prv_drumlab_test Tests/DrumLabTest.cpp)
+    target_link_libraries(prv_drumlab_test PRIVATE prv_engine)
+    add_test(NAME engine.drumlab COMMAND prv_drumlab_test)
+    set_tests_properties(engine.drumlab PROPERTIES LABELS "engine" TIMEOUT 900)
+    juce_add_console_app(prv_drumlab_file_test PRODUCT_NAME "prv_drumlab_file_test")
+    juce_generate_juce_header(prv_drumlab_file_test)
+    target_sources(prv_drumlab_file_test PRIVATE Tests/DrumLabFileTest.cpp Source/SongFile.cpp)
+    target_compile_definitions(prv_drumlab_file_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(prv_drumlab_file_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+    add_test(NAME engine.drumlabfile COMMAND prv_drumlab_file_test)
+    set_tests_properties(engine.drumlabfile PROPERTIES LABELS "engine" TIMEOUT 900)
     # (PW-WP3) projects, Song Notes.md, assets, archives, installers, storage places: made, moved, damaged and interrupted on purpose
     juce_add_console_app(prv_project_test PRODUCT_NAME "prv_project_test")
     juce_generate_juce_header(prv_project_test)
@@ -644,6 +660,10 @@ if(PRV_BUILD_TESTS)
     target_link_libraries(prv_drum_click_test PRIVATE PaulasRevenge prv_engine)
     add_test(NAME drums.rehit COMMAND prv_drum_click_test)
     set_tests_properties(drums.rehit PROPERTIES LABELS "engine;quick" TIMEOUT 120)
+    add_executable(prv_notetiming_test Tests/NoteTimingTest.cpp)   # (NEW-102, NEW-103)
+    target_link_libraries(prv_notetiming_test PRIVATE prv_engine)
+    add_test(NAME engine.notetiming COMMAND prv_notetiming_test)
+    set_tests_properties(engine.notetiming PROPERTIES LABELS "engine;quick" TIMEOUT 120)
     add_executable(prv_heritage_test Tests/HeritageTest.cpp)
     target_include_directories(prv_heritage_test PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
     target_compile_definitions(prv_heritage_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)

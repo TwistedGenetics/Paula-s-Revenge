@@ -37,6 +37,7 @@ void LogoMark::paint (juce::Graphics& g)
     const auto& t = modern::live(); const auto still = modern::polar::col::of (0x4bcbf5); const auto shape = outline (area, px); const auto b = shape.getBounds();
     // the band: a soft hump that enters at one end and leaves at the other, so nothing jumps where a passage ends. In the colours tracks wear (the scheme's)
     const double p = phase - std::floor (phase); const auto band = t.trackColour[(size_t) (1 + (int) std::floor (phase) * 2) % 8];
+    if (p <= 0.0) { g.setColour (still); g.strokePath (shape, stroke (px)); return; }   // (between two passages: the still mark's own drawing, whatever a platform makes of a gradient of one colour - NEW-104)
     auto along = [&] (bool back, bool over)   // (over: the band alone, so the outline under it isn't drawn twice)
     {
         juce::ColourGradient gr (still, b.getX(), 0, still, b.getRight(), 0, false); gr.clearColours();

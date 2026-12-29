@@ -3,6 +3,7 @@
 #include "engine/BuiltinSynths.h"
 #include "PluginProcessor.h"
 #include "engine/SongOps.h"
+#include "engine/DrumLabOps.h"
 #include "engine/FxIdentity.h"
 #include "engine/StretchSync.h"
 #include "Diagnostics.h"
@@ -53,13 +54,18 @@ PaulaProcessor::PaulaProcessor()
     followClock = prv::prefs().getBoolValue ("followMidiClock", false);
     monitorLevel.store (juce::jlimit (0.0f, 1.0f, (float) prv::prefs().getDoubleValue ("monitorLevel", 1.0)), std::memory_order_relaxed);   // (PW.4 C04)
     player.setSong (&song);
+    static_assert (prv::kLanePluginBase > prv::kTotalSlots && prv::lanePluginPlace (prv::kMaxInstruments, 0) < (1 << 20));   // (PluginHost's instruments start there)
     player.mixer().pluginFactory = [this] (int slot, const prv::FxSlot& s, double sr) { return pluginHost.create (slot, s, sr); };
-    pluginHost.onAsyncReady = [this] (int slot) { reloadMixerSlot (slot); };
+    pluginHost.onAsyncReady = [this] (int slot)
+    {
+        if (slot < prv::kLanePluginBase) { reloadMixerSlot (slot); return; }
+        const int i = (slot - prv::kLanePluginBase) / prv::kTotalSlots; if (auto* lab = labAt (i)) { withLock ([&] { lab->mixer().invalidate ((slot - prv::kLanePluginBase) % prv::kTotalSlots); }); syncLab (i); }   // (item 34)
+    };
     pluginHost.onAsyncSynthReady = [this] (int i) { reloadInstrumentPlugin (i); };   // (NEW-039: an AUv3 instrument loaded in the background)
     player.synths().factory = [this] (int i, const prv::Instrument& in, double sr)
     {
         if (in.isCvOut()) return std::unique_ptr<prv::PluginSynth> (std::make_unique<prv::CvOutSynth>());
-        if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr);
+        if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr, lanePlugins (i));
         return in.isMidiOut() ? midiHost.createSynth (in, sr) : pluginHost.createSynth (i, in, sr);
     };
     // (only with a message loop: the command-line tools have none)
@@ -71,7 +77,7 @@ std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, do
     // (renders leave MIDI-out instruments out)
     return [this] (int i, const prv::Instrument& in, double sr) -> std::unique_ptr<prv::PluginSynth>
     {
-        if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr);
+        if (in.isBuiltin()) return prv::createBuiltinSynth (in, sr, pluginFactory());
         if (in.isMidiOut() || in.isCvOut()) return nullptr;
         juce::ignoreUnused (i);
         auto s = pluginHost.createSynth (-1, in, sr);   // (NEW-039: a render's own copy - never a background load of the live one's)
@@ -140,7 +146,30 @@ juce::AudioPluginInstance* PaulaProcessor::hostedInstanceFor (int target) const
         auto* syn = dynamic_cast<prv::PluginSynthImpl*> (const_cast<PaulaProcessor*> (this)->player.synths().at (i));
         return syn != nullptr ? &syn->instance() : nullptr;
     }
+    if (const int at = target - prv::kLanePluginBase; at >= 0 && at < prv::kMaxInstruments * prv::kTotalSlots)   // (item 34: an effect on a DRUM LAB's lane)
+        for (int i = at / prv::kTotalSlots, s = at % prv::kTotalSlots, l = 0; l < prv::kDrumLanes; ++l)
+            for (int k = 0; k < prv::kInstInserts; ++k)
+                if (prv::instrumentSlot (l, k) == s)
+                {
+                    if (! prv::drumLabAt (song, i) || song.instruments[(size_t) i].kit.get()->song.mixer.inst[l][k].type != prv::FxType::Plugin) return nullptr;
+                    auto* pe = const_cast<PaulaProcessor*> (this)->lanePluginAt (i, l, k); return pe != nullptr ? &pe->instance() : nullptr;
+                }
     return nullptr;
+}
+
+std::pair<juce::AudioPluginInstance*, int> PaulaProcessor::laneDialAt (int target, int param) const
+{
+    const int i = target - prv::kAutoInstrumentBase, l = param / prv::kDrumLaneParams, k = param % prv::kDrumLaneParams;
+    if (param < 0 || ! prv::drumLabAt (song, i)) return { nullptr, -1 };
+    const auto* h = prv::drumLaneDial (*song.instruments[(size_t) i].kit.get(), l, k); if (h == nullptr) return { nullptr, -1 };
+    auto* inst = hostedInstanceFor (prv::lanePluginPlace (i, prv::instrumentSlot (l, (k - prv::dpFx) / prv::kFxParams)));
+    return inst != nullptr && h->index >= 0 && h->index < inst->getParameters().size() ? std::make_pair (inst, h->index) : std::pair<juce::AudioPluginInstance*, int> { nullptr, -1 };
+}
+float PaulaProcessor::hostedValueNow (int target, int param) const
+{
+    auto* inst = hostedInstanceFor (target); int p = param;
+    if (inst == nullptr) std::tie (inst, p) = laneDialAt (target, param);
+    return inst != nullptr && p >= 0 && p < inst->getParameters().size() ? std::clamp (inst->getParameters()[p]->getValue(), 0.0f, 1.0f) : -1.0f;
 }
 
 std::vector<juce::String> PaulaProcessor::resolveHostedRoutes()
@@ -210,6 +239,12 @@ void PaulaProcessor::capturePluginStates()
     for (int i = 0; i < prv::kMaxInstruments; ++i)
     {
         if (! song.instruments[(size_t) i].isPlugin()) continue;
+        if (song.instruments[(size_t) i].isDrumLab())   // (item 34: its lanes' own)
+        {
+            for (int l = 0; l < prv::kDrumLanes; ++l) for (int k = 0; k < prv::kInstInserts; ++k)
+                if (auto* p = lanePluginAt (i, l, k)) { auto st = p->state(); withLock ([&] { song.instruments[(size_t) i].kit.get()->song.mixer.inst[l][k].pluginState = std::move (st); }); }
+            continue;
+        }
         if (auto* s = synthAt (i))
         {
             auto st = s->state();
@@ -360,8 +395,40 @@ juce::String PaulaProcessor::bufferAdvice() const
 
 // (CP11 review A) effects that finished fading out after being removed or replaced while playing: freed here, on the message thread
 // (never on the audio thread), and the editors told as when they were swapped out
+prv::DrumLabSynth* PaulaProcessor::labAt (int i) { return prv::drumLabAt (song, i) ? dynamic_cast<prv::DrumLabSynth*> (player.synths().at (i)) : nullptr; }
+
+// (item 34) a DRUM LAB's lanes have effects of their own: made outside the lock and swapped in, as the mixer's are
+std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> PaulaProcessor::lanePlugins (int i)
+{
+    return [this, i] (int slot, const prv::FxSlot& s, double sr) { return pluginHost.create (prv::lanePluginPlace (i, slot), s, sr); };
+}
+prv::PluginEffect* PaulaProcessor::lanePluginAt (int i, int lane, int k)
+{
+    auto* lab = labAt (i); return lab != nullptr ? dynamic_cast<prv::PluginEffect*> (lab->mixer().effectAt (prv::instrumentSlot (lane, k))) : nullptr;
+}
+void PaulaProcessor::syncLab (int i)
+{
+    auto* lab = labAt (i);
+    if (lab == nullptr) return;
+    auto changes = lab->mixer().plan (song.instruments[(size_t) i].kit.get()->song.mixer);
+    if (! changes.empty()) { std::vector<std::unique_ptr<prv::Effect>> gone; withLock ([&] { lab->mixer().apply (changes, gone); }); }
+    // (each dial where its plug-in has that parameter now, by its ID; not there any more: it turns nothing)
+    for (int l = 0; l < prv::kDrumLanes; ++l)
+        for (int k = 0; k < prv::kInstInserts; ++k)
+            if (auto& f = song.instruments[(size_t) i].kit.get()->song.mixer.inst[l][k]; f.type == prv::FxType::Plugin && ! f.dials.empty())
+                if (auto* pe = lanePluginAt (i, l, k))
+                    for (auto& h : f.dials)
+                        if (! h.id.empty()) if (const int at = prv::PluginHost::parameterId (pe->instance(), h.index).toStdString() == h.id ? h.index : prv::PluginHost::parameterIndexForId (pe->instance(), juce::String (h.id)); at != h.index) withLock ([&] { h.index = at; });
+}
+
 void PaulaProcessor::collectFadedEffects()
 {
+    for (int i = 0; i < prv::kMaxInstruments; ++i)
+        if (auto* lab = labAt (i))   // (item 34: a DRUM LAB's lanes' effects, the same way)
+        {
+            if (lab->mixer().changesDeferred()) { lab->mixer().clearDeferred(); syncLab (i); }
+            if (lab->mixer().fadedToCollect()) { std::vector<std::unique_ptr<prv::Effect>> gone; withLock ([&] { lab->mixer().collectFaded (gone); }); }
+        }
     // (CP12 review A) changes that waited for a slot's fade (or a free one): made now
     if (player.mixer().changesDeferred()) { player.mixer().clearDeferred(); updateMixerEffects(); }
     if (! player.mixer().fadedToCollect()) return;
@@ -373,7 +440,8 @@ void PaulaProcessor::collectFadedEffects()
 
 void PaulaProcessor::updateMixerEffects()
 {
-    withLock ([this] { prv::fxid::ensure (song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
+    withLock ([this] { prv::fxid::ensure (song); for (auto& in : song.instruments) if (in.isDrumLab()) prv::fxid::ensure (in.kit.get()->song); });   // (mixer stage 1: a new effect's id, copies told apart, new targets bound)
+    for (int i = 0; i < prv::kMaxInstruments; ++i) syncLab (i);
     if (performing() || ! perfSkippedIds.empty()) refreshPerformanceSkip();   // (D16: by identity - another effect in a skipped one's slot is never taken out)
     InstancesChangedNotice notice { pluginHost };
     std::vector<std::unique_ptr<prv::Effect>> old;
@@ -400,14 +468,14 @@ juce::StringArray PaulaProcessor::refreshStretches()
         const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
         if (! want && ! in.stretchSrc.empty())
         {
-            withLock ([&] { prv::stretch::restore (in); });
+            { decltype (in.data) l, r; withLock ([&] { l.swap (in.data); r.swap (in.dataR); prv::stretch::restore (in); }); }   // (PR-AUD-001 rank 5: the stretched copy freed after the lock)
             said.add ("STRETCH OFF: INSTRUMENT " + hex + " IS ITS ORIGINAL AGAIN");
             continue;
         }
         if (! want) continue;
         if (prv::stretch::edited (in))
         {
-            withLock ([&] { prv::stretch::bake (in); });
+            { decltype (in.stretchSrc) was; withLock ([&] { std::swap (was, in.stretchSrc); prv::stretch::bake (in); }); }
             said.add ("INSTRUMENT " + hex + " WAS EDITED: ITS STRETCH IS KEPT AS THE SAMPLE (STRETCH OFF)");
             continue;
         }
@@ -525,11 +593,12 @@ void PaulaProcessor::loadClearingSettings (int i, prv::Instrument& made, const j
     if (i < 0 || i >= prv::kMaxInstruments) return;
     capturePluginStates();
     history.instrument (i, label);
+    prv::FxSlot were[prv::kInstInserts];
     withLock ([&]
     {
         player.jamAllOff();
         std::swap (song.instruments[(size_t) i], made);
-        if (i < prv::kMixInstruments) for (auto& sl : song.mixer.inst[i]) sl = prv::FxSlot {};
+        if (i < prv::kMixInstruments) for (int k = 0; k < prv::kInstInserts; ++k) std::swap (song.mixer.inst[i][k], were[k]);
     });
     made = prv::Instrument {};   // (the old instrument freed here, after the lock)
     updateMixerEffects();

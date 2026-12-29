@@ -22,6 +22,7 @@ public:
     ~PluginParamList() override;
 
     void setTarget (int target);             // a slot holding a plug-in, or kAutoInstrumentBase + instrument (a plug-in instrument); -1: none
+    void setLane (int instrument, int lane, int insert);   // (item 34) a plug-in on a DRUM LAB's lane: what moves its dials is the lab's own parameters, so only a parameter on a dial is modulated or automated
     int  target() const { return tgt; }
     void refresh();                          // the plug-in's parameters again, through the search
     void setSearch (const juce::String&);
@@ -57,7 +58,9 @@ public:
 
 private:
     PaulaProcessor& proc;
-    int tgt = -1, picked = -1;
+    int tgt = -1, picked = -1, laneIns = -1, laneAt = 0;   // (laneAt: its first dial, as the lab's parameter)
+    int modTarget() const { return laneIns < 0 ? tgt : kAutoInstrumentBase + laneIns; }
+    int modParam (int paramIndex) const;     // (-1: on a lane, and on none of its dials)
     bool learn = false, watching = false;
     juce::TextEditor search;
     PixButton learnBtn { "LEARN", true };

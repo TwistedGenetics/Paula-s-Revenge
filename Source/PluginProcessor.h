@@ -20,6 +20,7 @@
 #include "ChordPrefs.h"
 #include "RadioHost.h"
 
+namespace prv { class DrumLabSynth; }
 class PaulaProcessor : public juce::AudioProcessor
 {
 public:
@@ -109,6 +110,10 @@ public:
 
     // Make the mixer's effect objects match song.mixer (message thread; call after
     // changing an effect type, loading, undo).
+    void syncLab (int instrument);
+    std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> lanePlugins (int instrument);
+    prv::PluginEffect* lanePluginAt (int instrument, int lane, int insert);   // null: none there, or it isn't loaded
+    prv::DrumLabSynth* labAt (int instrument);   // (item 34) the DRUM LAB playing there; null: it isn't one
     void collectFadedEffects();   // (CP11 review A: effects faded out after being removed / replaced, freed off the audio thread)
     void updateMixerEffects();
     // Copy each loaded plug-in's own settings into the song (before saving, rendering, undo steps)
@@ -121,6 +126,9 @@ public:
     // the banks' routes on hosted parameters, found again by their IDs: each route's index brought up to date, or marked missing (kept, moving
     // nothing). Message thread; returns what is missing ("TRACK 3 PRV FX A: CUTOFF - NO PARAMETER cutoff-hz"), kept in hostedMissing too
     std::vector<juce::String> resolveHostedRoutes();   // (and the lanes drawn on hosted parameters)
+    // (item 34) one of the five dials of a plug-in on a DRUM LAB's lane, as the lab's own parameter: the plug-in and the parameter's index (nullptr / -1: not one)
+    std::pair<juce::AudioPluginInstance*, int> laneDialAt (int target, int param) const;
+    float hostedValueNow (int target, int param) const;   // (0 .. 1; -1: not a hosted plug-in's) what a new route swings from
     std::string hostedParamId (int target, int param) const;   // a hosted parameter's ID ("" when the target isn't a loaded hosted plug-in)
     std::vector<juce::String> hostedMissing;
     // force a plug-in slot to load again (DEFAULTS, or after a background load)

@@ -840,6 +840,7 @@ A fade acts on **the sound already playing** on the track, never on the note you
 
 * **No note on the step:** the sound fades to silence. `EF8` closes it in 20 ms; `E36` takes six ticks, in time with the song.
 * **A note on the step:** the old sound fades *under* the new note, which starts on time and at full level. `EF3` or `EF5` on a retriggered break takes the edge off the join; `EFD` lets one bass note melt into the next.
+* **Note timing (new and old songs):** a late note (`Mxx` or groove) followed by an early one on the next line now plays both, and an `EDx` note takes the volume of a `Cxx` on its line. A song saved by an earlier version that has such notes keeps sounding as it did: right-click **SONG** -> **NOTES: LEGACY TIMING** to correct it, and the same line to go back. One undo step. A song that uses the correction needs this version or later to open; every other song is saved as before.
 * With `EDx` the fade waits for the delayed note. An OFF doesn't cut a fade short. `E9x` carries on inside one: a fading ratchet. A fade in both effect columns: the shorter one.
 * Samples only. Synths and plug-ins have their own release.
 * A song with a fade in it won't open in earlier versions: the first time you save one, the older file is kept beside it.
@@ -1107,7 +1108,7 @@ An instrument's **EQ AND EFFECTS** page has **MACROS**: four knobs, **MACRO 1–
 
 **View → Follow MIDI Clock** makes another app or a drum machine lead: the tempo follows the clock on the MIDI input (24 a beat; a steady average, so a jittery clock still gives a steady tempo), **Start** plays the song from the top, **Continue** carries on from the last Song Position Pointer, **Stop** stops. Turn on the MIDI input device in Audio/MIDI Settings. The status line shows the tempo it's following. (Ableton Link isn't built in: its free licence is the GPL.)
 
-## Built-in synths: SUB, REESE, RAVE, ROM, MORPH, ACID, TG 101, HELIX, CRAFTY, PAD, GRANULAR, 808, 909 and CHOPPAGE
+## Built-in synths: SUB, REESE, RAVE, ROM, MORPH, ACID, TG 101, HELIX, CRAFTY, PAD, GRANULAR, 808, 909, DRUM LAB and CHOPPAGE
 
 **Presets:** every built-in synth's page has **PRESETS...** (next to CLOSE): the synth's own (RAVE's nine sounds and five layered ones; SUB's, REESE's, MORPH's, ACID's, PAD's and GRANULAR's ten; HELIX's 54; CRAFTY's 64; TG 101's fourteen; for ROM, **DEFAULTS**) and yours. **SAVE THESE SETTINGS AS MY PRESET...** keeps the synth's settings under a name on this computer, so they're there for that synth in any song (**MY ...** in the list); **DELETE ONE OF MY PRESETS...** removes one. Picking a preset is one undo step. (To keep a whole instrument - the synth with its EQ, effects and knobs - use SAVE INSTRUMENT... - see Saving instruments.)
 
@@ -1269,6 +1270,19 @@ Up to 16 notes at once; when it's full, the oldest fades out in a few millisecon
 * **ARPEGGIO**: **ARP OFF**, **UP**, **DOWN** or **UP+DOWN** over the keys held, **STEP** (1/4 to 1/32, triplets too) at the song's tempo, **OCTAVES** (1, 2 or 3), **GATE** (how long each step plays), **HOLD ON** (it keeps going with the keys up, until the song stops or all notes go off). A chord command (`#`) or notes on several tracks gives it a chord to play.
 
 **PRESETS...** has fourteen: TG BASS, RUBBER SUB BASS, RAVE STAB, ACID 101, BLEEP, PWM LEAD, SQUELCH LEAD, SQUARE WOBBLE (the LFO synced to 1/8s), ZAP TOM (just the filter whistling), NOISE SNARE, ARP RAVE, ORGAN GATE, RES SWEEP and MINI HOOVER.
+
+### TWISTED DRUM LAB
+
+A drum machine for your own samples: up to 16 drums and eight step patterns, all heard through **one track**. LOAD → **BUILT-IN SYNTH** → DRUM LAB.
+
+* **Samples:** pick a lane, then **BROWSE SAMPLES**, drop files from the Finder on the lanes, or **FROM AN INSTRUMENT** for a copy of one the song has. A new sample keeps the lane's settings.
+* **Steps:** click for on or off, drag up or down for velocity, right-click to select. A selected step has **VELOCITY**, **PITCH**, **ROLL** (2 to 6 hits), **DELAY** (1 to 5 ticks) and one tracker command. **M** mutes a lane, **S** solos it.
+* **Patterns:** 2, 4 or 8 bars of 16 steps. **COPY**, **PASTE**, **CLEAR**; **MORE** duplicates, saves and loads one. **KIT** saves and loads the whole kit.
+* **In the song:** drag a pattern's number onto a line of a track. The notes C-3 to G-3 are patterns 1 to 8. A pattern repeats until a note-off, another pattern, or another instrument's note on that track. Double-click its note to edit it. A pattern asked for while one plays comes in at once, at the next bar or at the pattern's end, as the page says.
+* **The lane:** pitch, start and end, filter and envelope on **SOUND**; **LOOP AND EQ**; four **EFFECTS**, the tracker's own or a VST / AU plug-in. **MODULATION** opens the instrument's LFOs and envelopes: they, and automation, move any of the lane's knobs. A plug-in has five dials here: **LEARN** one, move a control in the plug-in's window, and that dial can be modulated and automated too.
+* **EXPORT, TO TRACKER:** the pattern written out as ordinary notes and instruments. What it needs is shown first, and nothing is written unless all of it fits. All on one track is written only when it sounds exactly the same; otherwise give each lane a track, or use AS AUDIO. Tracks and instrument numbers that look empty but are set up or used in the song are left alone. **AS AUDIO:** into a new instrument, a WAV file, a file for each lane, or only the soloed lanes.
+* Commands that move the whole song (F, B, D, E6, EE) and the sends (`!`, `%`) go beside the pattern's note in the tracker, not in a step.
+* A song with a Drum Lab doesn't open in builds before it. The first save over an older file keeps that file beside it.
 
 ### 808 and 909
 

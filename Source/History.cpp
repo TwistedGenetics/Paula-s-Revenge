@@ -1,5 +1,6 @@
 #include <algorithm>
 // Paula's Revenge - one undo/redo history for every page
+#include "engine/DrumLab.h"
 #include "History.h"
 #include "PluginProcessor.h"
 #include "engine/SongOps.h"
@@ -41,6 +42,7 @@ History::Entry History::capture (Kind kind, int index) const
                 for (int k = 0; k < prv::kInstMacros; ++k) (*e.instMacro)[(size_t) k] = song.mixer.instMacro[e.index][k];
             }
             e.bytes = (e.inst->data.size() + e.inst->dataR.size()) * sizeof (int16_t) + 256;
+            if (const auto* k = e.inst->kit.get()) { e.bytes += 700000; for (const auto& l : k->song.instruments) e.bytes += (l.data.size() + l.dataR.size()) * sizeof (int16_t); }   // (item 34: a kit goes whole, its lanes' samples with it)
             break;
         case Kind::Mixer:
             e.mix = std::make_shared<prv::MixerSettings> (song.mixer);
@@ -87,7 +89,7 @@ History::Entry History::capture (Kind kind, int index) const
             s->trackNames = song.trackNames;
             s->notes = song.notes;
             s->tableCommands2 = song.tableCommands2;
-            s->automationLegacy = song.automationLegacy;
+            s->automationLegacy = song.automationLegacy; s->noteTimingLegacy = song.noteTimingLegacy;
             s->chords = song.chords; s->chordsLegacy = song.chordsLegacy;
             std::copy (std::begin (song.cvSources), std::end (song.cvSources), s->cvSources);
             s->cvFullScale = song.cvFullScale; s->cvDelayMs = song.cvDelayMs;
@@ -282,7 +284,7 @@ void History::apply (Entry& e)
                 song.trackNames = s.trackNames;
                 song.notes = s.notes;
                 song.tableCommands2 = s.tableCommands2;
-                song.automationLegacy = s.automationLegacy;
+                song.automationLegacy = s.automationLegacy; song.noteTimingLegacy = s.noteTimingLegacy;
                 song.chords = s.chords; song.chordsLegacy = s.chordsLegacy;
                 std::copy (std::begin (s.cvSources), std::end (s.cvSources), song.cvSources);
                 song.cvFullScale = s.cvFullScale; song.cvDelayMs = s.cvDelayMs;

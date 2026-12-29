@@ -13,7 +13,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-4 (S950/S1000 receive, in-place instrument replacement) proposed, not changed. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration."
+   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-5 (S950/S1000 receive, an instrument replaced in place, STRETCH off / kept) corrected 29 Dec 2026 (PW.11, Linux): made outside the lock, changed over inside, the old freed after it. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration."
   },
   {
    "id": "PR-AUD-002",
@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-104",
+   "title": "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo",
+   "priority": "L",
+   "location": "Source/ui/LogoMark.cpp (drawn as a component of its own; the still one with the top bar)",
+   "disposition": "CONFIRMED",
+   "evidence": "Native run 52453165893 (PW.10 studio build): the check fails in both schemes, inside the mark only (18 x 16 to 21 x 18 pixels). On Linux the two are identical. How far apart isn't known: the check now says it.",
+   "plan": "Looks only, and the animated logo is off by default. Delivered and said. The likely cause, not shown: macOS smooths the two drawings' edges differently.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. The Mac's difference was never measured; native NOT RUN, so not confirmed there."
+  },
+  {
    "id": "NEW-103",
    "title": "A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost",
    "priority": "L",
@@ -2560,8 +2574,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."
+   "class": "CORRECTED",
+   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
   },
   {
    "id": "NEW-102",
@@ -2574,8 +2588,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs play, so it waits for a decision."
+   "class": "CORRECTED",
+   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
   },
   {
    "id": "NEW-101",

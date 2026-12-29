@@ -257,6 +257,22 @@ public:
         const uint64_t m = instSolo.load (std::memory_order_relaxed);
         return m != 0 && (instrument < 0 || instrument >= kMaxInstruments || ((m >> instrument) & 1) == 0);
     }
+    // (item 34) a Player inside an instrument (DRUM LAB): it has no clock of its own - runTick is the song's tick, at the sample render() starts with - and no output
+    // stage: what it plays goes into the song's own channel. steps: its lines' rolls and delays. All off in the song's own Player, which never sets them
+    bool inner = false; const struct StepSource* steps = nullptr;
+    // ... and what the song's modulation and automation add to each lane's own knobs: null in every other Player (nothing read, nothing changed)
+    struct LaneMove { bool any = false, volFull = false; float vol = 1.0f, pan = 0.0f, start = 0.0f, end = 0.0f, loopStart = 0.0f, loopLen = 0.0f; double pitch = 1.0; uint32_t shapeOn = 0; float shape[kModInstShapes] {}; };
+    const LaneMove* laneMoves = nullptr; static constexpr int kLaneMoves = 16;
+    const LaneMove* laneMove (int ins) const { return laneMoves != nullptr && ins >= 0 && ins < kLaneMoves && laneMoves[ins].any ? laneMoves + ins : nullptr; }
+    bool laneFull[kLaneMoves] {};       // (VOLUME set to nothing and moved: vol is the level itself, over a full VOL - volFull)
+    float laneLoop[kLaneMoves][2] {};   // (LOOP START / LENGTH moved: as they were when the drum was struck)
+    double lanePitch (int ins) const { const auto* m = laneMove (ins); return m != nullptr ? m->pitch : 1.0; }
+    void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }
+    void startInner (int newBlock);                          // that block from its top, at the next tick; what sounds rings on
+    void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on
+    bool innerAtLine() const { return tick == 0 && firstTickOfRow; }
+    int  innerLine() const { return line; }
+    void strikeTrack (int ch, const Cell& c) { if (song != nullptr && ch >= 0 && ch < kMaxTracks) { const auto m = mode; if (rowLen <= 0) rowLen = samplesPerTick() * speed; processCell (ch, c); if (mode != m) setMode (m); } }
     bool forceMixPath = false;    // tests (and stem renders): use the mixer path even when flat
     CvBus cv;                     // CV out: the app points this at the interface's outputs for each render (all null: no CV)
 
@@ -435,6 +451,7 @@ private:
         int    fltType = -1; float fltCutoff = 20000.0f, fltRes = -1.0f;   // H/L/W/Q overrides
         float  drive = 0.0f; int crushBits = 0;    // Oxx / Zxx
         Cell   microCell; long long microDelay = -1; bool earlyDone = false;  // Mxx
+        Cell   microNext; long long microNextDelay = -1, microAt = 0; double microNextLate = 0;   // (NEW-102) a second one waiting in the same line
         // a plug-in instrument's note on this track
         int    synthNote = -1, synthInstr = -1, synthVel = 100, lastBend = 8192;
         int    synthLineVol = 0;   // (v0.86) the note's line had a Cxx (1) or not (0) - ACID's accent
@@ -564,6 +581,7 @@ private:
     bool clockStartPending = false;
     bool clockOwner[kMaxInstruments] {};
     void updateSynths (int numSamples);
+    void tickSynths();
     void sendClock (int kind, int offset);
     double positionInBeats (int seqPos, int line) const;
     bool isSynthVoice (const Voice& v) const;
@@ -610,6 +628,10 @@ private:
     void tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int& trem, int& arp);
     void tickEffects (int ch);
     void scheduleEarlyNotes();
+    bool innerTick = false; double innerRemain = 0.0;
+    struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][6]; bool stepBusy = false;
+    void stepRow (int ch, const Cell& c, int hits, int late);
+    void queueMicro (Voice&, const Cell&, long long delay, double lateBy);
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;

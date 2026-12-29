@@ -16,6 +16,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/ModMatrix.h"
 #include "ui/PolarNav.h"
 #include "ui/BouncePanel.h"
+#include "ui/DrumLabPage.h"
 #include "ui/RangeExportPanel.h"
 #include "ui/RenderJob.h"
 #include "ui/Widgets.h"
@@ -88,6 +89,7 @@ public:
     prv::ui::RadioPage& getRadio() { return radioPage; }
     prv::ui::SynthPage& getSynthPage() { return synthPage; }
     prv::ui::EnginePage& getEnginePage() { return enginePage; }
+    prv::ui::DrumLabPage& getDrumLab() { return drumLab; }
     bool cycleInstrumentPages (int dir);              // (v0.79) Tab: EDIT > EQ/FX > PARAMS > the pattern
     void showLoadMenu();                              // (v0.79) LOAD: SAMPLE, BUILT-IN SYNTH, VST3 / AU, SAVED, MIDI OUT, CV OUT, RECORD
     void makeBuiltinSynth (const std::string& key, int raveType = 0);   // the current instrument becomes SUB / REESE / GRANULAR / RAVE (that sound) - its page opens
@@ -450,6 +452,7 @@ public:
     void chooseAutomationTiming();
     void setAutomationTiming (bool legacy);
     static juce::String automationTimingText (const prv::Song&);
+    static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);
@@ -528,6 +531,10 @@ private:
     prv::ui::SynthPage synthPage;
     prv::ui::MidiOutPage midiPage;
     prv::ui::EnginePage enginePage { proc };
+    prv::ui::DrumLabPage drumLab { proc };               // (item 34) where the page above is, for a TWISTED DRUM LAB
+    void showEnginePages();                              // the one the instrument needs
+    void setUpDrumLab(); void dropDrumPattern (int pattern, int block, int line, int track, bool replace); void exportDrumPattern (const prv::DrumExportAsk&);
+    struct DragNote : juce::Component { juce::String text; juce::Rectangle<int> target; void paint (juce::Graphics&) override; } drumDrag;
   public:
     // (MOD-V4 B, M-1) the modulation dock under a focused page: POLAR, an instrument's EDIT (a built-in synth) or its EQ / FX page - the
     // tracker's panels hidden while it shows (restored on leaving), the instrument's bank at the bottom. -1: no dock here

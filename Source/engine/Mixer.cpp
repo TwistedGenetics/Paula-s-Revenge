@@ -1066,7 +1066,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     const bool modsOn = m.mods.any() || m.anyInstMacro();
     bool banksOn = false;   // (MOD-V4) any bank with a route
     for (const auto* b : bankOf) if (b != nullptr && b->any()) { banksOn = true; break; }
-    if (modsOn || anyModLeft || banksOn || anyBankLeft)
+    const bool outer = outerMoves != nullptr && outerMoves->any;   // (item 34)
+    if (modsOn || anyModLeft || banksOn || anyBankLeft || outer || outerLeft)
     {
         if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t], tR[t], n);
         mods.fxIdsFrom = &m;   // (mixer stage 1: routes stay with their effect)
@@ -1131,6 +1132,17 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (const auto& is : bm.instSets) if (mods.instSets.size() < mods.instSets.capacity()) mods.instSets.push_back ({ is.ins, is.param, is.v, is.base });
             anyBankLeft = banksOn;
         }
+        if (outer)
+            for (int i = 0; i < kMixInstruments; ++i)
+            {
+                for (int k = 0; k < kInstInserts; ++k)
+                    if (const int o = i * kInstInserts + k, t = instrumentSlot (i, k); outerMoves->slotOn[o]) { mods.slotModded[t] = true; for (int p = 0; p < kFxParams; ++p) mods.slotOffset[t][p] += outerMoves->slot[o][p]; }
+                if (! outerMoves->eqOn[i]) continue;
+                const int c = kEqChannels + i;
+                if (! mods.eqModded[c]) { std::fill (mods.eqOff[c], mods.eqOff[c] + kModEqParams, 0.0f); mods.eqModded[c] = true; }
+                for (int p = 0; p < 9; ++p) mods.eqOff[c][p] += outerMoves->eq[i][p];
+            }
+        outerLeft = outer;
         for (const auto& ps : mods.pluginSets)
             if (ps.slot >= 0 && ps.slot < kTotalSlots && fxType[ps.slot] == FxType::Plugin && fx[ps.slot])
                 fx[ps.slot]->setParameter (ps.param, ps.value);

@@ -329,11 +329,8 @@ bool mapBankSource (PaulaProcessor& proc, int bank, int source, int target, int 
     // (MOD-V4 C) a hosted plug-in's parameter is named by its ID
     std::string pid;
     float picked = 0.5f;   // (a hosted plug-in's parameter swings from its value when it was picked - as the MODULATION page's routes do)
-    if (auto* inst = proc.hostedInstanceFor (target))
-    {
-        pid = PluginHost::parameterId (*inst, param).toStdString();
-        if (param >= 0 && param < inst->getParameters().size()) picked = std::clamp (inst->getParameters()[param]->getValue(), 0.0f, 1.0f);
-    }
+    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
+    if (const float v = proc.hostedValueNow (target, param); v >= 0.0f) picked = v;
     bool full = false;
     const bool ok = commitBank (proc, bank, "MAP " + bankSourceName (source) + " > " + name, false, [&] (ModBank& b)
     {
@@ -444,11 +441,8 @@ bool moveBankRoute (PaulaProcessor& proc, int bank, int source, int route, int t
     {
         next.target = toTarget; next.param = toParam; next.name = name.toStdString(); next.missing = false;
         next.fxId = toTarget < kTotalSlots ? proc.song.mixer.slot (toTarget).fxId : 0u; next.paramId.clear(); next.base = 0.5f;
-        if (auto* inst = proc.hostedInstanceFor (toTarget))
-        {
-            next.paramId = PluginHost::parameterId (*inst, toParam).toStdString();
-            if (toParam < inst->getParameters().size()) next.base = std::clamp (inst->getParameters()[toParam]->getValue(), 0.0f, 1.0f);
-        }
+        if (auto* inst = proc.hostedInstanceFor (toTarget)) next.paramId = PluginHost::parameterId (*inst, toParam).toStdString();
+        if (const float v = proc.hostedValueNow (toTarget, toParam); v >= 0.0f) next.base = v;
     }
     bool full = false;
     const bool ok = commitBank (proc, bank, "ROUTE CHANGED", false, [&] (ModBank& nb)
@@ -528,11 +522,8 @@ juce::String ringDragBank (PaulaProcessor& proc, int target, int param, const ju
     const uint32_t fx = target < kTotalSlots ? proc.song.mixer.slot (target).fxId : 0u;
     std::string pid;
     float picked = 0.5f;   // (a hosted plug-in's parameter swings from its value when it was picked - as the MODULATION page's routes do)
-    if (auto* inst = proc.hostedInstanceFor (target))
-    {
-        pid = PluginHost::parameterId (*inst, param).toStdString();
-        if (param >= 0 && param < inst->getParameters().size()) picked = std::clamp (inst->getParameters()[param]->getValue(), 0.0f, 1.0f);
-    }
+    if (auto* inst = proc.hostedInstanceFor (target)) pid = PluginHost::parameterId (*inst, param).toStdString();
+    if (const float v = proc.hostedValueNow (target, param); v >= 0.0f) picked = v;
     bool full = false;
     // the whole drag one undo step (one label, merged): the source mapped on its first move if it wasn't on the control, then its depth
     const bool ok = commitBank (proc, bank, bankSourceName (src) + " DEPTH > " + name, ! first, [&] (ModBank& b)

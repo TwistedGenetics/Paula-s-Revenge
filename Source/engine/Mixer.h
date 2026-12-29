@@ -70,6 +70,9 @@ public:
     void invalidate (int slot) { if (slot >= 0 && slot < kTotalSlots) fxKey[slot] = "\x01"; }   // force a reload
 
     // makes the effect for a plug-in slot (null = not available: the slot passes audio through)
+    // (item 34) what a DRUM LAB's outer song adds to its lanes' effects and EQ, joined to the modulation of the kit's own. Null in every other mixer
+    struct OuterMoves { bool any = false, slotOn[kMixInstruments * kInstInserts] {}, eqOn[kMixInstruments] {}; float slot[kMixInstruments * kInstInserts][kFxParams] {}, eq[kMixInstruments][9] {}; };
+    const OuterMoves* outerMoves = nullptr; bool outerLeft = false;
     std::function<std::unique_ptr<Effect> (int slot, const FxSlot&, double sampleRate)> pluginFactory;
     // automation (audio thread): a slot's parameter to value 0..1. Built-in effects take it
     // in place of the slot's own value until the slot changes; plug-ins get it directly.

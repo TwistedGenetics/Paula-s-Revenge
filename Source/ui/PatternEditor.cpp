@@ -12,6 +12,7 @@
 #include "../Prefs.h"
 #include "../engine/Commands.h"
 #include "../engine/SongOps.h"
+#include "../engine/DrumLabOps.h"
 #include "modern/ModernTheme.h"
 
 namespace prv::ui
@@ -3234,6 +3235,7 @@ void PatternEditor::mouseDoubleClick (const juce::MouseEvent& e)
         int line = 0, track = 0, column = 0;
         if (e.mods.isPopupMenu() || e.position.x < trackLeft (0) || ! cellAt (e.position, line, track, column)) return;
         const int g = groupOfColumn (column);
+        if (const auto& c = proc.song.blocks[(size_t) proc.song.safeBlock (st.block)].at (line, track); g <= 0 && onOpenDrumLab && c.instr > 0 && c.note >= 37 && c.note < 37 + kDrumPatterns && drumLabAt (proc.song, c.instr - 1)) { onOpenDrumLab (c.instr - 1, c.note - 37); return; }
         if (g <= 0) return;
         const int group = g == 2 ? 2 : 1;
         st.line = line; st.track = track; st.column = column;

@@ -1,5 +1,6 @@
 // Paula's Revenge - (PW.6) the project's modulation matrix (ModMatrix.h)
 #include "ModMatrix.h"
+#include "../engine/DrumLab.h"
 #include "modern/PolarPage.h"
 #include "BankEdit.h"
 #include "ChoiceBox.h"
@@ -49,7 +50,8 @@ std::vector<ModTargetRef> bankTargets (PaulaProcessor& proc, int bank)
         if (in.isBuiltin())
         {
             const auto& ps = builtinParams (in.pluginKey);
-            for (int p = 0; p < (int) ps.size(); ++p) if (ps[(size_t) p].kind != 3) add (kAutoInstrumentBase + bank, p, juce::String (in.pluginName) + ": " + juce::String (ps[(size_t) p].name));
+            for (int p = 0; p < (int) ps.size(); ++p) if (in.isDrumLab()) { if (drumParamMoves (*in.kit.get(), p / kDrumLaneParams, p % kDrumLaneParams)) add (kAutoInstrumentBase + bank, p, "DRUM LAB: " + juce::String (drumParamName (*in.kit.get(), p / kDrumLaneParams, p % kDrumLaneParams))); }   // (item 34)
+                else if (ps[(size_t) p].kind != 3) add (kAutoInstrumentBase + bank, p, juce::String (in.pluginName) + ": " + juce::String (ps[(size_t) p].name));
         }
         else if (in.isPlugin()) hosted (kAutoInstrumentBase + bank, in.dials, juce::String (in.pluginName).toUpperCase());
         for (int p = 0; p < kModInstStripParams; ++p) if (whyNotMoved (s, kModInstStripBase + bank, p).isEmpty()) add (kModInstStripBase + bank, p, who + ": " + instStripParamName (p));
