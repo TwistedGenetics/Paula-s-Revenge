@@ -62,7 +62,9 @@ void setBuiltinText (Instrument&, const std::string& key, const std::string& val
 void makeBuiltin (Instrument&, const std::string& key);
 // RAVE (v0.73): the jungle keys - STAB, PAD, ORGAN, BLEEP or BELL, every control set for that sound
 void makeRave (Instrument&, int type);
-std::unique_ptr<PluginSynth> createBuiltinSynth (const Instrument&, double sampleRate = 48000.0);   // (prepared at that rate)
+std::unique_ptr<PluginSynth> createBuiltinSynth (const Instrument&, double sampleRate = 48000.0,
+                                                 std::function<std::unique_ptr<class Effect> (int, const struct FxSlot&, double)> lanePlugins = {});   // (lanePlugins: a DRUM LAB's lanes' AU / VST3 effects)
+//   (prepared at that rate)
 
 // ---- SUB: one oscillator that never restarts (a new note moves its pitch - instantly or gliding - so the wave
 // never jumps), the envelope restarting from where it is (never from 0), overlapping notes in LEGATO sliding without

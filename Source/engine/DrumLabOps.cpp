@@ -9,6 +9,15 @@ namespace prv
 {
 bool drumLabAt (const Song& s, int i) { return i >= 0 && i < kMaxInstruments && s.instruments[(size_t) i].isDrumLab(); }
 
+int laneEffectMoves (Song& s, int ins, int lane, int k, bool take)
+{
+    const int t = kAutoInstrumentBase + ins, lo = lane * kDrumLaneParams + dpFx + k * kFxParams, hi = lo + kFxParams; int n = 0; auto mine = [&] (int target, int param) { return target == t && param >= lo && param < hi; };
+    auto routes = [&] (Modulator& m) { for (auto& r : m.route) if (mine (r.target, r.param)) { ++n; if (take) r = {}; } };
+    for (auto& m : s.mixer.mods.mod) routes (m);
+    for (auto& in : s.instruments) if (auto* b = in.bank.p.get()) for (auto& m : b->src) routes (m);
+    for (auto& b : s.blocks) { for (const auto& l : b.lanes) n += mine (l.target, l.param); if (take) std::erase_if (b.lanes, [&] (const AutoLane& l) { return mine (l.target, l.param); }); }
+    return n;
+}
 DrumInsert canInsertDrumPattern (const Song& s, int instrument, int pattern, int block, int line, int track, bool replace)
 {
     DrumInsert r;

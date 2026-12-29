@@ -1280,6 +1280,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     v.period = v.outPeriod = v.targetPeriod = periodFor (v.note, v.finetune);
     // START / END: what plays (offsets count from START)
     double lo = in.rangeStart(), hi = in.rangeEnd();
+    if (laneMoves != nullptr && v.instr >= 0 && v.instr < kLaneMoves) { const auto* lm = laneMove (v.instr); laneLoop[v.instr][0] = lm != nullptr ? lm->loopStart : 0.0f; laneLoop[v.instr][1] = lm != nullptr ? lm->loopLen : 0.0f; }
     if (const auto* lm = laneMove (v.instr); lm != nullptr && (lm->start != 0.0f || lm->end != 0.0f))   // (item 34: START / END moved - as they are when the drum is struck)
     {
         hi = std::clamp (hi + std::floor (lm->end * len), 1.0, len); lo = std::clamp (lo + std::floor (lm->start * len), 0.0, hi - 1.0);
@@ -2577,9 +2578,14 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     // playback window: a slice/selection region, or the instrument's loop
     // START / END: the part that plays; a loop is cut at END
     const double rs = in.rangeStart(), re = in.rangeEnd();
-    bool looped = in.isLooped() && in.loopStart < re - 4;
-    double loopStart = looped ? std::max ((double) in.loopStart, rs) : 0.0;
-    double end = looped ? std::min ((double) (in.loopStart + in.loopLength), re) : re;
+    int loopAt = in.loopStart, loopFor = in.loopLength;
+    if (laneMoves != nullptr && v.instr >= 0 && v.instr < kLaneMoves && in.isLooped() && (laneLoop[v.instr][0] != 0.0f || laneLoop[v.instr][1] != 0.0f))   // (item 34)
+    {
+        const int len = (int) in.data.size(); loopAt = std::clamp (loopAt + (int) std::lround (laneLoop[v.instr][0] * (float) len), 0, std::max (0, len - 32)); loopFor = std::clamp (loopFor + (int) std::lround (laneLoop[v.instr][1] * (float) len), std::min (32, len), std::max (1, len - loopAt));
+    }
+    bool looped = in.isLooped() && loopAt < re - 4;
+    double loopStart = looped ? std::max ((double) loopAt, rs) : 0.0;
+    double end = looped ? std::min ((double) (loopAt + loopFor), re) : re;
     double begin = rs;
     if (v.regionStart >= 0 && v.regionEnd > v.regionStart)
     {

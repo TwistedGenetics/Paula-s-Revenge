@@ -74,11 +74,18 @@ void makeDrumLab (Instrument&);
 std::unique_ptr<PluginSynth> createDrumLabSynth (double sampleRate);
 
 // a lane's knobs, as the page shows them and as the song's modulation and automation move them: 0 .. 1 of their travel. The instrument's own settings; no copy
-enum DrumParam { dpPitch, dpFine, dpVolume, dpPan, dpStart, dpEnd, dpCutoff, dpReso, dpFilterEnv, dpDrive, dpAttack, dpDecay, dpSustain, dpRelease, kDrumParams };
+enum DrumParam { dpPitch, dpFine, dpVolume, dpPan, dpStart, dpEnd, dpCutoff, dpReso, dpFilterEnv, dpDrive, dpAttack, dpDecay, dpSustain, dpRelease, kDrumParams,
+                 dpLoopStart = kDrumParams, dpLoopLength, dpEq, dpFx = dpEq + 9, kDrumLaneParams = dpFx + kInstInserts * kFxParams };   // (EQ: LOW / MID / HIGH, each FREQ GAIN Q; then the four effects' own)
 extern const char* const kDrumParamNames[kDrumParams];
 float drumParam01 (const Instrument& lane, int param);
+float drumParam01 (const struct DrumKit&, int lane, int param);   // (all of them, the effects' too)
+void  setDrumParam (struct DrumKit&, int lane, int param, float v01);
+bool  drumParamThere (const struct DrumKit&, int lane, int param);        // the lane has a sound, the effect is there and has that knob
+bool  drumParamMoves (const struct DrumKit&, int lane, int param);        // ... and modulation / automation may move it
+std::string drumParamName (const struct DrumKit&, int lane, int param);   // "LANE 2 DELAY TIME"
+void  startDrumEq (ChannelEq&);                                     // the three points, where they aren't set yet
 void  setDrumParam (Instrument& lane, int param, float v01);
-const std::vector<struct SynthParam>& drumLabParams();   // (builtinParams of the lab: param = lane * kDrumParams + the knob)
+const std::vector<struct SynthParam>& drumLabParams();   // (builtinParams of the lab: param = lane * kDrumLaneParams + the knob)
 
 // the playing kit, for its page (any thread reads the atomics; the calls under the processor's lock)
 class DrumLabSynth : public PluginSynth

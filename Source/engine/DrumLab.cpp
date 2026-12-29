@@ -71,6 +71,7 @@ namespace
     float time01 (float s) { return unit (std::log10 (std::max (0.001f, s) / 0.001f) / 4.0f); }   // (as PARAMS: 1 ms .. 10 s)
     float timeOf (float v) { return 0.001f * std::pow (10000.0f, unit (v)); }
 }
+constexpr float kLaneEqHz[3] = { 100.0f, 1000.0f, 8000.0f };
 float drumParam01 (const Instrument& x, int k)
 {
     const float n = (float) std::max<size_t> (1, x.data.size());
@@ -90,7 +91,17 @@ float drumParam01 (const Instrument& x, int k)
         case dpDecay: return time01 (x.volEnv.decay);
         case dpSustain: return x.volEnv.on ? unit (x.volEnv.sustain) : 1.0f;
         case dpRelease: return time01 (x.volEnv.release);
-        default: return 0.0f;
+        case dpLoopStart: return x.hasData() ? unit ((float) x.loopStart / n) : 0.0f;
+        case dpLoopLength: return x.hasData() ? unit ((float) x.loopLength / n) : 0.0f;
+        default: break;
+    }
+    if (k < dpEq || k >= dpFx) return 0.0f;
+    const int band = (k - dpEq) / 3; const auto& b = x.eq.band[band];
+    switch ((k - dpEq) % 3)   // (as modulation moves an EQ's points: modulatedEq)
+    {
+        case 0: return unit (std::log (std::max (kEqMinHz, b.used ? b.freq : kLaneEqHz[band]) / kEqMinHz) / std::log (kEqMaxHz / kEqMinHz));
+        case 1: return b.used ? unit ((b.gain + kEqMaxDb) / (2.0f * kEqMaxDb)) : 0.5f;
+        default: return unit (std::log (std::max (0.1f, b.used ? b.q : 1.0f) / 0.1f) / std::log (100.0f));
     }
 }
 void setDrumParam (Instrument& x, int k, float v)
@@ -114,17 +125,60 @@ void setDrumParam (Instrument& x, int k, float v)
             auto& e = x.volEnv; if (! e.on) { e.on = true; e.attack = 0.001f; e.sustain = 1.0f; }
             if (k == dpAttack) e.attack = timeOf (v); else if (k == dpDecay) e.decay = timeOf (v); else if (k == dpSustain) e.sustain = v; else e.release = timeOf (v); break;
         }
+        case dpLoopStart: x.loopStart = std::clamp ((int) std::lround (v * (float) len), 0, std::max (0, len - 4)); x.loopLength = std::min (x.loopLength, len - x.loopStart); break;
+        case dpLoopLength: x.loopLength = std::clamp ((int) std::lround (v * (float) len), 0, std::max (0, len - x.loopStart)); break;
         default: break;
     }
+    if (k < dpEq || k >= dpFx) return;
+    startDrumEq (x.eq); auto& b = x.eq.band[(k - dpEq) / 3]; b.on = true;
+    switch ((k - dpEq) % 3)
+    {
+        case 0: b.freq = kEqMinHz * std::pow (kEqMaxHz / kEqMinHz, v); break;
+        case 1: b.gain = std::abs (v - 0.5f) < 0.006f ? 0.0f : (v * 2.0f - 1.0f) * kEqMaxDb; break;
+        default: b.q = 0.1f * std::pow (100.0f, v); break;
+    }
+}
+void startDrumEq (ChannelEq& e)
+{
+    const EqType ty[] = { EqType::LowShelf, EqType::Bell, EqType::HighShelf };
+    for (int b = 0; b < 3; ++b) if (! e.band[b].used) { e.band[b] = {}; e.band[b].used = e.band[b].on = true; e.band[b].type = ty[b]; e.band[b].freq = kLaneEqHz[b]; }
+}
+float drumParam01 (const DrumKit& k, int l, int p)
+{
+    if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams) return 0.0f;
+    return p < dpFx ? drumParam01 (k.song.instruments[(size_t) l], p) : unit (k.song.mixer.inst[l][(p - dpFx) / kFxParams].p[(p - dpFx) % kFxParams]);
+}
+void setDrumParam (DrumKit& k, int l, int p, float v)
+{
+    if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams) return;
+    if (p < dpFx) setDrumParam (k.song.instruments[(size_t) l], p, v); else k.song.mixer.inst[l][(p - dpFx) / kFxParams].p[(p - dpFx) % kFxParams] = unit (v);
+}
+bool drumParamThere (const DrumKit& k, int l, int p)
+{
+    if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams || ! k.laneUsed (l)) return false;
+    if (p == dpEq + 2 || p == dpEq + 8) return false;   // (a shelf has no Q)
+    if (p < dpFx) return p < dpLoopStart || p >= dpEq || k.song.instruments[(size_t) l].isLooped();
+    const auto& f = k.song.mixer.inst[l][(p - dpFx) / kFxParams]; if (! isBuiltinFx (f.type)) return false;
+    const auto& ps = fxParams (f.type); const size_t n = (size_t) ((p - dpFx) % kFxParams); return n < ps.size() && ! ps[n].hidden && ! std::string (ps[n].name).empty();
+}
+bool drumParamMoves (const DrumKit& k, int l, int p) { return drumParamThere (k, l, p) && (p < dpFx || fxParams (k.song.mixer.inst[l][(p - dpFx) / kFxParams].type)[(size_t) ((p - dpFx) % kFxParams)].target()); }
+std::string drumParamName (const DrumKit& k, int l, int p)
+{
+    const std::string lane = "LANE " + std::to_string (l + 1) + " "; if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams) return lane;
+    if (p < kDrumParams) return lane + kDrumParamNames[p]; if (p == dpLoopStart) return lane + "LOOP START"; if (p == dpLoopLength) return lane + "LOOP LENGTH";
+    if (p < dpFx) { static const char* const b[] = { "LOW ", "MID ", "HIGH " }; static const char* const w[] = { "FREQ", "GAIN", "Q" }; return lane + b[(p - dpEq) / 3] + w[(p - dpEq) % 3]; }
+    const int f = (p - dpFx) / kFxParams, n = (p - dpFx) % kFxParams; const auto& s = k.song.mixer.inst[l][f]; const std::string at = lane + "FX" + std::to_string (f + 1) + " ";
+    return drumParamThere (k, l, p) ? lane + fxShortName (s.type) + " " + std::string (fxParams (s.type)[(size_t) n].name) : at + "KNOB " + std::to_string (n + 1);
 }
 const std::vector<SynthParam>& drumLabParams()
 {
     static const std::vector<std::string> sections = [] { std::vector<std::string> v; for (int l = 0; l < kDrumLanes; ++l) v.push_back (std::to_string (l) + ":LANE " + std::to_string (l + 1) + ">SOUND"); return v; }();
-    static const std::vector<std::string> names = [] { std::vector<std::string> v; for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumParams; ++k) v.push_back ("LANE " + std::to_string (l + 1) + " " + kDrumParamNames[k]); return v; }();
+    static const auto kit = std::make_unique<DrumKit>();
+    static const std::vector<std::string> names = [] { std::vector<std::string> v; for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumLaneParams; ++k) v.push_back (drumParamName (*kit, l, k)); return v; }();
     static const std::vector<SynthParam> all = []
     {
-        std::vector<SynthParam> v; const Instrument none;
-        for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumParams; ++k) v.push_back ({ names[(size_t) (l * kDrumParams + k)].c_str(), sections[(size_t) l].c_str(), 0, 100, drumParam01 (none, k) * 100.0f, 0, "%", "" });
+        std::vector<SynthParam> v;
+        for (int l = 0; l < kDrumLanes; ++l) for (int k = 0; k < kDrumLaneParams; ++k) v.push_back ({ names[(size_t) (l * kDrumLaneParams + k)].c_str(), sections[(size_t) l].c_str(), 0, 100, drumParam01 (*kit, l, k) * 100.0f, 0, "%", "" });
         return v;
     }();
     return all;
@@ -133,21 +187,26 @@ const std::vector<SynthParam>& drumLabParams()
 // ---- playing
 struct DrumLabSynth::Impl
 {
-    Player::LaneMove move[kDrumLanes]; float at[kDrumLanes][kDrumParams]; uint32_t moved[kDrumLanes] {};   // (what modulation / automation say now: the knob's place)
+    Player::LaneMove move[kDrumLanes]; float at[kDrumLanes][kDrumLaneParams] {}; bool moved[kDrumLanes][kDrumLaneParams] {}; int movedN[kDrumLanes] {}; MixerEngine::OuterMoves outer;   // (what modulation / automation say now: the knob's place)
     void workOut()
     {
+        outer.any = false;
         for (int l = 0; l < kDrumLanes; ++l)
         {
-            auto& m = move[l]; if (moved[l] == 0 || kit == nullptr) { if (m.any) m = {}; continue; }
+            auto& m = move[l]; outer.eqOn[l] = false; for (int f = 0; f < kInstInserts; ++f) outer.slotOn[l * kInstInserts + f] = false;
+            if (movedN[l] == 0 || kit == nullptr) { if (m.any) m = {}; continue; }
             const auto& x = kit->song.instruments[(size_t) l]; m = {}; m.any = true; double semis = 0;
-            for (int k = 0; k < kDrumParams; ++k)
+            for (int k = 0; k < kDrumLaneParams; ++k)
             {
-                if ((moved[l] >> k & 1u) == 0) continue;
-                const float b = drumParam01 (x, k), d = at[l][k] - b; auto shape = [&] (int p) { m.shapeOn |= 1u << (p - kModInstStripGains); m.shape[p - kModInstStripGains] = d; };
+                if (! moved[l][k]) continue;
+                const float b = drumParam01 (*kit, l, k), d = at[l][k] - b;
+                if (k >= dpFx) { const int f = l * kInstInserts + (k - dpFx) / kFxParams; if (! outer.slotOn[f]) { outer.slotOn[f] = true; std::fill_n (outer.slot[f], kFxParams, 0.0f); } outer.slot[f][(k - dpFx) % kFxParams] = d; outer.any = true; continue; }
+                if (k >= dpEq) { if (! outer.eqOn[l]) { outer.eqOn[l] = true; std::fill_n (outer.eq[l], 9, 0.0f); } outer.eq[l][k - dpEq] = d; outer.any = true; continue; }
+                auto shape = [&] (int p) { m.shapeOn |= 1u << (p - kModInstStripGains); m.shape[p - kModInstStripGains] = d; };
                 switch (k)
                 {
                     case dpPitch: semis += d * 48.0; break; case dpFine: semis += d * 2.0; break; case dpVolume: m.vol = b > 0.0f ? at[l][k] / b : 1.0f; break; case dpPan: m.pan = d * 2.0f; break;
-                    case dpStart: m.start = d; break; case dpEnd: m.end = d; break; case dpCutoff: shape (kShapeCutoff); break; case dpReso: shape (kShapeReso); break; case dpFilterEnv: shape (kShapeEnvAmt); break; case dpDrive: shape (kShapeDrive); break;
+                    case dpStart: m.start = d; break; case dpEnd: m.end = d; break; case dpLoopStart: m.loopStart = d; break; case dpLoopLength: m.loopLen = d; break; case dpCutoff: shape (kShapeCutoff); break; case dpReso: shape (kShapeReso); break; case dpFilterEnv: shape (kShapeEnvAmt); break; case dpDrive: shape (kShapeDrive); break;
                     case dpAttack: shape (kShapeVolA); break; case dpDecay: shape (kShapeVolD); break; case dpSustain: shape (kShapeVolS); break; default: shape (kShapeVolR); break;
                 }
             }
@@ -165,10 +224,18 @@ struct DrumLabSynth::Impl
     void push (Kind k, int offset, int a = 0, int b = 0, int c = 0, const SongTick* t = nullptr) { if (n < kMaxEv) { ev[n++] = { k, std::max (0, offset), a, b, c, t != nullptr ? *t : SongTick {} }; } }
 };
 
-DrumLabSynth::DrumLabSynth() : d (std::make_unique<Impl>()) { d->player.inner = true; d->player.laneMoves = d->move; }
-void DrumLabSynth::setParameter (int i, float v) { if (i >= 0 && i < kDrumLanes * kDrumParams) { const int l = i / kDrumParams, k = i % kDrumParams; d->at[l][k] = std::clamp (v, 0.0f, 1.0f); d->moved[l] |= 1u << k; } }
-void DrumLabSynth::restoreParameter (int i) { if (i >= 0 && i < kDrumLanes * kDrumParams) d->moved[i / kDrumParams] &= ~(1u << (i % kDrumParams)); }
-float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i >= 0 && i < kDrumLanes * kDrumParams ? drumParam01 (d->kit->song.instruments[(size_t) (i / kDrumParams)], i % kDrumParams) : -1.0f; }
+DrumLabSynth::DrumLabSynth() : d (std::make_unique<Impl>()) { d->player.inner = true; d->player.laneMoves = d->move; d->player.mixer().outerMoves = &d->outer; }
+void DrumLabSynth::setParameter (int i, float v)
+{
+    if (i < 0 || i >= kDrumLanes * kDrumLaneParams) return; const int l = i / kDrumLaneParams, k = i % kDrumLaneParams;
+    d->at[l][k] = std::clamp (v, 0.0f, 1.0f); if (! d->moved[l][k]) { d->moved[l][k] = true; ++d->movedN[l]; }
+}
+void DrumLabSynth::restoreParameter (int i)
+{
+    if (i < 0 || i >= kDrumLanes * kDrumLaneParams) return; const int l = i / kDrumLaneParams, k = i % kDrumLaneParams;
+    if (d->moved[l][k]) { d->moved[l][k] = false; --d->movedN[l]; }
+}
+float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i >= 0 && i < kDrumLanes * kDrumLaneParams ? drumParam01 (*d->kit, i / kDrumLaneParams, i % kDrumLaneParams) : -1.0f; }
 DrumLabSynth::~DrumLabSynth() = default;
 MixerEngine& DrumLabSynth::mixer() { return d->player.mixer(); }
 void DrumLabSynth::prepare (double sampleRate, int) { d->rate = sampleRate; d->player.setSampleRate (sampleRate); }

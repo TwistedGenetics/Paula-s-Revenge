@@ -11,6 +11,11 @@ namespace prv
 bool drumLabAt (const Song&, int instrument);
 // ---- live: the pattern's note on one channel
 struct DrumInsert { bool ok = false, occupied = false; std::string why; };   // (occupied: a note is there - asked about first)
+// a lane's insert among the app's plug-in places (past every insert of the song's own mixer, before the instruments')
+constexpr int kLanePluginBase = 20000;
+constexpr int lanePluginPlace (int instrument, int innerSlot) { return kLanePluginBase + instrument * kTotalSlots + innerSlot; }
+// a lane's effect goes or becomes another: what moved the old one's knobs from the song (modulation routes, automation envelopes). How many; taken out when `take`
+int laneEffectMoves (Song&, int instrument, int lane, int insert, bool take);
 DrumInsert canInsertDrumPattern (const Song&, int instrument, int pattern, int block, int line, int track, bool replace = false);   // (nothing changed)
 DrumInsert insertDrumPattern (Song&, int instrument, int pattern, int block, int line, int track, bool replace = false);
 

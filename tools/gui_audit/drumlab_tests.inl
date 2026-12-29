@@ -38,10 +38,36 @@
         auto level = [&] (int blocks) { juce::AudioBuffer<float> buf (2, 480); juce::MidiBuffer m; float pk = 0; for (int i = 0; i < blocks; ++i) { buf.clear(); pr.processBlock (buf, m); pk = std::max (pk, buf.getMagnitude (0, 480)); } return pk; };
         lab.showPattern (0); lab.play(); if (level (60) < 0.01f) bad.add ("PLAY is silent"); lab.tick(); auto* sy = pr.labAt (ins); if (sy->uiPattern != 0 || sy->uiStep < 0) bad.add ("what plays isn't shown"); lab.showPattern (1); level (3); lab.tick(); if (sy->uiQueued != 1) bad.add ("a pattern asked for doesn't wait"); shot (ed, "drumlab_playing"); level (400); if (sy->uiPattern != 1) bad.add ("it never takes over"); lab.stop(); level (20); if (sy->uiPattern != -1) bad.add ("STOP");
         // the lane's knobs, loop, EQ and effects; the effect is really made
-        lab.showPattern (0); lab.pick (1); b.dial[dpCutoff]->setValue (0.6f, true); if (kit().song.instruments[1].filter == FilterType::Off) bad.add ("CUTOFF"); press (b.tab[1]); b.dial[5]->setValue (0.75f, true); if (std::abs (kit().song.instruments[1].eq.band[1].gain - 12) > 0.5f) bad.add ("EQ"); press (b.loopOn); if (! kit().song.instruments[1].isLooped()) bad.add ("LOOP"); press (b.loopOn); shot (ed, "drumlab_loop_eq");
-        press (b.tab[2]); menu (4, [&] { press (b.slot[0]); }); if (kit().song.mixer.inst[1][0].type != (FxType) 5 || pr.labAt (ins)->mixer().effectAt (instrumentSlot (1, 0)) == nullptr) bad.add ("an effect on a lane"); shot (ed, "drumlab_effects"); pr.history.undo(); pr.updateMixerEffects(); level (40); pr.collectFadedEffects(); lab.refresh(); if (kit().song.mixer.inst[1][0].type != FxType::None) bad.add ("UNDO of an effect"); press (b.tab[0]);
+        lab.showPattern (0); lab.pick (1); b.dial[dpCutoff]->setValue (0.6f, true); if (kit().song.instruments[1].filter == FilterType::Off) bad.add ("CUTOFF"); press (b.tab[1]); b.dial[5]->setValue (0.75f, true); if (std::abs (kit().song.instruments[1].eq.band[1].gain - 9) > 0.5f) bad.add ("EQ"); press (b.loopOn); if (! kit().song.instruments[1].isLooped()) bad.add ("LOOP"); press (b.loopOn); shot (ed, "drumlab_loop_eq");
+        press (b.tab[2]); menu (5, [&] { press (b.slot[0]); }); if (kit().song.mixer.inst[1][0].type != (FxType) 5 || pr.labAt (ins)->mixer().effectAt (instrumentSlot (1, 0)) == nullptr) bad.add ("an effect on a lane"); shot (ed, "drumlab_effects"); pr.history.undo(); pr.updateMixerEffects(); level (40); pr.collectFadedEffects(); lab.refresh(); if (kit().song.mixer.inst[1][0].type != FxType::None) bad.add ("UNDO of an effect"); press (b.tab[0]);
+        // a lane's EQ, loop and effect knobs take the same modulation and envelopes; another effect in the slot takes them away with it, in one undo step
+        {
+            lab.pick (1); lab.edit ("EFFECT", false, [] (DrumKit& q) { initFxSlot (q.song.mixer.inst[1][1], FxType::Filter); }, true); lab.pickEffect (1); lab.showTab (2); int k = 0; while (k < b.kDials && ! b.canMove (k)) ++k; juce::String said;
+            if (k == b.kDials || ! prv::ui::mapBankSource (pr, ins, 0, b.autoTarget(), b.autoParam (k), 0.3f, b.autoName (k), &said)) bad.add ("LFO on a lane's effect: " + said);
+            AutoLane al; al.target = b.autoTarget(); al.param = b.autoParam (k); al.points.push_back ({ 0, 0.5f }); song.blocks[0].lanes.push_back (al); lab.tick(); if (b.dial[k]->modHi < 0) bad.add ("the effect's knob shows no modulation"); if (laneEffectMoves (song, ins, 1, 1, false) != 2) bad.add ("what moves the effect isn't counted");
+            const auto was = writeSong (song); b.setFx (1, [] (FxSlot& f) { f = FxSlot {}; initFxSlot (f, FxType::Drive); }, true); if (laneEffectMoves (song, ins, 1, 1, false) != 0) bad.add ("the old effect's modulation stays on the new one"); pr.history.undo(); pr.updateMixerEffects(); lab.refresh(); if (writeSong (song) != was) bad.add ("UNDO of another effect");
+            song.blocks[0].lanes.clear(); lab.showTab (1); if (! b.canMove (3) || b.canMove (0)) bad.add ("which LOOP / EQ knobs take modulation"); b.dial[3]->setValue (0.75f, true); if (std::abs (kit().song.instruments[1].eq.band[0].gain - 9) > 0.2f) bad.add ("LOW GAIN"); lab.edit ("OFF", false, [] (DrumKit& q) { q.song.mixer.inst[1][1] = FxSlot {}; }, true); lab.showTab (0);
+        }
+        // a real VST3 on a lane: loaded, heard, its window, its settings saved with the song, in a bounce, gone with UNDO
+        if (const auto tp = realTestPlugins(); tp.empty()) bad.add ("the test plug-in isn't there");
+        else
+        {
+            for (auto& x : tp) pr.pluginHost.known.addType (x);
+            const auto d = [&] { for (auto& x : tp) if (! x.isInstrument) return x; return tp.front(); }(); const auto key = PluginHost::keyFor (d); lab.pick (0); lab.showTab (2); lab.pickEffect (0);
+            b.setFx (0, [&] (FxSlot& f) { f = FxSlot {}; f.type = FxType::Plugin; f.pluginKey = key; f.pluginName = d.name.toStdString(); }, true); auto* pe = pr.lanePluginAt (ins, 0, 0);
+            if (pe == nullptr) bad.add ("the plug-in isn't loaded on the lane: " + ed.statusText);
+            else
+            {
+                pe->instance().getParameters()[0]->setValue (0.25f); shot (ed, "drumlab_plugin"); press (b.plugWindow); if (pr.pluginHost.windowFor (pe->instance()) == nullptr) bad.add ("its window doesn't open");
+                pr.capturePluginStates(); const auto sm = writeSong (song); auto back = std::make_unique<Song>(); juce::String e; if (! readSong (sm.getData(), sm.getSize(), *back, e) || back->instruments[(size_t) ins].kit.get()->song.mixer.inst[0][0].pluginState.empty()) bad.add ("its settings aren't saved " + e);
+                prv::ui::HeldPlugins held; std::vector<juce::String> out2; std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> f1; std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> f2; prv::ui::holdPlugins (held, *back, 48000, pr.pluginFactory(), pr.synthFactory(), out2, f1, f2);
+                if (held.fx.size() != 1 || ! out2.empty()) bad.add ("a render doesn't hold the lane's plug-in"); else { if (std::abs (dynamic_cast<PluginEffect*> (held.fx.begin()->second.get())->instance().getParameters()[0]->getValue() - 0.25f) > 0.01f) bad.add ("a render's copy has other settings"); auto rs = f2 (ins, back->instruments[(size_t) ins], 48000); auto* rl = dynamic_cast<DrumLabSynth*> (rs.get()); if (rl == nullptr || rl->mixer().effectAt (instrumentSlot (0, 0)) == nullptr) bad.add ("a render plays the lane without its plug-in"); }
+                pr.history.undo(); pr.updateMixerEffects(); lab.refresh(); if (pr.lanePluginAt (ins, 0, 0) != nullptr) bad.add ("UNDO leaves the plug-in");
+            }
+            lab.showTab (0);
+        }
         // the instrument's own LFO on a lane's knob: the same modulation as every other control's
-        { juce::String said; if (! prv::ui::mapBankSource (pr, ins, 0, kAutoInstrumentBase + ins, 1 * kDrumParams + dpCutoff, 0.3f, "LANE 2 CUTOFF", &said)) bad.add ("LFO on a lane: " + said); lab.pick (1); lab.tick(); if (b.dial[dpCutoff]->modHi < 0) bad.add ("the knob shows no modulation"); shot (ed, "drumlab_modulation"); pr.history.undo(); lab.refresh(); }
+        { juce::String said; if (! prv::ui::mapBankSource (pr, ins, 0, kAutoInstrumentBase + ins, 1 * kDrumLaneParams + dpCutoff, 0.3f, "LANE 2 CUTOFF", &said)) bad.add ("LFO on a lane: " + said); lab.pick (1); lab.tick(); if (b.dial[dpCutoff]->modHi < 0) bad.add ("the knob shows no modulation"); shot (ed, "drumlab_modulation"); pr.history.undo(); lab.refresh(); }
         // a pattern dragged into a track: one note; asked before one is replaced; UNDO; a double-click brings the page back on that pattern
         {
             pr.editorState.block = 0; const auto from = onBody (b.bank[1].getBounds().toFloat().getCentre()); auto& pe = ed.getPattern(); int l = 0, t = 0, c = 0; juce::Point<float> to; bool found = false;

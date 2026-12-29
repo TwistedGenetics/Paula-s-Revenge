@@ -1,5 +1,6 @@
 // Paula's Revenge - graphical AUTOMATION (see AutomationPanel.h)
 #include "modern/ModernTheme.h"
+#include "../engine/DrumLab.h"
 #include "AutomationPanel.h"
 #include "modern/PolarPage.h"
 #include "../engine/DuckRules.h"
@@ -83,7 +84,8 @@ namespace
             const int ins = target - kAutoInstrumentBase;
             juce::String p = "#" + juce::String (param);
             const auto& bi = proc.song.instruments[(size_t) ins];
-            if (bi.isBuiltin() && param >= 0 && param < (int) builtinParams (bi.pluginKey).size())
+            if (bi.isDrumLab() && param >= 0) p = "DRUM LAB " + juce::String (drumParamName (*bi.kit.get(), param / kDrumLaneParams, param % kDrumLaneParams));   // (item 34)
+            else if (bi.isBuiltin() && param >= 0 && param < (int) builtinParams (bi.pluginKey).size())
                 p = juce::String (bi.pluginName).toUpperCase() + " " + builtinLabel (builtinParams (bi.pluginKey), param);
             else if (auto* s = proc.synthAt (ins)) p = prv::PluginHost::parameterName (s->instance(), param).toUpperCase();
             else if (param >= kGearAutoBase)
@@ -251,8 +253,12 @@ void AutomationPanel::rebuildList()
         if (in.isBuiltin())
         {
             const auto& ps = builtinParams (in.pluginKey);
-            const auto labels = builtinLabels (ps);
-            for (int n = 0; n < (int) ps.size(); ++n) add (kAutoInstrumentBase + ins, n, insName + labels[(size_t) n]);
+            if (in.isDrumLab())   // (item 34: what the lanes have)
+            {
+                for (int n = 0; n < (int) ps.size(); ++n) if (const int l = n / kDrumLaneParams, k = n % kDrumLaneParams; drumParamMoves (*in.kit.get(), l, k)) add (kAutoInstrumentBase + ins, n, insName + juce::String (drumParamName (*in.kit.get(), l, k)));
+            }
+            const auto labels = in.isDrumLab() ? std::vector<juce::String> {} : builtinLabels (ps);
+            if (! in.isDrumLab()) for (int n = 0; n < (int) ps.size(); ++n) add (kAutoInstrumentBase + ins, n, insName + labels[(size_t) n]);
         }
     }
     if (auto* sy = proc.synthAt (ins))

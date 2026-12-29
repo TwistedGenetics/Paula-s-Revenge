@@ -99,7 +99,22 @@ int main()
             const auto got = play (*s, len, 512, [&] (Player& p, int) { p.synths().at (LAB)->setParameter (k, v); }), back = play (*s, len, 512, [&] (Player& p, int d) { if (d < 4000) p.synths().at (LAB)->setParameter (k, v); else p.synths().at (LAB)->restoreParameter (k); });
             const double w = apart (got, want), m = apart (got, plain), r = apart (back, plain); if (k == dpPan) { double lw = 0, rw = 0; for (size_t i = 0; i < got.l.size(); ++i) { lw += std::abs (got.l[i]); rw += std::abs (got.r[i]); } if (lw < rw * 1.5) add ("PAN to the left"); } else if (w > 0.004) add (std::string (kDrumParamNames[k]) + " as the knob: " + std::to_string (w) + " (moved " + std::to_string (m) + ")"); if (m < 0.005 && k != dpRelease) add (std::string (kDrumParamNames[k]) + " moves nothing"); if (r != 0) add (std::string (kDrumParamNames[k]) + " not back: " + std::to_string (r));
         }
-        auto t = lab(); auto& in = t->instruments[LAB]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.route[0].target = kAutoInstrumentBase + LAB; m.route[0].param = dpCutoff; m.route[0].amount = -0.4f; if (apart (play (*t, len), plain) < 0.01) add ("the instrument's own LFO on a lane's CUTOFF"); if (parameterCount() != kDrumLanes * kDrumParams) add ("the list of knobs");
+        // ... its loop, its EQ's three points and its effects' knobs, the same way
+        auto lab2 = [&] { auto s2 = lab(); auto& k = kit (*s2); for (int l = 0; l < 2; ++l) { auto& x = k.song.instruments[(size_t) l]; x.loopStart = 1000; x.loopLength = 1500; x.volEnv.sustain = 0.8f; x.volEnv.release = 0.2f; startDrumEq (x.eq); x.eq.band[0].gain = 3; x.eq.band[1].gain = 6; x.eq.band[2].gain = -4; }
+                          initFxSlot (k.song.mixer.inst[0][0], FxType::Filter); initFxSlot (k.song.mixer.inst[0][2], FxType::Drive); return s2; };
+        auto s2 = lab2(); const auto plain2 = play (*s2, len); int tried = 0;
+        for (int k = dpLoopStart; k < kDrumLaneParams; ++k)
+        {
+            if (! drumParamMoves (kit (*s2), 0, k)) continue; if (k >= dpFx && fxParams (kit (*s2).song.mixer.inst[0][(k - dpFx) / kFxParams].type)[(size_t) ((k - dpFx) % kFxParams)].toggle) continue;
+            auto t = lab2(); const float was = drumParam01 (kit (*t), 0, k); setDrumParam (kit (*t), 0, k, was > 0.5f ? was - 0.25f : was + 0.25f); const float v = drumParam01 (kit (*t), 0, k); const auto want = play (*t, len);
+            const auto got = play (*s2, len, 512, [&] (Player& p, int) { p.synths().at (LAB)->setParameter (k, v); }), back = play (*s2, len, 512, [&] (Player& p, int d) { if (d < 4000) p.synths().at (LAB)->setParameter (k, v); else p.synths().at (LAB)->restoreParameter (k); });
+            const double w = apart (got, want), m = apart (got, plain2), r = apart (back, plain2); ++tried; const auto n = drumParamName (kit (*s2), 0, k);
+            // (a sample-rate reducer's clock starts where the modulation does, a buffer later than the knob's: its energy is compared, not its samples)
+            if (n.find (" RATE") != std::string::npos) { double e1 = 0, e2 = 0; for (size_t i = 0; i < got.l.size(); ++i) { e1 += got.l[i] * got.l[i]; e2 += want.l[i] * want.l[i]; } if (std::abs (e1 / e2 - 1) > 0.02) add (n + " energy " + std::to_string (e1 / e2)); }
+            else if (w > 0.01) add (n + " as the knob: " + std::to_string (w) + " (moved " + std::to_string (m) + ")"); if (m < 0.0005 && k < dpFx) add (n + " moves nothing"); if (r > 0.001) add (n + " not back: " + std::to_string (r));
+        }
+        if (tried < 16) add ("only " + std::to_string (tried) + " tried");
+        auto t = lab(); auto& in = t->instruments[LAB]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.route[0].target = kAutoInstrumentBase + LAB; m.route[0].param = dpCutoff; m.route[0].amount = -0.4f; if (apart (play (*t, len), plain) < 0.01) add ("the instrument's own LFO on a lane's CUTOFF"); if (parameterCount() != kDrumLanes * kDrumLaneParams) add ("the list of knobs");
     }
     check ("every lane knob moved by the song's modulation or automation sounds as the knob set there; let go, exactly as before; the instrument's LFO reaches a lane");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;

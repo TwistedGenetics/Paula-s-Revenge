@@ -41,6 +41,7 @@ public:
     int  laneNow() const { return lane; }
     int  patternNow() const { return pat; }
     void showTab (int t) { tab = juce::jlimit (0, 2, t); refresh(); }
+    void pickEffect (int k) { fxSlot = juce::jlimit (0, kInstInserts - 1, k); refresh(); }
     void showAll (bool on) { all16 = on; refresh(); }
     void pickStep (int l, int s) { lane = selLane = l; selStep = s; refresh(); }
     void showExport (DrumExport h) { ask.how = h; exportAudio = false; refresh(); }

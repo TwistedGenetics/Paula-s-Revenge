@@ -111,6 +111,8 @@ public:
     // Make the mixer's effect objects match song.mixer (message thread; call after
     // changing an effect type, loading, undo).
     void syncLab (int instrument);
+    std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> lanePlugins (int instrument);
+    prv::PluginEffect* lanePluginAt (int instrument, int lane, int insert);   // null: none there, or it isn't loaded
     prv::DrumLabSynth* labAt (int instrument);   // (item 34) the DRUM LAB playing there; null: it isn't one
     void collectFadedEffects();   // (CP11 review A: effects faded out after being removed / replaced, freed off the audio thread)
     void updateMixerEffects();
