@@ -49,6 +49,7 @@ public:
     void showPattern (int p);                            // edits it; while the lab plays, asks for it too
     // one change to the kit: an undo step (merged with the last of the same name), under the audio lock
     void edit (const juce::String& what, bool merge, std::function<void (DrumKit&)> fn, bool effects = false);
+    void editWhole (const juce::String& what, std::function<void (DrumKit&)> fn);   // the same for a change with samples in it: made on a copy, the kits changed over under the lock (no sample copied or freed there)
     DrumKit* kit() const { return isLab() ? proc.song.instruments[(size_t) proc.editorState.instrument].kit.get() : nullptr; }
     class DrumLabSynth* synth() const;
     void hear (int l, int velocity = 110, int pitch = 0);

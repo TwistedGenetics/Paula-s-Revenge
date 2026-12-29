@@ -245,7 +245,7 @@ struct DrumLabPage::Body : public juce::Component
     {
         juce::Component::SafePointer<Body> s (this);
         showMenu ("LANE " + juce::String (l + 1), { { "BROWSE SAMPLES", [s, l] { if (s && s->o.onBrowse) s->o.onBrowse (l); } }, { "A COPY OF AN INSTRUMENT", [s] { if (s) s->pickInstrument(); } }, { "CLEAR ITS STEPS IN THIS PATTERN", [s, l] { if (s) s->o.edit ("DRUM LAB: CLEAR LANE", false, [s, l] (DrumKit& q) { auto& p = q.pattern[(size_t) s->o.pat]; for (int i = 0; i < p.lines(); ++i) p.at (l, i) = DrumStep {}; q.compile (s->o.pat); }); } },
-                    { "TAKE ITS SAMPLE OUT (ITS STEPS STAY)", [s, l] { if (s) s->o.edit ("DRUM LAB: EMPTY LANE", false, [l] (DrumKit& q) { auto& x = q.song.instruments[(size_t) l]; x = Instrument {}; x.amigaPan = false; for (auto& f : q.song.mixer.inst[l]) f = FxSlot {}; for (auto& m : q.song.mixer.instMacro[l]) m = InstMacro {}; }, true); } } });
+                    { "TAKE ITS SAMPLE OUT (ITS STEPS STAY)", [s, l] { if (s) s->o.editWhole ("DRUM LAB: EMPTY LANE", [l] (DrumKit& q) { auto& x = q.song.instruments[(size_t) l]; x = Instrument {}; x.amigaPan = false; for (auto& f : q.song.mixer.inst[l]) f = FxSlot {}; for (auto& m : q.song.mixer.instMacro[l]) m = InstMacro {}; }); } } });
     }
 
     // ---- laying out: the design's own order and sizes, one scale

@@ -48,6 +48,12 @@ void DrumLabPage::edit (const juce::String& what, bool merge, std::function<void
 {
     if (! isLab()) return; proc.history.instrument (proc.editorState.instrument, what, merge); proc.withLock ([&] { fn (*kit()); }); if (effects) proc.updateMixerEffects(); refresh(); if (onChanged) onChanged();
 }
+void DrumLabPage::editWhole (const juce::String& what, std::function<void (DrumKit&)> fn)
+{
+    if (! isLab()) return; const int i = proc.editorState.instrument; proc.capturePluginStates(); proc.history.instrument (i, what, false);
+    KitRef next; next.reset (new DrumKit (*kit())); fn (*next.get()); proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) i].kit, next); });
+    proc.updateMixerEffects(); refresh(); if (onChanged) onChanged();
+}
 void DrumLabPage::hear (int l, int v, int pitch) { if (auto* s = synth()) proc.withLock ([&] { s->hearLane (l, v, pitch); }); }
 void DrumLabPage::play() { if (! isLab()) return; if (heldNote >= 0) stop(); heldNote = 37 + pat; playing = true; idle = 0; proc.withLock ([&] { proc.player.jamNoteOn (heldNote, proc.editorState.instrument); }); }
 void DrumLabPage::stop() { if (heldNote >= 0) proc.withLock ([&] { proc.player.jamNoteOff (heldNote); }); heldNote = -1; playing = false; refresh(); }
@@ -120,7 +126,7 @@ bool DrumLabPage::loadFile (int l, const juce::File& f) { Instrument made; juce:
 bool DrumLabPage::putSample (int l, const Instrument& made, const juce::File& from, bool keep)
 {
     if (! isLab() || l < 0 || l >= kDrumLanes || ! made.hasData()) return false; const auto name = (made.name.empty() ? from.getFileNameWithoutExtension() : juce::String (made.name)).substring (0, 22).toStdString();
-    edit ("DRUM LAB: SAMPLE INTO LANE " + juce::String (l + 1), false, [&] (DrumKit& q)
+    editWhole ("DRUM LAB: SAMPLE INTO LANE " + juce::String (l + 1), [&] (DrumKit& q)
     {
         if (! keep) { q.setLane (l, made, name); q.song.instruments[(size_t) l].sourcePath = from.getFullPathName().toStdString(); return; }
         auto& x = q.song.instruments[(size_t) l]; x.data = made.data; x.dataR = made.dataR; x.rate = made.rate; x.natRate = made.natRate; x.playStart = x.playEnd = 0; x.loopStart = made.loopStart; x.loopLength = made.loopLength; x.slices.clear(); x.stretchSrc = {}; x.name = name; x.sourcePath = from.getFullPathName().toStdString();   // (its settings, effects and modulation stay)
@@ -130,14 +136,14 @@ bool DrumLabPage::putSample (int l, const Instrument& made, const juce::File& fr
 bool DrumLabPage::copyFrom (int l, int i)
 {
     if (! isLab() || i < 0 || i >= kMaxInstruments || ! proc.song.instruments[(size_t) i].hasData() || proc.song.instruments[(size_t) i].isPlugin()) return false; bool ok = false;
-    edit ("DRUM LAB: INSTRUMENT INTO LANE " + juce::String (l + 1), false, [&] (DrumKit& q) { ok = copyInstrumentToLane (proc.song, i, q, l); }, true); lane = l; refresh(); say (ok ? "LANE " + juce::String (l + 1) + " IS A COPY OF INSTRUMENT " + hex2 (i + 1) + " - CHANGING ONE DOESN'T CHANGE THE OTHER" : juce::String ("IT COULDN'T BE COPIED")); return ok;
+    editWhole ("DRUM LAB: INSTRUMENT INTO LANE " + juce::String (l + 1), [&] (DrumKit& q) { ok = copyInstrumentToLane (proc.song, i, q, l); }); lane = l; refresh(); say (ok ? "LANE " + juce::String (l + 1) + " IS A COPY OF INSTRUMENT " + hex2 (i + 1) + " - CHANGING ONE DOESN'T CHANGE THE OTHER" : juce::String ("IT COULDN'T BE COPIED")); return ok;
 }
 // ---- kits, patterns, commands
 void DrumLabPage::kitMenu()
 {
     juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = instrumentFolder().getSiblingFile ("Drum Kits"); const auto name = isLab() ? juce::File::createLegalFileName (juce::String (proc.song.instruments[(size_t) proc.editorState.instrument].name)) : juce::String ("KIT");
     showMenu ("DRUM LAB KIT", { { "SAVE KIT... (SAMPLES, PATTERNS, SETTINGS, EFFECTS, MODULATION)", [s, dir, name] { if (! s) return; dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save drum kit", dir.getChildFile (name + ".prvkit"), "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvkit"); s->say (saveKitFile (*s->kit(), f, e) ? "KIT SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
-                                { "LOAD KIT... (THIS KIT AND ITS PATTERNS GO; UNDO BRINGS THEM BACK)", [s, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load drum kit", dir, "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto k = std::make_shared<DrumKit>(); juce::String e; if (! loadKitFile (c.getResult(), *k, e)) { s->say ("NOT LOADED: " + e); return; } s->edit ("DRUM LAB: LOAD KIT", false, [k] (DrumKit& q) { q = *k; }, true); s->say ("KIT LOADED: " + c.getResult().getFileName().toUpperCase()); }); } } });
+                                { "LOAD KIT... (THIS KIT AND ITS PATTERNS GO; UNDO BRINGS THEM BACK)", [s, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load drum kit", dir, "*.prvkit"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto k = std::make_shared<DrumKit>(); juce::String e; if (! loadKitFile (c.getResult(), *k, e)) { s->say ("NOT LOADED: " + e); return; } s->editWhole ("DRUM LAB: LOAD KIT", [k] (DrumKit& q) { q = *k; }); s->say ("KIT LOADED: " + c.getResult().getFileName().toUpperCase()); }); } } });
 }
 void DrumLabPage::patternMenu()
 {
