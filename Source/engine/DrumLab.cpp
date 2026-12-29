@@ -153,21 +153,28 @@ void setDrumParam (DrumKit& k, int l, int p, float v)
     if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams) return;
     if (p < dpFx) setDrumParam (k.song.instruments[(size_t) l], p, v); else k.song.mixer.inst[l][(p - dpFx) / kFxParams].p[(p - dpFx) % kFxParams] = unit (v);
 }
+const HostDial* drumLaneDial (const DrumKit& k, int l, int p)
+{
+    if (l < 0 || l >= kDrumLanes || p < dpFx || p >= kDrumLaneParams) return nullptr;
+    const auto& f = k.song.mixer.inst[l][(p - dpFx) / kFxParams]; const int n = (p - dpFx) % kFxParams;
+    return f.type == FxType::Plugin && n < (int) f.dials.size() && f.dials[(size_t) n].used() ? &f.dials[(size_t) n] : nullptr;
+}
 bool drumParamThere (const DrumKit& k, int l, int p)
 {
     if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams || ! k.laneUsed (l)) return false;
     if (p == dpEq + 2 || p == dpEq + 8) return false;   // (a shelf has no Q)
     if (p < dpFx) return p < dpLoopStart || p >= dpEq || k.song.instruments[(size_t) l].isLooped();
-    const auto& f = k.song.mixer.inst[l][(p - dpFx) / kFxParams]; if (! isBuiltinFx (f.type)) return false;
+    const auto& f = k.song.mixer.inst[l][(p - dpFx) / kFxParams]; if (f.type == FxType::Plugin) return drumLaneDial (k, l, p) != nullptr; if (! isBuiltinFx (f.type)) return false;
     const auto& ps = fxParams (f.type); const size_t n = (size_t) ((p - dpFx) % kFxParams); return n < ps.size() && ! ps[n].hidden && ! std::string (ps[n].name).empty();
 }
-bool drumParamMoves (const DrumKit& k, int l, int p) { return drumParamThere (k, l, p) && (p < dpFx || fxParams (k.song.mixer.inst[l][(p - dpFx) / kFxParams].type)[(size_t) ((p - dpFx) % kFxParams)].target()); }
+bool drumParamMoves (const DrumKit& k, int l, int p) { return drumParamThere (k, l, p) && (p < dpFx || drumLaneDial (k, l, p) != nullptr || fxParams (k.song.mixer.inst[l][(p - dpFx) / kFxParams].type)[(size_t) ((p - dpFx) % kFxParams)].target()); }
 std::string drumParamName (const DrumKit& k, int l, int p)
 {
     const std::string lane = "LANE " + std::to_string (l + 1) + " "; if (l < 0 || l >= kDrumLanes || p < 0 || p >= kDrumLaneParams) return lane;
     if (p < kDrumParams) return lane + kDrumParamNames[p]; if (p == dpLoopStart) return lane + "LOOP START"; if (p == dpLoopLength) return lane + "LOOP LENGTH";
     if (p < dpFx) { static const char* const b[] = { "LOW ", "MID ", "HIGH " }; static const char* const w[] = { "FREQ", "GAIN", "Q" }; return lane + b[(p - dpEq) / 3] + w[(p - dpEq) % 3]; }
     const int f = (p - dpFx) / kFxParams, n = (p - dpFx) % kFxParams; const auto& s = k.song.mixer.inst[l][f]; const std::string at = lane + "FX" + std::to_string (f + 1) + " ";
+    if (s.type == FxType::Plugin) return at + s.pluginName + " PARAM " + std::to_string (n + 1);
     return drumParamThere (k, l, p) ? lane + fxShortName (s.type) + " " + std::string (fxParams (s.type)[(size_t) n].name) : at + "KNOB " + std::to_string (n + 1);
 }
 const std::vector<SynthParam>& drumLabParams()
@@ -228,6 +235,11 @@ DrumLabSynth::DrumLabSynth() : d (std::make_unique<Impl>()) { d->player.inner = 
 void DrumLabSynth::setParameter (int i, float v)
 {
     if (i < 0 || i >= kDrumLanes * kDrumLaneParams) return; const int l = i / kDrumLaneParams, k = i % kDrumLaneParams;
+    if (k >= dpFx && d->kit != nullptr && d->kit->song.mixer.inst[l][(k - dpFx) / kFxParams].type == FxType::Plugin)
+    {
+        if (const auto* h = drumLaneDial (*d->kit, l, k); h != nullptr && h->index >= 0) if (auto* e = d->player.mixer().effectAt (instrumentSlot (l, (k - dpFx) / kFxParams))) e->setParameter (h->index, std::clamp (v, 0.0f, 1.0f));
+        return;   // (as every hosted plug-in's: from the value it had when the route was made, and left where automation left it)
+    }
     d->at[l][k] = std::clamp (v, 0.0f, 1.0f); if (! d->moved[l][k]) { d->moved[l][k] = true; ++d->movedN[l]; }
 }
 void DrumLabSynth::restoreParameter (int i)
@@ -235,7 +247,7 @@ void DrumLabSynth::restoreParameter (int i)
     if (i < 0 || i >= kDrumLanes * kDrumLaneParams) return; const int l = i / kDrumLaneParams, k = i % kDrumLaneParams;
     if (d->moved[l][k]) { d->moved[l][k] = false; --d->movedN[l]; }
 }
-float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i >= 0 && i < kDrumLanes * kDrumLaneParams ? drumParam01 (*d->kit, i / kDrumLaneParams, i % kDrumLaneParams) : -1.0f; }
+float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i >= 0 && i < kDrumLanes * kDrumLaneParams && ! (i % kDrumLaneParams >= dpFx && d->kit->song.mixer.inst[i / kDrumLaneParams][(i % kDrumLaneParams - dpFx) / kFxParams].type == FxType::Plugin) ? drumParam01 (*d->kit, i / kDrumLaneParams, i % kDrumLaneParams) : -1.0f; }
 DrumLabSynth::~DrumLabSynth() = default;
 MixerEngine& DrumLabSynth::mixer() { return d->player.mixer(); }
 void DrumLabSynth::prepare (double sampleRate, int) { d->rate = sampleRate; d->player.setSampleRate (sampleRate); }

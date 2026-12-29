@@ -18,9 +18,12 @@ static DrumKit& kit (Song& s) { return *s.instruments[LAB].kit.get(); }
 static Cell trig (int pattern) { Cell c; c.note = (uint8_t) (37 + pattern); c.instr = LAB + 1; return c; }
 static PaulaOptions clean() { PaulaOptions o; o.model = PaulaOptions::Model::Clean; return o; }   // (the A500's own high-pass leaves a tail after each hit)
 struct Out { std::vector<float> l, r; };
+// (a plug-in for a lane: its parameter 7 is a level, full until something says otherwise)
+struct Level : Effect { float g = 1; int* sets; explicit Level (int* n) : sets (n) {} void prepare (double) override {} void reset() override {} void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; } } void setParameter (int i, float v) override { if (i == 7) { g = v; ++*sets; } else *sets += 1000000; } };
+static std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> laneFx;
 static Out play (Song& s, int samples, int chunk = 512, std::function<void (Player&, int)> at = {}, bool asSong = false, double rate = 48000, PaulaOptions o = clean(), bool start = true)
 {
-    auto p = std::make_unique<Player>(); p->options = o; p->setSampleRate (rate); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr); };
+    auto p = std::make_unique<Player>(); p->options = o; p->setSampleRate (rate); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr, laneFx); };
     p->setSong (&s); p->synths().syncNow (s, rate); p->mixer().syncEffectsNow (s.mixer); p->forceMixPath = true; if (start) { if (asSong) p->playSong(); else p->playBlock (0); }
     Out x; x.l.resize ((size_t) samples); x.r = x.l; std::mt19937 g (7);
     for (int d = 0; d < samples;) { const int n = std::min (samples - d, chunk > 0 ? chunk : 1 + (int) (g() % 900)); if (at) at (*p, d); p->render (x.l.data() + d, x.r.data() + d, n); d += n; }
@@ -117,5 +120,18 @@ int main()
         auto t = lab(); auto& in = t->instruments[LAB]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.route[0].target = kAutoInstrumentBase + LAB; m.route[0].param = dpCutoff; m.route[0].amount = -0.4f; if (apart (play (*t, len), plain) < 0.01) add ("the instrument's own LFO on a lane's CUTOFF"); if (parameterCount() != kDrumLanes * kDrumLaneParams) add ("the list of knobs");
     }
     check ("every lane knob moved by the song's modulation or automation sounds as the knob set there; let go, exactly as before; the instrument's LFO reaches a lane");
+    // 10. a plug-in on a lane: a learned dial is moved by automation and by modulation - from the value it had, and back to it; no other parameter is touched
+    {
+        int sets = 0; laneFx = [&] (int, const FxSlot& f, double) -> std::unique_ptr<Effect> { return f.type == FxType::Plugin ? std::make_unique<Level> (&sets) : nullptr; };
+        auto one = [&] (bool dial) { auto s = song(); auto& k = kit (*s); k.setLane (0, drum (6), "D"); for (int i = 0; i < 32; i += 4) { auto& t = k.pattern[0].at (0, i); t = DrumStep {}; t.vel = 100; } k.compile (0); s->blocks[0].at (0, 0) = trig (0);
+                                      auto& f = k.song.mixer.inst[0][1]; f.type = FxType::Plugin; f.pluginKey = "x"; f.pluginName = "LEVEL"; f.dials.resize ((size_t) kHostDials); if (dial) f.dials[2] = { "lvl", 7 }; return s; };
+        const int par = dpFx + 1 * kFxParams + 2, len = 40000; auto s = one (true); const auto plain = play (*s, len); auto off = one (true); kit (*off).song.mixer.inst[0][1] = FxSlot {}; const auto bare = play (*off, len);
+        if (peak (plain) < 0.01) add ("silent"); if (apart (plain, bare) > 1e-5 || sets != 0) add ("untouched, it changes the sound"); if (! drumParamMoves (kit (*s), 0, par) || drumParamMoves (kit (*s), 0, par + 1)) add ("which dials move"); if (drumParamName (kit (*s), 0, par).find ("LEVEL PARAM 3") == std::string::npos) add ("its name: " + drumParamName (kit (*s), 0, par));
+        AutoLane a; a.target = kAutoInstrumentBase + LAB; a.param = par; a.points = { { 0, 0.25f } }; auto t = one (true); t->blocks[0].lanes.push_back (a); auto got = play (*t, len); if (sets == 0 || sets > 999999) add ("automation: " + std::to_string (sets)); { double w = 0; for (size_t i = 2000; i < got.l.size(); ++i) w = std::max (w, (double) std::abs (got.l[i] - 0.25f * plain.l[i])); if (w > 1e-4) add ("automation at 25%: " + std::to_string (w)); }
+        sets = 0; auto u = one (true); { auto& in = u->instruments[LAB]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.p[0] = 0.8f; auto& r = m.route[0]; r.target = kAutoInstrumentBase + LAB; r.param = par; r.amount = -0.5f; r.base = 1.0f; } got = play (*u, len); if (sets == 0 || sets > 999999 || apart (got, plain) < 0.01) add ("modulation: " + std::to_string (sets) + ", " + std::to_string (apart (got, plain)) + " of " + std::to_string (peak (plain)));
+        got = play (*u, len, 512, [&] (Player& p, int d) { if (d >= 8000) u->instruments[LAB].bank.p->src[0].route[0] = {}; (void) p; }); { double w = 0; for (size_t i = 12000; i < got.l.size(); ++i) w = std::max (w, (double) std::abs (got.l[i] - plain.l[i])); if (w > 1e-4) add ("let go, not back at its own value: " + std::to_string (w)); }
+        sets = 0; auto v = one (false); v->blocks[0].lanes.push_back (a); got = play (*v, len); if (sets != 0 || apart (got, plain) > 1e-6) add ("a dial with nothing learned moves something"); laneFx = nullptr;
+    }
+    check ("a plug-in on a lane: its learned dials are moved by the song's automation and modulation, from their own value and back; nothing else of it is touched");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

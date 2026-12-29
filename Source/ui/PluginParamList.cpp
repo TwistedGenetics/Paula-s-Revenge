@@ -1,5 +1,7 @@
 // Paula's Revenge - (Modulation V4, MOD-V4 C) a hosted plug-in's exposed parameters (PluginParamList.h)
 #include "PluginParamList.h"
+#include "../engine/DrumLab.h"
+#include "../engine/DrumLabOps.h"
 #include "DockField.h"
 #include "../PluginWindowFront.h"
 #include "BankEdit.h"
@@ -55,13 +57,13 @@ PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
             auto* inst = instance();
             if (inst == nullptr || p < 0 || p >= inst->getParameters().size()) return;
             // (something moves it: the value it swings from; else the plug-in's own control, as its window would set it)
-            if (! setHostedBase (proc, tgt, p, v, true)) inst->getParameters()[p]->setValueNotifyingHost (v);
+            if (! setHostedBase (proc, modTarget(), modParam (p), v, true)) inst->getParameters()[p]->setValueNotifyingHost (v);
             if (learn) restartLearn();   // (turned here, not in its window: never what LEARN takes)
         };
         d.onDoubleClick = [this, k] { const int p = dialParameter (k); if (auto* inst = instance(); inst != nullptr && p >= 0 && p < inst->getParameters().size()) dials[k]->setValue (inst->getParameters()[p]->getDefaultValue(), true); };
         d.onRightClick = [this, k] { showMenu (dials[k]->getName() + ": " + dials[k]->getLabel(), dialMenuItems (k)); };
-        d.onRingDrag = [this, k] (float total, bool first) { const int p = dialParameter (k); return p >= 0 ? ringDragBank (proc, tgt, p, fullName (p), total, first) : juce::String(); };
-        setModTarget (d, [this, k] (juce::Point<float>) { const int p = dialParameter (k); return p >= 0 ? ModTargetRef { tgt, p, fullName (p), {} } : ModTargetRef {}; });
+        d.onRingDrag = [this, k] (float total, bool first) { const int p = dialParameter (k); return p >= 0 ? ringDragBank (proc, modTarget(), modParam (p), fullName (p), total, first) : juce::String(); };
+        setModTarget (d, [this, k] (juce::Point<float>) { const int p = dialParameter (k); return p >= 0 ? ModTargetRef { modTarget(), modParam (p), fullName (p), {} } : ModTargetRef {}; });
         addAndMakeVisible (d);
         dialLearn[k] = std::make_unique<PixButton> ("LEARN", true);
         dialLearn[k]->setClickingTogglesState (false);
@@ -73,15 +75,31 @@ PluginParamList::PluginParamList (PaulaProcessor& p) : proc (p)
     {
         const int r = list.getRowContainingPosition ((int) at.x, (int) at.y);
         if (r < 0 || r >= (int) rows.size()) return {};
-        return { tgt, rows[(size_t) r], fullName (rows[(size_t) r]), list.getRowPosition (r, true) };
+        if (modParam (rows[(size_t) r]) < 0) return {};   // (a lane's: only its dials)
+        return { modTarget(), modParam (rows[(size_t) r]), fullName (rows[(size_t) r]), list.getRowPosition (r, true) };
     });
     startTimerHz (30);
 }
 
 PluginParamList::~PluginParamList() { stopTimer(); learn = false; if (proc.pluginHost.paramWatch.learnFrom != nullptr) proc.pluginHost.paramWatch.learnFrom = nullptr; list.setModel (nullptr); }
 
+void PluginParamList::setLane (int i, int l, int k)
+{
+    const int first = l * kDrumLaneParams + dpFx + k * kFxParams, t = lanePluginPlace (i, instrumentSlot (l, k));
+    if (laneIns != i || laneAt != first) { cancelLearn(); laneIns = i; laneAt = first; }
+    if (t != tgt) { cancelLearn(); tgt = t; picked = -1; }
+    refresh();
+}
+int PluginParamList::modParam (int p) const
+{
+    if (laneIns < 0) return p;
+    if (p >= 0) for (int k = 0; k < kHostDials; ++k) if (dialParameter (k) == p) return laneAt + k;
+    return -1;
+}
+
 void PluginParamList::setTarget (int t)
 {
+    laneIns = -1;
     if (t == tgt) { refresh(); return; }
     cancelLearn();   // (another plug-in: never learned into this one's dial)
     tgt = t; picked = -1;
@@ -113,6 +131,7 @@ void PluginParamList::refresh()
 const std::vector<HostDial>* PluginParamList::dialList() const
 {
     if (tgt >= 0 && tgt < kTotalSlots) return &proc.song.mixer.slot (tgt).dials;
+    if (laneIns >= 0) { const int l = laneAt / kDrumLaneParams, k = (laneAt % kDrumLaneParams - dpFx) / kFxParams; return drumLabAt (proc.song, laneIns) ? &proc.song.instruments[(size_t) laneIns].kit.get()->song.mixer.inst[l][k].dials : nullptr; }
     if (tgt >= kAutoInstrumentBase && tgt < kAutoInstrumentBase + kMaxInstruments) return &proc.song.instruments[(size_t) (tgt - kAutoInstrumentBase)].dials;
     return nullptr;
 }
@@ -168,8 +187,22 @@ void PluginParamList::assignDial (int k, int p)
     next.resize ((size_t) kHostDials);
     next[(size_t) k] = h;
     const juce::String label = h.used() ? "PARAM " + juce::String (k + 1) + " = " + PluginHost::parameterName (*inst, p) : "CLEAR PARAM " + juce::String (k + 1);
-    if (tgt < kTotalSlots) proc.history.mixer (label, false); else proc.history.instrument (tgt - kAutoInstrumentBase, label, false);
-    proc.withLock ([&] { std::swap (const_cast<std::vector<HostDial>&> (*dialList()), next); });
+    if (laneIns >= 0)
+    {
+        // (a lane's dial is what is moved: another parameter on it takes the movement over, from its own value; the old one goes back to the value it swung from)
+        const int t = modTarget(), par = laneAt + k, was = dialParameter (k); const float back = hostedBase (proc.song, t, par);
+        const float from = inst != nullptr && h.used() ? juce::jlimit (0.0f, 1.0f, inst->getParameters()[p]->getValue()) : -1.0f; bool pool = false;
+        for (const auto& m : proc.song.mixer.mods.mod) for (const auto& r : m.route) pool = pool || (r.valid() && r.target == t && r.param == par);
+        proc.capturePluginStates(); if (pool) proc.history.wholeSong (label); else proc.history.instrument (laneIns, label, false);
+        auto rebase = [&] (ModRoute& r) { if (from >= 0.0f && r.valid() && r.target == t && r.param == par) r.base = from; };
+        proc.withLock ([&] { std::swap (const_cast<std::vector<HostDial>&> (*dialList()), next); for (auto& m : proc.song.mixer.mods.mod) for (auto& r : m.route) rebase (r); for (auto& in : proc.song.instruments) if (auto* b = in.bank.get()) for (auto& m : b->src) for (auto& r : m.route) rebase (r); });
+        if (inst != nullptr && was >= 0 && was != p && back >= 0.0f) inst->getParameters()[was]->setValue (back);
+    }
+    else
+    {
+        if (tgt < kTotalSlots) proc.history.mixer (label, false); else proc.history.instrument (tgt - kAutoInstrumentBase, label, false);
+        proc.withLock ([&] { std::swap (const_cast<std::vector<HostDial>&> (*dialList()), next); });
+    }
     if (onStatus) onStatus (h.used() ? label + " - RIGHT-CLICK IT OR DROP A TAB ON IT TO MODULATE IT" : label);
     syncDials();
 }
@@ -208,12 +241,12 @@ void PluginParamList::syncDials()
         dialLearn[k]->setButtonText (learnFor == k ? "CANCEL" : p == -1 ? "LEARN" : "CHANGE");
         dialLearn[k]->setEnabled (inst != nullptr);
         if (p < 0) { d.setValue (0.0f); d.setMod (-1, -1, -1); d.setModSource ({}, {}, false, false); continue; }
-        const float now = inst->getParameters()[p]->getValue(), base = hostedBase (proc.song, tgt, p);
+        const float now = inst->getParameters()[p]->getValue(), base = hostedBase (proc.song, modTarget(), modParam (p));
         d.setValue (base >= 0.0f ? base : now);
-        const auto br = bankReach (proc, tgt, p);
-        if (base >= 0.0f) d.setMod (juce::jlimit (0.0f, 1.0f, base + br.lo), juce::jlimit (0.0f, 1.0f, base + br.hi), playing ? now : BankPreview::get().live (proc, bankFor (tgt)) ? juce::jlimit (0.0f, 1.0f, base + br.now) : -2.0f);
+        const auto br = bankReach (proc, modTarget(), modParam (p));
+        if (base >= 0.0f) d.setMod (juce::jlimit (0.0f, 1.0f, base + br.lo), juce::jlimit (0.0f, 1.0f, base + br.hi), playing ? now : BankPreview::get().live (proc, bankFor (modTarget())) ? juce::jlimit (0.0f, 1.0f, base + br.now) : -2.0f);
         else d.setMod (-1, -1, -1);
-        dressModKnob (proc, d, tgt, p);
+        dressModKnob (proc, d, modTarget(), modParam (p));
         d.repaint();   // (its words: the plug-in may have changed them)
     }
 }
@@ -303,7 +336,7 @@ int PluginParamList::handMoved (juce::AudioPluginInstance& inst)
         const float d = std::abs (lastValues[k] - heldFrom[k]);
         if (d <= 0.002f) continue;
         const bool meter = ((int) ps[i]->getCategory() >> 16) == 2;
-        if (meter || ! ps[i]->isAutomatable() || movedBySong (proc, tgt, i)) { heldFrom[k] = lastValues[k]; continue; }
+        if (meter || ! ps[i]->isAutomatable() || movedBySong (proc, modTarget(), modParam (i))) { heldFrom[k] = lastValues[k]; continue; }
         ++moved; best = i;
     }
     if (moved == 0) { grace = 0; return -1; }
@@ -367,9 +400,10 @@ std::vector<MenuItem> PluginParamList::rowMenuItems (int idx)
     if (inst == nullptr || idx < 0 || idx >= inst->getParameters().size()) return items;
     const juce::String name = inst->getName().toUpperCase() + ": " + PluginHost::parameterName (*inst, idx);
     juce::Component::SafePointer<PluginParamList> safe (this);
-    items = bankMenuItems (proc, tgt, idx, name, [safe] (const juce::String& m) { if (safe) { if (safe->onStatus) safe->onStatus (m); safe->list.repaint(); } });
-    const int t = tgt;
-    items.push_back ({ "AUTOMATE (DRAW ITS ENVELOPE)", [safe, t, idx] { if (safe && safe->onAutomate) safe->onAutomate (t, idx); } });
+    const int t = modTarget(), par = modParam (idx);
+    if (par < 0) return items;   // (a lane's: put it on a dial first)
+    items = bankMenuItems (proc, t, par, name, [safe] (const juce::String& m) { if (safe) { if (safe->onStatus) safe->onStatus (m); safe->list.repaint(); } });
+    items.push_back ({ "AUTOMATE (DRAW ITS ENVELOPE)", [safe, t, par] { if (safe && safe->onAutomate) safe->onAutomate (t, par); } });
     return items;
 }
 
@@ -392,10 +426,10 @@ void PluginParamList::paintListBoxItem (int row, juce::Graphics& g, int w, int h
     auto* prm = inst->getParameters()[idx];
     auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (2.0f, 1.0f);
     if (selected) { g.setColour (T.mod.withAlpha (0.25f)); g.fillRoundedRectangle (r, 3.0f); }
-    const bool mapped = ! allRoutesOn (proc.song, tgt, idx).empty();
+    const bool mapped = ! allRoutesOn (proc.song, modTarget(), modParam (idx)).empty();
     g.setFont (T.label (10.0f).withHeight ((float) h * 0.62f));   // (big, high-contrast: the owner's preference)
     g.setColour (mapped ? T.mod : T.text);
-    const auto tag = (automatedNow (proc, tgt, idx) ? juce::String ("AUTO  ") : juce::String()) + routeTagText (proc.song, tgt, idx);
+    const auto tag = (automatedNow (proc, modTarget(), modParam (idx)) ? juce::String ("AUTO  ") : juce::String()) + routeTagText (proc.song, modTarget(), modParam (idx));
     g.drawFittedText (PluginHost::parameterName (*inst, idx) + (tag.isEmpty() ? juce::String() : "   " + tag), r.removeFromLeft (r.getWidth() * 0.68f).toNearestInt(), juce::Justification::centredLeft, 1);
     g.setColour (T.text.withAlpha (0.85f));
     g.drawFittedText (prm->getCurrentValueAsText().toUpperCase(), r.toNearestInt(), juce::Justification::centredRight, 1);
