@@ -63,6 +63,13 @@
         }
         // saved and opened: the same song; a file earlier builds open is kept
         { auto sm = writeSong (song); auto back = std::make_unique<Song>(); juce::String e; if (! readSong (sm.getData(), sm.getSize(), *back, e)) bad.add ("doesn't open again: " + e); else if (writeSong (*back) != sm) bad.add ("saved, opened and saved again differs"); if (songLevel (song) != kSongLevelDrumLab) bad.add ("its level"); }
+        // saved over a file PW.10 opens: that file is kept beside it, byte for byte, once
+        {
+            auto older = std::make_unique<Song> (song); older->instruments[(size_t) ins] = Instrument {}; const auto f = dir.getChildFile ("OLDER.prv"); const auto was = writeSong (*older); f.replaceWithData (was.getData(), was.getSize());
+            for (int k = 0; k < 2; ++k) { ed.startSaving (f, PaulaEditor::Changed::Ignore); ed.waitForSave(); ed.finishPendingSave(); }
+            const auto kept = dir.findChildFiles (juce::File::findFiles, false, "OLDER*(before*.prv"); juce::MemoryBlock b1; if (kept.size() == 1) kept[0].loadFileAsData (b1); if (kept.size() != 1 || b1 != was || ! kept[0].getFileName().contains ("Drum Lab")) bad.add ("the older file: " + juce::String (kept.size()) + " kept; " + ed.statusText);
+            auto back = std::make_unique<Song>(); juce::String e; juce::StringArray notes; if (! loadSongFile (f, *back, e, notes) || ! back->usesDrumLab()) bad.add ("the file saved: " + e);
+        }
         // other sizes: nothing over the edge
         for (const auto& [ww, hh] : { std::pair<int, int> { 1280, 800 }, { 1920, 1160 } }) { ed.setSize (ww, hh); settle(); lab.refresh(); lab.view.setViewPosition (0, 0); for (auto* c : b.getChildren()) if (c->isVisible() && ! b.getLocalBounds().contains (c->getBounds())) bad.add (juce::String (ww) + ": a control over the edge at " + c->getBounds().toString()); shot (ed, "drumlab_" + juce::String (ww)); }
         dir.deleteRecursively();
