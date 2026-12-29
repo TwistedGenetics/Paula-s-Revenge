@@ -730,7 +730,7 @@ void Player::stop()
     for (auto& t : verbLines) t = 0;
     for (int i = 0; i < kMaxTracks; ++i) { chopPad[i] = -1; chopPadLines[i] = 0; }   // (synthAllOff let the pads go)
     if (feedbackRidden && song != nullptr) { mixerEngine.setFeedbackRide (song->mixer, -1.0f); feedbackRidden = false; }
-    for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = -1; }
+    for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = voices[i].microNextDelay = -1; }
     if (! stopReleaseApplies())   // (PF-007: a written fade under way stops with the song, as the notes do)
     {
         for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); tails[k].fadeCmd) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
@@ -1038,6 +1038,17 @@ void Player::processRow()
 }
 
 // M81-MFF on the next line: start that note early, inside this line
+// a note part-way through the line. (NEW-102) One waiting already - this line's late note, when the next line's comes early - keeps its place: both sound,
+// each at its own time. A song on the legacy timing loses it, as every build before did
+void Player::queueMicro (Voice& v, const Cell& c, long long delay, double lateBy)
+{
+    v.microNextDelay = -1;
+    if (song->noteTimingLegacy || v.microDelay < 0) { v.microCell = c; v.microDelay = v.microAt = delay; v.lateBy = lateBy; return; }
+    if (delay >= v.microDelay) { v.microNext = c; v.microNextDelay = delay; v.microNextLate = lateBy; return; }
+    v.microNext = v.microCell; v.microNextDelay = v.microDelay; v.microNextLate = v.lateBy;
+    v.microCell = c; v.microDelay = v.microAt = delay; v.lateBy = lateBy;
+}
+
 void Player::scheduleEarlyNotes()
 {
     const Block& b = song->blocks[(size_t) block];
@@ -1051,9 +1062,7 @@ void Player::scheduleEarlyNotes()
         if (c.note == 0 || c.note > kNoteMax) continue;
         Voice& v = voices[ch];
         const double early = std::min (1.0, (m - 0x80) / 128.0);
-        v.microCell = c;
-        v.microDelay = (long long) std::max (0.0, lineSamples() * (1.0 - early));
-        v.lateBy = -lineSamples() * early;
+        queueMicro (v, c, (long long) std::max (0.0, lineSamples() * (1.0 - early)), -lineSamples() * early);
         v.earlyDone = true;
     }
 }
@@ -1131,7 +1140,7 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
         shortenFade (t, relLen);   // (checkpoint 8, DSP-Lab round 15 point 1) ... but ends within the release if it is longer
     if (written) t.fadeCmd = true;   // (PF-007)
     else if (stopping) ++stopReleases;
-    t.jamNote = -1; t.microDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
+    t.jamNote = -1; t.microDelay = t.microNextDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
     t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
     if (options.usesBlep() && ch < kVoices)
     {
@@ -2032,7 +2041,7 @@ void Player::processCell (int ch, const Cell& cell)
     else if (late)
     {
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.lateBy = (double) v.microDelay;
+        v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.microAt = v.microDelay; v.microNextDelay = -1; v.lateBy = (double) v.microDelay;
     }
     else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0)
                                     ? grooveOffset ((GrooveKind) song->grooveKind, song->grooveAmount, line, ch) : 0.0;
@@ -2040,7 +2049,7 @@ void Player::processCell (int ch, const Cell& cell)
     {
         // GROOVE: this line's notes a little late (as a micro-move would)
         v.microCell = cell;
-        v.microDelay = (long long) (lineSamples() * gro); v.lateBy = (double) v.microDelay;
+        v.microDelay = (long long) (lineSamples() * gro); v.microAt = v.microDelay; v.microNextDelay = -1; v.lateBy = (double) v.microDelay;
     }
     else if (edDelay && hasNotePart)
     {
@@ -2195,7 +2204,9 @@ void Player::applyRowCommand (Voice& v, uint8_t cmd, uint8_t param, const Cell& 
         case 0x7: if (x) v.tremSpeed = (uint8_t) x; if (y) v.tremDepth = (uint8_t) y; break;
         case 0x8: v.pan = param; break;
         case 0xB: jumpPos = param; break;
-        case 0xC: v.volume = std::min ((int) param, 64); break;
+        case 0xC:
+            if (! song->noteTimingLegacy && v.delayTick >= 0 && cell.note > 0 && cell.note <= kNoteMax) break;   // (NEW-103: the delayed note's own, not the one before it's)
+            v.volume = std::min ((int) param, 64); break;
         case 0xD: breakLine = x * 10 + y; break;
         case 0xE:
             switch (x)
@@ -2300,11 +2311,16 @@ void Player::tickEffects (int ch)
     {
         v.delayTick = -1;
         Cell c = v.delayedCell; c.cmd = 0; c.param = 0;
+        if (! song->noteTimingLegacy && v.delayedCell.cmd == 0xC) { c.cmd = 0xC; c.param = v.delayedCell.param; }   // (NEW-103: its Cxx, for a plug-in's velocity too)
         v.lateBy = samplesPerTick() * tick;
         if (c.note == 0 || c.note > kNoteMax) fadeSounding (v, ch, fadeSamples (v.delayedCell, v.lateBy), c.instr);   // (PF-007: with the delayed note, not before)
         setInstrument (v, c.instr);
         if (c.note == kNoteOff) releaseVoice (v);
-        else if (c.note > 0) { chordSource = &v.delayedCell; triggerNote (v, c, ch); chordSource = nullptr; }
+        else if (c.note > 0)
+        {
+            chordSource = &v.delayedCell; triggerNote (v, c, ch); chordSource = nullptr;
+            if (uint8_t vol = 0; ! song->noteTimingLegacy && v.delayedCell.has (0xC, vol)) v.volume = std::min ((int) vol, 64);
+        }
     }
 
     double vib = 0; int trem = 0; int arpSemis = 0;
@@ -3298,10 +3314,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 if (v.microDelay >= 0 && v.microDelay-- == 0)
                 {
                     Cell c = v.microCell;
+                    const long long at = v.microAt;
                     setInstrument (v, c.instr);
                     if (c.note == kNoteOff) releaseVoice (v);
                     else if (c.note > 0) triggerNote (v, c, ch);
                     v.microDelay = -1;
+                    if (v.microNextDelay >= 0) { v.microCell = v.microNext; v.microDelay = std::max<long long> (0, v.microNextDelay - at - 1); v.lateBy = v.microNextLate; v.microNextDelay = -1; v.microAt = at + 1 + v.microDelay; }
                 }
             }
         }

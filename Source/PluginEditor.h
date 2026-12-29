@@ -450,6 +450,7 @@ public:
     void chooseAutomationTiming();
     void setAutomationTiming (bool legacy);
     static juce::String automationTimingText (const prv::Song&);
+    static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)
     void setAutosaveOn (bool);
