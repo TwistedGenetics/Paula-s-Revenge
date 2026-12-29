@@ -418,6 +418,14 @@ private:
     int fineRow[kTotalSlots] {}, fineRows = 0; std::vector<float> fineOff;                 // the slots a route moves this block; each piece's offsets, slot by slot
     float fineMul[kMaxBlock][kMixTracks][kModStripParams] {}; bool fineStrip[kMixTracks] {};
     float fineGain[kModStripParams][kMaxBlock] {};
+    // (PW.13) a group's VOLUME, SENDS and BALANCE, a return's VOLUME and BALANCE, the master's VOLUME: each piece's, and the line drawn through them this block
+    float fineGroup[kMaxBlock][kGroups][4] {}, fineRet[kMaxBlock][kReturns][2] {}, fineMaster[kMaxBlock] {}, fineAux[4][kMaxBlock] {};
+    template <typename At> bool fineLine (int k, float was, float rest, int n, At at)   // (false: at rest all through the block, as set)
+    {
+        bool moved = was != rest; int from = 0;
+        for (int j = 0; j < finePieces; ++j) { const float to = at (j); moved |= to != rest; const int end = fineEnd[j]; const float step = (to - was) / (float) std::max (1, end - from); for (int i = from; i < end && i < n; ++i) fineAux[k][i] = was + step * (float) (i - from + 1); was = to; from = end; }
+        return moved;
+    }
     bool   songPlaying = false, gateAllowed = false, smoothAllowed = false, morphShapeAllowed = false;
     int    trackNotes[kMixTracks] {}, instNotes[kMixInstruments] {}, slotNotesSeen[kTotalSlots] {};
     int    slotNoteCount (int slot) const;   // the notes of the track / instrument a slot is on (-1: a return's or the master's)

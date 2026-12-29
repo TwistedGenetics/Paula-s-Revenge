@@ -1173,7 +1173,10 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                     if (mods.eqModded[c] && fineEqRow[c] < 0 && fineEqRows < kFineEqs) { fineEqRow[c] = fineEqRows++; for (int j = 0; j < finePieces; ++j) std::fill_n (eqAt (j, c), kModEqParams, 0.0f); }
                     if (fineEqRow[c] >= 0) { if (mods.eqModded[c]) std::copy (mods.eqOff[c], mods.eqOff[c] + kModEqParams, eqAt (finePieces, c)); else std::fill_n (eqAt (finePieces, c), kModEqParams, 0.0f); }
                 }
-                std::memcpy (fineMul[finePieces], mods.stripMul, sizeof mods.stripMul); at += len; fineEnd[finePieces++] = at;
+                std::memcpy (fineMul[finePieces], mods.stripMul, sizeof mods.stripMul);
+                for (int g = 0; g < kGroups; ++g) { for (int k = 0; k < 3; ++k) fineGroup[finePieces][g][k] = mods.groupMul[g][k]; fineGroup[finePieces][g][3] = mods.groupBal[g]; }
+                for (int q = 0; q < kReturns; ++q) { fineRet[finePieces][q][0] = mods.retMul[q]; fineRet[finePieces][q][1] = std::clamp (mods.retBal[q], -1.0f, 1.0f); }
+                fineMaster[finePieces] = mods.masterMul; at += len; fineEnd[finePieces++] = at;
             }
             for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < kModStripParams; ++k) { for (int j = 0; j < finePieces; ++j) fineStrip[t] |= fineMul[j][t][k] != 1.0f; fineStrip[t] |= stripMulNow[t][k] != 1.0f; }
         }
@@ -1478,7 +1481,9 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         const float* mn = mods.groupMul[gi];
         float* mo = groupMulNow[gi];
         const float balNew = mods.groupBal[gi];
-        const bool gRamp = mn[0] != mo[0] || mn[1] != mo[1] || mn[2] != mo[2] || balNew != mo[3] || mn[0] != 1.0f || mn[1] != 1.0f || mn[2] != 1.0f || balNew != 0.0f;
+        const bool fineG = fineStep > 0 && finePieces > 0; bool gFine = false;
+        if (fineG) for (int k = 0; k < 4; ++k) gFine |= fineLine (k, mo[k], k == 3 ? 0.0f : 1.0f, n, [&] (int j) { return fineGroup[j][gi][k]; });
+        const bool gRamp = gFine || mn[0] != mo[0] || mn[1] != mo[1] || mn[2] != mo[2] || balNew != mo[3] || mn[0] != 1.0f || mn[1] != 1.0f || mn[2] != 1.0f || balNew != 0.0f;
         const float gInv = 1.0f / (float) std::max (1, n);
         // (PW.4 owner testing: volume zipper noise) its fader and MUTE set by hand glide; automation's VOLUME is held as it comes
         auto& gvg = grpGl[gi];
@@ -1523,7 +1528,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 {
                     const float si = (ssv != nullptr ? ssv[i] : sgl.value()) * (lv != nullptr ? lv[i] : (gs.sendPre[r] ? gmg.value() : gv));
                     const float f = (i + 1) * gInv;
-                    const float sg = gRamp ? si * (a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (va + (vb - va) * f)) : si;
+                    const float sg = gRamp ? si * (gFine ? fineAux[1 + r][i] : a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (gFine ? fineAux[0][i] : va + (vb - va) * f)) : si;
                     sendL[r][(size_t) i] += sl[i] * sg; sendR[r][(size_t) i] += sr2[i] * sg;
                 }
                 continue;
@@ -1533,7 +1538,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int i = 0; i < n; ++i)
             {
                 const float f = (i + 1) * gInv;
-                const float sg = sv * (a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (va + (vb - va) * f));
+                const float sg = sv * (gFine ? fineAux[1 + r][i] : a0 + (b0 - a0) * f) * (gs.sendPre[r] ? 1.0f : (gFine ? fineAux[0][i] : va + (vb - va) * f));
                 sendL[r][(size_t) i] += sl[i] * sg; sendR[r][(size_t) i] += sr2[i] * sg;
             }
         }
@@ -1558,8 +1563,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
             for (int i = 0; i < n; ++i)
             {
                 const float f = (i + 1) * gInv;
-                const float pan = std::clamp (((base + mo[3] + (balNew - mo[3]) * f) * 255.0f - 128.0f) / 127.0f, -1.0f, 1.0f);
-                const float gg = (gvv != nullptr ? gvv[i] : gv) * (mo[0] + (mn[0] - mo[0]) * f);
+                const float pan = std::clamp (((base + (gFine ? fineAux[3][i] : mo[3] + (balNew - mo[3]) * f)) * 255.0f - 128.0f) / 127.0f, -1.0f, 1.0f);
+                const float gg = (gvv != nullptr ? gvv[i] : gv) * (gFine ? fineAux[0][i] : mo[0] + (mn[0] - mo[0]) * f);
                 L[i] *= gg * std::min (1.0f, 1.0f - pan); R[i] *= gg * std::min (1.0f, 1.0f + pan);
             }
         }
@@ -1605,7 +1610,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         // unmoved, exactly as before
         const float vm0 = retModNow[r][0], vm1 = mods.retMul[r], bm0 = retModNow[r][1], bm1 = std::clamp (mods.retBal[r], -1.0f, 1.0f);
         retModNow[r][0] = vm1; retModNow[r][1] = bm1;
-        const bool rMod = vm0 != 1.0f || vm1 != 1.0f || bm0 != 0.0f || bm1 != 0.0f;
+        bool rFine = false; if (fineStep > 0 && finePieces > 0) { rFine |= fineLine (0, vm0, 1.0f, n, [&] (int j) { return fineRet[j][r][0]; }); rFine |= fineLine (1, bm0, 0.0f, n, [&] (int j) { return fineRet[j][r][1]; }); }
+        const bool rMod = rFine || vm0 != 1.0f || vm1 != 1.0f || bm0 != 0.0f || bm1 != 0.0f;
         auto applyFader = [&]
         {
             if (rMod)
@@ -1614,8 +1620,8 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 for (int i = 0; i < n; ++i)
                 {
                     const float f = (float) (i + 1) * inv;
-                    const float gi = (rgv != nullptr ? rgv[i] : g) * (vm0 + (vm1 - vm0) * f);
-                    const float p = std::clamp (pan + bm0 + (bm1 - bm0) * f, -1.0f, 1.0f);
+                    const float gi = (rgv != nullptr ? rgv[i] : g) * (rFine ? fineAux[0][i] : vm0 + (vm1 - vm0) * f);
+                    const float p = std::clamp (pan + (rFine ? fineAux[1][i] : bm0 + (bm1 - bm0) * f), -1.0f, 1.0f);
                     L[i] *= gi * std::min (1.0f, 1.0f - p); R[i] *= gi * std::min (1.0f, 1.0f + p);
                 }
                 return;
@@ -1691,7 +1697,9 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
         // (MOD-V4) the master's VOLUME moved by modulation, ramped across the block from where the last one ended; unmoved, nothing
         const float m0 = masterModNow, m1 = mods.masterMul;
         masterModNow = m1;
-        if (m0 != 1.0f || m1 != 1.0f)
+        const bool mFine = fineStep > 0 && finePieces > 0 && fineLine (0, m0, 1.0f, n, [&] (int j) { return fineMaster[j]; });
+        if (mFine) for (int i = 0; i < n; ++i) { outL[i] *= fineAux[0][i]; outR[i] *= fineAux[0][i]; }
+        else if (m0 != 1.0f || m1 != 1.0f)
             for (int i = 0; i < n; ++i) { const float gi = m0 + (m1 - m0) * (float) (i + 1) / (float) n; outL[i] *= gi; outR[i] *= gi; }
     }
     float pl = 0, pr = 0;
