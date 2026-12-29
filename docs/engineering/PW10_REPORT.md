@@ -1,5 +1,9 @@
 # PW.10: consolidated report (28 Dec 2026, after the owner's final decisions)
 
+**Delivered as an owner studio beta, 29 Dec 2026** (docs/tasks/PW10_STUDIO_DELIVERY_2026-12-29.md). Run 52453165893, commit `3b5c1d5`, source `c935162`, Apple Silicon, DMG SHA-256
+`f2edda438070b230e1d8477fed8bb718f19231deb644bec194466f5208f8dd97`. On the Mac: compiled; project files and installers passed; signature, DMG and start-up from the DMG passed; 5 of 6 PW.10 sections passed, the logo's not
+(NEW-104, looks only). Not run there: the whole interface test, the engine tests. Not a validated release. What follows was written before it.
+
 Brief in force: docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md. PW.10 is on `pw/pw10`, from PW.9's `40f49d7`. **Linux only: no Mac run was started.** PW.9's studio build (`8492a9e`) is untouched and stays not validated.
 
 ## 1. Where it stands

@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-104', "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo", 'L',
+  'Source/ui/LogoMark.cpp (drawn as a component of its own; the still one with the top bar)',
+  'CONFIRMED',
+  "Native run 52453165893 (PW.10 studio build): the check fails in both schemes, inside the mark only (18 x 16 to 21 x 18 pixels). On Linux the two are identical. How far apart isn't known: the check now says it.",
+  "Looks only, and the animated logo is off by default. Delivered and said. The likely cause, not shown: macOS smooths the two drawings' edges differently.",
+  'G2', status='OPEN')
 I('NEW-103', "A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost", 'L',
   'Source/engine/Player.cpp (the delayed note is struck on its tick, after Cxx was read with the line)',
   'CONFIRMED',
@@ -969,6 +975,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
+ "NEW-104":    ("OPEN", "PW.10 studio build (29 Dec 2026): seen on the Mac only; the owner has it to look at."),
  "NEW-103":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."),
  "NEW-102":    ("OPEN", "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs play, so it waits for a decision."),
  "NEW-101":    ("CORRECTED", "PW.10 (28 Dec 2026): Linux; the test fails on the old code; native NOT RUN; owner confirmation pending."),

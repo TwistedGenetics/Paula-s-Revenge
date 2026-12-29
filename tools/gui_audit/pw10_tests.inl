@@ -22,7 +22,7 @@
                     if (k < 8) { auto big = grab().getClippedImage (place.expanded (4)).rescaled (place.getWidth() * 8, place.getHeight() * 8); auto f = out.getChildFile ("pw10_logo_" + juce::String (s.name.isEmpty() ? "polar" : "sandstone") + "_" + juce::String (k) + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (big, o); }
                 }
                 // the outline is the still one's: the same pixels are inked, whatever their colour
-                ed.logoMark.phase = 0; if (! differ (still, grab()).isEmpty()) bad.add ("between passages it isn't the still mark: " + differ (still, grab()).toString());
+                ed.logoMark.phase = 0; if (! differ (still, grab()).isEmpty()) { const auto now = grab(); int most = 0, count = 0; for (int y = 0; y < now.getHeight(); ++y) for (int x = 0; x < now.getWidth(); ++x) { const auto p = still.getPixelAt (x, y), q = now.getPixelAt (x, y); const int e = std::max ({ std::abs (p.getRed() - q.getRed()), std::abs (p.getGreen() - q.getGreen()), std::abs (p.getBlue() - q.getBlue()) }); most = std::max (most, e); count += e > 0; } bad.add ("between passages it isn't the still mark: " + differ (still, now).toString() + ", " + juce::String (count) + " pixels, the furthest " + juce::String (most) + " of 255"); }
             }
             if (seen != 32) bad.add ("the band is seen in " + juce::String (seen) + " of 32 places");
             ed.applyScheme (C::originalPolar());
