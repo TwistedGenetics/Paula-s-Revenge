@@ -40,3 +40,11 @@ So nothing failed to retrigger: every Drum Lab hit is the whole drum. But all of
 - Instruments with a plug-in effect are not reused by a second export: their state can't be compared.
 - There is no save of single blocks or phrases as files in the app, so FILE LOCATIONS has no place for them. Synth, effect and EQ presets share PRESETS.
 - A song using one bar, a long roll or roles needs PW.12 (`DLB2`, level 46; the older file is kept). Every other song is written exactly as by PW.11.
+
+## 5. Checks (Linux; native NOT RUN)
+- Whole interface test 2378 / 2378. The first run failed one check, the side-section sweep: it took the SEQUENCE list's new arrows for a leak; it now knows a step to another position. After the whole run only `pw12Keys`' own fixture changed.
+- `pw12Keys`, `pw12Seen`, `pw12Lab`, `drumLab` also at the Mac's display heights 681 and 743. `pw12Keys` failed there on the hosted instrument: a trace showed the app's own look at the real keyboard letting the simulated key go before any sound was asked for. A test fault; that look is held off in the check now, 9 runs of 9.
+- ctest 33 / 33 (g++), 24 / 24 (Clang, FMA). 300 random songs play bit for bit as before.
+- In the next studio build, the sections to run on the Mac: `pw12Keys`, `pw12Seen`, `pw12Lab`, `drumLab`.
+
+Not yet built for the Mac. Exact modulation timing stays research (`pw/pw10-modtiming-study`); track grids stay cancelled.
