@@ -6,7 +6,7 @@ Brief in force: docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md. PW.10 is on `pw/p
 
 | Part | State | Where |
 |---|---|---|
-| PW.10's corrections (instruments, Serum AU, meters, PASTE asks first, colour schemes, animated logo, NEW-100, NEW-101) | **Done.** Ready for a studio build, once Jamie authorises the Mac run | `pw/pw10`, `ddd3c51` |
+| PW.10's corrections (instruments, Serum AU, meters, PASTE asks first, colour schemes, animated logo, NEW-100, NEW-101) | **Done.** Ready for a studio build, once Jamie authorises the Mac run | `pw/pw10`, `866f5bf` |
 | Independent track grids | **Stopped for good.** Never merged; the branch is marked as archived; roadmap, registers and CLAUDE.md say so | `pw/pw10-grid-study`, `04cfeab` |
 | Twisted Drum Lab | **Works in the app on Linux, on its own branch.** What is left is in section 4 | `pw/drum-lab`, `1b8223c` |
 | Exact modulation | Two of the faults named in the brief corrected. **Study, not in the app** | `pw/pw10-modtiming-study`, `0212943` |
@@ -66,7 +66,7 @@ Both are in every build so far, and correcting them changes how some saved songs
 ## 7. Tests (Linux)
 | Check | Result |
 |---|---|
-| **PW.10, final code:** the whole interface suite | 2373 / 2373 |
+| **PW.10, final code:** the whole interface suite, at three display heights | 2373 / 2373 each. After it only the logo's test changed; that section was run again |
 | Engine, file and project suites | 30 / 30, heritage 152 / 152 among them |
 | Engine suites with Clang and FMA, as Apple's compiler works | 21 / 21 |
 | **Drum Lab branch:** the whole interface suite, its own section with real clicks and drags included | 2374 / 2374 |
@@ -77,6 +77,24 @@ Both are in every build so far, and correcting them changes how some saved songs
 
 ## 8. The next studio build
 One candidate from `pw/pw10`, by PW.9's delivery process: a preflight, then the delivery build if it passes. **It waits only for Jamie's authorisation.** The Drum Lab and exact modulation are not in it. Nothing in PW.10 has been compiled or run on a Mac.
+
+**Readiness (BUILD_RELIABILITY.md part 2), on `866f5bf`**
+
+| | Checked | Evidence |
+|---|---|---|
+| 1 | Compile risks | Every changed .cpp and the interface test read by Clang: no errors, no new narrowing. **SystemMotion.mm (two system calls) can only be compiled on the Mac:** the preflight does it first |
+| 2 | Native windows | None new; the logo is drawn inside the app's own window |
+| 3, 4 | Keyboard, mouse, small displays | Whole interface test normal, and as a Mac display 681 and 743 high: 2373 / 2373 each time |
+| 5, 6 | Isolation, settings | The whole test together; each of the six new PW.10 sections alone: all pass. The logo's section puts its setting back |
+| 7 | Dependencies | Unchanged |
+| 8, 9 | Packaging, identity | Workflows as on the main PW.9 branch; `test_ci_gates.sh` passes. PW.9's packaging exception is not on this branch |
+| 10 | Past failures | NEW-069: Clang / FMA 21 / 21. NEW-070, 073, 093: line 4. NEW-091: gates. NEW-098, 099: corrected in the tests, **not yet seen to pass on a Mac** |
+| 11 | Delivery-only steps | Nothing in the change touches the Intel half, launch or disk image |
+| 12 | Causes worked out on Linux only | NEW-099's cause is likely, not proven |
+| 13 | What Linux doesn't have | **Found one:** the logo's test read the Mac's own Reduce Motion setting and would have failed on a Mac that has it on. Corrected in the test (`866f5bf`); with the setting imitated the old test fails, the new one passes |
+| 14 | Late notices from the system | The new BLOCK section makes its focus changes itself; it doesn't wait for a notice from macOS |
+
+**Time, from PW.8's successful pair:** preflight about 31 minutes (48 Mac machine minutes in all), delivery build about 65 minutes.
 
 **Jamie's checklist for it so far**
 
