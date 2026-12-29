@@ -644,6 +644,15 @@ static void places()
     resetAll(); check (! isSet (Place::Exports) && ! isSet (Place::Backups), "RESTORE ALL DEFAULTS");
     prefs().setValue ("synthPresets", "one"); storage::set (Place::Presets, a, why); const auto f = a.getChildFile ("Synth Presets.txt"); check (f.loadFileAsString() == "one" && prefs().getValue ("synthPresets") == "one", "WP3-D3: the presets copied, the app's own kept");
     prefs().setValue ("synthPresets", "two"); check (copyPresets (why) && f.loadFileAsString() == "two", "... and again after a change"); prefs().removeValue ("synthPresets"); check (copyPresets (why) && f.loadFileAsString() == "two", "the last preset removed in the app: the copy isn't deleted"); storage::reset (Place::Presets);
+    // (PW.12, ChatGPT's review) a folder with somebody else's preset files in it: never written over, by choosing the folder or by a later save
+    {
+        const auto box = root.getChildFile ("Dropbox"), folder1 = box.getChildFile ("Presets"); folder1.createDirectory(); const auto theirs = folder1.getChildFile ("Synth Presets.txt"), mine = folder1.getChildFile ("Synth Presets (2).txt"), same = folder1.getChildFile ("EQ Presets.txt"); theirs.replaceWithText ("another computer's"); same.replaceWithText ("equal"); const auto at = same.getLastModificationTime();
+        prefs().setValue ("synthPresets", "mine 1"); prefs().setValue ("eqPresets", "equal"); check (storage::set (Place::Default, box, why) && theirs.loadFileAsString() == "another computer's", "DEFAULT FOLDER with another computer's presets in it: theirs untouched"); check (mine.loadFileAsString() == "mine 1", "... and the copy is beside it");
+        check (same.loadFileAsString() == "equal" && same.getLastModificationTime() == at && ! folder1.getChildFile ("EQ Presets (2).txt").exists(), "a file that says the same is taken as the copy: not written, not doubled");
+        prefs().setValue ("synthPresets", "mine 2"); prefs().setValue ("eqPresets", "equal 2"); check (copyPresets (why) && mine.loadFileAsString() == "mine 2" && same.loadFileAsString() == "equal 2" && theirs.loadFileAsString() == "another computer's" && folder1.getNumberOfChildFiles (File::findFiles) == 3, "presets saved later: the app's own copies kept up, no more files");
+        mine.replaceWithText ("changed by hand"); prefs().setValue ("synthPresets", "mine 3"); check (copyPresets (why) && mine.loadFileAsString() == "changed by hand" && folder1.getChildFile ("Synth Presets (3).txt").loadFileAsString() == "mine 3", "a copy changed outside the app: kept as it is");
+        storage::reset (Place::Default); prefs().removeValue ("eqPresets"); prefs().removeValue ("synthPresets"); prefs().removeValue ("presetCopy Synth Presets.txt"); prefs().removeValue ("presetCopy EQ Presets.txt");
+    }
 }
 
 // (PW.8 review E03) the archive restored by another run of the program, after the folder the samples came from has gone:

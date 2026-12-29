@@ -241,6 +241,7 @@ public:
     juce::Colour capFace, capHi, pointer;
     bool fader = false;
     static int faderHeight (float px, int labelLines, float dial = 28.0f) { return (int) (px * (dial * 1.6f + 9.5f * (float) labelLines)); }
+    bool wheelScrollsPage = false;         // (PW.12: on a page that scrolls) the wheel over it scrolls the page, and never turns it
     int steps = 0;                         // a whole-number control: this many places (its dial snaps)
     bool showValue = true;                 // (the drum machines' columns: just the name; the value as it's turned)
     static int knobHeightNoValue (float px, float dial) { return (int) (px * (dial + 2 + 9.5f)); }

@@ -220,9 +220,9 @@ juce::String Diagnostics::report()
     return r;
 }
 
-juce::File Diagnostics::saveReport()
+juce::File Diagnostics::saveReport (juce::File into)
 {
-    auto desk = juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
+    auto desk = into.isDirectory() ? into : juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
     if (! desk.isDirectory()) desk = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
     if (! desk.isDirectory()) desk = folder();
     const auto f = desk.getNonexistentChildFile ("Paula's Revenge Diagnostics " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H%M"), ".txt", true);

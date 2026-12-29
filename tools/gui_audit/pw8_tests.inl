@@ -245,6 +245,7 @@
                     else if (where == "SEQUENCE, BLOCK") { ed.setView (V::Pattern); took = ed.sequence.keyPressed (k) && ed.blockPanel.keyPressed (k); }
                     else if (where == "ARRANGER") took = ed.lane.keyPressed (k);
                     else if (where == "BLOCK" || where == "SIDE SECTIONS") took = ed.blockPanel.keyPressed (k);
+                    else if (where == "SEQUENCE") { ed.setView (V::Pattern); st.focus = PaulaProcessor::FocusSection::Sequence; took = ed.sequence.keyPressed (k); }
                     else if (where == "INSTRUMENTS LIST") took = ed.instruments.keyPressed (k);
                     else if (where == "SAMPLE EDITOR") { st.instrument = 0; ed.refreshAll(); on (V::SampleEdit, ed.sampleEditor); ed.sampleEditor.stop(); }
                     else if (where == "SAMPLE (RECORDING)") { if (what == "Throw the take away and go again" || what == "Keep the take" || what.startsWith ("Record")) { on (V::Sample, ed.samplePage); ed.samplePage.stop(); } else { on (V::Sample, ed.samplePage); ed.samplePage.keyPressed (k); } }

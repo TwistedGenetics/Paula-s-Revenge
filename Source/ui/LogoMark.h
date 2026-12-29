@@ -12,7 +12,7 @@ struct LogoMark : juce::Component
     static void drawStill (juce::Graphics&, juce::Rectangle<float> title, float unit);
     static bool wanted();                     // the setting (off until it is turned on)
     static void setWanted (bool);
-    static constexpr double kCycleMs = 8000.0;   // one passage of the band
+    static constexpr double kCycleMs = 4000.0;   // one passage of the band (PW.12, the owner's failed test 18: 8 s of a pale tint on a mark 20 pixels wide couldn't be seen)
     void place (juce::Rectangle<float> title, float unit);   // (as the header is laid out)
     void tick (bool run, double nowMs);       // 15 times a second; run: nothing holds it
     void paint (juce::Graphics&) override;

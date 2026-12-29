@@ -5,6 +5,7 @@
 #include "BuiltinSynths.h"
 #include "ModTypes.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -23,7 +24,15 @@ int DrumPattern::lostBy (int newBars) const
 {
     int n = 0; for (size_t i = (size_t) (std::max (0, newBars) * kDrumStepsPerBar * kDrumLanes); i < steps.size(); ++i) n += steps[i].on(); return n;
 }
-void DrumPattern::setBars (int newBars) { bars = newBars <= 2 ? 2 : newBars <= 4 ? 4 : 8; steps.resize ((size_t) (lines() * kDrumLanes)); }
+void DrumPattern::setBars (int newBars) { bars = newBars <= 1 ? 1 : newBars <= 2 ? 2 : newBars <= 4 ? 4 : 8; steps.resize ((size_t) (lines() * kDrumLanes)); }
+
+void DrumPattern::repeatTo (int newBars)
+{
+    const size_t had = steps.size(); setBars (newBars); for (size_t i = had; i < steps.size(); ++i) steps[i] = steps[i - had];
+}
+std::vector<DrumStep> DrumPattern::bar (int b) const { return b >= 0 && b < bars ? std::vector<DrumStep> (steps.begin() + b * kBarSteps, steps.begin() + (b + 1) * kBarSteps) : std::vector<DrumStep> ((size_t) kBarSteps); }
+void DrumPattern::setBar (int b, const std::vector<DrumStep>& v) { if (b >= 0 && b < bars && (int) v.size() == kBarSteps) std::copy (v.begin(), v.end(), steps.begin() + b * kBarSteps); }
+int DrumPattern::hitsInBar (int b) const { int n = 0; for (const auto& s : bar (b)) n += s.on(); return n; }
 
 DrumKit::DrumKit()
 {
@@ -43,7 +52,40 @@ void DrumKit::compile (int p)
     if (p < 0 || p >= kDrumPatterns) return;
     auto& pt = pattern[(size_t) p]; auto& b = song.blocks[(size_t) p]; b.lines = pt.lines(); auto& t = timing[(size_t) p]; t.assign (pt.steps.size(), StepTiming {});
     for (int s = 0; s < b.lines; ++s) for (int l = 0; l < kDrumLanes; ++l)
-    { const auto& st = pt.at (l, s); b.at (s, l) = cellFor (st, l); t[(size_t) (s * kDrumLanes + l)] = { (uint8_t) std::clamp ((int) st.hits, 1, kDrumMaxHits), (uint8_t) std::clamp ((int) st.late, 0, kDrumMaxLate) }; }
+    { StepTiming h; const int from = hitsInLine (pt, l, s, h); b.at (s, l) = from >= 0 ? cellFor (pt.at (l, from), l) : Cell {}; t[(size_t) (s * kDrumLanes + l)] = h; }
+}
+int DrumKit::hitsInLine (const DrumPattern& p, int lane, int line, StepTiming& t)
+{
+    t = StepTiming {}; const auto over = [] (const DrumStep& s) { return s.hits > 1 && s.over > 1 ? std::min<int> (s.over, 4) : 1; };
+    const auto& own = p.at (lane, line);
+    if (own.on() && over (own) == 1) { t.hits = (uint8_t) std::clamp ((int) own.hits, 1, kDrumMaxHits); t.late = (uint8_t) std::clamp ((int) own.late, 0, kDrumMaxLate); return line; }
+    for (int back = 0; back < 4 && line - back >= 0; ++back)
+    {
+        const auto& s = p.at (lane, line - back); if (! s.on()) continue;
+        const int n = over (s), h = std::clamp ((int) s.hits, 1, kDrumMaxHits); if (back >= n) return -1;
+        // hit k is at k * n / h lines from the step: the ones in [back, back + 1)
+        const int k0 = (back * h + n - 1) / n, k1 = ((back + 1) * h + n - 1) / n; if (k1 <= k0) return -1;
+        t.hits = (uint8_t) (k1 - k0); t.gap = (float) n / (float) h; t.first = (float) (k0 * n - back * h) / (float) h; return line - back;
+    }
+    return -1;
+}
+DrumRole DrumKit::roleOf (int l) const
+{
+    if (l < 0 || l >= kDrumLanes) return DrumRole::Percussion;
+    if (role[(size_t) l] != DrumRole::FromName) return role[(size_t) l];
+    std::string n; for (char c : song.instruments[(size_t) l].name) n += (char) std::tolower ((unsigned char) c);
+    auto has = [&] (const char* w) { return n.find (w) != std::string::npos; };
+    auto word = [&] (const std::string& w) { for (size_t at = n.find (w); at != std::string::npos; at = n.find (w, at + 1)) { const bool a = at == 0 || ! std::isalpha ((unsigned char) n[at - 1]), b = at + w.size() >= n.size() || ! std::isalpha ((unsigned char) n[at + w.size()]); if (a && b) return true; } return false; };
+    if (has ("kick") || word ("bd") || word ("kik")) return DrumRole::Kick;
+    if (has ("snare") || word ("sd") || word ("snr")) return DrumRole::Snare;
+    return DrumRole::Percussion;
+}
+bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
+bool DrumKit::needsPw12() const
+{
+    for (auto r : role) if (r != DrumRole::FromName) return true;
+    for (const auto& p : pattern) { if (p.bars == 1) return true; for (const auto& s : p.steps) if (s.on() && s.over > 1) return true; }
+    return false;
 }
 const StepTiming* DrumKit::row (int block, int line) const
 {

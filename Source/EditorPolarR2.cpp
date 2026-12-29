@@ -217,7 +217,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "Project Folder...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Project); });
     item (m, "Collect All & Save...", [safe] { if (safe) safe->projects.askCollect(); });
     item (m, "Open Project Archive...", [safe] { if (safe) safe->projects.openArchiveAsk(); });
-    item (m, "Storage Locations...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Locations); });
+    item (m, "File Locations...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Locations); });
     item (m, "Autosave", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); }, autosaveOn());
 
     m.addSeparator();
@@ -248,7 +248,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSeparator();
     m.addSectionHeader ("DISPLAY & APPEARANCE");
     item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
-    item (m, "Animated Logo", [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted);
+    { const auto why = logoRestsBecause(); item (m, "Animated Logo" + (why.isEmpty() ? juce::String() : " (" + why + ")"), [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted); }
     if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
     {
         juce::PopupMenu skins;

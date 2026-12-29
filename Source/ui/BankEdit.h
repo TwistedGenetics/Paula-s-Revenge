@@ -86,6 +86,12 @@ private:
     std::unique_ptr<BankEngine> eng;                 // (large: on the heap, never the stack)
 };
 
+// (PW.12, the owner: "the rings do not show movement while stopped") are the values the engine last gave out its present ones? Its modulators run
+// whenever something is routed - playing, or stopped with a key held or a free-running LFO - and the rings show just that: the engine's own output,
+// or PREVIEW's when that is on and nothing is played. False: no block has run them lately (nothing routed, no sound card), so there is nothing to show
+bool modulationMoves (const PaulaProcessor&, int bank);
+bool modulationEngineRuns (const PaulaProcessor&);
+
 // the edits (message thread). false + why when refused: no such bank or control, or the source already has 8 routes
 bool mapBankSource (PaulaProcessor&, int bank, int source, int target, int param, float amount, const juce::String& name, juce::String* said = nullptr);
 // (PW.6) one source of a bank moving another's setting (a link: RATE, ATTACK, a route's amount ...): refused in a circle

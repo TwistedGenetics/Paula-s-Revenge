@@ -329,6 +329,7 @@ public:
     float uiScope[kMaxTracks][kScopeLen] {};
     std::atomic<uint32_t> uiScopeWrite { 0 };              // where the next sample goes (all tracks)
     std::atomic<int> uiNotes[kMaxTracks] {};
+    std::atomic<bool> uiKeySounding { false };   // (PW.12) a note played by hand is sounding (after the last block)
     std::atomic<float> uiOutL { 0.0f }, uiOutR { 0.0f };   // output peaks of the last block
     std::atomic<int> uiInstLate { 0 };                     // (D16) instrumentsLate()
     std::atomic<int>   uiJamPos[kJamVoices] {};             // jam voice positions (-1 = silent), for playheads
@@ -630,7 +631,7 @@ private:
     void scheduleEarlyNotes();
     bool innerTick = false; double innerRemain = 0.0;
     struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][6]; bool stepBusy = false;
-    void stepRow (int ch, const Cell& c, int hits, int late);
+    void stepRow (int ch, const Cell& c, const struct StepTiming&);
     void queueMicro (Voice&, const Cell&, long long delay, double lateBy);
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;

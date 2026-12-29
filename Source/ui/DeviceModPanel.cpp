@@ -887,7 +887,7 @@ void DeviceModPanel::tick()
     const int m = modulator();
     if (m < 0) return;
     const auto& me = proc.player.mixer().mods;
-    graphView->tick (me.uiStep[m].load (std::memory_order_relaxed), me.uiOut[m].load (std::memory_order_relaxed), proc.player.isPlaying());
+    graphView->tick (me.uiStep[m].load (std::memory_order_relaxed), me.uiOut[m].load (std::memory_order_relaxed), modulationEngineRuns (proc));
 }
 
 juce::StringArray DeviceModPanel::knobNames() const

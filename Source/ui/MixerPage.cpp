@@ -1033,7 +1033,7 @@ public:
             else
             {
                 auto pos = [this] (float v) { return FaderMeter::dbToPos (fader.db + juce::Decibels::gainToDecibels (std::max (1.0e-5f, 1.0f + v), -100.0f)); };
-                fader.setMod (pos (br.lo), pos (br.hi), handle, page.processor().player.isPlaying() || BankPreview::get().live (page.processor(), bankFor (target)) ? pos (br.now) : -1.0f);
+                fader.setMod (pos (br.lo), pos (br.hi), handle, modulationMoves (page.processor(), bankFor (target)) ? pos (br.now) : -1.0f);
             }
         }
         // (MOD-V4 D) its SENDS' and PAN / BALANCE's: the reach along each bar's foot, the marker where the sources have it now, the handle

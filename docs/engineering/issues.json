@@ -2561,7 +2561,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. The Mac's difference was never measured; native NOT RUN, so not confirmed there."
+   "class_note": "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. Passed on the Mac in the PW.11 studio build, run 52502560001; owner confirmation pending. In that test no movement was seen at all: PB-041, PW.12."
   },
   {
    "id": "NEW-103",
@@ -2575,7 +2575,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
+   "class_note": "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending. Accepted by the owner in the PW.11 studio test, 29 Dec 2026 (native run 52502560001)."
   },
   {
    "id": "NEW-102",
@@ -2589,7 +2589,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
+   "class_note": "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending. Accepted by the owner in the PW.11 studio test, 29 Dec 2026 (native run 52502560001)."
   },
   {
    "id": "NEW-101",

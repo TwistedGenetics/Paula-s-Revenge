@@ -7,6 +7,7 @@
 #include "../SongFile.h"
 #include "../Prefs.h"
 #include "LoadAsk.h"
+#include "ChoiceBox.h"
 
 namespace prv::ui
 {
@@ -81,12 +82,26 @@ SampleBrowser::SampleBrowser (PaulaProcessor& p) : proc (p)
         });
     };
 
-    for (int i = 0; i < kFavourites; ++i)
+    favsOpen = prv::prefs().getBoolValue ("sampleFavouritesOpen", true);
+    favsBtn.setClickingTogglesState (false); favsBtn.setTooltip ("YOUR FAVOURITE FOLDERS: SHOW OR HIDE THE LIST");
+    favsBtn.onClick = [this] { showFavourites (! favsOpen); grabKeyboardFocus(); };
+    favAdd.setTooltip ("PUT THE FOLDER SHOWN HERE (OR THE FOLDER PICKED IN THE LIST) INTO YOUR FAVOURITES");
+    favAdd.onClick = [this] { const auto* e = selected < (int) entries.size() ? &entries[(size_t) selected] : nullptr; addFavourite (e != nullptr && e->isDir && ! e->label.startsWith ("/..") ? e->file : dir); grabKeyboardFocus(); };
+    favList.getNumRows = [this] { return (int) favs.size(); };
+    favList.getRowText = [this] (int i) { return favs[(size_t) i].name; };
+    favList.isRowDim = [] (int) { return false; };
+    favList.onClick = [this] (int i, const juce::MouseEvent& e) { favList.selected = i; favList.repaint(); if (e.mods.isPopupMenu()) favouriteMenu (i); };
+    favList.onRelease = [this] { if (! favList.dragged() && favList.selected < (int) favs.size() && ! juce::ModifierKeys::currentModifiers.isPopupMenu() && ! inlineEditOpen (favName)) { goToFavourite (favList.selected); grabKeyboardFocus(); } };
+    favList.onDoubleClick = [] (int) {};
+    favList.onMove = [this] (int from, int to) { moveFavourite (from, to); };
+    favList.getRowTooltip = [this] (int i) { return i >= 0 && i < (int) favs.size() ? favs[(size_t) i].folder.getFullPathName() + "  (RIGHT-CLICK: RENAME, MOVE, REMOVE. DRAG: MOVE)" : juce::String(); };
+    favList.paintPolarRow = [this] (juce::Graphics& g, int i, juce::Rectangle<float> rr)
     {
-        favBtn[i].onClick = [this, i] { favouriteClicked (i, juce::ModifierKeys::currentModifiers); };
-        addAndMakeVisible (favBtn[i]);
-    }
-    updateFavButtons();
+        namespace P = modern::polar; if (i < 0 || i >= (int) favs.size()) return;
+        P::cell (g, rr, modern::live(), favs[(size_t) i].name, 0.0f, 1.0f, i == favList.selected && favs[(size_t) i].folder == dir ? P::col::of (0xdff7ff) : modern::live().text);
+    };
+    addAndMakeVisible (favsBtn); addAndMakeVisible (favAdd); addAndMakeVisible (favList);
+    updateFavourites();
 
     playBtn.onClick   = [this] { if (selected < (int) entries.size() && ! entries[(size_t) selected].isDir) { if (auditionFile == entries[(size_t) selected].file && proc.hasPreview()) playFrom (0); else audition (entries[(size_t) selected].file, true); } };
     stopBtn.onClick   = [this] { stopAudition(); };
@@ -113,6 +128,7 @@ void SampleBrowser::visibilityChanged()
 
 void SampleBrowser::opened()
 {
+    updateFavourites();
     const auto& st = proc.editorState;
     juce::File start = st.sampleFolder.isNotEmpty() ? juce::File (st.sampleFolder) : juce::File();
     if (! start.isDirectory()) start = juce::File (prv::prefs().getValue ("sampleFolder"));
@@ -156,7 +172,8 @@ void SampleBrowser::setDirectory (const juce::File& d)
     if (! d.isDirectory()) { if (onStatus) onStatus ("CAN'T OPEN " + d.getFullPathName()); return; }
     const auto previous = dir;
     if (d != dir && filter.isNotEmpty()) { filter.clear(); search.setText ({}, false); }   // (the search is for one folder)
-    dir = d;
+    dir = d; for (int i = 0; i < (int) favs.size(); ++i) if (favs[(size_t) i].folder == d) { favList.selected = i; favList.ensureVisible (i); }
+    favList.repaint();
     prv::rememberFolder (proc.editorState.sampleFolder, "sampleFolder", d);
     entries.clear();
 
@@ -416,70 +433,67 @@ void SampleBrowser::tick()
 
 // ------------------------------------------------------------------ layout & paint
 // ---------------------------------------------------------------- favourites
-namespace { juce::String favKey (int i) { return "favouriteFolder" + juce::String (i + 1); } }
-
-juce::File SampleBrowser::favourite (int i) const
+std::vector<SampleBrowser::Favourite> SampleBrowser::favourites()
 {
-    const auto path = prv::prefs().getValue (favKey (i));
-    return path.isEmpty() ? juce::File() : juce::File (path);
-}
-
-void SampleBrowser::setFavourite (int i, const juce::File& folder)
-{
-    if (i < 0 || i >= kFavourites) return;
-    if (folder == juce::File()) prv::prefs().removeValue (favKey (i));
-    else prv::prefs().setValue (favKey (i), folder.getFullPathName());
-    prv::prefs().saveIfNeeded();
-    updateFavButtons();
-}
-
-void SampleBrowser::updateFavButtons()
-{
-    const float px = Theme::px;
-    for (int i = 0; i < kFavourites; ++i)
+    auto& p = prv::prefs(); std::vector<Favourite> v;
+    if (! p.containsKey ("sampleFavourites"))
     {
-        const auto f = favourite (i);
-        // the folder's name, shortened to fit at full size (never smaller text)
-        juce::String t = f == juce::File() ? "SET FAV " + juce::String (i + 1) : f.getFileName().toUpperCase();
-        if (t.isEmpty()) t = f.getFullPathName().toUpperCase();
-        const int fit = pol() ? 14 : std::max (3, (int) ((favBtn[i].getWidth() - px * 4) / (px * PixelFont::kCellW)));
-        if (t.length() > fit) t = t.substring (0, fit - 2) + "..";
-        favBtn[i].setButtonText (t);
+        // (the four keys of PW.11 and earlier: their folders, once; their own settings stay for an earlier build)
+        for (int i = 1; i <= 4; ++i) if (const auto path = p.getValue ("favouriteFolder" + juce::String (i)); path.isNotEmpty() && juce::File::isAbsolutePath (path)) { const juce::File f (path); if (std::none_of (v.begin(), v.end(), [&] (const Favourite& x) { return x.folder == f; })) v.push_back ({ f.getFileName().isEmpty() ? f.getFullPathName() : f.getFileName(), f }); }
+        setFavourites (v); return v;
     }
+    for (const auto& l : juce::StringArray::fromLines (p.getValue ("sampleFavourites")))
+        if (const auto path = l.fromFirstOccurrenceOf ("\t", false, false); juce::File::isAbsolutePath (path)) v.push_back ({ l.upToFirstOccurrenceOf ("\t", false, false), juce::File (path) });
+    return v;
 }
-
-void SampleBrowser::chooseFavourite (int i)
+void SampleBrowser::setFavourites (const std::vector<Favourite>& v)
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose favourite folder " + juce::String (i + 1), dir.isDirectory() ? dir : juce::File());
-    juce::Component::SafePointer<SampleBrowser> safe (this);
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [safe, i] (const juce::FileChooser& fc)
-    {
-        if (safe == nullptr) return;
-        const auto f = fc.getResult();
-        if (! f.isDirectory()) return;
-        safe->setFavourite (i, f);
-        safe->setDirectory (f);
-        if (safe->onStatus) safe->onStatus ("FAV " + juce::String (i + 1) + " = " + f.getFullPathName().toUpperCase());
-    });
+    juce::StringArray l; for (const auto& f : v) l.add (f.name.removeCharacters ("\t\r\n") + "\t" + f.folder.getFullPathName());
+    prv::prefs().setValue ("sampleFavourites", l.joinIntoString ("\n")); prv::prefs().saveIfNeeded();
 }
-
-void SampleBrowser::favouriteClicked (int i, juce::ModifierKeys mods)
+void SampleBrowser::updateFavourites()
 {
-    if (i < 0 || i >= kFavourites) return;
-    const auto f = favourite (i);
-    if (mods.isAltDown())
-    {
-        setFavourite (i, {});
-        if (onStatus) onStatus ("FAV " + juce::String (i + 1) + " CLEARED");
-        return;
-    }
-    if (mods.isShiftDown() || f == juce::File()) { chooseFavourite (i); return; }
-    if (! f.isDirectory())
-    {
-        if (onStatus) onStatus ("FAV " + juce::String (i + 1) + ": " + f.getFullPathName().toUpperCase() + " ISN'T THERE (DRIVE UNPLUGGED?) - SHIFT-CLICK TO CHANGE IT");
-        return;
-    }
-    setDirectory (f);
+    favs = favourites(); favsBtn.setButtonText (favs.empty() ? juce::String ("FAVOURITES") : "FAVOURITES (" + juce::String ((int) favs.size()) + ")"); favsBtn.setToggleState (favsOpen, juce::dontSendNotification);
+    favList.selected = juce::jlimit (0, std::max (0, (int) favs.size() - 1), favList.selected); for (int i = 0; i < (int) favs.size(); ++i) if (favs[(size_t) i].folder == dir) favList.selected = i;
+    if (getWidth() > 0) resized(); repaint();
+}
+void SampleBrowser::showFavourites (bool on) { favsOpen = on; favName.reset(); prv::prefs().setValue ("sampleFavouritesOpen", on); updateFavourites(); }
+bool SampleBrowser::addFavourite (const juce::File& f)
+{
+    if (! f.isDirectory()) return false; auto v = favourites();
+    for (const auto& x : v) if (x.folder == f) { if (onStatus) onStatus (f.getFileName().toUpperCase() + " IS IN YOUR FAVOURITES ALREADY"); return false; }
+    v.push_back ({ f.getFileName().isEmpty() ? f.getFullPathName() : f.getFileName(), f }); setFavourites (v); favsOpen = true; prv::prefs().setValue ("sampleFavouritesOpen", true); updateFavourites(); favList.selected = (int) v.size() - 1; favList.ensureVisible (favList.selected);
+    if (onStatus) onStatus (v.back().name.toUpperCase() + " IS A FAVOURITE NOW - RIGHT-CLICK IT TO RENAME OR REMOVE IT"); return true;
+}
+void SampleBrowser::renameFavourite (int i, const juce::String& n) { auto v = favourites(); if (i < 0 || i >= (int) v.size() || n.trim().isEmpty()) return; v[(size_t) i].name = n.trim(); setFavourites (v); updateFavourites(); }
+void SampleBrowser::moveFavourite (int from, int to)
+{
+    auto v = favourites(); if (from < 0 || from >= (int) v.size() || to < 0 || to >= (int) v.size() || from == to) return;
+    const auto x = v[(size_t) from]; v.erase (v.begin() + from); v.insert (v.begin() + to, x); setFavourites (v); updateFavourites(); favList.selected = to; favList.repaint();
+}
+void SampleBrowser::removeFavourite (int i)
+{
+    auto v = favourites(); if (i < 0 || i >= (int) v.size()) return; const auto x = v[(size_t) i]; v.erase (v.begin() + i); setFavourites (v); updateFavourites();
+    if (onStatus) onStatus (x.name.toUpperCase() + " ISN'T A FAVOURITE ANY MORE - THE FOLDER ITSELF IS UNTOUCHED");
+}
+void SampleBrowser::goToFavourite (int i)
+{
+    if (i < 0 || i >= (int) favs.size()) return; const auto f = favs[(size_t) i];
+    if (! f.folder.isDirectory()) { if (onStatus) onStatus (f.name.toUpperCase() + ": " + f.folder.getFullPathName().toUpperCase() + " ISN'T THERE NOW (A DRIVE NOT CONNECTED?) - THE FAVOURITE IS KEPT"); return; }
+    if (f.folder != dir) setDirectory (f.folder); favList.selected = i; favList.repaint();
+}
+void SampleBrowser::startRename (int i)
+{
+    if (i < 0 || i >= (int) favs.size()) return; favList.ensureVisible (i); juce::Component::SafePointer<SampleBrowser> s (this);
+    openInlineEdit (favName, *this, juce::Rectangle<int> (favList.getX(), favList.getY() + (int) favList.rowY (i), favList.getWidth(), (int) favList.rowHeight()), favs[(size_t) i].name, 40, [s, i] (const juce::String& n) { if (s != nullptr) s->renameFavourite (i, n); });
+}
+void SampleBrowser::favouriteMenu (int i)
+{
+    if (i < 0 || i >= (int) favs.size()) return; juce::Component::SafePointer<SampleBrowser> s (this); std::vector<MenuItem> m;
+    m.push_back ({ "OPEN IT", [s, i] { if (s) s->goToFavourite (i); } }); m.push_back ({ "RENAME...", [s, i] { if (s) s->startRename (i); } });
+    if (i > 0) m.push_back ({ "MOVE UP", [s, i] { if (s) s->moveFavourite (i, i - 1); } }); if (i + 1 < (int) favs.size()) m.push_back ({ "MOVE DOWN", [s, i] { if (s) s->moveFavourite (i, i + 1); } });
+    m.push_back ({ "REMOVE IT FROM THE FAVOURITES (THE FOLDER STAYS)", [s, i] { if (s) s->removeFavourite (i); } });
+    showMenu (favs[(size_t) i].name.toUpperCase(), std::move (m));
 }
 
 void SampleBrowser::resized()
@@ -501,9 +515,8 @@ void SampleBrowser::resized()
     r.removeFromTop (gap);
     layoutRow (r.removeFromTop (rowH), { &downloadsBtn, &docsBtn, &volumesBtn, &finderBtn });
     r.removeFromTop (gap);
-    layoutRow (r.removeFromTop (rowH), { &favBtn[0], &favBtn[1], &favBtn[2], &favBtn[3] });
+    layoutRow (r.removeFromTop (rowH), { &favsBtn, &favAdd }); favList.setBounds ({});
     r.removeFromTop (gap);
-    updateFavButtons();
     pathArea = r.removeFromTop (rowH).toFloat();
     r.removeFromTop (gap);
 
@@ -548,8 +561,7 @@ void SampleBrowser::layoutPolar()
     search.setVisible (true); P::searchBox (search, T, "SEARCH SAMPLES"); search.setBounds (r.removeFromTop (T.si (35))); r.removeFromTop (gap);
     P::flowKeys (r, T, { &upBtn, &homeBtn, &musicBtn, &desktopBtn, &downloadsBtn, &docsBtn, &volumesBtn, &finderBtn }, kh); r.removeFromTop (gap);
     auto fav = r.removeFromTop (T.si (32)); r.removeFromTop (gap);
-    updateFavButtons();
-    for (auto& b : favBtn) { b.setBounds (fav.removeFromLeft (std::min (fav.getWidth() / 5, P::keyW (T, b.getButtonText()))).withSizeKeepingCentre (std::min (fav.getWidth() / 4, P::keyW (T, b.getButtonText())), kh)); fav.removeFromLeft (T.si (4)); }
+    for (auto* b : { &favsBtn, &favAdd }) { const int w = std::min (fav.getWidth() / 3, P::keyW (T, b->getButtonText())); b->setBounds (fav.removeFromLeft (w).withSizeKeepingCentre (w, kh)); fav.removeFromLeft (T.si (4)); }
     pathArea = fav.toFloat();
     auto load = r.removeFromBottom (kh); r.removeFromBottom (gap); loadBtn.setBounds (load.removeFromLeft (P::keyW (T, loadBtn.getButtonText())));
     auto play = r.removeFromBottom (kh); r.removeFromBottom (gap);
@@ -557,6 +569,8 @@ void SampleBrowser::layoutPolar()
     volSlider.setBounds (play.removeFromLeft (std::min (play.getWidth(), T.si (450))));
     waveArea = r.removeFromBottom (juce::jlimit (T.si (90), T.si (190), r.getHeight() * 30 / 100)).toFloat(); r.removeFromBottom (gap);
     infoArea = r.removeFromBottom (T.si (28)).toFloat(); r.removeFromBottom (gap);
+    // (the favourites beside the files, as long as they are shown: their own list, scrolled when it is longer than its room)
+    favsBox = {}; favList.setVisible (favsOpen); if (favsOpen) { auto l = r.removeFromLeft (std::min (T.si (270), r.getWidth() * 30 / 100)); r.removeFromLeft (gap); favsBox = l.toFloat(); auto in = l.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (T.si (34)); favList.setBounds (in); }
     filesBox = r.toFloat();
     auto in = r.reduced (pad, 0).withTrimmedBottom (pad); in.removeFromTop (T.si (34 + 31)); list.setBounds (in);
 }
@@ -568,6 +582,7 @@ void SampleBrowser::paintPolar (juce::Graphics& g)
     while (path.length() > 8 && juce::GlyphArrangement::getStringWidth (f, path) > pathArea.getWidth() - T.s (16)) path = "..." + path.substring (path.startsWith ("...") ? 4 : 1);
     P::field (g, pathArea, T); modern::paint::text (g, path, pathArea.reduced (T.s (8), 0), f, P::col::of (0xb4dbe9), juce::Justification::centredLeft);
     P::module (g, filesBox, T); P::moduleHeading (g, filesBox.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "FILES");
+    if (favsOpen) { P::module (g, favsBox, T); P::moduleHeading (g, favsBox.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "FAVOURITES"); if (favs.empty()) { g.setFont (T.label (P::css (14))); g.setColour (P::col::soft); g.drawFittedText ("None yet. Open a folder and press + THIS FOLDER.", favsBox.reduced (T.s (10)).withTrimmedTop (T.s (30)).toNearestInt(), juce::Justification::topLeft, 4, 0.9f); } }
     const auto lb = list.getBounds().toFloat();
     P::tableHead (g, { lb.getX(), lb.getY() - T.s (31), lb.getWidth(), T.s (31) }, T, { { "NAME", 0.0f }, { "TYPE", 0.40f }, { "DETAILS", 0.60f } });
     P::infoLine (g, infoArea, T, auditionFile.exists() && info.isNotEmpty() ? auditionFile.getFileName() + dot + info : info.isNotEmpty() ? info : "UP / DOWN BROWSE" + dot + "ENTER LOADS" + dot + "SPACE PLAYS" + dot + "THE NOTE KEYS PLAY IT AT THEIR PITCHES");

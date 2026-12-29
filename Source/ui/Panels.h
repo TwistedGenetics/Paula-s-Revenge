@@ -151,9 +151,6 @@ public:
     juce::TextEditor* nameBox() const { return nameEdit.get(); }   // (tests)
     std::unique_ptr<juce::TextEditor> nameEdit;
     std::function<void()> returnFocus;   // hand the keyboard back (to the pattern)
-    // (PB-002) a plain Delete / Backspace pressed here belongs to the page being edited, not to the song's positions: it is
-    // handed on with the keyboard. (Removing positions: DEL, the right-click, Cmd+X, or Cmd+Backspace.)
-    std::function<void (const juce::KeyPress&)> keyToPage;
 
 private:
     PaulaProcessor& proc;
@@ -161,6 +158,7 @@ private:
     PixList list;
     PixButton insBtn { "ADD" }, newBtn { "NEW" }, delBtn { "DEL" };
     void insertPosition (bool newBlock);
+    void stepTo (int position, bool stretch);   // (PW.12) the arrow keys
     int pressedInRange = -1;   // (Beta 3.1) a press inside the highlight, not yet a drag
     PixButton upBtn { juce::String::charToString ((juce::juce_wchar) 3) }, downBtn { juce::String::charToString ((juce::juce_wchar) 4) };
     PixButton cloneInPlaceBtn { "CLONE IN PLACE" }, arrangeBtn { "SONG VIEW" };
@@ -300,10 +298,8 @@ public:
     void setLayer (int r, int from, int track);   // from -1: off
     static juce::String polarKind (const Instrument&);   // (PW.7) SAMPLE, BL-3, AU ...
     InstrumentPanel (PaulaProcessor&, std::function<void()> changed, std::function<void (const juce::String&)> status);
-    // (PB-002) choosing an instrument doesn't take the keyboard: notes, arrows and Delete stay with the page being edited.
-    // Delete never clears an instrument (CLEAR is the right-click's).
+    // (item 38, PW.12) the list keeps the keyboard once clicked: Up / Down pick, the musical keys play the one picked, Cmd+C / X / V its clipboard, Delete asks
     std::function<void()> returnFocus;
-    std::function<void (const juce::KeyPress&)> keyToPage;
     std::function<void()> toPage;   // (Production Workflow item 38) Return / Esc in the list: the page has the keyboard again
     juce::Component& listComponent() { return list; }   // (item 38: a click in it gives the INSTRUMENTS section the keyboard)
     void refresh();
@@ -317,6 +313,9 @@ public:
     std::function<void (int phrase)> openPhrase;   // (the PHRASES page, on the new one)
     std::function<void()> openBrowser, openSampleEditor, openParams, openSample;   // openSample: SAMPLE (record audio)
     std::function<void (int kind)> openSource;   // the right-click's VST / AU (1), MIDI OUT (2), CV OUT (3)
+    void putInstrument (int index, const Instrument&, const FxSlot* fx, const InstMacro* macros, int from, const juce::String& what);
+    void letGoOfKeys (bool all);
+    std::map<int, int> heldKeys;   // (key code -> its note)
     std::function<void (int instrument)> openReplaceKeep;   // (item 57) REPLACE - KEEP SETTINGS...
     std::function<void()> openBreak;   // the BREAK page
     std::function<void()> openTable;   // (v0.99) its TABLE page
@@ -326,7 +325,14 @@ public:
     std::function<void()> openEq, openFx;   // (Test Build 4, PG-022, POLAR) EQ and FX: the two pages that replace EQ/FX there
     void showPageKeys (bool load, bool edit, bool params, bool eq, bool fx);   // (Feature Update 5; PW item 3) the key of the page that is up lit
     bool keyPressed (const juce::KeyPress&) override;   // up / down: the next instrument; Delete / Backspace go to the page (PB-002)
-    void clearInstrument();
+    bool keyStateChanged (bool) override;               // (PW.12) a musical key let go: its note ends
+    void focusLost (FocusChangeType) override;
+    bool playKey (const juce::KeyPress&);              // a note key: played, true
+    static int noteOfKey (const juce::KeyPress&, int octave);
+    bool copyInstrument (int r);                        // (PW.12) Cmd+C / X / V here, and the right-click's lines
+    void cutInstrument (int r);
+    void pasteInstrument (int r);
+    void clearInstrument (const juce::String& what = "CLEAR INSTRUMENT");
     void askClearInstrument();   // (PW.4 C11) Delete in the INSTRUMENTS list: asks first - CLEAR or CANCEL            // (the right-click's CLEAR, the Delete key; tests)
     void soloInstrument (int instrument, bool additive);   // (item 41) SOLO by instrument: the key, MORE's line, tests
     // MY INSTRUMENTS (v0.74): an instrument saved whole to a file (.prvi) in the instruments folder, and back

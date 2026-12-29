@@ -416,6 +416,7 @@ private:
     bool logoWanted = prv::ui::LogoMark::wanted(), logoReduced = false, logoHidden = false; int logoCheck = 0;
     bool logoCheckHook = false; std::function<bool()> logoReduceHook;   // (tests: no window on the screen; what the system says)
     void tickLogo();
+    juce::String logoRestsBecause() const; bool logoRecording() const;   // (PW.12)
     void setAnimatedLogo (bool);
     void setModernKeysBuffered (bool);
     void showOverflow (PixButton& from, const std::vector<PixButton*>& keys);
@@ -436,7 +437,7 @@ public:
     prv::ui::NotesPanel& getNotes() { return notes; }
     prv::ui::ProjectControl projects { *this, proc };   // (PW-WP3: storage places, the song's project, its notes file, archives)
     void openStorage (prv::ui::StoragePage::Tab);
-    static juce::File placeOr (prv::storage::Place, const juce::File& usual);
+    juce::File placeOr (prv::storage::Place, const juce::File& usual);
     juce::File exportsFolder (const juce::File& usual);
     int openDone = 0;                                   // (the last song asked for that came in, or couldn't be)
     bool opening (int token) const { return openDone < token; }

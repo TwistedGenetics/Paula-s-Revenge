@@ -1031,7 +1031,7 @@ void Player::processRow()
             dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
             if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
-            if (stepRowNow != nullptr) { stepRow (ch, c, stepRowNow[ch].hits, stepRowNow[ch].late); continue; }   // (item 34)
+            if (stepRowNow != nullptr) { stepRow (ch, c, stepRowNow[ch]); continue; }   // (item 34)
             processCell (ch, c);
         }
         else voices[ch].active = false;
@@ -1042,12 +1042,15 @@ void Player::processRow()
 }
 
 // (item 34) a step of a DRUM LAB: its note after `late` ticks, and a roll's hits evenly over what is left of the line - each at its own sample, whatever SPD is
-void Player::stepRow (int ch, const Cell& c, int hits, int late)
+void Player::stepRow (int ch, const Cell& c, const StepTiming& t)
 {
-    if (c.note == 0 || (hits <= 1 && late <= 0)) { processCell (ch, c); return; }
-    const double from = std::min (rowLen, late * samplesPerTick()), gap = (rowLen - from) / std::max (1, hits);
-    if (late > 0) processCell (ch, Cell {}); else processCell (ch, c);
-    for (int k = late > 0 ? 0 : 1; k < std::min (hits, 6); ++k)
+    const int hits = t.hits, late = t.late;
+    if (c.note == 0 || (hits <= 1 && late <= 0 && t.first <= 0)) { processCell (ch, c); return; }
+    // (PW.12) a roll over several steps: this line's share of its hits, at their own places in it
+    const double from = t.gap > 0 ? t.first * rowLen : std::min (rowLen, late * samplesPerTick()), gap = t.gap > 0 ? t.gap * rowLen : (rowLen - from) / std::max (1, hits);
+    const bool later = late > 0 || t.first > 0;
+    if (later) processCell (ch, Cell {}); else processCell (ch, c);
+    for (int k = later ? 0 : 1; k < std::min (hits, 6); ++k)
     {
         const double at = from + k * gap; if (at >= rowLen) break;   // (a delay past its own line never sounds, as EDx)
         // on a tick: the very sample the song's tick comes at, counted as render() counts it. Between two: rounded up, as a tick is
@@ -3255,12 +3258,14 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                                                || mixerEngine.chTap.source.load (std::memory_order_relaxed) >= 0 || mixerEngine.holdsAudio());
     // the EQ's spectrum display: one instrument's sound (tapIns), copied as it goes past - while the song or a note plays, and (MF-007)
     // while the output is still heard after them (tails) and a quarter of a second more
-    const bool tapsLive = mode != Mode::Stopped || tapTail > 0 || [&]
+    const bool byHand = [&]
     {
         for (int j = kMaxTracks; j < kVoices; ++j) if (voices[j].active) return true;
         for (const auto& js : jamSynth) if (js.note >= 0) return true;
         return false;
     }();
+    uiKeySounding.store (byHand, std::memory_order_relaxed);
+    const bool tapsLive = mode != Mode::Stopped || tapTail > 0 || byHand;
     mixerEngine.tapsLive = tapsLive;
     const int tapIns = tapsLive && song != nullptr ? insTap.source.load (std::memory_order_relaxed) : -1;
     if (tapIns >= 0) { std::fill (tapL, tapL + numSamples, 0.0f); std::fill (tapR, tapR + numSamples, 0.0f); }

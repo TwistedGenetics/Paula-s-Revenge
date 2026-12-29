@@ -894,7 +894,9 @@ void TablePage::moveInList (int by)
 
 void TablePage::chooseFile (bool save, const juce::String& title, const juce::String& pattern, std::function<void (const juce::File&)> then)
 {
-    const auto start = (prv::storage::isSet (prv::storage::Place::Presets) && prv::storage::chosen (prv::storage::Place::Presets).isDirectory() ? prv::storage::chosen (prv::storage::Place::Presets) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
+    juce::String said; const auto docs = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    const auto start = prv::storage::isSet (prv::storage::Place::Tables) ? prv::storage::startAt (prv::storage::Place::Tables, docs, said) : prv::storage::startAt (prv::storage::Place::Presets, docs, said);
+    if (said.isNotEmpty() && onStatus) onStatus (said);
     chooser = std::make_unique<juce::FileChooser> (title, start, pattern);
     const int flags = (save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting : juce::FileBrowserComponent::openMode)
                     | juce::FileBrowserComponent::canSelectFiles;

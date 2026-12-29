@@ -87,5 +87,5 @@ void PaulaEditor::exportDrumPattern (const prv::DrumExportAsk& a)
     const auto plan = prv::planDrumExport (proc.song, a); if (! plan.ok) { drumLab.refresh(); return; }
     bool ok = false; proc.history.wholeSong ("DRUM LAB PATTERN TO TRACKER"); proc.withLock ([&] { proc.player.jamAllOff(); ok = prv::applyDrumExport (proc.song, a, plan); }); proc.updateMixerEffects();
     refreshAll(); drumLab.refresh();
-    const int n = (int) plan.lanes.size(); setStatus (ok ? "PATTERN " + juce::String (a.pattern + 1) + " IS IN BLOCK " + juce::String (a.block) + " NOW: " + juce::String (n) + (n == 1 ? " LANE" : " LANES") + " ON " + (a.how == prv::DrumExport::SingleTrack ? juce::String ("ONE TRACK") : juce::String (n) + (n == 1 ? " TRACK" : " TRACKS")) + ". THE KIT STAYS AS IT IS (UNDO TAKES IT ALL BACK)" : juce::String ("NOTHING WRITTEN: THE SONG CHANGED"));
+    const int n = (int) plan.lanes.size(); setStatus (ok ? "PATTERN " + juce::String (a.pattern + 1) + " IS IN BLOCK " + juce::String (a.block) + " NOW: " + juce::String (n) + (n == 1 ? " LANE" : " LANES") + " ON " + juce::String (plan.tracksUsed) + (plan.tracksUsed == 1 ? " TRACK" : " TRACKS") + ". THE KIT STAYS AS IT IS (UNDO TAKES IT ALL BACK)" : juce::String ("NOTHING WRITTEN: THE SONG CHANGED"));
 }

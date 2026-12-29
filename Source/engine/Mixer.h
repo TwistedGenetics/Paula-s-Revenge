@@ -158,6 +158,7 @@ public:
     std::atomic<float> uiFxEff[kTotalSlots][kFxParams] {};
     std::atomic<uint32_t> uiFxEffAt[kTotalSlots] {};
     std::atomic<uint32_t> uiBlocks { 0 };
+    std::atomic<uint32_t> uiModRuns { 0 };   // (PW.12, brief s5) up by one each block the modulators ran - the song playing or not: the pictures show the engine's own values while it moves
     std::atomic<float> duckLowest { 1.0f };   // (v0.96) the SIDECHAIN DUCK's lowest gain since the UI last read it
     ModEngine mods;   // MODULATION (the player gives it notes and the song position)
     // (Modulation V4, MOD-V4 A) the banks: every instrument's and the mixer's, run by the same code after the pool, their offsets added to the

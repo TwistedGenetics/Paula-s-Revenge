@@ -6016,12 +6016,14 @@ struct Ui2Test
             {
                 if (code == K::deleteKey || code == K::backspaceKey || code == K::insertKey) continue;   // (a section's own edits: positions, blocks)
                 ++sideTried;
-                const int l0 = st.line, t0 = st.track, c0 = st.column, b0 = st.block;
+                const int l0 = st.line, t0 = st.track, c0 = st.column, b0 = st.block, p0 = st.seqPos;
                 const uint64_t ce = cellsOf (b0);
                 ed.keyPressed (K (code)); pump (1);
                 juce::String what;
                 if (st.focus != want) what << "the keyboard left the section ";
-                if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
+                // (PW.12) SEQUENCE's arrows pick another position: shown from its first line, as a click on it does. The same position picked: nothing moves
+                const bool stepped = sec == 0 && st.seqPos != p0 && st.line == 0;
+                if ((st.line != l0 && ! stepped) || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
                 if (cellsOf (b0) != ce) what << "the pattern's notes ";
                 if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++sideLeaks; }
                 if (st.focus != want) { ed.setFocusSection (want); pump (1); }
@@ -7128,6 +7130,7 @@ struct Ui2Test
     #include "pw10_tests.inl"
     #include "drumlab_tests.inl"
     #include "pw11_tests.inl"
+    #include "pw12_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12417,7 +12420,7 @@ int main (int argc, char** argv)
         { "songJumps", true, [&] { Ui2Test::songJumps (out); } },   // (PW-WP2, items 16 + 50)
         { "fxLayoutValidation", true, [&] { Ui2Test::fxLayoutValidation(); } },   // (Production Workflow item 1, CP1 review)
         { "pw9Nav", true, [&] { Ui2Test::pw9Nav(); } }, { "pw9Pages", true, [&] { Ui2Test::pw9Pages(); } }, { "pw9Copy", true, [&] { Ui2Test::pw9Copy(); } }, { "pw9Scheme", true, [&] { Ui2Test::pw9Scheme (out); } }, { "pw9Files", true, [&] { Ui2Test::pw9Files (out); } }, { "pw9Fx", true, [&] { Ui2Test::pw9Fx (out); } }, { "pw9Read", true, [&] { Ui2Test::pw9Read (out); } }, { "pw9Keep", true, [&] { Ui2Test::pw9Keep(); } },
-        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } }, { "pw10Logo", true, [&] { Ui2Test::pw10Logo (out); } }, { "pw10Block", true, [&] { Ui2Test::pw10Block(); } }, { "pw10Meters", true, [&] { Ui2Test::pw10Meters(); } }, { "pw10Instruments", true, [&] { Ui2Test::pw10Instruments(); } }, { "pw10PresetSteps", true, [&] { Ui2Test::pw10PresetSteps(); } }, { "pw10Schemes", true, [&] { Ui2Test::pw10Schemes (out); } }, { "pw11NoteTiming", true, [&] { Ui2Test::pw11NoteTiming (out); } }, { "drumLab", true, [&] { Ui2Test::drumLab (out); } }, { "windowFacts", true, [&] { Ui2Test::windowFactsControls(); } },
+        { "pw9CopyFx", true, [&] { Ui2Test::pw9CopyFx(); } }, { "pw9Storm", true, [&] { Ui2Test::pw9Storm(); } }, { "pw10Logo", true, [&] { Ui2Test::pw10Logo (out); } }, { "pw10Block", true, [&] { Ui2Test::pw10Block(); } }, { "pw10Meters", true, [&] { Ui2Test::pw10Meters(); } }, { "pw10Instruments", true, [&] { Ui2Test::pw10Instruments(); } }, { "pw10PresetSteps", true, [&] { Ui2Test::pw10PresetSteps(); } }, { "pw10Schemes", true, [&] { Ui2Test::pw10Schemes (out); } }, { "pw11NoteTiming", true, [&] { Ui2Test::pw11NoteTiming (out); } }, { "drumLab", true, [&] { Ui2Test::drumLab (out); } }, { "pw12Keys", true, [&] { Ui2Test::pw12Keys (out); } }, { "pw12Seen", true, [&] { Ui2Test::pw12Seen (out); } }, { "pw12Lab", true, [&] { Ui2Test::pw12Lab (out); } }, { "windowFacts", true, [&] { Ui2Test::windowFactsControls(); } },
         { "polarOnly", true, [&] { Ui2Test::polarOnly(); } },
         { "performance", true, [&] { Ui2Test::performance(); } },
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },

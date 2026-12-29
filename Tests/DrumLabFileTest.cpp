@@ -54,6 +54,18 @@ int main()
         // a saved instrument, a copy, an older build's MOD
         if (! saveInstrumentFile (*s, LAB, f, e)) bad.add ("saved as an instrument"); InstrumentFile inf; if (! loadInstrumentFile (f, inf, e) || ! inf.instrument.isDrumLab() || ! (inf.instrument.kit.get()->pattern == k.pattern)) bad.add ("and opened: " + e); f.deleteFile(); p.deleteFile();
     }
+    // (PW.12) a one-bar pattern, a roll over steps, a role: only then the new layout, back as saved; an earlier build refuses the song as newer, never as damaged
+    {
+        for (int what = 0; what < 3; ++what)
+        {
+            auto s = song(); auto& k = kit (*s); const auto was = writeSong (*s); if (songLevel (*s) != kSongLevelDrumLab) bad.add ("an ordinary lab needs PW.12"); if (what == 0) k.pattern[3].setBars (1); else if (what == 1) { auto& t = k.pattern[0].at (0, 0); t = {}; t.vel = 99; t.hits = 4; t.over = 2; } else k.role[1] = DrumRole::Snare; k.compileAll(); juce::String e;
+            const auto d = writeSong (*s); auto b = std::make_unique<Song>(); if (! readSong (d.getData(), d.getSize(), *b, e) || writeSong (*b) != d || ! (kit (*b).pattern == k.pattern) || kit (*b).role != k.role || songLevel (*s) != kSongLevelPw12) bad.add ("PW.12 data " + juce::String (what) + ": " + e);
+            const auto f = juce::File::createTempFile (".prvkit"); DrumKit got; if (! saveKitFile (k, f, e) || ! loadKitFile (f, got, e) || ! (got.pattern == k.pattern) || got.role != k.role) bad.add ("... as a kit file: " + e); DrumPattern p; if (! savePatternFile (k.pattern[what == 0 ? 3 : 0], f, e) || ! loadPatternFile (f, p, e) || ! (p == k.pattern[what == 0 ? 3 : 0])) bad.add ("... as a pattern file: " + e); f.deleteFile();
+            if (what == 0) k.pattern[3].setBars (2); else if (what == 1) k.pattern[0] = kit (*song()).pattern[0]; else k.role[1] = DrumRole::FromName; k.compileAll(); if (writeSong (*s) != was) bad.add ("taken out again, it isn't the file it was");
+            juce::MemoryBlock raw; { juce::MemoryInputStream in (d, false); juce::GZIPDecompressorInputStream gz (in); gz.readIntoMemoryBlock (raw); } int at = -1; for (int i = 0; i + 4 < (int) raw.getSize() && at < 0; ++i) if (std::memcmp ((const char*) raw.getData() + i, "DLB2", 4) == 0) at = i; if (at < 0) { bad.add ("no DLB2"); continue; } static_cast<char*> (raw.getData())[at + 3] = 'X';
+            juce::MemoryOutputStream o; { juce::GZIPCompressorOutputStream gz (o, 1); gz.write (raw.getData(), raw.getSize()); } if (readSong (o.getData(), o.getDataSize(), *b, e) || ! e.contains ("newer version")) bad.add ("a build that doesn't know it: " + e);
+        }
+    }
     check ("a song with a lab reads back the same and plays the same; one without is byte for byte as before; damaged ones refused; kits, patterns and saved instruments on disk");
     // 1b. a lab without its kit, a lab in a lab: refused, and the second before anything of it is read; and the two new chunks of this level together
     {

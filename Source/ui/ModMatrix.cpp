@@ -385,7 +385,7 @@ void ModMatrix::tick()
     refresh();
     const auto* bm = proc.player.mixer().bankMods.get();
     const auto& pm = proc.player.mixer().mods;
-    const bool run = proc.player.isPlaying();
+    const bool run = modulationEngineRuns (proc);
     for (auto& i : items)
         if (auto* l = dynamic_cast<RouteLine*> (i.get()))
         {

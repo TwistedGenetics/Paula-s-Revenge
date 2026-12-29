@@ -66,7 +66,7 @@ public:
         refresh();
         const int i = proc.editorState.instrument;
         if (i < 0 || i >= kMixInstruments) return;
-        const bool live = proc.player.isPlaying() || BankPreview::get().live (proc, i);
+        const bool live = modulationMoves (proc, i);
         for (int k = 0; k < kDials; ++k)
         {
             auto& s = d[k];

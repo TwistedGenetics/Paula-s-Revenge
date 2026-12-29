@@ -230,7 +230,7 @@ void PluginParamList::setListShown (bool on)
 void PluginParamList::syncDials()
 {
     auto* inst = instance();
-    const bool playing = proc.player.isPlaying();
+    const bool playing = modulationEngineRuns (proc), preview = BankPreview::get().live (proc, bankFor (modTarget()));   // (PW.12: stopped too - the plug-in's own parameter, as moved)
     for (int k = 0; k < kHostDials; ++k)
     {
         auto& d = *dials[k];
@@ -244,7 +244,7 @@ void PluginParamList::syncDials()
         const float now = inst->getParameters()[p]->getValue(), base = hostedBase (proc.song, modTarget(), modParam (p));
         d.setValue (base >= 0.0f ? base : now);
         const auto br = bankReach (proc, modTarget(), modParam (p));
-        if (base >= 0.0f) d.setMod (juce::jlimit (0.0f, 1.0f, base + br.lo), juce::jlimit (0.0f, 1.0f, base + br.hi), playing ? now : BankPreview::get().live (proc, bankFor (modTarget())) ? juce::jlimit (0.0f, 1.0f, base + br.now) : -2.0f);
+        if (base >= 0.0f) d.setMod (juce::jlimit (0.0f, 1.0f, base + br.lo), juce::jlimit (0.0f, 1.0f, base + br.hi), preview ? juce::jlimit (0.0f, 1.0f, base + br.now) : playing ? now : -2.0f);
         else d.setMod (-1, -1, -1);
         dressModKnob (proc, d, modTarget(), modParam (p));
         d.repaint();   // (its words: the plug-in may have changed them)

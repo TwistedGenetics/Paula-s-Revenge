@@ -1,6 +1,8 @@
 // Twisted Tracker - (PW.9 s5) DISPLAY & APPEARANCE > Colour Scheme...: Original POLAR and the schemes of your own, over the window. A click shows one on
 // the whole app at once; APPLY keeps it, CANCEL (or ESC) puts back what was there. Only colours change.
 #pragma once
+
+#include "../project/StorageLocations.h"
 #include "Board.h"
 #include "ChoiceBox.h"
 #include "SchemeFile.h"
@@ -34,6 +36,7 @@ public:
         if (e.isEmpty() && schemefile::read (f.loadFileAsString(), s, e)) { s.name = schemefile::freeName (s.name); if (schemefile::save (s, e)) { wear (s); note (s.name.toUpperCase() + " IMPORTED", false); reload(); return true; } }
         note ("NOT IMPORTED: " + n + " - " + e + ". THE COLOURS ARE AS THEY WERE", true); return false;
     }
+    juce::File whereSchemesGo() { juce::String said; const auto f = storage::startAt (storage::Place::Schemes, juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), said); if (said.isNotEmpty()) note (said, true); return f; }
     bool exportFile (const juce::File& f) { const bool ok = f.replaceWithText (schemefile::write (scheme::current())); note (ok ? "EXPORTED TO " + f.getFileName().toUpperCase() : "COULDN'T WRITE " + f.getFullPathName().toUpperCase(), ! ok); return ok; }
     bool saveAs (const juce::String& name)
     {
@@ -113,7 +116,7 @@ private:
         auto act = [&] (const juce::String& t, std::function<void()> fn, bool on = true) { board.key (t, side.removeFromTop (S (38)), std::move (fn), Board::Look::Normal, on); side.removeFromTop (S (8)); };
         act ("IMPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Import a colour scheme", juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"), "*.json");
                                    juce::Component::SafePointer<ColourSheet> safe (this); chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& c) { if (safe != nullptr && c.getResult() != juce::File()) safe->importFile (c.getResult()); }); });
-        act ("EXPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Export this colour scheme", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName ((scheme::current().original() ? juce::String ("POLAR original") : scheme::current().name) + "_POLAR.json")), "*.json");
+        act ("EXPORT...", [this] { chooser = std::make_unique<juce::FileChooser> ("Export this colour scheme", whereSchemesGo().getChildFile (juce::File::createLegalFileName ((scheme::current().original() ? juce::String ("POLAR original") : scheme::current().name) + "_POLAR.json")), "*.json");
                                    juce::Component::SafePointer<ColourSheet> safe (this); chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& c) { if (safe != nullptr && c.getResult() != juce::File()) safe->exportFile (c.getResult()); }); });
         act ("SAVE AS...", [this] { ask ("Save as", schemefile::freeName (scheme::current().name.isEmpty() ? juce::String ("MY POLAR") : scheme::current().name), [this] (const juce::String& n) { saveAs (n); }); });
         act ("RENAME...", [this] { ask ("Rename", scheme::current().name, [this] (const juce::String& n) { rename (n); }); }, ! now.original());

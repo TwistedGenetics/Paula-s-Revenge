@@ -17,25 +17,46 @@ namespace prv::storage
 const std::vector<Info>& all()
 {
     static const std::vector<Info> v {
-        { Place::Songs,       "placeSongs",       "SONGS & PROJECTS",         "Where you last opened or saved a song", false },
+        { Place::Songs,       "placeSongs",       "SONGS & PROJECTS",         "Where you last opened or saved a song", false, "Songs" },
         { Place::Samples,     "placeSamples",     "SAMPLES",                  "The folder you last looked in", false },
-        { Place::Instruments, "placeInstruments", "INSTRUMENTS",              "", false },
-        { Place::Presets,     "placePresets",     "PRESETS (A COPY OF YOURS)", "", false },
-        { Place::Exports,     "placeExports",     "EXPORTS & STEMS",          "Asks each time, starting where you last saved", false },
-        { Place::Bounces,     "placeBounces",     "SAVED SAMPLES & BOUNCES",  "Asks each time, starting where you last saved", false },
+        { Place::Instruments, "placeInstruments", "INSTRUMENTS",              "", false, "Instruments" },
+        { Place::Presets,     "placePresets",     "PRESETS (A COPY OF YOURS)", "", false, "Presets" },
+        { Place::Exports,     "placeExports",     "EXPORTS & STEMS",          "Asks each time, starting where you last saved", false, "Exports" },
+        { Place::Bounces,     "placeBounces",     "SAVED SAMPLES & BOUNCES",  "Asks each time, starting where you last saved", false, "Samples" },
         { Place::Backups,     "placeBackups",     "BACKUPS",                  "Off: only the crash-recovery autosave", false },
-        { Place::Archives,    "placeArchives",    "PROJECT ARCHIVES",         "", false },
-        { Place::Feedback,    "placeFeedback",    "FEEDBACK REPORTS",         "", false },
+        { Place::Archives,    "placeArchives",    "PROJECT ARCHIVES",         "", false, "Archives" },
+        { Place::Feedback,    "placeFeedback",    "FEEDBACK REPORTS",         "", false, "Feedback" },
         { Place::HelixTables, "helixTableFolder", "HELIX WAVETABLES",         "Not set", true },
-        { Place::RomSounds,   "romFolder",        "ROM SOUNDS",               "Not set", true } };
+        { Place::RomSounds,   "romFolder",        "ROM SOUNDS",               "Not set", true },
+        { Place::DrumKits,    "placeDrumKits",    "DRUM LAB KITS",            "", false, "Drum Kits" },
+        { Place::DrumPatterns, "placeDrumPatterns", "DRUM LAB PATTERNS",      "", false, "Drum Patterns" },
+        { Place::Tables,      "placeTables",      "TABLES & TABLE BANKS",     "Asks each time, starting in your presets' folder", false, "Tables" },
+        { Place::Schemes,     "placeSchemes",     "COLOUR SCHEMES",           "", false, "Colour Schemes" },
+        { Place::Default,     "placeDefault",     "DEFAULT FOLDER",           "None: each kind goes to its own usual place, below", false } };
     return v;
 }
 const Info& info (Place p) { return all()[(size_t) p]; }
 
-juce::File chosen (Place p)
+juce::File ownChoice (Place p)
 {
     const auto v = prefs().getValue (info (p).key);
     return v.isNotEmpty() && juce::File::isAbsolutePath (v) ? juce::File (v) : juce::File();
+}
+bool fromDefault (Place p) { return info (p).sub != nullptr && ownChoice (p) == juce::File() && ownChoice (Place::Default) != juce::File(); }
+juce::File chosen (Place p) { return fromDefault (p) ? ownChoice (Place::Default).getChildFile (info (p).sub) : ownChoice (p); }
+juce::File ready (Place p)
+{
+    const auto f = folder (p);
+    if (f != juce::File() && ! f.isDirectory() && (fromDefault (p) ? ownChoice (Place::Default).isDirectory() : ! isSet (p))) f.createDirectory();
+    return f;
+}
+juce::File startAt (Place p, const juce::File& usual, juce::String& said)
+{
+    if (! isSet (p)) return usual;
+    const auto f = ready (p); const auto st = checkFolder (f).state;
+    if (st == State::Ready) return f;
+    said = juce::String (info (p).name) + ": " + pretty (f).toUpperCase() + (st == State::NotConnected ? " IS ON A DRIVE THAT ISN'T CONNECTED" : st == State::CantWrite ? " CAN'T BE SAVED INTO" : " ISN'T THERE NOW") + " - STARTING IN " + (usual == juce::File() ? juce::String ("ANOTHER FOLDER") : pretty (usual).toUpperCase()) + " INSTEAD (FILE LOCATIONS CHANGES IT)";
+    return usual;
 }
 juce::File standard (Place p)
 {
@@ -46,6 +67,9 @@ juce::File standard (Place p)
         case Place::Instruments: return docs.getChildFile ("Paula's Revenge").getChildFile ("Instruments");
         case Place::Presets:     return docs.getChildFile ("Paula's Revenge").getChildFile ("Presets");
         case Place::Archives:    return docs.getChildFile ("Twisted Tracker Archives");
+        case Place::DrumKits:     return instrumentFolder().getSiblingFile ("Drum Kits");
+        case Place::DrumPatterns: return instrumentFolder().getSiblingFile ("Drum Patterns");
+        case Place::Schemes:     return docs;
         case Place::Feedback:    return F::getSpecialLocation (F::userDesktopDirectory);
         default: return {};
     }
@@ -143,6 +167,7 @@ Status checkFolder (const juce::File& f)
 Status check (Place p)
 {
     if (! isSet (p)) return { standard (p) != juce::File() ? State::Standard : State::AsBefore, {} };
+    if (fromDefault (p) && ! chosen (p).isDirectory()) return checkFolder (ownChoice (Place::Default));   // (its folder is made when something is first saved)
     auto s = checkFolder (chosen (p));
     if (s.state == State::CantWrite && info (p).library) s.state = State::Ready;   // (only read from)
     return s;
@@ -165,7 +190,7 @@ bool set (Place p, const juce::File& f, juce::String& why)
     prefs().setValue (info (p).key, f.getFullPathName());
     prefs().setValue (juce::String (info (p).key) + "Drive", driveOf (f).id);
     prefs().saveIfNeeded();
-    if (p == Place::Presets) { juce::String w; copyPresets (w); }
+    if (p == Place::Presets || p == Place::Default) { juce::String w; copyPresets (w); }
     return true;
 }
 void reset (Place p)
@@ -185,15 +210,27 @@ std::vector<std::pair<juce::String, juce::String>> presetFiles()
 }
 bool copyPresets (juce::String& why)
 {
-    const auto dir = folder (Place::Presets);
+    const auto dir = ready (Place::Presets);
     const auto files = presetFiles();
     if (files.empty()) return true;
     if (isSet (Place::Presets) ? ! dir.isDirectory() : ! dir.createDirectory()) { why = "THE PRESETS' FOLDER ISN'T THERE"; return false; }
+    // (PW.12, ChatGPT's review) never over a file this app didn't write there itself: which file each list's copy went into, and what was in it then, is
+    // remembered. A file with the same words is taken as the copy; one with other words (another computer's in a shared folder, one the owner changed, one that
+    // was there before) stays exactly as it is, and the copy goes beside it under a name of its own
+    static juce::CriticalSection one; const juce::ScopedLock lock (one);
     for (const auto& [name, text] : files)
     {
-        const auto f = dir.getChildFile (name);
-        if (f.existsAsFile() && sha256Of (f) == sha256Of (text)) continue;
-        if (! filesafe::writeText (f, text, why)) return false;
+        const auto usual = dir.getChildFile (name); const auto key = "presetCopy " + name, words = sha256Of (text);
+        const auto was = juce::StringArray::fromLines (prefs().getValue (key));
+        const juce::File last = was.size() == 2 && juce::File::isAbsolutePath (was[0]) ? juce::File (was[0]) : juce::File();
+        auto f = last.getParentDirectory() == dir ? last : usual;
+        if (f.exists() && sha256Of (f) != words && ! (f == last && sha256Of (f) == was[1]))
+        {
+            if (sha256Of (usual) == words) f = usual;   // (the usual file says the same: that one)
+            else f = usual.getNonexistentSibling();
+        }
+        if (! f.exists() || sha256Of (f) != words) { if (! filesafe::writeText (f, text, why)) return false; }
+        if (f != last || was[1] != words) prefs().setValue (key, f.getFullPathName() + "\n" + words);
     }
     return true;
 }

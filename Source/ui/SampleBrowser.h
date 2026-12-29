@@ -5,6 +5,7 @@
 #include "../PluginProcessor.h"
 #include "Widgets.h"
 #include "Panels.h"
+#include "InlineEdit.h"
 
 namespace prv::ui
 {
@@ -45,11 +46,19 @@ public:
     int  loadedLength() const { return auditionLength; }
     const juce::File& currentDirectory() const { return dir; }
 
-    // favourite folders FAV 1-4 (remembered on this computer); also used by tests
-    static constexpr int kFavourites = 4;
-    juce::File favourite (int i) const;
-    void setFavourite (int i, const juce::File& folder);   // an empty File clears it
-    void favouriteClicked (int i, juce::ModifierKeys);     // click = go (or set if empty), Shift = set, Alt = clear
+    // (PW.12, brief s7) favourite folders: as many as wanted, each with a name of its own, in the order they were put in. Remembered on this computer, for every
+    // song and for the DRUM LAB's lanes. Only where the folder is: removing one never touches the folder. The four FAV keys' folders were taken over once
+    struct Favourite { juce::String name; juce::File folder; bool operator== (const Favourite& o) const { return name == o.name && folder == o.folder; } };
+    static std::vector<Favourite> favourites();
+    static void setFavourites (const std::vector<Favourite>&);
+    bool addFavourite (const juce::File&);                 // (false: it is there already)
+    void renameFavourite (int i, const juce::String& name);
+    void moveFavourite (int from, int to);
+    void removeFavourite (int i);
+    void goToFavourite (int i);
+    void showFavourites (bool);
+    bool favouritesShown() const { return favsOpen; }
+    PixList& favouriteList() { return favList; }           // (tests)
 
 private:
     PaulaProcessor& proc;
@@ -65,9 +74,15 @@ private:
     PixList list;
     PixButton upBtn { juce::String::charToString ((juce::juce_wchar) 3) + " UP" }, homeBtn { "HOME" }, musicBtn { "MUSIC" }, desktopBtn { "DESKTOP" },
               downloadsBtn { "DOWNLOADS" }, docsBtn { "DOCUMENTS" }, volumesBtn { "DRIVES" }, finderBtn { "FINDER..." };
-    PixButton favBtn[kFavourites] { PixButton ("FAV 1"), PixButton ("FAV 2"), PixButton ("FAV 3"), PixButton ("FAV 4") };
-    void updateFavButtons();
-    void chooseFavourite (int i);
+    PixButton favsBtn { "FAVOURITES", true }, favAdd { "+ THIS FOLDER" };
+    PixList favList;
+    std::vector<Favourite> favs;
+    bool favsOpen = true;
+    juce::Rectangle<float> favsBox;
+    std::unique_ptr<juce::TextEditor> favName;
+    void updateFavourites();
+    void favouriteMenu (int i);
+    void startRename (int i);
     PixButton playBtn { "PLAY" }, stopBtn { "STOP" }, autoBtn { "AUTO PLAY", true },
               loadBtn { "LOAD INTO 01" }, cancelBtn { "CLOSE" };
     PixSlider volSlider { "VOL" };

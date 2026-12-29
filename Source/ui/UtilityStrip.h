@@ -78,7 +78,7 @@ public:
                 const float m = std::max (0.0f, 1.0f + v);
                 return juce::jlimit (0.0f, 1.0f, c == 0 ? s.value * m : dbToSlider (sliderToDb (s.value) + juce::Decibels::gainToDecibels (m, -100.0f)));
             };
-            if (br.any) s.setMod (at (br.lo), at (br.hi), proc.player.isPlaying() || BankPreview::get().live (proc, i) ? at (br.now) : -2.0f);
+            if (br.any) s.setMod (at (br.lo), at (br.hi), modulationMoves (proc, i) ? at (br.now) : -2.0f);
             else s.setMod (-1, -1, -1);
             if (i >= 0 && i < kMixInstruments) dressModKnob (proc, s, kModInstStripBase + i, c);
         }
