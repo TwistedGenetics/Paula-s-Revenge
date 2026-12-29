@@ -312,7 +312,7 @@ jobs:
             printf '%s\n' "Twisted Tracker 1.01.0-beta.3.1-pw.11 - owner studio beta, Apple Silicon only." "" \
               "NOT A FULLY VALIDATED RELEASE. Tested on this Mac: project files and installers, signature, start-up, and what PW.11 changed." "$(cat studio/said.txt)" \
               "NOT RUN on a Mac: the whole interface test and the rest of the audio engine tests (all passed on Linux)." \
-              "Keep PW.10 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" "Source pw/pw11 SOURCE_SHA" > "dmg/READ ME FIRST.txt"
+              "Keep PW.10 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" "Source pw/pw11 ed3636e9e0e9ad0b11806ed98ee40349e1d8aa93" > "dmg/READ ME FIRST.txt"
             cat "dmg/READ ME FIRST.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           ditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"

@@ -1,1 +1,1 @@
-PW.10 owner studio beta 1.01.0-beta.3.1-pw.10, Apple Silicon only, source pw/pw10 c93516291eb052c4c17e883fb6c4a8aed83fed32 (app code 866f5bf): owner, 29 Dec 2026, 04:58. No preflight, no whole native test: not a validated release
+PW.11 owner studio beta 1.01.0-beta.3.1-pw.11, Apple Silicon only, source pw/pw11 ed3636e9e0e9ad0b11806ed98ee40349e1d8aa93: owner, 29 Dec 2026, 08:20. No preflight, no whole native test: not a validated release
