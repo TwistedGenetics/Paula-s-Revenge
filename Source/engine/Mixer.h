@@ -414,6 +414,7 @@ public:
     static constexpr int kFineSlots = 64;   // (slots a route moves at once; one past them moves once a buffer, as now)
 private:
     int64_t fineClock = 0; int finePieces = 0; int fineEnd[kMaxBlock + 1] {};
+    static constexpr int kFineEqs = 16; int fineEqRow[kModEqOwners] {}, fineEqRows = 0; std::vector<float> fineEq;   // (a channel's, group's, return's and the master's EQ: an instrument's plays before the mixer)
     int fineRow[kTotalSlots] {}, fineRows = 0; std::vector<float> fineOff;                 // the slots a route moves this block; each piece's offsets, slot by slot
     float fineMul[kMaxBlock][kMixTracks][kModStripParams] {}; bool fineStrip[kMixTracks] {};
     float fineGain[kModStripParams][kMaxBlock] {};

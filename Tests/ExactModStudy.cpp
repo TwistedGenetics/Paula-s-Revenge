@@ -28,7 +28,9 @@ int main()
     auto still = square(); still->mixer.mods.mod[0].route[0] = ModRoute {};
     // a hard-edged LFO that only opens: half of the time its offset is nothing, and the control must be exactly where it is set
     auto rest = std::make_unique<Song> (*fxSq); { auto& m = rest->mixer.mods.mod[0]; m.x.unipolar = true; m.route[0].amount = -0.6f; }
-    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "nothing moves", still.get() }, S { "LFO (sine) on FILTER's cutoff", fx.get() }, S { "LFO (square) on it", fxSq.get() }, S { "LFO (square, one way) on it", rest.get() }, S { "LFO (square) on a send", send.get() }, S { "ENV from notes on volume", env.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
+    auto eq = square(); { auto& b = eq->mixer.ch[0].eq.band[0]; b.used = b.on = true; b.type = EqType::Bell; b.freq = 800; b.gain = 9; b.q = 1.2f; auto& r = eq->mixer.mods.mod[0].route[0]; r.target = kModEqBase; r.param = 0; r.amount = 0.5f; }
+    auto eqSq = std::make_unique<Song> (*eq); eqSq->mixer.mods.mod[0].p[0] = 0.8f;
+    struct S { const char* n; const Song* s; }; for (const auto& x : { S { "LFO on a track's volume", sq.get() }, S { "nothing moves", still.get() }, S { "LFO (sine) on FILTER's cutoff", fx.get() }, S { "LFO (square) on it", fxSq.get() }, S { "LFO (square, one way) on it", rest.get() }, S { "LFO (sine) on a track EQ's FREQ", eq.get() }, S { "LFO (square) on it", eqSq.get() }, S { "LFO (square) on a send", send.get() }, S { "ENV from notes on volume", env.get() }, S { "studio song, no modulation", plain.get() }, S { "studio song, modulated", moved.get() } })
         for (int step : { 0, 32 })
         {
             const auto a = take (*x.s, step, 256, total); double w = 0; std::string bits; for (int b : { 64, 128, 333, 512, 0 }) { const auto c = take (*x.s, step, b, total); w = std::max (w, worst (a, c)); bits += std::memcmp (a.data(), c.data(), a.size() * 4) == 0 ? "=" : "x"; }

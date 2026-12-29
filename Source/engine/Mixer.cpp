@@ -42,6 +42,12 @@ void MixerEngine::runEq (ChannelEqProcessor& p, int c, const ChannelEq& eq, floa
 {
     // (MOD-V4) as set - exactly as before - or with its points moved by modulation, gliding from the last block's (and back, once let go)
     if (! eq.heard()) { eqModWas[c] = false; return; }
+    if (fineStep > 0 && finePieces > 1 && fineEqRow[c] >= 0)
+    {
+        int from = 0;
+        for (int j = 0; j < finePieces && from < n; ++j) { const int to = j == finePieces - 1 ? n : std::min (n, fineEnd[j]); modulatedEq (eq, fineEq.data() + ((size_t) j * kFineEqs + (size_t) fineEqRow[c]) * kModEqParams, eqModScratch); p.processGliding (L + from, R + from, to - from, eqModScratch); from = to; }
+        eqModWas[c] = true; return;
+    }
     const bool now = mods.eqModded[c];
     if (! now && ! eqModWas[c]) { p.process (L, R, n, eq); return; }
     eqModWas[c] = now;
@@ -638,7 +644,7 @@ void MixerEngine::runInserts (const FxSlot* slots, SlotOwner who, int index, flo
     }
 }
 
-void MixerEngine::setFineStep (int samples) { fineStep = std::clamp (samples, 0, kMaxBlock); if (fineStep > 0) fineOff.assign ((size_t) (kMaxBlock / fineStep + 2) * kFineSlots * kFxParams, 0.0f); }
+void MixerEngine::setFineStep (int samples) { fineStep = std::clamp (samples, 0, kMaxBlock); if (fineStep > 0) { fineOff.assign ((size_t) (kMaxBlock / fineStep + 2) * kFineSlots * kFxParams, 0.0f); fineEq.assign ((size_t) (kMaxBlock / fineStep + 2) * kFineEqs * kModEqParams, 0.0f); } }
 
 // (CP11 review A) a slot whose effect changed while playing: its old output (straight through, its old effect, or its BYPASS line at the
 // old latency - from this block's input) fades out over kEdge samples as the new one fades in; a longer latency pauses (the new output
@@ -1083,7 +1089,7 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
     for (const auto* b : bankOf) if (b != nullptr && b->any()) { banksOn = true; break; }
     if (modsOn || anyModLeft || banksOn || anyBankLeft)
     {
-        const bool fine = fineStep > 0; finePieces = 0; mods.onTimeline = fine; if (bankMods) bankMods->onTimeline = fine; if (fine) { fineRows = 0; for (auto& f : fineRow) f = -1; for (auto& f : fineStrip) f = false; }
+        const bool fine = fineStep > 0; finePieces = 0; mods.onTimeline = fine; if (bankMods) bankMods->onTimeline = fine; if (fine) { fineRows = fineEqRows = 0; for (auto& f : fineEqRow) f = -1; for (auto& f : fineRow) f = -1; for (auto& f : fineStrip) f = false; }
         const double ppqWas = songPpq; const int nWhole = n;
         auto runOnce = [&] (int at, int n) {
         if (modsOn) for (int t = 0; t < numTracks && t < kMixTracks; ++t) mods.listen (t, tL[t] + at, tR[t] + at, n);
@@ -1161,6 +1167,12 @@ void MixerEngine::process (const MixerSettings& m, float* const* tL, float* cons
                 // (a slot first moved in a later piece: not moved in the ones before)
                 for (int t = 0; t < kTotalSlots; ++t) if (mods.slotModded[t] && fineRow[t] < 0 && fineRows < kFineSlots) { fineRow[t] = fineRows++; for (int j = 0; j < finePieces; ++j) std::fill_n (fineOff.data() + ((size_t) j * kFineSlots + (size_t) fineRow[t]) * kFxParams, kFxParams, 0.0f); }
                 for (int t = 0; t < kTotalSlots; ++t) if (fineRow[t] >= 0) { float* to = fineOff.data() + ((size_t) finePieces * kFineSlots + (size_t) fineRow[t]) * kFxParams; if (mods.slotModded[t]) std::copy (mods.slotOffset[t], mods.slotOffset[t] + kFxParams, to); else std::fill_n (to, kFxParams, 0.0f); }
+                auto eqAt = [&] (int piece, int c) { return fineEq.data() + ((size_t) piece * kFineEqs + (size_t) fineEqRow[c]) * kModEqParams; };
+                for (int c = 0; c < kEqChannels; ++c)
+                {
+                    if (mods.eqModded[c] && fineEqRow[c] < 0 && fineEqRows < kFineEqs) { fineEqRow[c] = fineEqRows++; for (int j = 0; j < finePieces; ++j) std::fill_n (eqAt (j, c), kModEqParams, 0.0f); }
+                    if (fineEqRow[c] >= 0) { if (mods.eqModded[c]) std::copy (mods.eqOff[c], mods.eqOff[c] + kModEqParams, eqAt (finePieces, c)); else std::fill_n (eqAt (finePieces, c), kModEqParams, 0.0f); }
+                }
                 std::memcpy (fineMul[finePieces], mods.stripMul, sizeof mods.stripMul); at += len; fineEnd[finePieces++] = at;
             }
             for (int t = 0; t < kMixTracks; ++t) for (int k = 0; k < kModStripParams; ++k) { for (int j = 0; j < finePieces; ++j) fineStrip[t] |= fineMul[j][t][k] != 1.0f; fineStrip[t] |= stripMulNow[t][k] != 1.0f; }
