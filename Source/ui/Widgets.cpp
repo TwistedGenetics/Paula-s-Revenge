@@ -2215,6 +2215,7 @@ void PixSlider::mouseDoubleClick (const juce::MouseEvent&)
 
 void PixSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (wheelScrollsPage) { juce::Component::mouseWheelMove (e, w); return; }
     WheelSteps steps { wheelAccum, 10.0f };
     const int n = steps (w);
     wheelAccum = steps.accum;

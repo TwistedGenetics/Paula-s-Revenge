@@ -4037,9 +4037,9 @@ void PaulaEditor::StemsPanel::resized()
 
 void PaulaEditor::saveDiagnostics()
 {
-    const auto f = prv::Diagnostics::get().saveReport();
+    const auto f = prv::Diagnostics::get().saveReport (placeOr (prv::storage::Place::Feedback, {}));
     f.revealToUser();
-    setStatus ("DIAGNOSTICS REPORT ON THE DESKTOP: " + f.getFileName().toUpperCase() + " - SEND IT OVER");
+    setStatus ("DIAGNOSTICS REPORT IN " + f.getParentDirectory().getFileName().toUpperCase() + ": " + f.getFileName().toUpperCase() + " - SEND IT OVER");
 }
 
 // (PG-006) the song's name, typed where it is shown (a double-click on it). A song is named after its file, so: one not
@@ -4494,7 +4494,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
     out.push_back ({ "COLLECT ALL & SAVE... (THE SONG AND EVERYTHING IT NEEDS IN ONE FILE)", {}, "SONG", [safe] { if (safe) safe->projects.askCollect(); }, "ARCHIVE BACKUP ZIP" });
     out.push_back ({ "OPEN PROJECT ARCHIVE...", {}, "SONG", [safe] { if (safe) safe->projects.openArchiveAsk(); }, "ZIP" });
     out.push_back ({ "PROJECT FOLDER... (THE SONG, ITS NOTES AND WHAT BELONGS WITH IT)", {}, "SONG", [safe] { if (safe) safe->openStorage (SP::Project); }, "CLOUD ICLOUD DROPBOX ONEDRIVE" });
-    out.push_back ({ "STORAGE LOCATIONS... (WHERE NEW FILES GO)", {}, "APP", [safe] { if (safe) safe->openStorage (SP::Locations); }, "FOLDERS DRIVE" });
+    out.push_back ({ "FILE LOCATIONS... (WHERE NEW FILES GO)", {}, "APP", [safe] { if (safe) safe->openStorage (SP::Locations); }, "FOLDERS DRIVE STORAGE SETTINGS DEFAULT" });
     if (addAppCommands) addAppCommands (out);
     // (PW-WP3, item 21 F1) the window's own shortcuts, each against the one action it does. What a line does is press its key here - the very
     // code the key runs, so the two can't differ. The button, page or menu command that does the same goes into that line instead of standing

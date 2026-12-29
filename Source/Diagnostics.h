@@ -38,7 +38,7 @@ public:
     juce::File logFile() const;
     juce::File folder() const;
     juce::String report();                                    // everything, for the report file
-    juce::File saveReport();                                  // on the desktop; returns the file
+    juce::File saveReport (juce::File into = {});             // on the desktop, or in the folder set for reports; returns the file
 
     // the counts so far (this session)
     // (PR-AUD-001 / PR-QA-002) every wait the audio thread had for the song's lock, by length (not only the long ones),

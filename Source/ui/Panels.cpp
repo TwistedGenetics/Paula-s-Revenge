@@ -2837,7 +2837,7 @@ bool InstrumentPanel::saveInstrument (int r, const juce::String& name)
     if (! in.hasData() && ! in.isPlugin()) { status ("NOTHING IN THIS INSTRUMENT TO SAVE"); return false; }
     if (storage::fromDefault (storage::Place::Instruments) && instrumentFolder() == storage::chosen (storage::Place::Instruments)) storage::ready (storage::Place::Instruments);
     const auto file = instrumentFolder().getChildFile (fileNameFor (name));
-    if (storage::isSet (storage::Place::Instruments) && ! instrumentFolder().isDirectory()) { status ("NOT SAVED: THE INSTRUMENTS' FOLDER ISN'T THERE (" + instrumentFolder().getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return false; }
+    if (storage::isSet (storage::Place::Instruments) && ! instrumentFolder().isDirectory()) { status ("NOT SAVED: THE INSTRUMENTS' FOLDER ISN'T THERE (" + instrumentFolder().getFullPathName().toUpperCase() + ") - SEE FILE LOCATIONS IN THE MENU"); return false; }
     const bool had = file.existsAsFile();
     juce::String err;
     if (! saveInstrumentFile (proc.song, r, file, err)) { status ("COULDN'T SAVE IT: " + err); return false; }

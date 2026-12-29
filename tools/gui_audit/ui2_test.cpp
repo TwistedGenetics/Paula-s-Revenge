@@ -6016,12 +6016,14 @@ struct Ui2Test
             {
                 if (code == K::deleteKey || code == K::backspaceKey || code == K::insertKey) continue;   // (a section's own edits: positions, blocks)
                 ++sideTried;
-                const int l0 = st.line, t0 = st.track, c0 = st.column, b0 = st.block;
+                const int l0 = st.line, t0 = st.track, c0 = st.column, b0 = st.block, p0 = st.seqPos;
                 const uint64_t ce = cellsOf (b0);
                 ed.keyPressed (K (code)); pump (1);
                 juce::String what;
                 if (st.focus != want) what << "the keyboard left the section ";
-                if (st.line != l0 || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
+                // (PW.12) SEQUENCE's arrows pick another position: shown from its first line, as a click on it does. The same position picked: nothing moves
+                const bool stepped = sec == 0 && st.seqPos != p0 && st.line == 0;
+                if ((st.line != l0 && ! stepped) || st.track != t0 || st.column != c0) what << "the pattern's cursor (line " << l0 << " -> " << st.line << ", track " << t0 + 1 << " -> " << st.track + 1 << ") ";
                 if (cellsOf (b0) != ce) what << "the pattern's notes ";
                 if (what.isNotEmpty()) { moved.add (juce::String (kname) + ": " + what.trim()); ++sideLeaks; }
                 if (st.focus != want) { ed.setFocusSection (want); pump (1); }

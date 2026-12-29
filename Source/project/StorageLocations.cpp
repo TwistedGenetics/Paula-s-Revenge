@@ -55,7 +55,7 @@ juce::File startAt (Place p, const juce::File& usual, juce::String& said)
     if (! isSet (p)) return usual;
     const auto f = ready (p); const auto st = checkFolder (f).state;
     if (st == State::Ready) return f;
-    said = juce::String (info (p).name) + ": " + pretty (f).toUpperCase() + (st == State::NotConnected ? " IS ON A DRIVE THAT ISN'T CONNECTED" : st == State::CantWrite ? " CAN'T BE SAVED INTO" : " ISN'T THERE NOW") + " - STARTING IN " + (usual == juce::File() ? juce::String ("ANOTHER FOLDER") : pretty (usual).toUpperCase()) + " INSTEAD (STORAGE LOCATIONS CHANGES IT)";
+    said = juce::String (info (p).name) + ": " + pretty (f).toUpperCase() + (st == State::NotConnected ? " IS ON A DRIVE THAT ISN'T CONNECTED" : st == State::CantWrite ? " CAN'T BE SAVED INTO" : " ISN'T THERE NOW") + " - STARTING IN " + (usual == juce::File() ? juce::String ("ANOTHER FOLDER") : pretty (usual).toUpperCase()) + " INSTEAD (FILE LOCATIONS CHANGES IT)";
     return usual;
 }
 juce::File standard (Place p)

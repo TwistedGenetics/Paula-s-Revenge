@@ -126,7 +126,7 @@
         np.close();
         // the menu has them
         juce::StringArray names; { const auto menu = ed.buildAppMenu(); for (juce::PopupMenu::MenuItemIterator it (menu); it.next();) names.add (it.getItem().text); }
-        check (names.contains ("Collect All & Save...") && names.contains ("Open Project Archive...") && names.contains ("Project Folder...") && names.contains ("Storage Locations..."), "the menu has PROJECT FOLDER, COLLECT ALL & SAVE, OPEN PROJECT ARCHIVE and STORAGE LOCATIONS" + at);
+        check (names.contains ("Collect All & Save...") && names.contains ("Open Project Archive...") && names.contains ("Project Folder...") && names.contains ("File Locations..."), "the menu has PROJECT FOLDER, COLLECT ALL & SAVE, OPEN PROJECT ARCHIVE and STORAGE LOCATIONS" + at);
         // a random fill's preview
         ed.setView (V::Pattern); ed.refreshAll(); settle();
         { auto& st = pr.editorState; st.editMode = true; st.block = 0; st.line = 0; st.track = 0;

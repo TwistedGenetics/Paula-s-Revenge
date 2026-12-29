@@ -47,7 +47,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int k = 0; k < kDrumMaxBars; ++k) { add (bar[k]); bar[k].onClick = [this, k] { o.page = k; o.follow = false; o.refresh(); }; }
         for (auto* b : { &change, &copy, &paste, &clear, &more, &drag, &follow, &show, &browse, &from, &hear, &command, &over, &role, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
         for (int k = 0; k < 3; ++k) { add (tab[k]); tab[k].onClick = [this, k] { o.tab = k; o.refresh(); }; }
-        addChildComponent (plugList); plugList.onStatus = [this] (const juce::String& w) { o.say (w); }; plugList.onOpenWindow = [this] { openPlugin(); }; plugList.onAutomate = [this] (int t, int p) { if (o.onAutomate) o.onAutomate (t, p); };
+        addChildComponent (plugList); for (int k = 0; k < kHostDials; ++k) plugList.dial (k).wheelScrollsPage = true; plugList.onStatus = [this] (const juce::String& w) { o.say (w); }; plugList.onOpenWindow = [this] { openPlugin(); }; plugList.onAutomate = [this] (int t, int p) { if (o.onAutomate) o.onAutomate (t, p); };
         for (auto* b : { &loopOn, &ping, &eqOn, &modulation, &plugWindow }) add (*b); plugWindow.onClick = [this] { openPlugin(); };
         modulation.onClick = [this] { o.modulationOpen = ! o.modulationOpen; if (o.onModulation) o.onModulation(); };
         for (int k = 0; k < kInstInserts; ++k) { add (slot[k]); slot[k].onClick = [this, k] { if (o.kit() == nullptr) return; if (o.kit()->song.mixer.inst[o.lane][k].type != FxType::None && o.fxSlot != k) { o.fxSlot = k; o.refresh(); } else fxMenu (k); }; }
@@ -75,14 +75,14 @@ struct DrumLabPage::Body : public juce::Component
         tails.onClick = [this] { o.tails = ! o.tails; o.refresh(); };
         for (int k = 0; k < kDials; ++k)
         {
-            dial[k] = std::make_unique<PixSlider> (""); auto& s = *dial[k]; s.rotary = s.knob = s.nameBelow = true; s.getProperties().set ("prvModern", true);
+            dial[k] = std::make_unique<PixSlider> (""); auto& s = *dial[k]; s.wheelScrollsPage = true; s.rotary = s.knob = s.nameBelow = true; s.getProperties().set ("prvModern", true);
             s.format = [this, k] (float v) { return dialText (k, v); }; s.onChange = [this, k] (float v) { setDial (k, v); }; s.onRightClick = [this, k] { dialMenu (k); };
             s.onRingDrag = [this, k] (float total, bool first) { return canMove (k) ? ringDragBank (proc, autoTarget(), autoParam (k), autoName (k), total, first) : juce::String(); };
             setModTarget (s, [this, k] (juce::Point<float>) { return canMove (k) ? ModTargetRef { autoTarget(), autoParam (k), autoName (k), {} } : ModTargetRef {}; });
             addAndMakeVisible (s);
         }
         static const char* const sn[4] = { "VELOCITY", "PITCH", "ROLL", "DELAY" };
-        for (int k = 0; k < 4; ++k) { step[k] = std::make_unique<PixSlider> (sn[k]); auto& s = *step[k]; s.rotary = s.knob = s.nameBelow = true; s.bipolar = k == 1; s.getProperties().set ("prvModern", true); s.defaultValue = k == 0 ? 99.0f / 126 : k == 1 ? 0.5f : 0.0f; s.format = [k] (float v) { const int n = stepValue (k, v); return k == 0 ? juce::String (n) : k == 1 ? (n > 0 ? "+" : "") + juce::String (n) + " ST" : k == 2 ? (n > 1 ? juce::String (n) + " HITS" : juce::String ("OFF")) : n > 0 ? juce::String (n) + (n == 1 ? " TICK" : " TICKS") : juce::String ("ON TIME"); }; s.onChange = [this, k] (float v) { setStep (k, v); }; addAndMakeVisible (s); }
+        for (int k = 0; k < 4; ++k) { step[k] = std::make_unique<PixSlider> (sn[k]); auto& s = *step[k]; s.wheelScrollsPage = true; s.rotary = s.knob = s.nameBelow = true; s.bipolar = k == 1; s.getProperties().set ("prvModern", true); s.defaultValue = k == 0 ? 99.0f / 126 : k == 1 ? 0.5f : 0.0f; s.format = [k] (float v) { const int n = stepValue (k, v); return k == 0 ? juce::String (n) : k == 1 ? (n > 0 ? "+" : "") + juce::String (n) + " ST" : k == 2 ? (n > 1 ? juce::String (n) + " HITS" : juce::String ("OFF")) : n > 0 ? juce::String (n) + (n == 1 ? " TICK" : " TICKS") : juce::String ("ON TIME"); }; s.onChange = [this, k] (float v) { setStep (k, v); }; addAndMakeVisible (s); }
     }
     ~Body() override { drag.removeMouseListener (&dragger); for (auto& b : bank) b.removeMouseListener (&dragger); }
     // a pattern's key (or DRAG TO THE TRACKER) taken out over the app

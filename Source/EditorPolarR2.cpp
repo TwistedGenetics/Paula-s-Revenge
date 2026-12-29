@@ -217,7 +217,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "Project Folder...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Project); });
     item (m, "Collect All & Save...", [safe] { if (safe) safe->projects.askCollect(); });
     item (m, "Open Project Archive...", [safe] { if (safe) safe->projects.openArchiveAsk(); });
-    item (m, "Storage Locations...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Locations); });
+    item (m, "File Locations...", [safe] { if (safe) safe->openStorage (prv::ui::StoragePage::Tab::Locations); });
     item (m, "Autosave", [safe] { if (safe) safe->setAutosaveOn (! safe->autosaveOn()); }, autosaveOn());
 
     m.addSeparator();

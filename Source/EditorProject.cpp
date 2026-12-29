@@ -803,7 +803,7 @@ void ProjectControl::openArchiveFile (const juce::File& zip)
     if (opening != nullptr) return;
     const auto parent = projectsFolder();
     if (! storage::isSet (storage::Place::Songs)) parent.createDirectory();
-    if (! parent.isDirectory()) { say ("NOT OPENED: " + storage::pretty (parent).toUpperCase() + " ISN'T THERE - SEE STORAGE LOCATIONS"); return; }
+    if (! parent.isDirectory()) { say ("NOT OPENED: " + storage::pretty (parent).toUpperCase() + " ISN'T THERE - SEE FILE LOCATIONS"); return; }
     opening = std::make_shared<std::atomic<bool>> (false); openingPart = std::make_shared<std::atomic<double>> (0.0);
     auto stop = opening; auto part = openingPart;
     auto r = std::make_shared<OpenedArchive>();

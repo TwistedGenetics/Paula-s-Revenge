@@ -396,7 +396,7 @@ juce::File NotesPanel::exportFeedback (juce::File folder)
     keep();
     if (box.getText().trim().isEmpty()) { status ("NOTHING TO EXPORT YET"); return {}; }
     if (folder == juce::File()) folder = prv::storage::ready (prv::storage::Place::Feedback);   // (item 6: the Desktop unless the user chose a place)
-    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return {}; }
+    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE FILE LOCATIONS IN THE MENU"); return {}; }
     const auto f = folder.getNonexistentChildFile ("Twisted Tracker feedback " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d"), ".txt", false);
     if (! f.replaceWithText (box.getText())) { status ("COULDN'T WRITE " + f.getFullPathName()); return {}; }
     status ("FEEDBACK EXPORTED: " + f.getFileName().toUpperCase() + " IN " + folder.getFullPathName().toUpperCase() + " - SEND IT OVER (YOUR NOTES STAY HERE TOO)");
@@ -408,7 +408,7 @@ juce::File NotesPanel::exportZip (juce::File folder)
     if (! feedback) show (true);
     keep();
     if (folder == juce::File()) folder = prv::storage::ready (prv::storage::Place::Feedback);   // (item 6: the Desktop unless the user chose a place)
-    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE STORAGE LOCATIONS IN THE MENU"); return {}; }
+    if (! folder.isDirectory()) { status ("NOT SAVED: THE FEEDBACK REPORTS' FOLDER ISN'T THERE (" + folder.getFullPathName().toUpperCase() + ") - SEE FILE LOCATIONS IN THE MENU"); return {}; }
     juce::String why;
     const auto z = feedback::exportZip (box.getText(), feedbackFile(), folder, sessionNow(), why);
     if (z == juce::File()) { status ("NO ZIP: " + why); return {}; }
