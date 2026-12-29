@@ -457,10 +457,10 @@ if(PRV_STEMS)
     endif()
 endif()
 
-# the README and the PDF manual, built in (the HELP page)
+# the manual, built in (PF-024; tools/make_docs.sh makes all of it from docs/manual-src): HELP's pages and pictures, and the PDFs
 juce_add_binary_data(PaulasRevengeDocs
     NAMESPACE PrvDocs
-    SOURCES README.md "docs/manual/Paulas Revenge Manual.pdf" docs/design/table-help/TABLE_HELP.txt)   # (+ Test Build 4: the TABLE page's ? help)
+    SOURCES docs/manual/help.zip docs/manual/Twisted-Tracker-Manual.pdf docs/manual/Twisted-Tracker-Keys.pdf docs/manual/Twisted-Tracker-FX-Commands.pdf docs/design/table-help/TABLE_HELP.txt)   # (+ Test Build 4: the TABLE page's ? help)
 
 # the smooth-type skins' typefaces (all SIL Open Font License: Resources/fonts)
 juce_add_binary_data(PaulasRevengeFonts
@@ -468,7 +468,7 @@ juce_add_binary_data(PaulasRevengeFonts
     NAMESPACE PrvFonts
     SOURCES Resources/fonts/JetBrainsMono-Bold.ttf Resources/fonts/Inter-SemiBold.ttf Resources/fonts/SpaceGrotesk-Bold.ttf
             Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf Resources/fonts/Montserrat-Bold.ttf
-            Resources/fonts/Montserrat-Medium.ttf)
+            Resources/fonts/Montserrat-Medium.ttf Resources/fonts/AtkinsonHyperlegible-Regular.ttf Resources/fonts/AtkinsonHyperlegible-Bold.ttf)
 
 target_link_libraries(PaulasRevenge
     PRIVATE

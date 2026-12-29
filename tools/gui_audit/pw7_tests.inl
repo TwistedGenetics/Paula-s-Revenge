@@ -381,6 +381,35 @@
                    + ", its change is on the dial " + (backOn ? "yes" : "NO (" + k->modTag + ")") + "; REMOVE there clears both " + (gone && unmarked ? "yes" : "NO") + "; UNDO brings both back " + (restored ? "yes" : "NO"));
         }
     }
+    #include "manual_song.inl"
+    // every key and box on the page with its place: what a figure's numbers point at (tools/make_manual.py)
+    static void manualControls (juce::Component& ed, const juce::File& to)
+    {
+        juce::Array<juce::var> all; std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+        {
+            for (auto* k : c.getChildren()) { if (! k->isVisible() || k->getWidth() < 2) continue; juce::String t; if (auto* b = dynamic_cast<juce::Button*> (k)) t = b->getButtonText(); else if (auto* n = dynamic_cast<prv::ui::NumberBox*> (k)) t = n->getLabel(); else if (auto* s = dynamic_cast<prv::ui::PixSlider*> (k)) t = s->getLabel();
+                t = t.retainCharacters (juce::String (" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-/&?.,:<>%#*()=")).trim(); const auto b = ed.getLocalArea (&c, k->getBounds()); if (t.isNotEmpty()) { auto* o = new juce::DynamicObject(); o->setProperty ("t", t); juce::Array<juce::var> r { b.getX(), b.getY(), b.getWidth(), b.getHeight() }; o->setProperty ("r", r); all.add (o); } walk (*k); }
+        };
+        walk (ed); to.replaceWithText (juce::JSON::toString (all, true));
+    }
+    // (PF-024) the command registry and the shortcut list as they are in this build, for tools/make_manual.py: the reference is made from these, never typed
+    static void manualData (const juce::File& out)
+    {
+        line ("PF-024. THE MANUAL'S DATA: THE COMMAND REGISTRY AND THE SHORTCUTS");
+        auto obj = [] { return new juce::DynamicObject(); }; auto S = [] (const std::string& t) { return juce::String::fromUTF8 (t.c_str()); }; juce::Array<juce::var> cmds, table, keys;
+        for (const auto& c : prv::commandList())
+        {
+            auto* o = obj(); o->setProperty ("code", c.code); o->setProperty ("name", c.name); o->setProperty ("what", c.overview); o->setProperty ("mod", prv::isProTrackerCommand (c.cmd)); juce::Array<juce::var> parts, ex;
+            for (const auto& p : prv::commandParts (c, false)) { auto* q = obj(); q->setProperty ("label", S (p.label)); juce::Array<juce::var> ch; for (const auto& [v, n] : p.choices) { juce::Array<juce::var> one { v, S (n) }; ch.add (one); } q->setProperty ("choices", ch); parts.add (q); }
+            for (auto v : prv::commandExamples (c, false)) { juce::Array<juce::var> one { juce::String::charToString ((juce::juce_wchar) prv::commandChar (c.cmd)) + juce::String::toHexString ((int) v).paddedLeft ('0', 2).toUpperCase(), S (prv::describeCommand (c.cmd, v)) }; ex.add (one); }
+            o->setProperty ("parts", parts); o->setProperty ("examples", ex); if (const auto n = prv::choppageCommandName (c.cmd); ! n.empty()) { o->setProperty ("chopName", S (n)); o->setProperty ("chopWhat", S (prv::choppageOverview (c.cmd))); } cmds.add (o);
+        }
+        for (const auto& c : prv::tableCommandList (true)) { auto* o = obj(); o->setProperty ("code", c.code); o->setProperty ("name", c.name); o->setProperty ("what", c.overview); table.add (o); }
+        for (const auto& k : prv::ui::allShortcuts()) { auto* o = obj(); o->setProperty ("group", k.group); o->setProperty ("keys", k.keys); o->setProperty ("what", k.what); o->setProperty ("where", k.where); if (k.pc != nullptr) o->setProperty ("pc", k.pc); keys.add (o); }
+        auto* all = obj(); all->setProperty ("version", juce::String (JucePlugin_VersionString)); all->setProperty ("commands", cmds); all->setProperty ("table", table); all->setProperty ("shortcuts", keys);
+        const bool ok = out != juce::File() && out.getChildFile ("data.json").replaceWithText (juce::JSON::toString (juce::var (all)));
+        check (ok && cmds.size() > 40 && keys.size() > 100, "MANUAL DATA: " + juce::String (cmds.size()) + " commands, " + juce::String (table.size()) + " table commands, " + juce::String (keys.size()) + " shortcuts");
+    }
     static void pw7Shots (const juce::File& out, const juce::StringArray& only, const juce::StringArray& sizes)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using F = PaulaProcessor::FocusSection;
@@ -395,18 +424,24 @@
                 if (! only.isEmpty() && ! only.contains (name)) return;
                 prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced; for (const char* k : { "mixerWidth", "mixerCompactView", "mixerFadersView" }) prv::prefs().removeValue (k);
                 Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
-                pr.replaceSong (std::move (*pw7Song())); pr.updateMixerEffects();
+                const bool manual = juce::String (name).startsWith ("m_");   // (PF-024: the manual's figures, on its own song)
+                pr.replaceSong (std::move (*(manual ? manualSong() : pw7Song()))); pr.updateMixerEffects();
                 const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);
                 auto map = [&] (int bank, int src, int target, int param, float amt) { prv::ui::mapBankSource (pr, bank, src, target, param, amt, target == ins ? juce::String ("ACID: ") + juce::String (ps[(size_t) param].name) : prv::ui::ModPage::targetName (pr, target, param)); };
                 auto find = [&] (const char* n) { for (int i = 0; i < (int) ps.size(); ++i) if (juce::String (ps[(size_t) i].name).containsIgnoreCase (n)) return i; return 1; };
+                if (manual) { auto to = [&] (int bank, int src, int target, int param, float amt, const char* n) { prv::ui::mapBankSource (pr, bank, src, target, param, amt, n); }; const int a = prv::kAutoInstrumentBase + 6;
+                    to (6, 0, a, find ("CUTOFF"), 0.45f, "ACID: CUTOFF"); to (6, prv::kBankEnv0, a, find ("RES"), 0.25f, "ACID: RESONANCE"); to (6, prv::kBankDraw0, prv::instrumentSlot (6, 0), 0, 0.3f, "DELAY: TIME"); to (prv::kChanBank0 + 1, 0, prv::kModStripBase + 1, 0, 0.2f, "TRACK 2: VOLUME"); }
+                else {
                 map (1, 0, ins, find ("CUTOFF"), 0.42f); map (1, 0, ins, find ("RES"), 0.17f); map (1, prv::kBankEnv0, ins, find ("ACCENT"), 0.25f); map (1, 0, prv::instrumentSlot (1, 0), 0, 0.28f); map (1, prv::kBankDraw0, prv::instrumentSlot (1, 0), 1, 0.30f);
-                map (prv::kChanBank0, 0, prv::kModStripBase, 0, 0.22f);
-                auto& st = pr.editorState; st.instrument = 1; st.block = 0; st.seqPos = 0; st.line = 16; st.showFx2 = true; st.showLane = true; st.showSpectrum = false; st.sampleFolder = "/tmp/pw7files";
+                map (prv::kChanBank0, 0, prv::kModStripBase, 0, 0.22f); }
+                auto& st = pr.editorState; st.instrument = manual ? 0 : 1; st.block = manual ? 1 : 0; st.seqPos = manual ? 2 : 0; st.line = manual ? 0 : 16; st.showFx2 = true; st.showLane = true; st.showSpectrum = false; st.sampleFolder = "/tmp/pw7files";
                 ed.setView (V::Pattern); ed.refreshAll(); ed.resized(); pump (8);
                 go (r); settle(); ed.timerCallback(); pump (4); ed.resized(); ed.timerCallback(); pump (4);
                 {   // the window, with any menu that is open over it (a window of its own on the desktop) drawn where it stands
-                    auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f); const auto at = ed.getScreenPosition(); auto& dt = juce::Desktop::getInstance();
-                    { juce::Graphics g (img); for (int i = 0; i < dt.getNumComponents(); ++i) { auto* c = dt.getComponent (i); if (c == ed.getTopLevelComponent() || ! c->isVisible() || c->getWidth() < 4) continue; const auto p = c->getScreenPosition() - at; g.drawImageAt (c->createComponentSnapshot (c->getLocalBounds(), true, 1.0f), p.x, p.y); } }
+                    static const float sc = std::getenv ("PW7_SCALE") != nullptr ? (float) std::atof (std::getenv ("PW7_SCALE")) : 1.0f;
+                    if (manual || sc != 1.0f) manualControls (ed, out.getChildFile (juce::String (name) + "_" + sz + ".json"));
+                    auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, sc); const auto at = ed.getScreenPosition(); auto& dt = juce::Desktop::getInstance();
+                    { juce::Graphics g (img); for (int i = 0; i < dt.getNumComponents(); ++i) { auto* c = dt.getComponent (i); if (c == ed.getTopLevelComponent() || ! c->isVisible() || c->getWidth() < 4) continue; const auto p = c->getScreenPosition() - at; g.drawImageAt (c->createComponentSnapshot (c->getLocalBounds(), true, sc), juce::roundToInt ((float) p.x * sc), juce::roundToInt ((float) p.y * sc)); } }
                     auto f = out.getChildFile (juce::String (name) + "_" + sz + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
                 }
                 juce::PopupMenu::dismissAllActiveMenus(); pump (4); shown.reset(); line ("   " + juce::String (name) + " " + sz);
@@ -490,6 +525,7 @@
             one ("direct_commands", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openCommandMenu (s.line, s.track, 1); pump (10); });
             one ("direct_chords", [] (Rig& r) { auto& s = r.proc->editorState; r.ed->pattern.openChordMenu (s.line, s.track, 1); pump (10); });
             #include "pw8_shots.inl"
+            #include "manual_shots.inl"
             // the pages the approved design does not draw: they take its controls, lists and boxes
             one ("x_help", [] (Rig& r) { r.ed->setView (V::Help); }); one ("x_chords", [] (Rig& r) { r.ed->openChords (1); }); one ("x_live", [] (Rig& r) { r.ed->openLive(); }); one ("x_break", [] (Rig& r) { r.ed->openBreak(); });
             one ("x_cv", [] (Rig& r) { r.ed->setView (V::CvSources); }); one ("x_palette", [] (Rig& r) { r.ed->showPalette(); pump (6); }); one ("x_presets", [] (Rig& r) { r.ed->openTable(); r.ed->getTablePage().showPresets (true); });

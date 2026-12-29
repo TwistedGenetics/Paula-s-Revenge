@@ -655,6 +655,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::setTip (&sequence.arrangerBtn, "Arranger: the whole song as clips over the pattern. Click a clip to go there; drag to select; right-click to edit");
     fx2Btn.onClick = [this, &st] { st.showFx2 = fx2Btn.getToggleState(); if (! st.showFx2) st.column = std::min (st.column, 5); refreshAll(); };
     params.onClose = [this] { setView (View::Pattern); };
+    params.onPhrases = [this] { resized(); };
     params.onUsePlugin = [this]
     {
         juce::Component::SafePointer<PaulaEditor> safe (this);
@@ -1820,6 +1821,7 @@ int PaulaEditor::modulationDockBank() const
     if (st.view == View::Engine && in.isDrumLab() && ! drumLab.modulationOpen) return -1;   // (item 34: its steps have the page; the dock is under it when MODULATION is pressed)
     if (st.view == View::Engine && prv::isBuiltinKey (in.pluginKey)) return i;
     if (st.view == View::SampleEdit && ! in.isPlugin()) return i;   // (PW.7, the approved sample page: the instrument's modulation under it too)
+    if (st.view == View::Params && params.phrasesShown()) return -1;   // (PW.13: a phrase is written there, in the room the dock had)
     if (v4 && ! in.isMidiOut() && ! in.isCvOut() && (st.view == View::Params || (st.view == View::Synth && in.isPlugin() && ! in.isBuiltin()))) return i;   // (PW.6: the same bank on every page of the instrument)
     // (the instrument's FX page and its inserts' pages; the EQ-only page keeps the panels beside it - the approved plan names EDIT and FX;
     //  its bands are still mapped from their right-click)

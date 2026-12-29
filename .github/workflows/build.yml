@@ -548,10 +548,10 @@ jobs:
           VERSION=$(sed -n 's/^project(PaulasRevenge VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           TAG="v${VERSION}-build.${{ github.run_number }}"
           # the manual and the KEYS sheet too, as their own downloads (PDFs; the manual is also in the app as HELP)
-          cp docs/manual/Paulas-Revenge-Manual.pdf dist/Paulas-Revenge-Manual.pdf
-          cp docs/manual/Paulas-Revenge-Keys.pdf dist/Paulas-Revenge-Keys.pdf
-          cp docs/manual/Paulas-Revenge-Addendum.pdf dist/Paulas-Revenge-Addendum.pdf
-          gh release create "$TAG" dist/TwistedTracker-macOS.zip dist/TwistedTracker-Windows.zip dist/Paulas-Revenge-Manual.pdf dist/Paulas-Revenge-Addendum.pdf dist/Paulas-Revenge-Keys.pdf \
+          cp docs/manual/Twisted-Tracker-Manual.pdf dist/Twisted-Tracker-Manual.pdf
+          cp docs/manual/Twisted-Tracker-Keys.pdf dist/Twisted-Tracker-Keys.pdf
+          cp docs/manual/Twisted-Tracker-FX-Commands.pdf dist/Twisted-Tracker-FX-Commands.pdf
+          gh release create "$TAG" dist/TwistedTracker-macOS.zip dist/TwistedTracker-Windows.zip dist/Twisted-Tracker-Manual.pdf dist/Twisted-Tracker-FX-Commands.pdf dist/Twisted-Tracker-Keys.pdf \
             --target "${{ github.sha }}" \
             --title "Twisted Tracker ${VERSION} (build ${{ github.run_number }})" \
             --latest \
@@ -559,4 +559,4 @@ jobs:
 
           Mac: unzip, then follow INSTALL.txt (app into Applications, clear quarantine).
           Windows: unzip, run Twisted Tracker.exe (first time: More info -> Run anyway). See INSTALL.txt inside.
-          Manual: Paulas-Revenge-Manual.pdf, what's new since it: Paulas-Revenge-Addendum.pdf, every keyboard shortcut: Paulas-Revenge-Keys.pdf (below)."
+          Manual: Twisted-Tracker-Manual.pdf, every effect command: Twisted-Tracker-FX-Commands.pdf, every keyboard shortcut: Twisted-Tracker-Keys.pdf (below)."

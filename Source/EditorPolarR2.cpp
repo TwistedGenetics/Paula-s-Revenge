@@ -301,7 +301,8 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "All Commands...", [safe] { if (safe) safe->showPalette(); }, false, true, cmd + "K");
     item (m, "Keyboard Shortcuts...", [safe] { if (safe) safe->showShortcuts(); });
     item (m, "Feedback Notes", [safe] { if (safe) safe->openNotes (true); });
-    item (m, "FX Command Reference...", [safe] { if (safe) { auto& s = safe->proc.editorState; safe->pattern.openCommandMenu (s.line, s.track, 1); } });
+    item (m, "FX Command Reference...", [safe] { if (safe) { if (safe->proc.editorState.view != PaulaProcessor::EditorState::View::Help) safe->toggleHelp(); safe->help.showChapterNamed ("FX command reference"); } });
+    item (m, "Manual (PDF)...", [safe] { if (safe) safe->help.openPdf(); });
     item (m, "Diagnostics...", [safe] { if (safe) safe->saveDiagnostics(); });
     item (m, "Open Log Folder", [] { prv::Diagnostics::get().logFile().revealToUser(); });
     item (m, "About Twisted Tracker", [safe] { if (safe) safe->showAbout(); });
@@ -421,6 +422,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         const auto o = r.getPosition();
         put (homeBtn, nav.homeSpot.translated (o.x, o.y)); put (mixerBtn, nav.mixerSpot.translated (o.x, o.y)); put (modBtn, nav.modSpot.translated (o.x, o.y));
         for (auto* b : { &homeBtn, &mixerBtn, &modBtn }) b->toFront (false);
+        if (st.view == PaulaProcessor::EditorState::View::Visuals) visualsPage.toFront (false);   // (PW.13: the light show fills the window; the three keys were drawn over it)
         for (juce::Component* c : std::initializer_list<juce::Component*> { &bouncePanel, &rangePanel, &stemsPanel }) if (c->isVisible()) c->toFront (false);
         if (choice.isVisible()) choice.toFront (false);
         homeBtn.setToggleState (home, juce::dontSendNotification);

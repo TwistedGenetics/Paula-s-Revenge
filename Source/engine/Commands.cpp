@@ -69,7 +69,7 @@ std::string describeCommand (int c, uint8_t p)
         case 0x5: return head + fmt ("SLIDE TO NOTE + VOLUME %s %d", x ? "UP" : "DOWN", x ? x : y);
         case 0x6: return head + fmt ("VIBRATO + VOLUME %s %d", x ? "UP" : "DOWN", x ? x : y);
         case 0x7: return head + fmt ("TREMOLO SPEED %d DEPTH %d", x, y);
-        case 0x8: return head + (p == 0x80 ? std::string ("PAN CENTRE") : fmt ("PAN %s %d%%", p < 0x80 ? "LEFT" : "RIGHT", (int) std::lround (std::abs (p - 128) / 127.0 * 100)));
+        case 0x8: return head + (p == 0x80 ? std::string ("PAN CENTRE") : fmt ("PAN %s %d%%", p < 0x80 ? "LEFT" : "RIGHT", (int) std::lround (std::abs (p - 128) / (p < 0x80 ? 128.0 : 127.0) * 100)));
         case 0x9: return head + fmt ("START THE SAMPLE AT %d", p * 256);
         case 0xA: return head + fmt ("VOLUME %s %d PER TICK", x ? "UP" : "DOWN", x ? x : y);
         case 0xB: return head + fmt ("JUMP TO SONG POSITION %d", p);
@@ -331,6 +331,9 @@ std::vector<uint8_t> commandExamples (const CommandInfo& c, bool chop, int pad)
             case 0x6: return { 0x60, 0x63 };
             case 0x3: return { 0x30, 0x32, 0x36 };
             case 0xF: return { 0xF5, 0xF8, 0xFC };
+            case 0x1: case 0x2: case 0xA: case 0xB: return { (uint8_t) (hi | 1), (uint8_t) (hi | 3), (uint8_t) (hi | 8) };
+            case 0x5: return { 0x51, 0x5F, 0x50 };
+            case 0xE: return { 0xE1, 0xE2, 0xE3 };
             default:  return { c.param, (uint8_t) (hi | 1), (uint8_t) (hi | 6) };
         }
     }
@@ -362,6 +365,14 @@ std::vector<uint8_t> commandExamples (const CommandInfo& c, bool chop, int pad)
     if (is ('M')) return { 0x20, 0xC0, 0x00 };
     if (is ('Z')) return { 0x06, 0x08, 0x00 };
     if (is ('X')) return { 0x0C, 0x14, 0x28 };
+    // (PW.13, from the manual: examples a song can really use - no phrase 40, slice 193 or instrument C0)
+    if (L == kCmdPhrase || L == kCmdTable) return { 0x01, 0x02, 0x00 };
+    if (is ('S')) return { 0x00, 0x04, 0x0C };
+    if (is ('G')) return { 0x06, 0x0C, 0x18 };
+    if (is ('N')) return { 0x03, 0x06, 0x0C };
+    if (is ('Y')) return { 0x08, 0x18, 0x60 };
+    if (is ('H')) return { 0x40, 0x90, 0x00 };
+    if (is ('P')) return { 0x40, 0x80, 0xC0 };
     return { c.param, 0x40, 0xC0 };
 }
 
