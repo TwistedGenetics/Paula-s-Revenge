@@ -72,6 +72,32 @@ bool DrumLabPage::keyPressed (const juce::KeyPress& k)
 }
 // where a file window starts: the place set for that kind of file (said when it can't be used)
 juce::File DrumLabPage::place (storage::Place p, const juce::File& usual) { juce::String said; const auto f = storage::startAt (p, usual, said); if (said.isNotEmpty()) say (said); return f; }
+// ---- lengths and bars
+void DrumLabPage::lengthen (int bars, bool repeat)
+{
+    if (! isLab() || bars <= kit()->pattern[(size_t) pat].bars) return; const int p = pat, was = kit()->pattern[(size_t) p].bars; const bool empty = kit()->pattern[(size_t) p].empty();
+    edit ("DRUM LAB: PATTERN LENGTH", false, [=] (DrumKit& q) { auto& t = q.pattern[(size_t) p]; if (repeat) t.repeatTo (bars); else t.setBars (bars); q.compile (p); });
+    say ("PATTERN " + juce::String (p + 1) + ": " + juce::String (kit()->pattern[(size_t) p].bars) + " BARS" + (empty ? juce::String() : repeat ? (was == 1 ? juce::String (", BAR 1 REPEATED") : ", BARS 1 TO " + juce::String (was) + " REPEATED") + " (MORE HAS EMPTY BARS INSTEAD)" : juce::String (", THE NEW ONES EMPTY")));
+}
+// (as the BAR keys: FOLLOW is let go, so the bar worked on stays the bar shown)
+void DrumLabPage::copyBar()
+{
+    if (! isLab()) return; follow = false; const auto& p = kit()->pattern[(size_t) pat]; barClip = p.bar (page); const int n = p.hitsInBar (page);
+    say ("BAR " + juce::String (page + 1) + " OF PATTERN " + juce::String (pat + 1) + " COPIED, ALL 16 LANES (" + juce::String (n) + (n == 1 ? " STEP)" : " STEPS)")); refresh();
+}
+void DrumLabPage::pasteBar()
+{
+    if (! isLab() || barClip.empty()) return; follow = false; refresh(); const int p = pat, b = page, ins = proc.editorState.instrument; const auto& t = kit()->pattern[(size_t) p]; const auto name = "BAR " + juce::String (b + 1) + " OF PATTERN " + juce::String (p + 1);
+    if (t.bar (b) == barClip) { say (name + " IS THE SAME ALREADY"); return; }
+    juce::Component::SafePointer<DrumLabPage> s (this); auto now = [s, p, b, ins, name, v = barClip] { if (! s || ! s->isLab() || s->proc.editorState.instrument != ins || b >= s->kit()->pattern[(size_t) p].bars) return; s->edit ("DRUM LAB: PASTE BAR", false, [=] (DrumKit& q) { q.pattern[(size_t) p].setBar (b, v); q.compile (p); }); s->say ("PASTED INTO " + name); };
+    const int n = t.hitsInBar (b); if (n == 0) { now(); return; }
+    showMenu (name + " HAS " + juce::String (n) + (n == 1 ? " STEP" : " STEPS"), { { "REPLACE THE BAR WITH THE COPIED ONE (UNDO BRINGS IT BACK)", now }, { "CANCEL", [] {} } });
+}
+void DrumLabPage::clearBar()
+{
+    if (! isLab()) return; follow = false; const int p = pat, b = page; edit ("DRUM LAB: CLEAR BAR", false, [=] (DrumKit& q) { q.pattern[(size_t) p].setBar (b, std::vector<DrumStep> ((size_t) DrumPattern::kBarSteps)); q.compile (p); });
+    say ("BAR " + juce::String (b + 1) + " OF PATTERN " + juce::String (p + 1) + " CLEARED - THE OTHER BARS AND THE KIT STAY (UNDO BRINGS IT BACK)");
+}
 // ---- as audio
 void DrumLabPage::askAudio()
 {
@@ -150,10 +176,12 @@ void DrumLabPage::kitMenu()
 void DrumLabPage::patternMenu()
 {
     juce::Component::SafePointer<DrumLabPage> s (this); const auto dir = place (storage::Place::DrumPatterns, storage::standard (storage::Place::DrumPatterns)); const int p = pat;
-    showMenu ("PATTERN " + juce::String (p + 1), {
+    std::vector<MenuItem> m {
         { "DUPLICATE TO THE NEXT EMPTY PATTERN", [s, p] { if (! s || ! s->isLab()) return; int to = -1; for (int k = 0; k < kDrumPatterns && to < 0; ++k) if (k != p && s->kit()->pattern[(size_t) k].empty()) to = k; if (to < 0) { s->say ("ALL EIGHT PATTERNS HAVE STEPS - CLEAR ONE FIRST"); return; } s->edit ("DRUM LAB: DUPLICATE PATTERN", false, [p, to] (DrumKit& q) { q.pattern[(size_t) to] = q.pattern[(size_t) p]; q.compile (to); }); s->showPattern (to); s->say ("PATTERN " + juce::String (p + 1) + " DUPLICATED TO " + juce::String (to + 1)); } },
         { "SAVE PATTERN...", [s, p, dir] { if (! s) return; if (! storage::isSet (storage::Place::DrumPatterns)) dir.createDirectory(); s->chooser = std::make_unique<juce::FileChooser> ("Save pattern", dir.getChildFile ("Pattern " + juce::String (p + 1) + ".prvpat"), "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [s, p] (const juce::FileChooser& c) { if (! s || c.getResult() == juce::File() || ! s->isLab()) return; juce::String e; const auto f = c.getResult().withFileExtension ("prvpat"); s->say (savePatternFile (s->kit()->pattern[(size_t) p], f, e) ? "PATTERN SAVED: " + f.getFileName().toUpperCase() : "NOT SAVED: " + e); }); } },
-        { "LOAD PATTERN... (OVER THIS ONE; UNDO BRINGS IT BACK)", [s, p, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load pattern", dir, "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s, p] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto d = std::make_shared<DrumPattern>(); juce::String e; if (! loadPatternFile (c.getResult(), *d, e)) { s->say ("NOT LOADED: " + e); return; } s->edit ("DRUM LAB: LOAD PATTERN", false, [d, p] (DrumKit& q) { q.pattern[(size_t) p] = *d; q.compile (p); }); }); } } });
+        { "LOAD PATTERN... (OVER THIS ONE; UNDO BRINGS IT BACK)", [s, p, dir] { if (! s) return; s->chooser = std::make_unique<juce::FileChooser> ("Load pattern", dir, "*.prvpat"); s->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s, p] (const juce::FileChooser& c) { if (! s || ! c.getResult().existsAsFile()) return; auto d = std::make_shared<DrumPattern>(); juce::String e; if (! loadPatternFile (c.getResult(), *d, e)) { s->say ("NOT LOADED: " + e); return; } s->edit ("DRUM LAB: LOAD PATTERN", false, [d, p] (DrumKit& q) { q.pattern[(size_t) p] = *d; q.compile (p); }); }); } } };
+    if (isLab()) for (int b = 2; b <= kDrumMaxBars; b *= 2) if (b > kit()->pattern[(size_t) p].bars) m.push_back ({ "EXTEND WITH EMPTY BARS, TO " + juce::String (b) + " BARS", [s, b] { if (s) s->lengthen (b, false); } });
+    showMenu ("PATTERN " + juce::String (p + 1), std::move (m));
 }
 void DrumLabPage::commandMenu()
 {

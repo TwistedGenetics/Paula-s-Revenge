@@ -214,11 +214,23 @@ bool copyPresets (juce::String& why)
     const auto files = presetFiles();
     if (files.empty()) return true;
     if (isSet (Place::Presets) ? ! dir.isDirectory() : ! dir.createDirectory()) { why = "THE PRESETS' FOLDER ISN'T THERE"; return false; }
+    // (PW.12, ChatGPT's review) never over a file this app didn't write there itself: which file each list's copy went into, and what was in it then, is
+    // remembered. A file with the same words is taken as the copy; one with other words (another computer's in a shared folder, one the owner changed, one that
+    // was there before) stays exactly as it is, and the copy goes beside it under a name of its own
+    static juce::CriticalSection one; const juce::ScopedLock lock (one);
     for (const auto& [name, text] : files)
     {
-        const auto f = dir.getChildFile (name);
-        if (f.existsAsFile() && sha256Of (f) == sha256Of (text)) continue;
-        if (! filesafe::writeText (f, text, why)) return false;
+        const auto usual = dir.getChildFile (name); const auto key = "presetCopy " + name, words = sha256Of (text);
+        const auto was = juce::StringArray::fromLines (prefs().getValue (key));
+        const juce::File last = was.size() == 2 && juce::File::isAbsolutePath (was[0]) ? juce::File (was[0]) : juce::File();
+        auto f = last.getParentDirectory() == dir ? last : usual;
+        if (f.exists() && sha256Of (f) != words && ! (f == last && sha256Of (f) == was[1]))
+        {
+            if (sha256Of (usual) == words) f = usual;   // (the usual file says the same: that one)
+            else f = usual.getNonexistentSibling();
+        }
+        if (! f.exists() || sha256Of (f) != words) { if (! filesafe::writeText (f, text, why)) return false; }
+        if (f != last || was[1] != words) prefs().setValue (key, f.getFullPathName() + "\n" + words);
     }
     return true;
 }

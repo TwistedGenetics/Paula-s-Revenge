@@ -187,5 +187,18 @@ int main()
         { auto s = beat (false); s->numTracks = 4; DrumExportAsk a; a.instrument = LAB; a.how = DrumExport::KickSnare; a.track = 3; auto p = planDrumExport (*s, a); if (p.ok || ! p.needsTracks || p.newTracks != 0) add ("no room: not said"); a.addTracks = true; p = planDrumExport (*s, a); if (! p.ok || p.newTracks <= 4) add ("ADD TRACKS"); }
     }
     check ("live, bounced and written out: the same sound; KICK + SNARE on one track, percussion on as few more as it fits on; what clashes is said and nothing is written");
+    // 14. (PW.12) a longer pattern repeats what is there, every setting of every step in all 16 lanes; bars copied and cleared alone; heard, bounced and written out as if put in by hand
+    {
+        std::mt19937 g (5); auto any = [&] { DrumStep s; if (g() % 3) return s; s.vel = (uint8_t) (1 + g() % 127); s.pitch = (int8_t) ((int) (g() % 49) - 24); s.hits = (uint8_t) (1 + g() % 6); s.over = (uint8_t) (1 << g() % 3); s.late = (uint8_t) (g() % 6); s.cmd = (uint8_t) (g() % 2 ? 0xA : 0); s.param = (uint8_t) (s.cmd ? 3 : 0); return s; };
+        for (int from : { 1, 2, 4 }) for (int to : { 2, 4, 8 }) if (to > from)
+        {
+            DrumPattern p; p.setBars (from); for (auto& s : p.steps) s = any(); const auto was = p; p.repeatTo (to); if (p.bars != to || (int) p.steps.size() != to * 16 * 16) add ("its size"); for (int b = 0; b < to; ++b) if (p.bar (b) != was.bar (b % from)) add (std::to_string (from) + " to " + std::to_string (to) + ": bar " + std::to_string (b + 1));
+            const auto full = p; p.at (15, to * 16 - 1) = { 77, 1, 1, 0, 0, 0 }; for (int b = 0; b + 1 < to; ++b) if (p.bar (b) != full.bar (b)) add ("bars aren't their own"); auto e = was; e.setBars (to); for (int b = from; b < to; ++b) if (e.hitsInBar (b) != 0) add ("empty bars aren't empty");
+            auto q = full; q.setBar (1, was.bar (0)); q.setBar (0, std::vector<DrumStep> ((size_t) DrumPattern::kBarSteps)); if (q.hitsInBar (0) != 0 || q.bar (1) != was.bar (0)) add ("a bar set"); for (int b = 2; b < to; ++b) if (q.bar (b) != full.bar (b)) add ("another bar changed");
+        }
+        auto lab = [&] (bool hand) { auto s = song (32); s->numTracks = 12; s->noteTimingLegacy = false; auto& k = kit (*s); for (int l = 0; l < 3; ++l) { auto in = drum (l); in.data.resize (500); k.setLane (l, in, "D" + std::to_string (l)); } auto& p = k.pattern[0]; p.setBars (1); auto put = [&] (int bar) { p.at (0, bar * 16).vel = 120; p.at (0, bar * 16 + 8).vel = 90; p.at (1, bar * 16 + 4) = { 100, 2, 2, 0, 0, 0 }; p.at (2, bar * 16 + 6) = { 80, 0, 1, 2, 0, 0 }; }; put (0); if (hand) { p.setBars (2); put (1); } else p.repeatTo (2); k.compile (0); s->blocks[0].at (0, 0) = trig (0); return s; };
+        const int len = (int) (L * 32) - 64; const auto a = lab (false), b = lab (true); const auto x = play (*a, len); if (peak (x) < 0.05 || apart (x, play (*b, len)) != 0) add ("repeated, it isn't the same as put in by hand"); auto bn = drumBounceSong (*a, LAB, 0); if (apart (x, play (*bn.song, len)) > 1e-5) add ("bounced"); DrumExportAsk ask; ask.instrument = LAB; ask.track = 3; const auto pl = planDrumExport (*a, ask); if (! pl.ok || pl.lines != 32 || ! applyDrumExport (*a, ask, pl)) add ("written out"); else { a->blocks[0].at (0, 0) = Cell {}; if (apart (x, play (*a, len)) > 1e-5) add ("written out it differs"); }
+    }
+    check ("a longer pattern repeats its bars, all lanes and settings, each bar its own; a bar set or cleared leaves the others; live, bounced and written out alike");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

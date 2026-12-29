@@ -26,6 +26,14 @@ int DrumPattern::lostBy (int newBars) const
 }
 void DrumPattern::setBars (int newBars) { bars = newBars <= 1 ? 1 : newBars <= 2 ? 2 : newBars <= 4 ? 4 : 8; steps.resize ((size_t) (lines() * kDrumLanes)); }
 
+void DrumPattern::repeatTo (int newBars)
+{
+    const size_t had = steps.size(); setBars (newBars); for (size_t i = had; i < steps.size(); ++i) steps[i] = steps[i - had];
+}
+std::vector<DrumStep> DrumPattern::bar (int b) const { return b >= 0 && b < bars ? std::vector<DrumStep> (steps.begin() + b * kBarSteps, steps.begin() + (b + 1) * kBarSteps) : std::vector<DrumStep> ((size_t) kBarSteps); }
+void DrumPattern::setBar (int b, const std::vector<DrumStep>& v) { if (b >= 0 && b < bars && (int) v.size() == kBarSteps) std::copy (v.begin(), v.end(), steps.begin() + b * kBarSteps); }
+int DrumPattern::hitsInBar (int b) const { int n = 0; for (const auto& s : bar (b)) n += s.on(); return n; }
+
 DrumKit::DrumKit()
 {
     song.name = "DRUM LAB"; song.numTracks = kDrumLanes; song.blocks.assign (kDrumPatterns, Block {}); song.sequence = { 0 }; song.sections.clear();

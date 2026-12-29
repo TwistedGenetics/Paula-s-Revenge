@@ -62,10 +62,13 @@ private:
     friend struct Body;
     PaulaProcessor& proc;
     int lane = 0, pat = 0, page = 0, tab = 0, fxSlot = 0, selLane = -1, selStep = -1, dropLane = -1; bool all16 = false, follow = true, exportAudio = false, tails = true, playing = false; int audioWhat = 0;
-    DrumExportAsk ask; DrumPattern clip; bool haveClip = false; int heldNote = -1;
+    DrumExportAsk ask; DrumPattern clip; bool haveClip = false; std::vector<DrumStep> barClip;   // (the bar's own clipboard, beside the pattern's; empty: nothing copied)
+    int heldNote = -1;
     std::unique_ptr<juce::FileChooser> chooser; std::vector<std::unique_ptr<PixButton>> tops; int idle = 0, wasStep = -2, wasCur = -2, wasQueued = -2;
     juce::File place (storage::Place, const juce::File& usual);
     void askAudio(); void finishAudio();
+    void lengthen (int bars, bool repeat);               // the pattern shown: repeated to fill the new length, or with empty bars
+    void copyBar(); void pasteBar(); void clearBar();    // the bar picked, all 16 lanes
     void kitMenu(); void patternMenu(); void commandMenu(); void say (const juce::String& m) { if (onStatus) onStatus (m); }
 };
 }

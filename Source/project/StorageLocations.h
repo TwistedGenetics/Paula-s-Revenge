@@ -44,7 +44,7 @@ Drive driveOf (const juce::File&);
 juce::File findAgain (const juce::File& f, const juce::String& driveId);   // the same drive under another mount point ("" file: not there)
 
 // the presets' copies (WP3-D3): written when a preset is saved, renamed or removed, and once when the app starts if they differ. One file for
-// each kind, replaced whole; the app's own list is what counts and is never changed by them
+// each kind, replaced whole - only the file this app wrote itself, never another one (that stays, and the copy goes beside it); the app's own list is what counts and is never changed by them
 bool copyPresets (juce::String& why);
 std::vector<std::pair<juce::String, juce::String>> presetFiles();   // name, text
 } // namespace prv::storage

@@ -41,6 +41,11 @@ struct DrumPattern
     // shorter: the steps past the end go (how many: asked about first); longer: the new bars are empty
     int  lostBy (int newBars) const;
     void setBars (int newBars);
+    void repeatTo (int newBars);                         // (PW.12) longer: what is there again and again to its end, every lane, every step's settings
+    static constexpr int kBarSteps = kDrumStepsPerBar * kDrumLanes;
+    std::vector<DrumStep> bar (int b) const;             // one bar, all 16 lanes
+    void setBar (int b, const std::vector<DrumStep>&);
+    int  hitsInBar (int b) const;
     bool operator== (const DrumPattern& o) const { return bars == o.bars && steps == o.steps; }
 };
 enum class DrumChange { Now, NextBar, PatternEnd };      // when a pattern asked for while one plays takes over
