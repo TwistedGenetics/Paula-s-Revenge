@@ -2575,7 +2575,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
+   "class_note": "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending."
   },
   {
    "id": "NEW-102",
@@ -2589,7 +2589,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
+   "class_note": "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending."
   },
   {
    "id": "NEW-101",
