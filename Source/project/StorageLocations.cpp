@@ -227,7 +227,7 @@ bool copyPresets (juce::String& why)
         if (f.exists() && sha256Of (f) != words && ! (f == last && sha256Of (f) == was[1]))
         {
             if (sha256Of (usual) == words) f = usual;   // (the usual file says the same: that one)
-            else f = usual.getNonexistentSibling();
+            else for (int n = 2; ; ++n) if (f = dir.getChildFile (usual.getFileNameWithoutExtension() + " (" + juce::String (n) + ")" + usual.getFileExtension()); ! f.exists()) break;
         }
         if (! f.exists() || sha256Of (f) != words) { if (! filesafe::writeText (f, text, why)) return false; }
         if (f != last || was[1] != words) prefs().setValue (key, f.getFullPathName() + "\n" + words);
