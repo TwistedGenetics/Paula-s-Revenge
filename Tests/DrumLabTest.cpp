@@ -1,6 +1,7 @@
 // Paula's Revenge - (item 34) TWISTED DRUM LAB: the instrument against the same drums written out on ordinary tracks, its timing against the arithmetic, its patterns' changes
 #include "engine/Player.h"
 #include "engine/DrumLab.h"
+#include "engine/DrumLabOps.h"
 #include "engine/BuiltinSynths.h"
 #include <cstdio>
 #include <cstring>
@@ -143,5 +144,48 @@ int main()
         auto lfo = one (0); { auto& in = lfo->instruments[LAB]; in.bank.p = std::make_unique<ModBank>(); auto& m = in.bank.p->src[0]; m.source = ModSource::Lfo; m.p[0] = 0.8f; m.route[0].target = kAutoInstrumentBase + LAB; m.route[0].param = dpVolume; m.route[0].amount = 1.0f; } if (peak (play (*lfo, len)) < 0.05) add ("an LFO can't raise it"); AutoLane a; a.target = kAutoInstrumentBase + LAB; a.param = dpVolume; a.points = { { 0, 0.5f } }; auto au = one (0); au->blocks[0].lanes.push_back (a); if (peak (play (*au, len)) < 0.05) add ("automation can't raise it");
     }
     check ("a lane's VOLUME set to 0 is raised by modulation and automation, to the level asked for, and goes back to silence without a step");
+    // 12. (PW.12) one bar; a roll over 2 or 4 steps: its hits at their places in the sound, cut short by the lane's next step and by the pattern's end
+    { auto s = song (); four (*s, 0, 4); auto& k = kit (*s); k.pattern[0].setBars (1); k.compile (0); s->blocks[0].at (0, 0) = trig (0); std::vector<double> w; for (int l = 0; l < 95; l += 4) w.push_back (L * l); expect ("a one-bar pattern round and round", *s, w, (int) (L * 95)); }
+    { auto s = song(); auto& k = kit (*s); k.setLane (0, tick(), "T"); std::vector<double> w; int at = 0;
+      for (int over : { 2, 4 }) for (int h : { 2, 3, 4, 6 }) { if (at >= 28) break; auto& st = k.pattern[0].at (0, at); st.vel = 120; st.hits = (uint8_t) h; st.over = (uint8_t) over; for (int q = 0; q < h; ++q) w.push_back (L * (at + (double) q * over / h)); at += over; }
+      { auto& st = k.pattern[0].at (0, 24); if (at > 24) { std::vector<double> x; for (double v : w) if (v < L * 24 - 1) x.push_back (v); w = x; } st = {}; st.vel = 120; st.hits = 4; st.over = 4; for (int q = 0; q < 2; ++q) w.push_back (L * (24 + q)); auto& cut = k.pattern[0].at (0, 26); cut = {}; cut.vel = 90; w.push_back (L * 26); for (int l = 27; l < 32; ++l) k.pattern[0].at (0, l) = {}; auto& e = k.pattern[0].at (0, 30); e.vel = 120; e.hits = 4; e.over = 4; w.push_back (L * 30); w.push_back (L * 31); }
+      k.compile (0); s->blocks[0].at (0, 0) = trig (0); expect ("rolls over 2 and 4 steps", *s, w, (int) (L * 32) - 50); }
+    // ... each hit the whole drum again: as so many separate notes, with its envelope and from its START; the last one rings out
+    {
+        auto one = [&] (bool roll) { auto s = song(); auto& k = kit (*s); auto in = drum (6); in.volEnv = { true, 0.002f, 0.09f, 0.3f, 0.05f }; in.playStart = 200; in.playEnd = (int) in.data.size(); in.filter = FilterType::LowPass; in.cutoff = 3000; in.filterEnvAmount = 2; k.setLane (0, in, "D"); if (roll) { auto& t = k.pattern[0].at (0, 4); t.vel = 127; t.hits = 4; t.over = 4; } else for (int q = 0; q < 4; ++q) k.pattern[0].at (0, 4 + q).vel = 127; k.compile (0); s->blocks[0].at (0, 0) = trig (0); return s; };
+        if (const double w = apart (play (*one (true), 96000), play (*one (false), 96000)); w != 0) add ("a roll of 4 over 4 steps isn't four whole notes: " + std::to_string (w));
+        auto last = [&] (int hits, int over) { auto s = one (true); auto& k = kit (*s); k.pattern[0].at (0, 4).hits = (uint8_t) hits; k.pattern[0].at (0, 4).over = (uint8_t) over; k.compile (0); const auto x = play (*s, 96000); int e = 0; for (int i = 0; i < (int) x.l.size(); ++i) if (std::abs (x.l[(size_t) i]) > 0.001f) e = i; return e; };
+        const int a1 = last (1, 1), a4 = last (4, 1), b4 = last (4, 4); if (std::abs (a4 - a1 - L * 0.75) > L * 0.1 || std::abs (b4 - a1 - L * 3) > L * 0.1) add ("how long it sounds: " + std::to_string ((a4 - a1) / L) + " and " + std::to_string ((b4 - a1) / L) + " lines more than one hit");
+    }
+    check ("one bar; rolls over 2 and 4 steps at their exact places, every hit the whole drum (START, envelopes), the last ringing out; cut short by the next step");
+    // 13. played live, bounced, and written out on tracks: the same sound. KICK + SNARE on the track picked, the rest on as few as they fit on
+    {
+        auto blip = [] (int n, double f) { Instrument in; for (int i = 0; i < n; ++i) in.data.push_back ((int16_t) (18000 * std::exp (-i / (n * 0.2)) * std::sin (i * f))); in.amigaPan = false; in.pan = 128; in.rate = 22050; return in; };
+        auto beat = [&] (bool clash) { auto s = song(); s->numTracks = 12; auto& k = kit (*s); const char* n[] = { "Kick 1", "Snare", "Hat", "Open Hat", "Rim", "Ride" }; for (int l = 0; l < 6; ++l) k.setLane (l, blip (l == 3 || l == 5 ? 6000 : 1200, 0.05 * (l + 1)), n[l]);
+            auto put = [&] (int l, int at, int v, int h = 1, int o = 1) { auto& t = k.pattern[0].at (l, at); t = {}; t.vel = (uint8_t) v; t.hits = (uint8_t) h; t.over = (uint8_t) o; }; for (int b = 0; b < 2; ++b) { put (0, b * 16, 127); put (0, b * 16 + 10, 100); put (1, b * 16 + 4, 127); put (1, b * 16 + 12, 90); for (int h = 0; h < 16; h += 4) put (2, b * 16 + h, 80); put (3, b * 16 + 2, 90); put (4, b * 16 + 7, 60); put (5, b * 16 + 1, 70); } put (1, 28, 120, 4, 4); if (clash) put (1, 0, 100);
+            k.compile (0); s->blocks[0].at (0, 0) = trig (0); s->noteTimingLegacy = false; return s; };
+        const int len = (int) (L * 32) - 64;
+        for (auto how : { DrumExport::SeparateTracks, DrumExport::KickSnare })
+        {
+            auto s = beat (false); const auto live = play (*s, len); DrumExportAsk a; a.instrument = LAB; a.how = how; a.track = 3; const auto p = planDrumExport (*s, a); const std::string h = how == DrumExport::KickSnare ? "KICK + SNARE: " : "each its own: ";
+            if (! p.ok) { std::string w; for (auto& y : p.why) w += y + " / "; add (h + w); continue; }
+            if (! applyDrumExport (*s, a, p)) { add (h + "not written"); continue; } s->blocks[0].at (0, 0) = Cell {}; if (const double w = apart (live, play (*s, len)); w > 1e-5) add (h + "written out it differs by " + std::to_string (w) + " of " + std::to_string (peak (live)));
+            if (how == DrumExport::KickSnare)
+            {
+                if (p.tracks[0] != 3 || p.tracks[1] != 3 || p.instruments[0] == p.instruments[1]) add ("kick and snare aren't on track 4 with an instrument each");
+                std::string t; for (int x : p.tracks) t += std::to_string (x) + " "; if (p.tracksUsed >= 6 || p.tracksUsed < 3) add ("tracks used: " + std::to_string (p.tracksUsed) + " (" + t + ")"); for (size_t k = 2; k < p.tracks.size(); ++k) if (p.tracks[k] <= 3) add ("percussion on or before the picked track: " + t);
+                if (p.roles[0] != DrumRole::Kick || p.roles[1] != DrumRole::Snare || p.roles[2] != DrumRole::Percussion || ! p.guessed[0]) add ("the roles taken from the names");
+            }
+        }
+        { auto s = beat (false); const auto live = play (*s, len); auto b = drumBounceSong (*s, LAB, 0); if (const double w = apart (live, play (*b.song, len)); w > 1e-5) add ("bounced it differs by " + std::to_string (w)); }
+        // kick and snare at once: refused and said, nothing written, nothing left out; said to be percussion, the snare goes to another track
+        { auto s = beat (true); DrumExportAsk a; a.instrument = LAB; a.how = DrumExport::KickSnare; a.track = 3; auto p = planDrumExport (*s, a); std::string w; for (auto& y : p.why) w += y + " / "; if (p.ok || ! p.notFaithful || w.find ("SAME MOMENT") == std::string::npos) add ("kick and snare at once: " + w); if (applyDrumExport (*s, a, p)) add ("... written all the same");
+          const auto live = play (*s, len); kit (*s).role[1] = DrumRole::Percussion; p = planDrumExport (*s, a); if (! p.ok || p.guessed[1] || p.tracks[1] == 3) add ("the snare said to be percussion"); else { applyDrumExport (*s, a, p); s->blocks[0].at (0, 0) = Cell {}; if (const double d = apart (live, play (*s, len)); d > 1e-5) add ("... it differs by " + std::to_string (d)); } }
+        // a kick still ringing when the snare comes: said; a busy track after the picked one is passed over; no room: more tracks offered, and only then made
+        { auto s = beat (false); kit (*s).setLane (0, blip (40000, 0.05), "Kick long"); DrumExportAsk a; a.instrument = LAB; a.how = DrumExport::KickSnare; a.track = 3; const auto p = planDrumExport (*s, a); std::string w; for (auto& y : p.why) w += y + " / "; if (p.ok || w.find ("WOULD CUT") == std::string::npos) add ("a long kick: " + w); }
+        { auto s = beat (false); s->blocks[0].at (9, 4) = { 40, 1, 0, 0 }; DrumExportAsk a; a.instrument = LAB; a.how = DrumExport::KickSnare; a.track = 3; const auto p = planDrumExport (*s, a); if (! p.ok) add ("a busy track after it"); for (int t : p.tracks) if (t == 4) add ("notes already there are written over"); }
+        { auto s = beat (false); s->numTracks = 4; DrumExportAsk a; a.instrument = LAB; a.how = DrumExport::KickSnare; a.track = 3; auto p = planDrumExport (*s, a); if (p.ok || ! p.needsTracks || p.newTracks != 0) add ("no room: not said"); a.addTracks = true; p = planDrumExport (*s, a); if (! p.ok || p.newTracks <= 4) add ("ADD TRACKS"); }
+    }
+    check ("live, bounced and written out: the same sound; KICK + SNARE on one track, percussion on as few more as it fits on; what clashes is said and nothing is written");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

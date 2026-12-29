@@ -11,7 +11,7 @@
             const auto i0 = grab(); for (int k = 0; k < 60; ++k) ed.tickLogo(); if (ed.logoMark.isVisible() || ed.logoMark.paints != 0 || ed.logoMark.phase != 0) bad.add ("off to begin with, yet something runs");
             auto run = [&] (double ms) { for (int k = 0; k < 9; ++k) { ed.logoCheck = 0; ed.tickLogo(); } ed.logoMark.tick (false, 0); const double p = ed.logoMark.phase; ed.logoMark.tick (true, 1000.0); for (double t = 50; t <= ms; t += 50) ed.logoMark.tick (true, 1000.0 + t); return ed.logoMark.phase - p; };
             ed.setAnimatedLogo (true); if (! ed.logoMark.isVisible() || ! L::wanted()) bad.add ("ON doesn't show it");
-            if (std::abs (run (2000) - 0.25) > 1e-6) bad.add ("two seconds aren't a quarter of a passage");
+            if (std::abs (run (1000) - 0.25) > 1e-6) bad.add ("one second isn't a quarter of a passage");
             const auto place = ed.logoMark.getBounds(); int seen = 0;
             for (const auto& s : { C::originalPolar(), tgPalette ("Sandstone_POLAR.json", "SANDSTONE") })
             {
@@ -38,7 +38,7 @@
             ed.setAnimatedLogo (false); const int n = ed.logoMark.paints; for (int k = 0; k < 60; ++k) ed.tickLogo(); if (ed.logoMark.paints != n) bad.add ("OFF still paints");
         }
         L::setWanted (had);
-        check (bad.isEmpty(), "off to begin with and then nothing runs or paints; on, only the mark's own pixels change, in the scheme's colours, 8 s a passage; it rests while recording, unseen and with Reduce Motion; off again the page is pixel for pixel as before" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
+        check (bad.isEmpty(), "off to begin with and then nothing runs or paints; on, only the mark's own pixels change, in the scheme's colours, 4 s a passage; it rests while recording, unseen and with Reduce Motion; off again the page is pixel for pixel as before" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
     }
     // PW.10 review s4C: BLOCK's arrows after what a studio session does in between - a menu used, a number typed, another program, a plug-in's window. Real clicks and keys
     static void pw10Block()

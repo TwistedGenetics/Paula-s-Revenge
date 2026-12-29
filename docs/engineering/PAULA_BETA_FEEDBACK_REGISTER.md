@@ -22,9 +22,9 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | Kind | Status | Items |
 |---|---|---|
 | PB | Automated validation complete | 4 |
-| PB | Awaiting independent verification | 5 |
+| PB | Awaiting independent verification | 6 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 18 |
+| PB | Correction implemented | 24 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -34,7 +34,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 2 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 22 |
+| PF | Correction implemented | 27 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
 | PF | Rejected with justification | 1 |
@@ -46,7 +46,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 1 |
-| **All** | | **155** |
+| **All** | | **167** |
 
 ## Bugs (PB)
 
@@ -85,7 +85,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-031 | 2026-12-25 | A8: minimising a plug-in in full screen sends the whole app to the Dock and it can't be reopened | The plug-in's window was minimised through its parent, the full-screen window | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in windows | Major | P2 | NEW-084 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults; pw7NativeMinimise (Mac only) | Pending | Appears fixed (owner, 27 Dec 2026) |
 | PB-032 | 2026-12-25 | D3 (not sure): Esc only cancels LEARN after a click back into Paula | The plug-in's own window has the keyboard; now a CANCEL key too | 1.01.0-beta.3.1-pw.6 (a1446fc, run 51800112596) / macOS (owner) | Hosted plug-in page | Normal | P2 | NEW-083 | Beta 4 (PW.7) | Correction implemented | d4c211a | ui2_test pw7Faults | Pending | PASS (owner, 27 Dec 2026) |
 | PB-033 | 2026-12-27 | BACK TO A SAMPLE wipes the loaded synth or plug-in | The key only goes back now, and is called BACK TO INSTRUMENT. Anything that does replace a synth or a plug-in asks first and is one undo step | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | SynthPage, MidiOutPage, CvPage, LoadAsk.h | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Nav; pw10Instruments | Pending | Pending |
-| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4 and pw/pw10, 28 Dec 2026 | ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum) | Pending | Pending |
+| PB-034 | 2026-12-28 | Changing presets in Serum's Audio Unit is very slow in Paula; at once in Ableton; Serum's VST3 in Paula is fine | Paula worked through every control an Audio Unit reports on a preset change one by one, making the AUTOMATION list again and reading every control's value each time (controls squared), on the window's thread. A VST3 reports only what moved and its values are read from JUCE's copy | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS, M2 Max (owner) | PluginEditor::recordPluginAutomation, AutomationPanel, PluginHost::ParamWatch | Major | P1 | none | Beta 4 (PW.9) | Awaiting independent verification | pw/pw9-beta4 and pw/pw10, 28 Dec 2026 | ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum) | Pending | Confirmed, PW.11 studio test, 29 Dec 2026 |
+| PB-035 | 2026-12-29 | Test 03 failed: Up / Down in the SEQUENCE list does nothing | The list had no arrow keys: they were taken and dropped, and FOLLOW would have undone a step while playing | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | SequencePanel::keyPressed / stepTo | Major | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Keys | Pending | Pending |
+| PB-036 | 2026-12-29 | A tooltip is crossed by the blue line round the part with the keyboard | The line is painted over the window's children, tooltips included | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | PaulaEditor::paintOverChildren | Minor | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Seen | Pending | Pending |
+| PB-037 | 2026-12-29 | With the INSTRUMENTS list picked the note keys are silent; no copy, cut, paste from the keys | The list handed its keys to the pattern, which since PW.10 takes none while another part has the keyboard | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | InstrumentPanel::playKey, copyInstrument, cutInstrument, pasteInstrument | Major | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Keys | Pending | Pending |
+| PB-038 | 2026-12-29 | Modulation rings stand still while the song is stopped, though a key sounds | The rings were only drawn moving while the song played | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | BankEdit modulationMoves, Mixer uiModRuns, Player uiKeySounding | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Seen | Pending | Pending |
+| PB-039 | 2026-12-29 | A Drum Lab roll doesn't seem to play the sample again: the sound is hardly longer | Measured from rendered audio: every hit starts the sample again with its envelopes, but all of them inside one 1/16 step (14 to 43 ms apart at 174 BPM), so it is at most 72 ms longer | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumKit::compile, Player::stepRow | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab (12) | Pending | Pending |
+| PB-040 | 2026-12-29 | The Drum Lab's plug-in lists can't be scrolled to the end | The list of answers grew past the window with a large plug-in collection | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | ChoiceBox | Major | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab (400 plug-ins, 720 high) | Pending | Pending |
+| PB-041 | 2026-12-29 | Test 18 failed: the animated logo doesn't seem to move | Its band was a pale tint, 8 s a passage, on a mark 20 px high; a window over it could also be taken for a cover | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | LogoMark, PaulaEditor::tickLogo | Minor | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Seen, pw10Logo | Pending | Pending |
 
 ### PB-001
 
@@ -357,7 +364,63 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** As fast as in other hosts
 - **Actual:** Very slow
 - **Notes:** docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here
-- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending); 2026-12-28 Correction implemented (PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say)
+- **History:** 2026-12-28 Reported (PW.9 corrections brief (owner), s5); 2026-12-28 Approved for implementation (PW.9 corrections brief (owner), s5); 2026-12-28 Correction implemented (Fault reproduced with a model; owner's test with Serum pending); 2026-12-28 Correction implemented (PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say); 2026-12-29 Awaiting independent verification (Accepted by the owner in the PW.11 studio test (docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s1))
+
+### PB-035
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s2
+- **Expected:** Each press picks the next position, even when positions share a block
+- **Actual:** Nothing moves
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s2); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-036
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s3
+- **Expected:** The whole tooltip readable
+- **Actual:** The line runs across it
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s3); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-037
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s4
+- **Expected:** The keys play the instrument, nothing is written; Cmd+C / X / V
+- **Actual:** Silence
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s4); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-038
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s5
+- **Expected:** The ring shows what the engine does
+- **Actual:** Still
+- **Notes:** Looks only: the sound isn't touched
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s5); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-039
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s10
+- **Expected:** Hits that can be heard as hits
+- **Actual:** A buzz
+- **Notes:** ROLL OVER 2 / 4 STEPS added; a roll inside its step, E9x and Rxy unchanged
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s10); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-040
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s12
+- **Expected:** Wheel, trackpad, bar, keys, typing
+- **Actual:** Cut off
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s12); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PB-041
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s13
+- **Expected:** Plainly moving
+- **Actual:** Looks still
+- **Notes:** The cause on the Mac is likely, not proven: only his eyes close this
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s13); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
 
 ## Feature requests (PF)
 
@@ -438,6 +501,11 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-073 | 2026-12-27 | Colour schemes for POLAR from TG CHROMA palettes | One resolver for every POLAR colour (TG CHROMA's 89 roles and its own shading), import / export of its file, saved schemes, live preview, Original POLAR always there | 1.01.0-beta.3.1-pw.8 (f1d1951, run 52139830015) / macOS (owner) | PolarScheme, SchemeFile, ColourSheet | Normal | P2 | none | Beta 4 (PW.9) | Correction implemented | pw/pw9-beta4, 28 Dec 2026 | ui2_test pw9Scheme, pw9Files; tools/scheme/make_palettes.js check | Pending | Pending |
 | PF-074 | 2026-12-28 | Animated Twisted Genetics logo (item 25) | A slow band of the scheme's colours along the genome mark; off by default; rests while recording or out of sight; still with Reduce Motion | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | LogoMark, SystemMotion, EditorModern | Normal | P2 | none | Beta 4 (PW.10) | Correction implemented | pw/pw10, 28 Dec 2026 | ui2_test pw10Logo | Pending | Pending |
 | PF-075 | 2026-12-28 | A track with a grid of its own (item 27, D7) | Option B: the song's clock, the track's own lines started at their exact sample; REQUIRED chunk LGRD | 1.01.0-beta.3.1-pw.9 / macOS, M2 Max (owner) | Player, Song, SongFile (study branch only) | Normal | P3 | none | Beta 4 (PW.10) | Rejected with justification | pw/pw10-grid-study (not in the app) | engine.grid on that branch | Not applicable | Withdrawn by the owner |
+| PF-076 | 2026-12-29 | One place to say where every kind of file goes, with one common folder | STORAGE LOCATIONS had 11 places; DEFAULT FOLDER, Drum Lab kits and patterns, tables and colour schemes added; a folder that can't be used is said | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | StorageLocations, StoragePage | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab, project tests | Pending | Pending |
+| PF-077 | 2026-12-29 | More than four favourite sample folders, with names | A list instead of four keys; the four taken over once | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | SampleBrowser | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab | Pending | Pending |
+| PF-078 | 2026-12-29 | Double-click a Drum Lab lane to load a sample into it | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLabBody | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab | Pending | Pending |
+| PF-079 | 2026-12-29 | A one-bar Drum Lab pattern | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLab, song file (DLB2, only when used) | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab, files.drumlab, ui2_test pw12Lab | Pending | Pending |
+| PF-080 | 2026-12-29 | Export with kick and snare on one track, percussion on others | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | planDrumExport (KickSnare), a lane's role | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab (13), ui2_test pw12Lab | Pending | Pending |
 
 ### PF-001
 
@@ -1038,6 +1106,46 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** -
 - **Notes:** WITHDRAWN BY THE OWNER, 28 Dec 2026. Not implemented, and not to be taken up again without a new request of his. Archived: pw/pw10-grid-study (891fb8a)
 - **History:** 2026-12-28 Reported (PW.10 brief (owner)); 2026-12-28 Reported (Review of 28 Dec: Option B approved as the architecture; five findings corrected and the integration prepared on pw/pw10-grid-study (PW10_REPORT.md s3). The interface waits for the owner); 2026-12-28 Rejected with justification (WITHDRAWN by the owner, permanently - a cancellation, not a deferral (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Development stopped; the branch is kept for history only and is never merged)
+
+### PF-076
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s6
+- **Expected:** A common folder and overrides
+- **Actual:** Only some kinds
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s6); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PF-077
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s7
+- **Expected:** As many as wanted
+- **Actual:** Four
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s7); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PF-078
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s8
+- **Expected:** The browser for that lane
+- **Actual:** Nothing
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s8); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PF-079
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s9
+- **Expected:** 1 / 2 / 4 / 8 bars
+- **Actual:** 2 / 4 / 8
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s9); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PF-080
+
+- **Reproduction:** PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s11
+- **Expected:** Few tracks, nothing cut or left out
+- **Actual:** One each, or all on one
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.11 studio test (owner), s11); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
 
 ## GUI and usability (PG)
 

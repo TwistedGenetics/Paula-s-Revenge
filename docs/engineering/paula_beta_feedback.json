@@ -7664,11 +7664,11 @@
       "release_priority": "P1",
       "related_finding": "none",
       "target_release": "Beta 4 (PW.9)",
-      "status": "Correction implemented",
+      "status": "Awaiting independent verification",
       "corrective_commit": "pw/pw9-beta4 and pw/pw10, 28 Dec 2026",
       "regression_test": "ui2_test pw9Storm, pw10PresetSteps (models of an Audio Unit; not Serum)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Confirmed, PW.11 studio test, 29 Dec 2026",
       "notes": "docs/engineering/PW9_CORRECTIONS_REPORT.md s4. Serum itself can't be tested here",
       "history": [
         {
@@ -7690,6 +7690,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW.10 review s4A: the other Audio Unit paths read. One more cost found: Paula read the plug-in's whole settings for UNDO 450 ms after every preset, and every 5 s while stopped. An Audio Unit whose settings take over 20 ms is now read once when the stepping ends (5 presets: 5 reads before, 1 now, in the model); quick ones and every VST3 as before. Not Serum: whether it was slow there is what the diagnostics line READING ITS SETTINGS FOR UNDO will say"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Awaiting independent verification",
+          "note": "Accepted by the owner in the PW.11 studio test (docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s1)"
         }
       ]
     },
@@ -7770,6 +7775,486 @@
           "date": "2026-12-28",
           "status": "Rejected with justification",
           "note": "WITHDRAWN by the owner, permanently - a cancellation, not a deferral (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s1). Development stopped; the branch is kept for history only and is never merged"
+        }
+      ]
+    },
+    {
+      "id": "PB-035",
+      "date_reported": "2026-12-29",
+      "owner_description": "Test 03 failed: Up / Down in the SEQUENCE list does nothing",
+      "technical_description": "The list had no arrow keys: they were taken and dropped, and FOLLOW would have undone a step while playing",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "SequencePanel::keyPressed / stepTo",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s2",
+      "expected": "Each press picks the next position, even when positions share a block",
+      "actual": "Nothing moves",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Keys",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s2"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-036",
+      "date_reported": "2026-12-29",
+      "owner_description": "A tooltip is crossed by the blue line round the part with the keyboard",
+      "technical_description": "The line is painted over the window's children, tooltips included",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PaulaEditor::paintOverChildren",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s3",
+      "expected": "The whole tooltip readable",
+      "actual": "The line runs across it",
+      "severity": "Minor",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Seen",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s3"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-037",
+      "date_reported": "2026-12-29",
+      "owner_description": "With the INSTRUMENTS list picked the note keys are silent; no copy, cut, paste from the keys",
+      "technical_description": "The list handed its keys to the pattern, which since PW.10 takes none while another part has the keyboard",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "InstrumentPanel::playKey, copyInstrument, cutInstrument, pasteInstrument",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s4",
+      "expected": "The keys play the instrument, nothing is written; Cmd+C / X / V",
+      "actual": "Silence",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Keys",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s4"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-038",
+      "date_reported": "2026-12-29",
+      "owner_description": "Modulation rings stand still while the song is stopped, though a key sounds",
+      "technical_description": "The rings were only drawn moving while the song played",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "BankEdit modulationMoves, Mixer uiModRuns, Player uiKeySounding",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s5",
+      "expected": "The ring shows what the engine does",
+      "actual": "Still",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Seen",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Looks only: the sound isn't touched",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s5"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-076",
+      "date_reported": "2026-12-29",
+      "owner_description": "One place to say where every kind of file goes, with one common folder",
+      "technical_description": "STORAGE LOCATIONS had 11 places; DEFAULT FOLDER, Drum Lab kits and patterns, tables and colour schemes added; a folder that can't be used is said",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "StorageLocations, StoragePage",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s6",
+      "expected": "A common folder and overrides",
+      "actual": "Only some kinds",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Lab, project tests",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s6"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-077",
+      "date_reported": "2026-12-29",
+      "owner_description": "More than four favourite sample folders, with names",
+      "technical_description": "A list instead of four keys; the four taken over once",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "SampleBrowser",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s7",
+      "expected": "As many as wanted",
+      "actual": "Four",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s7"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-078",
+      "date_reported": "2026-12-29",
+      "owner_description": "Double-click a Drum Lab lane to load a sample into it",
+      "technical_description": "See PW12_REPORT.md",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumLabBody",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s8",
+      "expected": "The browser for that lane",
+      "actual": "Nothing",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s8"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-079",
+      "date_reported": "2026-12-29",
+      "owner_description": "A one-bar Drum Lab pattern",
+      "technical_description": "See PW12_REPORT.md",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumLab, song file (DLB2, only when used)",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s9",
+      "expected": "1 / 2 / 4 / 8 bars",
+      "actual": "2 / 4 / 8",
+      "severity": "Normal",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "engine.drumlab, files.drumlab, ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s9"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-039",
+      "date_reported": "2026-12-29",
+      "owner_description": "A Drum Lab roll doesn't seem to play the sample again: the sound is hardly longer",
+      "technical_description": "Measured from rendered audio: every hit starts the sample again with its envelopes, but all of them inside one 1/16 step (14 to 43 ms apart at 174 BPM), so it is at most 72 ms longer",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumKit::compile, Player::stepRow",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s10",
+      "expected": "Hits that can be heard as hits",
+      "actual": "A buzz",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "engine.drumlab (12)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "ROLL OVER 2 / 4 STEPS added; a roll inside its step, E9x and Rxy unchanged",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s10"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-080",
+      "date_reported": "2026-12-29",
+      "owner_description": "Export with kick and snare on one track, percussion on others",
+      "technical_description": "See PW12_REPORT.md",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "planDrumExport (KickSnare), a lane's role",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s11",
+      "expected": "Few tracks, nothing cut or left out",
+      "actual": "One each, or all on one",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "engine.drumlab (13), ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s11"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-040",
+      "date_reported": "2026-12-29",
+      "owner_description": "The Drum Lab's plug-in lists can't be scrolled to the end",
+      "technical_description": "The list of answers grew past the window with a large plug-in collection",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "ChoiceBox",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s12",
+      "expected": "Wheel, trackpad, bar, keys, typing",
+      "actual": "Cut off",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Lab (400 plug-ins, 720 high)",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s12"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-041",
+      "date_reported": "2026-12-29",
+      "owner_description": "Test 18 failed: the animated logo doesn't seem to move",
+      "technical_description": "Its band was a pale tint, 8 s a passage, on a mark 20 px high; a window over it could also be taken for a cover",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "LogoMark, PaulaEditor::tickLogo",
+      "reproduction": "PW.11 studio test, docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md s13",
+      "expected": "Plainly moving",
+      "actual": "Looks still",
+      "severity": "Minor",
+      "release_priority": "P2",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "ui2_test pw12Seen, pw10Logo",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "The cause on the Mac is likely, not proven: only his eyes close this",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.11 studio test (owner), s13"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux only; native NOT RUN; owner confirmation pending"
         }
       ]
     }

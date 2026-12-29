@@ -174,6 +174,7 @@ public:
     }
     // (PW.12) the scrolling list
     bool scrolling() const { return scrolls; }
+    juce::Rectangle<int> answerBounds (int i) const { return buttons[(size_t) i]->getBounds(); }   // (tests: inside the list)
     int  shownAnswers() const { int c = 0; for (int i = 0; i < numAnswers(); ++i) c += matches (i); return c; }
     void look (const juce::String& words) { find = words; cursor = -1; for (auto& b : buttons) b->setToggleState (false, juce::dontSendNotification); view.setViewPosition (0, 0); resized(); repaint(); }
     juce::Viewport view;
