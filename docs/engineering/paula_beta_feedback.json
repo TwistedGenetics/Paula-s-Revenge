@@ -8257,6 +8257,126 @@
           "note": "Linux only; native NOT RUN; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PB-042",
+      "date_reported": "2026-12-29",
+      "owner_description": "(ChatGPT's review) Choosing a default folder could write over preset files already there",
+      "technical_description": "The presets' copy replaced any file of its name that differed. Which file the app wrote, and what it held, is now remembered; any other file stays and the copy goes beside it",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "StorageLocations copyPresets",
+      "reproduction": "docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s2",
+      "expected": "Nothing of the owner's written over",
+      "actual": "It could be",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "files.project",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.12 final brief, s2"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-081",
+      "date_reported": "2026-12-29",
+      "owner_description": "A longer Drum Lab pattern repeats what is there; empty bars from MORE",
+      "technical_description": "DrumPattern::repeatTo",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumLab, DrumLabPage",
+      "reproduction": "docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s3",
+      "expected": "A to 4 bars: A A A A",
+      "actual": "Empty bars",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "engine.drumlab 14, ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.12 final brief, s3"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-082",
+      "date_reported": "2026-12-29",
+      "owner_description": "COPY BAR, PASTE BAR, CLEAR BAR",
+      "technical_description": "A clipboard of its own beside the pattern's",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.11 (7584661, run 52502560001)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumLabPage, DrumLabBody",
+      "reproduction": "docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s4",
+      "expected": "One bar, all 16 lanes, UNDO",
+      "actual": "Whole patterns only",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.12)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw12, 29 Dec 2026",
+      "regression_test": "engine.drumlab 14, ui2_test pw12Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Reported",
+          "note": "PW.12 final brief, s4"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
     }
   ]
 }

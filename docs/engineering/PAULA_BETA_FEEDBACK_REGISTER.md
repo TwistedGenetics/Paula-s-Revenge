@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 4 |
 | PB | Awaiting independent verification | 6 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 24 |
+| PB | Correction implemented | 25 |
 | PB | In development | 1 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
@@ -34,7 +34,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 2 |
 | PF | Blocked | 2 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 27 |
+| PF | Correction implemented | 29 |
 | PF | Deferred | 1 |
 | PF | In development | 6 |
 | PF | Rejected with justification | 1 |
@@ -46,7 +46,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Correction implemented | 6 |
 | PG | In development | 1 |
 | PG | Triaged | 1 |
-| **All** | | **167** |
+| **All** | | **170** |
 
 ## Bugs (PB)
 
@@ -93,6 +93,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-039 | 2026-12-29 | A Drum Lab roll doesn't seem to play the sample again: the sound is hardly longer | Measured from rendered audio: every hit starts the sample again with its envelopes, but all of them inside one 1/16 step (14 to 43 ms apart at 174 BPM), so it is at most 72 ms longer | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumKit::compile, Player::stepRow | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab (12) | Pending | Pending |
 | PB-040 | 2026-12-29 | The Drum Lab's plug-in lists can't be scrolled to the end | The list of answers grew past the window with a large plug-in collection | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | ChoiceBox | Major | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab (400 plug-ins, 720 high) | Pending | Pending |
 | PB-041 | 2026-12-29 | Test 18 failed: the animated logo doesn't seem to move | Its band was a pale tint, 8 s a passage, on a mark 20 px high; a window over it could also be taken for a cover | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | LogoMark, PaulaEditor::tickLogo | Minor | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Seen, pw10Logo | Pending | Pending |
+| PB-042 | 2026-12-29 | (ChatGPT's review) Choosing a default folder could write over preset files already there | The presets' copy replaced any file of its name that differed. Which file the app wrote, and what it held, is now remembered; any other file stays and the copy goes beside it | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | StorageLocations copyPresets | Major | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | files.project | Pending | Pending |
 
 ### PB-001
 
@@ -422,6 +423,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** The cause on the Mac is likely, not proven: only his eyes close this
 - **History:** 2026-12-29 Reported (PW.11 studio test (owner), s13); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
 
+### PB-042
+
+- **Reproduction:** docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s2
+- **Expected:** Nothing of the owner's written over
+- **Actual:** It could be
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.12 final brief, s2); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux; owner confirmation pending)
+
 ## Feature requests (PF)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -506,6 +515,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-078 | 2026-12-29 | Double-click a Drum Lab lane to load a sample into it | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLabBody | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | ui2_test pw12Lab | Pending | Pending |
 | PF-079 | 2026-12-29 | A one-bar Drum Lab pattern | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLab, song file (DLB2, only when used) | Normal | P2 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab, files.drumlab, ui2_test pw12Lab | Pending | Pending |
 | PF-080 | 2026-12-29 | Export with kick and snare on one track, percussion on others | See PW12_REPORT.md | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | planDrumExport (KickSnare), a lane's role | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab (13), ui2_test pw12Lab | Pending | Pending |
+| PF-081 | 2026-12-29 | A longer Drum Lab pattern repeats what is there; empty bars from MORE | DrumPattern::repeatTo | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLab, DrumLabPage | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab 14, ui2_test pw12Lab | Pending | Pending |
+| PF-082 | 2026-12-29 | COPY BAR, PASTE BAR, CLEAR BAR | A clipboard of its own beside the pattern's | 1.01.0-beta.3.1-pw.11 (7584661, run 52502560001) / macOS, M2 Max (owner) | DrumLabPage, DrumLabBody | Normal | P1 | none | Beta 4 (PW.12) | Correction implemented | pw/pw12, 29 Dec 2026 | engine.drumlab 14, ui2_test pw12Lab | Pending | Pending |
 
 ### PF-001
 
@@ -1146,6 +1157,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** One each, or all on one
 - **Notes:** none
 - **History:** 2026-12-29 Reported (PW.11 studio test (owner), s11); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux only; native NOT RUN; owner confirmation pending)
+
+### PF-081
+
+- **Reproduction:** docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s3
+- **Expected:** A to 4 bars: A A A A
+- **Actual:** Empty bars
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.12 final brief, s3); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux; owner confirmation pending)
+
+### PF-082
+
+- **Reproduction:** docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md s4
+- **Expected:** One bar, all 16 lanes, UNDO
+- **Actual:** Whole patterns only
+- **Notes:** none
+- **History:** 2026-12-29 Reported (PW.12 final brief, s4); 2026-12-29 Approved for implementation (The same brief); 2026-12-29 Correction implemented (Linux; owner confirmation pending)
 
 ## GUI and usability (PG)
 
