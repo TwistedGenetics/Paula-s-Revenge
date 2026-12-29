@@ -77,6 +77,8 @@ std::unique_ptr<PluginSynth> createDrumLabSynth (double sampleRate);
 enum DrumParam { dpPitch, dpFine, dpVolume, dpPan, dpStart, dpEnd, dpCutoff, dpReso, dpFilterEnv, dpDrive, dpAttack, dpDecay, dpSustain, dpRelease, kDrumParams,
                  dpLoopStart = kDrumParams, dpLoopLength, dpEq, dpFx = dpEq + 9, kDrumLaneParams = dpFx + kInstInserts * kFxParams };   // (EQ: LOW / MID / HIGH, each FREQ GAIN Q; then the four effects' own)
 extern const char* const kDrumParamNames[kDrumParams];
+// (a plug-in in a lane's effect slot: its knobs are its five learned dials - the parameter each one turns; nullptr: not one of those)
+const HostDial* drumLaneDial (const struct DrumKit&, int lane, int param);
 float drumParam01 (const Instrument& lane, int param);
 float drumParam01 (const struct DrumKit&, int lane, int param);   // (all of them, the effects' too)
 void  setDrumParam (struct DrumKit&, int lane, int param, float v01);

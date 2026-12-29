@@ -4,6 +4,7 @@
 #include "BankEdit.h"
 #include "ModDrop.h"
 #include "ParamsPage.h"
+#include "PluginParamList.h"
 #include "RenderJob.h"
 #include "../SongFile.h"
 #include "../engine/Commands.h"
@@ -33,6 +34,7 @@ struct DrumLabPage::Body : public juce::Component
     PixButton bar[kDrumMaxBars] { PixButton ("BAR 1"), PixButton ("BAR 2"), PixButton ("BAR 3"), PixButton ("BAR 4"), PixButton ("BAR 5"), PixButton ("BAR 6"), PixButton ("BAR 7"), PixButton ("BAR 8") }, follow { "FOLLOW" }, show { "SHOW 16 LANES" };
     PixButton browse { "BROWSE SAMPLES" }, from { "FROM AN INSTRUMENT" }, hear { "HEAR" }, tab[3] { PixButton ("SOUND"), PixButton ("LOOP AND EQ"), PixButton ("EFFECTS") }, modulation { "MODULATION" }, loopOn { "LOOP" }, ping { "PING-PONG" }, eqOn { "EQ" }, plugWindow { "OPEN ITS WINDOW" }, slot[kInstInserts] { PixButton ("1 EMPTY"), PixButton ("2 EMPTY"), PixButton ("3 EMPTY"), PixButton ("4 EMPTY") }, command { "NO COMMAND" }, toTracker { "TO TRACKER" }, asAudio { "AS AUDIO" };
     PixButton how { "EACH LANE ITS OWN TRACK" }, addTracks { "ADD TRACKS" }, longer { "LENGTHEN THE BLOCK" }, agree { "AGREE" }, go { "EXPORT" }, what { "ONE LOOP OF THE WHOLE PATTERN" }, tails { "KEEP THE EFFECT TAILS" };
+    PluginParamList plugList { proc };   // (a plug-in on the lane: its five dials)
     static constexpr int kDials = 14; static_assert (kDials >= kDrumParams && kDials >= kFxParams); std::unique_ptr<PixSlider> dial[kDials]; std::unique_ptr<PixSlider> step[4];
     DrumExportPlan plan; int shownLanes() const { return o.all16 ? 16 : 8; }
 
@@ -45,6 +47,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int k = 0; k < kDrumMaxBars; ++k) { add (bar[k]); bar[k].onClick = [this, k] { o.page = k; o.follow = false; o.refresh(); }; }
         for (auto* b : { &change, &copy, &paste, &clear, &more, &drag, &follow, &show, &browse, &from, &hear, &command, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
         for (int k = 0; k < 3; ++k) { add (tab[k]); tab[k].onClick = [this, k] { o.tab = k; o.refresh(); }; }
+        addChildComponent (plugList); plugList.onStatus = [this] (const juce::String& w) { o.say (w); }; plugList.onOpenWindow = [this] { openPlugin(); }; plugList.onAutomate = [this] (int t, int p) { if (o.onAutomate) o.onAutomate (t, p); };
         for (auto* b : { &loopOn, &ping, &eqOn, &modulation, &plugWindow }) add (*b); plugWindow.onClick = [this] { openPlugin(); };
         modulation.onClick = [this] { o.modulationOpen = ! o.modulationOpen; if (o.onModulation) o.onModulation(); };
         for (int k = 0; k < kInstInserts; ++k) { add (slot[k]); slot[k].onClick = [this, k] { if (o.kit() == nullptr) return; if (o.kit()->song.mixer.inst[o.lane][k].type != FxType::None && o.fxSlot != k) { o.fxSlot = k; o.refresh(); } else fxMenu (k); }; }
@@ -268,7 +271,7 @@ struct DrumLabPage::Body : public juce::Component
         const int per = std::max (4, std::min (7, (int) ((lw2 - 2 * m) / S (92)))); const float dw = (lw2 - 2 * m) / (float) per, dh = S (104); float dy = y0 + H + S (8);
         float ox = m; row ({ &tab[0], &tab[1], &tab[2] }, ox, dy); if (modulation.isVisible()) row ({ &modulation }, ox, dy); ox += S (12); for (auto* b : { &loopOn, &ping, &eqOn }) if (b->isVisible()) row ({ b }, ox, dy);
         if (o.tab == 2) { const float each = (lw2 - m - ox - 3 * gap) / 4; for (int k = 0; k < kInstInserts; ++k) slot[k].setBounds (juce::Rectangle<float> (ox + (float) k * (each + gap), dy, each, H).toNearestInt()); }
-        dy += H + S (8); noFx = { m, dy, lw2 - 2 * m, S (40) }; { float px = m; row ({ &plugWindow }, px, dy + S (44)); }
+        dy += H + S (8); noFx = { m, dy, lw2 - 2 * m, S (40) }; { const float kw = P::keyW (T, plugWindow.getButtonText()); plugList.extraKeyW = kw / T.scale + 5.0f; plugList.setBounds (juce::Rectangle<float> (m, dy, lw2 - 2 * m, (float) ((kDials + per - 1) / per) * dh).toNearestInt()); plugWindow.setBounds (juce::Rectangle<float> (m + lw2 - 2 * m - kw - S (9), dy + S (8), kw, S (29)).toNearestInt()); }
         for (int k = 0; k < kDials; ++k) { dial[k]->dialLimit = S (62); dial[k]->setBounds (juce::Rectangle<float> (m + (float) (k % per) * dw, dy + (float) (k / per) * dh, dw, dh).toNearestInt()); }
         dy += (float) ((kDials + per - 1) / per) * dh + S (4); wave = { m, dy, lw2 - 2 * m, S (56) }; dy = wave.getBottom() + S (8); 
         pLane = { 0, y, lw2, dy + m - S (8) - y }; const float sx = side ? lw2 + m : 0, sy = side ? y : pLane.getBottom() + m, sw = side ? w - sx : w; const float sd = (sw - 2 * m) / 4;
@@ -315,7 +318,7 @@ struct DrumLabPage::Body : public juce::Component
             g.setColour (P::col::of (0x121922).withAlpha (0.72f)); const float a = w.getX() + w.getWidth() * (float) x->rangeStart() / (float) len, b = w.getX() + w.getWidth() * (float) x->rangeEnd() / (float) len; g.fillRect (juce::Rectangle<float>::leftTopRightBottom (w.getX(), w.getY(), a, w.getBottom())); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (b, w.getY(), w.getRight(), w.getBottom()));
         }
         else words (wave, "DROP A SAMPLE HERE, OR BROWSE", 15, muted, juce::Justification::centred);
-        if (o.tab == 2 && fx()->type == FxType::Plugin) words (noFx, juce::String (fx()->pluginName) + (proc.lanePluginAt (proc.editorState.instrument, o.lane, o.fxSlot) != nullptr ? ": its controls are in its own window." : ": not loaded. " + proc.pluginHost.lastError (fx()->pluginKey)), 15, text);
+        if (o.tab == 2 && fx()->type == FxType::Plugin && ! plugList.isVisible()) words (noFx, juce::String (fx()->pluginName) + ": not loaded. " + proc.pluginHost.lastError (fx()->pluginKey), 15, text);
         if (o.tab == 2 && fx()->type == FxType::None) words (noFx, "Press a slot to put an effect on this lane.", 15, muted);
         // the step
         const bool has = o.selLane >= 0 && o.selStep < p.lines() && p.at (o.selLane, o.selStep).on(); words (stepAt, has ? "STEP " + juce::String (o.selStep + 1) + " - LANE " + juce::String (o.selLane + 1) : juce::String ("STEP"), 17, head);
@@ -342,7 +345,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int k = 0; k < kDrumMaxBars; ++k) bar[k].setToggleState (k == o.page, juce::dontSendNotification); follow.setToggleState (o.follow, juce::dontSendNotification); show.setButtonText (o.all16 ? "SHOW 8 LANES" : "SHOW 16 LANES"); paste.setEnabled (o.haveClip); clear.setEnabled (! p.empty());
         const bool used = q->laneUsed (o.lane); hear.setEnabled (used); const auto* x = in(); for (int k = 0; k < 3; ++k) tab[k].setToggleState (k == o.tab, juce::dontSendNotification);
         modulation.setToggleState (o.modulationOpen, juce::dontSendNotification);
-        plugWindow.setVisible (o.tab == 2 && fx()->type == FxType::Plugin);
+        { const int i = proc.editorState.instrument; const bool in = o.tab == 2 && fx()->type == FxType::Plugin && proc.lanePluginAt (i, o.lane, o.fxSlot) != nullptr; plugWindow.setVisible (in); if (in) plugList.setLane (i, o.lane, o.fxSlot); plugList.setVisible (in); }   // (its five dials, as on every plug-in's page)
         for (auto* b : { &loopOn, &ping, &eqOn }) { b->setVisible (o.tab == 1); b->setEnabled (used); }
         loopOn.setToggleState (x->isLooped(), juce::dontSendNotification); ping.setToggleState (x->pingPong, juce::dontSendNotification); eqOn.setToggleState (x->eq.heard(), juce::dontSendNotification);
         for (int k = 0; k < kInstInserts; ++k) { const auto& f = q->song.mixer.inst[o.lane][k]; slot[k].setVisible (o.tab == 2); slot[k].setEnabled (used); slot[k].setButtonText (juce::String (k + 1) + " " + (f.type == FxType::None ? juce::String ("EMPTY") : f.type == FxType::Plugin ? juce::String (f.pluginName) : juce::String (fxShortName (f.type)))); slot[k].setToggleState (k == o.fxSlot && f.type != FxType::None, juce::dontSendNotification); slot[k].setAlpha (f.bypass ? 0.5f : 1.0f); }

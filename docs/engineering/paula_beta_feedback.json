@@ -4394,9 +4394,9 @@
       "release_priority": "P2",
       "related_finding": "PF-034",
       "target_release": "Beta 4",
-      "status": "Triaged",
+      "status": "Awaiting owner confirmation",
       "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "regression_test": "ui2_test (FX slots); file tests (INS8)",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 15.",
@@ -4410,6 +4410,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "Approved for implementation",
+          "note": "Checkpoint 7 review (docs/tasks/PW_CP7_INDEPENDENT_REVIEW.md): four per instrument"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Awaiting owner confirmation",
+          "note": "Register brought up to date: four slots per instrument since checkpoint 11 (22 Dec 2026)"
         }
       ]
     },
@@ -4809,9 +4819,9 @@
       "release_priority": "P3",
       "related_finding": "PF-010",
       "target_release": "Beta 5",
-      "status": "Triaged",
+      "status": "Awaiting owner confirmation",
       "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "regression_test": "ui2_test pw10Logo",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 25.",
@@ -4825,6 +4835,16 @@
           "date": "2026-12-20",
           "status": "Triaged",
           "note": "PRODUCTION_WORKFLOW_REGISTER.md (checkpoint 1); registered after the PW CP1 review s4"
+        },
+        {
+          "date": "2026-12-28",
+          "status": "Approved for implementation",
+          "note": "Owner, docs/tasks/PW10_CONTINUED_DEVELOPMENT_2026-12-28.md: Animated Logo under Display & Appearance"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Awaiting owner confirmation",
+          "note": "In the PW.10 studio build, off unless switched on. Its still-picture check failed on the Mac (NEW-104, looks only, open)"
         }
       ]
     },
@@ -5219,9 +5239,9 @@
       "release_priority": "P3",
       "related_finding": "D9, D10",
       "target_release": "Beta 5",
-      "status": "In development",
-      "corrective_commit": "unknown",
-      "regression_test": "unknown",
+      "status": "Awaiting independent verification",
+      "corrective_commit": "309056e",
+      "regression_test": "engine.drumlab, files.drumlab, ui2_test drumLab",
       "independent_verification": "Pending",
       "owner_confirmation": "Pending",
       "notes": "Production Workflow Programme; PDF item 34.",
@@ -5245,6 +5265,11 @@
           "date": "2026-12-28",
           "status": "In development",
           "note": "Owner, 28 Dec 2026 (docs/tasks/PW10_FINAL_DECISIONS_2026-12-28.md s3-s13): the interactive POLAR design approved, with the live instrument on one tracker channel, the tracker exports, bounce and stems. Development on pw/drum-lab"
+        },
+        {
+          "date": "2026-12-29",
+          "status": "Awaiting independent verification",
+          "note": "Complete on Linux in pw/pw11: every lane knob and a lane plug-in's five dials under the song's modulation and automation. No Mac run, not owner-tested"
         }
       ]
     },

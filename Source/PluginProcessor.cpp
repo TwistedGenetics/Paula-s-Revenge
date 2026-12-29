@@ -146,7 +146,30 @@ juce::AudioPluginInstance* PaulaProcessor::hostedInstanceFor (int target) const
         auto* syn = dynamic_cast<prv::PluginSynthImpl*> (const_cast<PaulaProcessor*> (this)->player.synths().at (i));
         return syn != nullptr ? &syn->instance() : nullptr;
     }
+    if (const int at = target - prv::kLanePluginBase; at >= 0 && at < prv::kMaxInstruments * prv::kTotalSlots)   // (item 34: an effect on a DRUM LAB's lane)
+        for (int i = at / prv::kTotalSlots, s = at % prv::kTotalSlots, l = 0; l < prv::kDrumLanes; ++l)
+            for (int k = 0; k < prv::kInstInserts; ++k)
+                if (prv::instrumentSlot (l, k) == s)
+                {
+                    if (! prv::drumLabAt (song, i) || song.instruments[(size_t) i].kit.get()->song.mixer.inst[l][k].type != prv::FxType::Plugin) return nullptr;
+                    auto* pe = const_cast<PaulaProcessor*> (this)->lanePluginAt (i, l, k); return pe != nullptr ? &pe->instance() : nullptr;
+                }
     return nullptr;
+}
+
+std::pair<juce::AudioPluginInstance*, int> PaulaProcessor::laneDialAt (int target, int param) const
+{
+    const int i = target - prv::kAutoInstrumentBase, l = param / prv::kDrumLaneParams, k = param % prv::kDrumLaneParams;
+    if (param < 0 || ! prv::drumLabAt (song, i)) return { nullptr, -1 };
+    const auto* h = prv::drumLaneDial (*song.instruments[(size_t) i].kit.get(), l, k); if (h == nullptr) return { nullptr, -1 };
+    auto* inst = hostedInstanceFor (prv::lanePluginPlace (i, prv::instrumentSlot (l, (k - prv::dpFx) / prv::kFxParams)));
+    return inst != nullptr && h->index >= 0 && h->index < inst->getParameters().size() ? std::make_pair (inst, h->index) : std::pair<juce::AudioPluginInstance*, int> { nullptr, -1 };
+}
+float PaulaProcessor::hostedValueNow (int target, int param) const
+{
+    auto* inst = hostedInstanceFor (target); int p = param;
+    if (inst == nullptr) std::tie (inst, p) = laneDialAt (target, param);
+    return inst != nullptr && p >= 0 && p < inst->getParameters().size() ? std::clamp (inst->getParameters()[p]->getValue(), 0.0f, 1.0f) : -1.0f;
 }
 
 std::vector<juce::String> PaulaProcessor::resolveHostedRoutes()
@@ -388,9 +411,14 @@ void PaulaProcessor::syncLab (int i)
     auto* lab = labAt (i);
     if (lab == nullptr) return;
     auto changes = lab->mixer().plan (song.instruments[(size_t) i].kit.get()->song.mixer);
-    if (changes.empty()) return;
-    std::vector<std::unique_ptr<prv::Effect>> gone;
-    withLock ([&] { lab->mixer().apply (changes, gone); });
+    if (! changes.empty()) { std::vector<std::unique_ptr<prv::Effect>> gone; withLock ([&] { lab->mixer().apply (changes, gone); }); }
+    // (each dial where its plug-in has that parameter now, by its ID; not there any more: it turns nothing)
+    for (int l = 0; l < prv::kDrumLanes; ++l)
+        for (int k = 0; k < prv::kInstInserts; ++k)
+            if (auto& f = song.instruments[(size_t) i].kit.get()->song.mixer.inst[l][k]; f.type == prv::FxType::Plugin && ! f.dials.empty())
+                if (auto* pe = lanePluginAt (i, l, k))
+                    for (auto& h : f.dials)
+                        if (! h.id.empty()) if (const int at = prv::PluginHost::parameterId (pe->instance(), h.index).toStdString() == h.id ? h.index : prv::PluginHost::parameterIndexForId (pe->instance(), juce::String (h.id)); at != h.index) withLock ([&] { h.index = at; });
 }
 
 void PaulaProcessor::collectFadedEffects()
