@@ -450,14 +450,15 @@ namespace
         for (auto& in : song.instruments) if (auto* b = in.bank.get()) for (auto& m : b->src) fn (m);
     }
 }
-bool instrumentSpokenFor (const Song& song, int index)
+uint64_t instrumentsSpokenFor (const Song& song)
 {
-    bool named = false; const int number = index + 1; auto rows = [&] (const InstrumentTable& t) { for (const auto& r : t.rows) named = named || (r.cmd == kCmdTable && r.param == number) || (r.cmd2 == kCmdTable && r.param2 == number); };
-    for (const auto& b : song.blocks) for (const auto& row : b.rows) for (const auto& c : row) named = named || c.instr == number || (c.cmd == kCmdTable && c.param == number) || (c.cmd2 == kCmdTable && c.param2 == number);
-    for (const auto& bt : song.tableBank) rows (bt.table);
-    for (int i = 0; i < kMaxInstruments; ++i) if (i != index) { rows (song.instruments[(size_t) i].table); named = named || grainSource (song.instruments[(size_t) i]) == index; }
-    eachTarget (const_cast<Song&> (song), [&] (int& target, int owner) { named = named || (owner != index && targetInstrument (target) == index); });
-    eachModulator (song, [&] (const Modulator& m) { named = named || (m.on() && m.x.notesInstr == index); });
+    static_assert (kMaxInstruments <= 64); uint64_t named = 0; auto number = [&] (int n) { if (n >= 1 && n <= kMaxInstruments) named |= 1ull << (n - 1); };
+    auto rows = [&] (const InstrumentTable& t, int own) { for (const auto& r : t.rows) { if (r.cmd == kCmdTable && r.param != own) number (r.param); if (r.cmd2 == kCmdTable && r.param2 != own) number (r.param2); } };
+    for (const auto& b : song.blocks) for (const auto& row : b.rows) for (const auto& c : row) { number (c.instr); if (c.cmd == kCmdTable) number (c.param); if (c.cmd2 == kCmdTable) number (c.param2); }
+    for (const auto& bt : song.tableBank) rows (bt.table, 0);
+    for (int i = 0; i < kMaxInstruments; ++i) { rows (song.instruments[(size_t) i].table, i + 1); if (const int g = grainSource (song.instruments[(size_t) i]); g != i) number (g + 1); }
+    eachTarget (const_cast<Song&> (song), [&] (int& target, int owner) { if (const int i = targetInstrument (target); i != owner) number (i + 1); });
+    eachModulator (song, [&] (const Modulator& m) { if (m.on()) number (m.x.notesInstr + 1); });
     return named;
 }
 bool instrumentMovedFromOutside (const Song& song, int index)
