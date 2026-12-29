@@ -14,7 +14,7 @@ int main()
     for (int seed = 0; seed < 300; ++seed)
     {
         std::mt19937 g ((unsigned) seed); auto rnd = [&] (int n) { return (int) (g() % (unsigned) n); };
-        auto sp = std::make_unique<Song>(); Song& s = *sp; s.numTracks = 4 + rnd (13); if (rnd (3) == 0) { s.grooveKind = 1 + rnd (3); s.grooveAmount = 60; }
+        auto sp = std::make_unique<Song>(); Song& s = *sp; [] (auto& x) { if constexpr (requires { x.noteTimingLegacy; }) x.noteTimingLegacy = true; } (s); s.numTracks = 4 + rnd (13); if (rnd (3) == 0) { s.grooveKind = 1 + rnd (3); s.grooveAmount = 60; }
         for (int k = 0; k < 6; ++k)
         {
             auto& in = s.instruments[(size_t) k]; const int len = 800 + rnd (20000); for (int i = 0; i < len; ++i) { const double v = 14000 * std::sin (i * (0.02 + 0.03 * k)) * std::exp (-i / 9000.0) + rnd (2000) - 1000; in.data.push_back ((int16_t) v); if (k == 3) in.dataR.push_back ((int16_t) (v * 0.5)); }

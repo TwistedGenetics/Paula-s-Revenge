@@ -45,6 +45,7 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     // (NEW-062 Option B) the song's automation lane timing
     out.push_back ({ "MODE", "AUTOMATION LANE TIMING", proc.song.automationLegacy ? juce::String ("LEGACY - A TICK EARLY, AS THIS SONG WAS SAVED (RIGHT-CLICK SONG TO CORRECT)")
                                                                              : juce::String ("CORRECTED - AT THE TICK YOU HEAR") });
+    out.push_back ({ "MODE", "NOTE TIMING", proc.song.noteTimingLegacy ? juce::String ("LEGACY - AS THIS SONG WAS SAVED (RIGHT-CLICK SONG TO CORRECT)") : juce::String ("CORRECTED - AS WRITTEN") });
     if (proc.performing()) out.push_back ({ "MODE", "EFFECTS OUT WHILE PERFORMING", proc.perfSkippedIds.empty() ? juce::String ("NONE") : juce::String ((int) proc.perfSkippedIds.size()) + " (BACK WHEN YOU LEAVE PERFORMANCE)" });
     // (CP12 review A) changes made while playing that had to wait for the mixer's transition capacity (never forced, never dropped)
     {

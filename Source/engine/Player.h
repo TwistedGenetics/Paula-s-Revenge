@@ -450,6 +450,7 @@ private:
         int    fltType = -1; float fltCutoff = 20000.0f, fltRes = -1.0f;   // H/L/W/Q overrides
         float  drive = 0.0f; int crushBits = 0;    // Oxx / Zxx
         Cell   microCell; long long microDelay = -1; bool earlyDone = false;  // Mxx
+        Cell   microNext; long long microNextDelay = -1, microAt = 0; double microNextLate = 0;   // (NEW-102) a second one waiting in the same line
         // a plug-in instrument's note on this track
         int    synthNote = -1, synthInstr = -1, synthVel = 100, lastBend = 8192;
         int    synthLineVol = 0;   // (v0.86) the note's line had a Cxx (1) or not (0) - ACID's accent
@@ -629,6 +630,7 @@ private:
     bool innerTick = false; double innerRemain = 0.0;
     struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][6]; bool stepBusy = false;
     void stepRow (int ch, const Cell& c, int hits, int late);
+    void queueMicro (Voice&, const Cell&, long long delay, double lateBy);
     void setInstrument (Voice& v, int instrNumber);
     double lineSamples() const;
     uint32_t rng = 0x9E3779B9u;

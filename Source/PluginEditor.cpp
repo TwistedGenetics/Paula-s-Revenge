@@ -330,12 +330,14 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         items.add (proc.performing() ? "MODE: PERFORMANCE (CHANGE TO STUDIO - FULL DELAY COMPENSATION, EVERYTHING BACK)"
                                      : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
         items.add (automationTimingText (proc.song) + (proc.song.automationLegacy ? " (CORRECT IT...)" : " (BACK TO LEGACY...)"));   // (NEW-062 Option B)
+        items.add (noteTimingText (proc.song) + (proc.song.noteTimingLegacy ? " (CORRECT IT...)" : proc.song.usesNoteTiming() ? " (BACK TO LEGACY...)" : ""));
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
             if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 2) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseLatencyMode(); }); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 3) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseAutomationTiming(); }); return; }
+            if (safe != nullptr && a == (int) std::size (offsets) + 4) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseNoteTiming(); }); return; }
             if (safe == nullptr || a < 1 || a > (int) std::size (offsets)) return;
             const int o = offsets[a - 1];
             safe->proc.visualOffsetMs.store (o, std::memory_order_relaxed);
@@ -3579,6 +3581,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
         if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        else if (! proc.song.noteTimingLegacy && proc.song.usesNoteTiming()) { now = prv::kSongLevelPw11; why = " - IT HAS LATE, EARLY OR DELAYED NOTES IN THE CORRECTED TIMING: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before note timing)"; }
         else if (fades || throws)
         {
             now = prv::kSongLevelPw9;
@@ -4837,6 +4840,33 @@ void PaulaEditor::setAutomationTiming (bool legacy)
     proc.withLock ([&] { proc.song.automationLegacy = legacy; });
     setStatus (legacy ? "AUTOMATION LANES: LEGACY TIMING - A TICK EARLY, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)"
                       : "AUTOMATION LANES CORRECTED: READ AT THE TICK YOU HEAR (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
+    refreshAll();
+}
+
+juce::String PaulaEditor::noteTimingText (const prv::Song& song)
+{
+    return song.noteTimingLegacy ? juce::String ("NOTES: LEGACY TIMING - SOME LATE NOTES LOST, DELAYED ONES AT FULL VOLUME, AS THIS SONG WAS SAVED")
+                                 : juce::String ("NOTES: CORRECTED TIMING - EVERY LATE, EARLY AND DELAYED NOTE AS WRITTEN");
+}
+void PaulaEditor::chooseNoteTiming()
+{
+    juce::Component::SafePointer<PaulaEditor> safe (this); const bool legacy = proc.song.noteTimingLegacy;
+    if (! legacy && ! proc.song.usesNoteTiming()) { setStatus ("NO NOTE IN THIS SONG PLAYS DIFFERENTLY EITHER WAY"); return; }
+    if (legacy)
+        choice.show (*this, "IN THIS SONG A LATE NOTE (MXX OR GROOVE) BEFORE AN EARLY ONE IS LOST, OR A DELAYED NOTE (EDX) IGNORES ITS CXX. CORRECT THEM?",
+                     { "CORRECT: PLAY THEM AS WRITTEN (THE SONG WILL SOUND DIFFERENT THERE; UNDO PUTS IT BACK; SAVED, IT NEEDS THIS VERSION OR LATER)", "KEEP THEM AS SAVED" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setNoteTiming (false); });
+    else
+        choice.show (*this, "THIS SONG'S LATE, EARLY AND DELAYED NOTES PLAY AS WRITTEN. GO BACK TO THE LEGACY TIMING, AS BUILDS BEFORE PLAYED THEM?",
+                     { "BACK TO LEGACY TIMING (UNDO PUTS IT BACK)", "KEEP THE CORRECTED TIMING" },
+                     [safe] (int a) { if (safe != nullptr && a == 0) safe->setNoteTiming (true); });
+}
+void PaulaEditor::setNoteTiming (bool legacy)
+{
+    if (proc.song.noteTimingLegacy == legacy) return;
+    proc.history.settings (legacy ? "NOTE TIMING: LEGACY" : "NOTE TIMING: CORRECTED");
+    proc.withLock ([&] { proc.song.noteTimingLegacy = legacy; });
+    setStatus (legacy ? "NOTES: LEGACY TIMING, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)" : "NOTES CORRECTED: EVERY ONE AS WRITTEN (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
     refreshAll();
 }
 
