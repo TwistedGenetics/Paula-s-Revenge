@@ -582,6 +582,29 @@ struct Song
     // has lanes opens legacy and plays as it did until its owner corrects it (right-click SONG, undoable). Written (REQUIRED chunk ATIM,
     // v43) only by a corrected song that has lanes: every other song is saved as before
     bool automationLegacy = false;
+    // (NEW-102, NEW-103; owner, 29 Dec 2026) NOTE TIMING. Corrected (false): a late note (Mxx 01-7F, GROOVE) isn't lost to an early one (M81-FF) on the
+    // next line, and a delayed note (EDx) takes its own Cxx. Legacy (true): as every build before played them. A song from before that holds such
+    // notes opens legacy and plays as it did until its owner corrects it (right-click SONG, undoable). Written (REQUIRED chunk NTIM, v43) only
+    // by a corrected song that holds such notes: every other song is saved as before
+    bool noteTimingLegacy = false;
+    bool usesNoteTiming() const
+    {
+        const uint8_t M = cmdLetter ('M');
+        for (const auto& b : blocks)
+            for (int t = 0; t < numTracks; ++t)
+                for (int l = 0; l < b.lines; ++l)
+                {
+                    const Cell& c = b.at (l, t); uint8_t p = 0;
+                    if (c.note == 0 || c.note > kNoteMax) continue;
+                    const bool ed = (c.cmd == 0xE && (c.param >> 4) == 0xD && (c.param & 15) > 0) || (c.cmd2 == 0xE && (c.param2 >> 4) == 0xD && (c.param2 & 15) > 0);
+                    if (ed && c.has (0xC, p)) return true;
+                    // (the line before an early note: the block's, or a line loop's last - any line may be that one)
+                    if (! c.has (M, p) || p <= 0x80) continue;
+                    if (grooveKind != 0) return true;
+                    for (int k = 0; k < b.lines; ++k) if (uint8_t q = 0; b.at (k, t).note > 0 && b.at (k, t).note <= kNoteMax && b.at (k, t).has (M, q) && q > 0 && q < 0x80 && (k == l - 1 || k > l)) return true;
+                }
+        return false;
+    }
     bool usesLanes() const { for (const auto& b : blocks) if (! b.lanes.empty()) return true; return false; }
     bool usesNewTableCommands() const
     {
@@ -671,7 +694,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -783,6 +806,7 @@ struct Song
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
         tableCommands2 = true;
+        noteTimingLegacy = false;
         automationLegacy = false;   // (NEW-062: a new song's lanes at the heard tick)
         chordsLegacy = false;
         chordsSaved = true;

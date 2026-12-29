@@ -2574,8 +2574,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs sound, so it waits for the owner's decision with NEW-102."
+   "class": "CORRECTED",
+   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
   },
   {
    "id": "NEW-102",
@@ -2588,8 +2588,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "PW.10 (28 Dec 2026): shown on Linux; a correction changes how some saved songs play, so it waits for a decision."
+   "class": "CORRECTED",
+   "class_note": "PW.11, branch pw/note-timing (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Waits for the independent review before it joins PW.11."
   },
   {
    "id": "NEW-101",

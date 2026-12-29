@@ -16,7 +16,8 @@ juce::MemoryBlock writeSong (const Song& song);
 int songFileVersion (const juce::File& file);
 // (PW.9, review E01) what a song needs of the app that opens it: its file's version, or - v43 is written since the Production Workflow, and its required
 // chunks grew - a step above it for what only a later build reads. A new required chunk that the last build delivered refuses gets the next step here
-constexpr int kSongLevelDrumLab = 45;             // DLAB (item 34): the first build with TWISTED DRUM LAB on
+constexpr int kSongLevelPw11 = 45;                 // NTIM: PW.11 on (the same)
+constexpr int kSongLevelDrumLab = kSongLevelPw11;            // DLAB (item 34): the first build with TWISTED DRUM LAB on
 constexpr int kSongLevelPw9 = 44;                  // FADE, RTHR: PW.9 on (not a file version: never written)
 int songLevel (const Song&);                       // (a song that needs none of the gated data: 43 or less, 43 said)
 int songFileLevel (const juce::File& file);        // 0: not a song; a v43 one that can't be read: 43 (so it is kept before it is replaced)
