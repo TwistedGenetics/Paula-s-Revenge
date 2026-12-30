@@ -200,5 +200,32 @@ int main()
         const int len = (int) (L * 32) - 64; const auto a = lab (false), b = lab (true); const auto x = play (*a, len); if (peak (x) < 0.05 || apart (x, play (*b, len)) != 0) add ("repeated, it isn't the same as put in by hand"); auto bn = drumBounceSong (*a, LAB, 0); if (apart (x, play (*bn.song, len)) > 1e-5) add ("bounced"); DrumExportAsk ask; ask.instrument = LAB; ask.track = 3; const auto pl = planDrumExport (*a, ask); if (! pl.ok || pl.lines != 32 || ! applyDrumExport (*a, ask, pl)) add ("written out"); else { a->blocks[0].at (0, 0) = Cell {}; if (apart (x, play (*a, len)) > 1e-5) add ("written out it differs"); }
     }
     check ("a longer pattern repeats its bars, all lanes and settings, each bar its own; a bar set or cleared leaves the others; live, bounced and written out alike");
+    // 11. (PW.13) in a song whose effects are late: in time with the tracker wherever they are; tried out with the song stopped, at once; the page's marker is what is heard
+    {
+        struct Late : Effect { std::vector<float> a, b; size_t w = 0; explicit Late (int k) : a ((size_t) k), b ((size_t) k) {} void prepare (double) override {} void reset() override { std::fill (a.begin(), a.end(), 0.0f); std::fill (b.begin(), b.end(), 0.0f); } int latency() const override { return (int) a.size(); }
+                               void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) { std::swap (l[i], a[w]); std::swap (r[i], b[w]); if (++w >= a.size()) w = 0; } } };
+        static constexpr int kLate = 4000; auto late = [] (FxSlot& f) { f.type = FxType::Plugin; f.pluginKey = f.pluginName = "LATE"; };
+        for (int where = 0; where < 8; ++where) for (bool direct : { false, true }) for (int how = 0; how < 5; ++how)
+        {
+            auto s = song(); auto& k = kit (*s); k.setLane (0, tick(), "T"); for (int l = 0; l < 32; l += 4) k.pattern[0].at (0, l).vel = 127; k.compile (0); auto& m = s->mixer;
+            if (where == 1) late (m.slot (trackSlot (0, 0))); if (where == 2) late (m.slot (trackSlot (4, 0))); if (where == 3) { late (m.ret[0].inserts[0]); m.ch[8].send[0] = 0.5f; } if (where == 4) { m.trackDest[1] = 1; late (m.group[0].inserts[0]); } if (where == 5) late (m.inst[1][0]); if (where == 6) late (m.master.inserts[0]); if (where == 7) { late (m.slot (trackSlot (4, 0))); late (m.master.inserts[0]); late (m.inst[1][0]); }
+            // how - 0: the song has the pattern; 1: PLAY on the page while the song plays; 2: the same, the track you are on muted; 3: PLAY with the song stopped; 4: one drum tried out
+            if (how == 0) s->blocks[0].at (0, 4) = trig (0);
+            auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr, {}); }; p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<Late> (kLate); };
+            p->setSong (s.get()); p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (m); p->jamTrack = 4; p->directAudition = direct; if (how == 2) p->mute[4] = true; if (how < 3) p->playBlock (0);
+            auto* lab = dynamic_cast<DrumLabSynth*> (p->synths().at (LAB)); const int total = 256 * 500, press = 256 * 80; std::vector<float> l ((size_t) total), r = l; std::vector<int> steps;
+            for (int d = 0; d < total; d += 256)
+            {
+                if (d == press && (how == 1 || how == 2 || how == 3)) { lab->joinSong(); p->jamNoteOn (37, LAB); } if (d == press && how == 4) { p->routeLab (LAB, false); lab->hearLane (0, 127, 0); }
+                p->render (l.data() + d, r.data() + d, 256); for (int i = 0; i < 256; ++i) steps.push_back (lab->shownAt (d + i - p->labLatency (LAB)).step);
+            }
+            Out o { l, r }; const auto got = starts (o); const int whole = p->latencySamples(), rest = p->mixer().returnStemOffset(); const std::string at = " (late effect " + std::to_string (where) + (direct ? ", direct" : "") + ", way " + std::to_string (how) + ")";
+            if (where > 0 && whole < kLate) add ("the test's own effect isn't late" + at); if (got.empty()) { add ("nothing heard" + at); continue; }
+            if (how < 3) { for (int g : got) { const double line = (g - whole) / L; if (std::abs (line - std::round (line)) * L > 2 || (int) std::lround (line) % 4 != 0) { add ("a hit at " + std::to_string (g - whole) + ": line " + std::to_string (line) + ", not on the song's beat" + at); break; } } }
+            else { const int waited = got[0] - press; if (waited > std::max (240 + rest, 0) + (whole - rest <= 240 ? whole - rest : 0) + 30) add ("heard " + std::to_string (waited) + " samples after the key, " + std::to_string (rest) + " of them the master's" + at); }
+            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = steps[(size_t) got[n] + 3]; st < 0 || st % 4 != 0 || steps[(size_t) got[n] - 40] == st) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
+        }
+        check ("in a song with late effects (track, its own track, return, group, instrument, master): in time with the song, at once when it is stopped, the marker with the sound");
+    }
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

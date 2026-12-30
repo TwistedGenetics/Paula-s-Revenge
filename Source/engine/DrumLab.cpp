@@ -268,6 +268,7 @@ struct DrumLabSynth::Impl
     static constexpr int kMaxEv = 512; Ev ev[kMaxEv]; int n = 0;
     struct Later { int64_t at = 0; SongTick t; }; static constexpr int kMaxLater = 64; Later later[kMaxLater]; int nLater = 0;   // (a note that began between two ticks: its ticks follow the song's by as much)
     SongTick last; int64_t lastAt = -1, shift = 0;
+    int64_t songClock = 0; bool armedJoins = false;
     bool running = false, now = false; int cur = -1, queued = -1, armed = -1, note = -1;
     float gain = 1, gainTo = 1, gainNext = 1; double selfLeft = 0; int songTempo = 125, songSpeed = 6;
     void push (Kind k, int offset, int a = 0, int b = 0, int c = 0, const SongTick* t = nullptr) { if (n < kMaxEv) { ev[n++] = { k, std::max (0, offset), a, b, c, t != nullptr ? *t : SongTick {} }; } }
@@ -293,7 +294,24 @@ float DrumLabSynth::parameterBase (int i) const { return d->kit != nullptr && i 
 DrumLabSynth::~DrumLabSynth() = default;
 MixerEngine& DrumLabSynth::mixer() { return d->player.mixer(); }
 void DrumLabSynth::prepare (double sampleRate, int) { d->rate = sampleRate; d->player.setSampleRate (sampleRate); }
-void DrumLabSynth::noteOn (int m, int vel, int offset) { d->push (Impl::On, offset, m, vel, live ? 1 : 0); }
+void DrumLabSynth::noteOn (int m, int vel, int offset) { d->push (Impl::On, offset, m, vel, ! live ? 0 : join ? 2 : 1); join = false; }
+void DrumLabSynth::blockClock (int64_t c) { d->songClock = c; }
+void DrumLabSynth::stampStep (int64_t clock, int pattern, int step)
+{
+    const uint64_t n = stepCount.load (std::memory_order_relaxed); const auto k = (size_t) (n % kSteps);
+    stepClock[k].store ((uint64_t) clock, std::memory_order_relaxed); stepRing[k].store (((uint64_t) (uint32_t) pattern << 32) | (uint32_t) step, std::memory_order_relaxed); stepCount.store (n + 1, std::memory_order_release);
+}
+DrumLabSynth::Shown DrumLabSynth::shownAt (int64_t clock) const
+{
+    // (newest first; the oldest, which the writer may be on, aren't read)
+    const uint64_t n = stepCount.load (std::memory_order_acquire);
+    for (uint64_t k = n; k > 0 && n - k < kSteps - 32; --k)
+    {
+        const auto at = (size_t) ((k - 1) % kSteps); if ((int64_t) stepClock[at].load (std::memory_order_relaxed) > clock) continue;
+        const uint64_t v = stepRing[at].load (std::memory_order_relaxed); return { (int) (uint32_t) (v >> 32), (int) (uint32_t) v };
+    }
+    return {};
+}
 void DrumLabSynth::noteOff (int m, int offset) { d->push (Impl::Off, offset, m); }
 void DrumLabSynth::allNotesOff (int offset) { d->push (Impl::AllOff, offset); }
 void DrumLabSynth::songTick (const SongTick& t) { d->push (Impl::Tick, t.offset, 0, 0, 0, &t); }
@@ -313,6 +331,7 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
     auto& q = *d; auto& p = q.player;
     if (q.kit == nullptr) { std::fill (left, left + numSamples, 0.0f); std::fill (right, right + numSamples, 0.0f); q.n = 0; q.clock += numSamples; return; }
     q.workOut();
+    int i = 0, pos = 0;
     auto innerTick = [&] (const SongTick& t)
     {
         if (p.innerAtLine() && q.queued >= 0)
@@ -320,22 +339,21 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
             const int line = p.innerLine(); const auto how = q.kit->change;
             if (q.now || line == 0 || (how == DrumChange::NextBar && line % kDrumStepsPerBar == 0)) { p.startInner (q.queued); q.cur = q.queued; q.queued = -1; q.now = false; q.gainTo = q.gainNext; }
         }
-        if (p.innerAtLine()) { uiStep.store (p.innerLine(), std::memory_order_relaxed); uiPattern.store (q.cur, std::memory_order_relaxed); }
+        if (p.innerAtLine()) { stampStep (q.songClock + pos, q.cur, p.innerLine()); uiStep.store (p.innerLine(), std::memory_order_relaxed); uiPattern.store (q.cur, std::memory_order_relaxed); }
         p.runTick (t.speed, t.tempo, t.tempoOverride, t.remain);
     };
     auto own = [&] { SongTick t; t.speed = q.songSpeed; t.tempo = q.songTempo; t.samplesPerTick = q.rate * 2.5 / q.songTempo; return t; };
-    int i = 0, pos = 0;
     auto tickHere = [&] (int offset) { for (int k = i; k < q.n && q.ev[k].offset <= offset; ++k) if (q.ev[k].kind == Impl::Tick) return true; return false; };
     // a pattern from its top, now
-    auto start = [&] (int pat, float g)
+    auto start = [&] (int pat, float g, int fromLine = 0)
     {
         if (! q.running) q.gain = g;
-        q.running = true; q.cur = pat; q.queued = q.armed = -1; q.now = false; q.gainTo = g; q.nLater = 0; p.startInner (pat);
+        q.running = true; q.cur = pat; q.queued = q.armed = -1; q.now = false; q.gainTo = g; q.nLater = 0; p.startInner (pat, fromLine);
         if (! songPlays || q.lastAt < 0) { q.selfLeft = 0; q.shift = 0; return; }
         if (tickHere (pos)) { q.shift = 0; return; }        // (the song's tick at this sample runs its first line)
         q.shift = std::max<int64_t> (0, q.clock + pos - q.lastAt); innerTick (q.last);
     };
-    auto stopPattern = [&] { q.running = false; q.cur = q.queued = q.armed = q.note = -1; q.nLater = 0; };
+    auto stopPattern = [&] { if (q.running) stampStep (q.songClock + pos, -1, -1); q.running = false; q.cur = q.queued = q.armed = q.note = -1; q.nLater = 0; };
     while (pos < numSamples)
     {
         // everything due at this sample, in the order it was said
@@ -346,7 +364,7 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
             {
                 const int pat = e.a - kDrumFirstNote; if (pat < 0 || pat >= kDrumPatterns) continue;
                 const float g = (float) std::clamp (e.b, 1, 127) / 127.0f; q.note = e.a;
-                if (! q.running) { if (e.c != 0 && songPlays) { q.armed = pat; q.gainNext = g; } else { ++i; start (pat, g); --i; } }   // (from the keys while the song plays: with its next line)
+                if (! q.running) { if (e.c != 0 && songPlays) { q.armed = pat; q.armedJoins = e.c == 2; q.gainNext = g; } else { ++i; start (pat, g); --i; } }   // (from the keys while the song plays: with its next line)
                 else if (q.kit->change == DrumChange::Now && e.c == 0) { ++i; start (pat, g); --i; }
                 else { q.queued = pat; q.gainNext = g; q.now = q.kit->change == DrumChange::Now; }
             }
@@ -360,7 +378,7 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
             else if (e.kind == Impl::Tick)
             {
                 q.last = e.t; q.lastAt = q.clock + e.offset;
-                if (q.armed >= 0 && e.t.tick == 0) { const int a = q.armed; start (a, q.gainNext); q.shift = 0; }
+                if (q.armed >= 0 && e.t.tick == 0) { const int a = q.armed; start (a, q.gainNext, q.armedJoins ? e.t.line % std::max (1, q.kit->pattern[(size_t) a].lines()) : 0); q.shift = 0; }
                 if (! q.running) continue;
                 if (q.shift == 0) innerTick (e.t);
                 else if (q.nLater < Impl::kMaxLater) q.later[q.nLater++] = { q.lastAt + q.shift, e.t };

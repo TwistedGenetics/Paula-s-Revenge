@@ -175,6 +175,14 @@ public:
     void jamNoteOn (int note, int instrIndex, int velocity127 = 127, int start = -1, int end = -1, bool loopRegion = false);
     // Play the instrument from sample `pos` with its own loop (ping-pong too): loop auditioning.
     void jamNoteFrom (int note, int instrIndex, int pos);
+    // (PW.13, Drum Lab latency; under the processor's lock) a DRUM LAB is about to be heard from its page or the keys. Its sound goes through the track you are on, which waits
+    // for the slowest effect in the song so that everything the song plays lines up. While the song plays the pattern this is what keeps it in time (DIRECT AUDITION too: it
+    // would be early). With nothing to line up with - the song stopped, or a single drum tried out - it goes straight out instead when that wait would be felt (5 ms), at the
+    // track's level, without the track's effects; the master's stay. `follows`: it plays along with the song
+    void routeLab (int instrIndex, bool follows);
+    bool labIsStraight (int instrIndex) const { return instrIndex >= 0 && instrIndex < kMaxInstruments && labStraight[instrIndex]; }
+    // how much later than the sample clock it is heard (what the page's step marker waits for)
+    int  labLatency (int instrIndex) const { return labIsStraight (instrIndex) ? mixerEngine.returnStemOffset() : mixerEngine.totalLatency(); }
     void jamNoteOff (int note);
     void jamAllOff();
     // HOLD KEYS (v0.73): a note played stays on after its key comes up; the same note again lets it go. (On a
@@ -268,7 +276,7 @@ public:
     float laneLoop[kLaneMoves][2] {};   // (LOOP START / LENGTH moved: as they were when the drum was struck)
     double lanePitch (int ins) const { const auto* m = laneMove (ins); return m != nullptr ? m->pitch : 1.0; }
     void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }
-    void startInner (int newBlock);                          // that block from its top, at the next tick; what sounds rings on
+    void startInner (int newBlock, int fromLine = 0);                          // that block from its top, at the next tick; what sounds rings on
     void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on
     bool innerAtLine() const { return tick == 0 && firstTickOfRow; }
     int  innerLine() const { return line; }
@@ -386,6 +394,7 @@ private:
     PosStamp posRing[kPosRing];
     std::atomic<uint64_t> posCount { 0 };
     std::atomic<int64_t> clockPublished { 0 };
+    int  songLine = 0;                                       // (PW.13) the line of the row being played
     int64_t clockTotal = 0, chunkClock = 0;                  // (the audio thread's: rendered so far; this chunk's first sample)
     void stampPosition (int64_t clock, int seq, int blk, int ln, bool playing);
     struct ActStamp { std::atomic<uint64_t> seq { 0 }; std::atomic<int64_t> clock { 0 }; std::atomic<uint64_t> sounding { 0 }, triggered { 0 }; };
@@ -573,9 +582,12 @@ private:
     {
         if (instAlignAt[ins] + 1 != chunkNo) instAlign[ins].forget();
         instAlignAt[ins] = chunkNo;
-        instAlign[ins].process (L, R, n, instPad[ins]);
+        instAlign[ins].process (L, R, n, labStraight[ins] ? 0 : labHeld[ins] ? std::min (instAlign[ins].maxDelay(), instPad[ins] + std::max (0, mixerEngine.totalLatency() - mixerEngine.returnStemOffset() - uiInstLate.load (std::memory_order_relaxed))) : instPad[ins]);
     }
     void alignInstruments (int numTracks);
+    // (PW.13, Drum Lab latency) heard straight out, not waiting for the slowest effect of a song that isn't playing
+    // (labHeld: the track you are on is muted, so it goes past the tracks - and waits here as long as they do, in time with the song)
+    bool labStraight[kMaxInstruments] {}, labHeld[kMaxInstruments] {}; float labLevel = 1;
     // MIDI clock
     double ppq = 0;                              // song position in beats
     long long nextClock = 0;

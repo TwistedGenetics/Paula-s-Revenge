@@ -103,12 +103,28 @@ void Player::routeKeysOf (int instr)
     if (song == nullptr || instr < 0 || instr >= kMaxInstruments) return;
     const int nt = std::clamp (song->numTracks, 1, kMaxTracks);
     if (mode != Mode::Stopped && synthBySong[instr] && synthTrack[instr] < nt) return;   // (the song is playing it: keys sound there too)
+    if (song->instruments[(size_t) instr].isDrumLab()) { routeLab (instr, true); return; }
     // no track selected (no editor - the engine on its own, the tests): as before, the instrument's own track (synthOutputTrack)
     if (jamTrack.load (std::memory_order_relaxed) < 0 && ! directAudition.load (std::memory_order_relaxed)) { synthDirect[instr] = false; return; }
     const int kt = keysTrackNow();
     synthDirect[instr] = kt < 0;
     if (kt >= 0) synthTrack[instr] = kt;
     synthBySong[instr] = false;
+}
+
+void Player::routeLab (int instr, bool follows)
+{
+    if (song == nullptr || instr < 0 || instr >= kMaxInstruments) return;
+    const int nt = std::clamp (song->numTracks, 1, kMaxTracks); const bool playing = mode != Mode::Stopped;
+    if (playing && synthBySong[instr] && synthTrack[instr] < nt) return;   // (the song is playing it: in time with it, on its track)
+    const int jt = jamTrack.load (std::memory_order_relaxed); if (jt < 0 && ! directAudition.load (std::memory_order_relaxed) && playing && follows) return;   // (the engine on its own: its own track)
+    const int kt = jt < 0 ? std::min (synthTrack[instr], nt - 1) : std::min (jt, nt - 1); const bool shut = kt < 0 || mute[kt].load (std::memory_order_relaxed);
+    synthBySong[instr] = false; labHeld[instr] = playing && follows && shut;
+    if (playing && follows && ! shut) { synthDirect[instr] = labStraight[instr] = false; synthTrack[instr] = kt; return; }
+    const bool wait = mixerEngine.totalLatency() - mixerEngine.returnStemOffset() > (int) (0.005 * sampleRate);
+    const bool direct = shut || directAudition.load (std::memory_order_relaxed) || wait;
+    synthDirect[instr] = direct; labStraight[instr] = direct && ! (playing && follows); if (kt >= 0) synthTrack[instr] = kt;
+    labLevel = wait && ! shut && ! directAudition.load (std::memory_order_relaxed) ? (song->mixer.ch[kt].volumeDb <= -60.0f ? 0.0f : (float) std::pow (10.0, song->mixer.ch[kt].volumeDb / 20.0)) : 1.0f;
 }
 
 int Player::synthOutputTrack (int i) const
@@ -252,7 +268,7 @@ namespace
 void Player::synthTrigger (Voice& v, const Cell& cell, int ch)
 {
     const auto& in = song->instruments[(size_t) v.instr];
-    if (ch >= 0 && ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // AUTO: out of this track from now on (and its inserts'; a muted track's note doesn't take it)
+    if (ch >= 0 && ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = labStraight[v.instr] = labHeld[v.instr] = false; synthBySong[v.instr] = true; }   // AUTO: out of this track from now on (and its inserts'; a muted track's note doesn't take it)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.allMods ([&] (auto& e) { e.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); }); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION: retrigger, KEY, VELOCITY - item 32: AUTO by its instrument; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
@@ -921,7 +937,7 @@ void Player::doTick()
     if (tick == 0 && firstTickOfRow)
     {
         processRow(); rowSeq = seqPos; rowBlock = block; rowLine = line; rowTicks = 0;
-        stampPosition (chunkClock + chunkPos, rowSeq, rowBlock, rowLine, true);   // (item 55, VDC: this row's first sample)
+        songLine = rowLine; stampPosition (chunkClock + chunkPos, rowSeq, rowBlock, rowLine, true);   // (item 55, VDC: this row's first sample)
         // back to an earlier row (the end of the song or block, loop lines, a jump back): a new pass
         const long order = (long) rowSeq * 4096L + rowLine;
         if (lastRowOrder >= 0 && order < lastRowOrder) ++pass;
@@ -1060,11 +1076,11 @@ void Player::stepRow (int ch, const Cell& c, const StepTiming& t)
         stepHits[ch][k] = { c, left, at }; stepBusy = true;
     }
 }
-void Player::startInner (int newBlock)
+void Player::startInner (int newBlock, int fromLine)
 {
     if (song == nullptr || song->blocks.empty()) return;
     if (mode == Mode::Stopped) { rng = 0x9E3779B9u; std::fill (blockPass.begin(), blockPass.end(), 0); condBlock = condLine = condSeq = -1; ppq = 0.0; }
-    block = song->safeBlock (newBlock); line = 0; tick = 0; firstTickOfRow = true; breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; ledOn = song->ledFilterAtStart;
+    block = song->safeBlock (newBlock); line = std::clamp (fromLine, 0, std::max (0, song->blocks[(size_t) block].lines - 1)); tick = 0; firstTickOfRow = true; breakLine = jumpPos = loopJumpLine = -1; rowDelayCount = 0; ledOn = song->ledFilterAtStart;
     for (auto& v : voices) v.earlyDone = false;
     setMode (Mode::Block); ++pass; lastRowOrder = -1;
 }
@@ -1255,7 +1271,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
     v.fadeOut = 0; v.fadeShape = 0; v.fadeCmd = false;
     monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
-    if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
+    if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = labStraight[v.instr] = labHeld[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.allMods ([&] (auto& e) { e.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); }); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION - item 32: AUTO by its instrument; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
@@ -2884,7 +2900,7 @@ void Player::alignInstruments (int nt)
 void Player::tickSynths()
 {
     if (mode == Mode::Stopped) return;
-    SongTick t; t.offset = chunkPos; t.tick = rowTicks - 1; t.speed = std::max (1, speed); t.samplesPerTick = samplesPerTick(); t.remain = tickRemain - t.samplesPerTick; t.tempo = tempo; t.tempoOverride = tempoOverride;
+    SongTick t; t.offset = chunkPos; t.tick = rowTicks - 1; t.speed = std::max (1, speed); t.samplesPerTick = samplesPerTick(); t.remain = tickRemain - t.samplesPerTick; t.tempo = tempo; t.tempoOverride = tempoOverride; t.line = songLine;
     for (int i = 0; i < kMaxInstruments; ++i) if (auto* s = rack.at (i)) s->songTick (t);
 }
 
@@ -2903,6 +2919,7 @@ void Player::updateSynths (int numSamples)
         s->update (in);
         s->updateSong (*song);
         s->playerOptions (options);   // (item 34)
+        s->blockClock (clockTotal);
         if (in.isMidiOut())
         {
             lead = std::max (lead, -in.midiDelayMs);
@@ -3716,7 +3733,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             }
             alignInstrument (ins, synthL, synthR, numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) for (int i = 0; i < numSamples; ++i) { tapL[i] += synthL[i] * g; tapR[i] += synthR[i] * g; }
-            if (direct) { for (int i = 0; i < numSamples; ++i) { jamL[i] += synthL[i] * g; jamR[i] += synthR[i] * g; } continue; }
+            if (direct) { const float gd = labStraight[ins] ? g * labLevel : g; for (int i = 0; i < numSamples; ++i) { jamL[i] += synthL[i] * gd; jamR[i] += synthR[i] * gd; } continue; }
             float pk = 0;
             for (int i = 0; i < numSamples; ++i)
             {
@@ -3784,7 +3801,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }
             const int t = synthOutputTrack (ins);
-            if (synthDirect[ins]) { for (int i = 0; i < numSamples; ++i) { jamL[i] += instL[ins][i]; jamR[i] += instR[ins][i]; } continue; }   // (live audition)
+            if (synthDirect[ins]) { const float gd = labStraight[ins] ? labLevel : 1.0f; for (int i = 0; i < numSamples; ++i) { jamL[i] += instL[ins][i] * gd; jamR[i] += instR[ins][i] * gd; } continue; }   // (live audition)
             if (t >= nt || mute[t].load (std::memory_order_relaxed)) continue;
             float pk = 0;
             for (int i = 0; i < numSamples; ++i)

@@ -124,15 +124,23 @@ public:
     void lineVolume (int cxx) override { live = cxx < 0; }
     void transport (double, double, bool playing) override { songPlays = playing; }
     void songTick (const SongTick&) override;
+    void blockClock (int64_t c) override;
     void playerOptions (const PaulaOptions&) override;
     // a lane heard once, with its own settings (HEAR, a step put in)
     void hearLane (int lane, int velocity, int pitch);
     class MixerEngine& mixer();                          // (its effects: made outside the lock, as the song's are)
     std::function<std::unique_ptr<class Effect> (int, const FxSlot&, double)> pluginFactory;
-    std::atomic<int> uiPattern { -1 }, uiStep { -1 }, uiQueued { -1 };
+    std::atomic<int> uiPattern { -1 }, uiStep { -1 }, uiQueued { -1 };   // (what is being worked out now)
+    // (PW.13) what is HEARD at that place of the player's sample clock: the steps are worked out ahead of the sound by the song's delay compensation and the device
+    struct Shown { int pattern = -1, step = -1; };
+    Shown shownAt (int64_t clock) const;
+    // (PW.13; under the lock, before its note) the page's PLAY while the song plays: from the step that belongs to the song's line, so its bars are the song's bars
+    void joinSong() { join = true; }
     std::atomic<float> uiLane[kDrumLanes] {};            // each lane's level
 private:
     struct Impl; std::unique_ptr<Impl> d;
-    bool live = false, songPlays = false;
+    bool live = false, songPlays = false, join = false;
+    static constexpr int kSteps = 1024; std::atomic<uint64_t> stepRing[kSteps] {}, stepClock[kSteps] {}; std::atomic<uint64_t> stepCount { 0 };   // (one writer, the audio thread)
+    void stampStep (int64_t clock, int pattern, int step);
 };
 } // namespace prv

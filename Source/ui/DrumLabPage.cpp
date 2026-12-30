@@ -38,7 +38,8 @@ void DrumLabPage::refresh() { if (! isLab()) return; body->refresh(); const int 
 void DrumLabPage::tick()
 {
     if (job != nullptr && job->finished()) finishAudio();
-    if (! isLab() || ! isShowing()) return; const auto* s = synth(); const int step = s != nullptr ? s->uiStep.load() : -1, cur = s != nullptr ? s->uiPattern.load() : -1, q = s != nullptr ? s->uiQueued.load() : -1;
+    if (! isLab() || ! isShowing()) return; const auto* s = synth(); const auto heard = s != nullptr ? s->shownAt (proc.audibleClock() + proc.player.latencySamples() - proc.player.labLatency (proc.editorState.instrument)) : DrumLabSynth::Shown {};   // (PW.13: the step you hear, not the one being worked out)
+    const int step = heard.step, cur = heard.pattern, q = s != nullptr ? s->uiQueued.load() : -1;
     if (playing && cur < 0 && q < 0 && ++idle > 20) { playing = false; heldNote = -1; } else if (cur >= 0) idle = 0;
     if (tops.size() == 4) tops[3]->setToggleState (cur >= 0, juce::dontSendNotification);
     body->dressDials(); if (step == wasStep && cur == wasCur && q == wasQueued) return; wasStep = step; if (cur != wasCur || q != wasQueued) { wasCur = cur; wasQueued = q; body->refresh(); }
@@ -54,8 +55,8 @@ void DrumLabPage::editWhole (const juce::String& what, std::function<void (DrumK
     KitRef next; next.reset (new DrumKit (*kit())); fn (*next.get()); proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) i].kit, next); });
     proc.updateMixerEffects(); refresh(); if (onChanged) onChanged();
 }
-void DrumLabPage::hear (int l, int v, int pitch) { if (auto* s = synth()) proc.withLock ([&] { s->hearLane (l, v, pitch); }); }
-void DrumLabPage::play() { if (! isLab()) return; if (heldNote >= 0) stop(); heldNote = 37 + pat; playing = true; idle = 0; proc.withLock ([&] { proc.player.jamNoteOn (heldNote, proc.editorState.instrument); }); }
+void DrumLabPage::hear (int l, int v, int pitch) { if (auto* s = synth()) proc.withLock ([&] { if (s->uiPattern.load() < 0) proc.player.routeLab (proc.editorState.instrument, false); s->hearLane (l, v, pitch); }); }
+void DrumLabPage::play() { if (! isLab()) return; if (heldNote >= 0) stop(); heldNote = 37 + pat; playing = true; idle = 0; proc.withLock ([&] { if (auto* s = synth()) s->joinSong(); proc.player.jamNoteOn (heldNote, proc.editorState.instrument); }); }
 void DrumLabPage::stop() { if (heldNote >= 0) proc.withLock ([&] { proc.player.jamNoteOff (heldNote); }); heldNote = -1; playing = false; refresh(); }
 void DrumLabPage::showPattern (int p)
 {
