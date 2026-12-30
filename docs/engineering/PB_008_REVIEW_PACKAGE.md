@@ -1,5 +1,7 @@
 # PB-008 anti-click: the package for independent review
-30 December 2026, `pw/pw14`. For ChatGPT's review, then Jamie's ears. **Switched off: nothing in the app sets it.** Section 6 is a second, small question: NEW-065.
+30 December 2026, `pw/pw14`. For ChatGPT's review, then Jamie's ears. **Not offered in the app.** Section 6 is a second, small question: NEW-065.
+
+**Reviewed by ChatGPT the same day: approved in principle, 1 ms provisionally.** Everything below was built after that, song change included, as a song's own setting that nothing in the app shows yet. What it was built into and how it was checked: PW14_REPORT.md s0 and s3. The figures here are the proposal's, at 2 ms unless they say 1. **Open: Jamie's ears.**
 
 Tool: `prv_audio_review_study DIR` (Tests/AudioReviewStudy.cpp), through the real Player. Figures: evidence/pw14_2026-12-30/audio_review.txt. Listening files: `Anti-click listening.zip` (not in the repo; the tool makes them again). All sounds are made by the tool.
 Earlier work: PB_008_VOICE_REPLACEMENT_EVIDENCE.md, and DSP-Lab's rounds 13-16.

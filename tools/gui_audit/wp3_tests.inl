@@ -257,6 +257,7 @@
         auto tablesIn = [&] { for (int k = 0; k < 3; ++k) { wp3Play (pr, 5); if (auto* h = dynamic_cast<prv::HelixSynth*> (pr.player.synths().at (2))) h->waitTables(); } };
         // (compared as renders: a render starts from nothing, live playback carries tails and free-running phases over)
         int renders = 0; auto heard = [&] { const auto f = room.at ("heard " + juce::String (renders++) + ".wav"); ed.renderTo (f, false); juce::MemoryBlock m; f.loadFileAsData (m); return prv::sha256Of (m.getData(), m.getSize()) + (m.getSize() < 100000 ? "SHORT" : ""); };
+        wp3Play (pr, 40); if (pr.renderOptions().heardBlock <= 0) check (false, "(the sound card's buffer isn't known)");   // (PW.14: a render takes the sound card's buffer - known, and the same, for every one compared here)
         const auto before = heard(); const bool steady = heard() == before;
         const auto moved = room.at ("another disk/Dark Roller moved"); moved.getParentDirectory().createDirectory(); pf.moveFileTo (moved);
         const auto dA = t1.getParentDirectory(), dB = t2.getParentDirectory(); dA.moveFileTo (room.at ("hidden A")); dB.moveFileTo (room.at ("hidden B"));

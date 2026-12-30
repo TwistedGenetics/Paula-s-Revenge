@@ -68,15 +68,15 @@ The 97 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE
 |---|---|---|
 | The whole native test hasn't run since PW.9; Intel is not in the studio builds | Jamie's authorisation | One release-route Mac run, about 1.5-2 h, plus what it finds |
 | PW.14's corrections in a studio build and used | Jamie | One studio run, about 30 min |
-| PB-008 anti-click: on, or left off for 1.0 | ChatGPT, then Jamie's ears | 4 h if on |
-| Exports with moving controls differ from live (NEW-108): correct it, or say so in the manual | ChatGPT, then Jamie | 2-3 h |
+| PB-008 anti-click: built, reviewed in principle, not offered. On, or left off for 1.0 | Jamie's ears | 1 h if on |
 | His largest real project on his Mac with DIAGNOSTIC open | Jamie | 1 h |
 | Freeze, then last pictures and the manual | Claude | 3-4 h |
 
 | Not blockers | |
 |---|---|
 | Retired skins' code | Ready to remove; waits for PW.8's four lines (first in the acceptance register). 4-6 h. The release can go without it: nothing of it can be reached |
-| NEW-065, 8CH GRIT through a closed group (-48 dB) | Correction built, off; a choice |
+| NEW-065, 8CH GRIT through a closed group (-48 dB) | ChatGPT recommends it; built as a song's own setting, not offered; Jamie's choice, new songs included |
+| NEW-108, exports against live | Corrected (30 Dec); the exact timing stays research |
 | NEW-014, song files frozen from every older version | 2-3 h, a safety net |
 | MP3 on Windows; Windows itself | With a Windows release |
 | Exact modulation timing, OctaMED playback, shared MUTATOR core | Research, after 1.0 unless Jamie says otherwise (PW14_REPORT.md s7) |
