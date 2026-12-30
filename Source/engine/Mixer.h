@@ -235,6 +235,8 @@ public:
     bool plantDropOldest = false;    // (planted control only - PRV_ONLY=transitionstress: lines drop their oldest tap when full, as before CP12 review A)
     bool plantCutFades = false;      // (planted control only - PRV_ONLY=transitionstress: a slot's new change cuts its fade short, as before CP12 review A)
     bool plantBypassFeed = false;    // (planted control only - PRV_ONLY=transitions: a latent effect's BYPASS line and its own pipeline left stale)
+    // (PW.15, NEW-110) the mixer isn't run for a song that has nothing for it to do: then nothing is late, whatever the last song (or the plug-in just taken off) needed. Audio thread, or under its lock
+    void restLatency();
     int  totalLatency() const { return uiTotalLat.load (std::memory_order_relaxed); }   // everything, return and master included
     // (PR-AUD-025) where the stems come out relative to the master: a track waits for the slowest return and the
     // master's effects, a return for the master's effects (renders delay the stems by these so all of them line up)

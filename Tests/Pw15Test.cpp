@@ -119,6 +119,32 @@ int main()
         check ("16 tracks with a note a line and 3 s releases: bounded, nothing allocated or cut dead; every release ends, and STOP, a restart and another song end them");
     }
     {
+        // (NEW-110) a busy project whose effects are late - on a track, a group, a return, the master, an instrument, everywhere - then one with a single sample: it starts exactly when it does
+        // from a fresh start, nothing of the last project is heard, and nothing says it is late (the play line, the meters and the Drum Lab's audition go by that)
+        struct Late : Effect { std::vector<float> l = std::vector<float> (6000), r = l; size_t at = 0; void prepare (double) override {} void reset() override { std::fill (l.begin(), l.end(), 0.0f); std::fill (r.begin(), r.end(), 0.0f); } int latency() const override { return 6000; }
+            void process (float* a, float* b, int n, const float*, double) override { for (int i = 0; i < n; ++i) { std::swap (a[i], l[at]); std::swap (b[i], r[at]); at = (at + 1) % l.size(); } } };
+        auto one = [] (int kind) { auto s = std::make_unique<Song>(); s->numTracks = 4; s->tempo = 170; auto& in = s->instruments[0]; in.volume = 64; in.amigaPan = false; in.data.assign (30000, 15000); put (*s, 0, 37, 1); if (kind == 1) s->mixer.ch[0].volumeDb = -3; if (kind == 2) { s->mixer.trackDest[0] = 1; s->mixer.group[0].volumeDb = -1; } if (kind == 3) s->mixer.ch[1].inserts[0].type = FxType::Reverb; return s; };
+        auto plug = [] (FxSlot& f) { f.type = FxType::Plugin; f.pluginKey = "late"; };
+        auto busy = [&] (int w) { auto s = one (0); s->numTracks = 16; s->instruments[0].loopLength = 30000; for (int l = 0; l < 64; l += 2) for (int t = 0; t < 16; ++t) put (*s, l, 37, 1, t); if (w == 0 || w == 5) plug (s->mixer.ch[1].inserts[0]); if (w == 1 || w == 5) { plug (s->mixer.group[0].inserts[0]); s->mixer.trackDest[2] = 1; }
+            if (w == 2 || w == 5) { plug (s->mixer.ret[0].inserts[0]); s->mixer.ch[0].send[0] = 0.5f; } if (w == 3 || w == 5) plug (s->mixer.master.inserts[0]); if (w == 4 || w == 5) plug (s->mixer.inst[0][0]); if (w == 6) { plug (s->mixer.ch[1].inserts[0]); s->mixer.ch[1].inserts[0].bypass = true; s->mixer.ch[2].volumeDb = -2; } return s; };
+        auto change = [] (Player& p, Song& to) { auto c = p.mixer().plan (to.mixer, true); auto sc = p.synths().plan (to, 48000, true); std::vector<std::unique_ptr<Effect>> oe; std::vector<std::unique_ptr<PluginSynth>> os; p.stop(); p.jamAllOff(); p.setSong (&to); p.setLineLoop (-1, 0, 0); p.mixer().resetExcept (c); p.mixer().clearAutomation(); p.resetSwitches(); p.mixer().apply (c, oe, false); p.synths().apply (sc, os); p.songReplaced(); };   // (as the app's NEW and LOAD)
+        auto onset = [] (const Buf& x) { for (size_t i = 0; i < x.size(); ++i) if (std::abs (x[i]) > 0.01f) return (int) (i / 2); return -1; };
+        for (int kind = 0; kind < 4; ++kind) for (bool keys : { true, false })
+        {
+            int fresh = -1;
+            for (int w = -1; w < 7; ++w)
+            {
+                auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->mixer().pluginFactory = [] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<Late>(); }; auto e = one (0), b = busy (std::max (0, w)), c = busy (5), s = one (kind); p->setSong (e.get()); p->jamTrack.store (0); take (*p, 4096);
+                if (w >= 0) { change (*p, *b); p->playSong(); take (*p, 48000); if (p->latencySamples() < 6000) wrong.add ("the busy project isn't late"); if (w == 3) { change (*p, *c); p->playSong(); take (*p, 48000); } }   // (one change after another, too)
+                change (*p, *s); const int said0 = p->latencySamples(); const auto quiet = take (*p, 9600); const int said = p->latencySamples(); if (keys) p->jamNoteOn (37, 0, 127, -1, -1, false); else p->playSong(); const int at = onset (take (*p, 24000)); if (w < 0) fresh = at;
+                if (at < 0 || std::abs (at - fresh) > 1 || said0 != 0 || said != 0 || top (quiet) > 1e-5) wrong.add ("project " + juce::String (kind) + (keys ? ", a key" : ", played") + ", after " + juce::String (w) + ": starts at " + juce::String (at) + " (fresh: " + juce::String (fresh) + "), said to be late " + juce::String (said0) + " / " + juce::String (said) + ", left over " + juce::String (top (quiet), 4));
+            }
+        }
+        // the same in one project: its last late effect taken off
+        { auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->mixer().pluginFactory = [] (int, const FxSlot&, double) -> std::unique_ptr<Effect> { return std::make_unique<Late>(); }; auto s = one (0); plug (s->mixer.master.inserts[0]); p->setSong (s.get()); p->mixer().syncEffectsNow (s->mixer); take (*p, 9600); const int with = p->latencySamples(); s->mixer.master.inserts[0] = FxSlot {}; p->mixer().syncEffectsNow (s->mixer); take (*p, 48000); if (with != 6000 || p->latencySamples() != 0) wrong.add ("taken off the master, the delay is still said: " + juce::String (p->latencySamples())); }
+        check ("after a busy project with late effects - anywhere - one sample starts when it does from a fresh start; nothing of it is heard, and nothing is said to be late");
+    }
+    {
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("prv pw15", ""); dir.createDirectory(); const auto f = dir.getChildFile ("a.wav"); auto s = simple (0.08); s->noteRelease = true; for (int l = 0; l < 64; l += 2) put (*s, l, 37 + l % 7, 1 + l % 3 % 2);
         juce::String e; auto o = clean(); o.heardBlock = 256; o.heardRate = 48000; if (! renderSongToWav (*s, o, 48000, f, e, effect, synth)) wrong.add (e); auto p = player (*s, o); const auto live = take (*p, 48000 * 2, 256);
         juce::AudioFormatManager m; m.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (m.createReaderFor (f)); if (r == nullptr) wrong.add ("no file"); else { juce::AudioBuffer<float> b (2, 96000); r->read (&b, 0, 96000, 0, true, true); double d = 0; for (int i = 0; i < 95000; ++i) d = std::max (d, (double) std::abs (b.getSample (0, i) - live[(size_t) i * 2])); if (d > 3e-7) wrong.add ("apart by " + juce::String (d, 7)); }

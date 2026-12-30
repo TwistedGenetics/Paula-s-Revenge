@@ -112,7 +112,7 @@ public:
     Player();
 
     void setSampleRate (double sr);
-    void setSong (const Song* s) { song = s; dropTails(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
+    void setSong (const Song* s) { song = s; dropTails(); forgetLines(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
     void playSong (int seqPos = 0, int line = 0);
@@ -888,6 +888,7 @@ private:
     void publishTailStats();
     bool stopReleaseApplies() const { return stopReleaseMs > 0.0 && (options.model == PaulaOptions::Model::Clean || stopReleaseHeritage); }
     void releaseSounding (int count);     // (STOP study) the first count track voices end over stopReleaseMs
+    void forgetLines();
     void dropTails();                     // every tail and take-over fade gone (a new song: they would read its data)
     float endGuardGain (Voice& v, const Instrument& in, double p0, double inc, double begin, double end, bool looped);
     int onsetLimitedFade (const Voice& v, int fadeLen) const;   // (stopAtOnset) the release length, in output samples

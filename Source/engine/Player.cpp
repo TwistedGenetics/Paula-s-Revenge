@@ -571,6 +571,16 @@ void Player::updateFilters()
     }
 }
 
+// (PW.15, NEW-110) another song: nothing of the last one's sound waits in the instruments' and tracks' own lines, and no instrument number keeps where the last one's was heard
+void Player::forgetLines()
+{
+    if (inner) return;   // (a DRUM LAB's own player is handed its kit again as it plays)
+    for (auto& d : sampleAlign) d.forget();
+    for (auto& d : instAlign) d.forget();
+    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; }
+    labLevel = 1;
+}
+
 void Player::resetVoices()
 {
     for (auto& v : voices) v = Voice{};
@@ -3979,6 +3989,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     if (tapIns >= 0) insTap.push (tapL, tapR, numSamples);
 
     uiScopeWrite.store (scopeBase + (uint32_t) numSamples, std::memory_order_relaxed);
+    if (! mixActive && chunkMixed) mixerEngine.restLatency();   // (PW.15, NEW-110)
     chunkMixed = mixActive;   // (stages 10 / 11: the shared meters - a track's output after its strip; with the mixer flat, its sum is that)
     for (int t = 0; t < kMaxTracks; ++t)
     {

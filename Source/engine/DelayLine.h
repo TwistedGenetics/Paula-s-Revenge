@@ -18,10 +18,11 @@ struct DelayLine
         l.assign ((size_t) size, 0.0f);
         r.assign ((size_t) size, 0.0f);
         mask = size - 1;
-        w = 0;
+        w = 0; held = mask + 1;   // (all of it silence)
     }
     int maxDelay() const { return mask; }
     void clear() { std::fill (l.begin(), l.end(), 0.0f); std::fill (r.begin(), r.end(), 0.0f); }
+    void forget() { held = 0; }   // (PW.15) nothing written before plays again (no memory cleared: under the audio lock)
 
     // delays L/R in place by `delay` samples (clamped to the maximum)
     void process (float* L, float* R, int n, int delay)
@@ -33,8 +34,8 @@ struct DelayLine
             l[(size_t) w] = L[i];
             r[(size_t) w] = R[i];
             const int rd = (w - delay) & mask;
-            L[i] = l[(size_t) rd];
-            R[i] = r[(size_t) rd];
+            if (held > mask || delay <= held) { L[i] = l[(size_t) rd]; R[i] = r[(size_t) rd]; } else L[i] = R[i] = 0.0f;
+            if (held <= mask) ++held;
             w = (w + 1) & mask;
         }
     }
@@ -45,18 +46,19 @@ struct DelayLine
     {
         if (l.empty()) return;
         for (int i = 0; i < n; ++i) { l[(size_t) w] = L[i]; r[(size_t) w] = R[i]; w = (w + 1) & mask; }
+        held = std::min (mask + 1, held + n);
     }
     // (CP11 review A) the last n samples written (this block), read `delay` behind - for a crossfade from an old latency
     void readBack (float* L, float* R, int n, int delay) const
     {
         if (l.empty()) { std::fill (L, L + n, 0.0f); std::fill (R, R + n, 0.0f); return; }
         delay = std::clamp (delay, 0, mask);
-        for (int i = 0; i < n; ++i) { const int rd = (w - n + i - delay) & mask; L[i] = l[(size_t) rd]; R[i] = r[(size_t) rd]; }
+        for (int i = 0; i < n; ++i) { const int rd = (w - n + i - delay) & mask; const bool ok = held > mask || n - i + delay <= held; L[i] = ok ? l[(size_t) rd] : 0.0f; R[i] = ok ? r[(size_t) rd] : 0.0f; }
     }
 
 private:
     std::vector<float> l, r;
-    int mask = 0, w = 0;
+    int mask = 0, w = 0, held = 0;   // (held: samples written since forget(), at most the whole line)
 };
 
 // (CP11 review A) a compensation line whose delay - and, for a route line, whose destination - can change while it plays.
