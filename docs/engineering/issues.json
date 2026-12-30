@@ -3162,8 +3162,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "DECISION",
-   "class_note": "After ChatGPT's review (30 Dec 2026): built as the song's own setting (Song::gritShut, chunk PLAY), off in every song and not offered until Jamie approves; it goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts), not by a fader's setting: engine.pw14. Before that: PW.14 (30 Dec 2026): measured, with a correction built and switched off (Player::setGritClosedStudy): a track that can't be heard anywhere isn't on its Paula channel, so its partner carries nothing of it. The leak alone -48 dB, then silence; a song whose tracks are all heard plays the same bits. PB_008_REVIEW_PACKAGE.md s6; for ChatGPT's DSP review, then the owner. Heritage behaviour until then."
+   "class": "CORRECTED",
+   "class_note": "PW.14 (30 Dec 2026): approved by Jamie for new songs, a choice in every other (right-click SONG; Song::gritShut, chunk PLAY). It goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts). engine.pw14, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner (-48 dB before). Saved songs play as they did. Linux; native and owner confirmation pending."
   },
   {
    "id": "NEW-064",

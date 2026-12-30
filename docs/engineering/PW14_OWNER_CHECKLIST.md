@@ -11,6 +11,7 @@ Only what changed after PW.13. Everything you passed stays passed. PW.13's own c
 | 5 | SAVE it like that, close, open, then FIND IT... and pick the file | The break is back **with your chops, patterns and memories** |
 | 6 | A song with automation or modulation: listen, then RENDER WAV and compare | The WAV sounds as it did while you played it |
 | 7 | A look-ahead effect in the song, song stopped, try a drum in the Drum Lab | The page says it is heard without the track's effects. The song and exports have them |
-| 8 | Listen to the anti-click files, 01 to 09, BEFORE and AFTER | Which do you prefer, 1 ms or 2 ms (01 and 02 have both)? Do any drums sound softer? |
+| 8 | **Listening approval.** A bass line with CLEAN lit. Right-click SONG > ANTI-CLICK: compare OFF, 1 MS and 2 MS on your monitors. Then with drums over the bass on one track | The clicks between notes go; the drums hit as hard. **Tell me: approved for new songs, yes or no, and 1 or 2 ms** |
+| 9 | NEW song, A500, 8CH GRIT on. Tracks 1 and 5 with sounds, track 1 into a group, MUTE the group | Nothing of track 1 is left. Right-click SONG > 8CH GRIT changes it back; in an older song it starts as it always was |
 
 Anything wrong: Help > Diagnostics, or a sentence saying what you did and saw.

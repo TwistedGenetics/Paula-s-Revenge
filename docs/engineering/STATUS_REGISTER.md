@@ -6,7 +6,7 @@ Original audit items: **121**. Found while checking: **108** (NEW-001..NEW-017).
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 132 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 133 |
 | **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 10 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 21 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 46 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **108** (NEW-001..NEW-017).
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (132)
+## Confirmed and corrected (133)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -158,6 +158,7 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-067](ISSUE_REGISTER.md#new-067) | MAP MODULATION on a hosted plug-in instrument's parameter moved nothing: the route was made (by its ID, one undo step), but playing never set the parameter | H | CONFIRMED | PW.5 preflight (24 Dec 2026): a mapped plug-in instrument parameter moved nothing - found by the new native floating check on Linux; corrected on pw/mod-v4; native confirmation in the PW.5 build and owner confirmation pending. |
 | [NEW-068](ISSUE_REGISTER.md#new-068) | A bank route on a hosted plug-in parameter (MAP MODULATION, the ring) recorded 0.5 as the value it swings from, not the parameter's value when it was picked | M | CONFIRMED | PW.5 preflight (24 Dec 2026): bank routes on plug-in parameters swung from 0.5, not the picked value; corrected on pw/mod-v4; owner confirmation pending. |
 | [NEW-066](ISSUE_REGISTER.md#new-066) | On the Mac, an instrument's OUT at 0 dB reads "-0.0 DB" (PW.4's native GUI check failed 3 times: POLAR 1024 x 700, 1440 x 940, MUTATOR) | L | CONFIRMED | PW.4 native run 51349989728 (23 Dec 2026): display only (-0.0 DB at unity on the Mac); corrected on pw/programme; native confirmation and owner confirmation pending. |
+| [NEW-065](ISSUE_REGISTER.md#new-065) | A MUTEd (or faded-down) subgroup still lets about -36 dB of its routed tracks reach the output, whether or not an instrument is soloed | M | CONFIRMED | PW.14 (30 Dec 2026): approved by Jamie for new songs, a choice in every other (right-click SONG; Song::gritShut, chunk PLAY). It goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts). engine.pw14, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner (-48 dB before). Saved songs play as they did. Linux; native and owner confirmation pending. |
 | [NEW-063](ISSUE_REGISTER.md#new-063) | A bounce held an automation lane flat after its last point inside the range when the lane went on to a point after it, instead of following it to the range's end | L | CONFIRMED | Found and corrected in PW Checkpoint 14 (22 Dec 2026, 45c5c4b) while testing NEW-062 offline: a bounce now carries a lane on to the range's end. Linux only (autotiming offline = live, 0); owner confirmation pending. |
 | [NEW-032](ISSUE_REGISTER.md#new-032) | TABLE page: the playing-row highlight reads the player's table state without the lock (a data race, display only) | L | CONFIRMED | Checkpoint 11 (11 Dec 2026): confirmed by reading. Test Build 4: minimal atomic publication approved at the Checkpoint 12 review and applied; TSan clean, planted control caught (exit 66); owner confirmation at Test Build 4. |
 

@@ -10,13 +10,15 @@ Its findings: docs/tasks/PW14_INDEPENDENT_REVIEW_2026-12-30.md. This section is 
 | **3A. Missing breaks in an export** | Each break is asked for by itself: not found, can't be read, still loading, or another file in its place. **Nothing is written until the list has been seen**: SHOW ME, EXPORT ANYWAY - INCOMPLETE, or NOT NOW. (Collect All & Save doesn't ask: it makes the archive and says in its result what the mixdown and stems are without) RENDER WAV now does the same for plug-ins that didn't load, which it left out without a word | `pw14Breaks`: the files, the messages and the sound itself, for each reason |
 | **3B. Saving while a break is relinked** | Confirmed: the old path was saved. Now the new path and the song's own chops are in a save from that moment. A file that can't be read isn't used, and everything stays as it was | `pw14Breaks`, saved in the same instant |
 | Found on the way | A file of the same name standing in for a missing break was saved as the song's own, its chops cut to that file's length. Now the song keeps its own until KEEP THIS ONE. And a save while another break loaded held the new file with the last one's chops | `pw14Breaks` |
-| **1. PB-008 anti-click** | Built whole, **not offered**: the song's own setting, off in every song, CLEAN only, 1 ms under a new note. Left out above 96 kHz with the setting kept, and the menu line says so. The browser's player follows it. Before another song takes its place, everything fades over 5 ms | `engine.pw14`: s3 |
-| **4. NEW-065, 8CH GRIT** | Built whole, **not offered**: the song's own setting, off in every song. It goes by the levels being played, not by where a fader is set | `engine.pw14`, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner |
+| **1. PB-008 anti-click** | The song's own setting: right-click SONG, OFF / 1 MS / 2 MS. **OFF in every song, new ones too, until Jamie approves it by ear in the studio**; then one constant (`kAntiClickInNewSongs`) turns 1 ms on for new songs. CLEAN only. Left out above 96 kHz with the setting kept, and the menu says so. The browser's player follows it. Before another song takes its place, everything fades over 5 ms | `engine.pw14`: s3 |
+| **4. NEW-065, 8CH GRIT** | **Approved by Jamie: corrected in new songs; off in every saved one, with the choice in the same menu.** It goes by the levels being played, not by where a fader is set | `engine.pw14`, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner |
 | **5. Old skins** | Waiting for Jamie's four lines | |
 
 **What NEW-108 doesn't do:** exports aren't independent of the buffer. Change the sound card's buffer and moving sounds shift a little, in the song and its exports alike. Songs exported before will export slightly differently if they have automation or modulation. A free-running LFO effect starts wherever it is. Exact timing stays with the study branch.
 
-**One new song level, 48** (chunk `PLAY`): written only when a song has either setting on, so by no song today.
+**One new song level, 48** (chunk `PLAY`): a song with anti-click on, or with the corrected GRIT and a track that can be shut (a muted group, a fader down, automation of one). Any other new song keeps the choice as an optional note that PW.13 passes over: it still opens there and sounds the same.
+
+Jamie's decisions: docs/tasks/PW14_OWNER_DECISIONS_2026-12-30.md.
 
 **For ChatGPT:** `Session.h` / `Session.cpp` again (third_party/choppage/PAULA-NOTES.md lists every change); the 5 ms fade before a song change, for which the window waits up to 80 ms.
 
@@ -35,19 +37,18 @@ Its findings: docs/tasks/PW14_INDEPENDENT_REVIEW_2026-12-30.md. This section is 
 
 ## 2. What still blocks a release
 1. The whole native test hasn't run since PW.9. Studio builds run only their own checks. Intel isn't in them.
-2. PW.13 and PW.14 used in the studio.
-3. PB-008: on, or left off for 1.0.
-4. Jamie's largest project on his own Mac with DIAGNOSTIC open (PR-AUD-001).
-5. Freeze, then the last pictures and the manual.
+2. PW.13 and PW.14 used in the studio, the anti-click approved or left off for 1.0.
+3. Jamie's largest project on his own Mac with DIAGNOSTIC open (PR-AUD-001).
+4. Freeze, then the last pictures and the manual.
 
 The same list with whose it is and the hours: ROADMAP.md. 97 finished features wait only for Jamie's word: ACCEPTANCE_REGISTER.md.
 
 ## 3. PB-008, the anti-click
-**Built, not offered** (s0). The review package is PB_008_REVIEW_PACKAGE.md, with 25 listening files.
+**Offered per song, off** (s0). The review package is PB_008_REVIEW_PACKAGE.md, with 25 listening files.
 - Clicks where a note is cut are gone, 26 to 28 dB down on bass. New notes' attacks are untouched, and the Amiga and Akai machines play the same bits.
 - The price: up to 2.9 dB more at the loudest moment when drums land on a sub. 1 ms gives less than 2 ms.
 - Since the review, measured in `engine.pw14`: drums that nothing cuts and the five Amiga and Akai machines play the same bits. 22.05 to 96 kHz pass. No fade is cut short with a note on all 16 tracks every 10 ms and keys besides, or a key every 8 samples. Nothing is allocated. A full-scale mix stays under full scale.
-- **Left: Jamie's decision** (1 or 2 ms; on or off in new songs). Then one line to offer it, its manual text, and a studio build.
+- **Left: Jamie's ears, during studio acceptance.** Then the constant for new songs.
 
 ## 4. Audio reliability, measured
 | | Result (Linux, 48 kHz / 256) |
@@ -61,20 +62,20 @@ The same list with whose it is and the hours: ROADMAP.md. 97 finished features w
 **NEW-108, found here: an export isn't always what you hear.** Exports work in buffers of 1024 samples, playing in your sound card's. Without moving controls they are the same. With automation or synths at 256 the difference is 33 to 35 dB under the song; with 28 modulation banks only 5 dB under, so audibly different. At 1024 or more they match.
 **Corrected after the review: s0.** These figures are the fault.
 
-**NEW-065, 8CH GRIT through a closed group:** -48 dB. Corrected as a song's own setting, not offered yet: s0. Songs in which every track is heard play the same bits.
+**NEW-065, 8CH GRIT through a closed group:** -48 dB. Corrected in new songs, a choice in others: s0. Songs in which every track is heard play the same bits.
 
 PR-AUD-001 stays outstanding. Nothing measured asks for a new architecture.
 
 ## 5. Compatibility and tests
 | | Linux |
 |---|---|
-| Whole interface test | 2384 of 2384. Two earlier runs each had one failure, both in the tests: one couldn't reach the Drum Lab's three new shortcut lines; the other compared two renders made with different buffers, because its pretend sound card started between them. Neither correction touched the app |
+| Whole interface test, on the final code | 2384 of 2384 |
 | Engine, format, hosting, project and export suites (GCC) | 51 of 51, the 152 heritage renders among them |
 | Clang with FMA, as Apple's compiler does | 27 of 27 |
 | 300 random old songs, engine before and after | The same bits |
-| The changed and layout-heavy sections on displays 681 and 743 high | 46 of 46 at each height |
+| The changed and layout-heavy sections on displays 681 and 743 high | 46 of 46 at each height; after Jamie's decisions, the help and PW.14's own again: 4 of 4 |
 
-PW.13 opens PW.14's songs, and the other way round. Only a song with one of the two settings not offered yet would need PW.14.
+PW.14 opens every earlier song unchanged. PW.13 opens PW.14's songs, but not those that need level 48 (s0).
 
 ## 6. The old skins
 **Pending.** The archive is complete: 13 instruments pictured, 8 source files identical to `0e20fec`. The other condition, PW.8's studio acceptance, was never recorded. Four features need Jamie's word; they are first in ACCEPTANCE_REGISTER.md. Then 4 to 6 h. It doesn't hold a release: nothing of the old skins can be reached.
@@ -96,4 +97,4 @@ ROADMAP.md, "The way to a release candidate": 171 of 173 wanted features impleme
 A release needs the full route besides: preflight, the whole native test, universal build: about 1.5 to 2 hours, plus whatever it finds.
 
 ## 10. Studio checklist
-PW14_OWNER_CHECKLIST.md: eight lines, only what changed.
+PW14_OWNER_CHECKLIST.md: nine lines, only what changed.

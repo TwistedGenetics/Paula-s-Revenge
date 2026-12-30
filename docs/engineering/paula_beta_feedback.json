@@ -2419,7 +2419,7 @@
         {
           "date": "2026-12-30",
           "status": "Reproduced",
-          "note": "PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. The menu line is not shown: production activation waits for Jamie's listening decision (1 or 2 ms, and on or off in new songs)."
+          "note": "PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. Jamie, the same day: 1 ms provisionally, 2 ms kept as a choice; on in new songs once he has approved it by ear at studio acceptance. Offered per song (right-click SONG), off everywhere until then."
         }
       ]
     },
