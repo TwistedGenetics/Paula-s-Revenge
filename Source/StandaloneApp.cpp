@@ -14,6 +14,8 @@
 #include "ui/RenderJob.h"
 #include "OutputFollower.h"
 #include "Diagnostics.h"
+#include "engine/BuiltinSynths.h"
+#include <thread>
 
 #if JUCE_MAC
  void prvToggleNativeFullScreen (void* nsView);   // Source/mac/FullScreen.mm
@@ -179,6 +181,9 @@ public:
         holder = std::make_unique<juce::StandalonePluginHolder> (appProperties.getUserSettings(), false, juce::String(), nullptr,
                                                                  juce::Array<juce::StandalonePluginHolder::PluginInOuts>(), false);
         ensureStereoOutputs();
+        // (PW.13, Tests/FirstUseStudy.cpp) GRANULAR's own sounds take about a third of a second to work out, and the first GRANULAR held the window for it: worked out here,
+        // beside the start, once (a GRANULAR made sooner waits for them, as it did)
+        grainAhead = std::thread ([] { prv::GrainSynth::table (0); });
         // SAMPLE records the input: JUCE's standalone mutes it by default (feedback); the SAMPLE
         // page has its own MONITOR switch, off to start with
         holder->getMuteInputValue().setValue (false);
@@ -277,6 +282,7 @@ public:
         // processor (whose plug-in host its hosted plug-ins use) can't go under it: the song is saved and the process ends as it is
         if (prv::ui::RenderJob::running() > 0) quitNowLeavingRender();
         stopTimer();
+        if (grainAhead.joinable()) grainAhead.join();
         if (holder != nullptr) holder->deviceManager.removeChangeListener (this);
         follower = nullptr;
         outputSystem = nullptr;
@@ -624,6 +630,7 @@ private:
     MenuLook menuLook;
     juce::ApplicationProperties appProperties;
     std::unique_ptr<juce::StandalonePluginHolder> holder;
+    std::thread grainAhead;
     std::unique_ptr<MainWindow> window;
     juce::ApplicationCommandManager commands;
     std::unique_ptr<AppOutputSystem> outputSystem;

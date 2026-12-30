@@ -511,7 +511,8 @@ std::vector<juce::Component*> ParamsPage::soundControls()
 void ParamsPage::showPhrases (bool on)
 {
     if (! on) phrases.play (false);
-    showingPhrases = on;
+    const bool changed = showingPhrases != on; showingPhrases = on;
+    if (changed && onPhrases) onPhrases();   // (PW.13: the modulation dock gives the phrase its room)
     refresh();
     if (on)
     {

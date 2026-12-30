@@ -2,6 +2,7 @@
 #include "DrumLabOps.h"
 #include "SongOps.h"
 #include "FxIdentity.h"
+#include "Groove.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -34,13 +35,35 @@ DrumInsert insertDrumPattern (Song& s, int instrument, int pattern, int block, i
     auto& c = s.blocks[(size_t) block].at (line, track); c.note = (uint8_t) (37 + pattern); c.instr = (uint8_t) (instrument + 1); return r;   // (its commands stay)
 }
 
-DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why, bool legacyTiming, const StepTiming* part)
+DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why, bool legacyTiming, const StepTiming* part, double labGroove, double noteGroove, bool lateLegacy)
 {
     c = DrumKit::cellFor (st, lane); if (! st.on()) return DrumCell::Exact;
+    if (st.shaped() && part != nullptr)
+    {
+        // (PW.13) a roll that fades: a line with one of its hits says that hit's level; one with several can't - E9x repeats a note at the level it has, and Rxy's steps are its own
+        c.param = part->level[0]; for (int k = 1; k < part->hits; ++k) if (part->level[(size_t) k] != part->level[0]) { why = "A ROLL THAT FADES INSIDE ONE LINE: NO COMMAND CAN SAY EACH HIT'S LEVEL. SPREAD IT OVER MORE STEPS, OR EXPORT IT AS AUDIO"; return DrumCell::No; }
+    }
     const bool own = st.cmd != 0 || st.param != 0, full = c.param >= 64; DrumCell how = DrumCell::Exact;
     auto close = [&] (const char* w) { how = DrumCell::Close; why = w; };
     std::vector<std::pair<uint8_t, uint8_t>> want; bool volume = ! full;   // (full: what a note has without Cxx)
-    if (part != nullptr && part->gap > 0)
+    const bool grooves = labGroove > 0 || noteGroove > 0; const int struck = part != nullptr ? part->hits : st.hits;
+    if (grooves && struck > 1) { why = "A ROLL ON A LINE THE SONG'S GROOVE MOVES: E9x STAYS ON THE TICKS. EXPORT IT AS AUDIO"; return DrumCell::No; }
+    if (grooves && ! (st.late > 0 && ! (part != nullptr && part->gap > 0)))
+    {
+        // (PW.13) one hit, and the song's GROOVE on this line
+        const double at = labGroove + (part != nullptr && part->gap > 0 ? part->first : 0.0) * (1.0 - labGroove), ticks = at * speed; const int t = (int) std::lround (ticks);
+        if (std::abs (at - noteGroove) * lineSamples > 0.5)
+        {
+            if (std::abs (ticks - t) < 1e-3 && t >= 1 && t <= 15 && t < speed && (full || ! legacyTiming)) want.push_back ({ 0xE, (uint8_t) (0xD0 | t) });
+            else
+            {
+                const int m = std::clamp ((int) std::lround (at * 128.0), 1, 0x7f); want.push_back ({ cmdLetter ('M'), (uint8_t) m });
+                if (std::abs (at - m / 128.0) * lineSamples > 0.5) close (labGroove > 0 ? "A HIT BETWEEN THE GROOVE'S PLACES IS UP TO 1/128 OF A LINE OFF (Mxx)" : "STRAIGHT STEPS IN A SONG WITH A GROOVE ARE UP TO 1/128 OF A LINE LATE (M01, SO THE GROOVE LEAVES THEM)");
+            }
+            if (own) close ("A DELAYED NOTE'S COMMAND STARTS WITH ITS LINE");
+        }
+    }
+    else if (part != nullptr && part->gap > 0)
     {
         // (PW.12) this line's hits of a roll over several steps: each a note struck again at its own place
         const double first = part->first * speed, gap = part->gap * speed; const int f = (int) std::lround (first), g = (int) std::lround (gap), n = part->hits;
@@ -80,6 +103,7 @@ DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, doubl
         }
     }
     if (volume) want.push_back ({ 0xC, c.param });
+    if (volume && lateLegacy) for (const auto& w : want) if (w.first == cmdLetter ('M') || noteGroove > 0) { why = "THIS SONG PLAYS LATE NOTES AT FULL VOLUME, AS IT WAS SAVED: CORRECT ITS NOTES FIRST (RIGHT-CLICK SONG)"; return DrumCell::No; }
     if (own) want.push_back ({ st.cmd, st.param });
     if (want.size() > 2) { why = "MORE THAN TWO COMMANDS ON ONE STEP"; return DrumCell::No; }
     c.cmd = c.param = c.cmd2 = c.param2 = 0; if (want.size() > 0) { c.cmd = want[0].first; c.param = want[0].second; } if (want.size() > 1) { c.cmd2 = want[1].first; c.param2 = want[1].second; }
@@ -140,7 +164,7 @@ bool copyInstrumentToLane (const Song& s, int instrument, DrumKit& k, int lane)
 
 std::function<bool (const Song&, int, const Song&)>& drumInstrumentTwin() { static std::function<bool (const Song&, int, const Song&)> f; return f; }
 
-DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
+static DrumExportPlan planOn (const Song& s, const DrumExportAsk& a, const std::vector<int>* known)
 {
     DrumExportPlan p; auto no = [&] (std::string w) { p.why.push_back (std::move (w)); };
     if (! drumLabAt (s, a.instrument) || a.pattern < 0 || a.pattern >= kDrumPatterns || a.block < 0 || a.block >= (int) s.blocks.size()) { no ("NO SUCH PATTERN"); return p; }
@@ -208,11 +232,14 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
     {
         const int lane = p.lanes[(size_t) k]; StepTiming t; const int from = DrumKit::hitsInLine (pt, lane, l, t); if (from < 0) continue;
         const auto& st = pt.at (lane, from); const auto& ins = kit.song.instruments[(size_t) lane]; Cell c; std::string why; const std::string at = "STEP " + std::to_string (l + 1) + ", " + p.names[(size_t) k];
-        const auto how = drumStepCell (st, lane, ins, lineSeconds * 48000.0, speed, c, why, s.noteTimingLegacy, &t);
+        // (the song's GROOVE there: for a step of the lab, and for a note on the track it goes to)
+        auto late = [&] (int track) { const double g = s.grooveKind != 0 && track >= 0 ? grooveOffset ((GrooveKind) s.grooveKind, s.grooveAmount, a.line + l, track) : 0.0; return g > 0.004 ? g : 0.0; };
+        const bool own = t.late > 0 && ! (t.gap > 0); const double gl = s.drumLabGroove && ! own ? late (lane) : 0.0, gt = own ? 0.0 : late (known != nullptr ? (*known)[(size_t) k] : (size_t) k < p.tracks.size() ? p.tracks[(size_t) k] : a.track);
+        const auto how = drumStepCell (st, lane, ins, lineSeconds * 48000.0, speed, c, why, s.noteTimingLegacy, &t, gl, gt, s.lateLevelLegacy);
         if (how == DrumCell::No) { unfaithful (at + ": " + why); continue; }
         c.instr = (size_t) k < p.instruments.size() ? (uint8_t) (p.instruments[(size_t) k] + 1) : c.instr; p.cells[(size_t) (l * need + k)] = { k, c };
         auto& h = hit[(size_t) (l * need + k)]; h.on = true; h.own = st.cmd != 0 || st.param != 0; h.safe = staysOnItsHit (st.cmd);
-        const double first = t.gap > 0 ? t.first : (double) t.late / speed, last = t.gap > 0 ? t.first + (t.hits - 1) * t.gap : t.hits > 1 ? first + (1.0 - first) * (t.hits - 1.0) / t.hits : first;
+        const double first = gl > 0 ? gl + (t.gap > 0 ? t.first : 0.0) * (1.0 - gl) : t.gap > 0 ? t.first : (double) t.late / speed, last = t.gap > 0 ? t.first + (t.hits - 1) * t.gap : t.hits > 1 ? first + (1.0 - first) * (t.hits - 1.0) / t.hits : first;
         h.start = (l + first) * lineSeconds; h.until = ringsOn (kit.song, lane) ? 1e9 : (l + last) * lineSeconds + drumSoundSeconds (ins, st.pitch);
         if (how == DrumCell::Close) h.close = why; else if (t.hits > 1 && rolledBank (lane)) h.close = "A ROLL (E9x) DOESN'T START THE LANE'S MODULATION AGAIN";
         if (h.close.empty()) continue;
@@ -277,6 +304,18 @@ DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
     p.ok = p.why.empty(); return p;
 }
 
+DrumExportPlan planDrumExport (const Song& s, const DrumExportAsk& a)
+{
+    auto p = planOn (s, a, nullptr);
+    // (KICK + SNARE finds the percussion's tracks last, and some GROOVEs are different on each track: planned again for the tracks it found)
+    if (a.how == DrumExport::KickSnare && s.grooveKind != 0 && ! p.tracks.empty())
+    {
+        const auto at = p.tracks; p = planOn (s, a, &at);
+        if (p.ok && p.tracks != at) { p.ok = false; p.notFaithful = true; p.why.push_back ("THE SONG'S GROOVE IS DIFFERENT ON EACH TRACK: USE EACH LANE ITS OWN TRACK"); }
+    }
+    return p;
+}
+
 bool applyDrumExport (Song& s, const DrumExportAsk& a, const DrumExportPlan& plan)
 {
     const auto p = planDrumExport (s, a);
@@ -292,7 +331,7 @@ bool applyDrumExport (Song& s, const DrumExportAsk& a, const DrumExportPlan& pla
 DrumBounce drumBounceSong (const Song& s, int instrument, int pattern, uint16_t lanes)
 {
     DrumBounce b; if (! drumLabAt (s, instrument) || pattern < 0 || pattern >= kDrumPatterns) return b;
-    b.song = std::make_unique<Song>(); auto& t = *b.song; t.numTracks = 1; t.tempo = s.tempo; t.speed = s.speed; t.instruments[(size_t) instrument] = s.instruments[(size_t) instrument];
+    b.song = std::make_unique<Song>(); auto& t = *b.song; t.numTracks = 1; t.tempo = s.tempo; t.speed = s.speed; t.drumLabGroove = s.drumLabGroove; if (s.drumLabGroove) { t.grooveKind = s.grooveKind; t.grooveAmount = s.grooveAmount; } t.instruments[(size_t) instrument] = s.instruments[(size_t) instrument];
     if (instrument < kMixInstruments) for (int k = 0; k < kInstInserts; ++k) t.mixer.inst[instrument][k] = s.mixer.inst[instrument][k];
     auto& kit = *t.instruments[(size_t) instrument].kit.get(); if (lanes != 0) { kit.solo = lanes; kit.mute = 0; }
     t.blocks.assign (1, Block {}); auto& blk = t.blocks[0]; blk.lines = kit.pattern[(size_t) pattern].lines(); blk.at (0, 0).note = (uint8_t) (37 + pattern); blk.at (0, 0).instr = (uint8_t) (instrument + 1); t.sequence = { 0 };

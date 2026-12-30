@@ -54,6 +54,22 @@ int main()
         // a saved instrument, a copy, an older build's MOD
         if (! saveInstrumentFile (*s, LAB, f, e)) bad.add ("saved as an instrument"); InstrumentFile inf; if (! loadInstrumentFile (f, inf, e) || ! inf.instrument.isDrumLab() || ! (inf.instrument.kit.get()->pattern == k.pattern)) bad.add ("and opened: " + e); f.deleteFile(); p.deleteFile();
     }
+    // (PW.13) FOLLOW SONG GROOVE (DLGR) and late notes at their level (NVOL, NEW-105): written only when on or used, back as saved; a file without them is straight, and legacy where it has such notes
+    {
+        juce::String e; auto s = song(); const auto was = writeSong (*s); s->drumLabGroove = true; const auto d = writeSong (*s); auto b = std::make_unique<Song>(); if (d == was || ! readSong (d.getData(), d.getSize(), *b, e) || ! b->drumLabGroove || writeSong (*b) != d || songLevel (*s) != kSongLevelPw13) bad.add ("the groove switch: " + e); if (! readSong (was.getData(), was.getSize(), *b, e) || b->drumLabGroove) bad.add ("an older song follows the groove");
+        s = std::make_unique<Song>(); const auto plain = writeSong (*s); s->drumLabGroove = true; if (writeSong (*s) != plain) bad.add ("a song without a lab is saved with its groove switch"); s->drumLabGroove = false;
+        s->grooveKind = 1; s->blocks[0].at (3, 0) = { 37, 1, 0xC, 0x20 }; s->lateLevelLegacy = true; const auto old = writeSong (*s); if (! readSong (old.getData(), old.getSize(), *b, e) || ! b->lateLevelLegacy || writeSong (*b) != old || songLevel (*s) != 43) bad.add ("a song saved before keeps its late notes' level: " + e);
+        s->lateLevelLegacy = false; const auto now = writeSong (*s); if (now == old || ! readSong (now.getData(), now.getSize(), *b, e) || b->lateLevelLegacy || writeSong (*b) != now || songLevel (*s) != kSongLevelPw13) bad.add ("a corrected one: " + e);
+    }
+    // (PW.13) a roll of more hits, of another length, or that fades: layout 3, only then
+    for (int what = 0; what < 3; ++what)
+    {
+        auto s = song(); auto& k = kit (*s); const auto was = writeSong (*s); const auto keep = k.pattern[0]; auto& t = k.pattern[0].at (0, 0); t = {}; t.vel = 99; t.hits = (uint8_t) (what == 0 ? 7 : 4); if (what == 1) t.over = 3; if (what == 2) t.shape (99, 12); k.compileAll(); juce::String e; const auto at = "PW.13 data " + juce::String (what);
+        const auto d = writeSong (*s); auto b = std::make_unique<Song>(); if (! readSong (d.getData(), d.getSize(), *b, e) || writeSong (*b) != d || ! (kit (*b).pattern == k.pattern) || songLevel (*s) != kSongLevelPw13) bad.add (at + ": " + e);
+        const auto f = juce::File::createTempFile (".prvkit"); DrumKit got; if (! saveKitFile (k, f, e) || ! loadKitFile (f, got, e) || ! (got.pattern == k.pattern)) bad.add (at + " as a kit: " + e); DrumPattern p; if (! savePatternFile (k.pattern[0], f, e) || ! loadPatternFile (f, p, e) || ! (p == k.pattern[0])) bad.add (at + " as a pattern: " + e); f.deleteFile();
+        k.pattern[0] = keep; k.compileAll(); if (writeSong (*s) != was) bad.add (at + " taken out again, it isn't the file it was");
+        juce::MemoryBlock raw; { juce::MemoryInputStream in (d, false); juce::GZIPDecompressorInputStream gz (in); gz.readIntoMemoryBlock (raw); } bool three = false; for (int i = 0; i + 4 < (int) raw.getSize(); ++i) three = three || std::memcmp ((const char*) raw.getData() + i, "DLB3", 4) == 0; if (! three) bad.add (at + ": no DLB3, so PW.12 would call it damaged");
+    }
     // (PW.12) a one-bar pattern, a roll over steps, a role: only then the new layout, back as saved; an earlier build refuses the song as newer, never as damaged
     {
         for (int what = 0; what < 3; ++what)
@@ -76,9 +92,10 @@ int main()
         for (int lab = 0; lab < 2; ++lab) for (int old = 0; old < 2; ++old) for (int notes = 0; notes < 2; ++notes)
         {
             auto q = song(); q->instruments[0] = drum (0); const int M = cmdLetter ('M'); if (lab) { q->blocks[0].at (0, 0) = { 37, LAB + 1, 0, 0 }; auto& p = kit (*q).pattern[0]; p.at (3, 8) = { 127, 0, 1, 0, (uint8_t) M, 0x20 }; p.at (3, 9) = { 127, 0, 1, 0, (uint8_t) M, 0xA0 }; kit (*q).compile (0); } else q->instruments[LAB] = Instrument {};
-            if (notes) { q->blocks[0].at (4, 1) = { 37, 1, (uint8_t) M, 0x20 }; q->blocks[0].at (5, 1) = { 37, 1, (uint8_t) M, 0xA0 }; q->blocks[0].at (12, 1) = { 37, 1, 0xE, 0xD2, 0xC, 0x10 }; } q->noteTimingLegacy = old != 0;
+            if (notes) { q->blocks[0].at (4, 1) = { 37, 1, (uint8_t) M, 0x20 }; q->blocks[0].at (5, 1) = { 37, 1, (uint8_t) M, 0xA0 }; q->blocks[0].at (12, 1) = { 37, 1, 0xE, 0xD2, 0xC, 0x10 }; } q->noteTimingLegacy = q->lateLevelLegacy = old != 0;
             const auto d = writeSong (*q); auto b = std::make_unique<Song>(); const juce::String at = juce::String (lab ? "lab " : "no lab ") + (old ? "legacy " : "corrected ") + (notes ? "notes" : "no notes"); if (! readSong (d.getData(), d.getSize(), *b, w)) { bad.add (at + ": " + w); continue; }
-            if (notes && b->noteTimingLegacy != (old != 0)) bad.add (at + ": the timing it was saved with"); if (writeSong (*b) != d) bad.add (at + ": written again it differs"); if (songLevel (*q) != (lab || (notes && ! old) ? kSongLevelPw11 : 43)) bad.add (at + ": level " + juce::String (songLevel (*q))); if (lab && kit (*b).song.noteTimingLegacy) bad.add (at + ": the lab on the old timing"); if (notes && apart (play (*q, 96000), play (*b, 96000)) != 0) bad.add (at + ": it plays differently");
+            if (notes && b->noteTimingLegacy != (old != 0)) bad.add (at + ": the timing it was saved with"); if (writeSong (*b) != d) bad.add (at + ": written again it differs"); if (b->lateLevelLegacy != (lab && old)) bad.add (at + ": its late steps' level as saved"); if (songLevel (*q) != (lab && ! old ? kSongLevelPw13 : lab || (notes && ! old) ? kSongLevelPw11 : 43))   // (NEW-105: a late step's level, corrected)
+                bad.add (at + ": level " + juce::String (songLevel (*q))); if (lab && kit (*b).song.noteTimingLegacy) bad.add (at + ": the lab on the old timing"); if (notes && apart (play (*q, 96000), play (*b, 96000)) != 0) bad.add (at + ": it plays differently");
         }
         // the lab's own late step before an early one: both heard, whatever its song's timing
         auto q = song (0); auto& k = kit (*q); k.setLane (0, drum (0), "D"); q->blocks[0].at (0, 0) = { 37, LAB + 1, 0, 0 }; const int M = cmdLetter ('M'); k.pattern[0].at (0, 4) = { 127, 0, 1, 0, (uint8_t) M, 0x20 }; k.compile (0); const auto a = play (*q, 60000); k.pattern[0].at (0, 5) = { 127, 0, 1, 0, (uint8_t) M, 0xA0 }; k.compile (0); const auto both = play (*q, 60000); k.pattern[0].at (0, 4) = {}; k.compile (0); const auto z = play (*q, 60000); double first = 0; const size_t line = (size_t) (48000 * 2.5 / 174 * 6); for (size_t i = 0; i < line * 47 / 10; ++i) first = std::max (first, (double) std::abs (a[i] - both[i])); if (first > 1e-6 || apart (both, z) < 0.05 || apart (both, a) < 0.05) bad.add ("the lab's late step before an early one: " + juce::String (first, 6));

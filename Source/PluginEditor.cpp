@@ -16,6 +16,7 @@
 #include "engine/Capture.h"
 #include "engine/Groove.h"
 #include "SongFile.h"
+#include "Mp3Export.h"
 #include "engine/Bounce.h"
 #include "engine/ModuleIO.h"
 #include "Prefs.h"
@@ -330,7 +331,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
         items.add (proc.performing() ? "MODE: PERFORMANCE (CHANGE TO STUDIO - FULL DELAY COMPENSATION, EVERYTHING BACK)"
                                      : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
         items.add (automationTimingText (proc.song) + (proc.song.automationLegacy ? " (CORRECT IT...)" : " (BACK TO LEGACY...)"));   // (NEW-062 Option B)
-        items.add (noteTimingText (proc.song) + (proc.song.noteTimingLegacy ? " (CORRECT IT...)" : proc.song.usesNoteTiming() ? " (BACK TO LEGACY...)" : ""));
+        items.add (noteTimingText (proc.song) + (notesLegacy (proc.song) ? " (CORRECT IT...)" : proc.song.usesNoteTiming() || proc.song.usesLateLevel() ? " (BACK TO LEGACY...)" : ""));
         juce::Component::SafePointer<PaulaEditor> safe (this);
         choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
         {
@@ -655,6 +656,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     prv::ui::setTip (&sequence.arrangerBtn, "Arranger: the whole song as clips over the pattern. Click a clip to go there; drag to select; right-click to edit");
     fx2Btn.onClick = [this, &st] { st.showFx2 = fx2Btn.getToggleState(); if (! st.showFx2) st.column = std::min (st.column, 5); refreshAll(); };
     params.onClose = [this] { setView (View::Pattern); };
+    params.onPhrases = [this] { resized(); };
     params.onUsePlugin = [this]
     {
         juce::Component::SafePointer<PaulaEditor> safe (this);
@@ -1820,6 +1822,7 @@ int PaulaEditor::modulationDockBank() const
     if (st.view == View::Engine && in.isDrumLab() && ! drumLab.modulationOpen) return -1;   // (item 34: its steps have the page; the dock is under it when MODULATION is pressed)
     if (st.view == View::Engine && prv::isBuiltinKey (in.pluginKey)) return i;
     if (st.view == View::SampleEdit && ! in.isPlugin()) return i;   // (PW.7, the approved sample page: the instrument's modulation under it too)
+    if (st.view == View::Params && params.phrasesShown()) return -1;   // (PW.13: a phrase is written there, in the room the dock had)
     if (v4 && ! in.isMidiOut() && ! in.isCvOut() && (st.view == View::Params || (st.view == View::Synth && in.isPlugin() && ! in.isBuiltin()))) return i;   // (PW.6: the same bank on every page of the instrument)
     // (the instrument's FX page and its inserts' pages; the EQ-only page keeps the panels beside it - the approved plan names EDIT and FX;
     //  its bands are still mapped from their right-click)
@@ -3572,7 +3575,8 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = prv::songLevel (proc.song) == prv::kSongLevelPw13 && ! proc.song.usesDrumLabPw13() ? " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw13() ? " - ITS DRUM LAB FOLLOWS THE GROOVE, OR HAS A ROLL OF MORE THAN 6 HITS, OF A NEW LENGTH, OR THAT FADES: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        else if (! proc.song.lateLevelLegacy && proc.song.usesLateLevel()) { now = prv::kSongLevelPw13; why = " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER"; keepAs = " (before late notes' volume)"; }
         else if (! proc.song.noteTimingLegacy && proc.song.usesNoteTiming()) { now = prv::kSongLevelPw11; why = " - IT HAS LATE, EARLY OR DELAYED NOTES IN THE CORRECTED TIMING: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before note timing)"; }
         else if (fades || throws)
         {
@@ -4129,11 +4133,31 @@ void PaulaEditor::exportMod()
 void PaulaEditor::exportWav()
 {
     juce::Component::SafePointer<PaulaEditor> safe (this);
-    choice.show (*this, "RENDER WAV", { "SONG (ONE WAV FILE)", "STEMS (A WAV PER TRACK)", "THE HIGHLIGHTED RANGE (A WAV PER TRACK, LINED UP)..." }, [safe] (int a)
+    choice.show (*this, "RENDER WAV", { "SONG (ONE WAV FILE)", "STEMS (A WAV PER TRACK)", "THE HIGHLIGHTED RANGE (A WAV PER TRACK, LINED UP)...", "THE SONG AS AN MP3..." }, [safe] (int a)
     {
         if (safe == nullptr || a < 0) return;
         if (a == 2) safe->askRangeExport();
+        else if (a == 3) safe->exportMp3();
         else safe->exportWav (a == 1);
+    });
+}
+
+juce::File PaulaEditor::mp3Start() { return exportsFolder (prv::startFolder (proc.editorState.lastFolder, "songFolder")).getChildFile (juce::File::createLegalFileName (juce::String (proc.song.name).toLowerCase()) + ".mp3"); }   // (the place set for exports, as RENDER WAV's)
+void PaulaEditor::exportMp3()
+{
+    if (projects.makingMp3()) { projects.showMp3Again(); return; }
+    if (prv::ui::RenderJob::live() > 0) { setStatus ("NOT NOW: " + prv::ui::RenderJob::busyText()); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this); juce::StringArray items; for (const auto& q : prv::mp3::qualities) items.add (q.name);
+    choice.show (*this, "EXPORT MP3: THE WHOLE SONG. WHICH QUALITY?", items, [safe] (int a)
+    {
+        if (safe == nullptr || a < 0) return; auto& self = *safe;
+        self.chooser = std::make_unique<juce::FileChooser> ("Export the song as an MP3", self.mp3Start(), "*.mp3");
+        self.chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe, a] (const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult(); if (safe == nullptr || file == juce::File()) return; const bool named = file.hasFileExtension ("mp3"); if (! named) file = juce::File (file.getFullPathName() + ".mp3");
+            if (named || ! file.exists()) { safe->projects.makeMp3 (file, a); return; }   // (the window asked about the name typed, not the one with .mp3 after it)
+            safe->choice.show (*safe, file.getFileName().toUpperCase() + " IS THERE ALREADY. REPLACE IT?", { "REPLACE IT", "KEEP IT" }, [safe, a, file] (int k) { if (safe != nullptr && k == 0) safe->projects.makeMp3 (file, a); });
+        });
     });
 }
 
@@ -4836,17 +4860,18 @@ void PaulaEditor::setAutomationTiming (bool legacy)
     refreshAll();
 }
 
+bool PaulaEditor::notesLegacy (const prv::Song& song) { return song.noteTimingLegacy || song.lateLevelLegacy; }   // (NEW-102, NEW-103, NEW-105: one switch)
 juce::String PaulaEditor::noteTimingText (const prv::Song& song)
 {
-    return song.noteTimingLegacy ? juce::String ("NOTES: LEGACY TIMING - SOME LATE NOTES LOST, DELAYED ONES AT FULL VOLUME, AS THIS SONG WAS SAVED")
+    return notesLegacy (song) ? juce::String ("NOTES: LEGACY - ") + (song.noteTimingLegacy ? "SOME LATE NOTES LOST, DELAYED ONES AT FULL VOLUME" : "LATE NOTES (GROOVE, MXX) AT FULL VOLUME, NOT THEIR CXX") + ", AS THIS SONG WAS SAVED"
                                  : juce::String ("NOTES: CORRECTED TIMING - EVERY LATE, EARLY AND DELAYED NOTE AS WRITTEN");
 }
 void PaulaEditor::chooseNoteTiming()
 {
-    juce::Component::SafePointer<PaulaEditor> safe (this); const bool legacy = proc.song.noteTimingLegacy;
-    if (! legacy && ! proc.song.usesNoteTiming()) { setStatus ("NO NOTE IN THIS SONG PLAYS DIFFERENTLY EITHER WAY"); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this); const bool legacy = notesLegacy (proc.song);
+    if (! legacy && ! proc.song.usesNoteTiming() && ! proc.song.usesLateLevel()) { setStatus ("NO NOTE IN THIS SONG PLAYS DIFFERENTLY EITHER WAY"); return; }
     if (legacy)
-        choice.show (*this, "IN THIS SONG A LATE NOTE (MXX OR GROOVE) BEFORE AN EARLY ONE IS LOST, OR A DELAYED NOTE (EDX) IGNORES ITS CXX. CORRECT THEM?",
+        choice.show (*this, "IN THIS SONG A LATE NOTE (MXX OR GROOVE) BEFORE AN EARLY ONE IS LOST, OR A LATE OR DELAYED NOTE (GROOVE, MXX, EDX) IGNORES ITS CXX. CORRECT THEM?",
                      { "CORRECT: PLAY THEM AS WRITTEN (THE SONG WILL SOUND DIFFERENT THERE; UNDO PUTS IT BACK; SAVED, IT NEEDS THIS VERSION OR LATER)", "KEEP THEM AS SAVED" },
                      [safe] (int a) { if (safe != nullptr && a == 0) safe->setNoteTiming (false); });
     else
@@ -4856,9 +4881,9 @@ void PaulaEditor::chooseNoteTiming()
 }
 void PaulaEditor::setNoteTiming (bool legacy)
 {
-    if (proc.song.noteTimingLegacy == legacy) return;
+    if (proc.song.noteTimingLegacy == legacy && proc.song.lateLevelLegacy == legacy) return;
     proc.history.settings (legacy ? "NOTE TIMING: LEGACY" : "NOTE TIMING: CORRECTED");
-    proc.withLock ([&] { proc.song.noteTimingLegacy = legacy; });
+    proc.withLock ([&] { proc.song.noteTimingLegacy = proc.song.lateLevelLegacy = legacy; });
     setStatus (legacy ? "NOTES: LEGACY TIMING, AS BUILDS BEFORE PLAYED THEM (UNDO PUTS IT BACK)" : "NOTES CORRECTED: EVERY ONE AS WRITTEN (UNDO PUTS THEM BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER)");
     refreshAll();
 }

@@ -124,7 +124,7 @@
                 ed.setSize (1440, 940); settle(); lab.edit ("BACK", false, [&] (DrumKit& q) { q.pattern = kept->pattern; q.compileAll(); }); press (b.bank[0]);
             }
             // s10: the roll's length
-            lab.pickStep (2, 5); if (! b.over.isVisible()) bad.add ("no ROLL key on a roll"); menu (2, [&] { press (b.over); }); if (kit().pattern[0].at (2, 5).over != 4) bad.add ("ROLL OVER 4 STEPS"); lab.view.setViewPosition (0, 0); shotEd (ed, out, "pw12_lab_roll");
+            lab.pickStep (2, 5); if (! b.over.isVisible()) bad.add ("no ROLL key on a roll"); menu (3, [&] { press (b.over); }); if (kit().pattern[0].at (2, 5).over != 4) bad.add ("ROLL OVER 4 STEPS"); lab.view.setViewPosition (0, 0); shotEd (ed, out, "pw12_lab_roll");
             // saved and opened with all of it; it needs PW.12, and a lab with none of it doesn't
             lab.edit ("ROLE", false, [] (DrumKit& q) { q.role[2] = DrumRole::Snare; }); { const auto d = writeSong (pr.song); auto s = std::make_unique<Song>(); if (! readSong (d.getData(), d.getSize(), *s, e) || writeSong (*s) != d || ! (s->instruments[(size_t) ins].kit.get()->pattern == kit().pattern) || s->instruments[(size_t) ins].kit.get()->role != kit().role || songLevel (*s) != kSongLevelPw12) bad.add ("saved and opened: " + e); }
             // s11: KICK + SNARE through the page

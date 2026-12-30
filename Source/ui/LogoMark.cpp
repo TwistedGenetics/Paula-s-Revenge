@@ -16,13 +16,17 @@ juce::Path LogoMark::outline (juce::Rectangle<float> title, float u)
 }
 void LogoMark::drawStill (juce::Graphics& g, juce::Rectangle<float> title, float u) { g.setColour (modern::polar::col::of (0x4bcbf5)); g.strokePath (outline (title, u), stroke (u)); }
 
+static juce::Font nameFont() { const auto& t = modern::live(); return t.label (modern::polar::css (21)).withExtraKerningFactor (0.09f); }
+static juce::Rectangle<float> nameArea (juce::Rectangle<float> title, float u, float right) { return title.withTrimmedLeft (u * 41).withRight (right - u * 6); }
+void LogoMark::drawName (juce::Graphics& g, juce::Rectangle<float> title, float u, float right) { modern::paint::text (g, "TWISTED TRACKER", nameArea (title, u, right), nameFont(), modern::polar::col::of (0x4bcbf5), juce::Justification::centredLeft); }
+
 bool LogoMark::wanted() { return prefs().getBoolValue ("animatedLogo", false); }
 void LogoMark::setWanted (bool on) { prefs().setValue ("animatedLogo", on); prefs().saveIfNeeded(); }
 
-void LogoMark::place (juce::Rectangle<float> title, float u)
+void LogoMark::place (juce::Rectangle<float> title, float u, float right)
 {
-    area = title; px = u;
-    setBounds (outline (title, u).getBounds().expanded (u * 4).getSmallestIntegerContainer());
+    area = title; px = u; nameRight = right; const auto n = nameArea (title, u, right);
+    setBounds (outline (title, u).getBounds().expanded (u * 4).getUnion (n.withWidth (std::min (n.getWidth(), juce::GlyphArrangement::getStringWidth (nameFont(), "TWISTED TRACKER") + u * 8))).getSmallestIntegerContainer());
 }
 void LogoMark::tick (bool run, double now)
 {
@@ -37,7 +41,7 @@ void LogoMark::paint (juce::Graphics& g)
     const auto& t = modern::live(); const auto still = modern::polar::col::of (0x4bcbf5); const auto shape = outline (area, px); const auto b = shape.getBounds();
     // the band: a soft hump that enters at one end and leaves at the other, so nothing jumps where a passage ends. In the colours tracks wear (the scheme's)
     const double p = phase - std::floor (phase); const auto band = t.trackColour[(size_t) (1 + (int) std::floor (phase) * 2) % 8];
-    if (p <= 0.0) { g.setColour (still); g.strokePath (shape, stroke (px)); return; }   // (between two passages: the still mark's own drawing, whatever a platform makes of a gradient of one colour - NEW-104)
+    if (p <= 0.0) { g.setColour (still); g.strokePath (shape, stroke (px)); drawName (g, area, px, nameRight); return; }   // (between two passages: the still mark's own drawing, whatever a platform makes of a gradient of one colour - NEW-104)
     // each strand its own colour, strong and light at its middle, with a soft glow under it that travels too
     const auto other = t.trackColour[(size_t) (4 + (int) std::floor (phase) * 2) % 8];
     auto hump = [p] (double at) { const double d = std::abs (at - (p * 1.9 - 0.45)) / 0.45; return d < 1.0 ? 0.5 + 0.5 * std::cos (d * juce::MathConstants<double>::pi) : 0.0; };
@@ -52,6 +56,13 @@ void LogoMark::paint (juce::Graphics& g)
         }
         return gr;
     };
+    {
+        // (PW.13) the name: the same letters in the same place, the band going through them left to right with the first strand's
+        const auto n = nameArea (area, px, nameRight); const auto f = nameFont(); const float w = std::max (1.0f, std::min (n.getWidth(), juce::GlyphArrangement::getStringWidth (f, "TWISTED TRACKER")));
+        juce::ColourGradient gr (still, n.getX(), 0, still, n.getX() + w, 0, false); gr.clearColours();
+        for (int i = 0; i <= 24; ++i) { const double at = i / 24.0, k = std::min (1.0, 1.35 * hump (at)); gr.addColour (at, still.interpolatedWith (strong (at < p * 1.9 - 0.45 ? other : band, k), (float) k)); }
+        g.setFont (f); g.setGradientFill (gr); g.drawText ("TWISTED TRACKER", n, juce::Justification::centredLeft, false);
+    }
     juce::Path front; front.startNewSubPath (b.getX(), b.getBottom()); front.lineTo (b.getRight(), b.getY());
     for (const auto& [wide, alpha] : { std::pair<float, float> { 6.5f, 0.16f }, { 3.8f, 0.24f } })   // (the glow: nothing of it where the band isn't)
     {

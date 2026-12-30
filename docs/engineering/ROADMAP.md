@@ -38,17 +38,43 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 - Consolidated Test Build 3 (scope approved first)
 - PW: reproduce and correct owner-reported regressions (NEW-055 item 2, PB-011 item 17, PB-010 item 38); the PDC / display timing audit (NEW-056, item 55); keyboard focus; sample-replacement preservation; POLAR corrections (items 3, 4, 18, 26, 37, 44, 51, 53); plug-in browser and slot management (items 35, 36, 5); AUTO INST (items 31 / 52); continue Windows validation
 
-## Recommended order from here (Claude, 26 Dec 2026, PW.8; for ChatGPT's review and the owner's decision, nothing started)
+## Reconciliation, PW.13 (29 Dec 2026)
 
-The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCTION_WORKFLOW_REGISTER.md, "Reconciliation, PW.8").
+Every entry of the feedback register, the 52 Production Workflow requirements (57 numbers, five of them pairs) and the owner's recorded studio results were compared. **An old line in a register is not new work.**
 
-1. **Now:** PW.7's studio results; ChatGPT's review of PW.8; one preflight and one delivery build, if the owner approves.
-2. **Beta 4:** fade commands (PF-007); throws (PF-013);
-   OctaMED playback models (PF-023); MP3 export once its licence is settled (PF-020).
-3. **Beta 5:** a proof of concept of the Twisted Drum Lab (34), then the Lab once the owner approves it; the animated logo (25); the POLAR
-   leftovers the studio tests name, NEW-087 among them; final screenshots.
-4. **Beta 6:** the audio reliability work (PR-AUD-001), the shared DSP (PF-009), speed, wider compatibility tests, the manual (PF-024).
-5. Then the deferred appearance programme, and the release candidate.
+**The feedback register, 178 entries** (counted again on 30 Dec, after the owner's decisions)
+
+| State | Count | Which |
+|---|---|---|
+| Implemented and accepted by the owner (a recorded PASS or confirmation) | 72 | Drum Lab, colour schemes, Serum AU presets, metering, modulation, LEARN, Collect All & Save, file locations, favourites, the animated logo, list keys, instrument workflow, FX entry, cloning and others. The register names the test |
+| Implemented, waiting for his result | 98 | PW.13's own, and the many smaller Beta 3.1-PW.10 features never written up one by one. Most have been in builds he has used for weeks: **silence isn't recorded as acceptance** |
+| Outstanding and approved | 1 | PB-008 anti-click: built and measured, switched off; needs review before it goes live |
+| Blocked by something outside this repository | 2 | PF-009 shared MUTATOR core; PF-023 OctaMED (DSP-Lab) |
+| Waiting on an owner decision | 0 | MP3 and the Drum Lab's GROOVE: decided on 30 Dec, implemented in PW.13 |
+| Later, or kept in case it returns | 2 | PF-053 phone companion; PB-009 Amiga playback, not reproduced |
+| Withdrawn or replaced by a later decision | 3 | PF-075 per-track grids; PG-007 the old skins; PF-018 plug-in editors fitted into the page (now their own windows) |
+
+**The 52 Production Workflow requirements:** all 52 implemented (27 counts its TRIPLETS; its per-track grid is withdrawn). 19 have a recorded studio PASS: 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 28, 29, 32, 33, 34, 38,
+41, 42, 45, 48, 57.
+
+**Completion:** of the 172 entries still wanted (178 less 3 withdrawn, less 2 later, less PF-009, a project of its own), **170 are implemented (99 %)**; 72 (42 %) are formally accepted.
+
+## The way to a release candidate
+
+| | What | Effort here | Depends on |
+|---|---|---|---|
+| **Essential** | One studio build with PW.13, its short test and corrections | 2-6 h, one Mac run | Jamie |
+| | One consolidated acceptance checklist for the 98, by page, most ticked by simply using the app | 2 h, then his studio time | - |
+| | PB-008 anti-click: review, then switched on or left off for good | 2-4 h | ChatGPT, Jamie's ears |
+| | Audio reliability on the Mac: his own large project with DIAGNOSTIC open | 1 h, plus what it shows | Jamie |
+| | Retired skins' code removed; the whole test again | 4-6 h | PW.8's acceptance |
+| | Feature freeze, whole native tests, compatibility of old songs, installation, final pictures for the manual | 6-10 h and paid Mac runs | Jamie's authorisation |
+| **If he wants it** | MP3 export on Windows (Mac: PW.13) | 2-3 h | a Windows release |
+| | Exact modulation timing | 10-20 h more, and a format decision | review |
+| | OctaMED playback | 8-12 h after the research | DSP-Lab |
+| **After 1.0** | Shared MUTATOR core, phone companion, Windows with ASIO | not estimated | other projects |
+
+So the essential engineering left is about **20-30 hours**, and the calendar depends mostly on studio testing and review.
 
 ## Beta 4 — functional development
 
@@ -62,10 +88,10 @@ The Production Workflow list has three requirements left, 27, 25 and 34 (PRODUCT
 - A late note followed by an early one (NEW-102), a delayed note's volume (NEW-103) - **accepted by the owner, PW.11 studio test**
 - Modulation timing that doesn't depend on the block size: by destination, built and measured on a study branch, PW.10 (PW10_REPORT.md s4); the rest of the destinations and review next, not in the app
 - Animated logo (item 25) - failed the PW.11 studio test (PB-041); **corrected on Linux, PW.12**, his eyes decide
-- **PW.12 (PW12_REPORT.md): list keys, tooltips, rings while stopped, FILE LOCATIONS, named favourites, Drum Lab 1 bar / long rolls / KICK + SNARE export / double-click loading / long lists - implemented on Linux**; in the next authorised build
+- **PW.12 (PW12_REPORT.md): list keys, tooltips, rings while stopped, FILE LOCATIONS, named favourites, Drum Lab 1 bar / long rolls / KICK + SNARE export / double-click loading / long lists / lengths that repeat the pattern / COPY, PASTE, CLEAR BAR; preset copies never over another file - implemented**; in the PW.12 studio build (29 Dec 2026)
 - **Twisted Drum Lab: accepted by the owner in the PW.11 studio test (29 Dec 2026)**; its additions above are PW.12
 - **Twisted Drum Lab (item 34) - design, live instrument on one tracker channel, tracker exports, bounce and stems approved by the owner (28 Dec 2026)**; works in the app on Linux on `pw/drum-lab`; modulation and automation of every lane knob, and plug-ins on a lane with five movable dials, added 29 Dec 2026; in `pw/pw11`. Reviewed; in the PW.11 studio build (29 Dec 2026). Left: the owner's studio test
-- MP3 export, subject to licensing (PF-020)
+- MP3 export (PF-020) and the Drum Lab's FOLLOW SONG GROOVE (PF-085) - **approved 30 Dec 2026, implemented in PW.13**; owner pending
 - Outstanding approved functionality
 - POLAR-only interface development
 - Incremental feature documentation
@@ -89,7 +115,7 @@ without a new request of his. Selected-note TRIPLETS, micro-timing (Mxx, EDx) an
 - Shared DSP integration (PF-009, TG-Development shared architecture)
 - Performance optimisation
 - Extended compatibility testing
-- Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024)
+- Complete the illustrated manual; integrated searchable HELP; PDF manual (PF-024) - **implemented on Linux, PW.13 (29 Dec 2026)**; the pictures are taken again at the release candidate
 - PW: reviewed subgroup routing architecture (items 10-13, 39); complete PDC / VDC and the STUDIO / PERFORMANCE / DIAGNOSTIC modes (55, D16); instrument output gain stage (29 - implemented early, at CP21: a separate OUT; native / owner validation here); reviewed project storage architecture (6, 7, 46, 47); expanded compatibility and performance testing. Cloud notes, illustrated feedback (45 - **implemented, Linux-tested, 24 Dec, `7976d8c`, PW_ITEM45_PACKAGE_REPORT.md; annotation staged separately**) and Drum Lab prototyping may start earlier in parallel
 
 ## Appearance

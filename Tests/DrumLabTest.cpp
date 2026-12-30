@@ -3,6 +3,7 @@
 #include "engine/DrumLab.h"
 #include "engine/DrumLabOps.h"
 #include "engine/BuiltinSynths.h"
+#include "engine/Groove.h"
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -200,5 +201,75 @@ int main()
         const int len = (int) (L * 32) - 64; const auto a = lab (false), b = lab (true); const auto x = play (*a, len); if (peak (x) < 0.05 || apart (x, play (*b, len)) != 0) add ("repeated, it isn't the same as put in by hand"); auto bn = drumBounceSong (*a, LAB, 0); if (apart (x, play (*bn.song, len)) > 1e-5) add ("bounced"); DrumExportAsk ask; ask.instrument = LAB; ask.track = 3; const auto pl = planDrumExport (*a, ask); if (! pl.ok || pl.lines != 32 || ! applyDrumExport (*a, ask, pl)) add ("written out"); else { a->blocks[0].at (0, 0) = Cell {}; if (apart (x, play (*a, len)) > 1e-5) add ("written out it differs"); }
     }
     check ("a longer pattern repeats its bars, all lanes and settings, each bar its own; a bar set or cleared leaves the others; live, bounced and written out alike");
+    // 11. (PW.13) in a song whose effects are late: in time with the tracker wherever they are; tried out with the song stopped, at once; the page's marker is what is heard
+    {
+        struct Late : Effect { std::vector<float> a, b; size_t w = 0; explicit Late (int k) : a ((size_t) k), b ((size_t) k) {} void prepare (double) override {} void reset() override { std::fill (a.begin(), a.end(), 0.0f); std::fill (b.begin(), b.end(), 0.0f); } int latency() const override { return (int) a.size(); }
+                               void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) { std::swap (l[i], a[w]); std::swap (r[i], b[w]); if (++w >= a.size()) w = 0; } } };
+        static constexpr int kLate = 4000; auto late = [] (FxSlot& f) { f.type = FxType::Plugin; f.pluginKey = f.pluginName = "LATE"; };
+        for (int where = 0; where < 8; ++where) for (bool direct : { false, true }) for (int how = 0; how < 5; ++how)
+        {
+            auto s = song(); auto& k = kit (*s); k.setLane (0, tick(), "T"); for (int l = 0; l < 32; l += 4) k.pattern[0].at (0, l).vel = 127; k.compile (0); auto& m = s->mixer;
+            if (where == 1) late (m.slot (trackSlot (0, 0))); if (where == 2) late (m.slot (trackSlot (4, 0))); if (where == 3) { late (m.ret[0].inserts[0]); m.ch[8].send[0] = 0.5f; } if (where == 4) { m.trackDest[1] = 1; late (m.group[0].inserts[0]); } if (where == 5) late (m.inst[1][0]); if (where == 6) late (m.master.inserts[0]); if (where == 7) { late (m.slot (trackSlot (4, 0))); late (m.master.inserts[0]); late (m.inst[1][0]); }
+            // how - 0: the song has the pattern; 1: PLAY on the page while the song plays; 2: the same, the track you are on muted; 3: PLAY with the song stopped; 4: one drum tried out
+            if (how == 0) s->blocks[0].at (0, 4) = trig (0);
+            auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr, {}); }; p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<Late> (kLate); };
+            p->setSong (s.get()); p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (m); p->jamTrack = 4; p->directAudition = direct; if (how == 2) p->mute[4] = true; if (how < 3) p->playBlock (0);
+            auto* lab = dynamic_cast<DrumLabSynth*> (p->synths().at (LAB)); const int total = 256 * 500, press = 256 * 80; std::vector<float> l ((size_t) total), r = l; std::vector<int> steps;
+            for (int d = 0; d < total; d += 256)
+            {
+                if (d == press && (how == 1 || how == 2 || how == 3)) { lab->joinSong(); p->jamNoteOn (37, LAB); } if (d == press && how == 4) { p->routeLab (LAB, false); lab->hearLane (0, 127, 0); }
+                p->render (l.data() + d, r.data() + d, 256); for (int i = 0; i < 256; ++i) steps.push_back (lab->shownAt (d + i - p->labLatency (LAB)).step);
+            }
+            Out o { l, r }; const auto got = starts (o); const int whole = p->latencySamples(), rest = p->mixer().returnStemOffset(); const std::string at = " (late effect " + std::to_string (where) + (direct ? ", direct" : "") + ", way " + std::to_string (how) + ")";
+            if (where > 0 && whole < kLate) add ("the test's own effect isn't late" + at); if (got.empty()) { add ("nothing heard" + at); continue; }
+            if (how < 3) { for (int g : got) { const double line = (g - whole) / L; if (std::abs (line - std::round (line)) * L > 2 || (int) std::lround (line) % 4 != 0) { add ("a hit at " + std::to_string (g - whole) + ": line " + std::to_string (line) + ", not on the song's beat" + at); break; } } }
+            else { const int waited = got[0] - press; if (waited > std::max (240 + rest, 0) + (whole - rest <= 240 ? whole - rest : 0) + 30) add ("heard " + std::to_string (waited) + " samples after the key, " + std::to_string (rest) + " of them the master's" + at); }
+            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = steps[(size_t) got[n] + 3]; st < 0 || st % 4 != 0 || steps[(size_t) got[n] - 40] == st) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
+        }
+        check ("in a song with late effects (track, its own track, return, group, instrument, master): in time with the song, at once when it is stopped, the marker with the sound");
+    }
+    // 16. (PW.13) rolls of 2 to 16 hits over 1 to 16 steps, flat and fading: every hit struck, at its place and its level; bounced and written out alike, or refused with the reason
+    {
+        for (int over : { 1, 2, 3, 4, 6, 8, 12, 16 }) for (int h = 2; h <= 16; ++h)
+        {
+            auto s = song(); auto& k = kit (*s); auto in = tick(); in.data.resize (30); k.setLane (0, in, "T"); auto& t = k.pattern[0].at (0, 4); t.vel = 127; t.hits = (uint8_t) h; t.over = (uint8_t) over; if (h % 3 == 1) t.shape (30, 120); else if (h % 3 == 2) t.shape (120, 30); k.compile (0); s->blocks[0].at (0, 0) = trig (0); const auto x = play (*s, (int) (L * 30)); const auto got = starts (x); const std::string at = std::to_string (h) + " over " + std::to_string (over);
+            if ((int) got.size() != h) { add (at + ": " + std::to_string (got.size()) + " hits heard"); continue; }
+            double off = 0, wrong = 0, one = 0; for (int q = 0; q < h; ++q) { off = std::max (off, std::abs (got[(size_t) q] - 1 - L * (4 + (double) q * over / h))); double pk = 0; for (int n = got[(size_t) q]; n < got[(size_t) q] + 50; ++n) pk = std::max (pk, (double) std::abs (x.l[(size_t) n])); const double lv = DrumKit::levelOf (t.hitVel (q)); if (q == 0) one = pk / lv; wrong = std::max (wrong, std::abs (pk / lv / one - 1)); }
+            if (off > 2) add (at + ": " + std::to_string (off) + " samples off"); if (wrong > 0.01) add (at + ": a hit's level is " + std::to_string (wrong * 100) + "% off");
+        }
+        // eight hits over eight steps, fading: as eight notes with those velocities, the whole drum each time; played, bounced, copied to another bar, written out
+        auto two = [&] (bool roll, bool inside = false) { auto s = song(); auto& k = kit (*s); auto in = drum (6); in.volEnv = { true, 0.002f, 0.09f, 0.3f, 0.05f }; in.filter = FilterType::LowPass; in.cutoff = 3000; in.filterEnvAmount = 2; k.setLane (0, in, "D"); DrumStep r; r.vel = 120; r.hits = (uint8_t) (inside ? 3 : 8); r.over = (uint8_t) (inside ? 1 : 8); r.shape (20, 120); if (roll) k.pattern[0].at (0, 4) = r; else for (int q = 0; q < 8; ++q) k.pattern[0].at (0, 4 + q).vel = (uint8_t) r.hitVel (q); k.pattern[0].setBar (1, k.pattern[0].bar (0)); k.compile (0); s->blocks[0].at (0, 0) = trig (0); return s; };
+        const int len = (int) (L * 32) - 64; const auto a = two (true), b = two (false); const auto x = play (*a, len); if (peak (x) < 0.05 || apart (x, play (*b, len)) != 0) add ("a fading roll isn't its notes one by one");
+        auto bn = drumBounceSong (*a, LAB, 0); if (apart (x, play (*bn.song, len)) > 1e-5) add ("bounced it differs");
+        DrumExportAsk q; q.instrument = LAB; q.block = 1; q.addTracks = true; { auto w = two (true); const auto pl = planDrumExport (*w, q); if (! pl.ok || ! applyDrumExport (*w, q, pl)) add ("written out: " + (pl.why.empty() ? std::string ("no") : pl.why[0])); else { w->sequence = { 1 }; const auto y = play (*w, len, 512, {}, true); if (apart (x, y) > 1e-5) add ("written out it differs by " + std::to_string (apart (x, y))); } }
+        { auto w = two (true, true); const auto pl = planDrumExport (*w, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("FADES INSIDE ONE LINE") == std::string::npos) add ("a fade inside one line isn't refused"); }
+    }
+    check ("rolls of 2 to 16 hits over 1 to 16 steps, flat, up and down: every hit at its place and level, the whole drum; bounced and written out alike, or refused with the reason");
+    // 17. (PW.13) FOLLOW SONG GROOVE: off, straight as ever whatever the song's GROOVE; on, each step where a note of the tracker would be on that line and track, once; bounced and written out alike
+    {
+        for (int g = 1; g < kGrooveKinds; ++g) for (int amount : { 50, 100 }) for (int pos : { 0, 4 })
+        {
+            const std::string at = std::string (grooveName ((GrooveKind) g)) + " " + std::to_string (amount) + "% from line " + std::to_string (pos); PaulaOptions o = clean(); o.crunch8ch = false; const int len = (int) (L * 32) - 64;
+            auto lab = song (32), notes = song (32); auto& k = kit (*lab); std::mt19937 rnd ((unsigned) g); for (int l = 0; l < 16; ++l) { auto in = drum (l % 5); in.data.resize (1500); if (l % 3 == 0) in.volEnv = { true, 0.001f, 0.03f, 0.4f, 0.02f }; k.setLane (l, in, "D" + std::to_string (l)); notes->instruments[(size_t) l] = k.song.instruments[(size_t) l]; }
+            for (int s = 0; s < 32; ++s) for (int l = 0; l < 16; ++l) if (rnd() % 3 == 0) { DrumStep st; st.vel = (uint8_t) (30 + rnd() % 98); if (rnd() % 6 == 0) st.late = (uint8_t) (1 + rnd() % 4); k.pattern[0].at (l, s) = st; auto c = DrumKit::cellFor (st, l); if (st.late > 0) { c.cmd2 = 0xE; c.param2 = (uint8_t) (0xD0 | st.late); } if (s + pos < 32) notes->blocks[0].at (s + pos, l) = c; }
+            k.compile (0); lab->blocks[0].at (pos, 0) = trig (0); for (auto* s : { lab.get(), notes.get() }) { s->grooveKind = (uint8_t) g; s->grooveAmount = amount; }
+            notes->noteTimingLegacy = lab->noteTimingLegacy = false; lab->drumLabGroove = true; const auto x = play (*lab, len, 512, {}, false, 48000, o), y = play (*notes, len, 512, {}, false, 48000, o); if (peak (y) < 0.05 || apart (x, y) > 1e-5) add (at + ": not where the tracker's notes are, " + std::to_string (apart (x, y)));
+            for (int chunk : { 100, 0 }) if (apart (x, play (*lab, len, chunk, {}, false, 48000, o)) > 1e-5) add (at + ": buffers of " + std::to_string (chunk));
+            lab->drumLabGroove = false; if (pos == 0 && g != (int) GrooveKind::Humanise) { const auto off = play (*lab, len, 512, {}, false, 48000, o); lab->grooveKind = 0; if (apart (off, play (*lab, len, 512, {}, false, 48000, o)) != 0) add (at + ": OFF isn't straight"); lab->grooveKind = (uint8_t) g; }
+            if (pos == 0) { lab->drumLabGroove = true; auto bn = drumBounceSong (*lab, LAB, 0); const auto live = play (*lab, len, 512, {}, false, 48000, o); if (const double w = apart (live, play (*bn.song, len, 512, {}, false, 48000, o)); w > 1e-5) add (at + ": bounced it differs by " + std::to_string (w)); }
+        }
+        // written out: four lanes with rolls over several steps; the groove on every kind; followed or not, what is heard stays (within what the plan says is close)
+        for (int g = 1; g < kGrooveKinds; ++g) for (bool on : { true, false }) for (auto how : { DrumExport::SeparateTracks, DrumExport::KickSnare })
+        {
+            const std::string at = std::string ("written out, ") + grooveName ((GrooveKind) g) + (on ? ", followed" : ", straight") + (how == DrumExport::KickSnare ? ", KICK + SNARE" : ""); auto s = song (32); s->numTracks = 12; s->noteTimingLegacy = false; s->grooveKind = (uint8_t) g; s->grooveAmount = 100; s->drumLabGroove = on; auto& k = kit (*s); const char* nm[] = { "Kick", "Snare", "Hat", "Ride" };
+            for (int l = 0; l < 4; ++l) { auto in = tick(); in.data.resize (40); k.setLane (l, in, nm[l]); } for (int i = 0; i < 32; ++i) { if (i % 8 == 1) k.pattern[0].at (0, i).vel = 127; if (i % 8 == 4) k.pattern[0].at (1, i).vel = 100; if (i % 4 == 3) k.pattern[0].at (2, i).vel = 90; } k.pattern[0].at (3, 10).vel = 120; k.pattern[0].at (3, 10).hits = 4; k.pattern[0].at (3, 10).over = 4; k.compile (0); s->blocks[1].at (0, 0) = trig (0);
+            auto live = std::make_unique<Song> (*s); live->sequence = { 1 }; s->blocks[1].at (0, 0) = Cell {}; DrumExportAsk q; q.instrument = LAB; q.block = 1; q.track = 2; q.how = how; q.addTracks = q.allowClose = true; const auto pl = planDrumExport (*s, q); if (how == DrumExport::KickSnare && ! pl.ok && ! pl.why.empty() && pl.why[0].find ("1/128") != std::string::npos) continue; if (! pl.ok || ! applyDrumExport (*s, q, pl)) { add (at + ": " + (pl.why.empty() ? std::string ("no") : pl.why[0])); continue; } s->sequence = { 1 };
+            const int len = (int) (L * 32) - 64; const auto a = starts (play (*live, len, 512, {}, true)), b = starts (play (*s, len, 512, {}, true)); const int note = on ? 0 : (int) (L * grooveOffset ((GrooveKind) g, 100, 0, 0));   // (straight: the pattern's own note goes with the groove, as it always did, and the pattern with it)
+            double off = a.size() == b.size() ? 0 : 1e9; for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) off = std::max (off, (double) std::abs (a[i] - note - b[i]));
+            const double may = pl.close > 0 ? L / 128 + 2 : 2; if (off > may) add (at + ": " + std::to_string (a.size()) + " hits live, " + std::to_string (b.size()) + " written, " + std::to_string (off) + " samples apart"); if (on && how == DrumExport::SeparateTracks && (g == 1 || g == 2 || g == 3) && pl.close > 0) add (at + ": said to be only close: " + pl.notes[0]);
+        }
+        { auto s = song (32); s->grooveKind = 1; s->grooveAmount = 100; s->drumLabGroove = true; auto& k = kit (*s); k.setLane (0, tick(), "T"); auto& t = k.pattern[0].at (0, 1); t.vel = 120; t.hits = 3; k.compile (0); DrumExportAsk q; q.instrument = LAB; q.block = 1; q.addTracks = true; const auto pl = planDrumExport (*s, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("GROOVE MOVES") == std::string::npos) add ("a roll on a swung line isn't refused"); s->blocks[0].at (0, 0) = trig (0); const auto got = starts (play (*s, (int) (L * 4))); if (got.size() != 3 || std::abs (got[0] - L * 1.667) > 3 || std::abs (got[2] - got[0] - L * 0.333 * 2 / 3) > 3) add ("a roll on a swung line: " + std::to_string (got.size())); }
+    }
+    check ("FOLLOW SONG GROOVE: off, straight; on, every step where the tracker's own note would be, never twice, any buffer; delays keep their place; bounced and written out alike, in every GROOVE");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

@@ -86,3 +86,9 @@ shared architecture, not by copying.
    - the PDF.
 4. Release candidate: a final screenshot refresh (everything rendered once), and a check that the documentation matches the
    build.
+
+## 8. As built (PW.13, 29 Dec 2026)
+
+`docs/manual-src/chapters/*.md` and `diagrams/*.svg` are the one source. `tools/make_docs.sh <ui2_test>` photographs the app with a song made for the manual (`manual_shots.inl`, `manual_song.inl`), reads the command table and the shortcuts out
+of that same build, and `tools/make_manual.py` makes HELP's `help.zip`, the web page and three PDFs. It stops if a marked control isn't in the picture, a shortcut or command isn't in the app, or something cancelled is described.
+Not built: What's New and checklists made from the registers (s5). Runs by hand, on Linux; no workflow was added.

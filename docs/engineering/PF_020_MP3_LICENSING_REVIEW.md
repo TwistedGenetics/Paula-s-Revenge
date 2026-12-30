@@ -55,3 +55,25 @@ If the answer to 1 is no, the alternative is **D** (Windows only), which is prob
 Search results consulted for this review: the LAME article on Wikipedia (licence history, patents, Audacity bundling);
 the JUCE documentation for `LAMEEncoderAudioFormat`; Debian's copyright file for LAME 3.100; a debian-legal thread quoting
 LAME's README licence note.
+
+## PW.13 (29 Dec 2026)
+
+LAME 4.1 is the current release; its licence, as packagers list it, is LGPL 2.0 or later, so the reasoning above stands. Point 2 has a proposal (vendored, hash-checked) and point 3 belongs to the
+first build that contains it. **Point 1, agreeing to ship it, is the only thing holding this back.** Engineering's reading is not legal advice. Specification s4 and s8 are up to date.
+
+## Compliance record: LAME 4.1 as shipped (30 Dec 2026, owner's approval of the same day)
+
+An engineer's reading of the files, not legal advice.
+
+| Licence asks | What the app does |
+|---|---|
+| `COPYING`: GNU Library General Public License, version 2. The compiled files say version 2 or later; `gain_analysis.c` says Lesser GPL | The licence text goes with every copy (`Contents/Resources/LAME`), unchanged |
+| Older notices inside files (`fft.c`, `util.c`) | Kept: the whole source goes with every copy |
+| Complete corresponding source, with the scripts that build it (s4) | The released archive, `CMakeLists.txt` and `config.h` are in the same app, so in the same disk image |
+| Notices of changes (s2) | No LAME file is changed; `SOURCE.md` says so |
+| No warranty; copyright notices | `SOURCE.md`, `COPYING` |
+| `LICENSE` asks for a credit with LAME's address | ABOUT, the manual, README's credits, INSTALL.txt, `SOURCE.md` |
+| The user may use a changed version | `SOURCE.md` says how to build and replace it |
+| Works that use the library (s5, s6) | Not a case here: LAME is a separate program, started with files; nothing of it is linked into the app |
+
+MP3's patents: section 2.

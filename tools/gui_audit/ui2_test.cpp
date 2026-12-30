@@ -20,6 +20,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Diagnostics.h"
+#include "Mp3Export.h"
 #include "engine/BuiltinSynths.h"
 #include "engine/Tg101Synth.h"   // (CP21 item 57)
 #include "engine/HelixSynth.h"
@@ -1788,12 +1789,12 @@ struct Ui2Test
             // ---- the grouped menu
             {
                 const auto menu = ed.buildAppMenu();
-                juce::StringArray heads, names; bool mp3Off = false, recentSub = false; int enabled = 0;
+                juce::StringArray heads, names; bool mp3On = false, recentSub = false; int enabled = 0;
                 for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
                 {
                     const auto& i = it.getItem();
                     if (i.isSectionHeader) heads.add (i.text); else if (! i.isSeparator) { names.add (i.text); if (i.isEnabled) ++enabled; }
-                    if (i.text.startsWith ("Export MP3")) mp3Off = ! i.isEnabled;
+                    if (i.text.startsWith ("Export MP3")) mp3On = i.isEnabled && i.action != nullptr;
                     if (i.text == "Recent Projects") recentSub = i.subMenu != nullptr;
                 }
                 check (heads == juce::StringArray { "PROJECT", "IMPORT & EXPORT", "EDITING & RECORDING", "DISPLAY & APPEARANCE", "AUDIO & MIDI", "HELP & SUPPORT" }, "the menu's six groups, in the approved order");
@@ -1802,7 +1803,7 @@ struct Ui2Test
                                  "Sample Recording...", "Purge Unused Blocks...", "Purge Unused Instruments...", "Grid Settings...", "CRT Effect", "Follow External Clock", "Shared Folder...", "Feedback Notes",
                                  "FX Command Reference...", "Diagnostics...", "Open Log Folder", "About Twisted Tracker", "All Commands..." })
                     if (! names.contains (n)) { has = false; line (juce::String ("        missing: ") + n); }
-                check (has && mp3Off && recentSub, "every approved entry is there; Export MP3 is shown as not available; Recent Projects is a list");
+                check (has && mp3On && recentSub, "every approved entry is there; Export MP3 can be chosen (PW.13); Recent Projects is a list");
                 // entries do what the keys do
                 const bool wasNotes = ed.getNotes().isOpen();
                 for (juce::PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text == "Song Notes" && it.getItem().action) it.getItem().action();
@@ -7131,6 +7132,7 @@ struct Ui2Test
     #include "drumlab_tests.inl"
     #include "pw11_tests.inl"
     #include "pw12_tests.inl"
+    #include "pw13_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12426,6 +12428,8 @@ int main (int argc, char** argv)
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
         { "mf007Spectra", false, [&] { Ui2Test::mf007Spectra (out); } },   // (Mac feedback MF-007)
         { "pw7Shots", false, [&] { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); } },   // (evidence: on its own)
+        { "pw13Help", true, [&] { Ui2Test::pw13Help (out); } }, { "pw13Lab", true, [&] { Ui2Test::pw13Lab (out); } }, { "pw13Mp3", true, [&] { Ui2Test::pw13Mp3 (out); } },   // (PF-024: the manual in HELP)
+        { "manualData", false, [&] { Ui2Test::manualData (out); } },   // (PF-024: the commands and shortcuts for tools/make_manual.py)
         { "wp3Audio", false, [&] { Ui2Test::wp3Audio (out); } },   // (R05: a timing study, on its own; never part of the acceptance run)
         { "shortcutInventory", false, [&] { Ui2Test::shortcutInventory (out); } },   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)
     };

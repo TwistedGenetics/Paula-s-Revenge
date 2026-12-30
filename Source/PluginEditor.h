@@ -167,6 +167,8 @@ public:
     std::unique_ptr<juce::TextEditor> songNameEdit;
     void exportMod();
     void exportWav();
+    juce::File mp3Start();
+    void exportMp3();   // (PF-020) which quality, where, then ProjectControl::makeMp3
     void exportSamples();
     void setFullVelocity (bool on);                   // FULL VEL: ignore the controller's velocity (play at 127)
     void setFollowInstrument (bool on);
@@ -453,6 +455,7 @@ public:
     void chooseAutomationTiming();
     void setAutomationTiming (bool legacy);
     static juce::String automationTimingText (const prv::Song&);
+    static bool notesLegacy (const prv::Song&);
     static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)

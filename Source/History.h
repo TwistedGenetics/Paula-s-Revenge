@@ -72,11 +72,11 @@ private:
         std::array<std::string, prv::kMaxTracks> trackNames;   // (Beta 3)
         std::string notes;                                      // (Beta 3.1)
         bool tableCommands2 = true;                             // (Test Build 6, D1: NEW TABLE COMMANDS)
-        bool noteTimingLegacy = false;
+        bool noteTimingLegacy = false, lateLevelLegacy = false;
         bool automationLegacy = false;                          // (NEW-062 Option B: the lanes' timing)
         prv::ChordTable chords; bool chordsLegacy = false;   // (the song's chord table)
         prv::CvSource cvSources[prv::kCvSources]; float cvFullScale = 10.0f; int cvDelayMs = 0;   // (the CV SOURCES page)
-        uint8_t grooveKind = 0; int grooveAmount = 50;
+        uint8_t grooveKind = 0; int grooveAmount = 50; bool drumLabGroove = false;
     };
     struct Structure { std::vector<prv::Block> blocks; std::vector<int> sequence; std::vector<prv::SongSection> sections; prv::ChordTable chords; bool chordsLegacy = false;
                        // (Beta 3) each instrument's PHRASES: they point at blocks by number, so an edit that renumbers blocks (DELETE BLOCK,

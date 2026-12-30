@@ -2,6 +2,8 @@
 #include "ui/ProjectControl.h"
 #include "PluginEditor.h"
 #include "Prefs.h"
+#include "Mp3Export.h"
+#include "project/Installer.h"
 #include "SongFile.h"
 #include "engine/HelixSynth.h"
 #include "engine/SongOps.h"
@@ -70,6 +72,23 @@ struct ProjectControl::PreviewJob : RenderJob
         for (const auto& n : notMade) leftOut.add (n);
     }
 };
+// ---- (PF-020, owner 30 Dec 2026) EXPORT MP3: rendered as RENDER WAV renders it (into the system's temporary folder), then LAME's own program makes the MP3
+struct ProjectControl::Mp3Job : RenderJob
+{
+    Mp3Job() : RenderJob ("EXPORT MP3") {}
+    std::unique_ptr<Song> song; PaulaOptions opts; double rate = 48000.0; juce::File to; int quality = 0; mp3::Tags tags;
+    std::function<std::unique_ptr<Effect> (int, const FxSlot&, double)> fx; std::function<std::unique_ptr<PluginSynth> (int, const Instrument&, double)> syn;
+    std::vector<juce::String> notMade; juce::StringArray leftOut; std::atomic<bool> encoding { false }; bool ok = false; juce::String why;
+    void render() override
+    {
+        const juce::TemporaryFile held ("tt.wav"); const auto wav = held.getFile(); juce::StringArray cv; const auto all = progressFn();
+        const std::function<bool (double)> first = [&all] (double p) { return all (p * 0.85); }, second = [&all] (double p) { return all (0.85 + p * 0.15); };
+        ok = renderSongToWav (*song, opts, rate, wav, why, fx, syn, false, &leftOut, &cv, nullptr, &first);
+        for (const auto& f : cv) wav.getSiblingFile (f).deleteFile();   // (control voltages aren't music)
+        if (ok) { encoding = true; ok = mp3::encode (wav, to, mp3::qualities[quality], tags, second, why); }
+        for (const auto& n : notMade) leftOut.add (n);
+    }
+};
 
 ProjectControl::ProjectControl (PaulaEditor& e, PaulaProcessor& p)
     : page (*this), ed (e), proc (p), pool (juce::ThreadPoolOptions{}.withThreadName ("PRV PROJECT").withNumberOfThreads (1).withThreadStackSizeBytes (8 << 20))
@@ -83,6 +102,7 @@ ProjectControl::~ProjectControl()
     if (opening != nullptr) opening->store (true);
     if (job != nullptr) { job->cancelled = true; RenderJob::release (std::move (job), 2000); }
     if (preview != nullptr) { preview->cancelled = true; RenderJob::release (std::move (preview), 2000); }
+    if (mp3Job != nullptr) { mp3Job->cancelled = true; RenderJob::release (std::move (mp3Job), 2000); }
     pool.removeAllJobs (true, 20000);   // (what it is writing is finished or taken back; reads of a folder that hangs are elsewhere: watch())
     setAssetMap ({});
 }
@@ -867,6 +887,35 @@ void ProjectControl::archiveOpened (const OpenedArchive& a, bool loaded)
 }
 
 // ============================================================================ Latest Preview.wav
+void ProjectControl::makeMp3 (const juce::File& to, int quality)
+{
+    if (RenderJob::live() > 0) { say ("NOT MADE: " + RenderJob::busyText()); return; }
+    if (! mp3::program().existsAsFile()) { say ("NOT MADE: THE MP3 ENCODER ISN'T IN THIS COPY OF THE APP. RENDER WAV STILL WORKS"); return; }
+    proc.capturePluginStates(); mp3Job = std::make_unique<Mp3Job>(); auto& j = *mp3Job; j.song = std::make_unique<Song> (proc.song); j.to = to; j.quality = juce::jlimit (0, mp3::kQualities - 1, quality);
+    proc.withLock ([&] { j.opts = proc.player.options; }); j.rate = mp3::rateFor (proc.getSampleRate());
+    j.tags = { juce::String (proc.song.name).trim(), proc.song.speed == 6 ? proc.song.tempo : 0, "Twisted Tracker " + appVersion() + ", LAME 4.1" }; if (j.tags.title.isEmpty()) j.tags.title = to.getFileNameWithoutExtension();
+    holdPlugins (j.held, *j.song, j.rate, proc.pluginFactory(), proc.synthFactory(), j.notMade, j.fx, j.syn);
+    mp3Hidden = false; mp3Shown = -1; j.go (false); showMp3();
+}
+void ProjectControl::stopMp3() { if (mp3Job != nullptr) { mp3Job->requestStop(); say ("STOPPING - WHAT WAS THERE STAYS AS IT WAS"); showMp3(); } }
+void ProjectControl::showMp3()
+{
+    if (mp3Job == nullptr) return; juce::WeakReference<ProjectControl> w (this); auto& j = *mp3Job; const double p = juce::jlimit (0.0, 1.0, j.prog.load());
+    Sheet::Content c; c.title = "MAKING " + j.to.getFileName().toUpperCase(); c.progress = p; bool amber = false; const auto foot = j.stopAsked() || j.stuckSeconds() > RenderJob::slowAfter ? j.footer ("MP3", amber) : juce::String();
+    c.lines.push_back ({ foot.isNotEmpty() ? foot : juce::String (juce::roundToInt (p * 100)) + "%", 20, amber ? boardcol::amber : boardcol::text });
+    c.lines.push_back ({ "Playing the song into a file", 19, boardcol::text, true, j.encoding ? 2 : 1 }); c.lines.push_back ({ juce::String ("Making the MP3, ") + mp3::qualities[j.quality].tag, 19, boardcol::text, true, j.encoding ? 1 : 0 });
+    c.lines.push_back ({ "You can keep playing and working. Changes you make now aren't in this MP3.", 18, boardcol::soft }); c.fieldsAfter = 99;
+    c.keys.push_back ({ "CARRY ON WORKING", [w] { if (w != nullptr) { w->mp3Hidden = true; w->sheet.close(); w->say ("THE MP3 GOES ON - THE STATUS LINE SAYS WHEN IT IS DONE. EXPORT MP3 IN THE MENU SHOWS IT AGAIN"); } }, true });
+    c.keys.push_back ({ "STOP", [w] { if (w != nullptr) w->stopMp3(); }, false, true }); c.onEscape = c.keys[0].fn; sheet.show (ed, std::move (c));
+}
+void ProjectControl::tickMp3()
+{
+    if (mp3Job == nullptr) return; const auto title = "MAKING " + mp3Job->to.getFileName().toUpperCase();
+    if (! mp3Job->finished()) { const double p = mp3Job->prog.load(); if (std::abs (p - mp3Shown) > 0.004 || mp3Job->stopAsked() || mp3Job->stuckSeconds() > RenderJob::slowAfter) { mp3Shown = p; if (! mp3Hidden && sheet.isShowing (title)) showMp3(); } return; }
+    const bool ok = mp3Job->ok; const auto why = mp3Job->why, left = mp3Job->leftOut.joinIntoString (", "), tag = juce::String (mp3::qualities[mp3Job->quality].tag); const auto to = mp3Job->to; const bool asked = mp3Job->stopAsked();
+    RenderJob::release (std::move (mp3Job), 1000); mp3Job.reset(); if (sheet.isShowing (title)) sheet.close();
+    say (ok ? "MADE " + to.getFileName() + ", " + tag + ", " + sizeText (to.getSize()) + ", IN " + to.getParentDirectory().getFullPathName() + (left.isEmpty() ? juce::String() : " - LEFT OUT: " + left) : asked ? juce::String ("STOPPED: NO MP3 WAS MADE") : "NO MP3: " + why);
+}
 void ProjectControl::previewAsk()
 {
     if (preview != nullptr || job != nullptr || RenderJob::live() > 0 || sheet.isVisible() || ed.choice.isShowing()) return;
@@ -912,6 +961,7 @@ void ProjectControl::tick()
             }
         }
     }
+    tickMp3();
     if (preview != nullptr && preview->finished())
     {
         const bool ok = preview->ok; const auto why = preview->why; const auto left = preview->leftOut.joinIntoString (", ");

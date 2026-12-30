@@ -57,3 +57,19 @@ it lists are real. Whether they are heard is for listening.
    the measured differences are largest.
 
 Engineering prepares nothing in `Source/` until 1–3 are answered.
+
+## 4. PW.13: evidence added (29 Dec 2026; still nothing in `Source/`)
+
+| Question | Now | Source |
+|---|---|---|
+| Mixing rates | **Settled.** 15,768 and 28,867 Hz are an NTSC Amiga's clock (3,579,545 / 227 and / 124). The same periods on a **PAL** Amiga (3,546,895 Hz) give **15,625** and **28,604 Hz**, which is what a UK machine played | Soundstudio documentation (as indexed), arithmetic |
+| HQ | 5-8 channel mode at the higher rate, about twice the processor load; 7-8 channels asked for a 68020 | OctaMED V5 manual |
+| Volume of a pair | One hardware volume per split channel; independent volumes came only with Soundstudio's Mix mode | Soundstudio documentation, V4 / V5 manuals, secondary accounts |
+| How many channels split | 5 tracks: one; 8 tracks: all four | V4 manual |
+| Sample depth in split channels | halved samples: 7 bits each | Soundstudio documentation |
+| Tempo | with split channels the primary tempo only runs 1-10; the buffer length changes with it | V5 manual |
+| **Which tracks pair, and on which side** | **Open** | the V4 table is unverified |
+| **The mixer's rounding** | **Open** | needs a recording or a reference emulator |
+
+Some pages (Aminet mirrors, forums) refuse automated access and were not read. **Next, in order:** DSP-Lab checks the model at the PAL rates and settles the two open lines; the owner
+chooses a shared volume per pair (as the original) or one per track (a departure, said so); then engineering builds the option beside GRIT. No claim of authenticity before that.

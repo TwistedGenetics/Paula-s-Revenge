@@ -587,7 +587,7 @@ namespace
     }
     bool applyDrumLabs (const juce::MemoryBlock& body, Song& s, juce::String& why)
     {
-        juce::MemoryInputStream r (body, false); if (r.getNumBytesRemaining() < 2) return false; const int layout = r.readByte(); if (layout != 1 && layout != 2) return false;
+        juce::MemoryInputStream r (body, false); if (r.getNumBytesRemaining() < 2) return false; const int layout = r.readByte(); if (layout < 1 || layout > 3) return false;
         const int n = (uint8_t) r.readByte(); if (n < 1) return false; int prev = -1;
         for (int k = 0; k < n; ++k)
         {
@@ -1595,6 +1595,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
             juce::MemoryOutputStream c; c.writeByte (1); c.writeByte (1);
             chunks.push_back ({ "NTIM", true, c.getMemoryBlock() });
         }
+        // "NVOL" (REQUIRED; NEW-105): late notes at the level written - a corrected song that has some only. An earlier build would play them at full: it refuses the song
+        if (! song.lateLevelLegacy && song.usesLateLevel()) { juce::MemoryOutputStream c; c.writeByte (1); c.writeByte (1); chunks.push_back ({ "NVOL", true, c.getMemoryBlock() }); }
         // "IREC" (REQUIRED; Production Workflow PW08): the instruments a bounce mode made, played AS RECORDED - only when there are any.
         // An earlier build would play them through the Amiga sides and the voice model again (twice): it refuses the song
         if (song.usesAsRecorded())
@@ -1632,14 +1634,15 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (auto [m, i] : list) { c.writeByte ((char) m); c.writeByte ((char) i); }
             chunks.push_back ({ "MNIN", true, c.getMemoryBlock() });
         }
-        // "DLAB" (REQUIRED; item 34): the DRUM LABs - layout 1 (2: PW.12, only when a kit has a one-bar pattern, a roll over several steps or a lane's role), how many; for each, in order: its instrument, when patterns change, MUTE and SOLO, its eight patterns (bars, and
+        // "DLAB" (REQUIRED; item 34): the DRUM LABs - layout 1 (2: PW.12, only when a kit has a one-bar pattern, a roll over several steps or a lane's role; 3: PW.13, only with a roll of more than 6 hits, over other lengths than 1, 2 or 4 steps, or that fades), how many; for each, in order: its instrument, when patterns change, MUTE and SOLO, its eight patterns (bars, and
         // the steps that are on), and its lanes as a song of their own. An earlier build would have an instrument without sound there: it refuses the song
         if (song.usesDrumLab())
         {
-            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.isDrumLab(); const int layout = song.usesDrumLabPw12() ? 2 : 1; c.writeByte ((char) layout); c.writeByte ((char) n);
+            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.isDrumLab(); const int layout = song.usesDrumLabPw13() ? 3 : song.usesDrumLabPw12() ? 2 : 1; c.writeByte ((char) layout); c.writeByte ((char) n);
             for (int i = 0; i < kMaxInstruments; ++i) if (const auto* k = song.instruments[(size_t) i].kit.get(); song.instruments[(size_t) i].isDrumLab()) { c.writeByte ((char) i); writeKit (c, *k, layout); }
-            if (layout == 2) { juce::MemoryOutputStream m; m.writeByte (2); chunks.push_back ({ "DLB2", true, m.getMemoryBlock() }); }   // (so PW.11 says it needs a newer version, not that the file is damaged)
+            if (layout >= 2) { juce::MemoryOutputStream m; m.writeByte ((char) layout); chunks.push_back ({ layout == 3 ? "DLB3" : "DLB2", true, m.getMemoryBlock() }); }   // (so PW.11 says it needs a newer version, not that the file is damaged)
             chunks.push_back ({ "DLAB", true, c.getMemoryBlock() });
+            if (song.drumLabGroove) { juce::MemoryOutputStream g; g.writeByte (1); chunks.push_back ({ "DLGR", true, g.getMemoryBlock() }); }   // (REQUIRED; PW.13: FOLLOW SONG GROOVE - an earlier build would play its steps straight)
         }
         // "IBNK" / "MBNK" (REQUIRED; Modulation V4): the instruments' banks and the mixer's. An earlier build would play the song without their
         // modulation: it refuses the song
@@ -1903,20 +1906,20 @@ void writePattern (juce::OutputStream& o, const DrumPattern& p, int layout)
 {
     int on = 0; for (const auto& s : p.steps) on += s.on();
     o.writeByte ((char) p.bars); o.writeShortBigEndian ((short) on);
-    for (size_t i = 0; i < p.steps.size(); ++i) if (const auto& s = p.steps[i]; s.on()) { o.writeShortBigEndian ((short) i); for (int v : { (int) s.vel, (int) s.pitch, (int) s.hits, (int) s.late, (int) s.cmd, (int) s.param }) o.writeByte ((char) v); if (layout >= 2) o.writeByte ((char) s.over); }
+    for (size_t i = 0; i < p.steps.size(); ++i) if (const auto& s = p.steps[i]; s.on()) { o.writeShortBigEndian ((short) i); for (int v : { (int) s.vel, (int) s.pitch, (int) s.hits, (int) s.late, (int) s.cmd, (int) s.param }) o.writeByte ((char) v); if (layout >= 2) o.writeByte ((char) s.over); if (layout >= 3) { const bool f = s.shaped(); o.writeByte ((char) (f ? s.from : 0)); o.writeByte ((char) (f ? s.to : 0)); } }
 }
 bool readPattern (juce::InputStream& r, DrumPattern& p, int layout)
 {
     if (r.getNumBytesRemaining() < 3) return false;
     const int bars = r.readByte(), on = (uint16_t) r.readShortBigEndian(); if (bars != 2 && bars != 4 && bars != 8 && ! (bars == 1 && layout >= 2)) return false;
-    DrumPattern got; got.setBars (bars); if (on > (int) got.steps.size() || r.getNumBytesRemaining() < on * (layout >= 2 ? 9 : 8)) return false;
+    DrumPattern got; got.setBars (bars); if (on > (int) got.steps.size() || r.getNumBytesRemaining() < on * (layout >= 3 ? 11 : layout >= 2 ? 9 : 8)) return false;
     int prev = -1;
     for (int k = 0; k < on; ++k)
     {
         const int at = (uint16_t) r.readShortBigEndian(); if (at <= prev || at >= (int) got.steps.size()) return false; prev = at;
-        DrumStep s; s.vel = (uint8_t) r.readByte(); s.pitch = (int8_t) r.readByte(); s.hits = (uint8_t) r.readByte(); s.late = (uint8_t) r.readByte(); s.cmd = (uint8_t) r.readByte(); s.param = (uint8_t) r.readByte(); if (layout >= 2) s.over = (uint8_t) r.readByte();
-        if (s.over != 1 && s.over != 2 && s.over != 4) return false;
-        if (s.vel < 1 || s.vel > 127 || s.pitch < -24 || s.pitch > 24 || s.hits < 1 || s.hits > kDrumMaxHits || s.late > kDrumMaxLate) return false;
+        DrumStep s; s.vel = (uint8_t) r.readByte(); s.pitch = (int8_t) r.readByte(); s.hits = (uint8_t) r.readByte(); s.late = (uint8_t) r.readByte(); s.cmd = (uint8_t) r.readByte(); s.param = (uint8_t) r.readByte(); if (layout >= 2) s.over = (uint8_t) r.readByte(); if (layout >= 3) { s.from = (uint8_t) r.readByte(); s.to = (uint8_t) r.readByte(); }
+        if (layout >= 3 ? s.over < 1 || s.over > kDrumMaxOver || s.from > 127 || s.to > 127 || (s.from == 0) != (s.to == 0) || (s.from > 0 && s.vel != std::max (s.from, s.to)) : s.over != 1 && s.over != 2 && s.over != 4) return false;
+        if (s.vel < 1 || s.vel > 127 || s.pitch < -24 || s.pitch > 24 || s.hits < 1 || s.hits > (layout >= 3 ? kDrumMaxHits : 6) || s.late > kDrumMaxLate) return false;
         knownOrNone (s.cmd, s.param, 43); got.steps[(size_t) at] = s;
     }
     p = std::move (got); return true;
@@ -1955,25 +1958,25 @@ bool readKit (juce::InputStream& r, DrumKit& k, juce::String& why, int layout)
 }
 bool saveKitFile (const DrumKit& k, const juce::File& file, juce::String& error)
 {
-    juce::MemoryOutputStream o; { const int layout = k.needsPw12() ? 2 : 1; o.write (layout == 2 ? "PRVKIT2" : "PRVKIT1", 8); writeKit (o, k, layout); } file.getParentDirectory().createDirectory();
+    juce::MemoryOutputStream o; { const int layout = k.needsPw13() ? 3 : k.needsPw12() ? 2 : 1; o.write (layout == 3 ? "PRVKIT3" : layout == 2 ? "PRVKIT2" : "PRVKIT1", 8); writeKit (o, k, layout); } file.getParentDirectory().createDirectory();
     if (! file.replaceWithData (o.getData(), o.getDataSize())) { error = "COULDN'T WRITE " + file.getFileName().toUpperCase(); return false; } return true;
 }
 bool loadKitFile (const juce::File& file, DrumKit& k, juce::String& error)
 {
     juce::MemoryBlock mb; if (! file.loadFileAsData (mb)) { error = "COULDN'T READ " + file.getFileName().toUpperCase(); return false; }
-    juce::MemoryInputStream r (mb, false); char head[8] {}; if (r.read (head, 8) != 8 || (std::memcmp (head, "PRVKIT1", 8) != 0 && std::memcmp (head, "PRVKIT2", 8) != 0)) { error = "NOT A DRUM LAB KIT: " + file.getFileName().toUpperCase(); return false; }
+    juce::MemoryInputStream r (mb, false); char head[8] {}; if (r.read (head, 8) != 8 || (std::memcmp (head, "PRVKIT1", 8) != 0 && std::memcmp (head, "PRVKIT2", 8) != 0 && std::memcmp (head, "PRVKIT3", 8) != 0)) { error = "NOT A DRUM LAB KIT: " + file.getFileName().toUpperCase(); return false; }
     auto got = std::make_unique<DrumKit>(); juce::String why; if (! readKit (r, *got, why, head[6] - '0') || r.getNumBytesRemaining() != 0) { error = "THE KIT IS DAMAGED" + (why.isNotEmpty() ? " (" + why + ")" : juce::String()); return false; }
     k = std::move (*got); return true;
 }
 bool savePatternFile (const DrumPattern& p, const juce::File& file, juce::String& error)
 {
-    juce::MemoryOutputStream o; { bool two = p.bars == 1; for (const auto& s : p.steps) two = two || (s.on() && s.over > 1); o.write (two ? "PRVPAT2" : "PRVPAT1", 8); writePattern (o, p, two ? 2 : 1); } file.getParentDirectory().createDirectory();
+    juce::MemoryOutputStream o; { bool two = p.bars == 1; for (const auto& s : p.steps) two = two || (s.on() && s.over > 1); const int layout = p.needsPw13() ? 3 : two ? 2 : 1; o.write (layout == 3 ? "PRVPAT3" : two ? "PRVPAT2" : "PRVPAT1", 8); writePattern (o, p, layout); } file.getParentDirectory().createDirectory();
     if (! file.replaceWithData (o.getData(), o.getDataSize())) { error = "COULDN'T WRITE " + file.getFileName().toUpperCase(); return false; } return true;
 }
 bool loadPatternFile (const juce::File& file, DrumPattern& p, juce::String& error)
 {
     juce::MemoryBlock mb; if (! file.loadFileAsData (mb)) { error = "COULDN'T READ " + file.getFileName().toUpperCase(); return false; }
-    juce::MemoryInputStream r (mb, false); char head[8] {}; if (r.read (head, 8) != 8 || (std::memcmp (head, "PRVPAT1", 8) != 0 && std::memcmp (head, "PRVPAT2", 8) != 0) || ! readPattern (r, p, head[6] - '0') || r.getNumBytesRemaining() != 0) { error = "NOT A DRUM LAB PATTERN: " + file.getFileName().toUpperCase(); return false; } return true;
+    juce::MemoryInputStream r (mb, false); char head[8] {}; if (r.read (head, 8) != 8 || (std::memcmp (head, "PRVPAT1", 8) != 0 && std::memcmp (head, "PRVPAT2", 8) != 0 && std::memcmp (head, "PRVPAT3", 8) != 0) || ! readPattern (r, p, head[6] - '0') || r.getNumBytesRemaining() != 0) { error = "NOT A DRUM LAB PATTERN: " + file.getFileName().toUpperCase(); return false; } return true;
 }
 
 juce::MemoryBlock writeInstrument (const Song& song, int index)
@@ -2107,7 +2110,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -2881,7 +2884,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             s.mixer.mods.mod[i].x = x;
         }
     }
-    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveNoteTiming = false, haveGroupStrips = false, haveDuckGroups = false;
+    bool chunksTruncated = false, haveFxIds = false, haveModLinks = false, haveAutoTiming = false, haveNoteTiming = false, haveLateLevel = false, haveGroupStrips = false, haveDuckGroups = false;
     bool haveFades = false, haveThrows = false;   // (PF-007, PF-013)
     if (version >= 43)
     {
@@ -2890,13 +2893,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "NTIM", "DLB2", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "NTIM" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -2924,6 +2927,17 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
+            }
+            if (ch.tag == "NVOL")
+            {
+                const auto* b = static_cast<const char*> (ch.data.getData());
+                if (haveLateLevel || ch.data.getSize() != 2 || b[0] != 1 || b[1] != 1) { error = "This song's file is damaged: its late notes' level " + juce::String (haveLateLevel ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveLateLevel = true;
+            }
+            if (ch.tag == "DLGR")
+            {
+                if (s.drumLabGroove || ch.data.getSize() != 1 || *static_cast<const char*> (ch.data.getData()) != 1) { error = "This song's file is damaged: its DRUM LAB's groove " + juce::String (s.drumLabGroove ? "is in it twice" : "doesn't read") + "."; return false; }
+                s.drumLabGroove = true;
             }
             if (ch.tag == "NTIM")
             {
@@ -3058,6 +3072,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
     // and a song without any reads new lanes at the heard tick (nothing it holds can sound different)
     if (! haveAutoTiming) s.automationLegacy = s.usesLanes();
     if (! haveNoteTiming) s.noteTimingLegacy = s.usesNoteTiming();
+    s.lateLevelLegacy = ! haveLateLevel && s.usesLateLevel();
     // (item 34) a DRUM LAB whose kit isn't in the file at all: damaged - never opened as an empty one
     for (int i = 0; i < kMaxInstruments; ++i)
         if (const auto& in = s.instruments[(size_t) i]; in.pluginKey == kDrumLabKey && ! in.isDrumLab()) { error = "This song's file is damaged: instrument " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " is a DRUM LAB, but its kit isn't in it."; return false; }

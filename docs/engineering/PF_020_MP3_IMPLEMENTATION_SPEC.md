@@ -1,7 +1,7 @@
 # PF-020 — MP3 export: implementation specification (separate LAME executable)
 
-9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **A specification. Nothing is implemented**, and
-it will not be until the owner gives final approval to ship an LGPL component (PF_020_MP3_LICENSING_REVIEW.md, option A).
+9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **Approved by the owner on 30 December 2026 and implemented in PW.13: section 9 says what was built, and wins where it
+differs from the plan below** (PF_020_MP3_LICENSING_REVIEW.md, option A).
 The licensing notes are an engineer's reading, not legal advice.
 
 ## 1. What the user gets
@@ -57,14 +57,12 @@ The fault-injection hook that tests the WAV writer gains the encode steps (start
 
 ## 4. The encoder
 
-- **LAME 3.100** (the current release, 2017), built from source as the stand-alone `lame` program. No decoder front-ends,
-  no mpg123, no libsndfile: WAV in, MP3 out. Built with the same compilers as the app.
-- **Pinned and verified source:** the release archive `lame-3.100.tar.gz`, vendored into the repository under
-  `third_party/lame/` (about 1.5 MB) with its SHA-256 recorded in `third_party/lame/SOURCE.md`. CI checks the hash before
-  it builds. The checksum engineering has on record for that archive is
-  `ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e` — **recalled, not checked from here** (this
-  environment cannot reach SourceForge): it must be confirmed against an independent listing when the archive is added,
-  by the reviewer as well as by engineering.
+- **LAME 4.1** (9 December 2026; checked 29 December 2026), built from source as the stand-alone `lame` program. *Until PW.13 this said 3.100, "the current release": 4.0 came
+  in July 2026 with two security fixes, 4.1 in December with encoder corrections.* No decoder front-ends, no mpg123, no libsndfile: WAV in, MP3 out. Built with the same compilers as
+  the app.
+- **Pinned and verified source:** the release archive `lame-4.1.tar.gz`, vendored under `third_party/lame/` with its SHA-256 in `third_party/lame/SOURCE.md`; CI checks the hash
+  before it builds. SHA-256, from Homebrew's formula: `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`. The archive itself has not been fetched from here
+  (SourceForge can't be reached): it has to be attached by the owner or taken from a mirror he approves, then checked. (3.100's recalled checksum is confirmed by Conan's listing.)
 - Why vendored: the build can only fetch from GitHub and the package registries; a copy in the repository also *is* the
   source offer.
 - Which files are compiled is listed in `SOURCE.md`, and checked against the per-file licence list (a few files in the
@@ -108,3 +106,29 @@ Both builds happen in the existing macOS and Windows CI jobs: no new runner, no 
 2. An artist field: none, or a setting / song field?
 3. VBR level: V0 as specified, or V2 (smaller, about 190 kbit/s)?
 4. Vendoring 1.5 MB of LAME source into the repository: accepted?
+
+## 8. PW.13: tried on a real render, and what is left to decide (29 Dec 2026)
+
+Ubuntu's LAME 3.100, outside the repository, on a 180-second song: 4.1 has to be measured again when it is added.
+
+| Setting | Time | Decoded against the WAV |
+|---|---|---|
+| 320 kbit/s, `-q 0` | 12.1 s | same length to the sample, level within 0.05 dB |
+| **320 kbit/s, `-q 2` (proposed)** | **4.4 s** | the same |
+| V0 | 1.8 s | the same length; correlation 0.995 |
+
+A title with quotes, `$(x)` and accents went in as plain text: arguments are passed as a list, never through a shell.
+
+**One decision is the owner's:** may Twisted Tracker ship LAME as a separate program inside the app, under the LGPL, with its licence text, a credit and its source in the repository? Everything
+else in section 7 has a proposed default (V0 / 320 choice, artist left empty, source vendored) and needs no answer to start. Work after a yes: about 6 hours, and the next Mac build tests its signing.
+
+## 9. As built (PW.13, 30 Dec 2026)
+
+- **Qualities:** 320 (first), 256, 192, 128 CBR (`-q 2`), VBR `-V 0`. From the menu's Export MP3..., or RENDER WAV's last choice. The window starts in the EXPORTS folder.
+- **Source:** `lame-4.1.tar.gz`, 3,113,779 bytes, from github.com/enzo1982/lame (a LAME developer's mirror), release `RELEASE__4_1`. Its SHA-256 is the one Homebrew's formula has for the release (section 4), so it is the released file. `third_party/lame/CMakeLists.txt` checks it before every build. No LAME file is changed; `config.h` and the build file are ours, and are shipped.
+- **Where:** the program is `Contents/Helpers/lame`, where macOS signs nested programs with the app; its papers are in `Contents/Resources/LAME`: the licence, `SOURCE.md`, the whole source, the build file, `config.h`.
+- **The app writes the title itself** (ID3v2.3, UTF-16), so any alphabet works; the tempo only when SPEED is 6. No artist field.
+- **Plain C, no processor-specific routines:** about 140 times faster than playing here, and the same code on every Mac.
+- **Level:** at 192 and 128 LAME lowers the song by 0.3 and 0.4 dB, its own room against clipping. Left as LAME has it, and said in the manual.
+- **macOS and downloaded apps:** the app isn't notarised. Whether macOS lets a helper in an app the owner allowed by hand run can only be seen on his Mac; if it doesn't, the app says so and INSTALL.txt has the line that allows it.
+- **Windows:** not built yet; the app says so there and WAV works. To do before a Windows release.

@@ -136,6 +136,7 @@ private:
 public:
     std::function<void (int block, int track)> onEditPhrase;   // EDIT IT IN THE PATTERN: the pattern on that block and track
     void showPhrases (bool on);
+    std::function<void()> onPhrases;
     bool phrasesShown() const { return showingPhrases; }
     PhraseView& phraseView() { return phrases; }   // (tests)
 private:

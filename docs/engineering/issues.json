@@ -2550,6 +2550,20 @@
    "class_note": "Option B approved (CP13 independent review, 22 Dec 2026) and implemented in PW Checkpoint 14 (45c5c4b): the timing stored in the song (corrected for new songs; a song from before with lanes opens legacy and plays bit-identically - hash e53431477af8893b; REQUIRED ATIM chunk only for a corrected song with lanes); opt-in from right-click SONG, asked, undoable; DIAGNOSTIC shows it. Linux only (autotiming: corrected 4.7e-7 lines over ticks, rows, speeds, a break, block changes, a tempo change and the jump back; offline = live; COMPAT-020; ui2 NEW-062); native NOT RUN; owner confirmation pending."
   },
   {
+   "id": "NEW-105",
+   "title": "A note that GROOVE or Mxx makes late, with a volume (Cxx), plays at full volume: the Cxx is lost",
+   "priority": "L",
+   "location": "Source/engine/Player.cpp (Cxx is read with the line; the late note is struck after it, and starts at the instrument's volume)",
+   "disposition": "CONFIRMED",
+   "evidence": "Found while comparing the Drum Lab's FOLLOW SONG GROOVE with the same drums on tracks (30 Dec 2026): C20 with M40, or in a song with GROOVE, plays as C40. The same fault as NEW-103, for the other two ways to be late.",
+   "plan": "Right in new songs. A song from before that has such notes keeps its sound until its owner corrects it, by the same switch as NEW-102 and NEW-103 (right-click SONG). Saved with the required chunk NVOL (level 47), only when corrected and used.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.13 (30 Dec 2026): engine.notetiming 13-18, engine.drumlabfile, ui2_test pw13Lab; 300 songs from before play bit for bit as they did. Linux; native and owner confirmation pending."
+  },
+  {
    "id": "NEW-104",
    "title": "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo",
    "priority": "L",

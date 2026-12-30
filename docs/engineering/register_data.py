@@ -560,6 +560,12 @@ I('NEW-062', "Automation lanes are read one tick ahead of the playing row and ho
 
 # (PW.6 second Mac run 51800112596, 25 Dec 2026)
 # (PW-WP3, 25 Dec 2026)
+I('NEW-105', "A note that GROOVE or Mxx makes late, with a volume (Cxx), plays at full volume: the Cxx is lost", 'L',
+  'Source/engine/Player.cpp (Cxx is read with the line; the late note is struck after it, and starts at the instrument\'s volume)',
+  'CONFIRMED',
+  "Found while comparing the Drum Lab's FOLLOW SONG GROOVE with the same drums on tracks (30 Dec 2026): C20 with M40, or in a song with GROOVE, plays as C40. The same fault as NEW-103, for the other two ways to be late.",
+  "Right in new songs. A song from before that has such notes keeps its sound until its owner corrects it, by the same switch as NEW-102 and NEW-103 (right-click SONG). Saved with the required chunk NVOL (level 47), only when corrected and used.",
+  'G2', status='OPEN')
 I('NEW-104', "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo", 'L',
   'Source/ui/LogoMark.cpp (drawn as a component of its own; the still one with the top bar)',
   'CONFIRMED',
@@ -975,6 +981,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
+ "NEW-105":    ("CORRECTED", "PW.13 (30 Dec 2026): engine.notetiming 13-18, engine.drumlabfile, ui2_test pw13Lab; 300 songs from before play bit for bit as they did. Linux; native and owner confirmation pending."),
  "NEW-104":    ("CORRECTED", "PW.11 (29 Dec 2026): between passages the mark is drawn as the still one is, a plain colour and not a gradient. Passed on the Mac in the PW.11 studio build, run 52502560001; owner confirmation pending. In that test no movement was seen at all: PB-041, PW.12."),
  "NEW-103":    ("CORRECTED", "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending. Accepted by the owner in the PW.11 studio test, 29 Dec 2026 (native run 52502560001)."),
  "NEW-102":    ("CORRECTED", "PW.11 (29 Dec 2026): right in new songs; a song from before that holds such notes keeps its playback until its owner corrects it (right-click SONG). engine.notetiming, ui2_test pw11NoteTiming; 300 songs on the old timing play bit for bit as PW.10. Direction approved by the independent review, 29 Dec 2026; in PW.11; owner confirmation pending. Accepted by the owner in the PW.11 studio test, 29 Dec 2026 (native run 52502560001)."),

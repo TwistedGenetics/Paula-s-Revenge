@@ -160,7 +160,11 @@ void PaulaEditor::rememberRecent (const juce::File& f)
 void PaulaEditor::showAbout()
 {
     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::NoIcon, "Twisted Tracker",
-        "Twisted Tracker " + juce::String (JucePlugin_VersionString) + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel()) + "\n\nTwisted Genetics\n\nHELP (F1) has the manual; HELP & SUPPORT > Diagnostics writes a report for bug reports.");
+        "Twisted Tracker " + juce::String (JucePlugin_VersionString) + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel()) + "\n\nTwisted Genetics\n\nHELP (F1) has the manual; HELP & SUPPORT > Diagnostics writes a report for bug reports."
+       #if ! JUCE_WINDOWS
+        "\n\nMP3 files are made by LAME 4.1 (https://lame.sourceforge.io), a separate program under the GNU Library General Public License, version 2. Its licence and source code are in the app, in Contents/Resources/LAME."
+       #endif
+        );
 }
 
 // ------------------------------------------------------------------------------------------------ the grouped menu
@@ -226,7 +230,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "Render WAV...", [safe] { if (safe) safe->exportWav (false); });
     item (m, "Export Stems...", [safe] { if (safe) safe->exportWav (true); });
     item (m, "Export Samples...", [safe] { if (safe) safe->exportSamples(); });
-    item (m, "Export MP3...   (planned - not available)", nullptr, false, false);
+    item (m, "Export MP3...", [safe] { if (safe) safe->exportMp3(); });
     item (m, "Open Shared Project...", [safe] { if (safe) safe->openShared(); });
     item (m, "Save Shared Project", [safe] { if (safe) safe->saveToShared(); });
 
@@ -301,7 +305,8 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "All Commands...", [safe] { if (safe) safe->showPalette(); }, false, true, cmd + "K");
     item (m, "Keyboard Shortcuts...", [safe] { if (safe) safe->showShortcuts(); });
     item (m, "Feedback Notes", [safe] { if (safe) safe->openNotes (true); });
-    item (m, "FX Command Reference...", [safe] { if (safe) { auto& s = safe->proc.editorState; safe->pattern.openCommandMenu (s.line, s.track, 1); } });
+    item (m, "FX Command Reference...", [safe] { if (safe) { if (safe->proc.editorState.view != PaulaProcessor::EditorState::View::Help) safe->toggleHelp(); safe->help.showChapterNamed ("FX command reference"); } });
+    item (m, "Manual (PDF)...", [safe] { if (safe) safe->help.openPdf(); });
     item (m, "Diagnostics...", [safe] { if (safe) safe->saveDiagnostics(); });
     item (m, "Open Log Folder", [] { prv::Diagnostics::get().logFile().revealToUser(); });
     item (m, "About Twisted Tracker", [safe] { if (safe) safe->showAbout(); });
@@ -359,7 +364,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     auto S = [&] (float v) { return t.s (v); };
     const bool home = st.view == View::Pattern;
     mr.title = { 0, 0, W, S (46) };
-    logoMark.place (mr.title, S (1));   // (PW.10)
     const juce::Rectangle<float> commands (S (12), S (53.5f), W - S (24), S (30.3f));
     mr.nav = { 0, S (92), W, S (48) };
     mr.tools = home ? juce::Rectangle<float> (0, S (140), W, S (31)) : juce::Rectangle<float>();
@@ -375,6 +379,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     {
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
         mr.songBox = juce::Rectangle<float> (juce::jlimit (S (110), W * 0.34f, textW (song, 14) + S (54)), S (30)).withCentre ({ W * 0.5f, S (23) });
+        logoMark.place (mr.title, S (1), mr.songBox.getX());   // (PW.10; PW.13: and the name)
         auto r = mr.title.reduced (S (13), S (6));
         outMeter.stacked = true;
         outMeter.setBounds (r.removeFromRight (S (92)).withSizeKeepingCentre (S (92), S (19)).toNearestInt()); r.removeFromRight (S (4));
@@ -421,6 +426,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         const auto o = r.getPosition();
         put (homeBtn, nav.homeSpot.translated (o.x, o.y)); put (mixerBtn, nav.mixerSpot.translated (o.x, o.y)); put (modBtn, nav.modSpot.translated (o.x, o.y));
         for (auto* b : { &homeBtn, &mixerBtn, &modBtn }) b->toFront (false);
+        if (st.view == PaulaProcessor::EditorState::View::Visuals) visualsPage.toFront (false);   // (PW.13: the light show fills the window; the three keys were drawn over it)
         for (juce::Component* c : std::initializer_list<juce::Component*> { &bouncePanel, &rangePanel, &stemsPanel }) if (c->isVisible()) c->toFront (false);
         if (choice.isVisible()) choice.toFront (false);
         homeBtn.setToggleState (home, juce::dontSendNotification);
