@@ -443,3 +443,19 @@ docs/tasks/PW12_OWNER_ACCEPTANCE_AND_CORRECTIONS_2026-12-29.md; the register of 
 | 25, animated logo | Failed (test 18, no movement seen). Corrected on Linux, PW.12 (PB-041); owner's confirmation pending |
 | 38, the lists' keys | Failed for SEQUENCE (test 03). Corrected on Linux, PW.12 (PB-035, PB-037); owner's confirmation pending |
 | 6, storage locations | Extended: one default folder and the kinds that were missing (PF-076) |
+
+## Reconciliation, PW.13 (29 December 2026)
+
+The owner's recorded studio results, set against the items for the first time. **52 of 52 requirements implemented; 19 with a studio PASS.** The rest have passed their automated tests, on the Mac too (run 51993812106), but no result of his
+names them: they stay "owner pending".
+
+| Studio test | Items passed |
+|---|---|
+| PW.4, 36 of 38 (23 Dec; tests 14 and 36 failed, both corrected since) | 16 + 50, 23 + 49, 28, 29, 41, 42, 48, 57 |
+| PW.5, 30 passed, 42 and 44 failed (24 Dec) | 21, 24, 27 (TRIPLETS), 45 |
+| PW.6, 37 of 40 (26 Dec) | 32, 33 |
+| PW.7, by area (27 Dec) | 7 |
+| PW.11, 18 of 20 (29 Dec; tests 03 and 18 failed, both corrected in PW.12) | 34 |
+| PW.12, 17 of 17 (29 Dec) | 6, 25, 38 |
+
+Item 27's per-track grid: withdrawn, permanently.

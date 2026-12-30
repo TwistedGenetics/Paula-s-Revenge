@@ -55,3 +55,8 @@ If the answer to 1 is no, the alternative is **D** (Windows only), which is prob
 Search results consulted for this review: the LAME article on Wikipedia (licence history, patents, Audacity bundling);
 the JUCE documentation for `LAMEEncoderAudioFormat`; Debian's copyright file for LAME 3.100; a debian-legal thread quoting
 LAME's README licence note.
+
+## PW.13 (29 Dec 2026)
+
+LAME 4.1 is the current release; its licence, as packagers list it, is LGPL 2.0 or later, so the reasoning above stands. Point 2 has a proposal (vendored, hash-checked) and point 3 belongs to the
+first build that contains it. **Point 1, agreeing to ship it, is the only thing holding this back.** Engineering's reading is not legal advice. Specification s4 and s8 are up to date.

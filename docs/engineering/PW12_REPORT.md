@@ -69,3 +69,6 @@ The PW.11 delivery line was kept: against the source, the build commit differs o
 
 **Passed on the Mac:** compilation; project-file and installer checks 3 / 3 and the signed-app check; `pw12Keys`, `pw12Seen`, `pw12Lab`, `drumLab`, `pw10Instruments` 5 / 5; `engine.drumlab` and `engine.notetiming` 2 / 2; signature; the app started and still running after 25 s, before packing and again from the disk image; the image verified.
 **NOT RUN on the Mac:** the whole interface test and the other engine suites. `pw12Seen` saw the logo's picture change by the window's own timer there; whether it is plain to the eye is for Jamie.
+
+## 7. Studio result (owner, 29 December 2026, 23:38)
+**17 PASS, 0 FAIL**, build 1.01.0-beta.3.1-pw.12 / `48feb75`. All 17 tests are accepted and aren't to be repeated unless a later change touches them. His further observations are in docs/tasks/PW13_ADDITIONAL_FEEDBACK_2026-12-29.md and were taken into PW.13: Drum Lab latency (PB-046), rolls (PF-083), lane colours (PB-047), the logo's name (PF-084).

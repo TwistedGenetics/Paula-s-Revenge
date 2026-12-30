@@ -189,3 +189,13 @@ priority. The 2.0 ms check is **kept unchanged**: it passed in every CI run on m
   `engine.all` unchanged (ctest below).
 - **Not resolved:** PR-AUD-001 stays OUTSTANDING — the shared spin lock remains, and mechanism 1 above is its general risk. Ranks 3–4
   (Akai receive, in-place instrument replacement: 0.6 ms and below here) proposed only.
+
+## PW.13 (29-30 Dec 2026): measured again, nothing rewritten
+
+- **The studio song** (16 tracks, 43 effects, 28 modulation banks, 174 routes) on this Linux VM, 48 kHz / 256: 1.48 ms of 5.33 a block (27.8 % of a core), longest 2.01; no late block, no allocation. Its modulation costs 3.5 % of a core.
+- **Where the time goes** (callgrind): spread over the synths, voices and effects. The largest single function is SUB's oscillator at 8 %. No hot spot worth a rewrite.
+- **The first time** (`Tests/FirstUseStudy.cpp`, `engine.firstuse`): every built-in instrument and effect made and played, each in its own process. None asks for memory on its first note or any after. Found: the first GRANULAR held the **window** for 0.36 s
+  (its own sounds worked out; never on the audio thread). Now worked out beside the start (PB-045). HELIX takes 0.09 s; left.
+- **PR-AUD-001:** the five ranked holds of the table above are all corrected in the code by now (copied outside, swapped inside, freed after). The shared lock itself is unchanged, so the finding stays OUTSTANDING. No fault in the owner's use points to it now: he passed "audio stability and dropouts" in PW.11. A new design
+  isn't proposed without evidence from his own Mac.
+- **A song's late effects and the Drum Lab** (PB-046): corrected, see PW13_REPORT.md s2.
