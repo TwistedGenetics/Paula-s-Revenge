@@ -271,6 +271,7 @@ public:
     {
         FocusSection focus = FocusSection::Page;
         int instrument = 0;     // 0-based
+        juce::String fileSha;   // (PW.15, NEW-112) what the song's file held when this app last read or wrote it: kept with the file's name between launches
         int octave = 3;
         int step = 1;
         int block = 0;

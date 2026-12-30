@@ -1,5 +1,5 @@
-// Paula's Revenge - (PW.6; PW.7: the approved arrangement) POLAR's one navigation bar, under the transport row: HOME, MIXER, GROUPS, MODULATION |
-// the instrument with PARAMS, EDIT (its sample, its built-in synth or its AU / VST, whichever it is) and INSTR FX | the mixer's effect pages. It only goes places: the instrument, the track, the group and
+// Paula's Revenge - (PW.6; PW.7: the approved arrangement) POLAR's one navigation bar, under the transport row: HOME, PARAMS,
+// EDIT (its sample, its built-in synth or its AU / VST, whichever it is), INSTR FX and the instrument they show | MIXER, GROUPS, MODULATION and the mixer's effect pages (PW.15, the owner's order). It only goes places: the instrument, the track, the group and
 // the slot stay as they are picked, nothing of the song changes and playing goes on. What can't be opened now is greyed, and its tip says why.
 #pragma once
 
@@ -78,15 +78,17 @@ public:
         auto keyW = [&] (const char* s) { return juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (13)), s) + t.s (24); };
         float x = 0;
         auto take = [&] (float w) { const juce::Rectangle<float> r (x, y, w, h); x += w + gap; return r; };
-        homeSpot = take (homeW); mixerSpot = take (mixerW);
-        keys[Groups]->setBounds (take (keyW ("GROUPS")).toNearestInt());
-        modSpot = take (modW);
-        divider = x + t.s (7); x = divider + t.s (8);
-        inst.setBounds (juce::Rectangle<float> (x, 0, t.s (150), H).toNearestInt()); x += t.s (150) + gap;
+        // (PW.15, the owner) HOME and the instrument's pages | the instrument | the mixer's
+        homeSpot = take (homeW);
         keys[Params]->setBounds (take (keyW ("PARAMS")).toNearestInt());
         const auto edit = take (keyW ("EDIT")).toNearestInt(); keys[Builtin]->setBounds (edit); keys[Hosted]->setBounds (edit);
         keys[InstrFx]->setBounds (take (keyW ("INSTR FX")).toNearestInt());
-        x += t.s (7);
+        inst.setBounds (juce::Rectangle<float> (x, 0, t.s (150), H).toNearestInt()); x += t.s (150);
+        divider = x + t.s (8); x = divider + t.s (8);
+        mixerSpot = take (mixerW);
+        keys[Groups]->setBounds (take (keyW ("GROUPS")).toNearestInt());
+        modSpot = take (modW);
+        x += t.s (4);
         mixFx.setBounds (juce::Rectangle<float> (x, 0, t.s (124), H).toNearestInt());
         repaint();
     }

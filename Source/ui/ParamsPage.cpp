@@ -290,9 +290,6 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
         else if (onUsePlugin) onUsePlugin();
     };
     // PHRASES: the page shows them instead of the sound
-    phraseBtn.setClickingTogglesState (false);
-    phraseBtn.onClick = [this] { showPhrases (true); };
-    addAndMakeVisible (phraseBtn);
     phrases.onBack = [this] { showPhrases (false); };
     phrases.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     phrases.onChanged = [this] { if (onChanged) onChanged(); };
@@ -513,7 +510,7 @@ void ParamsPage::showMoreTypes()
 std::vector<juce::Component*> ParamsPage::soundControls()
 {
     return { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk, &fAtk, &fDec, &fSus, &fRel,
-             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &monoBtn, &pan, &utility, &phraseBtn };
+             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &monoBtn, &pan, &utility };
 }
 
 void ParamsPage::showPhrases (bool on)
@@ -545,11 +542,6 @@ void ParamsPage::refresh()
         pluginBtn.setButtonText (pm ? "BACK TO THE PLUG-IN" : "PLUG-IN / MIDI OUT...");
     }
     utility.refresh();
-    {
-        const auto& in = inst();
-        phraseBtn.setToggleState (in.hasPhrase(), juce::dontSendNotification);
-        phraseBtn.setButtonText (in.hasPhrase() ? "PHRASES " + juce::String ((int) in.phrases.size()) : juce::String ("PHRASES..."));
-    }
     if (shownInstrument != proc.editorState.instrument) { learning = -1; trackBox.setValue (proc.editorState.track + 1); }
     shownInstrument = proc.editorState.instrument;
     const auto& in = inst();
@@ -721,7 +713,6 @@ void ParamsPage::resized()
 
     // the instrument's own effects, tuning and BEAT SYNC: under the volume envelope (its graph has the room)
     {
-        phraseBtn.setBounds (left.removeFromBottom (rowH)); left.removeFromBottom (gap);   // (PHRASES: the bottom of the left side)
         auto row = left.removeFromBottom (rowH); left.removeFromBottom (gap);
         // KEEP PITCH  SEMI -0+   (CLASSIC / AKAIZER: right-click KEEP PITCH)
         semiBox.setBounds (row.removeFromRight (std::min (row.getWidth() / 2, semiBox.preferredWidth (px)))); row.removeFromRight (gap);
@@ -968,7 +959,7 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     specs[1].cells = 4; specs[1].graph = T.s (52);
     specs[2].cells = (int) kVol.size(); specs[2].extra = line;
     specs[3].cells = 4; specs[3].graph = T.s (52); specs[3].extra = line;
-    const int pitchRows = pm ? 2 : 5;
+    const int pitchRows = pm ? 1 : 4;
     specs[4].extra = line * (float) pitchRows; specs[4].minW = T.s (200);
     auto plan = P::planModules (r.toFloat(), specs, T, (float) gap);
     {
@@ -1021,8 +1012,8 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
     tuneBoxP = at[4].box;
     const auto pe = at[4].extra.getHeight() < at[4].box.getHeight() ? at[4].extra : at[4].extra;
     auto pair = [&] (int n, juce::Component& a, juce::Component* b) { auto l = rowOf (pe, n, pitchRows); if (b == nullptr) { a.setBounds (l); return; } a.setBounds (l.removeFromLeft ((l.getWidth() - s3) / 2)); l.removeFromLeft (s3); b->setBounds (l); };
-    if (pm) { pair (0, pitchBox, nullptr); pair (1, phraseBtn, nullptr); }
-    else { pair (0, pitchBox, &fineBox); pair (1, tuneBtn, &fitBtn); pair (2, syncBtn, &linesBox); pair (3, keepBtn, &semiBox); pair (4, phraseBtn, nullptr); }
+    if (pm) { pair (0, pitchBox, nullptr); }
+    else { pair (0, pitchBox, &fineBox); pair (1, tuneBtn, &fitBtn); pair (2, syncBtn, &linesBox); pair (3, keepBtn, &semiBox); }
     for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) { const bool narrow = nb->getWidth() < nb->preferredWidth (px); if (nb->noSteppers != narrow) { nb->noSteppers = narrow; nb->resized(); nb->repaint(); } }
     keepModeBtn.setBounds ({}); fxRow.setBounds ({});
 }
@@ -1037,11 +1028,6 @@ void ParamsPage::paintPolar (juce::Graphics& g)
     const auto quiet = P::col::of (0x657a8a);
     if (! envGraph.isEmpty()) P::adsr (g, envGraph, T, in.volEnv.attack, in.volEnv.decay, in.volEnv.sustain, in.volEnv.release, in.volEnv.on ? P::col::of (0x3dc6f2) : quiet, in.volEnv.on ? "AMPLITUDE" : "OFF");
     if (! fenvGraph.isEmpty()) P::adsr (g, fenvGraph, T, in.filterEnv.attack, in.filterEnv.decay, in.filterEnv.sustain, in.filterEnv.release, in.filter != FilterType::Off ? P::col::of (0x3dc6f2) : quiet, in.filter != FilterType::Off ? "FILTER" : "FILTER OFF");
-    if (pluginMode())
-    {
-        const auto a = juce::Rectangle<int> (phraseBtn.getX(), phraseBtn.getBottom() + T.si (4), phraseBtn.getWidth(), T.si (44));
-        g.setFont (T.label (P::css (12))); g.setColour (P::col::soft); g.drawFittedText ("ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE", a, juce::Justification::topLeft, 3, 0.9f);
-    }
     if (hasKeyboardFocus (true)) { g.setColour (P::col::focus.withAlpha (0.8f)); g.drawRect (getLocalBounds().toFloat(), 1.0f); }
 }
 

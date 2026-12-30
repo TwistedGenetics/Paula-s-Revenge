@@ -223,18 +223,17 @@
         saveIt(); { auto h = std::make_unique<prv::Song>(); juce::String e; juce::StringArray n; prv::loadSongFile (songFile, *h, e, n); check (bytes && h->notes == song.notes, "NEW-076: 15,000 accented letters typed: held at the 20,000 bytes a song keeps, and every one of them is in the saved song"); }
         type (joined); saveIt();
 
-        // the song changed by another computer: never replaced unsaid; the other one kept
+        // the song changed by something else: saved without a question (PW.15, NEW-112), and that version kept aside, said in the status line
         auto changeOutside = [&] { auto h = std::make_unique<prv::Song> (song); h->tempo = 150; juce::String e; prv::saveSongFile (*h, songFile, e); };
         const auto when = songFile.getLastModificationTime();
         changeOutside(); songFile.setLastModificationTime (when);   // (its date says nothing)
         const auto theirsSha = wp3Songs (songFile);
         pr.withLock ([&] { song.tempo = 175; }); pr.history.markChanged();
         ed.saveSong(); ed.finishSaving(); settle();
-        const bool refused = wp3Songs (songFile) == theirsSha && ed.choice.isShowing() && pr.history.isDirty();
-        ed.choice.choose (1); settle(); ed.finishSaving(); settle();
-        juce::Array<juce::File> copies; for (const auto& f : pf.findChildFiles (juce::File::findFiles, false, "*.prv")) if (f.getFileName().contains ("the other copy")) copies.add (f);
-        const bool both = copies.size() == 1 && wp3Songs (copies[0]) == theirsSha && wp3Songs (songFile) != theirsSha && ! pr.history.isDirty() && pc.isProject();
-        check (refused && both, "the song changed on another computer (even with the same date): nothing is saved until you choose " + juce::String (refused ? "yes" : "NO") + "; saved here, the other one is kept under its own name " + (both ? "yes" : "NO"));
+        const bool unasked = ! ed.choice.isShowing() && ! pc.sheet.isVisible() && ed.statusText.contains ("THAT VERSION IS KEPT");
+        juce::Array<juce::File> copies; for (const auto& f : PaulaEditor::keptAsideFolder().findChildFiles (juce::File::findFiles, false, "*.prv")) if (wp3Songs (f) == theirsSha) copies.add (f);
+        const bool both = copies.size() == 1 && pf.findChildFiles (juce::File::findFiles, false, "*.prv").size() == 1 && wp3Songs (songFile) != theirsSha && ! pr.history.isDirty() && pc.isProject();
+        check (unasked && both, "the song changed by something else (even with the same date): saved with no question " + juce::String (unasked ? "yes" : "NO") + "; that version kept aside, nothing added beside the song " + (both ? "yes" : "NO")); for (const auto& f : copies) f.deleteFile();
         // touched but the same: no question
         songFile.setLastModificationTime (juce::Time::getCurrentTime() + juce::RelativeTime::hours (1)); pr.history.markChanged(); saveIt();
         check (! ed.choice.isShowing() && ! pr.history.isDirty(), "a new date on the same contents asks nothing");

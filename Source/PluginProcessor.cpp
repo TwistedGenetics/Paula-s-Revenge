@@ -1335,6 +1335,7 @@ void PaulaProcessor::getStateInformation (juce::MemoryBlock& destData)
     st.setProperty ("folder", e.lastFolder, nullptr);
     st.setProperty ("sampleFolder", e.sampleFolder, nullptr);
     st.setProperty ("file", e.currentFile, nullptr);
+    st.setProperty ("fileSha", e.fileSha, nullptr);
 
     juce::MemoryOutputStream mos (destData, false);
     st.writeToStream (mos);
@@ -1393,6 +1394,7 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
     e.lastFolder = st.getProperty ("folder", juce::String());
     e.sampleFolder = st.getProperty ("sampleFolder", juce::String());
     e.currentFile = st.getProperty ("file", juce::String());
+    e.fileSha = st.getProperty ("fileSha", juce::String());
     jamInstrument = e.instrument;
 }
 

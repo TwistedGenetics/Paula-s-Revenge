@@ -129,7 +129,6 @@ public:
 private:
 
     // PHRASES: the page shows the instrument's phrases instead of its sound (PHRASES... / SOUND)
-    PixButton phraseBtn { "PHRASES...", true };
     PhraseView phrases { proc };
     bool showingPhrases = false;
     std::vector<juce::Component*> soundControls();
