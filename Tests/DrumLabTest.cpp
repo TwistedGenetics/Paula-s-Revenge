@@ -224,7 +224,7 @@ int main()
             if (where > 0 && whole < kLate) add ("the test's own effect isn't late" + at); if (got.empty()) { add ("nothing heard" + at); continue; }
             if (how < 3) { for (int g : got) { const double line = (g - whole) / L; if (std::abs (line - std::round (line)) * L > 2 || (int) std::lround (line) % 4 != 0) { add ("a hit at " + std::to_string (g - whole) + ": line " + std::to_string (line) + ", not on the song's beat" + at); break; } } }
             else { const int waited = got[0] - press; if (waited > std::max (240 + rest, 0) + (whole - rest <= 240 ? whole - rest : 0) + 30) add ("heard " + std::to_string (waited) + " samples after the key, " + std::to_string (rest) + " of them the master's" + at); }
-            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = steps[(size_t) got[n] + 3]; st < 0 || st % 4 != 0 || steps[(size_t) got[n] - 40] == st) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
+            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = steps[(size_t) got[n] + 3]; st < 0 || st % 4 != 0 || (got[n] >= 40 && steps[(size_t) got[n] - 40] == st)) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
         }
         check ("in a song with late effects (track, its own track, return, group, instrument, master): in time with the song, at once when it is stopped, the marker with the sound");
     }

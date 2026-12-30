@@ -68,7 +68,11 @@ RELIABILITY_BETA2.md, "PW.13". A heavy song uses 28 % of one core here with no l
 One run, authorised by Jamie on 30 December 2026, 02:07, on `integration/pw9-mac` by the short route of PW.11 and PW.12: Apple Silicon only, no preflight, no whole native test, no automatic retry. Never merged; not a validated release.
 - **Checked on the Mac:** project files, the sections for what changed, the Drum Lab, note timing, MP3 and first-note engine tests, signature, start-up, and LAME taken out of the finished disk image: its signature, its licence and source, and an MP3 made with it.
 - **Workflow:** only the studio lines of `build.yml` on that branch: PW.13's names, its sections, and the LAME check. `main`'s copy is unchanged.
-- **Result:** being run; added here when it is known.
+- **Result: delivered.** Run 52682556235, 27 minutes, commit `fdd1eb0` (source `pw/pw13` `2bcc0f3`). [The disk image](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52682556235/artifacts/18214815118); GitHub keeps it until 30 March 2027.
+  `TwistedTracker-macOS.dmg`, 42,467,025 bytes, SHA-256 `100afce6928f193283cb2d0d0c6a8f19d3bd69fa365bf009e6f7a2ee7978940b`.
+- **Passed on the Mac:** all 6 interface sections (EXPORT MP3, the Drum Lab, HELP), project files 3 / 3, installers, MP3, note timing, first notes, signature, start-up from the disk image, LAME there making a 320 kbps MP3.
+- **Not passed: 1 of 13 Drum Lab engine checks**, so the image's READ ME says NOT PASSED. It was a fault in the test, not the app: it read outside its own list (BUILD_RELIABILITY.md part 1). Corrected on `pw/pw13` and passed on Linux; **not run again on a Mac**. The marker's own check in the interface passed there.
+- NOT RUN on a Mac: the whole interface test and the rest of the engine tests. The disk image wasn't opened by Claude: it can't be downloaded from here.
 
 ## 9. Checks on Linux
 | | Result |
