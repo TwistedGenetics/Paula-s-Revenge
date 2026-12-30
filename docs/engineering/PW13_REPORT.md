@@ -65,15 +65,19 @@ RELIABILITY_BETA2.md, "PW.13". A heavy song uses 28 % of one core here with no l
 - **OctaMED (PF-023):** the PAL mixing rates are settled (15,625 / 28,604 Hz). Which tracks pair and the rounding are open; DSP-Lab next. Nothing built, nothing claimed.
 
 ## 8. The studio build
-STUDIO_BUILD_HERE
+One run, authorised by Jamie on 30 December 2026, 02:07, on `integration/pw9-mac` by the short route of PW.11 and PW.12: Apple Silicon only, no preflight, no whole native test, no automatic retry. Never merged; not a validated release.
+- **Checked on the Mac:** project files, the sections for what changed, the Drum Lab, note timing, MP3 and first-note engine tests, signature, start-up, and LAME taken out of the finished disk image: its signature, its licence and source, and an MP3 made with it.
+- **Workflow:** only the studio lines of `build.yml` on that branch: PW.13's names, its sections, and the LAME check. `main`'s copy is unchanged.
+- **Result:** being run; added here when it is known.
 
 ## 9. Checks on Linux
 | | Result |
 |---|---|
-| Whole interface test (`ui2_test`) | 2381 / 2381 |
-| Engine, file and project tests, g++ (`ctest`) | 49 / 49. `engine.drumlabfile` was NOT RUN in the first pass (its program hadn't been built) and the two file tests had old programs: all three were built and run again, passed |
-| The same with Clang and FMA, as Apple's compiler works (`ctest -L engine`) | 25 / 25, the same three again |
+| Whole interface test (`ui2_test`) | 2382 / 2382; the changed sections again at a small Mac's display heights (681, 743) |
+| Engine, file and project tests, g++ (`ctest`) | 50 / 50. In the first pass `engine.drumlabfile` failed: it expected an older file level for a song with late steps, which NEW-105 raises. The test was corrected, not the app; passed again with the other five file and Drum Lab tests |
+| The same with Clang and FMA, as Apple's compiler works (`ctest -L engine`) | 26 / 26 |
 | 300 random songs, before and after | the same, bit for bit |
-| On a Mac | **NOT RUN** |
+| MP3 (`engine.mp3`) | 23 / 23: each quality at 44.1 and 48 kHz decoded and measured; ten ways to go wrong |
+| The app itself, built whole on Linux | builds and starts, with LAME and its papers beside it; LAME built again from those papers alone |
 
-One test was changed because the app changed: `pw12Lab` picks OVER 4 STEPS from a longer list. `StandaloneApp.cpp` was only checked for syntax here: the app itself is first built whole on the Mac.
+Tests changed because the app changed: the menu test (Export MP3 can now be chosen), `pw12Lab` (OVER 4 STEPS in a longer list), `engine.drumlabfile` (above).
