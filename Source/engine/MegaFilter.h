@@ -34,6 +34,7 @@ public:
     MegaFilter();
     ~MegaFilter();
     void reset();
+    void swap (MegaFilter& o) noexcept { unit.swap (o.unit); std::swap (key, o.key); std::swap (sr, o.sr); }   // (PW.15: a note's filter goes with it into its release; no allocation)
     // its settings (type: the instrument's, or a pattern command's); a change crossfades (no click)
     void setup (const Instrument& in, FilterType type, double sampleRate) { setup (in, type, sampleRate, in.filterDrive, in.filterMix, in.filterChar); }
     // (PW.6 corrections, R01) ... with DRIVE (dB), MIX and CHARACTER as modulation has them now

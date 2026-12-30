@@ -83,7 +83,7 @@ DrumRole DrumKit::roleOf (int l) const
     return DrumRole::Percussion;
 }
 bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
-void Song::newSongChoices() { antiClick = kAntiClickInNewSongs; gritShut = true; }
+void Song::newSongChoices() { antiClick = kAntiClickInNewSongs; gritShut = true; noteRelease = true; }
 bool Song::gritCanMatter() const
 {
     const auto shut = [] (float db) { return db <= -59.9f; }; for (int t = 0; t < kMixTracks; ++t) if (shut (mixer.ch[t].volumeDb)) return true;

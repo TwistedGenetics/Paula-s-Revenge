@@ -137,6 +137,7 @@ public:
     std::function<void (int block, int track)> onEditPhrase;   // EDIT IT IN THE PATTERN: the pattern on that block and track
     void showPhrases (bool on);
     std::function<void()> onPhrases;
+    std::function<void (bool)> onNoteRelease;   // (PW.15) POLY / MONO's right-click: the song's NOTE RELEASE
     bool phrasesShown() const { return showingPhrases; }
     PhraseView& phraseView() { return phrases; }   // (tests)
 private:

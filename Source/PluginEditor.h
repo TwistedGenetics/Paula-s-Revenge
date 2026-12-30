@@ -457,7 +457,7 @@ public:
     static juce::String automationTimingText (const prv::Song&);
     static bool notesLegacy (const prv::Song&);
     // (PB-008, NEW-065) how this song is played: right-click SONG
-    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); void setPlayChoices (int antiClickMs, bool gritShut);
+    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); static juce::String noteReleaseText (const prv::Song&); void setNoteRelease (bool on); void setPlayChoices (int antiClickMs, bool gritShut);
     static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)

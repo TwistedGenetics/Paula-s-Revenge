@@ -188,7 +188,15 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
 
     amigaBtn.onClick = [this] { const bool on = amigaBtn.getToggleState(); edit ([on] (Instrument& in) { in.amigaPan = on; }); refresh(); };
     monoBtn.onClick = [this] { setMono (monoBtn.getToggleState()); };
-    setTip (&monoBtn, "POLY / MONO\nPOLY: notes overlap and ring on, as always. MONO: one note at a time - a new note (on any track, or from the keys) takes over from the one before, so tails don't overlap");
+    setTip (&monoBtn, "POLY / MONO\nPOLY: notes overlap and ring on, as always. MONO: one note at a time - a new note (on any track, or from the keys) takes over from the one before, so tails don't overlap\nIn the sequencer a new note lets the one before it on its track release, as from the keys - with the song's NOTE RELEASE on (right-click here). New songs have it on; a song saved before it cuts that note until you turn it on");
+    monoBtn.onRightClick = [this]
+    {
+        juce::Component::SafePointer<ParamsPage> safe (this); const bool on = proc.song.noteRelease;
+        showMenu ("NOTE RELEASE, FOR THE WHOLE SONG", {
+            { juce::String (on ? "> " : "") + "ON: A NEW NOTE LETS THE ONE BEFORE IT RELEASE (POLY), OR TAKES OVER SMOOTHLY (MONO)", [safe] { if (safe && safe->onNoteRelease) safe->onNoteRelease (true); } },
+            { juce::String (on ? "" : "> ") + "OFF: A NEW NOTE CUTS THE ONE BEFORE IT ON ITS TRACK, AS EARLIER BUILDS", [safe] { if (safe && safe->onNoteRelease) safe->onNoteRelease (false); } },
+        });
+    };
     pan.onChange = [this] (float v) { edit ([v] (Instrument& in) { in.pan = juce::roundToInt (v * 255.0f); in.amigaPan = false; }); refresh(); };
     // (MOD-V4 B, M-11) its PAN as a modulation destination (a balance after OUT): right-click MAP MODULATION - the instrument's bank
     pan.onRightClick = [this]
@@ -328,7 +336,7 @@ void ParamsPage::setMono (bool on)
     edit ([on] (Instrument& in) { in.mono = on; });
     refresh();
     if (onStatus) onStatus (on ? "MONO: ONE NOTE AT A TIME - A NEW NOTE (ANY TRACK, OR THE KEYS) TAKES OVER FROM THE ONE BEFORE, SO TAILS DON'T OVERLAP"
-                               : "POLY: NOTES OVERLAP AND RING ON, AS ALWAYS");
+                               : proc.song.noteRelease ? "POLY: NOTES OVERLAP AND RING ON" : "POLY: NOTES OVERLAP FROM THE KEYS AND ACROSS TRACKS. ON ONE TRACK THIS SONG CUTS THE OLD NOTE: RIGHT-CLICK FOR NOTE RELEASE");
 }
 
 void ParamsPage::setPitch (int v)
