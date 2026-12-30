@@ -167,6 +167,12 @@ void PluginSynthImpl::renderPiece (float* left, float* right, int n)
     containNonFinite (left, right, n);   // (PR-AUD-015: a plug-in's NaN stops here)
 }
 
+bool PluginSynthImpl::waitLoaded (int ms)
+{
+    auto* c = dynamic_cast<ChoppageProcessor*> (plugin.get()); if (c == nullptr) return true;
+    c->session().waitUntilIdle (ms); return ! c->session().isBusy();
+}
+
 std::vector<uint8_t> PluginSynthImpl::state()
 {
     juce::MemoryBlock mb;

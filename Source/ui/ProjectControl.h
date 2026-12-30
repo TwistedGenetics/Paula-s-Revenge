@@ -46,6 +46,7 @@ public:
     void startUp();                                            // the app only: an archive a crash left unfinished; the presets' copies
     static void useInstrumentPlace();                          // INSTRUMENTS as set, if it is there
     bool isProject() const { return proj.valid(); }
+    void askFile (const juce::String& title, const juce::File& start, const juce::String& pattern, std::function<void (juce::File)> done) { chooseFile (title, start, pattern, std::move (done)); }
     Project& current() { return proj; }
     notes::State notesState() const { return state; }
     void showLink();                                           // the NOTES page's strip

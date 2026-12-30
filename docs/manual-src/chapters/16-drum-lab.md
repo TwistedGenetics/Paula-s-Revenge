@@ -28,7 +28,7 @@ The height of a step is how hard it hits. Make the off-beat hats lower than the 
 
 - Press **PLAY** while the song plays and the pattern joins in at the song's own place in the bar.
 - The white marker shows the step you **hear**.
-- Some effects are late: a look-ahead limiter, for one. The app holds everything else back so that the song stays together. With the song **stopped** you don't wait for that. A drum you try, or **PLAY**, sounds at once. In such a song it is then heard at its track's level but without the track's effects.
+- Some effects are late: a look-ahead limiter, for one. The app holds everything else back so that the song stays together. With the song **stopped** you don't wait for that. A drum you try, or **PLAY**, sounds at once. In such a song it is then heard at its track's level but without the track's effects and sends. The page says so while it lasts. The same goes for **KEYS: DIRECT AUDITION**. The song, bounces and exports always have the effects.
 - A late effect on the **master** is the exception: everything goes through it. Bypass it while you write.
 
 ## Shape each drum

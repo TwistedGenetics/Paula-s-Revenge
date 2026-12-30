@@ -81,7 +81,7 @@ std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, do
         if (in.isMidiOut() || in.isCvOut()) return nullptr;
         juce::ignoreUnused (i);
         auto s = pluginHost.createSynth (-1, in, sr);   // (NEW-039: a render's own copy - never a background load of the live one's)
-        if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) ps->setOffline (true);   // (PR-AUD-025: these are for renders)
+        if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) { ps->setOffline (true); if (! ps->waitLoaded (30000)) return nullptr; }   // (PR-AUD-025: these are for renders; NEW-106: with its breaks in it, or named as left out)
         return s;
     };
 }

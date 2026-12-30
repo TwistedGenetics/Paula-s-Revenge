@@ -88,6 +88,7 @@ public:
     int  latency() const override { return plugin->getLatencySamples(); }
     juce::AudioPluginInstance& instance() { return *plugin; }
     std::vector<uint8_t> state();
+    bool waitLoaded (int ms);   // (NEW-106) CHOPPAGE reads its breaks in the background: a render starts when they are in. false: they aren't by then
 
 private:
     void renderPiece (float* left, float* right, int n);   // (PR-AUD-021) one prepared-size piece

@@ -440,7 +440,9 @@ namespace bc
             if (s.file != d.path) continue;   // superseded by a newer load
             if (d.content != nullptr)
             {
+                const auto standsFor = s.standsFor;
                 installContent (d.slot, d.content, d.path, false, d.restore ? &*d.restore : nullptr);
+                s.standsFor = standsFor;
                 s.fullBars = d.fullBars;
                 s.window = d.window;
                 changed (d.slot);
@@ -523,9 +525,25 @@ namespace bc
         s.file = path;
         s.demo = false;
         s.window = 0;
+        s.unread.clear(); s.standsFor.clear();
         changed (slot);
         ++pending;
         { std::lock_guard<std::mutex> q (qMutex); jobs.push_back ({ slot, path, std::nullopt, s.gridSlicing, s.sensitivity, s.gridPerBar, 0 }); }
+        qCv.notify_one();
+    }
+
+    void Session::relink (int slot, const std::string& path)
+    {
+        if (slot < 0 || slot >= kSlots) return;
+        std::lock_guard<std::recursive_mutex> l (mutex);
+        auto& s = slots[(size_t) slot];
+        if (s.content != nullptr || s.unread.empty()) return;
+        s.status = Status::loading;
+        s.file = path;
+        s.standsFor.clear();
+        changed (slot);
+        ++pending;
+        { std::lock_guard<std::mutex> q (qMutex); jobs.push_back ({ slot, path, s.unread, s.gridSlicing, s.sensitivity, s.gridPerBar, s.window }); }
         qCv.notify_one();
     }
 
@@ -1272,6 +1290,8 @@ namespace bc
             const auto& s = slots[(size_t) i];
             if (s.status == Status::empty) continue;
             o << "[slot " << i << "]\n";
+            // (Paula, PW.14) not loaded: what the song said of it, word for word - its slices, patterns and memories aren't in the slot
+            if (s.content == nullptr && ! s.unread.empty()) { o << s.unread; continue; }
             o << "demo " << (s.demo ? 1 : 0) << "\n";
             o << "path " << s.file << "\n";
             if (s.fullBars > kWindowBars) o << "window " << s.window << "\n";
@@ -1333,6 +1353,7 @@ namespace bc
                 continue;
             }
             s.status = Status::loading;
+            s.unread = block;
             s.file = kv["path"];
             {
                 // a preset or project from another machine (or folder): the same file name in the breaks folder
@@ -1340,7 +1361,7 @@ namespace bc
                 if (! s.file.empty() && ! std::filesystem::exists (s.file, ec) && ! browserDir.empty())
                 {
                     const auto alt = std::filesystem::path (browserDir) / std::filesystem::path (s.file).filename();
-                    if (std::filesystem::exists (alt, ec)) s.file = alt.string();
+                    if (std::filesystem::exists (alt, ec)) { s.standsFor = s.file; s.file = alt.string(); }
                 }
             }
             ++pending;

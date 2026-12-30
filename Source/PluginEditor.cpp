@@ -676,6 +676,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     midiPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (midiPage);
     synthPage.onClose = [this] { setView (View::Pattern); };
+    synthPage.onFindBreak = [this] (const juce::String& path)
+    {
+        if (projects.isProject()) { prv::AssetNeed n; n.kind = prv::AssetNeed::Kind::Break; n.id = "break:" + path; projects.findAsset (n); return; }   // (a project: into its own files, as ARCHIVE > CHECK FIRST does)
+        juce::Component::SafePointer<PaulaEditor> safe (this); const auto was = juce::File::createFileWithoutCheckingPath (path); auto start = was.getParentDirectory(); if (! start.isDirectory()) start = prv::storage::folder (prv::storage::Place::Samples); if (! start.isDirectory()) start = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+        projects.askFile ("Find " + was.getFileName(), start, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.rx2;*.rex", [safe, path] (juce::File f) { if (safe != nullptr) safe->synthPage.useBreak (path, f); });
+    };
     synthPage.onBack = [this] { setView (instrPageReturn); };   // (PF-018: where the plug-in's page was opened from)
     synthPage.onChanged = [this] { refreshAll(); };
     synthPage.onStatus = [this] (const juce::String& m) { setStatus (m); };

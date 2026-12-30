@@ -55,8 +55,14 @@ void DrumLabPage::editWhole (const juce::String& what, std::function<void (DrumK
     KitRef next; next.reset (new DrumKit (*kit())); fn (*next.get()); proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) i].kit, next); });
     proc.updateMixerEffects(); refresh(); if (onChanged) onChanged();
 }
-void DrumLabPage::hear (int l, int v, int pitch) { if (auto* s = synth()) proc.withLock ([&] { if (s->uiPattern.load() < 0) proc.player.routeLab (proc.editorState.instrument, false); s->hearLane (l, v, pitch); }); }
-void DrumLabPage::play() { if (! isLab()) return; if (heldNote >= 0) stop(); heldNote = 37 + pat; playing = true; idle = 0; proc.withLock ([&] { if (auto* s = synth()) s->joinSong(); proc.player.jamNoteOn (heldNote, proc.editorState.instrument); }); }
+void DrumLabPage::hear (int l, int v, int pitch) { if (auto* s = synth()) proc.withLock ([&] { if (s->uiPattern.load() < 0) proc.player.routeLab (proc.editorState.instrument, false); s->hearLane (l, v, pitch); }); sayStraight(); }
+// (PW.14, brief s3) what a tried drum skips is said where it is heard: once when it starts, and in the page's hint while it is so. Only the ears' way out: the song, bounces and exports never go through here
+void DrumLabPage::sayStraight()
+{
+    const bool now = proc.player.labIsStraight (proc.editorState.instrument); if (now == straightNow) return; straightNow = now; if (body != nullptr) body->repaint();
+    if (now) say ("DRUM LAB: HEARD AT ONCE, WITHOUT THE TRACK'S EFFECTS AND SENDS - THE SONG, BOUNCES AND EXPORTS HAVE THEM");
+}
+void DrumLabPage::play() { if (! isLab()) return; if (heldNote >= 0) stop(); heldNote = 37 + pat; playing = true; idle = 0; proc.withLock ([&] { if (auto* s = synth()) s->joinSong(); proc.player.jamNoteOn (heldNote, proc.editorState.instrument); }); sayStraight(); }
 void DrumLabPage::stop() { if (heldNote >= 0) proc.withLock ([&] { proc.player.jamNoteOff (heldNote); }); heldNote = -1; playing = false; refresh(); }
 void DrumLabPage::showPattern (int p)
 {

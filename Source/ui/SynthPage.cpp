@@ -1,5 +1,8 @@
 // Paula's Revenge - a plug-in instrument's page
 #include "SynthPage.h"
+#include "ChoppageProcessor.h"
+#include "../project/ProjectAssets.h"
+#include "../project/StorageLocations.h"
 #include "modern/PolarPaint.h"
 #include "ChoiceBox.h"
 #include "LoadAsk.h"
@@ -17,10 +20,11 @@ namespace
     class DockView : public juce::Component
     {
     public:
-        PixButton pageBtn { "PLUG-IN PAGE..." }, closeBtn { "CLOSE" }, backBtn { "BACK" };
+        PixButton pageBtn { "PLUG-IN PAGE..." }, closeBtn { "CLOSE" }, backBtn { "BACK" }, useBtn { "USE THE ONE FOUND" }, findBtn { "FIND IT..." };
+        juce::String said;   // (NEW-079) a break that isn't there, or another file playing in its place: one amber line under the title, nothing at all otherwise
         juce::AudioProcessorEditor* editor = nullptr;
         juce::String title;
-        DockView() { setOpaque (true); addAndMakeVisible (pageBtn); addAndMakeVisible (closeBtn); addAndMakeVisible (backBtn); }
+        DockView() { setOpaque (true); addAndMakeVisible (pageBtn); addAndMakeVisible (closeBtn); addAndMakeVisible (backBtn); addChildComponent (useBtn); addChildComponent (findBtn); }
         void setEditor (juce::AudioProcessorEditor* e)
         {
             if (e == editor) return;
@@ -36,6 +40,7 @@ namespace
             g.setColour (P.panel);
             g.fillRect (getLocalBounds().toFloat().withHeight (px * 13));
             PixelFont::drawLeft (g, title, getLocalBounds().toFloat().withHeight (px * 13).reduced (px * 2, 0), px, P.ink);
+            if (said.isNotEmpty()) PixelFont::drawLeft (g, said, juce::Rectangle<float> (px * 2, px * 13, (float) (useBtn.isVisible() ? useBtn.getX() : findBtn.isVisible() ? findBtn.getX() : getWidth()) - px * 4, px * 13), px, pc (0xfff59e0b));
         }
         void resized() override
         {
@@ -46,6 +51,12 @@ namespace
             closeBtn.setBounds (top.removeFromRight (cw (5))); top.removeFromRight ((int) px);
             backBtn.setBounds (top.removeFromRight (cw (4))); top.removeFromRight ((int) px);
             pageBtn.setBounds (top.removeFromRight (cw (15)));
+            if (said.isNotEmpty())
+            {
+                auto row = r.removeFromTop ((int) (px * 13)).reduced ((int) px);
+                if (findBtn.isVisible()) { findBtn.setBounds (row.removeFromRight (cw (10))); row.removeFromRight ((int) px); }
+                if (useBtn.isVisible()) useBtn.setBounds (row.removeFromRight (cw (17)));
+            }
             if (editor == nullptr) return;
             const int bw = std::max (1, editor->getWidth()), bh = std::max (1, editor->getHeight());
             r.reduce ((int) px, (int) px);
@@ -346,6 +357,8 @@ void SynthPage::updateDock()
         d->closeBtn.onClick = [this] { if (onClose) onClose(); };
         d->backBtn.onClick = [this] { if (onBack) onBack(); else if (onClose) onClose(); };
         d->pageBtn.onClick = [this] { showPluginPage = true; updateDock(); };
+        d->findBtn.onClick = [this] { if (onFindBreak && ! breaksAway.empty()) onFindBreak (breaksAway.front().path); };
+        d->useBtn.onClick = [this] { if (! breaksAway.empty() && breaksAway.front().found != juce::File()) useBreak (breaksAway.front().path, breaksAway.front().found); };
         addChildComponent (*d);
         dockView = std::move (d);
     }
@@ -355,7 +368,40 @@ void SynthPage::updateDock()
     dv->setEditor (proc.pluginHost.dockedEditor (s->instance()));
     dv->setVisible (true);
     dv->toFront (false);
+    breaksSeen = 0; lookAtBreaks();
     dv->resized();
+}
+
+// (NEW-079) CHOPPAGE's breaks that aren't where the song says. Playback isn't touched: a missing one stays silent until USE or FIND
+void SynthPage::lookAtBreaks()
+{
+    auto* s = proc.synthAt (proc.editorState.instrument); auto* c = s != nullptr ? dynamic_cast<ChoppageProcessor*> (&s->instance()) : nullptr; auto* dv = static_cast<DockView*> (dockView.get());
+    if (c == nullptr || dv == nullptr) return;
+    const auto v = c->session().version(); if (v == breaksSeen) return; breaksSeen = v;
+    breaksAway.clear(); juce::String other; int others = 0;
+    for (int i = 0; i < bc::kSlots; ++i)
+    {
+        const auto& sl = c->session().slot (i);
+        if (sl.status == bc::Session::Status::ready && ! sl.standsFor.empty()) { ++others; const juce::File f (juce::String::fromUTF8 (sl.file.c_str())); if (other.isEmpty()) other = "BREAK " + juce::String (i + 1) + ": THE SONG'S " + f.getFileName() + " ISN'T THERE - ANOTHER FILE OF THAT NAME PLAYS, FROM " + f.getParentDirectory().getFileName(); }
+        if (sl.status != bc::Session::Status::missing) continue;
+        Away a; a.slot = i; a.path = prv::assetPathInSong ("break:", juce::String::fromUTF8 (sl.file.c_str())); const auto name = juce::File::createFileWithoutCheckingPath (a.path).getFileName();
+        const juce::File song = juce::File::isAbsolutePath (proc.editorState.currentFile) ? juce::File (proc.editorState.currentFile).getParentDirectory() : juce::File();
+        for (const auto& d : { song, c->getBrowserFolder(), prv::storage::folder (prv::storage::Place::Samples) }) if (d != juce::File() && d.getChildFile (name).existsAsFile()) { a.found = d.getChildFile (name); break; }
+        breaksAway.push_back (a);
+    }
+    juce::String t;
+    if (! breaksAway.empty()) { const auto& a = breaksAway.front(); t = "BREAK " + juce::String (a.slot + 1) + ", " + juce::File::createFileWithoutCheckingPath (a.path).getFileName() + ", ISN'T FOUND: SILENT, ITS CHOPS ARE KEPT" + (breaksAway.size() > 1 ? " (AND " + juce::String ((int) breaksAway.size() - 1) + " MORE)" : juce::String()) + (a.found != juce::File() ? " - ONE OF THAT NAME IS IN " + a.found.getParentDirectory().getFileName() : juce::String()); }
+    else if (others > 0) t = other + (others > 1 ? " (AND " + juce::String (others - 1) + " MORE)" : juce::String());
+    dv->findBtn.setVisible (! breaksAway.empty()); dv->useBtn.setVisible (! breaksAway.empty() && breaksAway.front().found != juce::File());
+    dv->findBtn.setTooltip (breaksAway.empty() ? juce::String() : "THE SONG LEFT IT AT " + breaksAway.front().path); dv->useBtn.setTooltip (dv->useBtn.isVisible() ? breaksAway.front().found.getFullPathName() + " - ONLY ITS NAME IS THE SAME FOR CERTAIN: LISTEN BEFORE YOU SAVE" : juce::String());
+    if (t != dv->said) { dv->said = t; dv->resized(); dv->repaint(); }
+}
+
+void SynthPage::useBreak (const juce::String& path, const juce::File& f)
+{
+    auto* s = proc.synthAt (proc.editorState.instrument); auto* c = s != nullptr ? dynamic_cast<ChoppageProcessor*> (&s->instance()) : nullptr; if (c == nullptr) return;
+    int n = 0; for (int i = 0; i < bc::kSlots; ++i) if (const auto& sl = c->session().slot (i); sl.status == bc::Session::Status::missing && prv::assetPathInSong ("break:", juce::String::fromUTF8 (sl.file.c_str())) == path) { c->session().relink (i, f.getFullPathName().toStdString()); ++n; }
+    if (n > 0 && onStatus) onStatus (f.getFileName() + " IS USED, WITH THE SONG'S OWN CHOPS - SAVE KEEPS IT");
 }
 
 bool SynthPage::dockedUndoKey (const juce::KeyPress& k)
@@ -490,6 +536,8 @@ void SynthPage::tick()
 {
     if (utility.isVisible()) utility.tickMods();   // (PW.6)
     if (! dockShown() && ! showPluginPage && ! browsing && inst().isPlugin() && inst().pluginKey == kChoppageKey) updateDock();
+    if (dockShown() && static_cast<DockView*> (dockView.get())->editor == nullptr) updateDock();   // (CHOPPAGE made again - a file found in a project, an UNDO: its panel comes back)
+    if (dockShown()) lookAtBreaks();
     if (proc.editorState.instrument != shown)
     {
         shown = proc.editorState.instrument;
