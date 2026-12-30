@@ -1,0 +1,11 @@
+== PW.6 corrections, R05: a studio song - 16 tracks, 16 instruments (8 sampled, 6 built-in, 2 hosted stand-ins), 4 subgroups, 39 built-in and 4 hosted-stand-in effects, 18 automation lanes; with 28 banks and 174 routes
+rate    block  | the song without modulation               | the song with it                          | the modulation
+               |  mean us   p99 us   max us   CPU %  late |  mean us   p99 us   max us   CPU %  late |
+48.0    256    |   1564.0   1917.7   1994.4  29.33%     0 |   1822.4   2229.3   2727.4  34.17%     0 | +258.3 us (4.84% of a core)
+48.0    128    |    799.4    974.7   1350.3  29.98%     0 |    961.9   1034.9   1488.8  36.07%     0 | +162.5 us (6.09% of a core)
+48.0    512    |   3016.9   3164.3   3219.7  28.28%     0 |   3486.4   3690.7   3750.4  32.68%     0 | +469.5 us (4.40% of a core)
+44.1    256    |   1550.6   1665.2   1759.0  26.71%     0 |   1847.9   2032.6   2107.0  31.83%     0 | +297.2 us (5.12% of a core)
+96.0    256    |   1534.9   1670.3   3138.1  57.56%     1 |   1819.6   1935.8   2121.9  68.23%     0 | +284.7 us (10.68% of a core)
+allocations on the audio thread while playing: 0; output finite: yes; the modulation moves the sound: yes
+(measurements of this machine only; CPU % is of one core; hosted plug-ins are stand-ins, a real one costs its own)
+0 checks failed

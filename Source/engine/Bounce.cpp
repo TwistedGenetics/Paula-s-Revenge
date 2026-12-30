@@ -218,7 +218,7 @@ bool bounceRange (const Song& song, const PaulaOptions& options, double sampleRa
         }
     tap.L = &out.left; tap.R = &out.right;
     p.stemTap = &tap;
-    const int block = 1024;
+    const int block = options.renderBlock (sampleRate);   // (NEW-108: as it is heard)
     std::vector<float> scratchL ((size_t) block), scratchR ((size_t) block);
     auto renderBlock = [&]
     {

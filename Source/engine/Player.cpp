@@ -834,7 +834,7 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     const int slot = jamNext;
     Voice& v = voices[kMaxTracks + slot];
     jamNext = (jamNext + 1) % kJamVoices;
-    if (tailStudyMs > 0.0 && v.active) { v.prevInstr = -1; startTail (v, kMaxTracks + slot); }   // (candidate: key-voice take-over)
+    if (tailsOn() && v.active) { v.prevInstr = -1; startTail (v, kMaxTracks + slot); }   // (candidate: key-voice take-over)
     v = Voice{};
     v.instr = instrIndex;
     monoTakeOver (instrIndex, &v);   // (item 28: MONO - the key takes over from its other notes)
@@ -1146,13 +1146,21 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int
     else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; tableLaneClear (v); }
 }
 
+// (NEW-065) nothing of what this track's voice plays now gets out. Its instrument's own inserts put it into the strip of the track that instrument plays through: that one's ways out count
+bool Player::shutInMixer (int t) const
+{
+    if (song == nullptr || t < 0 || t >= kMixTracks) return false;
+    int at = t; if (const int vi = voices[t].instr; vi >= 0 && vi < kMaxInstruments && instChain[vi]) { if (synthDirect[vi]) return false; at = synthOutputTrack (vi); }
+    return at >= 0 && at < kMixTracks && ! mixerEngine.trackHeard (song->mixer, at, gritRoutes);
+}
+
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
 void Player::startTail (Voice& v, int ch, double ms, bool written)
 {
     const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
     v.prevInstr = -1;
     const bool stopping = ms >= 0.0;        // (DSP-Lab round 15 STOP study: the release length is given)
-    const double relMs = stopping ? ms : tailStudyMs;
+    const double relMs = stopping ? ms : tailsOn() ? tailStudyMs : 0.0;
     if (relMs <= 0.0 || ! v.active || (v.fadeOut > 0 && ! stopping) || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
     if ((tailStudySkipUnsounded || stopping) && ! v.sounded) return;   // (checkpoint 6 option: never heard, nothing to release)
     const auto& in = song->instruments[(size_t) old];
@@ -1827,7 +1835,7 @@ void Player::releaseVoice (Voice& v)
     {
         // classic tracker: OFF cuts. (PB-008 study only: the cut fades in a tail instead)
         if (v.fadeCmd && v.fadeOut > 0) return;   // (PF-007: a fade under way finishes instead of the cut)
-        if (tailStudyMs > 0.0 && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices)); }
+        if (tailsOn() && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices), tailStudyOffMs); }
         v.active = false; return;
     }
     const double sr = sampleRate;
@@ -2812,6 +2820,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
 
 void Player::render (float* left, float* right, int numSamples)
 {
+    if (const int want = antiClickWanted(); want != antiClickOn) { antiClickOn = want; setAntiClickProposal (want != 0, want); }   // (PB-008: the song's setting)
     // in blocks the mixer can take
     for (int done = 0; done < numSamples;)
     {
@@ -3633,6 +3642,13 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 // kept, Production Workflow item 9. A channel holds at most two of the song's tracks; one alone is crunched alone)
                 int firstOn[Song::kPaulaChannels], secondOn[Song::kPaulaChannels];
                 for (int c = 0; c < Song::kPaulaChannels; ++c) firstOn[c] = secondOn[c] = -1;
+                float shutL[kMaxTracks], shutR[kMaxTracks]; bool shut[kMaxTracks] {};
+                if (gritClosedStudy || song->gritShut)
+                {
+                    if (i == 0) gritRoutes = mixroute::valid (song->mixer);
+                    if ((i & 31) == 0) { gritShutNow = 0; for (int t = 0; t < nt; ++t) if (shutInMixer (t)) gritShutNow |= 1u << t; }   // (its faders, sends and groups as they are played now, automation and modulation in)
+                    for (int t = 0; t < nt; ++t) if ((gritShutNow >> t) & 1u) { shut[t] = true; shutL[t] = tls[t]; shutR[t] = trs[t]; tls[t] = trs[t] = 0; }
+                }
                 for (int t = 0; t < nt; ++t) { const int c = song->channelOf (t); (firstOn[c] < 0 ? firstOn[c] : secondOn[c]) = t; }
                 for (int c = 0; c < Song::kPaulaChannels; ++c)
                 {
@@ -3643,6 +3659,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     const float el = (grit (sl) - sl) * 0.5f, er = (grit (sr) - sr) * 0.5f;
                     tls[a] += el; tls[b] += el; trs[a] += er; trs[b] += er;
                 }
+                for (int t = 0; t < nt; ++t) if (shut[t]) { tls[t] = shutL[t] + (grit (shutL[t]) - shutL[t]) * 0.5f; trs[t] = shutR[t] + (grit (shutR[t]) - shutR[t]) * 0.5f; }   // (its own roughness, as beside a silent partner)
             }
             if (anyRec) for (int t = 0; t < nt; ++t) { tls[t] += rls[t]; trs[t] += rrs[t]; }
             for (int t = 0; t < kMaxTracks; ++t)

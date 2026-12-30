@@ -48,7 +48,7 @@ PaulaProcessor::PaulaProcessor()
                                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                                         .withOutput ("CV Out", juce::AudioChannelSet::discreteChannels (prv::kCvOutputs - 2), true))
 {
-    addStarterInstruments (song);
+    addStarterInstruments (song); song.newSongChoices();
     song.chords = globalChords;
     fullVelocity = prv::prefs().getBoolValue ("fullVelocity", false);
     followClock = prv::prefs().getBoolValue ("followMidiClock", false);
@@ -72,6 +72,12 @@ PaulaProcessor::PaulaProcessor()
     if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) pluginUndo.start();
 }
 
+prv::PaulaOptions PaulaProcessor::renderOptions()
+{
+    prv::PaulaOptions o; withLock ([&] { o = player.options; }); const int heard = steadyBlock.load (std::memory_order_relaxed);
+    o.heardBlock = heard > 0 ? heard : getBlockSize(); o.heardRate = currentRate; return o;
+}
+
 std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, double)> PaulaProcessor::synthFactory()
 {
     // (renders leave MIDI-out instruments out)
@@ -81,7 +87,7 @@ std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, do
         if (in.isMidiOut() || in.isCvOut()) return nullptr;
         juce::ignoreUnused (i);
         auto s = pluginHost.createSynth (-1, in, sr);   // (NEW-039: a render's own copy - never a background load of the live one's)
-        if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) ps->setOffline (true);   // (PR-AUD-025: these are for renders)
+        if (auto* ps = dynamic_cast<prv::PluginSynthImpl*> (s.get())) { ps->setOffline (true); ps->waitLoaded (prv::PluginSynthImpl::breakWaitMs); }   // (PR-AUD-025: these are for renders; NEW-106: with its breaks in it - incomplete() names those that aren't)
         return s;
     };
 }
@@ -275,7 +281,7 @@ bool PaulaProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void PaulaProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    currentRate = sampleRate;
+    currentRate = sampleRate; steadyBlock.store (0, std::memory_order_relaxed); lastBlock = sameBlocks = 0;
     radio.prepare (sampleRate);   // (outside the lock: it may wait for its thread)
     const juce::SpinLock::ScopedLockType sl (lock);
     player.setSampleRate (sampleRate);
@@ -521,6 +527,13 @@ private:
 };
 } // namespace
 
+void PaulaProcessor::fadeForSwap()
+{
+    bool wanted = false; withLock ([&] { wanted = player.antiClickInUse(); }); if (! wanted) return;
+    const auto was = chunksRun.load(); swapFade.store (1, std::memory_order_release);
+    for (int ms = 0; ms < 80 && swapFade.load (std::memory_order_acquire) != 2; ++ms) { if (ms == 40 && chunksRun.load() == was) break; juce::Thread::sleep (1); }
+}
+
 void PaulaProcessor::replaceSong (prv::Song&& newSong)
 {
     songInstance = nextSongInstance();   // (CP8 review A: another song - a CUT effect from the last one pastes as a new effect)
@@ -541,8 +554,10 @@ void PaulaProcessor::replaceSong (prv::Song&& newSong)
     // make the new song's effects (and load its plug-ins) before taking the lock
     auto changes = player.mixer().plan (newSong.mixer, true);
     auto synthChanges = player.synths().plan (newSong, currentRate, true);
+    fadeForSwap();
     {
         const juce::SpinLock::ScopedLockType sl (lock);
+        swapFade.store (0, std::memory_order_release);
         player.stop();
         player.jamAllOff();
         swapSpace.swap (song, newSong);   // the old song is freed by the caller's temporary, outside the audio path
@@ -612,8 +627,10 @@ void PaulaProcessor::exchangeSong (prv::Song& other)
     SongSwapSpace swapSpace;                                 // (NEW-031)
     auto changes = player.mixer().plan (other.mixer, true);
     auto synthChanges = player.synths().plan (other, currentRate, true);
+    fadeForSwap();
     {
         const juce::SpinLock::ScopedLockType sl (lock);
+        swapFade.store (0, std::memory_order_release);
         player.stop();
         player.jamAllOff();
         swapSpace.swap (song, other);
@@ -966,6 +983,7 @@ void PaulaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // (PR-AUD-002) a host block longer than prepareToPlay said: rendered in prepared-size pieces, each with its own MIDI
     // (offsets moved to the piece), instead of growing the scratch buffers on the audio thread
     const int total = buffer.getNumSamples();
+    if (total == lastBlock) { if (++sameBlocks == 32) steadyBlock.store (std::min (total, std::max (1, scratchSize)), std::memory_order_relaxed); } else { lastBlock = total; sameBlocks = 0; }   // (NEW-108: what really arrives, once it is steady)
     if (total <= scratchSize || scratchSize <= 0) { processChunk (buffer, midi); return; }
     for (int start = 0; start < total; start += scratchSize)
     {
@@ -1130,6 +1148,15 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
     renderTo (n);
+    chunksRun.fetch_add (1, std::memory_order_relaxed);
+    if (const bool ac = player.antiClickWanted() != 0; ac != auditionWithSong) { auditionWithSong = ac; auditionReleaseMs = ac ? 5.0 : 0.0; auditionTakeover = true; }
+    if (swapFade.load (std::memory_order_acquire) != 0)
+    {
+        const int len = std::max (1, (int) (currentRate * 0.005)); swapPos = std::max (0, swapPos);
+        for (int i = 0; i < n; ++i) { const float g = swapPos >= len ? 0.0f : 0.5f + 0.5f * std::cos (3.14159265f * (float) ++swapPos / (float) len); scratchL[i] *= g; scratchR[i] *= g; }
+        if (swapPos >= len) { int asked = 1; swapFade.compare_exchange_strong (asked, 2, std::memory_order_acq_rel); }
+    }
+    else swapPos = -1;
     vdcBlockMs.store (blockMs, std::memory_order_relaxed); vdcBlockLen.store (n, std::memory_order_relaxed);   // (item 55, VDC)
     lowEnd.process (scratchL.get(), scratchR.get(), n);
     clockSamples += n;

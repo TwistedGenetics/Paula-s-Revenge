@@ -1,0 +1,15 @@
+minute 1: 22509 blocks, 2 deadline misses (2 over on CPU time), p99 1067 us, max 2939 us (CPU max 2904), max lock wait 0.00 ms, rss 113.0 MB, autosaves 1 (0 failed), 1195 edits
+minute 2: 22498 blocks, 9 deadline misses (8 over on CPU time), p99 1300 us, max 3508 us (CPU max 3510), max lock wait 0.00 ms, rss 118.0 MB, autosaves 3 (0 failed), 2389 edits
+minute 3: 22505 blocks, 4 deadline misses (3 over on CPU time), p99 1081 us, max 3814 us (CPU max 3815), max lock wait 0.00 ms, rss 118.5 MB, autosaves 5 (0 failed), 3584 edits
+minute 4: 22500 blocks, 2 deadline misses (2 over on CPU time), p99 786 us, max 3280 us (CPU max 3271), max lock wait 0.00 ms, rss 118.9 MB, autosaves 7 (0 failed), 4779 edits
+minute 5: 22493 blocks, 1 deadline misses (1 over on CPU time), p99 1391 us, max 2866 us (CPU max 2869), max lock wait 0.00 ms, rss 119.4 MB, autosaves 9 (0 failed), 5973 edits
+minute 6: 22495 blocks, 2 deadline misses (1 over on CPU time), p99 1052 us, max 3440 us (CPU max 3441), max lock wait 0.00 ms, rss 119.8 MB, autosaves 11 (0 failed), 7167 edits
+minute 7: 22499 blocks, 6 deadline misses (6 over on CPU time), p99 1142 us, max 6360 us (CPU max 6362), max lock wait 0.00 ms, rss 120.3 MB, autosaves 13 (0 failed), 8361 edits
+minute 8: 22512 blocks, 0 deadline misses (0 over on CPU time), p99 1135 us, max 2009 us (CPU max 1801), max lock wait 0.00 ms, rss 120.7 MB, autosaves 15 (0 failed), 9556 edits
+minute 9: 22494 blocks, 0 deadline misses (0 over on CPU time), p99 814 us, max 1820 us (CPU max 1821), max lock wait 0.00 ms, rss 122.8 MB, autosaves 17 (0 failed), 10751 edits
+blocks over budget in CPU time: 23 (soak_slow_blocks.txt)
+MIDI: 0 events a block in; plug-in instrument queues dropped 0 events (PR-AUD-009 queues)
+(harness timing record: 3.1 MB, excluded from the growth figure)
+
+soak 9 min: 202514 blocks, 10751 edits, 17 autosaves (0 failed), non-finite 0, rss 75.7 MB at start, 113.0 after 1 min, max 122.8 (growth 6.7 MB)
+SOAK PASSED

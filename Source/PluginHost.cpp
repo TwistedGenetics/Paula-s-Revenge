@@ -167,6 +167,26 @@ void PluginSynthImpl::renderPiece (float* left, float* right, int n)
     containNonFinite (left, right, n);   // (PR-AUD-015: a plug-in's NaN stops here)
 }
 
+int PluginSynthImpl::breakWaitMs = 30000;
+void PluginSynthImpl::waitLoaded (int ms)
+{
+    auto* c = dynamic_cast<ChoppageProcessor*> (plugin.get()); if (c == nullptr || ms <= 0) return;   // (0, the tests: not waited for at all, however quick the disk)
+    auto loading = [&] { for (int i = 0; i < bc::kSlots; ++i) if (c->session().slot (i).status == bc::Session::Status::loading) return true; return false; };
+    for (const auto end = juce::Time::getMillisecondCounterHiRes() + ms;;) { c->session().poll(); if (! loading() || juce::Time::getMillisecondCounterHiRes() >= end) return; juce::Thread::sleep (3); }
+}
+std::string PluginSynthImpl::incomplete()
+{
+    auto* c = dynamic_cast<ChoppageProcessor*> (plugin.get()); if (c == nullptr) return {};
+    using St = bc::Session::Status; juce::StringArray out;
+    for (int i = 0; i < bc::kSlots; ++i)
+    {
+        const auto& s = c->session().slot (i); const bool other = s.status == St::ready && ! s.standsFor.empty();
+        const char* why = s.status == St::missing ? "NOT FOUND" : s.status == St::unreadable ? "CAN'T BE READ" : s.status == St::loading ? "STILL LOADING" : other ? "ANOTHER FILE PLAYS IN ITS PLACE" : nullptr;
+        if (why != nullptr) out.add ("BREAK " + juce::String (i + 1) + " " + juce::File::createFileWithoutCheckingPath (assetPathInSong ("break:", juce::String::fromUTF8 ((other ? s.standsFor : s.file).c_str()))).getFileName() + " (" + why + ")");
+    }
+    return out.isEmpty() ? std::string() : ("CHOPPAGE'S " + out.joinIntoString (", ")).toStdString();
+}
+
 std::vector<uint8_t> PluginSynthImpl::state()
 {
     juce::MemoryBlock mb;

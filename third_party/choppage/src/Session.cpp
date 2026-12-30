@@ -440,14 +440,22 @@ namespace bc
             if (s.file != d.path) continue;   // superseded by a newer load
             if (d.content != nullptr)
             {
+                const auto standsFor = s.standsFor;
                 installContent (d.slot, d.content, d.path, false, d.restore ? &*d.restore : nullptr);
+                s.standsFor = standsFor;
                 s.fullBars = d.fullBars;
                 s.window = d.window;
+                if (! standsFor.empty() && d.restore) { s.unread = *d.restore; s.asLoaded = slotBlock (s); }
                 changed (d.slot);
             }
             else
             {
                 s.status = d.status == AudioFile::Status::missing ? Status::missing : Status::unreadable;
+                if (s.before != nullptr)   // (Paula, PW.14) found again, but it can't be used: as it was before, chops and path
+                {
+                    const auto b = s.before; s.before.reset(); s.failedPath = d.path;
+                    s.file = b->file; s.unread = b->unread; s.standsFor = b->standsFor; s.asLoaded = b->asLoaded; s.status = b->status;
+                }
                 changed (d.slot);
             }
         }
@@ -523,10 +531,43 @@ namespace bc
         s.file = path;
         s.demo = false;
         s.window = 0;
+        s.unread.clear(); s.standsFor.clear(); s.asLoaded.clear(); s.failedPath.clear(); s.before.reset();
         changed (slot);
         ++pending;
         { std::lock_guard<std::mutex> q (qMutex); jobs.push_back ({ slot, path, std::nullopt, s.gridSlicing, s.sensitivity, s.gridPerBar, 0 }); }
         qCv.notify_one();
+    }
+
+    void Session::relink (int slot, const std::string& path)
+    {
+        if (slot < 0 || slot >= kSlots || path.empty()) return;
+        std::lock_guard<std::recursive_mutex> l (mutex);
+        auto& s = slots[(size_t) slot];
+        if (s.content != nullptr ? s.standsFor.empty() : s.unread.empty()) return;
+        // what it goes back to (still loading from an earlier choice: what that one would have)
+        if (s.before == nullptr) s.before = std::make_shared<const Slot::Before> (Slot::Before { s.file, s.unread, s.standsFor, s.asLoaded, s.status == Status::loading ? Status::missing : s.status });
+        // the song's own chops, or as they have been edited since on the one standing in; the new path in them from this moment, so a save while it loads has it
+        std::string block = s.content != nullptr && (s.unread.empty() || slotBlock (s) != s.asLoaded) ? slotBlock (s) : s.unread, out;
+        std::stringstream in (block); std::string line;
+        while (std::getline (in, line)) out += (line.rfind ("path ", 0) == 0 ? "path " + path : line) + "\n";
+        s.unread = out;
+        s.status = Status::loading;
+        s.file = path;
+        s.standsFor.clear(); s.asLoaded.clear(); s.failedPath.clear();
+        changed (slot);
+        ++pending;
+        { std::lock_guard<std::mutex> q (qMutex); jobs.push_back ({ slot, path, s.unread, s.gridSlicing, s.sensitivity, s.gridPerBar, s.window }); }
+        qCv.notify_one();
+    }
+
+    void Session::acceptStandIn (int slot)
+    {
+        if (slot < 0 || slot >= kSlots) return;
+        std::lock_guard<std::recursive_mutex> l (mutex);
+        auto& s = slots[(size_t) slot];
+        if (s.content == nullptr || s.standsFor.empty()) return;
+        s.standsFor.clear(); s.unread.clear(); s.asLoaded.clear();
+        changed (slot);
     }
 
     void Session::clearSlot (int slot)
@@ -1261,6 +1302,39 @@ namespace bc
     }
 
     // ---- state -------------------------------------------------------------------------------------
+    // one break, as a song keeps it
+    std::string Session::slotBlock (const Slot& s) const
+    {
+        std::ostringstream o;
+        o << "demo " << (s.demo ? 1 : 0) << "\n";
+        o << "path " << (s.standsFor.empty() ? s.file : s.standsFor) << "\n";   // (Paula, PW.14: one standing in is never saved as the song's own)
+        if (s.fullBars > kWindowBars) o << "window " << s.window << "\n";
+        o << "grid " << (s.gridSlicing ? 1 : 0) << "\nsens " << s.sensitivity << "\ngridPerBar " << s.gridPerBar << "\n";
+        o << "group " << s.muteGroup << "\n";
+        if (s.status == Status::loading) return o.str();   // (Paula, PW.14: another break is on its way in - it comes with its own slices, not the last one's)
+        if (s.loopBpm > 1.0) o << "loopBpm " << s.loopBpm << "\n";
+        if (s.content != nullptr)
+        {
+            o << "bpm " << s.content->bpm << "\nbars " << s.content->bars << "\n";
+            o << "slices " << s.content->slices.toString() << "\n";
+            o << "badges ";
+            for (int k = 0; k < s.content->numSlices(); ++k) o << badgeLetter (s.content->badges[(size_t) k]);
+            o << "\nsliceParams ";
+            for (int k = 0; k < s.content->numSlices(); ++k) o << (k ? ";" : "") << sliceParamsToString (s.program.slice[(size_t) k]);
+            o << "\n";
+        }
+        SliceParams all;
+        all.pitch = s.program.all.pitch; all.gate = s.program.all.gate; all.stretch = s.program.all.stretch;
+        all.reverse = s.program.all.reverse; all.stutter = s.program.all.stutter; all.trans = s.program.all.trans;
+        all.xfadeMs = s.program.all.xfadeMs;
+        o << "all " << sliceParamsToString (all) << "\n";
+        o << "pattern " << patternToString (s.current) << "\n";
+        o << "showOriginal " << (s.showOriginal ? 1 : 0) << "\n";
+        for (int m = 0; m < kMemories; ++m)
+            if (s.memories[(size_t) m].has_value()) o << "mem" << m << " " << patternToString (*s.memories[(size_t) m]) << "\n";
+        return o.str();
+    }
+
     std::string Session::saveState() const
     {
         std::lock_guard<std::recursive_mutex> l (mutex);
@@ -1272,31 +1346,10 @@ namespace bc
             const auto& s = slots[(size_t) i];
             if (s.status == Status::empty) continue;
             o << "[slot " << i << "]\n";
-            o << "demo " << (s.demo ? 1 : 0) << "\n";
-            o << "path " << s.file << "\n";
-            if (s.fullBars > kWindowBars) o << "window " << s.window << "\n";
-            o << "grid " << (s.gridSlicing ? 1 : 0) << "\nsens " << s.sensitivity << "\ngridPerBar " << s.gridPerBar << "\n";
-            o << "group " << s.muteGroup << "\n";
-            if (s.loopBpm > 1.0) o << "loopBpm " << s.loopBpm << "\n";
-            if (s.content != nullptr)
-            {
-                o << "bpm " << s.content->bpm << "\nbars " << s.content->bars << "\n";
-                o << "slices " << s.content->slices.toString() << "\n";
-                o << "badges ";
-                for (int k = 0; k < s.content->numSlices(); ++k) o << badgeLetter (s.content->badges[(size_t) k]);
-                o << "\nsliceParams ";
-                for (int k = 0; k < s.content->numSlices(); ++k) o << (k ? ";" : "") << sliceParamsToString (s.program.slice[(size_t) k]);
-                o << "\n";
-            }
-            SliceParams all;
-            all.pitch = s.program.all.pitch; all.gate = s.program.all.gate; all.stretch = s.program.all.stretch;
-            all.reverse = s.program.all.reverse; all.stutter = s.program.all.stutter; all.trans = s.program.all.trans;
-            all.xfadeMs = s.program.all.xfadeMs;
-            o << "all " << sliceParamsToString (all) << "\n";
-            o << "pattern " << patternToString (s.current) << "\n";
-            o << "showOriginal " << (s.showOriginal ? 1 : 0) << "\n";
-            for (int m = 0; m < kMemories; ++m)
-                if (s.memories[(size_t) m].has_value()) o << "mem" << m << " " << patternToString (*s.memories[(size_t) m]) << "\n";
+            // (Paula, PW.14) not loaded, or another file stands in for it untouched: what the song said of it, word for word - its slices, patterns
+            // and memories aren't in the slot, or are cut to the other file's length
+            const bool own = ! s.unread.empty() && (s.content == nullptr || s.status == Status::loading || (! s.standsFor.empty() && slotBlock (s) == s.asLoaded));
+            o << (own ? s.unread : slotBlock (s));
         }
         return o.str();
     }
@@ -1333,6 +1386,7 @@ namespace bc
                 continue;
             }
             s.status = Status::loading;
+            s.unread = block;
             s.file = kv["path"];
             {
                 // a preset or project from another machine (or folder): the same file name in the breaks folder
@@ -1340,7 +1394,7 @@ namespace bc
                 if (! s.file.empty() && ! std::filesystem::exists (s.file, ec) && ! browserDir.empty())
                 {
                     const auto alt = std::filesystem::path (browserDir) / std::filesystem::path (s.file).filename();
-                    if (std::filesystem::exists (alt, ec)) s.file = alt.string();
+                    if (std::filesystem::exists (alt, ec)) { s.standsFor = s.file; s.file = alt.string(); }
                 }
             }
             ++pending;

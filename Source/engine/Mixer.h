@@ -187,6 +187,9 @@ public:
         if (ins >= 0 && ins < kMixInstruments) ++instNotes[ins];
     }
 
+    // (NEW-065) can anything of this track be heard: its fader and sends, and its group's all the way out, as they are being played - automation in place of the settings (modulation
+    // multiplies them: nothing stays nothing), a hand-set level still gliding, a THROW. A return is taken as heard. Audio thread, or under the lock
+    bool trackHeard (const MixerSettings& m, int track, bool routes) const;   // (routes: mixroute::valid (m))
     bool hasEffect (int slot) const { return slot >= 0 && slot < kTotalSlots && fx[slot] != nullptr; }
 
     // ---- plug-in delay compensation. Each track is delayed so all of them line up with the

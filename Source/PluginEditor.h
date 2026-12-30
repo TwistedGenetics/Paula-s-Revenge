@@ -127,7 +127,7 @@ public:
     bool loadTabsShown() const;
     int  loadTabShown() const;                        // the tab lit (-1 = none shown)
     void openChords (int slot = -1);                  // CHORDS (Cmd+3; EDIT CHORDS... in the chord list)
-    void renderTo (const juce::File&, bool stems);   // RENDER WAV after the questions (tests call it directly)
+    void renderTo (const juce::File&, bool stems, bool anyway = false);   // RENDER WAV after the questions (tests call it directly)
     void recordAutomation();                          // REC AUTO: called by the timer
     void toggleHelp();                                // HELP (F1, Cmd+/)
     enum BounceFx { BounceNoFx = 0, BounceInstrumentFx, BounceMixerFx, BounceAllFx };
@@ -456,6 +456,8 @@ public:
     void setAutomationTiming (bool legacy);
     static juce::String automationTimingText (const prv::Song&);
     static bool notesLegacy (const prv::Song&);
+    // (PB-008, NEW-065) how this song is played: right-click SONG
+    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); void setPlayChoices (int antiClickMs, bool gritShut);
     static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)

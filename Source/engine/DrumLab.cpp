@@ -83,6 +83,22 @@ DrumRole DrumKit::roleOf (int l) const
     return DrumRole::Percussion;
 }
 bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
+void Song::newSongChoices() { antiClick = kAntiClickInNewSongs; gritShut = true; }
+bool Song::gritCanMatter() const
+{
+    const auto shut = [] (float db) { return db <= -59.9f; }; for (int t = 0; t < kMixTracks; ++t) if (shut (mixer.ch[t].volumeDb)) return true;
+    for (const auto& g : mixer.group) if (g.mute || shut (g.volumeDb)) return true;
+    const auto level = [] (int target, int param) { return param == 0 && ((target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target)); };
+    for (const auto& b : blocks) for (const auto& l : b.lanes) if (level (l.target, l.param)) return true;
+    for (const auto& t : mixer.trackAuto) for (const auto& a : t) if (level (a.target, a.param)) return true;
+    for (const auto& i : mixer.instMacro) for (const auto& m : i) for (const auto& r : m.route) if (level (r.target, r.param)) return true;
+    // (ChatGPT, 30 Dec 2026) every modulator: the old pool, the mixer's bank, each mixer channel's and each instrument's. One that can move a fader can close it, whatever its depth now
+    const auto closes = [&] (const Modulator& m) { for (const auto& r : m.route) if (level (r.target, r.param)) return true; return false; };
+    for (const auto& m : mixer.mods.mod) if (closes (m)) return true;
+    const auto bank = [&] (const ModBank* b) { if (b != nullptr) for (const auto& m : b->src) if (closes (m)) return true; return false; };
+    if (bank (mixer.bank.get())) return true; for (const auto& c : mixer.chanBank) if (bank (c.get())) return true; for (const auto& in : instruments) if (bank (in.bank.get())) return true;
+    return false;
+}
 bool Song::usesLateLevel() const
 {
     const uint8_t M = cmdLetter ('M'); uint8_t p = 0;
@@ -335,7 +351,7 @@ void DrumLabSynth::allNotesOff (int offset) { d->push (Impl::AllOff, offset); }
 void DrumLabSynth::songTick (const SongTick& t) { d->push (Impl::Tick, t.offset, 0, 0, 0, &t); }
 void DrumLabSynth::hearLane (int lane, int velocity, int pitch) { d->push (Impl::Hear, 0, lane, velocity, pitch); }
 void DrumLabSynth::playerOptions (const PaulaOptions& o) { d->player.options = o; }
-void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; }
+void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; d->player.kitAntiClick = s.antiClick; }
 int  DrumLabSynth::latency() const { return d->player.mixer().totalLatency(); }
 void DrumLabSynth::update (const Instrument& in)
 {

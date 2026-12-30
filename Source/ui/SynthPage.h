@@ -22,6 +22,10 @@ public:
     explicit SynthPage (PaulaProcessor&);
     ~SynthPage() override;
 
+    std::function<void (const juce::String&)> onFindBreak;   // (NEW-079) the path a missing break was at: the window that finds it
+    void useBreak (const juce::String& path, const juce::File&);
+    juce::String breakLine() const;   // what the amber line says ("": nothing)
+    void keepBreak (int slot);   // (PW.14 review) the file standing in for a missing one is the one wanted
     std::function<void()> onBack;   // (Beta 3.1, PF-018) BACK: the page this one was opened from (CLOSE: the pattern)
     PixButton backBtn { "BACK" };
     std::function<void()> onClose, onChanged, onChords;   // onChords: CHORDS... (the chord table page)
@@ -84,6 +88,10 @@ private:
     friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp: the UI-2 acceptance tests)
     PaulaProcessor& proc;
     std::unique_ptr<juce::Component> dockView;
+    struct Away { int slot = 0; juce::String path; juce::File found; bool stands = false; };   // (NEW-079) a break the song names that isn't there, and one of the same name
+    std::vector<Away> breaksAway;
+    uint32_t breaksSeen = 0;
+    void lookAtBreaks();
     PluginEditorArea editorArea { proc.pluginHost };   // (TB4 owner feedback, PG-025) after proc: it uses its host
     PluginParamList paramList { proc };   // (MOD-V4 C, M-9) the plug-in's parameters where its editor was (the editor floats)
     PixButton detachBtn { "DETACH" }, knobsBtn { "KNOBS AND AUTO", true };

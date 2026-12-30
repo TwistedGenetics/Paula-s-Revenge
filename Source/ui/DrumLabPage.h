@@ -55,6 +55,8 @@ public:
     DrumKit* kit() const { return isLab() ? proc.song.instruments[(size_t) proc.editorState.instrument].kit.get() : nullptr; }
     class DrumLabSynth* synth() const;
     void hear (int l, int velocity = 110, int pitch = 0);
+    void sayStraight();
+    bool straightNow = false;   // (a tried drum goes straight out, past the track's effects)
     void play(); void stop();
 
     struct Render; std::unique_ptr<Render> job;

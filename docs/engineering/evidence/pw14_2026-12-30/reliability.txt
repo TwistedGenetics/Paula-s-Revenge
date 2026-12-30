@@ -1,0 +1,30 @@
+Live against RENDER WAV, the same song from its start, 48 kHz
+  samples, effects, groups         buffers of 4096 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  129.0 dB under the song
+  samples, effects, groups         buffers of 1024 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  129.0 dB under the song
+  samples, effects, groups         buffers of  256 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  129.0 dB under the song
+  samples, effects, groups         buffers of   64 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  129.0 dB under the song
+  the same, automation             buffers of 4096 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.9 dB under the song
+  the same, automation             buffers of 1024 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.9 dB under the song
+  the same, automation             buffers of  256 against the WAV: furthest apart 0.076457 (peak 0.90), the difference   33.3 dB under the song
+  the same, automation             buffers of   64 against the WAV: furthest apart 0.125860 (peak 0.90), the difference   28.4 dB under the song
+  the same, built-in synths        buffers of 4096 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.4 dB under the song
+  the same, built-in synths        buffers of 1024 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.4 dB under the song
+  the same, built-in synths        buffers of  256 against the WAV: furthest apart 0.068360 (peak 0.90), the difference   34.5 dB under the song
+  the same, built-in synths        buffers of   64 against the WAV: furthest apart 0.299938 (peak 0.90), the difference   29.2 dB under the song
+  the same, 28 modulation banks    buffers of 4096 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.4 dB under the song
+  the same, 28 modulation banks    buffers of 1024 against the WAV: furthest apart 0.000000 (peak 0.90), the difference  130.4 dB under the song
+  the same, 28 modulation banks    buffers of  256 against the WAV: furthest apart 0.951542 (peak 0.90), the difference    5.4 dB under the song
+  the same, 28 modulation banks    buffers of   64 against the WAV: furthest apart 0.990896 (peak 0.90), the difference    5.9 dB under the song
+
+The large song through the app's own processor, 48 kHz / 256 (5333 us a buffer), 2 cores, while things are done to it
+                                                          times  mean us      p99  longest  its CPU      late  lock wait
+nothing done (the control)                                  120     2146     2482    10544    10547    1/2262    0.000 ms   the window held 0.0 ms at most
+a note entered, with its undo step                          236     2257     3468     4437     4440    0/2254    0.000 ms   the window held 3.3 ms at most
+UNDO and REDO                                               119     2095     2380     4671     4673    0/2260    0.000 ms   the window held 1.5 ms at most
+an instrument replaced (a synth for a sample and back)       48     2046     2276     4876     4732    0/2260    0.000 ms   the window held 3.3 ms at most
+an effect put in and taken out                               60     2174     2984     4355     4359    0/2274    0.000 ms   the window held 4.0 ms at most
+a track sent to another group                                60     2122     2405     3558     3559    0/2264    0.000 ms   the window held 2.8 ms at most
+SAVE: the song written to a file                             37     2075     2304     2902     2904    0/2278    0.000 ms   the window held 29.6 ms at most
+another large song opened, playing                           24     1896     2274     2503     2505    0/2268    0.000 ms   the window held 6.6 ms at most
+
+not a number anywhere: none; silent buffers 0 of 18619

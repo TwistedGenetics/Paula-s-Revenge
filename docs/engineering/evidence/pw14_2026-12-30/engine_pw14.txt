@@ -1,0 +1,43 @@
+PASS an export's buffer: the sound card's, as long in time at another rate; 1024 when none has run
+     48000 Hz, buffers of   64: the export is at most 0.0000001 from what is heard (as exports were before: 1.1346), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of  256: the export is at most 0.0000001 from what is heard (as exports were before: 1.1684), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of  480: the export is at most 0.0000001 from what is heard (as exports were before: 1.2362), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of  512: the export is at most 0.0000001 from what is heard (as exports were before: 0.0000), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of 1024: the export is at most 0.0000001 from what is heard (as exports were before: 0.0000), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of 2048: the export is at most 0.0000001 from what is heard (as exports were before: 0.0000), its loudest 0.90, delay compensation 23
+     48000 Hz, buffers of  256, a plug-in 3000 samples late: the export is at most 0.0000001 from what is heard (as exports were before: 1.1581), its loudest 0.90, delay compensation 3023
+     44100 Hz, buffers of  256: the export is at most 0.0000001 from what is heard (as exports were before: 1.2147), its loudest 0.90, delay compensation 23
+PASS the WAV is what is heard, to its last bit of 24: automation, 28 modulation banks, synths, plug-ins, nested groups, returns, compensation; six buffer sizes, two rates
+PASS stems, a range and a bounce are made in the same buffers
+     a sub cut by its next note: its sharpest bend -15.5 dB, with ANTI-CLICK -27.1 (the sound itself just before -27.7); STOP -12.8, with it -40.5
+PASS ANTI-CLICK is the song's: off, every bit as before; on, the reviewed proposal, at any buffer size
+PASS 22.05 to 96 kHz: only the old sound's 1 ms after the new note; 176.4 and 192 kHz: left out, the song's setting kept
+PASS transients nothing cuts, and the five Amiga and Akai machines: the same bits with it on
+     flood: at most 21 fades and 0 quick ones at once, 0 taken over (1 ms), 0 cut dead
+     a key every 8 samples: at most 8 fades and 0 quick ones at once, 0 taken over (1 ms), 0 cut dead
+     loud: peak -1.05 dB before, -1.05 with it; the safety limiter's most 0.00 dB before, 0.00 with it
+PASS no fade is ever cut dead at 16 notes a tick and keys besides; never over full scale
+PASS nothing allocated while it plays, starts, stops and is switched
+     a Drum Lab's sub cut by itself: -19.2 dB, with it -39.3
+PASS a Drum Lab follows its song
+     both heard                                                 alone    -7.9 dB, corrected    -7.9; beside its partner the two differ by at most  -180.0
+     its group MUTEd                                            alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     its fader shut                                             alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     its group's fader shut                                     alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     a group two further out MUTEd                              alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     ... with a send open on the way                            alone    -0.9 dB, corrected    -0.9; beside its partner the two differ by at most  -180.0
+     its fader shut, a pre-fader send open                      alone    -0.9 dB, corrected    -0.9; beside its partner the two differ by at most  -180.0
+     its fader shut, a send after it open                       alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     its group's fader shut, the group's pre-fader send open    alone   -10.7 dB, corrected   -10.7; beside its partner the two differ by at most  -180.0
+     its group MUTEd, the group's pre-fader send open           alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     its fader set shut, automation opens it                    alone   -11.5 dB, corrected   -11.5; beside its partner the two differ by at most  -180.0
+     its fader set open, automation shuts it                    alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+     its fader shut, automation opens its pre-fader send        alone    -0.9 dB, corrected    -0.9; beside its partner the two differ by at most  -180.0
+     its group set shut, automation opens the group             alone   -11.5 dB, corrected   -11.5; beside its partner the two differ by at most  -180.0
+     its fader open, an LFO moving it                           alone    -2.1 dB, corrected    -2.1; beside its partner the two differ by at most  -180.0
+     its instrument's own insert, the track heard               alone    -7.8 dB, corrected    -7.8; beside its partner the two differ by at most  -180.0
+     its instrument's own insert, its group MUTEd               alone   -49.4 dB, corrected  -180.0; beside its partner the two differ by at most   -43.3
+PASS 8CH GRIT: a track heard anywhere, the same bits; one that is shut all the way, nothing of it in its partner. Nested groups, sends before and after faders, inserts, automation, modulation
+PASS automation opening and shutting it while it plays; a track's own MUTE as always
+PASS the song file: PLAY only when one is on (PW.14's level, 48); every other song's file as it was, and opens with both off
+12 of 12 passed

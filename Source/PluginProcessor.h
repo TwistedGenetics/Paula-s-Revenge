@@ -21,6 +21,7 @@
 #include "RadioHost.h"
 
 namespace prv { class DrumLabSynth; }
+struct Ui2Test;
 class PaulaProcessor : public juce::AudioProcessor
 {
 public:
@@ -118,6 +119,7 @@ public:
     void updateMixerEffects();
     // Copy each loaded plug-in's own settings into the song (before saving, rendering, undo steps)
     void capturePluginStates();
+    prv::PaulaOptions renderOptions();   // (NEW-108) how a render sounds: the options now, and the sound card's buffer (or the last one's) - every export starts here
     bool pluginLoaded (int slot) const;              // a plug-in slot whose plug-in is running
     prv::PluginEffect* pluginAt (int slot) const;
     // (Modulation V4, MOD-V4 C) the hosted plug-in instance a target names: a slot's plug-in effect, or a plug-in instrument (not a built-in);
@@ -455,10 +457,12 @@ private:
     juce::HeapBlock<float> inL, inR;   // the input (SAMPLE)
     juce::HeapBlock<float> vMonL, vMonR, vDecL, vDecR;   // SAMPLE through a vintage sampler: heard / recorded
     int scratchSize = 0;
+    int lastBlock = 0, sameBlocks = 0; std::atomic<int> steadyBlock { 0 };   // (NEW-108: the audio thread counts, renderOptions() reads)
     juce::MidiBuffer pieceMidi;   // (PR-AUD-002)
 public:
     std::atomic<uint32_t> oversizedBlocks { 0 };   // (PR-AUD-002) host blocks longer than prepared (diagnostics)
 private:
+    friend struct ::Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
     juce::AbstractFifo midiFifo { 256 };
     InputNote midiNotes[256] {};
     std::unique_ptr<PreviewAudio> preview;
@@ -481,7 +485,10 @@ private:
     static constexpr int kPreviewReleases = 2, kPreviewQuick = 2, kPreviewRetire = kPreviewReleases + kPreviewQuick + 1;
     PreviewRelease prevRel[kPreviewReleases], prevQuick[kPreviewQuick];
     std::unique_ptr<PreviewAudio> prevRetire[kPreviewRetire];
-    double auditionReleaseMs = 0.0;
+    double auditionReleaseMs = 0.0; bool auditionWithSong = false;   // (the song's ANTI-CLICK: the browser's own player too)
+    // (PB-008, song replacement) with ANTI-CLICK on, everything the outgoing song sounds - samples, synths, echoes - fades over 5 ms, and only then is it changed. The message thread
+    // asks and waits (80 ms at most; not at all when no audio runs); the audio thread fades and holds silence until the change. No lock is held meanwhile
+    void fadeForSwap(); std::atomic<int> swapFade { 0 }; int swapPos = -1; std::atomic<uint32_t> chunksRun { 0 };
     bool auditionTakeover = true;
     using PreviewBin = std::unique_ptr<PreviewAudio>[kPreviewRetire];
     bool previewBufferRead (const PreviewAudio* a) const;          // a fade (tail or quick) still reads it

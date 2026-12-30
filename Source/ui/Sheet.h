@@ -36,6 +36,7 @@ public:
     void close() { content = {}; board.clear(); name.setVisible (false); setVisible (false); }
     bool isShowing (const juce::String& title) const { return isVisible() && content.title == title; }
     const juce::String& title() const { return content.title; }
+    const Content& now() const { return content; }
     juce::String typed() const { return name.getText(); }
     void setTyped (const juce::String& t) { name.setText (t, false); }
     const Board& shown() const { return board; }

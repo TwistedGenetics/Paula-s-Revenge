@@ -31,7 +31,9 @@ static Out play (Song& s, int samples, int chunk = 512, std::function<void (Play
     for (int d = 0; d < samples;) { const int n = std::min (samples - d, chunk > 0 ? chunk : 1 + (int) (g() % 900)); if (at) at (*p, d); p->render (x.l.data() + d, x.r.data() + d, n); d += n; }
     return x;
 }
-static double apart (const Out& a, const Out& b) { double w = 0; for (size_t i = 0; i < a.l.size(); ++i) w = std::max ({ w, (double) std::abs (a.l[i] - b.l[i]), (double) std::abs (a.r[i] - b.r[i]) }); return w; }
+// (PW.14) what the marker shows at a sample; -2 before the first and after the last: a check may look past either end of a run
+static int stepAt (const std::vector<int>& steps, int at) { return at < 0 || at >= (int) steps.size() ? -2 : steps[(size_t) at]; }
+static double apart (const Out& a, const Out& b) { if (a.l.size() != b.l.size() || a.r.size() != b.r.size() || a.l.size() != a.r.size()) return 1e9; double w = 0; for (size_t i = 0; i < a.l.size(); ++i) w = std::max ({ w, (double) std::abs (a.l[i] - b.l[i]), (double) std::abs (a.r[i] - b.r[i]) }); return w; }
 static double peak (const Out& a) { double w = 0; for (float v : a.l) w = std::max (w, (double) std::abs (v)); return w; }
 static Instrument tick() { Instrument in; in.data.assign (60, 20000); in.volume = 64; in.amigaPan = false; return in; }
 static std::vector<int> starts (const Out& o) { std::vector<int> v; int quiet = 1000; for (size_t i = 0; i < o.l.size(); ++i) { const bool on = std::abs (o.l[i]) + std::abs (o.r[i]) > 0.004f; if (on && quiet > 60) v.push_back ((int) i); quiet = on ? 0 : quiet + 1; } return v; }
@@ -224,7 +226,7 @@ int main()
             if (where > 0 && whole < kLate) add ("the test's own effect isn't late" + at); if (got.empty()) { add ("nothing heard" + at); continue; }
             if (how < 3) { for (int g : got) { const double line = (g - whole) / L; if (std::abs (line - std::round (line)) * L > 2 || (int) std::lround (line) % 4 != 0) { add ("a hit at " + std::to_string (g - whole) + ": line " + std::to_string (line) + ", not on the song's beat" + at); break; } } }
             else { const int waited = got[0] - press; if (waited > std::max (240 + rest, 0) + (whole - rest <= 240 ? whole - rest : 0) + 30) add ("heard " + std::to_string (waited) + " samples after the key, " + std::to_string (rest) + " of them the master's" + at); }
-            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = steps[(size_t) got[n] + 3]; st < 0 || st % 4 != 0 || steps[(size_t) got[n] - 40] == st) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
+            if (how < 4) for (size_t n = 0; n < got.size() && n < 6; ++n) if (const int st = stepAt (steps, got[n] + 3), was = stepAt (steps, got[n] - 40); st < 0 || st % 4 != 0 || was == st) { add ("the marker is on step " + std::to_string (st) + " when hit " + std::to_string (n) + " is heard" + at); break; }
         }
         check ("in a song with late effects (track, its own track, return, group, instrument, master): in time with the song, at once when it is stopped, the marker with the sound");
     }
@@ -234,7 +236,7 @@ int main()
         {
             auto s = song(); auto& k = kit (*s); auto in = tick(); in.data.resize (30); k.setLane (0, in, "T"); auto& t = k.pattern[0].at (0, 4); t.vel = 127; t.hits = (uint8_t) h; t.over = (uint8_t) over; if (h % 3 == 1) t.shape (30, 120); else if (h % 3 == 2) t.shape (120, 30); k.compile (0); s->blocks[0].at (0, 0) = trig (0); const auto x = play (*s, (int) (L * 30)); const auto got = starts (x); const std::string at = std::to_string (h) + " over " + std::to_string (over);
             if ((int) got.size() != h) { add (at + ": " + std::to_string (got.size()) + " hits heard"); continue; }
-            double off = 0, wrong = 0, one = 0; for (int q = 0; q < h; ++q) { off = std::max (off, std::abs (got[(size_t) q] - 1 - L * (4 + (double) q * over / h))); double pk = 0; for (int n = got[(size_t) q]; n < got[(size_t) q] + 50; ++n) pk = std::max (pk, (double) std::abs (x.l[(size_t) n])); const double lv = DrumKit::levelOf (t.hitVel (q)); if (q == 0) one = pk / lv; wrong = std::max (wrong, std::abs (pk / lv / one - 1)); }
+            double off = 0, wrong = 0, one = 0; for (int q = 0; q < h; ++q) { off = std::max (off, std::abs (got[(size_t) q] - 1 - L * (4 + (double) q * over / h))); double pk = 0; for (int n = got[(size_t) q]; n < std::min (got[(size_t) q] + 50, (int) x.l.size()); ++n) pk = std::max (pk, (double) std::abs (x.l[(size_t) n])); const double lv = DrumKit::levelOf (t.hitVel (q)); if (q == 0) one = pk / lv; wrong = std::max (wrong, std::abs (pk / lv / one - 1)); }
             if (off > 2) add (at + ": " + std::to_string (off) + " samples off"); if (wrong > 0.01) add (at + ": a hit's level is " + std::to_string (wrong * 100) + "% off");
         }
         // eight hits over eight steps, fading: as eight notes with those velocities, the whole drum each time; played, bounced, copied to another bar, written out
@@ -271,5 +273,29 @@ int main()
         { auto s = song (32); s->grooveKind = 1; s->grooveAmount = 100; s->drumLabGroove = true; auto& k = kit (*s); k.setLane (0, tick(), "T"); auto& t = k.pattern[0].at (0, 1); t.vel = 120; t.hits = 3; k.compile (0); DrumExportAsk q; q.instrument = LAB; q.block = 1; q.addTracks = true; const auto pl = planDrumExport (*s, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("GROOVE MOVES") == std::string::npos) add ("a roll on a swung line isn't refused"); s->blocks[0].at (0, 0) = trig (0); const auto got = starts (play (*s, (int) (L * 4))); if (got.size() != 3 || std::abs (got[0] - L * 1.667) > 3 || std::abs (got[2] - got[0] - L * 0.333 * 2 / 3) > 3) add ("a roll on a swung line: " + std::to_string (got.size())); }
     }
     check ("FOLLOW SONG GROOVE: off, straight; on, every step where the tracker's own note would be, never twice, any buffer; delays keep their place; bounced and written out alike, in every GROOVE");
+    // 18. (PW.14) the marker check's own reach: a hit on the first samples and on the last ones of a run is judged, and nothing outside the run is read
+    {
+        const std::vector<int> run { 0, 0, 4, 4 }; if (stepAt (run, -1) != -2 || stepAt (run, -39) != -2 || stepAt (run, 0) != 0 || stepAt (run, 3) != 4 || stepAt (run, 4) != -2 || stepAt (run, 1 << 30) != -2) add ("stepAt");
+        for (int blocks : { 1, 2 }) for (int size : { 1, 40, 256 })   // (a pattern whose first drum is at the song's first sample; the lab asked before it has played, and far past what it has)
+        {
+            auto s = song(); auto& k = kit (*s); k.setLane (0, tick(), "T"); k.pattern[0].at (0, 0).vel = 127; k.compile (0); s->blocks[0].at (0, 0) = trig (0); auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr, {}); }; p->setSong (s.get()); p->synths().syncNow (*s, 48000); p->playBlock (0);
+            auto* lab = dynamic_cast<DrumLabSynth*> (p->synths().at (LAB)); if (lab == nullptr) { add ("no lab"); continue; } std::vector<float> l ((size_t) size), r = l; std::vector<int> seen; for (int b = 0; b < blocks; ++b) { p->render (l.data(), r.data(), size); for (int i = 0; i < size; ++i) seen.push_back (lab->shownAt (b * size + i).step); }
+            for (int at : { -100000, -40, -1, 0, size * blocks - 1, size * blocks, size * blocks + 100000 }) if (const int st = lab->shownAt (at).step; st < -1 || st > 31) add ("the marker at " + std::to_string (at) + " is step " + std::to_string (st));
+            if (stepAt (seen, -40) != -2 || stepAt (seen, (int) seen.size()) != -2 || stepAt (seen, (int) seen.size() - 1) != 0) add ("the first and last samples of a run of " + std::to_string (seen.size()) + ": step " + std::to_string (stepAt (seen, (int) seen.size() - 1)));
+        }
+    }
+    check ("the marker at the very first and last samples of a run, and asked about samples before and after it");
+    // 19. (PW.14) the way a tried drum goes (straight out, past the track's effects) never reaches the song: the same samples with DIRECT on or off, with a drum tried just before PLAY, and in a bounce
+    {
+        struct Late : Effect { std::vector<float> a; size_t w = 0; Late() : a (4000) {} void prepare (double) override {} void reset() override {} int latency() const override { return 4000; } void process (float* l, float* r, int n, const float*, double) override { for (int i = 0; i < n; ++i) { std::swap (l[i], a[w]); r[i] = l[i] * 0.5f; if (++w >= a.size()) w = 0; } } };
+        auto make = [] { auto s = song(); auto& k = kit (*s); for (int l = 0; l < 16; ++l) k.setLane (l, drum (l), "D"); for (int l = 0; l < 16; ++l) for (int q = l % 3; q < 32; q += 3 + l % 4) k.pattern[0].at (l, q).vel = (uint8_t) (60 + l * 4); k.compile (0); auto& m = s->mixer; initFxSlot (m.slot (trackSlot (0, 0)), FxType::Delay); auto& f = m.slot (trackSlot (0, 1)); f.type = FxType::Plugin; f.pluginKey = f.pluginName = "LATE"; m.ch[4].send[0] = 0.5f; m.ch[0].send[0] = 0.4f; s->blocks[0].at (0, 0) = trig (0); return s; };
+        auto run = [&] (bool direct, int tried) { auto s = make(); auto p = std::make_unique<Player>(); p->options = clean(); p->setSampleRate (48000); p->synths().factory = [] (int, const Instrument& in, double sr) { return createBuiltinSynth (in, sr, {}); }; p->mixer().pluginFactory = [] (int, const FxSlot&, double) { return std::make_unique<Late>(); }; p->setSong (s.get()); p->synths().syncNow (*s, 48000); p->mixer().syncEffectsNow (s->mixer); p->jamTrack = 0; p->directAudition = direct;
+            const int n = 256, blocks = 400; Out o; std::vector<float> a ((size_t) n), b = a; auto* lab = dynamic_cast<DrumLabSynth*> (p->synths().at (LAB)); if (tried > 0) { p->routeLab (LAB, false); lab->hearLane (3, 120, 0); } for (int q = 0; q < std::abs (tried); ++q) p->render (a.data(), b.data(), n);
+            p->playBlock (0); for (int q = 0; q < blocks; ++q) { p->render (a.data(), b.data(), n); o.l.insert (o.l.end(), a.begin(), a.end()); o.r.insert (o.r.end(), b.begin(), b.end()); } return o; };
+        const auto x = run (false, 0); if (peak (x) < 0.05) add ("nothing plays"); if (apart (x, run (true, 0)) != 0) add ("DIRECT changes the song"); const auto still = run (false, -1500), t = run (false, 1500), u = run (true, 1500);   // (the control: as long with nothing tried - a chorus in a return turns meanwhile)
+        if (apart (t, u) > 1e-6) add ("a drum tried before PLAY changes the song with DIRECT"); if (const double w = apart (still, t); w > 1e-6) add ("a drum tried before PLAY changes the song by " + std::to_string (w));
+        auto s1 = make(); const auto b1 = drumBounceSong (*s1, LAB, 0), b2 = drumBounceSong (*s1, LAB, 0); if (apart (play (*b1.song, 96000), play (*b2.song, 96000)) != 0) add ("a bounce isn't the same twice");
+    }
+    check ("a tried drum's way straight out never reaches the song: DIRECT on or off, tried just before PLAY or not, the same samples");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

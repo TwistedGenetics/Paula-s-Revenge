@@ -337,7 +337,7 @@ struct DrumLabPage::Body : public juce::Component
         auto words = [&] (juce::Rectangle<float> r, const juce::String& t, float px, juce::Colour c, juce::Justification j = juce::Justification::centredLeft) { g.setColour (c); g.setFont (T.label (P::css (px))); g.drawFittedText (t, r.toNearestInt(), j, 2, 0.85f); };
         for (const auto& r : { pPat, pSteps, pLane, pStep, pExp }) P::panel (g, r, T);
         if (q == nullptr) return; const float H = S (36), m = S (12);
-        words ({ m, pPat.getY() + m, S (200), H }, "PATTERNS", 17, head); words (lengthAt, "LENGTH", 15, text); words (patHint, "Notes C-3 to G-3 start patterns 1 to 8, in the tracker or from the keys. Keys 1-8 pick one here. Space plays and stops.", 14, muted);
+        words ({ m, pPat.getY() + m, S (200), H }, "PATTERNS", 17, head); words (lengthAt, "LENGTH", 15, text); words (patHint, o.straightNow ? "Tried drums and PLAY are heard at once now, without this track's effects and sends. The song, bounces and exports have them." : "Notes C-3 to G-3 start patterns 1 to 8, in the tracker or from the keys. Keys 1-8 pick one here. Space plays and stops.", 14, muted);
         words ({ m, pSteps.getY() + m, S (200), H }, "STEPS", 17, head); if (stepHint.getWidth() > S (240)) words (stepHint.reduced (S (8), 0), "Click: on / off. Drag up or down: velocity. Right-click: select", 14, muted, juce::Justification::centredRight);
         // the lanes
         const auto& p = q->pattern[(size_t) o.pat]; const int now = o.wasCur == o.pat ? o.wasStep : -1;   // (the step that is heard)

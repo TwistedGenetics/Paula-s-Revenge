@@ -50,6 +50,12 @@ namespace bc
             int fullBars = 0;                  // the file's length in bars; longer than 2: only a 2-bar window is used
             int window = 0;                    // the window's first bar (0-based)
             uint32_t version = 0;
+            std::string unread;                // (Paula, PW.14) the saved block of a break that isn't loaded (yet, or not found): kept as it was
+            std::string standsFor;             // (Paula, PW.14) this one plays in place of a missing file of the same name: the path that was asked for
+            std::string asLoaded;              // (Paula, PW.14) standing in, as it was when it loaded: unedited, the song's own block (unread) is what is saved
+            struct Before { std::string file, unread, standsFor, asLoaded; Status status = Status::missing; };
+            std::shared_ptr<const Before> before;   // (Paula, PW.14) while a break found again loads: what it goes back to if that file can't be read
+            std::string failedPath;            // (Paula, PW.14) ... and the file that couldn't
         };
 
         struct BrowserEntry { std::string path, name; double bpm = 0, seconds = 0; int bars = 0; bool isDir = false; bool isUp = false; bool isPreset = false; };
@@ -80,6 +86,11 @@ namespace bc
         bool isBusy() const;
         void waitUntilIdle (int timeoutMs = 10000);
 
+        /** (Paula, PW.14) A break that isn't found, found again: the file at `path`, with the slot's own chops, patterns and settings. */
+        /** Also for one that another file stands in for. A file that can't be read leaves the slot as it was (Slot::failedPath). */
+        void relink (int slot, const std::string& path);
+        /** (Paula, PW.14) The file standing in for a missing one is the one wanted: from now on it is the slot's own. */
+        void acceptStandIn (int slot);
         const Slot& slot (int i) const { return slots[(size_t) clampv (i, 0, kSlots - 1)]; }
         int  selectedSlot() const noexcept { return eng.selectedSlot.load(); }
         /** (0.17.4) the selected break's tempo, 0 when it's empty: safe on any thread (slot() is the message thread's) */
@@ -234,6 +245,7 @@ namespace bc
         void installContent (int slot, ContentPtr, const std::string& path, bool demo, const std::string* restore);
         void publish (int slot);
         void changed (int slot);
+        std::string slotBlock (const Slot&) const;
         void pushHistory (Slot&, const Pattern&);
         ContentPtr withBadges (const SlotContent&, const std::array<Badge, kMaxSlices>&) const;
         ContentPtr withSlices (const SlotContent&, const SliceTable&) const;
