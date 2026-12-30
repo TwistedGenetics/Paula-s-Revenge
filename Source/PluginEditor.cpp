@@ -1,5 +1,6 @@
 // Paula's Revenge - main window
 #include "PluginEditor.h"
+#include "ui/RenderPlugins.h"
 #include "ui/modern/PolarPaint.h"
 #include "engine/DuckRules.h"
 #include "engine/FxIdentity.h"
@@ -332,9 +333,11 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
                                      : "MODE: STUDIO (CHANGE TO PERFORMANCE - THE LEAST PLAYING LATENCY...)");   // (D16)
         items.add (automationTimingText (proc.song) + (proc.song.automationLegacy ? " (CORRECT IT...)" : " (BACK TO LEGACY...)"));   // (NEW-062 Option B)
         items.add (noteTimingText (proc.song) + (notesLegacy (proc.song) ? " (CORRECT IT...)" : proc.song.usesNoteTiming() || proc.song.usesLateLevel() ? " (BACK TO LEGACY...)" : ""));
+        const int extra = items.size(); if (offerAntiClick) items.add (antiClickText (proc.song, proc.getSampleRate(), proc.player.options.model)); if (offerGritShut) items.add (gritShutText (proc.song));
         juce::Component::SafePointer<PaulaEditor> safe (this);
-        choice.show (*this, "DISPLAY TIMING", items, [safe, offsets] (int a)
+        choice.show (*this, "DISPLAY TIMING", items, [safe, offsets, extra] (int a)
         {
+            if (safe != nullptr && a >= extra) { const bool click = offerAntiClick && a == extra; const auto& s = safe->proc.song; if (click) safe->setPlayChoices (! s.antiClick, s.gritShut); else safe->setPlayChoices (s.antiClick, ! s.gritShut); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 1) { safe->openTiming(); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 2) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseLatencyMode(); }); return; }
             if (safe != nullptr && a == (int) std::size (offsets) + 3) { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->chooseAutomationTiming(); }); return; }
@@ -3581,7 +3584,8 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = prv::songLevel (proc.song) == prv::kSongLevelPw13 && ! proc.song.usesDrumLabPw13() ? " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw13() ? " - ITS DRUM LAB FOLLOWS THE GROOVE, OR HAS A ROLL OF MORE THAN 6 HITS, OF A NEW LENGTH, OR THAT FADES: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
+        if (proc.song.usesPlayChoices()) { now = prv::kSongLevelPw14; why = juce::String (" - ") + (proc.song.antiClick ? "ANTI-CLICK" : "8CH GRIT'S SHUT TRACKS CORRECTED") + " IS ON IN IT: THIS FILE WON'T OPEN IN PW.13 OR EARLIER"; keepAs = " (before how it is played)"; }
+        else if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = prv::songLevel (proc.song) == prv::kSongLevelPw13 && ! proc.song.usesDrumLabPw13() ? " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw13() ? " - ITS DRUM LAB FOLLOWS THE GROOVE, OR HAS A ROLL OF MORE THAN 6 HITS, OF A NEW LENGTH, OR THAT FADES: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
         else if (! proc.song.lateLevelLegacy && proc.song.usesLateLevel()) { now = prv::kSongLevelPw13; why = " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER"; keepAs = " (before late notes' volume)"; }
         else if (! proc.song.noteTimingLegacy && proc.song.usesNoteTiming()) { now = prv::kSongLevelPw11; why = " - IT HAS LATE, EARLY OR DELAYED NOTES IN THE CORRECTED TIMING: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before note timing)"; }
         else if (fades || throws)
@@ -4213,23 +4217,34 @@ void PaulaEditor::exportWav (bool stems)
     });
 }
 
-void PaulaEditor::renderTo (const juce::File& file, bool stems)
+void PaulaEditor::renderTo (const juce::File& file, bool stems, bool anyway)
 {
     // (CP19 review s2) one render at a time: not while a bounce or range export runs, stops, or waits on a plug-in that isn't responding
     if (prv::ui::RenderJob::live() > 0) { setStatus ("NOT RENDERED: " + prv::ui::RenderJob::busyText()); return; }
     auto copyHeld = std::make_unique<prv::Song>(); auto& copy = *copyHeld;   // (TB4: a Song is ~265 KB with the TABLE BANK - kept off the stack; macOS gives a thread 512 KB)
-    prv::PaulaOptions opts;
     proc.capturePluginStates();   // plug-ins render with their current settings
     copy = proc.song;   // (PR-AUD-001 rank 1: the song copied outside the lock - the message thread is its only writer, PR-SW-005)
-    proc.withLock ([&] { opts = proc.player.options; });
+    const auto opts = proc.renderOptions();
     juce::String err;
     juce::StringArray leftOut, cvFiles;
     const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
-    if (prv::renderSongToWav (copy, opts, rate, file, err, proc.pluginFactory(), proc.synthFactory(), stems, &leftOut, &cvFiles))
+    // (PW.14 review, NEW-106) what it can't play is known before anything is written: a plug-in that didn't load, each of CHOPPAGE's breaks that isn't there
+    prv::ui::HeldPlugins held; std::vector<juce::String> without; std::vector<int> whose;
+    std::function<std::unique_ptr<prv::Effect> (int, const prv::FxSlot&, double)> fx; std::function<std::unique_ptr<prv::PluginSynth> (int, const prv::Instrument&, double)> syn;
+    prv::ui::holdPlugins (held, copy, rate, proc.pluginFactory(), proc.synthFactory(), without, fx, syn, nullptr, nullptr, &whose);
+    if (! without.empty() && ! anyway)
+    {
+        juce::Component::SafePointer<PaulaEditor> safe (this);
+        projects.askIncomplete (stems ? "THE STEMS" : "THE WAV", without, whose, [safe, file, stems] { if (safe != nullptr) safe->renderTo (file, stems, true); });
+        return;
+    }
+    if (prv::renderSongToWav (copy, opts, rate, file, err, fx, syn, stems, &leftOut, &cvFiles))
     {
         juce::String m = stems ? "RENDERED STEMS INTO " + prv::stemFolderFor (file).getFileName() : "RENDERED " + file.getFileName();
         if (! cvFiles.isEmpty()) m << " + " << cvFiles.size() << " CV FILE" << (cvFiles.size() == 1 ? "" : "S") << " (CV OUT 3...)";
         if (! leftOut.isEmpty()) m << " - LEFT OUT (MIDI OUT, HARDWARE): " << leftOut.joinIntoString (", ");
+        if (! without.empty()) m << " - INCOMPLETE, WITHOUT: " << juce::StringArray (without.data(), (int) without.size()).joinIntoString (", ");
+        if (opts.heardBlock <= 0) m << " - NO SOUND CARD HAS RUN: MADE WITH BUFFERS OF " << opts.renderBlock (rate);
         setStatus (m);
     }
     else setStatus ("ERROR: " + err);
@@ -4866,6 +4881,24 @@ void PaulaEditor::setAutomationTiming (bool legacy)
     refreshAll();
 }
 
+juce::String PaulaEditor::antiClickText (const prv::Song& song, double rate, prv::PaulaOptions::Model model)
+{
+    if (! song.antiClick) return "ANTI-CLICK: OFF (TURN IT ON FOR THIS SONG: SOUNDS THAT ARE CUT FADE OUT OVER A MOMENT)";
+    if (rate > prv::Player::kAntiClickMaxRate + 0.5) return "ANTI-CLICK: ON IN THIS SONG, NOT AVAILABLE ABOVE 96 KHZ (THE SETTING IS KEPT. TURN IT OFF...)";
+    if (model != prv::PaulaOptions::Model::Clean) return "ANTI-CLICK: ON IN THIS SONG, HEARD WITH CLEAN ONLY (TURN IT OFF...)";
+    return "ANTI-CLICK: ON IN THIS SONG (TURN IT OFF...)";
+}
+juce::String PaulaEditor::gritShutText (const prv::Song& song)
+{
+    return song.gritShut ? "8CH GRIT: A TRACK SHUT BY ITS GROUP OR FADER LEAVES ITS PARTNER ALONE (BACK TO HOW EARLIER BUILDS PLAYED IT...)" : "8CH GRIT: A TRACK SHUT BY ITS GROUP OR FADER STILL COLOURS ITS PARTNER, AS EARLIER BUILDS (CORRECT IT...)";
+}
+void PaulaEditor::setPlayChoices (bool antiClick, bool gritShut)
+{
+    auto& s = proc.song; if (s.antiClick == antiClick && s.gritShut == gritShut) return; const bool click = s.antiClick != antiClick;
+    proc.history.settings (click ? (antiClick ? "ANTI-CLICK ON" : "ANTI-CLICK OFF") : gritShut ? "8CH GRIT: SHUT TRACKS CORRECTED" : "8CH GRIT: AS EARLIER BUILDS");
+    proc.withLock ([&] { s.antiClick = antiClick; s.gritShut = gritShut; });
+    setStatus ((click ? antiClickText (s, proc.getSampleRate(), proc.player.options.model).upToFirstOccurrenceOf (" (", false, false) : gritShutText (s).upToFirstOccurrenceOf (" (", false, false)) + (s.usesPlayChoices() ? " - UNDO PUTS IT BACK; SAVED, THE SONG NEEDS THIS VERSION OR LATER" : " - UNDO PUTS IT BACK")); refreshAll();
+}
 bool PaulaEditor::notesLegacy (const prv::Song& song) { return song.noteTimingLegacy || song.lateLevelLegacy; }   // (NEW-102, NEW-103, NEW-105: one switch)
 juce::String PaulaEditor::noteTimingText (const prv::Song& song)
 {

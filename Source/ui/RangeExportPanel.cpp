@@ -140,7 +140,7 @@ bool RangeExportPanel::startExport (bool anyway)
     proc.capturePluginStates();
     job = std::make_unique<Job>();
     job->song = rangeSong (proc.song, scope);   // (a copy of just the range: the song itself is never touched)
-    proc.withLock ([&] { job->opts = proc.player.options; });
+    job->opts = proc.renderOptions();
     job->rate = sampleRate();
     job->base = base;
     uint32_t mask = 0;
@@ -166,7 +166,7 @@ bool RangeExportPanel::startExport (bool anyway)
     {
         job->requestStop(); job->go (true);   // (never started: ended here, at once - then its plug-ins go, on this thread)
         job.reset();
-        if (onStatus) onStatus ("NOT STARTED: " + missing.joinIntoString (", ") + " COULDN'T BE LOADED - THE FILES WOULDN'T BE THE SONG'S SOUND. EXPORT ANYWAY - INCOMPLETE, OR CANCEL");
+        if (onStatus) onStatus ("NOT STARTED: " + missing.joinIntoString (", ") + " - NOT LOADED: THE FILES WOULDN'T BE THE SONG'S SOUND. EXPORT ANYWAY - INCOMPLETE, OR CANCEL");
         refresh();
         return false;
     }

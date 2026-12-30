@@ -121,7 +121,7 @@ bool DrumLabPage::startAudio (int w, const juce::File& to)
     if (w == 0 && firstFreeInstrument (proc.song) < 0) { say ("CAN'T BOUNCE: ALL 63 INSTRUMENTS ARE IN USE"); return false; }
     if (w == 3 && k->solo == 0) { say ("NO LANE IS IN SOLO: PRESS S ON THE LANES TO EXPORT"); return false; }
     proc.capturePluginStates(); auto j = std::make_unique<Render>(); j->what = w; j->to = to; j->tails = tails; j->lines = p.lines(); j->name = juce::String (proc.song.instruments[(size_t) ins].name) + " " + juce::String (pat + 1);
-    j->rate = w == 0 ? 44100.0 : proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0; proc.withLock ([&] { j->opts = proc.player.options; });
+    j->rate = w == 0 ? 44100.0 : proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0; j->opts = proc.renderOptions();
     if (w == 2) { for (int l = 0; l < kDrumLanes; ++l) if (p.hitsIn (l) > 0 && k->laneUsed (l) && k->heard (l)) { j->parts.push_back (drumBounceSong (proc.song, ins, pat, (uint16_t) (1 << l))); j->names.push_back (juce::String (l + 1).paddedLeft ('0', 2) + " " + juce::File::createLegalFileName (juce::String (k->song.instruments[(size_t) l].name))); } }
     else { j->parts.push_back (drumBounceSong (proc.song, ins, pat, w == 3 ? k->solo : (uint16_t) 0)); j->names.push_back ({}); }
     if (j->parts.empty()) { say ("NOTHING TO EXPORT: NO LANE THAT IS HEARD HAS A HIT AND A SAMPLE"); return false; }

@@ -1,6 +1,6 @@
 // Paula's Revenge - (PW.14) the listening files and figures for two audio reviews: PB-008 anti-click and NEW-065 (8CH GRIT through a closed track). Measurements, not a test.
 //   prv_audio_review_study [DIR]      DIR: before / after WAVs (16-bit, mono, 48 kHz, faded at the file's own ends)
-// Through the real Player. "before" is the app as it is; "after" is Player::setAntiClickProposal, which nothing in the app sets. All material is made here: no recordings.
+// Through the real Player. "before" is the app as it is; "after" is Player::setAntiClickProposal, which in the app only a song's ANTI-CLICK sets. All material is made here: no recordings.
 #include "engine/Player.h"
 #include <algorithm>
 #include <chrono>
@@ -46,7 +46,7 @@ constexpr double kLine = kRate * 2.5 / 170 * 6;
 struct Run { Buf x; int tails = 0; double ns = 0, worst = 0; };
 Run play (Song& s, double seconds, bool on, PaulaOptions::Model model = PaulaOptions::Model::Clean, const std::function<void (Player&, int)>& at = {}, int block = 64, bool start = true, double replaceMs = 0)
 {
-    auto p = std::make_unique<Player>(); p->options.model = model; if (model == PaulaOptions::Model::Clean) p->options.crunch8ch = false; p->setSampleRate (kRate); p->setSong (&s); p->setAntiClickProposal (on); if (on && replaceMs > 0) p->setTailStudy (replaceMs, true, true); if (start) p->playSong (0);
+    auto p = std::make_unique<Player>(); p->options.model = model; if (model == PaulaOptions::Model::Clean) p->options.crunch8ch = false; p->setSampleRate (kRate); p->setSong (&s); p->setAntiClickProposal (on, 2.0); if (on && replaceMs > 0) p->setTailStudy (replaceMs, true, true); if (start) p->playSong (0);
     Run r; const int n = (int) (seconds * kRate); Buf a ((size_t) block), b = a;
     for (int d = 0; d < n; d += block) { if (at) at (*p, d); const auto t = std::chrono::steady_clock::now(); p->render (a.data(), b.data(), block); const double e = std::chrono::duration<double, std::nano> (std::chrono::steady_clock::now() - t).count(); r.ns += e; r.worst = std::max (r.worst, e); r.x.insert (r.x.end(), a.begin(), a.end()); r.tails = std::max (r.tails, p->tailsActive()); }
     r.ns /= n; return r;

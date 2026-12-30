@@ -335,7 +335,7 @@ void DrumLabSynth::allNotesOff (int offset) { d->push (Impl::AllOff, offset); }
 void DrumLabSynth::songTick (const SongTick& t) { d->push (Impl::Tick, t.offset, 0, 0, 0, &t); }
 void DrumLabSynth::hearLane (int lane, int velocity, int pitch) { d->push (Impl::Hear, 0, lane, velocity, pitch); }
 void DrumLabSynth::playerOptions (const PaulaOptions& o) { d->player.options = o; }
-void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; }
+void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; d->player.kitAntiClick = s.antiClick; }
 int  DrumLabSynth::latency() const { return d->player.mixer().totalLatency(); }
 void DrumLabSynth::update (const Instrument& in)
 {

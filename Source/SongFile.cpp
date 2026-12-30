@@ -1597,6 +1597,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
         }
         // "NVOL" (REQUIRED; NEW-105): late notes at the level written - a corrected song that has some only. An earlier build would play them at full: it refuses the song
         if (! song.lateLevelLegacy && song.usesLateLevel()) { juce::MemoryOutputStream c; c.writeByte (1); c.writeByte (1); chunks.push_back ({ "NVOL", true, c.getMemoryBlock() }); }
+        // "PLAY" (REQUIRED; PB-008, NEW-065): how it is played, 1 ANTI-CLICK, 2 8CH GRIT's shut tracks - only a song with one of them on. An earlier build would play it another way: it refuses it
+        if (song.usesPlayChoices()) { juce::MemoryOutputStream c; c.writeByte (1); c.writeByte ((char) ((song.antiClick ? 1 : 0) | (song.gritShut ? 2 : 0))); chunks.push_back ({ "PLAY", true, c.getMemoryBlock() }); }
         // "IREC" (REQUIRED; Production Workflow PW08): the instruments a bounce mode made, played AS RECORDED - only when there are any.
         // An earlier build would play them through the Amiga sides and the voice model again (twice): it refuses the song
         if (song.usesAsRecorded())
@@ -2110,7 +2112,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -2893,13 +2895,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "PLAY" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -2927,6 +2929,12 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveAutoTiming || ! applyAutomationTiming (ch.data, s)) { error = "This song's file is damaged: its automation timing " + juce::String (haveAutoTiming ? "is in it twice" : "doesn't read") + "."; return false; }
                 haveAutoTiming = true;
+            }
+            if (ch.tag == "PLAY")
+            {
+                const auto* b = static_cast<const char*> (ch.data.getData());
+                if (s.usesPlayChoices() || ch.data.getSize() != 2 || b[0] != 1 || b[1] < 1 || b[1] > 3) { error = "This song's file is damaged: how it is played " + juce::String (s.usesPlayChoices() ? "is in it twice" : "doesn't read") + "."; return false; }
+                s.antiClick = (b[1] & 1) != 0; s.gritShut = (b[1] & 2) != 0;
             }
             if (ch.tag == "NVOL")
             {
@@ -3462,8 +3470,8 @@ bool renderSongToWav (const Song& song, const PaulaOptions& options, double samp
     p.mixer().syncEffectsNow (song.mixer);   // the song's mixer is part of the render
     if (stems) p.forceMixPath = true;         // (each track through its own strip)
 
-    const int block = 4096;
-    juce::AudioBuffer<float> buf (2, block);
+    const int block = options.renderBlock (sampleRate);   // (NEW-108: as it is heard)
+    juce::AudioBuffer<float> buf (2, std::max (block, MixerEngine::kMaxBlock));
     // the plug-ins' delay: found by running the mixer once, then cut off the start
     p.render (buf.getWritePointer (0), buf.getWritePointer (1), MixerEngine::kMaxBlock);
     int skip = p.latencySamples();

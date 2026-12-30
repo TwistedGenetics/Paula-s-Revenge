@@ -2575,7 +2575,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14 (30 Dec 2026): ui2_test pw14Breaks (the break in the WAV, twice the same; failed before the correction). Linux; native and owner confirmation pending."
+   "class_note": "PW.14 (30 Dec 2026): ui2_test pw14Breaks. After ChatGPT's finding A: each break is asked for by itself (missing, unreadable, still loading, another file in its place) before RENDER WAV, stems, MP3, the preview, a range or a bounce writes anything; SHOW ME, EXPORT ANYWAY - INCOMPLETE, or nothing. Linux; native and owner confirmation pending."
   },
   {
    "id": "NEW-107",
@@ -2589,7 +2589,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14 (30 Dec 2026): ui2_test pw14Breaks (saved while loading and while missing: the same text; found again: the same WAV). Linux; native and owner confirmation pending."
+   "class_note": "PW.14 (30 Dec 2026): ui2_test pw14Breaks. After ChatGPT's finding B: a break found again is in a save from that moment with its new path and its own chops; a file that can't be read leaves everything as it was; one standing in for a missing break is never saved as the song's own until KEEP THIS ONE. Linux; native and owner confirmation pending."
   },
   {
    "id": "NEW-108",
@@ -2602,8 +2602,8 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "",
-   "class": "DECISION",
-   "class_note": "PW.14 (30 Dec 2026): measured, nothing changed. PW14_REPORT.md s4."
+   "class": "CORRECTED",
+   "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."
   },
   {
    "id": "NEW-104",
@@ -3163,7 +3163,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "DECISION",
-   "class_note": "PW.14 (30 Dec 2026): measured, with a correction built and switched off (Player::setGritClosedStudy): a track that can't be heard anywhere isn't on its Paula channel, so its partner carries nothing of it. The leak alone -48 dB, then silence; a song whose tracks are all heard plays the same bits. PB_008_REVIEW_PACKAGE.md s6; for ChatGPT's DSP review, then the owner. Heritage behaviour until then."
+   "class_note": "After ChatGPT's review (30 Dec 2026): built as the song's own setting (Song::gritShut, chunk PLAY), off in every song and not offered until Jamie approves; it goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts), not by a fader's setting: engine.pw14. Before that: PW.14 (30 Dec 2026): measured, with a correction built and switched off (Player::setGritClosedStudy): a track that can't be heard anywhere isn't on its Paula channel, so its partner carries nothing of it. The leak alone -48 dB, then silence; a song whose tracks are all heard plays the same bits. PB_008_REVIEW_PACKAGE.md s6; for ChatGPT's DSP review, then the owner. Heritage behaviour until then."
   },
   {
    "id": "NEW-064",

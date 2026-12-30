@@ -724,7 +724,7 @@ void ProjectControl::collect()
     if (choices.presets) a.presets = storage::presetFiles();
     if (! installer.valid()) a.with.installer = false;
     song->name = PaulaEditor::songNameFor (juce::File (dir.getChildFile (archiveName + ".prv"))).toStdString();
-    proc.withLock ([&] { job->opts = proc.player.options; });
+    job->opts = proc.renderOptions();
     job->rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
     if (choices.mixdown) holdPlugins (job->held, *song, job->rate, proc.pluginFactory(), proc.synthFactory(), job->notMade[0], job->fx[0], job->syn[0]);
     if (choices.stems) holdPlugins (job->held2, *song, job->rate, proc.pluginFactory(), proc.synthFactory(), job->notMade[1], job->fx[1], job->syn[1]);
@@ -887,14 +887,30 @@ void ProjectControl::archiveOpened (const OpenedArchive& a, bool loaded)
 }
 
 // ============================================================================ Latest Preview.wav
-void ProjectControl::makeMp3 (const juce::File& to, int quality)
+void ProjectControl::askIncomplete (const juce::String& what, const std::vector<juce::String>& without, const std::vector<int>& whose, std::function<void()> anyway)
+{
+    juce::WeakReference<ProjectControl> w (this); Sheet::Content c; c.title = what + " WOULDN'T BE THE WHOLE SONG"; c.fieldsAfter = 99;
+    c.lines.push_back ({ "Nothing has been written yet. What isn't whole:", 19 });
+    for (size_t i = 0; i < without.size() && i < 6; ++i) c.lines.push_back ({ without[i], 19, boardcol::amber });
+    if (without.size() > 6) c.lines.push_back ({ "and " + juce::String ((int) without.size() - 6) + " more", 19, boardcol::amber });
+    if (! whose.empty()) c.keys.push_back ({ "SHOW ME", [w, i = whose.front()] { if (w == nullptr) return; w->sheet.close(); w->proc.editorState.instrument = i; w->ed.refreshAll(); w->ed.setView (PaulaProcessor::EditorState::View::Synth); }, true });
+    c.keys.push_back ({ "EXPORT ANYWAY - INCOMPLETE", [w, anyway] { if (w != nullptr) { w->sheet.close(); anyway(); } } });
+    c.keys.push_back ({ "NOT NOW", [w] { if (w != nullptr) w->sheet.close(); }, whose.empty(), true });
+    say ("NOT EXPORTED YET: " + juce::StringArray (without.data(), (int) without.size()).joinIntoString (", ")); sheet.show (ed, std::move (c));
+}
+void ProjectControl::makeMp3 (const juce::File& to, int quality, bool anyway)
 {
     if (RenderJob::live() > 0) { say ("NOT MADE: " + RenderJob::busyText()); return; }
     if (! mp3::program().existsAsFile()) { say ("NOT MADE: THE MP3 ENCODER ISN'T IN THIS COPY OF THE APP. RENDER WAV STILL WORKS"); return; }
     proc.capturePluginStates(); mp3Job = std::make_unique<Mp3Job>(); auto& j = *mp3Job; j.song = std::make_unique<Song> (proc.song); j.to = to; j.quality = juce::jlimit (0, mp3::kQualities - 1, quality);
-    proc.withLock ([&] { j.opts = proc.player.options; }); j.rate = mp3::rateFor (proc.getSampleRate());
+    j.opts = proc.renderOptions(); j.rate = mp3::rateFor (proc.getSampleRate());
     j.tags = { juce::String (proc.song.name).trim(), proc.song.speed == 6 ? proc.song.tempo : 0, "Twisted Tracker " + appVersion() + ", LAME 4.1" }; if (j.tags.title.isEmpty()) j.tags.title = to.getFileNameWithoutExtension();
-    holdPlugins (j.held, *j.song, j.rate, proc.pluginFactory(), proc.synthFactory(), j.notMade, j.fx, j.syn);
+    std::vector<int> whose; holdPlugins (j.held, *j.song, j.rate, proc.pluginFactory(), proc.synthFactory(), j.notMade, j.fx, j.syn, nullptr, nullptr, &whose);
+    if (! j.notMade.empty() && ! anyway)
+    {
+        const auto without = j.notMade; j.requestStop(); j.go (true); mp3Job.reset();   // (never started: ended here - then its plug-ins go, on this thread)
+        juce::WeakReference<ProjectControl> w (this); askIncomplete ("THE MP3", without, whose, [w, to, quality] { if (w != nullptr) w->makeMp3 (to, quality, true); }); return;
+    }
     mp3Hidden = false; mp3Shown = -1; j.go (false); showMp3();
 }
 void ProjectControl::stopMp3() { if (mp3Job != nullptr) { mp3Job->requestStop(); say ("STOPPING - WHAT WAS THERE STAYS AS IT WAS"); showMp3(); } }
@@ -926,20 +942,24 @@ void ProjectControl::previewAsk()
     c.keys.push_back ({ "MAKE IT", [w]
     {
         if (w == nullptr) return;
-        w->sheet.close();
-        if (RenderJob::live() > 0) { w->say ("NOT MADE: " + RenderJob::busyText()); return; }
-        w->proc.capturePluginStates();
-        w->preview = std::make_unique<PreviewJob>();
-        auto& j = *w->preview;
-        j.song = std::make_unique<Song> (w->proc.song); j.to = w->proj.folder.getChildFile ("Latest Preview.wav");
-        w->proc.withLock ([&] { j.opts = w->proc.player.options; });
-        j.rate = w->proc.getSampleRate() > 0 ? w->proc.getSampleRate() : 48000.0;
-        holdPlugins (j.held, *j.song, j.rate, w->proc.pluginFactory(), w->proc.synthFactory(), j.notMade, j.fx, j.syn);
-        j.go (false);
-        w->say ("MAKING LATEST PREVIEW.WAV - CARRY ON WORKING");
+        w->sheet.close(); w->makePreview (false);
     }, true });
     c.keys.push_back ({ "NOT NOW", [w] { if (w != nullptr) w->sheet.close(); }, false, true });
     sheet.show (ed, std::move (c));
+}
+void ProjectControl::makePreview (bool anyway)
+{
+    if (RenderJob::live() > 0) { say ("NOT MADE: " + RenderJob::busyText()); return; }
+    if (! proj.valid()) return;
+    proc.capturePluginStates(); preview = std::make_unique<PreviewJob>(); auto& j = *preview;
+    j.song = std::make_unique<Song> (proc.song); j.to = proj.folder.getChildFile ("Latest Preview.wav"); j.opts = proc.renderOptions(); j.rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+    std::vector<int> whose; holdPlugins (j.held, *j.song, j.rate, proc.pluginFactory(), proc.synthFactory(), j.notMade, j.fx, j.syn, nullptr, nullptr, &whose);
+    if (! j.notMade.empty() && ! anyway)
+    {
+        const auto without = j.notMade; j.requestStop(); j.go (true); preview.reset();
+        juce::WeakReference<ProjectControl> w (this); askIncomplete ("THE PREVIEW", without, whose, [w] { if (w != nullptr) w->makePreview (true); }); return;
+    }
+    j.go (false); say ("MAKING LATEST PREVIEW.WAV - CARRY ON WORKING");
 }
 
 // ============================================================================ the window's timer, the start

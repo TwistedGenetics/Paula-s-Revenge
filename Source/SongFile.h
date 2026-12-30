@@ -16,6 +16,7 @@ juce::MemoryBlock writeSong (const Song& song);
 int songFileVersion (const juce::File& file);
 // (PW.9, review E01) what a song needs of the app that opens it: its file's version, or - v43 is written since the Production Workflow, and its required
 // chunks grew - a step above it for what only a later build reads. A new required chunk that the last build delivered refuses gets the next step here
+constexpr int kSongLevelPw14 = 48;                 // PLAY: a song with ANTI-CLICK or 8CH GRIT's shut tracks on: PW.14 on
 constexpr int kSongLevelPw13 = 47;                 // DLB3: a DRUM LAB roll of more than 6 hits, over 3 or 5 to 16 steps, or that fades; DLGR: FOLLOW SONG GROOVE: PW.13 on
 constexpr int kSongLevelPw12 = 46;                 // DLB2: a DRUM LAB with a one-bar pattern, a roll over several steps or a lane's role: PW.12 on
 constexpr int kSongLevelPw11 = 45;                 // NTIM: PW.11 on (the same)

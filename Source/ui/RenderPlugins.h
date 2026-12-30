@@ -113,7 +113,7 @@ inline void holdPlugins (HeldPlugins& h, const Song& song, double rate,
     for (int i : synths)
     {
         const auto& in = song.instruments[(size_t) i];
-        if (auto sy = realSynth ? realSynth (i, in, rate) : nullptr) { sy->prepare (rate, MixerEngine::kMaxBlock); h.synths[i] = std::move (sy); h.names[1000 + i] = juce::String (in.pluginName).toUpperCase(); }
+        if (auto sy = realSynth ? realSynth (i, in, rate) : nullptr) { sy->prepare (rate, MixerEngine::kMaxBlock); if (const auto why = sy->incomplete(); ! why.empty()) { leftOut.push_back (juce::String::fromUTF8 (why.c_str())); if (failedSynths != nullptr) failedSynths->push_back (i); } h.synths[i] = std::move (sy); h.names[1000 + i] = juce::String (in.pluginName).toUpperCase(); }
         else { leftOut.push_back (juce::String (in.pluginName).toUpperCase()); if (failedSynths != nullptr) failedSynths->push_back (i); }
     }
     // (item 34) a DRUM LAB's lanes' own plug-ins, held the same way

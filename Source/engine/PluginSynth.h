@@ -36,6 +36,9 @@ public:
     // (NEW-077) a render is about to start (never the audio thread): anything loaded in the background is waited for here, so the first
     // notes have it and the same song renders the same every time
     virtual void readyForRender (const Instrument&) {}
+    // (PW.14 review, NEW-106) what this one can't play as the song has it (message thread, before a render): "" when it is whole. CHOPPAGE: each break
+    // that is missing, can't be read, is still loading, or that another file stands in for
+    virtual std::string incomplete() { return {}; }
     virtual void lineVolume (int /*cxx*/) {}                       // (v0.86) the next notes: 1 their line has a Cxx, 0 it hasn't, -1 played live
     virtual void updateSong (const Song&) {}                       // the song it plays in (each block, after update)
     // the audio input (GRANULAR's live recording; each block, before render)

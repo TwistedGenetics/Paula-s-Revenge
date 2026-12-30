@@ -358,7 +358,7 @@ void SynthPage::updateDock()
         d->backBtn.onClick = [this] { if (onBack) onBack(); else if (onClose) onClose(); };
         d->pageBtn.onClick = [this] { showPluginPage = true; updateDock(); };
         d->findBtn.onClick = [this] { if (onFindBreak && ! breaksAway.empty()) onFindBreak (breaksAway.front().path); };
-        d->useBtn.onClick = [this] { if (! breaksAway.empty() && breaksAway.front().found != juce::File()) useBreak (breaksAway.front().path, breaksAway.front().found); };
+        d->useBtn.onClick = [this] { if (breaksAway.empty() || breaksAway.front().found == juce::File()) return; const auto a0 = breaksAway.front(); if (a0.stands) keepBreak (a0.slot); else useBreak (a0.path, a0.found); };
         addChildComponent (*d);
         dockView = std::move (d);
     }
@@ -378,30 +378,48 @@ void SynthPage::lookAtBreaks()
     auto* s = proc.synthAt (proc.editorState.instrument); auto* c = s != nullptr ? dynamic_cast<ChoppageProcessor*> (&s->instance()) : nullptr; auto* dv = static_cast<DockView*> (dockView.get());
     if (c == nullptr || dv == nullptr) return;
     const auto v = c->session().version(); if (v == breaksSeen) return; breaksSeen = v;
-    breaksAway.clear(); juce::String other; int others = 0;
+    using St = bc::Session::Status; breaksAway.clear(); std::vector<Away> others; juce::String cant; auto named = [] (const std::string& p) { return juce::File::createFileWithoutCheckingPath (juce::String::fromUTF8 (p.c_str())); };
     for (int i = 0; i < bc::kSlots; ++i)
     {
-        const auto& sl = c->session().slot (i);
-        if (sl.status == bc::Session::Status::ready && ! sl.standsFor.empty()) { ++others; const juce::File f (juce::String::fromUTF8 (sl.file.c_str())); if (other.isEmpty()) other = "BREAK " + juce::String (i + 1) + ": THE SONG'S " + f.getFileName() + " ISN'T THERE - ANOTHER FILE OF THAT NAME PLAYS, FROM " + f.getParentDirectory().getFileName(); }
-        if (sl.status != bc::Session::Status::missing) continue;
-        Away a; a.slot = i; a.path = prv::assetPathInSong ("break:", juce::String::fromUTF8 (sl.file.c_str())); const auto name = juce::File::createFileWithoutCheckingPath (a.path).getFileName();
+        const auto& sl = c->session().slot (i); if (! sl.failedPath.empty() && cant.isEmpty()) cant = named (sl.failedPath).getFileName() + " CAN'T BE READ: NOT USED. ";
+        Away a; a.slot = i; a.stands = sl.status == St::ready && ! sl.standsFor.empty(); if (! a.stands && sl.status != St::missing && sl.status != St::unreadable) continue;
+        a.path = prv::assetPathInSong ("break:", juce::String::fromUTF8 ((a.stands ? sl.standsFor : sl.file).c_str())); if (a.stands) { a.found = named (sl.file); others.push_back (a); continue; }
+        const auto name = juce::File::createFileWithoutCheckingPath (a.path).getFileName();
         const juce::File song = juce::File::isAbsolutePath (proc.editorState.currentFile) ? juce::File (proc.editorState.currentFile).getParentDirectory() : juce::File();
-        for (const auto& d : { song, c->getBrowserFolder(), prv::storage::folder (prv::storage::Place::Samples) }) if (d != juce::File() && d.getChildFile (name).existsAsFile()) { a.found = d.getChildFile (name); break; }
+        for (const auto& d : { song, c->getBrowserFolder(), prv::storage::folder (prv::storage::Place::Samples) }) if (d != juce::File() && d.getChildFile (name).existsAsFile() && d.getChildFile (name).getFullPathName() != a.path) { a.found = d.getChildFile (name); break; }
         breaksAway.push_back (a);
     }
+    const auto more = (int) breaksAway.size() + (int) others.size() - 1; breaksAway.insert (breaksAway.end(), others.begin(), others.end());   // (the silent ones first)
     juce::String t;
-    if (! breaksAway.empty()) { const auto& a = breaksAway.front(); t = "BREAK " + juce::String (a.slot + 1) + ", " + juce::File::createFileWithoutCheckingPath (a.path).getFileName() + ", ISN'T FOUND: SILENT, ITS CHOPS ARE KEPT" + (breaksAway.size() > 1 ? " (AND " + juce::String ((int) breaksAway.size() - 1) + " MORE)" : juce::String()) + (a.found != juce::File() ? " - ONE OF THAT NAME IS IN " + a.found.getParentDirectory().getFileName() : juce::String()); }
-    else if (others > 0) t = other + (others > 1 ? " (AND " + juce::String (others - 1) + " MORE)" : juce::String());
-    dv->findBtn.setVisible (! breaksAway.empty()); dv->useBtn.setVisible (! breaksAway.empty() && breaksAway.front().found != juce::File());
-    dv->findBtn.setTooltip (breaksAway.empty() ? juce::String() : "THE SONG LEFT IT AT " + breaksAway.front().path); dv->useBtn.setTooltip (dv->useBtn.isVisible() ? breaksAway.front().found.getFullPathName() + " - ONLY ITS NAME IS THE SAME FOR CERTAIN: LISTEN BEFORE YOU SAVE" : juce::String());
+    if (! breaksAway.empty())
+    {
+        const auto& a = breaksAway.front(); const auto name = juce::File::createFileWithoutCheckingPath (a.path).getFileName(); const bool unread = c->session().slot (a.slot).status == St::unreadable; const auto rest = more > 0 ? " (AND " + juce::String (more) + " MORE)" : juce::String();
+        t = cant + (a.stands ? "BREAK " + juce::String (a.slot + 1) + ": THE SONG'S " + name + " ISN'T THERE - ANOTHER FILE OF THAT NAME PLAYS, FROM " + a.found.getParentDirectory().getFileName() + rest
+                             : "BREAK " + juce::String (a.slot + 1) + ", " + name + (unread ? ", CAN'T BE READ" : ", ISN'T FOUND") + ": SILENT, ITS CHOPS ARE KEPT" + rest + (a.found != juce::File() ? " - ONE OF THAT NAME IS IN " + a.found.getParentDirectory().getFileName() : juce::String()));
+    }
+    const bool any = ! breaksAway.empty(), stands = any && breaksAway.front().stands; dv->findBtn.setVisible (any); dv->useBtn.setVisible (any && breaksAway.front().found != juce::File()); dv->useBtn.setButtonText (stands ? "KEEP THIS ONE" : "USE THE ONE FOUND");
+    dv->findBtn.setTooltip (any ? "THE SONG LEFT IT AT " + breaksAway.front().path : juce::String()); dv->useBtn.setTooltip (dv->useBtn.isVisible() ? breaksAway.front().found.getFullPathName() + (stands ? " - THE SONG KEEPS THIS FILE FROM NOW ON" : " - ONLY ITS NAME IS THE SAME FOR CERTAIN: LISTEN BEFORE YOU SAVE") : juce::String());
     if (t != dv->said) { dv->said = t; dv->resized(); dv->repaint(); }
 }
 
 void SynthPage::useBreak (const juce::String& path, const juce::File& f)
 {
     auto* s = proc.synthAt (proc.editorState.instrument); auto* c = s != nullptr ? dynamic_cast<ChoppageProcessor*> (&s->instance()) : nullptr; if (c == nullptr) return;
-    int n = 0; for (int i = 0; i < bc::kSlots; ++i) if (const auto& sl = c->session().slot (i); sl.status == bc::Session::Status::missing && prv::assetPathInSong ("break:", juce::String::fromUTF8 (sl.file.c_str())) == path) { c->session().relink (i, f.getFullPathName().toStdString()); ++n; }
+    using St = bc::Session::Status; int n = 0; auto& ses = c->session();
+    for (int i = 0; i < bc::kSlots; ++i)
+    {
+        const auto& sl = ses.slot (i); const bool stands = sl.status == St::ready && ! sl.standsFor.empty(); if (! stands && sl.status != St::missing && sl.status != St::unreadable) continue;
+        if (prv::assetPathInSong ("break:", juce::String::fromUTF8 ((stands ? sl.standsFor : sl.file).c_str())) != path) continue;
+        if (stands || ! sl.unread.empty()) ses.relink (i, f.getFullPathName().toStdString()); else ses.loadFile (i, f.getFullPathName().toStdString()); ++n;
+    }
     if (n > 0 && onStatus) onStatus (f.getFileName() + " IS USED, WITH THE SONG'S OWN CHOPS - SAVE KEEPS IT");
+}
+
+juce::String SynthPage::breakLine() const { return dockView != nullptr ? static_cast<DockView*> (dockView.get())->said : juce::String(); }
+void SynthPage::keepBreak (int slot)
+{
+    auto* s = proc.synthAt (proc.editorState.instrument); auto* c = s != nullptr ? dynamic_cast<ChoppageProcessor*> (&s->instance()) : nullptr; if (c == nullptr) return;
+    c->session().acceptStandIn (slot); lookAtBreaks(); if (onStatus) onStatus ("KEPT: IT IS THE SONG'S OWN BREAK FROM NOW ON - SAVE KEEPS IT");
 }
 
 bool SynthPage::dockedUndoKey (const juce::KeyPress& k)

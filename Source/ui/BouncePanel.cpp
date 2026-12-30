@@ -311,7 +311,7 @@ bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
     proc.capturePluginStates();   // (plug-ins render with their current settings)
     auto j = std::make_unique<Job> (kind == ResampleKind ? "RESAMPLE" : "BOUNCE");
     j->song = std::make_unique<Song> (proc.song);   // (a copy: the message thread is the song's only writer)
-    proc.withLock ([&] { j->opts = proc.player.options; });
+    j->opts = proc.renderOptions();
     j->rate = f.rate;
     j->range = rr;
     // (CP17 review s6; CP18 review s7) the hosted plug-ins this render needs - and only those: one elsewhere in the song can't fail it
@@ -332,8 +332,8 @@ bool BouncePanel::startJob (int kind, const BounceRange& scopeNow, bool anyway)
             j.reset();
             pendingKind = kind; pendingRange = scopeNow;
             if (onStatus)
-                onStatus (destructive ? "NOT REPLACED: " + names + " COULDN'T BE LOADED FOR THE RENDER - REPLACING THE INSTRUMENT WOULD LOSE IT. NOTHING CHANGED (CHOOSE A OR B FOR A NEW INSTRUMENT)"
-                                      : "NOT STARTED: " + names + " COULDN'T BE LOADED FOR THE RENDER - THE RESULT WOULD NOT SOUND LIKE THE ORIGINAL. BOUNCE ANYWAY - INCOMPLETE, OR CANCEL");
+                onStatus (destructive ? "NOT REPLACED: " + names + " - NOT LOADED FOR THE RENDER: REPLACING THE INSTRUMENT WOULD LOSE IT. NOTHING CHANGED (CHOOSE A OR B FOR A NEW INSTRUMENT)"
+                                      : "NOT STARTED: " + names + " - NOT LOADED FOR THE RENDER: THE RESULT WOULD NOT SOUND LIKE THE ORIGINAL. BOUNCE ANYWAY - INCOMPLETE, OR CANCEL");
             refresh();
             return false;
         }

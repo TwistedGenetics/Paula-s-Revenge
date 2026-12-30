@@ -2415,6 +2415,11 @@
           "date": "2026-12-10",
           "status": "Reproduced",
           "note": "Checkpoint 8 (b3.1/checkpoint-7, test-only): the STOP study now ends a fade longer than the release within it (DSP-Lab round 15 point 1; study H4 fails without it); publishTailStats writes nothing while every study is off; the browser audition study takes DSP-Lab's improved design (1 ms take-over into two quick slots, a 5-entry retire list, nothing freed on the audio thread: 0 fades cut at 1 ms switching, AddressSanitizer clean); DSP-Lab R16's song-replacement tests PB008-SR-01..05 pass through the processor; Test Build 3's native matrix (44.1-192 kHz, blocks 32-512) prepared as ctest profile.matrix. No production DSP, default or heritage change; not resolved until the owner confirms."
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Reproduced",
+          "note": "PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. The menu line is not shown: production activation waits for Jamie's listening decision (1 or 2 ms, and on or off in new songs)."
         }
       ]
     },

@@ -149,6 +149,26 @@ void MixerEngine::reset()
     resetExcept ({});
 }
 
+bool MixerEngine::trackHeard (const MixerSettings& m, int t, bool routes) const
+{
+    if (t < 0 || t >= kMixTracks) return false;
+    auto level = [] (float automated, float set, const GainGlide& g) { return automated >= 0 ? automated > 0.0f : set > 0.0f || g.value() > 0.0f || g.moving(); };
+    auto fader = [&] (float automated, float db, const GainGlide& g) { return level (automated >= 0 ? dbToGain (faderPosToDb (automated)) : -1.0f, dbToGain (db), g); };
+    if (throwTo[t] > 0.0f || throwNow[t] > 0.0f || verbTo[t] > 0.0f || verbNow[t] > 0.0f) return true;
+    const auto& c = m.ch[t]; const bool open = fader (stripAuto[t][0], c.volumeDb, trkGl[t]);
+    for (int r = 0; r < kReturns; ++r) if ((c.sendPre[r] || open) && level (stripAuto[t][1 + r], c.send[r], trkSendGl[t][r])) return true;
+    if (! open) return false;
+    if (! routes) return true;   // (played as if it had no groups)
+    for (int d = m.trackDest[t], hop = 0; d > 0 && d <= kGroups && hop <= kGroups; d = m.group[d - 1].dest, ++hop)
+    {
+        const auto& g = m.group[d - 1]; const int k = d - 1;
+        if (g.mute && ! grpMuteGl[k].moving()) return false;   // (MUTE shuts its sends too, before the fader or after)
+        const bool out = fader (groupAuto[k][0], g.volumeDb, grpGl[k]);
+        for (int r = 0; r < kReturns; ++r) if ((g.sendPre[r] || out) && level (groupAuto[k][1 + r], g.send[r], grpSendGl[k][r])) return true;
+        if (! out) return false;
+    }
+    return true;
+}
 void MixerEngine::snapGlides()
 {
     for (int t = 0; t < kMixTracks; ++t) { trkGl[t].snap(); for (auto& s : trkSendGl[t]) s.snap(); }

@@ -1146,20 +1146,12 @@ void Player::triggerNote (Voice& v, const Cell& cell, int ch, bool ownTable, int
     else { v.tblInstr = -1; v.tblSemis = 0; v.tblVol = 64; v.tblPitch = 1.0; v.synthShift = 0; tableLaneClear (v); }
 }
 
+// (NEW-065) nothing of what this track's voice plays now gets out. Its instrument's own inserts put it into the strip of the track that instrument plays through: that one's ways out count
 bool Player::shutInMixer (int t) const
 {
     if (song == nullptr || t < 0 || t >= kMixTracks) return false;
-    const auto& m = song->mixer; if (const int vi = voices[t].instr; vi >= 0 && vi < kMaxInstruments && instChain[vi]) return false;                      // (its instrument's own inserts take it elsewhere)
-    const auto& c = m.ch[t]; const bool fader = c.volumeDb <= -59.9f;
-    for (int r = 0; r < kSends; ++r) if (c.send[r] > 0.0f && (c.sendPre[r] || ! fader)) return false;
-    if (fader) return true;
-    for (int d = m.trackDest[t], hop = 0; d > 0 && d <= kGroups && hop <= kGroups; d = m.group[d - 1].dest, ++hop)
-    {
-        const auto& g = m.group[d - 1]; const bool off = g.mute || g.volumeDb <= -59.9f;
-        for (int r = 0; r < kReturns; ++r) if (g.send[r] > 0.0f && ! g.mute && (g.sendPre[r] || ! off)) return false;
-        if (off) return true;
-    }
-    return false;
+    int at = t; if (const int vi = voices[t].instr; vi >= 0 && vi < kMaxInstruments && instChain[vi]) { if (synthDirect[vi]) return false; at = synthOutputTrack (vi); }
+    return at >= 0 && at < kMixTracks && ! mixerEngine.trackHeard (song->mixer, at, gritRoutes);
 }
 
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
@@ -2828,6 +2820,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
 
 void Player::render (float* left, float* right, int numSamples)
 {
+    if (const bool want = antiClickWanted(); want != antiClickOn) { antiClickOn = want; setAntiClickProposal (want); }   // (PB-008: the song's setting)
     // in blocks the mixer can take
     for (int done = 0; done < numSamples;)
     {
@@ -3650,7 +3643,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 int firstOn[Song::kPaulaChannels], secondOn[Song::kPaulaChannels];
                 for (int c = 0; c < Song::kPaulaChannels; ++c) firstOn[c] = secondOn[c] = -1;
                 float shutL[kMaxTracks], shutR[kMaxTracks]; bool shut[kMaxTracks] {};
-                if (gritClosedStudy) for (int t = 0; t < nt; ++t) if (shutInMixer (t)) { shut[t] = true; shutL[t] = tls[t]; shutR[t] = trs[t]; tls[t] = trs[t] = 0; }
+                if (gritClosedStudy || song->gritShut)
+                {
+                    if (i == 0) gritRoutes = mixroute::valid (song->mixer);
+                    if ((i & 31) == 0) { gritShutNow = 0; for (int t = 0; t < nt; ++t) if (shutInMixer (t)) gritShutNow |= 1u << t; }   // (its faders, sends and groups as they are played now, automation and modulation in)
+                    for (int t = 0; t < nt; ++t) if ((gritShutNow >> t) & 1u) { shut[t] = true; shutL[t] = tls[t]; shutR[t] = trs[t]; tls[t] = trs[t] = 0; }
+                }
                 for (int t = 0; t < nt; ++t) { const int c = song->channelOf (t); (firstOn[c] < 0 ? firstOn[c] : secondOn[c]) = t; }
                 for (int c = 0; c < Song::kPaulaChannels; ++c)
                 {
@@ -3661,7 +3659,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     const float el = (grit (sl) - sl) * 0.5f, er = (grit (sr) - sr) * 0.5f;
                     tls[a] += el; tls[b] += el; trs[a] += er; trs[b] += er;
                 }
-                if (gritClosedStudy) for (int t = 0; t < nt; ++t) if (shut[t]) { tls[t] = shutL[t]; trs[t] = shutR[t]; }
+                for (int t = 0; t < nt; ++t) if (shut[t]) { tls[t] = shutL[t] + (grit (shutL[t]) - shutL[t]) * 0.5f; trs[t] = shutR[t] + (grit (shutR[t]) - shutR[t]) * 0.5f; }   // (its own roughness, as beside a silent partner)
             }
             if (anyRec) for (int t = 0; t < nt; ++t) { tls[t] += rls[t]; trs[t] += rrs[t]; }
             for (int t = 0; t < kMaxTracks; ++t)

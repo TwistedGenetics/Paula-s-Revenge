@@ -73,12 +73,15 @@ public:
     bool collecting() const { return job != nullptr; }
     int collectStep() const;                                   // 0 .. 4, -1 none
     // (PF-020) EXPORT MP3: the song as it is now, once through from the master bus (MONITOR isn't in it), made into an MP3 while the work goes on
-    void makeMp3 (const juce::File& to, int quality);
+    void makeMp3 (const juce::File& to, int quality, bool anyway = false);
+    // (PW.14 review, NEW-106) an export that wouldn't be the whole song: what is missing, one by one; SHOW ME (the first instrument with something missing), EXPORT ANYWAY, or nothing
+    void askIncomplete (const juce::String& what, const std::vector<juce::String>& without, const std::vector<int>& whose, std::function<void()> anyway);
     bool makingMp3() const { return mp3Job != nullptr; }
     void showMp3Again() { mp3Hidden = false; showMp3(); }
     void stopMp3();
     void stopCollect();
     void previewAsk();
+    void makePreview (bool anyway);
 
     StoragePage page;
     Sheet sheet;
