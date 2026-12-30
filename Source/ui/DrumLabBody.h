@@ -12,6 +12,7 @@
 #include "../project/StorageLocations.h"
 #include "modern/ModernTheme.h"
 #include "modern/PolarPaint.h"
+#include "../engine/Groove.h"
 
 namespace prv::ui
 {
@@ -30,7 +31,7 @@ struct DrumLabPage::Body : public juce::Component
     DrumLabPage& o; PaulaProcessor& proc;
     juce::Rectangle<float> pPat, pSteps, pLane, pStep, pExp, grid, table; float rowH = 34, nameW = 262;
     PixButton bank[kDrumPatterns] { PixButton ("1"), PixButton ("2"), PixButton ("3"), PixButton ("4"), PixButton ("5"), PixButton ("6"), PixButton ("7"), PixButton ("8") };
-    PixButton change { "CHANGE AT THE NEXT BAR" }, bars[4] { PixButton ("1 BAR"), PixButton ("2 BARS"), PixButton ("4 BARS"), PixButton ("8 BARS") }, copy { "COPY PATTERN" }, paste { "PASTE PATTERN" }, clear { "CLEAR PATTERN" }, copyBar { "COPY BAR" }, pasteBar { "PASTE BAR" }, clearBar { "CLEAR BAR" }, more { "MORE" }, drag { "DRAG TO THE TRACKER" };
+    PixButton change { "CHANGE AT THE NEXT BAR" }, bars[4] { PixButton ("1 BAR"), PixButton ("2 BARS"), PixButton ("4 BARS"), PixButton ("8 BARS") }, copy { "COPY PATTERN" }, paste { "PASTE PATTERN" }, clear { "CLEAR PATTERN" }, copyBar { "COPY BAR" }, pasteBar { "PASTE BAR" }, clearBar { "CLEAR BAR" }, more { "MORE" }, drag { "DRAG TO THE TRACKER" }, groove { "FOLLOW SONG GROOVE" };
     PixButton bar[kDrumMaxBars] { PixButton ("BAR 1"), PixButton ("BAR 2"), PixButton ("BAR 3"), PixButton ("BAR 4"), PixButton ("BAR 5"), PixButton ("BAR 6"), PixButton ("BAR 7"), PixButton ("BAR 8") }, follow { "FOLLOW" }, show { "SHOW 16 LANES" };
     PixButton browse { "BROWSE SAMPLES" }, from { "FROM AN INSTRUMENT" }, hear { "HEAR" }, tab[3] { PixButton ("SOUND"), PixButton ("LOOP AND EQ"), PixButton ("EFFECTS") }, modulation { "MODULATION" }, loopOn { "LOOP" }, ping { "PING-PONG" }, eqOn { "EQ" }, plugWindow { "OPEN ITS WINDOW" }, slot[kInstInserts] { PixButton ("1 EMPTY"), PixButton ("2 EMPTY"), PixButton ("3 EMPTY"), PixButton ("4 EMPTY") }, command { "NO COMMAND" }, over { "ROLL INSIDE ITS STEP" }, shape { "FLAT" }, role { "ROLE" }, toTracker { "TO TRACKER" }, asAudio { "AS AUDIO" };
     PixButton how { "EACH LANE ITS OWN TRACK" }, addTracks { "ADD TRACKS" }, longer { "LENGTHEN THE BLOCK" }, agree { "AGREE" }, go { "EXPORT" }, what { "ONE LOOP OF THE WHOLE PATTERN" }, tails { "KEEP THE EFFECT TAILS" };
@@ -45,7 +46,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int k = 0; k < kDrumPatterns; ++k) { add (bank[k]); bank[k].onClick = [this, k] { o.showPattern (k); }; }
         for (int k = 0; k < 4; ++k) { add (bars[k]); bars[k].onClick = [this, k] { setBars (1 << k); }; }
         for (int k = 0; k < kDrumMaxBars; ++k) { add (bar[k]); bar[k].onClick = [this, k] { o.page = k; o.follow = false; o.refresh(); }; }
-        for (auto* b : { &copyBar, &pasteBar, &clearBar, &change, &copy, &paste, &clear, &more, &drag, &follow, &show, &browse, &from, &hear, &command, &over, &shape, &role, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
+        for (auto* b : { &copyBar, &pasteBar, &clearBar, &change, &copy, &paste, &clear, &more, &drag, &groove, &follow, &show, &browse, &from, &hear, &command, &over, &shape, &role, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
         for (int k = 0; k < 3; ++k) { add (tab[k]); tab[k].onClick = [this, k] { o.tab = k; o.refresh(); }; }
         addChildComponent (plugList); for (int k = 0; k < kHostDials; ++k) plugList.dial (k).wheelScrollsPage = true; plugList.onStatus = [this] (const juce::String& w) { o.say (w); }; plugList.onOpenWindow = [this] { openPlugin(); }; plugList.onAutomate = [this] (int t, int p) { if (o.onAutomate) o.onAutomate (t, p); };
         for (auto* b : { &loopOn, &ping, &eqOn, &modulation, &plugWindow }) add (*b); plugWindow.onClick = [this] { openPlugin(); };
@@ -62,6 +63,12 @@ struct DrumLabPage::Body : public juce::Component
         more.onClick = [this] { o.patternMenu(); };
         drag.onClick = [this] { if (o.onInsertAtCursor) o.onInsertAtCursor (o.pat); };
         drag.addMouseListener (&dragger, false); for (auto& b : bank) b.addMouseListener (&dragger, false);
+        // (PW.13, owner 30 Dec 2026) the song's own: every step where the tracker's GROOVE would put it; off, straight as ever. The song's switch, not the kit's
+        groove.onClick = [this]
+        {
+            if (o.kit() == nullptr) return; const bool on = ! proc.song.drumLabGroove; proc.history.settings ("DRUM LAB: FOLLOW SONG GROOVE"); proc.withLock ([&] { proc.song.drumLabGroove = on; }); o.refresh();
+            o.say (! on ? juce::String ("DRUM LAB: STRAIGHT, THE SONG'S GROOVE LEAVES ITS STEPS ALONE") : proc.song.grooveKind == 0 ? juce::String ("DRUM LAB: FOLLOWS THE SONG'S GROOVE - WHICH IS OFF NOW (GROOVE, UNDER MORE)") : "DRUM LAB: FOLLOWS THE SONG'S GROOVE, " + juce::String (prv::grooveName ((prv::GrooveKind) proc.song.grooveKind)) + " " + juce::String (proc.song.grooveAmount) + "%");
+        };
         follow.onClick = [this] { o.follow = ! o.follow; o.refresh(); };
         show.onClick = [this] { o.all16 = ! o.all16; o.resized(); o.refresh(); };
         browse.onClick = [this] { if (o.onBrowse) o.onBrowse (o.lane); };
@@ -297,7 +304,7 @@ struct DrumLabPage::Body : public juce::Component
         const float headW = P::wordsW (T, "PATTERNS", 17) + S (14); float x = m + headW, y0 = y + m; for (auto& b : bank) { b.setBounds (juce::Rectangle<float> (x, y0, S (50), H).toNearestInt()); x += S (50) + S (6); } row ({ &change }, x, y0);
         const float need = x + P::wordsW (T, "LENGTH", 15); float rx = w - m; std::vector<PixButton*> lens { &bars[0], &bars[1], &bars[2], &bars[3] }; float lw = 0; for (auto* b : lens) lw += (float) P::keyW (T, b->getButtonText(), 14.0f) + gap;
         const bool two = need + lw + S (30) > w; const float y1 = two ? y0 + H + gap : y0; const float left = rightRow (lens, rx, y1); lengthAt = { left - P::wordsW (T, "LENGTH", 15) - S (4), y1, P::wordsW (T, "LENGTH", 15) + S (4), H };
-        const float y2 = two ? y1 : y1 + H + gap; float x2 = m; row ({ &copy, &paste, &clear, &more, &drag }, x2, y2); pPat = { 0, y, w, y2 + H + S (30) - y }; patHint = { m, y2 + H + S (2), w - 2 * m, S (26) }; y = pPat.getBottom() + m;
+        float y2 = two ? y1 : y1 + H + gap; float x2 = m; row ({ &copy, &paste, &clear, &more, &drag }, x2, y2); if (x2 + P::keyW (T, groove.getButtonText(), 14.0f) > rx) { x2 = m; y2 += H + gap; } row ({ &groove }, x2, y2); pPat = { 0, y, w, y2 + H + S (30) - y }; patHint = { m, y2 + H + S (2), w - 2 * m, S (26) }; y = pPat.getBottom() + m;
         // STEPS
         y0 = y + m; x = m + P::wordsW (T, "STEPS", 17) + S (14); const int nb = o.kit() != nullptr ? o.kit()->pattern[(size_t) o.pat].bars : 2; for (int k = 0; k < kDrumMaxBars; ++k) { bar[k].setVisible (k < nb); if (k < nb) row ({ &bar[k] }, x, y0); } row ({ &follow }, x, y0); const float sl = rightRow ({ &show }, rx, y0);
         // (the picked bar's own keys: after FOLLOW, or on a line of their own where eight bars leave no room)
@@ -395,7 +402,7 @@ struct DrumLabPage::Body : public juce::Component
         auto* q = o.kit(); if (q == nullptr) return; const auto& p = q->pattern[(size_t) o.pat]; o.page = juce::jlimit (0, p.bars - 1, o.page); const auto* sy = o.synth(); const int cur = sy != nullptr ? sy->uiPattern.load() : -1, wait = sy != nullptr ? sy->uiQueued.load() : -1;
         for (int k = 0; k < kDrumPatterns; ++k) { bank[k].setToggleState (k == o.pat, juce::dontSendNotification); bank[k].onAccent = k == wait ? P::col::of (0xe3ba56) : k == cur ? P::col::of (0x79d9ad) : juce::Colours::transparentBlack; bank[k].setAlpha (k == o.pat || k == cur || k == wait || ! q->pattern[(size_t) k].empty() ? 1.0f : 0.6f); }
         static const char* const cn[] = { "CHANGE AT ONCE", "CHANGE AT THE NEXT BAR", "CHANGE AT THE PATTERN'S END" }; change.setButtonText (cn[(int) q->change]); for (int k = 0; k < 4; ++k) bars[k].setToggleState (p.bars == 1 << k, juce::dontSendNotification);
-        for (int k = 0; k < kDrumMaxBars; ++k) bar[k].setToggleState (k == o.page, juce::dontSendNotification); follow.setToggleState (o.follow, juce::dontSendNotification); show.setButtonText (o.all16 ? "SHOW 8 LANES" : "SHOW 16 LANES"); paste.setEnabled (o.haveClip); clear.setEnabled (! p.empty()); pasteBar.setEnabled (! o.barClip.empty()); clearBar.setEnabled (p.hitsInBar (o.page) > 0); { const auto n = "BAR " + juce::String (o.page + 1); copyBar.setTooltip ("COPY " + n + ", ALL 16 LANES"); pasteBar.setTooltip ("PASTE THE COPIED BAR OVER " + n + ", ALL 16 LANES"); clearBar.setTooltip ("CLEAR THE STEPS OF " + n + ", ALL 16 LANES"); }
+        for (int k = 0; k < kDrumMaxBars; ++k) bar[k].setToggleState (k == o.page, juce::dontSendNotification); follow.setToggleState (o.follow, juce::dontSendNotification); show.setButtonText (o.all16 ? "SHOW 8 LANES" : "SHOW 16 LANES"); paste.setEnabled (o.haveClip); groove.setToggleState (proc.song.drumLabGroove, juce::dontSendNotification); groove.setTooltip (proc.song.drumLabGroove ? "ON: EVERY STEP GOES WITH THE SONG'S GROOVE, AS THE TRACKER'S NOTES DO. A STEP WITH ITS OWN DELAY KEEPS IT" : "OFF: THE STEPS ARE STRAIGHT. ON, THEY GO WITH THE SONG'S GROOVE, AS THE TRACKER'S NOTES DO"); clear.setEnabled (! p.empty()); pasteBar.setEnabled (! o.barClip.empty()); clearBar.setEnabled (p.hitsInBar (o.page) > 0); { const auto n = "BAR " + juce::String (o.page + 1); copyBar.setTooltip ("COPY " + n + ", ALL 16 LANES"); pasteBar.setTooltip ("PASTE THE COPIED BAR OVER " + n + ", ALL 16 LANES"); clearBar.setTooltip ("CLEAR THE STEPS OF " + n + ", ALL 16 LANES"); }
         const bool used = q->laneUsed (o.lane); hear.setEnabled (used); role.setButtonText (roleName (q->roleOf (o.lane)) + (q->role[(size_t) o.lane] == DrumRole::FromName ? "?" : "")); role.setTooltip ("WHAT THIS LANE IS, FOR THE KICK + SNARE EXPORT. A ? MEANS IT WAS TAKEN FROM THE SAMPLE'S NAME"); const auto* x = in(); for (int k = 0; k < 3; ++k) tab[k].setToggleState (k == o.tab, juce::dontSendNotification);
         modulation.setToggleState (o.modulationOpen, juce::dontSendNotification);
         { const int i = proc.editorState.instrument; const bool in = o.tab == 2 && fx()->type == FxType::Plugin && proc.lanePluginAt (i, o.lane, o.fxSlot) != nullptr; plugWindow.setVisible (in); if (in) plugList.setLane (i, o.lane, o.fxSlot); plugList.setVisible (in); }   // (its five dials, as on every plug-in's page)

@@ -71,6 +71,11 @@ public:
     void pickedAsset (const AssetNeed&, const juce::File&);    // (FIND IT...'s file: compared, then asked about)
     bool collecting() const { return job != nullptr; }
     int collectStep() const;                                   // 0 .. 4, -1 none
+    // (PF-020) EXPORT MP3: the song as it is now, once through from the master bus (MONITOR isn't in it), made into an MP3 while the work goes on
+    void makeMp3 (const juce::File& to, int quality);
+    bool makingMp3() const { return mp3Job != nullptr; }
+    void showMp3Again() { mp3Hidden = false; showMp3(); }
+    void stopMp3();
     void stopCollect();
     void previewAsk();
 
@@ -104,6 +109,12 @@ private:
     std::unique_ptr<CollectJob> job;
     struct PreviewJob;
     std::unique_ptr<PreviewJob> preview;
+    struct Mp3Job;
+    std::unique_ptr<Mp3Job> mp3Job;
+    bool mp3Hidden = false;
+    double mp3Shown = -1;
+    void showMp3();
+    void tickMp3();
     std::shared_ptr<std::atomic<bool>> opening;                // (an archive being unpacked: true = stop)
     std::shared_ptr<std::atomic<double>> openingPart;
     bool jobHidden = false;

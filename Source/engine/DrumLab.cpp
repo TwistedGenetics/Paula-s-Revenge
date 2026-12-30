@@ -83,7 +83,20 @@ DrumRole DrumKit::roleOf (int l) const
     return DrumRole::Percussion;
 }
 bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
-bool Song::usesDrumLabPw13() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw13()) return true; return false; }
+bool Song::usesLateLevel() const
+{
+    const uint8_t M = cmdLetter ('M'); uint8_t p = 0;
+    for (const auto& b : blocks) for (int t = 0; t < numTracks; ++t) for (int l = 0; l < b.lines; ++l)
+    {
+        const Cell& c = b.at (l, t); if (c.note == 0 || c.note > kNoteMax || ! c.has (0xC, p)) continue;
+        if (c.has (M, p) && p > 0) { if (p != 0x80) return true; continue; }
+        const bool ed = (c.cmd == 0xE && (c.param >> 4) == 0xD && (c.param & 15) > 0) || (c.cmd2 == 0xE && (c.param2 >> 4) == 0xD && (c.param2 & 15) > 0);
+        if (grooveKind != 0 && ! ed) return true;
+    }
+    for (const auto& in : instruments) if (in.isDrumLab()) for (const auto& pt : in.kit.get()->pattern) for (const auto& s : pt.steps) if (s.on() && s.cmd == M && s.param > 0 && s.param != 0x80) return true;
+    return false;
+}
+bool Song::usesDrumLabPw13() const { if (drumLabGroove && usesDrumLab()) return true; for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw13()) return true; return false; }
 bool DrumPattern::needsPw13() const { for (const auto& s : steps) if (s.on() && (s.hits > 6 || s.shaped() || (s.over != 1 && s.over != 2 && s.over != 4))) return true; return false; }
 bool DrumKit::needsPw13() const { for (const auto& p : pattern) if (p.needsPw13()) return true; return false; }
 bool DrumKit::needsPw12() const
@@ -322,7 +335,7 @@ void DrumLabSynth::allNotesOff (int offset) { d->push (Impl::AllOff, offset); }
 void DrumLabSynth::songTick (const SongTick& t) { d->push (Impl::Tick, t.offset, 0, 0, 0, &t); }
 void DrumLabSynth::hearLane (int lane, int velocity, int pitch) { d->push (Impl::Hear, 0, lane, velocity, pitch); }
 void DrumLabSynth::playerOptions (const PaulaOptions& o) { d->player.options = o; }
-void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); }
+void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; }
 int  DrumLabSynth::latency() const { return d->player.mixer().totalLatency(); }
 void DrumLabSynth::update (const Instrument& in)
 {
@@ -345,6 +358,7 @@ void DrumLabSynth::render (float* left, float* right, int numSamples)
             if (q.now || line == 0 || (how == DrumChange::NextBar && line % kDrumStepsPerBar == 0)) { p.startInner (q.queued); q.cur = q.queued; q.queued = -1; q.now = false; q.gainTo = q.gainNext; }
         }
         if (p.innerAtLine()) { stampStep (q.songClock + pos, q.cur, p.innerLine()); uiStep.store (p.innerLine(), std::memory_order_relaxed); uiPattern.store (q.cur, std::memory_order_relaxed); }
+        if (p.innerAtLine()) p.stepGrooveLine = songPlays ? t.line : p.innerLine();
         p.runTick (t.speed, t.tempo, t.tempoOverride, t.remain);
     };
     auto own = [&] { SongTick t; t.speed = q.songSpeed; t.tempo = q.songTempo; t.samplesPerTick = q.rate * 2.5 / q.songTempo; return t; };

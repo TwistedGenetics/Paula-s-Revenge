@@ -3,6 +3,7 @@
 #include "engine/DrumLab.h"
 #include "engine/DrumLabOps.h"
 #include "engine/BuiltinSynths.h"
+#include "engine/Groove.h"
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -244,5 +245,31 @@ int main()
         { auto w = two (true, true); const auto pl = planDrumExport (*w, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("FADES INSIDE ONE LINE") == std::string::npos) add ("a fade inside one line isn't refused"); }
     }
     check ("rolls of 2 to 16 hits over 1 to 16 steps, flat, up and down: every hit at its place and level, the whole drum; bounced and written out alike, or refused with the reason");
+    // 17. (PW.13) FOLLOW SONG GROOVE: off, straight as ever whatever the song's GROOVE; on, each step where a note of the tracker would be on that line and track, once; bounced and written out alike
+    {
+        for (int g = 1; g < kGrooveKinds; ++g) for (int amount : { 50, 100 }) for (int pos : { 0, 4 })
+        {
+            const std::string at = std::string (grooveName ((GrooveKind) g)) + " " + std::to_string (amount) + "% from line " + std::to_string (pos); PaulaOptions o = clean(); o.crunch8ch = false; const int len = (int) (L * 32) - 64;
+            auto lab = song (32), notes = song (32); auto& k = kit (*lab); std::mt19937 rnd ((unsigned) g); for (int l = 0; l < 16; ++l) { auto in = drum (l % 5); in.data.resize (1500); if (l % 3 == 0) in.volEnv = { true, 0.001f, 0.03f, 0.4f, 0.02f }; k.setLane (l, in, "D" + std::to_string (l)); notes->instruments[(size_t) l] = k.song.instruments[(size_t) l]; }
+            for (int s = 0; s < 32; ++s) for (int l = 0; l < 16; ++l) if (rnd() % 3 == 0) { DrumStep st; st.vel = (uint8_t) (30 + rnd() % 98); if (rnd() % 6 == 0) st.late = (uint8_t) (1 + rnd() % 4); k.pattern[0].at (l, s) = st; auto c = DrumKit::cellFor (st, l); if (st.late > 0) { c.cmd2 = 0xE; c.param2 = (uint8_t) (0xD0 | st.late); } if (s + pos < 32) notes->blocks[0].at (s + pos, l) = c; }
+            k.compile (0); lab->blocks[0].at (pos, 0) = trig (0); for (auto* s : { lab.get(), notes.get() }) { s->grooveKind = (uint8_t) g; s->grooveAmount = amount; }
+            notes->noteTimingLegacy = lab->noteTimingLegacy = false; lab->drumLabGroove = true; const auto x = play (*lab, len, 512, {}, false, 48000, o), y = play (*notes, len, 512, {}, false, 48000, o); if (peak (y) < 0.05 || apart (x, y) > 1e-5) add (at + ": not where the tracker's notes are, " + std::to_string (apart (x, y)));
+            for (int chunk : { 100, 0 }) if (apart (x, play (*lab, len, chunk, {}, false, 48000, o)) > 1e-5) add (at + ": buffers of " + std::to_string (chunk));
+            lab->drumLabGroove = false; if (pos == 0 && g != (int) GrooveKind::Humanise) { const auto off = play (*lab, len, 512, {}, false, 48000, o); lab->grooveKind = 0; if (apart (off, play (*lab, len, 512, {}, false, 48000, o)) != 0) add (at + ": OFF isn't straight"); lab->grooveKind = (uint8_t) g; }
+            if (pos == 0) { lab->drumLabGroove = true; auto bn = drumBounceSong (*lab, LAB, 0); const auto live = play (*lab, len, 512, {}, false, 48000, o); if (const double w = apart (live, play (*bn.song, len, 512, {}, false, 48000, o)); w > 1e-5) add (at + ": bounced it differs by " + std::to_string (w)); }
+        }
+        // written out: four lanes with rolls over several steps; the groove on every kind; followed or not, what is heard stays (within what the plan says is close)
+        for (int g = 1; g < kGrooveKinds; ++g) for (bool on : { true, false }) for (auto how : { DrumExport::SeparateTracks, DrumExport::KickSnare })
+        {
+            const std::string at = std::string ("written out, ") + grooveName ((GrooveKind) g) + (on ? ", followed" : ", straight") + (how == DrumExport::KickSnare ? ", KICK + SNARE" : ""); auto s = song (32); s->numTracks = 12; s->noteTimingLegacy = false; s->grooveKind = (uint8_t) g; s->grooveAmount = 100; s->drumLabGroove = on; auto& k = kit (*s); const char* nm[] = { "Kick", "Snare", "Hat", "Ride" };
+            for (int l = 0; l < 4; ++l) { auto in = tick(); in.data.resize (40); k.setLane (l, in, nm[l]); } for (int i = 0; i < 32; ++i) { if (i % 8 == 1) k.pattern[0].at (0, i).vel = 127; if (i % 8 == 4) k.pattern[0].at (1, i).vel = 100; if (i % 4 == 3) k.pattern[0].at (2, i).vel = 90; } k.pattern[0].at (3, 10).vel = 120; k.pattern[0].at (3, 10).hits = 4; k.pattern[0].at (3, 10).over = 4; k.compile (0); s->blocks[1].at (0, 0) = trig (0);
+            auto live = std::make_unique<Song> (*s); live->sequence = { 1 }; s->blocks[1].at (0, 0) = Cell {}; DrumExportAsk q; q.instrument = LAB; q.block = 1; q.track = 2; q.how = how; q.addTracks = q.allowClose = true; const auto pl = planDrumExport (*s, q); if (how == DrumExport::KickSnare && ! pl.ok && ! pl.why.empty() && pl.why[0].find ("1/128") != std::string::npos) continue; if (! pl.ok || ! applyDrumExport (*s, q, pl)) { add (at + ": " + (pl.why.empty() ? std::string ("no") : pl.why[0])); continue; } s->sequence = { 1 };
+            const int len = (int) (L * 32) - 64; const auto a = starts (play (*live, len, 512, {}, true)), b = starts (play (*s, len, 512, {}, true)); const int note = on ? 0 : (int) (L * grooveOffset ((GrooveKind) g, 100, 0, 0));   // (straight: the pattern's own note goes with the groove, as it always did, and the pattern with it)
+            double off = a.size() == b.size() ? 0 : 1e9; for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) off = std::max (off, (double) std::abs (a[i] - note - b[i]));
+            const double may = pl.close > 0 ? L / 128 + 2 : 2; if (off > may) add (at + ": " + std::to_string (a.size()) + " hits live, " + std::to_string (b.size()) + " written, " + std::to_string (off) + " samples apart"); if (on && how == DrumExport::SeparateTracks && (g == 1 || g == 2 || g == 3) && pl.close > 0) add (at + ": said to be only close: " + pl.notes[0]);
+        }
+        { auto s = song (32); s->grooveKind = 1; s->grooveAmount = 100; s->drumLabGroove = true; auto& k = kit (*s); k.setLane (0, tick(), "T"); auto& t = k.pattern[0].at (0, 1); t.vel = 120; t.hits = 3; k.compile (0); DrumExportAsk q; q.instrument = LAB; q.block = 1; q.addTracks = true; const auto pl = planDrumExport (*s, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("GROOVE MOVES") == std::string::npos) add ("a roll on a swung line isn't refused"); s->blocks[0].at (0, 0) = trig (0); const auto got = starts (play (*s, (int) (L * 4))); if (got.size() != 3 || std::abs (got[0] - L * 1.667) > 3 || std::abs (got[2] - got[0] - L * 0.333 * 2 / 3) > 3) add ("a roll on a swung line: " + std::to_string (got.size())); }
+    }
+    check ("FOLLOW SONG GROOVE: off, straight; on, every step where the tracker's own note would be, never twice, any buffer; delays keep their place; bounced and written out alike, in every GROOVE");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

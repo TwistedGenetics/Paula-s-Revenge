@@ -44,8 +44,10 @@ DrumExportPlan planDrumExport (const Song&, const DrumExportAsk&);
 bool applyDrumExport (Song&, const DrumExportAsk&, const DrumExportPlan&);   // (planned again and compared: false, nothing changed, when the song isn't the one planned for)
 // a step as tracker commands: Exact (the same samples), Close (why: what differs), No (one cell can't say it: why)
 enum class DrumCell { Exact, Close, No };
-DrumCell drumStepCell (const DrumStep&, int lane, const Instrument&, double lineSamples, int speed, Cell&, std::string& why, bool legacyTiming = false, const StepTiming* part = nullptr);   // (part: one line's share of a roll over several steps)
+DrumCell drumStepCell (const DrumStep&, int lane, const Instrument&, double lineSamples, int speed, Cell&, std::string& why, bool legacyTiming = false, const StepTiming* part = nullptr, double labGroove = 0, double noteGroove = 0, bool lateLegacy = false);   // (part: one line's share of a roll over several steps)
                                                                                                                                                  // (legacyTiming: a song on the old note timing, whose EDx ignores Cxx)
+// (labGroove: how late, in lines, the lab plays this line's steps - FOLLOW SONG GROOVE; noteGroove: how late the song's GROOVE makes a plain note there. The cell is written so that what is heard stays: a note
+// GROOVE already moves is left plain, any other says its own place - Mxx and EDx aren't moved by GROOVE)
 // how long a lane's sound lasts after a hit, in seconds (its sample and envelope; a loop without an end: forever)
 double drumSoundSeconds (const Instrument&, int pitch);
 

@@ -1061,12 +1061,15 @@ void Player::processRow()
 void Player::stepRow (int ch, const Cell& c, const StepTiming& t)
 {
     const int hits = t.hits, late = t.late;
+    // (PW.13) FOLLOW SONG GROOVE: a step is as late as a note on that line of the song; a roll's hits share what is left of the line, as after a DELAY. A step with a DELAY of its own keeps that, as a note with EDx does
+    const double off = stepGroove != 0 && late == 0 && c.note > 0 && c.note <= kNoteMax ? grooveOffset ((GrooveKind) stepGroove, stepGrooveAmount, stepGrooveLine, ch) : 0.0; const bool pushed = off > 0.004;
     // (PW.13: a roll that fades - each hit at its own level)
     const auto hit = [&] (int k) { Cell x = c; if (t.level[(size_t) k] > 0 && x.cmd == 0xC) x.param = t.level[(size_t) k]; return x; };
-    if (c.note == 0 || (hits <= 1 && late <= 0 && t.first <= 0)) { processCell (ch, hit (0)); return; }
+    if (c.note == 0 || (hits <= 1 && late <= 0 && t.first <= 0 && ! pushed)) { processCell (ch, hit (0)); return; }
     // (PW.12) a roll over several steps: this line's share of its hits, at their own places in it
-    const double from = t.gap > 0 ? t.first * rowLen : std::min (rowLen, late * samplesPerTick()), gap = t.gap > 0 ? t.gap * rowLen : (rowLen - from) / std::max (1, hits);
-    const bool later = late > 0 || t.first > 0;
+    const double push = pushed ? off * rowLen : 0.0, rest = (rowLen - push) / rowLen;
+    const double from = t.gap > 0 ? push + t.first * rowLen * rest : pushed ? push : std::min (rowLen, late * samplesPerTick()), gap = t.gap > 0 ? t.gap * rowLen * rest : (rowLen - from) / std::max (1, hits);
+    const bool later = late > 0 || t.first > 0 || pushed;
     if (later) processCell (ch, Cell {}); else processCell (ch, hit (0));
     for (int k = later ? 0 : 1; k < std::min (hits, kDrumMaxHits); ++k)
     {
@@ -1075,6 +1078,7 @@ void Player::stepRow (int ch, const Cell& c, const StepTiming& t)
         const double ticks = at / samplesPerTick(); const int whole = (int) std::lround (ticks); long long left = 0;
         if (std::abs (ticks - whole) < 1e-6) { double r = tickRemain; for (int t = 0; t < whole; ++t) { r += samplesPerTick(); while (r > 0.0) { r -= 1.0; ++left; } } }
         else left = std::max (0ll, (long long) std::ceil (at + tickRemain - 1e-6));
+        if (pushed && k == 0 && t.first <= 0) left = (long long) (lineSamples() * off);   // (the very sample the tracker's note comes at)
         stepHits[ch][k] = { hit (k), left, at }; stepBusy = true;
     }
 }
@@ -2102,7 +2106,8 @@ void Player::processCell (int ch, const Cell& cell)
         v.microCell = cell;
         v.microDelay = (long long) (lineSamples() * (p / 128.0)); v.microAt = v.microDelay; v.microNextDelay = -1; v.lateBy = (double) v.microDelay;
     }
-    else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0)
+    else if (const double gro = (! (edDelay && hasNotePart) && cell.note > 0 && cell.note <= kNoteMax && song->grooveKind != 0
+                                       && ! (song->drumLabGroove && cell.instr > 0 && cell.instr <= kMaxInstruments && song->instruments[(size_t) cell.instr - 1].isDrumLab()))   // (its steps follow it themselves: never twice)
                                     ? grooveOffset ((GrooveKind) song->grooveKind, song->grooveAmount, line, ch) : 0.0;
              gro > 0.004 && ! (cell.cmd == 0x3 || cell.cmd == 0x5 || cell.cmd2 == 0x3 || cell.cmd2 == 0x5))
     {
@@ -2265,6 +2270,7 @@ void Player::applyRowCommand (Voice& v, uint8_t cmd, uint8_t param, const Cell& 
         case 0xB: jumpPos = param; break;
         case 0xC:
             if (! song->noteTimingLegacy && v.delayTick >= 0 && cell.note > 0 && cell.note <= kNoteMax) break;   // (NEW-103: the delayed note's own, not the one before it's)
+            if (v.microDelay >= 0 && cell.note > 0 && cell.note <= kNoteMax && v.microCell.note == cell.note && lateLevels()) break;   // (NEW-105: the same for one GROOVE or Mxx makes late)
             v.volume = std::min ((int) param, 64); break;
         case 0xD: breakLine = x * 10 + y; break;
         case 0xE:
@@ -3416,7 +3422,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     const long long at = v.microAt;
                     setInstrument (v, c.instr);
                     if (c.note == kNoteOff) releaseVoice (v);
-                    else if (c.note > 0) triggerNote (v, c, ch);
+                    else if (c.note > 0) { triggerNote (v, c, ch); if (uint8_t vol = 0; c.has (0xC, vol) && lateLevels()) v.volume = v.outVolume = std::min ((int) vol, 64); }   // (NEW-105)
                     v.microDelay = -1;
                     if (v.microNextDelay >= 0) { v.microCell = v.microNext; v.microDelay = std::max<long long> (0, v.microNextDelay - at - 1); v.lateBy = v.microNextLate; v.microNextDelay = -1; v.microAt = at + 1 + v.microDelay; }
                 }

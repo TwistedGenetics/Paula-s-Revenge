@@ -35,6 +35,10 @@ endif()
 target_include_directories(ui2_test PRIVATE $<TARGET_PROPERTY:gui_audit,INCLUDE_DIRECTORIES>)
 target_compile_definitions(ui2_test PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)
 target_link_libraries(ui2_test PRIVATE PaulasRevenge prv_engine)
+if(TARGET prv_lame)
+    add_dependencies(ui2_test prv_lame)
+    target_compile_definitions(ui2_test PRIVATE PRV_LAME_PATH="$<TARGET_FILE:prv_lame>")   # (EXPORT MP3)
+endif()
 
 # (UI-4) the 13 synth pages: shots and layout / mapping checks
 add_executable(ui4_shots ${CMAKE_CURRENT_SOURCE_DIR}/ui4_shots.cpp)

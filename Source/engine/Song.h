@@ -554,6 +554,7 @@ struct Song
     CvSource cvSources[kCvSources];    // CV SOURCES (all off by default)
     float cvFullScale = 10.0f;         // the volts at full scale for the CV SOURCES (ES-9: 10)
     int   cvDelayMs = 0;               // CV DELAY: -100..+100 ms. Positive: the voltages later; negative: the music (outputs 1-2) later
+    bool    drumLabGroove = false;     // (PW.13, owner 30 Dec 2026) FOLLOW SONG GROOVE: every step inside a DRUM LAB is as late as a note on that line would be. Off: straight, as before
     uint8_t grooveKind = 0;            // GROOVE: a GrooveKind (0 = off): some lines' notes a little late, as it plays
     int   grooveAmount = 50;           // 0..100 %
     std::array<Instrument, kMaxInstruments> instruments;
@@ -587,6 +588,10 @@ struct Song
     // notes opens legacy and plays as it did until its owner corrects it (right-click SONG, undoable). Written (REQUIRED chunk NTIM, v43) only
     // by a corrected song that holds such notes: every other song is saved as before
     bool noteTimingLegacy = false;
+    // (NEW-105, 30 Dec 2026) a note that GROOVE or Mxx makes late lost its Cxx: it played at full. Corrected (false): at the level written, and the sound before it keeps its own. A saved song that has such
+    // notes and doesn't say it is corrected plays as it always did (true), until its owner corrects it
+    bool lateLevelLegacy = false;
+    bool usesLateLevel() const;
     bool usesNoteTiming() const
     {
         const uint8_t M = cmdLetter ('M');
@@ -694,7 +699,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -803,12 +808,12 @@ struct Song
         for (auto& c : cvSources) c = CvSource {};
         cvFullScale = 10.0f;
         cvDelayMs = 0;
-        grooveKind = 0; grooveAmount = 50;
+        grooveKind = 0; grooveAmount = 50; drumLabGroove = false;
         for (auto& i : instruments) i.clear();
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
         tableCommands2 = true;
-        noteTimingLegacy = false;
+        noteTimingLegacy = false; lateLevelLegacy = false;
         automationLegacy = false;   // (NEW-062: a new song's lanes at the heard tick)
         chordsLegacy = false;
         chordsSaved = true;

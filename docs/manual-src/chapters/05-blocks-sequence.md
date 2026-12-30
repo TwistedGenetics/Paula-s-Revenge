@@ -81,4 +81,4 @@ Right-click the highlight for all of it in one list.
 
 ## Feel: GROOVE
 
-**GROOVE** (under **MORE** on the bottom row, or `Cmd+K`) shifts some lines a little late as the song plays: swing, a lazy break, pushed hats, or a small human drift. Pick one, then how much. The notes in the pattern don't change.
+**GROOVE** (under **MORE** on the bottom row, or `Cmd+K`) shifts some lines a little late as the song plays: swing, a lazy break, pushed hats, or a small human drift. Pick one, then how much. The notes in the pattern don't change. The Drum Lab stays straight unless you press its **FOLLOW SONG GROOVE**.

@@ -69,6 +69,6 @@ Nothing is ever sent anywhere by itself. You decide who gets the file.
 
 - One track plays one note at a time (chords on plug-ins and one-key chords are the exceptions).
 - 16 tracks, 63 instruments, 256 lines in a block.
-- MP3 export isn't available yet.
+- **Export MP3** makes the whole song. For stems, use WAV.
 - MIDI and CV instruments can't be in an exported WAV.
 - The Drum Lab runs at the song's speed.

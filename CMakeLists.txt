@@ -278,6 +278,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/EditorModern.cpp
     Source/EditorPolarR2.cpp
     Source/EditorProject.cpp
+    Source/Mp3Export.cpp
     Source/SongFile.cpp
     Source/TableBankFile.cpp
     Source/ui/PixelFont.cpp
@@ -363,7 +364,7 @@ target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
 # branch, empty on main) and the commit it was built from (read when CMake configures; CI configures every build)
-set(PRV_BUILD_LABEL "beta.3.1-pw.12" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
+set(PRV_BUILD_LABEL "beta.3.1-pw.13" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
 execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE PRV_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT PRV_GIT_COMMIT)
@@ -455,6 +456,26 @@ if(PRV_STEMS)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ORT_LIB} "$<TARGET_FILE_DIR:PaulasRevenge_Standalone>"
             VERBATIM)
     endif()
+endif()
+
+# EXPORT MP3 (PF-020): LAME 4.1, a program of its own beside the app's, with its licence, its whole source and how it is built (third_party/lame/SOURCE.md). Not on Windows yet
+if(NOT WIN32)
+    set(PRV_LAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/lame")
+    add_subdirectory(third_party/lame)
+    add_dependencies(PaulasRevenge_Standalone prv_lame)
+    if(APPLE)
+        set(_at "$<TARGET_BUNDLE_CONTENT_DIR:PaulasRevenge_Standalone>/Helpers")
+        set(_papers "$<TARGET_BUNDLE_CONTENT_DIR:PaulasRevenge_Standalone>/Resources/LAME")
+    else()
+        set(_at "$<TARGET_FILE_DIR:PaulasRevenge_Standalone>")
+        set(_papers "$<TARGET_FILE_DIR:PaulasRevenge_Standalone>/LAME")
+    endif()
+    add_custom_command(TARGET PaulasRevenge_Standalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_at}" "${_papers}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:prv_lame>" "${_at}/lame"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PRV_LAME_DIR}/lame-4.1.tar.gz" "${PRV_LAME_DIR}/SOURCE.md" "${PRV_LAME_DIR}/CMakeLists.txt" "${PRV_LAME_DIR}/config.h" "${_papers}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/third_party/lame/lame-4.1/COPYING" "${_papers}/LAME LICENCE (COPYING).txt"
+        VERBATIM)
 endif()
 
 # the manual, built in (PF-024; tools/make_docs.sh makes all of it from docs/manual-src): HELP's pages and pictures, and the PDFs
@@ -554,6 +575,18 @@ if(PRV_BUILD_TESTS)
     add_test(NAME files.project COMMAND prv_project_test)
     set_tests_properties(files.project PROPERTIES LABELS "quick;engine" TIMEOUT 600)
     set_tests_properties(files.robustness PROPERTIES LABELS "quick;engine" TIMEOUT 300)
+
+    # (PF-020) EXPORT MP3: LAME's own program, every quality, its files read back and decoded; what goes wrong leaves the file that was there
+    if(NOT WIN32)
+        juce_add_console_app(prv_mp3_test PRODUCT_NAME "prv_mp3_test")
+        juce_generate_juce_header(prv_mp3_test)
+        target_sources(prv_mp3_test PRIVATE Tests/Mp3Test.cpp Source/Mp3Export.cpp Source/project/FileSafe.cpp)
+        target_compile_definitions(prv_mp3_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 PRV_LAME_PATH="$<TARGET_FILE:prv_lame>")
+        target_link_libraries(prv_mp3_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+        add_dependencies(prv_mp3_test prv_lame)
+        add_test(NAME engine.mp3 COMMAND prv_mp3_test)
+        set_tests_properties(engine.mp3 PROPERTIES LABELS "engine" TIMEOUT 300)
+    endif()
 
     # (PR-AUD-002 / -016) the audio processor itself, headless: oversized blocks, saving without the audio lock
     add_executable(prv_processor_test Tests/ProcessorTest.cpp)

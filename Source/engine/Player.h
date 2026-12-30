@@ -277,6 +277,10 @@ public:
     double lanePitch (int ins) const { const auto* m = laneMove (ins); return m != nullptr ? m->pitch : 1.0; }
     void runTick (int newSpeed, int newTempo, double tempoOverrideNow, double remain) { speed = std::max (1, newSpeed); tempo = newTempo; tempoOverride = tempoOverrideNow; innerTick = true; innerRemain = remain; }
     void startInner (int newBlock, int fromLine = 0);                          // that block from its top, at the next tick; what sounds rings on
+    // (PW.13) FOLLOW SONG GROOVE, for the Player that plays a kit: which feel (0: straight), how much, and the song's line this row belongs to
+    bool kitLateLegacy = false;                               // (NEW-105: as the song it is in)
+    bool lateLevels() const { return inner ? ! kitLateLegacy : ! song->lateLevelLegacy; }
+    int  stepGroove = 0, stepGrooveAmount = 0, stepGrooveLine = 0;
     void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on
     bool innerAtLine() const { return tick == 0 && firstTickOfRow; }
     int  innerLine() const { return line; }

@@ -39,6 +39,8 @@
             one ("m_drumlab", [&] (Rig& r) { drums (r); }); one ("m_drum_step", [&] (Rig& r) { drums (r); auto& l = r.ed->getDrumLab(); l.view.setViewPosition (0, 330); settle(); });
             one ("m_drum_roll", [&] (Rig& r) { drums (r); auto& l = r.ed->getDrumLab(); l.edit ("ROLL", false, [] (prv::DrumKit& q) { auto& t = q.pattern[0].at (1, 8); t = {}; t.vel = 120; t.hits = 12; t.over = 8; t.shape (16, 120); q.compile (0); }); l.lane = l.selLane = 1; l.selStep = 8; l.refresh(); settle(); l.view.setViewPosition (0, (int) l.body->pStep.getY()); settle(); });
             one ("m_drum_effects", [&] (Rig& r) { drums (r); auto& l = r.ed->getDrumLab(); l.showTab (2); l.view.setViewPosition (0, 330); settle(); });
+            one ("m_drum_groove", [&] (Rig& r) { drums (r); r.proc->song.grooveKind = 1; r.proc->song.grooveAmount = 100; auto& l = r.ed->getDrumLab(); l.body->groove.onClick(); l.view.setViewPosition (0, 0); settle(); });
+            one ("m_mp3", [] (Rig& r) { r.ed->exportMp3(); settle(); });
             one ("m_drum_export", [&] (Rig& r) { drums (r); auto& l = r.ed->getDrumLab(); l.showExport (prv::DrumExport::SeparateTracks); l.view.setViewPosition (0, l.body->getHeight()); settle(); });
             one ("m_drum_note", [&] (Rig& r) { drums (r); r.proc->withLock ([&] { r.proc->song.blocks[1].at (0, 7) = prv::Cell { 37, 10, 0, 0 }; r.proc->song.blocks[1].at (8, 7) = prv::Cell { 38, 10, 0, 0 }; }); r.ed->setView (V::Pattern); r.ed->refreshAll(); });
             one ("m_colours", [] (Rig& r) { r.ed->showColours(); pump (10); }); one ("m_help", [] (Rig& r) { r.ed->setView (V::Help); settle(); });

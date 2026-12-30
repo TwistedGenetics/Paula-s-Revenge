@@ -49,13 +49,38 @@ Plug-ins can't go in the archive. That is why the mixdown matters: in ten years 
 | **SONG** | One stereo 24-bit WAV |
 | **STEMS** | A WAV for each track, group and send, and the master, all lined up |
 | **THE HIGHLIGHTED RANGE** | A WAV for each track, of just the highlighted lines |
+| **THE SONG AS AN MP3** | The same as **Export MP3...**, below |
 
 Reverb and echo tails are allowed to ring out. MIDI and CV instruments play outside the computer, so they can't be in a WAV.
 
 **Save MOD...** writes a ProTracker file. It can only hold what a MOD can: samples, notes and ProTracker's commands. The app says what it left out.
 
-:::limits
-**Export MP3** isn't available yet. Export a WAV and convert it with another program.
+## Exporting an MP3
+
+**Export MP3...** in the menu makes one MP3 of the whole song, for sending to someone or playing on a phone.
+
+1. Choose a quality. The first one, **320 KBPS**, is right for nearly everything.
+2. Choose the name. It starts in your **EXPORTS** folder.
+3. Carry on working, or press **STOP**. The status line says when it's done.
+
+![The five qualities](m_mp3 w=0.8)
+
+| Quality | Good for |
+|---|---|
+| **320 KBPS** | The best. About 2.4 MB a minute |
+| **256** or **192 KBPS** | A smaller file that still sounds good |
+| **128 KBPS** | The smallest: a quick idea to share |
+| **VBR, HIGH QUALITY** | Close to 320, using fewer bits where the music is simple |
+
+- The **MONITOR** dial doesn't change it. It is what comes out of the master bus, as in a WAV.
+- An MP3 holds 48 kHz at most. If your sound card runs at 96 kHz, the song is played into it at 48.
+- At 192 and 128 the encoder turns the song down very slightly (0.3 to 0.4 dB), so loud peaks don't clip.
+- If you stop it, or something goes wrong, a file that was there before stays as it was.
+
+Keep a WAV as your master. An MP3 always loses a little.
+
+:::note
+MP3s are made by **LAME** 4.1 (https://lame.sourceforge.io), a separate free program inside the app. Its licence and its whole source code are in the app too, in `Contents/Resources/LAME`.
 :::
 
 ## Newer and older versions

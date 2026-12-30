@@ -54,6 +54,13 @@ int main()
         // a saved instrument, a copy, an older build's MOD
         if (! saveInstrumentFile (*s, LAB, f, e)) bad.add ("saved as an instrument"); InstrumentFile inf; if (! loadInstrumentFile (f, inf, e) || ! inf.instrument.isDrumLab() || ! (inf.instrument.kit.get()->pattern == k.pattern)) bad.add ("and opened: " + e); f.deleteFile(); p.deleteFile();
     }
+    // (PW.13) FOLLOW SONG GROOVE (DLGR) and late notes at their level (NVOL, NEW-105): written only when on or used, back as saved; a file without them is straight, and legacy where it has such notes
+    {
+        juce::String e; auto s = song(); const auto was = writeSong (*s); s->drumLabGroove = true; const auto d = writeSong (*s); auto b = std::make_unique<Song>(); if (d == was || ! readSong (d.getData(), d.getSize(), *b, e) || ! b->drumLabGroove || writeSong (*b) != d || songLevel (*s) != kSongLevelPw13) bad.add ("the groove switch: " + e); if (! readSong (was.getData(), was.getSize(), *b, e) || b->drumLabGroove) bad.add ("an older song follows the groove");
+        s = std::make_unique<Song>(); const auto plain = writeSong (*s); s->drumLabGroove = true; if (writeSong (*s) != plain) bad.add ("a song without a lab is saved with its groove switch"); s->drumLabGroove = false;
+        s->grooveKind = 1; s->blocks[0].at (3, 0) = { 37, 1, 0xC, 0x20 }; s->lateLevelLegacy = true; const auto old = writeSong (*s); if (! readSong (old.getData(), old.getSize(), *b, e) || ! b->lateLevelLegacy || writeSong (*b) != old || songLevel (*s) != 43) bad.add ("a song saved before keeps its late notes' level: " + e);
+        s->lateLevelLegacy = false; const auto now = writeSong (*s); if (now == old || ! readSong (now.getData(), now.getSize(), *b, e) || b->lateLevelLegacy || writeSong (*b) != now || songLevel (*s) != kSongLevelPw13) bad.add ("a corrected one: " + e);
+    }
     // (PW.13) a roll of more hits, of another length, or that fades: layout 3, only then
     for (int what = 0; what < 3; ++what)
     {

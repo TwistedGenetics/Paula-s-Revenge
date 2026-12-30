@@ -28,6 +28,8 @@ One track plays one sound at a time. If a kick is still ringing when the snare c
 A roll that fades can be written out when each of its hits has a line of its own, such as 8 hits over 8 steps. Several fading hits inside one line can't be: no tracker command gives each its own level. The app says so. **AS AUDIO** always works.
 :::
 
+With **FOLLOW SONG GROOVE** on, the notes are written plain, and the song's **GROOVE** moves them. A roll on a line the groove moves can't be written that way: the app says so.
+
 Export again without changing anything and the same instruments are used, so they don't pile up.
 
 ## As audio

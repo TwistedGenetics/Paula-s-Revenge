@@ -160,7 +160,11 @@ void PaulaEditor::rememberRecent (const juce::File& f)
 void PaulaEditor::showAbout()
 {
     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::NoIcon, "Twisted Tracker",
-        "Twisted Tracker " + juce::String (JucePlugin_VersionString) + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel()) + "\n\nTwisted Genetics\n\nHELP (F1) has the manual; HELP & SUPPORT > Diagnostics writes a report for bug reports.");
+        "Twisted Tracker " + juce::String (JucePlugin_VersionString) + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel()) + "\n\nTwisted Genetics\n\nHELP (F1) has the manual; HELP & SUPPORT > Diagnostics writes a report for bug reports."
+       #if ! JUCE_WINDOWS
+        "\n\nMP3 files are made by LAME 4.1 (https://lame.sourceforge.io), a separate program under the GNU Library General Public License, version 2. Its licence and source code are in the app, in Contents/Resources/LAME."
+       #endif
+        );
 }
 
 // ------------------------------------------------------------------------------------------------ the grouped menu
@@ -226,7 +230,7 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     item (m, "Render WAV...", [safe] { if (safe) safe->exportWav (false); });
     item (m, "Export Stems...", [safe] { if (safe) safe->exportWav (true); });
     item (m, "Export Samples...", [safe] { if (safe) safe->exportSamples(); });
-    item (m, "Export MP3...   (planned - not available)", nullptr, false, false);
+    item (m, "Export MP3...", [safe] { if (safe) safe->exportMp3(); });
     item (m, "Open Shared Project...", [safe] { if (safe) safe->openShared(); });
     item (m, "Save Shared Project", [safe] { if (safe) safe->saveToShared(); });
 

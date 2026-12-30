@@ -32,7 +32,7 @@ The bottom row holds things you switch on when you need them: **BIG VIEW** (four
 
 ![The menu, top left](menu crop=0,84,568,832 w=0.55)
 
-Everything about the whole project is here: saving, importing, exporting, appearance, audio, help. Lines in grey aren't available. **Export MP3** is planned and not built yet.
+Everything about the whole project is here: saving, importing, exporting, appearance, audio, help. Lines in grey aren't available at the moment.
 
 ## Find anything by name
 

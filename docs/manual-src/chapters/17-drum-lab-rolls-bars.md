@@ -46,7 +46,17 @@ Then set **START VEL** and **END VEL** yourself. The grid shows each hit where i
 
 The kick and the first snare are best left on time: they are what the rest leans on.
 
-The whole song's **GROOVE** works on the Drum Lab's note like any other. For one drum, use **DELAY**.
+## FOLLOW SONG GROOVE
+
+![FOLLOW SONG GROOVE, lit](m_drum_groove crop=0,140,1080,170 w=1)
+
+The Drum Lab's steps are straight, even when the song has a **GROOVE**. Press **FOLLOW SONG GROOVE** (in the top box, lit when on) and every step moves exactly as a tracker note on that line would.
+
+- It is off in every song until you turn it on, and it is saved with the song.
+- A step with its own **DELAY** keeps that delay and isn't moved twice.
+- A roll starts with the groove and fits its hits into what's left.
+- Bounces, stems and **TO TRACKER** come out the same as what you hear.
+- With the song's **GROOVE** off, it changes nothing. The status line says so.
 
 ## Working in bars
 
