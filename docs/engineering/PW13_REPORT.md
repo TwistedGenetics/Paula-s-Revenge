@@ -51,7 +51,7 @@ RELIABILITY_BETA2.md, "PW.13". A heavy song uses 28 % of one core here with no l
 **MP3 (PF-020).** Menu > Export MP3...: 320 kbps first, then 256, 192, 128, and VBR (V0). It starts in the EXPORTS folder, runs while he works, has a STOP, and is the master bus without MONITOR. WAV and stems are the same bytes as before.
 - LAME 4.1 is a separate program inside the app. Nothing to install. Its licence, whole source and build files are in the app. Compliance, point by point: PF_020_MP3_LICENSING_REVIEW.md. As built: PF_020_MP3_IMPLEMENTATION_SPEC.md s9.
 - Each MP3 is read back (length, rate, every frame's bitrate) before it takes its place. STOP, a missing or failing encoder and a disk that refuses all leave the old file as it was.
-- Not on Windows yet.
+- Not on Windows yet. Not known until Jamie tries it: whether macOS lets the encoder in a downloaded, un-notarised app run at once. If not, the app says so, and INSTALL.txt has the one line that allows it.
 
 **FOLLOW SONG GROOVE (PF-085).** A key in the Drum Lab's top box. Off in every song until pressed; saved per song (`DLGR`, level 47, only when on).
 - On, each step is where a tracker note on its line would be: sample for sample the same as the drums on tracks, in every GROOVE and at any buffer size. A step with its own DELAY keeps that. Bounce, stems and export agree.

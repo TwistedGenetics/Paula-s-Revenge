@@ -34,7 +34,8 @@ Twisted Tracker may use the microphone / audio input - click OK.
 (EXPORT MP3 uses LAME 4.1, https://lame.sourceforge.io - a separate program inside the app, under
 the GNU Library General Public License version 2. There is nothing to install. Its licence, its whole
 source and how it is built are in the app: right-click it > Show Package Contents > Contents >
-Resources > LAME.)
+Resources > LAME. If macOS stops the encoder, quit Twisted Tracker and use the Terminal line in
+step 2 above: it allows everything inside the app.)
 
 (Twisted Tracker was called Paula's Revenge up to Beta 2. It is the same program: it keeps its settings
 and its Documents/Paula's Revenge folder, and both can be installed side by side.)

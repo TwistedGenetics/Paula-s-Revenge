@@ -130,4 +130,5 @@ else in section 7 has a proposed default (V0 / 320 choice, artist left empty, so
 - **The app writes the title itself** (ID3v2.3, UTF-16), so any alphabet works; the tempo only when SPEED is 6. No artist field.
 - **Plain C, no processor-specific routines:** about 140 times faster than playing here, and the same code on every Mac.
 - **Level:** at 192 and 128 LAME lowers the song by 0.3 and 0.4 dB, its own room against clipping. Left as LAME has it, and said in the manual.
+- **macOS and downloaded apps:** the app isn't notarised. Whether macOS lets a helper in an app the owner allowed by hand run can only be seen on his Mac; if it doesn't, the app says so and INSTALL.txt has the line that allows it.
 - **Windows:** not built yet; the app says so there and WAV works. To do before a Windows release.

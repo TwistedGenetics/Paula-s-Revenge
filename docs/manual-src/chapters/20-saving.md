@@ -75,6 +75,7 @@ Reverb and echo tails are allowed to ring out. MIDI and CV instruments play outs
 - The **MONITOR** dial doesn't change it. It is what comes out of the master bus, as in a WAV.
 - An MP3 holds 48 kHz at most. If your sound card runs at 96 kHz, the song is played into it at 48.
 - At 192 and 128 the encoder turns the song down very slightly (0.3 to 0.4 dB), so loud peaks don't clip.
+- If the status line says that macOS stopped the encoder, `INSTALL.txt` on the disk image has the one line that allows it.
 - If you stop it, or something goes wrong, a file that was there before stays as it was.
 
 Keep a WAV as your master. An MP3 always loses a little.

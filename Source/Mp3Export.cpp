@@ -3,7 +3,9 @@
 #include "project/FileSafe.h"
 #include "../third_party/minimp3/minimp3.h"   // (the radio's decoder, built in engine/Radio.cpp: here only its frame reader)
 #if ! JUCE_WINDOWS
+ #include <cerrno>
  #include <csignal>
+ #include <cstring>
  #include <fcntl.h>
  #include <poll.h>
  #include <spawn.h>
@@ -95,6 +97,15 @@ bool run (const juce::StringArray& args, const std::function<bool (double)>& ste
     close (fd[0]); while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
     said = tail.replaceCharacter ('\r', '\n').trim();
     if (stopped) { if (error.isEmpty()) error = "STOPPED"; return false; }
+    if (WIFSIGNALED (status))   // (macOS ends a program it doesn't trust as it starts: a downloaded app that was opened once by hand, its helpers not)
+    {
+       #if JUCE_MAC
+        error = "MACOS STOPPED THE MP3 ENCODER (SIGNAL " + juce::String (WTERMSIG (status)) + "): INSTALL.TXT, \"EXPORT MP3\", SAYS HOW TO ALLOW IT";
+       #else
+        error = "THE MP3 ENCODER STOPPED HALFWAY (SIGNAL " + juce::String (WTERMSIG (status)) + ")";
+       #endif
+        return false;
+    }
     if (! WIFEXITED (status) || WEXITSTATUS (status) != 0) { error = "THE MP3 ENCODER GAVE UP: " + said.fromLastOccurrenceOf ("\n", false, false).toUpperCase(); return false; }
     return true;
 }
