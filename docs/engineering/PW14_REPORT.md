@@ -68,11 +68,11 @@ PR-AUD-001 stays outstanding. Nothing measured asks for a new architecture.
 ## 5. Compatibility and tests
 | | Linux |
 |---|---|
-| Whole interface test | UIROW |
-| Engine, format, hosting, project and export suites (GCC) | CTROW, the 152 heritage renders among them |
-| Clang with FMA, as Apple's compiler does | CLROW |
+| Whole interface test | 2384 of 2384. Two earlier runs each had one failure, both in the tests: one couldn't reach the Drum Lab's three new shortcut lines; the other compared two renders made with different buffers, because its pretend sound card started between them. Neither correction touched the app |
+| Engine, format, hosting, project and export suites (GCC) | 51 of 51, the 152 heritage renders among them |
+| Clang with FMA, as Apple's compiler does | 27 of 27 |
 | 300 random old songs, engine before and after | The same bits |
-| The changed and layout-heavy sections on displays 681 and 743 high | 17 of 17 at each height |
+| The changed and layout-heavy sections on displays 681 and 743 high | 46 of 46 at each height |
 
 PW.13 opens PW.14's songs, and the other way round. Only a song with one of the two settings not offered yet would need PW.14.
 
