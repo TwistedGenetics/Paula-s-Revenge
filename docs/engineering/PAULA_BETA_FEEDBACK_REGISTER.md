@@ -24,7 +24,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB | Automated validation complete | 5 |
 | PB | Awaiting independent verification | 6 |
 | PB | Closed | 2 |
-| PB | Correction implemented | 30 |
+| PB | Correction implemented | 34 |
 | PB | Not reproducible | 1 |
 | PB | Reproduced | 1 |
 | PB | Reproduction pending | 2 |
@@ -33,7 +33,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 2 |
 | PF | Blocked | 1 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 34 |
+| PF | Correction implemented | 35 |
 | PF | Deferred | 1 |
 | PF | Rejected with justification | 1 |
 | PF | Triaged | 1 |
@@ -41,9 +41,9 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Awaiting independent verification | 13 |
 | PG | Awaiting owner confirmation | 1 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 6 |
+| PG | Correction implemented | 8 |
 | PG | Rejected with justification | 1 |
-| **All** | | **178** |
+| **All** | | **185** |
 
 ## Bugs (PB)
 
@@ -96,6 +96,10 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PB-045 | 2026-12-29 | (Engineering, profiling) The first GRANULAR of a session held the window still | Its own eight sounds take about 0.36 s to work out here, on the message thread. Now worked out beside the start. Never on the audio thread; the sound is the same | 1.01.0-beta.3.1-pw.12 / any | StandaloneApp, GrainSynth | Normal | P2 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 29 Dec 2026 | engine.firstuse (no memory asked for on any first note) | Pending | Pending |
 | PB-046 | 2026-12-29 | Drum Lab is late in an existing project: playback behind the other channels, auditioning delayed, step lights ahead of the sound; not in an empty one | Delay compensation. The lab went through the selected track, which waits for the song's slowest effect, even with the song stopped; PLAY joined on the next line, not in the bar; with DIRECT AUDITION it ran ahead; the marker showed what was being worked out, not heard | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | DrumLabSynth, Player::routeLab, DrumLabPage | Major | P1 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | engine.drumlab 11 (8 places for the effect x 5 ways of playing x DIRECT on and off); ui2_test pw13Lab | Pending | Pending |
 | PB-047 | 2026-12-29 | In a custom colour scheme several Drum Lab lanes share a colour | Eight fixed colours were swapped by value; now the scheme's own track colours 1-16, as the mixer | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | DrumLabBody laneColour | Normal | P1 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | ui2_test pw13Lab | Pending | Pending |
+| PB-048 | 2026-12-30 | Sampled bass: clean from the keys with POLY and a short amp release, but it clicks when the sequencer plays it | A new note on a track took over the voice of the one before it, cutting it dead whatever its release; keys have a voice each and are released. NOTE RELEASE (Song::noteRelease): POLY, the old note goes into its own release in a tail voice; MONO, it gives way over 5 ms. And (NEW-114) in stepped playback the end of every release clicked, keys included | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | Player::releaseUnder, triggerNoteInner, shapeVoice | Major | P0 | NEW-113, NEW-114 | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | engine.pw15 1-8, ui2_test pw15Pages | Pending | Pending |
+| PB-049 | 2026-12-30 | After a busy project, a new project with one sample is delayed until Paula is quit and opened again | The mixer worked out the delay compensation only while it ran. An empty project doesn't need it, so the last project's figure stayed in force for the play line, the meters, the key latency and the Drum Lab's audition, and its tracks' lines kept the end of its sound. The note itself left the engine on time in every case measured | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | MixerEngine::resetExcept, restLatency; Player::forgetLines | Major | P0 | NEW-110 | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | engine.pw15 7, ui2_test pw15Projects | Pending | Pending |
+| PB-050 | 2026-12-30 | The animated logo shows a large rectangular gradient over the header | macOS draws text in a gradient by clipping to each letter in turn. The space between TWISTED and TRACKER has no shape, so nothing was clipped and the gradient filled the box. The letters are now one shape | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | LogoMark::paint | Normal | P1 | NEW-111 | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Pages | Pending | Pending |
+| PB-051 | 2026-12-30 | Saving keeps asking about a file changed on another computer | After a restart the app came back with the song and its file's name but not with what the file held, so the first save took its own file for a stranger's. Now kept between launches, and the open song never asks: a version something else has written is kept aside first and the status line says so. A name that is taken: OVERWRITE, RENAME / SAVE AS, CANCEL | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | PaulaEditor::startSaving, EditorState::fileSha | Major | P1 | NEW-112 | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Projects, wp3 | Pending | Pending |
 
 ### PB-001
 
@@ -159,7 +163,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Expected:** unknown
 - **Actual:** unknown
 - **Notes:** Beta 3.1.
-- **History:** 2026-12-09 Reported (Beta 3.1 Owner Testing Handover.); 2026-12-09 Reproduction pending (Phase B: evidence first; no DSP changed.); 2026-12-09 Reproduced (Checkpoint 3: the owner's audio findings registered here (no duplicate entry). Reproduced by measurement with synthetic material - a forced voice replacement with no release, in the sequencer, at note-off with the envelope off, and in both audition paths. Not reproduced with the owner's own samples (not available). No DSP changed; evidence and listening files in evidence/beta3_1_cp3_2026-12-09 for DSP-Lab and the owner. Not a correction; nothing to verify as fixed.); 2026-12-09 Reproduced (Checkpoint 4: 0.5 ms outgoing release evaluated as asked (section 9). Still a study; DSP-Lab review, real material and owner listening outstanding. No DSP changed.); 2026-12-09 Reproduced (Checkpoint 5: the owner's end-of-file clicks traced to the listening files themselves (corrected); the product's natural-end clicks measured separately; longer note-off releases and pre-roll evaluated. Study only; no DSP changed; DSP-Lab coordination continues.); 2026-12-10 Reproduced (Checkpoint 8 (b3.1/checkpoint-7, test-only): the STOP study now ends a fade longer than the release within it (DSP-Lab round 15 point 1; study H4 fails without it); publishTailStats writes nothing while every study is off; the browser audition study takes DSP-Lab's improved design (1 ms take-over into two quick slots, a 5-entry retire list, nothing freed on the audio thread: 0 fades cut at 1 ms switching, AddressSanitizer clean); DSP-Lab R16's song-replacement tests PB008-SR-01..05 pass through the processor; Test Build 3's native matrix (44.1-192 kHz, blocks 32-512) prepared as ctest profile.matrix. No production DSP, default or heritage change; not resolved until the owner confirms.); 2026-12-30 Reproduced (PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. Jamie, the same day: 1 ms provisionally, 2 ms kept as a choice; on in new songs once he has approved it by ear at studio acceptance. Offered per song (right-click SONG), off everywhere until then.)
+- **History:** 2026-12-09 Reported (Beta 3.1 Owner Testing Handover.); 2026-12-09 Reproduction pending (Phase B: evidence first; no DSP changed.); 2026-12-09 Reproduced (Checkpoint 3: the owner's audio findings registered here (no duplicate entry). Reproduced by measurement with synthetic material - a forced voice replacement with no release, in the sequencer, at note-off with the envelope off, and in both audition paths. Not reproduced with the owner's own samples (not available). No DSP changed; evidence and listening files in evidence/beta3_1_cp3_2026-12-09 for DSP-Lab and the owner. Not a correction; nothing to verify as fixed.); 2026-12-09 Reproduced (Checkpoint 4: 0.5 ms outgoing release evaluated as asked (section 9). Still a study; DSP-Lab review, real material and owner listening outstanding. No DSP changed.); 2026-12-09 Reproduced (Checkpoint 5: the owner's end-of-file clicks traced to the listening files themselves (corrected); the product's natural-end clicks measured separately; longer note-off releases and pre-roll evaluated. Study only; no DSP changed; DSP-Lab coordination continues.); 2026-12-10 Reproduced (Checkpoint 8 (b3.1/checkpoint-7, test-only): the STOP study now ends a fade longer than the release within it (DSP-Lab round 15 point 1; study H4 fails without it); publishTailStats writes nothing while every study is off; the browser audition study takes DSP-Lab's improved design (1 ms take-over into two quick slots, a 5-entry retire list, nothing freed on the audio thread: 0 fades cut at 1 ms switching, AddressSanitizer clean); DSP-Lab R16's song-replacement tests PB008-SR-01..05 pass through the processor; Test Build 3's native matrix (44.1-192 kHz, blocks 32-512) prepared as ctest profile.matrix. No production DSP, default or heritage change; not resolved until the owner confirms.); 2026-12-30 Reproduced (PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. Jamie, the same day: 1 ms provisionally, 2 ms kept as a choice; on in new songs once he has approved it by ear at studio acceptance. Offered per song (right-click SONG), off everywhere until then.); 2026-12-30 Reproduced (Owner, PW.14 studio feedback: no time chosen, not approved for new songs. Stays off everywhere, CLEAN only; he listens again with the sampled bass corrected (PB-048))
 
 ### PB-009
 
@@ -473,6 +477,38 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** none
 - **History:** 2026-12-29 Reported (PW.12 studio feedback, docs/tasks/PW13_ADDITIONAL_FEEDBACK_2026-12-29.md); 2026-12-29 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
 
+### PB-048
+
+- **Reproduction:** A looped bass with a VOL ENVELOPE, notes straight after each other on one track
+- **Expected:** As from the keys
+- **Actual:** The old note stopped dead: a step 30 dB over the sound itself
+- **Notes:** On in new projects; a project saved before plays as it did until NOTE RELEASE is turned on (right-click SONG, or POLY / MONO)
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
+### PB-049
+
+- **Reproduction:** Late plug-ins on a track, the master and an instrument; play; NEW; one sample
+- **Expected:** As after a fresh start
+- **Actual:** The last project's delay still said (6,000 to 27,000 samples in the tests), up to that much of its sound heard in the new project
+- **Notes:** If a delay can still be heard, DIAGNOSTIC: TIMING AND LATENCY says where
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
+### PB-050
+
+- **Reproduction:** Animated Logo on, on a Mac
+- **Expected:** The colour inside the mark and the letters only
+- **Actual:** A coloured box
+- **Notes:** Linux draws text another way, so it was never seen there
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
+### PB-051
+
+- **Reproduction:** Save, quit, open, change, SAVE
+- **Expected:** Saved
+- **Actual:** A question with copies named after the computer
+- **Notes:** none
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
 ## Feature requests (PF)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -562,6 +598,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-083 | 2026-12-29 | Rolls of 2-16 hits, more lengths, FLAT / FADE UP / FADE DOWN with start and end velocities, seen clearly | DrumStep from / to; 1 to 16 steps; each hit struck again at its own level. DLB3, level 47, only when used. Written to the tracker where each hit has its own line; refused with the reason otherwise | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | DrumLab, Player::stepRow, DrumLabOps, SongFile, DrumLabBody | Normal | P1 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | engine.drumlab 12 (120 combinations), engine.drumlabfile, ui2_test pw13Lab | Pending | Pending |
 | PF-084 | 2026-12-29 | The animated logo's colour through TWISTED TRACKER too | LogoMark draws the name while it runs; at rest and off, the header is pixel for pixel as before | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | LogoMark | Normal | P2 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | ui2_test pw13Lab, pw10Logo | Pending | Pending |
 | PF-085 | 2026-12-30 | FOLLOW SONG GROOVE in the Drum Lab: off, straight as now; on, the project's tracker groove; off in existing projects; saved per song; never applied twice | Song::drumLabGroove; Player::stepGroove moves each step by the groove of the line it falls on; a step with its own DELAY keeps that; chunk DLGR, level 47, only when on. TO TRACKER writes plain notes and the song's groove moves them; a roll on a moved line is refused with the reason | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | Player::stepRow, DrumLab, DrumLabOps, SongFile, DrumLabBody | Normal | P1 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | engine.drumlab 13, engine.drumlabfile, ui2_test pw13Lab | Pending | Pending |
+| PF-086 | 2026-12-30 | LOAD: the ten latest projects, NEW PROJECT, BROWSE FILES | LoadPanel, over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not) | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | LoadPanel, PaulaEditor::guardUnsaved | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Projects | Pending | Pending |
 
 ### PF-001
 
@@ -1243,6 +1280,14 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** none
 - **History:** 2026-12-30 Reported (Put to the owner in PW13_REPORT.md s6; his decision, PW13_OWNER_DECISIONS_2026-12-30.md s2); 2026-12-30 Approved for implementation (Owner, 30 Dec 2026, 02:07); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
 
+### PF-086
+
+- **Reproduction:** docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s7
+- **Expected:** The latest first; a double click opens
+- **Actual:** LOAD opened the file window
+- **Notes:** none
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
 ## GUI and usability (PG)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -1293,6 +1338,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-044 | 2026-12-26 | The mixer strips to line up, whatever is loaded | One row plan for every strip: COMPACT 3 inserts and one key for 4-8, FULL 8, FADERS none; grey areas on the returns and the master | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Mixer (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Mixer (planted fault: 5 of 6 fail) | Pending | Pending |
 | PG-045 | 2026-12-26 | Load an effect by double-clicking an empty insert | The slots row on every insert page; EFFECT and PLUG-IN keys removed; double-click or Return loads; right-click manages | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Insert pages (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | fe7f15b, 71c6e3a (pw/pw8-polar) | ui2_test pw8Inserts | Pending | Pending |
 | PG-046 | 2026-12-27 | The transport where it was: right after REDO, above the sequence and block | SONG BLOCK STOP EDIT LOOP FOLLOW follow REDO from the left; BPM / SPD / OCT / STEP stay at the right; SAVE keeps the room of its *, so nothing beside it moves | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Command row (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | pw/pw8-polar, 27 Dec 2026 | ui2_test pw8rTransport | Pending | Pending |
+| PG-047 | 2026-12-30 | PHRASES beside TABLE in the bottom row, not in PITCH AND TIME | PaulaEditor::openPhrases: the selected instrument; again goes back | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | EditorPolarR2, ParamsPage | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Pages | Pending | Pending |
+| PG-048 | 2026-12-30 | PARAMS, EDIT and INSTR FX beside HOME | PolarNav: HOME PARAMS EDIT INSTR FX, the instrument \| MIXER GROUPS MODULATION MIXER FX | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | PolarNav::layoutFor | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Pages | Pending | Pending |
 
 ### PG-001
 
@@ -1661,6 +1708,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** The transport was in the middle of the window
 - **Notes:** Replaces the middle placing of the approved v3 design (owner, 27 Dec 2026)
 - **History:** 2026-12-27 Reported (E04 (owner)); 2026-12-27 Correction implemented (PW8_REVIEW_REPORT.md; Linux only; owner confirmation pending)
+
+### PG-047
+
+- **Reproduction:** docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s8
+- **Expected:** Beside TABLE
+- **Actual:** In PITCH AND TIME
+- **Notes:** none
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
+
+### PG-048
+
+- **Reproduction:** docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s9
+- **Expected:** The owner's order, the instrument in one place on every page
+- **Actual:** They were after MODULATION
+- **Notes:** none
+- **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending)
 
 ## Performance (PP)
 

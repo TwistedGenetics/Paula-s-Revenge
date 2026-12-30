@@ -11,6 +11,7 @@
                     put (3, 30, 90, 3); put (1, 28, 100, 1, -3); q.compile (0); });
                 lab.pickStep (3, 30); settle();
             };
+            one ("x_load", [] (Rig& r) { auto at = [] (const char* n) { return juce::File ("/Users/you/Music/Twisted Tracker/" + juce::String (n) + ".prv"); }; auto& l = r.ed->loadPanel; juce::StringArray p; for (auto* n : { "roller 07", "dread bass idea", "amen workout", "midnight steppers", "dubplate v3" }) p.add (at (n).getFullPathName()); l.show (*r.ed, p); l.pretend(); settle(); });
             one ("m_home", [] (Rig& r) { r.proc->editorState.line = 0; }); one ("m_playing", [] (Rig& r) { r.proc->editorState.showSpectrum = true; r.proc->player.playSong(); r.play (150); r.ed->resized(); });
             one ("m_edit", [] (Rig& r) { r.proc->editorState.editMode = true; r.ed->refreshAll(); }); one ("m_big", [] (Rig& r) { r.proc->editorState.fourTrackView = true; r.proc->editorState.line = 8; r.ed->refreshAll(); r.ed->resized(); });
             one ("m_seq", [] (Rig& r) { r.ed->setFocusSection (F::Sequence); r.ed->setSequenceShowAll (true); });

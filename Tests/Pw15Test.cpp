@@ -5,6 +5,7 @@
 #include <JuceHeader.h>
 #include "../Source/SongFile.h"
 #include "../Source/engine/Bounce.h"
+#include "../Source/engine/DrumLab.h"
 namespace
 {
 int bad = 0, count = 0; juce::StringArray wrong;
@@ -156,6 +157,20 @@ int main()
         s->instruments[0].volEnv.on = false; s->instruments[1].volEnv.on = false; if (songLevel (*s) > 43) wrong.add ("asks for PW.15 with nothing to release"); f = writeSong (*s); if (! readSong (f.getData(), f.getSize(), *t, e) || ! t->noteRelease) wrong.add ("not kept: " + e); s->instruments[1].mono = true; if (songLevel (*s) != kSongLevelPw15) wrong.add ("MONO needs it");
         s = simple(); put (*s, 0, 37, 1); if (writeSong (*s) != plain) wrong.add ("off again, the file isn't as it was"); auto n = std::make_unique<Song>(); n->newSongChoices(); if (! n->noteRelease) wrong.add ("a new song"); n->reset(); if (n->noteRelease) wrong.add ("cleared");
         check ("the song file: on in new songs, off in every one saved before; RELS says which build it needs, where it is heard");
+    }
+    {
+        // (NEW-014) files the delivered builds wrote themselves: read as the songs they are, and written again to the byte
+        const auto dir = juce::File (__FILE__).getParentDirectory().getChildFile ("data/frozen"); if (! dir.isDirectory()) wrong.add ("no files at " + dir.getFullPathName());
+        for (int level = 43; level <= 49; ++level)
+        {
+            const auto f = dir.getChildFile ("frozen_" + juce::String (level) + ".prv"); juce::MemoryBlock m; f.loadFileAsData (m); auto t = std::make_unique<Song>(); juce::String e; const auto n = juce::String (level) + ": ";
+            if (! readSong (m.getData(), m.getSize(), *t, e)) { wrong.add (n + "not read: " + e); continue; }
+            if (writeSong (*t) != m) wrong.add (n + "written again, not the same bytes"); if (songLevel (*t) != level) wrong.add (n + "asks for level " + juce::String (songLevel (*t))); if (t->name != "FROZEN" || t->tempo != 170 || t->instruments[0].data.size() != 700 || t->instruments[0].volEnv.release != 0.125f || t->mixer.trackDest[3] != 2 || t->blocks[0].at (4, 4).param != 0x30 || t->notes.empty()) wrong.add (n + "not the song it was");
+            if (t->fades().first != (level >= 44 ? 1 : 0) || t->instruments[4].isDrumLab() != (level >= 45) || t->drumLabGroove != (level >= 47) || t->antiClick != (level >= 48 ? 2 : 0) || t->gritShut != (level >= 48) || t->noteRelease != (level >= 49)) wrong.add (n + "what it adds isn't there, or something it doesn't have is");
+            if (level >= 45 && t->instruments[4].isDrumLab()) { const auto& k = *t->instruments[4].kit.get(); if (k.pattern[0].at (0, 6).hits != 3 || (level >= 46 && (k.pattern[1].bars != 1 || k.pattern[1].at (0, 4).over != 4)) || (level >= 47 && ! k.pattern[0].at (0, 10).shaped())) wrong.add (n + "its Drum Lab"); }
+            if (top (run (*t, clean(), 0.5)) < 0.01) wrong.add (n + "silent");
+        }
+        check ("songs written by PW.8, PW.9, PW.11, PW.12, PW.13 and PW.14 themselves: read as they were, written again to the byte, and they play");
     }
     std::printf ("%d of %d passed\n", count - bad, count); return bad ? 1 : 0;
 }

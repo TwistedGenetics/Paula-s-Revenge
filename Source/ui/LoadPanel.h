@@ -40,6 +40,7 @@ public:
         if (! f.existsAsFile()) { rows[(size_t) k].there = false; picked = k; said = "IT ISN'T THERE ANY MORE: MOVED, RENAMED, DELETED, OR ON A DRIVE THAT ISN'T CONNECTED. BROWSE FILES FINDS IT WHERE IT IS NOW."; build(); return; }
         close(); if (onOpen) onOpen (f);
     }
+    void pretend() { for (size_t i = 0; i < rows.size(); ++i) { rows[i].there = i != 3; rows[i].when = i == 0 ? "TODAY 21:14" : juce::String (30 - (int) i * 2) + " DEC 2026"; } picked = 0; build(); }   // (the manual's picture)
     const Board& shown() const { return board; }
     juce::Rectangle<int> panel() const { return box.toNearestInt(); }
     const juce::String& message() const { return said; }

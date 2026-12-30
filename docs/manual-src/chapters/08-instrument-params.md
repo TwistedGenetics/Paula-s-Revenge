@@ -7,10 +7,9 @@
 @ 516,300 | **FILTER ENVELOPE.** Moves the filter on every note.
 @ 716,300 | **VOL** goes into the EQ and effects. **OUT** is the level after them.
 @ 1070,300 | **AMPLITUDE ENVELOPE.** How the note starts, holds and dies away.
-@ POLY | **POLY / MONO.** MONO: a new note takes over from the last one.
+@ POLY | **POLY / MONO.** POLY: notes ring through their release. MONO: a new note takes over.
 @ TUNE TO C | **TUNE TO C** finds the sample's pitch and tunes it.
 @ >BEAT SYNC | **BEAT SYNC** makes the sample last a number of lines.
-@ PHRASES... | **PHRASES.** Little patterns inside the instrument.
 @ 720,740 | **MODULATION.** Drag an LFO onto a knob above.
 
 ## VOL or OUT?
@@ -28,6 +27,8 @@ They look alike and do different jobs.
 | **DEC** (decay) | How long it takes to fall to the sustain level |
 | **SUS** (sustain) | The level it holds while the note is held |
 | **REL** (release) | How long it takes to fade after the note ends |
+
+**Older projects:** there, a new note cuts the last one on its track with no release. Right-click **POLY** and choose **ON** to let notes release. New projects have it on.
 
 With **VOL ENVELOPE** on, `OFF` starts the release. With it off, `OFF` cuts the sound.
 

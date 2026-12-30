@@ -32,7 +32,7 @@ Press **TABLE** on the bottom row, or `Cmd+9`.
 
 ## Phrases
 
-On an instrument's **PARAMS** page, press **PHRASES...**, then **ADD**.
+Pick an instrument, press **PHRASES** in the bottom row, then **ADD**. Press **PHRASES** again to go back.
 
 ![A phrase, written like any pattern](m_phrases)
 

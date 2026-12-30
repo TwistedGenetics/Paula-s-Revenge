@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **109**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **114**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 146 |
+| CONFIRMED | 151 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **109**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 109 |
+| OPEN | 114 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -216,6 +216,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-107](#new-107) | A song saved while a CHOPPAGE break is missing, or still loading, loses that break's slices, settings, patterns and memories | H | CONFIRMED | G1 | OPEN |
 | [NEW-108](#new-108) | An export is worked out in buffers of 1024 samples, live playing in the sound card's: a song with automation or modulation doesn't export exactly as it is heard | M | CONFIRMED | G2 | OPEN |
 | [NEW-109](#new-109) | With ANTI-CLICK on and no audio running, opening another song waits longer than it should | L | CONFIRMED | G2 | OPEN |
+| [NEW-110](#new-110) | After a project with late effects, the next one still counts their delay and plays the end of its sound | M | CONFIRMED | G1 | OPEN |
+| [NEW-111](#new-111) | The animated logo's gradient fills its whole box on the Mac | L | CONFIRMED | G2 | OPEN |
+| [NEW-112](#new-112) | The first save after a restart asks whether the file was changed on another computer | M | CONFIRMED | G2 | OPEN |
+| [NEW-113](#new-113) | A new note on a track cuts the one before it dead, whatever its amp release | M | CONFIRMED | G2 | OPEN |
+| [NEW-114](#new-114) | In stepped playback the end of a release clicks | M | CONFIRMED | G2 | OPEN |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1844,6 +1849,46 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/PluginProcessor.cpp fadeForSwap`
 - **Evidence:** Native run 52833317472 (PW.14 studio build), ui2_test pw14Choices: 338 ms where 40 were meant. The wait counted sleeps of 1 ms as milliseconds; there a sleep took about 8. At most about half a second, only with ANTI-CLICK on, CLEAN, and no sound card running. No sound or data is touched.
 - **Plan:** The wait goes by the clock. In the delivered PW.14 build; corrected in the source after it.
+
+## NEW-110
+
+**After a project with late effects, the next one still counts their delay and plays the end of its sound** · priority M · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/engine/Mixer.cpp resetExcept, process; Source/engine/Player.cpp setSong`
+- **Evidence:** PW.15 (30 Dec 2026), from the owner's report PB-049. The figure for the whole delay was only written while the mixer ran; a project with nothing in the mixer never runs it. The track lines weren't emptied at a change of project. Measured: 6,000 to 27,000 samples still said, the old project's sound at 0.17 of full scale in the new one. Taking the last plug-in off within a project left the figure standing too. Where a note starts in the engine: the same as after a fresh start, before and after.
+- **Plan:** Nothing is kept from one project to the next; with the mixer at rest the delay is 0. Compensation that is needed is as it was. Not related to NEW-109, which is how long the window waits before opening a song.
+
+## NEW-111
+
+**The animated logo's gradient fills its whole box on the Mac** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/ui/LogoMark.cpp paint; JUCE CoreGraphicsContext::drawGlyphs`
+- **Evidence:** PW.15, PB-050: read in JUCE's source. Text in a gradient is drawn letter by letter as a clip and a fill; a space is an empty path, an empty path clips nothing, and the fill covers the box. The only text in a gradient in the app.
+- **Plan:** The letters are filled as one path.
+
+## NEW-112
+
+**The first save after a restart asks whether the file was changed on another computer** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginEditor.cpp startSaving; Source/PluginProcessor.cpp getStateInformation`
+- **Evidence:** PW.15, PB-051: the state kept between launches had the file's name but not its hash or date, and a file of which nothing is known counts as changed.
+- **Plan:** The hash is kept with the name. No question for the open song; a version written by something else goes to the app's own folder, Kept before saving, before it is replaced.
+
+## NEW-113
+
+**A new note on a track cuts the one before it dead, whatever its amp release** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp triggerNoteInner`
+- **Evidence:** PW.15, PB-048: measured with a looped bass. Where notes meet, the sharpest bend is -21 dB in CLEAN; the sound's own is -58. From the keys -58.
+- **Plan:** NOTE RELEASE, a song's own choice: on in new projects, off in saved ones (chunk RELS, level 49). Drum Lab lanes, rolls and E9x are as they were.
+
+## NEW-114
+
+**In stepped playback the end of a release clicks** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp renderVoice, shapeVoice`
+- **Evidence:** PW.15, found with NEW-113: the band-limited steps are made before the VOL ENVELOPE. When a release reached nothing, the last step, at full level, came out after it. Every Amiga model and CLEAN with stepped playback on, keys and tracks alike: -20 dB, now -48. The Akai models don't step this way.
+- **Plan:** What is left of the step has the envelope's level. With NOTE RELEASE only, so saved songs stay bit for bit; the vintage stepping itself is untouched.
 
 ## NEW-104
 

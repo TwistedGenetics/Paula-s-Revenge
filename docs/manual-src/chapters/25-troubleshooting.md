@@ -14,7 +14,8 @@
 - Raise the buffer size to 512 or 1024 in **Audio / MIDI Settings...**.
 - Close other heavy programs. Watch **CPU** at the top.
 - **BOUNCE** a heavy plug-in part to a sample.
-- A click where one note cuts another, with **CLEAN**? Right-click **SONG**, choose **ANTI-CLICK**, then **ON, 1 MS**. It is saved with the song.
+- A click where one note follows another on a track? If the sound has a VOL ENVELOPE, right-click **SONG** and turn **NOTE RELEASE** on.
+- A sound with no envelope, cut by the next one, with **CLEAN**? Right-click **SONG**, choose **ANTI-CLICK**, then **ON, 1 MS**. It is saved with the song.
 - On the other machines, or for one note only, try `EF5` on the second note.
 
 ## The keys don't write notes

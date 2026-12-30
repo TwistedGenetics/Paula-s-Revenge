@@ -7,7 +7,7 @@
 @ SONG | **Transport.** SONG plays the whole song, BLOCK repeats the block you are on, STOP stops.
 @ EDIT#2 | **EDIT.** Red when on: the keys write into the pattern.
 @ 1186,68 | **BPM** (tempo), **SPD** (ticks a line), **OCT** (octave), **STEP** (lines the cursor moves after each note).
-@ HOME | **Where to go.** HOME, MIXER, GROUPS and MODULATION. Then the picked instrument's PARAMS, EDIT and INSTR FX, and a list of the mixer's effects.
+@ HOME | **Where to go.** HOME, then the picked instrument's PARAMS, EDIT and INSTR FX. After the instrument: MIXER, GROUPS, MODULATION and the mixer's effects.
 @ 180,198 | **SEQUENCE.** The order the blocks play in.
 @ 162,442 | **BLOCK.** The block you are looking at: its number, its length.
 @ 170,561 | **INSTRUMENTS.** Up to 63 sounds.
@@ -18,7 +18,7 @@
 
 The strip under **BLOCK 001** has **TRK** (the cursor's track), the track pages, **FX2** (a second effect column), **ARRANGER** and **PATTERN FOCUS**, which hides the side panels.
 
-The bottom row holds things you switch on when you need them: **BIG VIEW** (four wide tracks with large text), **PANELS**, **SPECTRUM**, **AUTOMATION**, **REC AUTO**, **TABLE**, **RADIO** and **MORE**.
+The bottom row holds things you switch on when you need them: **BIG VIEW** (four wide tracks with large text), **PANELS**, **SPECTRUM**, **AUTOMATION**, **REC AUTO**, **TABLE**, **PHRASES**, **RADIO** and **MORE**.
 
 ## Bigger text
 
