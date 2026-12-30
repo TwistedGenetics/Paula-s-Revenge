@@ -2687,7 +2687,7 @@
       "id": "PF-020",
       "date_reported": "2026-12-09",
       "owner_description": "Beta 3.1 Owner Testing Handover, 9 Dec 2026 (the owner's own wording was not passed on to engineering; quoted from the handover): 'Add MP3 as an optional format for full-song export. Retain WAV and existing stem export behaviour. Review encoder dependencies and licensing before implementation.'",
-      "technical_description": "Reviewed and specified, not implemented. PF_020_MP3_LICENSING_REVIEW.md (option A: the lame program, LGPL, as a separate executable) and, at checkpoint 3, PF_020_MP3_IMPLEMENTATION_SPEC.md: full song only; 320 kbps CBR and V0 VBR; ID3v2 title / comment / BPM; LAME 3.100 built in CI from a vendored, hash-checked archive; macOS universal (arm64 + x86_64) inside the app bundle, Windows x64 beside the exe; LGPL text, notice and source arrangement; WAV and stems untouched; nothing for the user to install; a failed or cancelled export never touches an existing file (temporary + checked rename, as the WAV writer). The archive's checksum in the document is recalled, not checked from here - to be confirmed when the archive is added.",
+      "technical_description": "LAME 4.1 as a program of its own in the app (Contents/Helpers/lame), started with a list of arguments; its licence (GNU Library GPL v2), whole source, config.h and build file in Contents/Resources/LAME (third_party/lame, checked by SHA-256). 320 / 256 / 192 / 128 CBR and VBR V0, 320 first; the song rendered as RENDER WAV renders it (master bus, no MONITOR), at 44.1 or 48 kHz; progress and STOP; the frames read back; one rename over the old file. Not on Windows yet. PF_020_MP3_IMPLEMENTATION_SPEC.md",
       "category": "Feature",
       "app_version": "1.01.0-beta.3",
       "os": "macOS (as far as stated)",
@@ -2698,12 +2698,12 @@
       "severity": "unknown",
       "release_priority": "unknown",
       "related_finding": "none",
-      "target_release": "Beta 3.1",
-      "status": "Blocked",
-      "corrective_commit": "none",
-      "regression_test": "none yet",
-      "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "target_release": "Beta 4 (PW.13)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw13, 30 Dec 2026",
+      "regression_test": "engine.mp3 (22 checks), ui2_test pw13Mp3",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2745,6 +2745,16 @@
           "date": "2026-12-29",
           "status": "Blocked",
           "note": "PW.13: LAME is now 4.1 (9 Dec 2026), not 3.100; the specification follows it. A 3-minute song at 320 kbit/s takes 4.4 s here and decodes to the same length. One decision is left: may the app ship LAME (LGPL, a separate program, with notices and source)"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "Owner, 30 Dec 2026, 02:07: PW13_OWNER_DECISIONS_2026-12-30.md s1"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; the Mac studio build and owner confirmation pending"
         }
       ]
     },
@@ -8815,6 +8825,46 @@
           "date": "2026-12-29",
           "status": "Approved for implementation",
           "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-085",
+      "date_reported": "2026-12-30",
+      "owner_description": "FOLLOW SONG GROOVE in the Drum Lab: off, straight as now; on, the project's tracker groove; off in existing projects; saved per song; never applied twice",
+      "technical_description": "Song::drumLabGroove; Player::stepGroove moves each step by the groove of the line it falls on; a step with its own DELAY keeps that; chunk DLGR, level 47, only when on. TO TRACKER writes plain notes and the song's groove moves them; a roll on a moved line is refused with the reason",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "Player::stepRow, DrumLab, DrumLabOps, SongFile, DrumLabBody",
+      "reproduction": "docs/tasks/PW13_OWNER_DECISIONS_2026-12-30.md s2",
+      "expected": "Steps where the tracker's own notes would be",
+      "actual": "GROOVE moved only the note that starts the pattern",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.13)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw13, 30 Dec 2026",
+      "regression_test": "engine.drumlab 13, engine.drumlabfile, ui2_test pw13Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "Put to the owner in PW13_REPORT.md s6; his decision, PW13_OWNER_DECISIONS_2026-12-30.md s2"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "Owner, 30 Dec 2026, 02:07"
         },
         {
           "date": "2026-12-30",

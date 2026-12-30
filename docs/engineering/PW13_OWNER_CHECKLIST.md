@@ -1,6 +1,6 @@
-# PW.13 - studio walkthrough (for the next studio build, once authorised)
+# PW.13 - studio walkthrough (1.01.0-beta.3.1-pw.13)
 
-Only what is new, was wrong, or is touched by a change. Everything you passed in PW.4 to PW.12 stays passed. Work on **copies**: a song with one of the new rolls won't open in PW.12.
+Only what is new, was wrong, or is touched by a change. Everything you passed in PW.4 to PW.12 stays passed. Work on **copies**: a song with a new roll, FOLLOW SONG GROOVE or corrected late notes won't open in PW.12.
 
 | | Do | Expect |
 |---|---|---|
@@ -17,5 +17,11 @@ Only what is new, was wrong, or is touched by a change. Everything you passed in
 | 11 | F1. Type *sidechain*. Click a picture. Try A+ and LIGHT PAGE | The manual, easy to read; pictures open large |
 | 12 | Help menu: Manual (PDF), FX Command Reference | Each opens |
 | 13 | PARAMS > PHRASES; then VISUALS | No squashed or covered keys |
+| 14 | Menu > Export MP3..., 320 KBPS | It starts in your EXPORTS folder, makes the file while you work, and says when it's done. It plays on your phone with the song's name |
+| 15 | Turn MONITOR right down and export again; then once more with VBR | Same loudness as the first |
+| 16 | Start one, press STOP, using the name of an MP3 that is already there | The old MP3 still plays |
+| 17 | A song with GROOVE on and hats in the Drum Lab against hats on a track: press FOLLOW SONG GROOVE | Off: they rub. On: they sit together |
+| 18 | With it on: BOUNCE or stems, then EXPORT to the tracker | The same feel in each |
+| 19 | One of your older songs with a GROOVE | It sounds as it did |
 
 Anything wrong: Help > Save Diagnostics Report, and say which step.

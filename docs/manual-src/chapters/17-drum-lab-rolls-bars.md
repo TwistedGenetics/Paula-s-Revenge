@@ -48,7 +48,7 @@ The kick and the first snare are best left on time: they are what the rest leans
 
 ## FOLLOW SONG GROOVE
 
-![FOLLOW SONG GROOVE, lit](m_drum_groove crop=0,140,1080,170 w=1)
+![FOLLOW SONG GROOVE, lit](m_drum_groove crop=0,140,1080,150 w=1)
 
 The Drum Lab's steps are straight, even when the song has a **GROOVE**. Press **FOLLOW SONG GROOVE** (in the top box, lit when on) and every step moves exactly as a tracker note on that line would.
 

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **104**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **105**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 141 |
+| CONFIRMED | 142 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **104**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 104 |
+| OPEN | 105 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -211,6 +211,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-060](#new-060) | Rapid routing and latency changes could exhaust the transition capacity: a compensation line with all its taps busy dropped the oldest (stale, doubled or cut audio), changes closer than a crossfade doubled audio, and an effect slot changed while still fading lost its fade | H | CONFIRMED | G2 | OPEN |
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
+| [NEW-105](#new-105) | A note that GROOVE or Mxx makes late, with a volume (Cxx), plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1799,6 +1800,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Player::applyEnvelopes: rowLine + (rowTicks + frac) / speed, clamped below 1; doTick counts the tick before the samples play; playPos() uses rowTicks - tickRemain / spt)`
 - **Evidence:** Found while measuring the automation tolerance for NEW-061 (21 Dec 2026, PRV_ONLY=modbuffers): a lane falling 0.7 over 48 lines read 0.0024 (one tick's worth) ahead of the row, and at chunk starts inside a line's last tick it held at the line's end (readings jumping by up to a tick between chunks). The display's position (playPos) is right.
 - **Plan:** Not changed: correcting it would move every automated song's lanes by up to a tick, so it waits for the owner's decision (opt-in per song, as any change that could alter how a saved song sounds). The NEW-061 tolerance allows for it (a chunk plus a tick).
+
+## NEW-105
+
+**A note that GROOVE or Mxx makes late, with a volume (Cxx), plays at full volume: the Cxx is lost** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/engine/Player.cpp (Cxx is read with the line; the late note is struck after it, and starts at the instrument's volume)`
+- **Evidence:** Found while comparing the Drum Lab's FOLLOW SONG GROOVE with the same drums on tracks (30 Dec 2026): C20 with M40, or in a song with GROOVE, plays as C40. The same fault as NEW-103, for the other two ways to be late.
+- **Plan:** Right in new songs. A song from before that has such notes keeps its sound until its owner corrects it, by the same switch as NEW-102 and NEW-103 (right-click SONG). Saved with the required chunk NVOL (level 47), only when corrected and used.
 
 ## NEW-104
 

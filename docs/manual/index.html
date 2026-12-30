@@ -67,7 +67,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <figure><img src="img/02-the-screen-2.png" width="1326" height="688" style="width:85%" alt="BIG VIEW: four tracks, large text" loading="lazy"><figcaption>BIG VIEW: four tracks, large text</figcaption></figure>
 <h2 id="02-the-screen-3">The menu</h2>
 <figure><img src="img/02-the-screen-3.png" width="900" height="1318" style="width:55%" alt="The menu, top left" loading="lazy"><figcaption>The menu, top left</figcaption></figure>
-<p>Everything about the whole project is here: saving, importing, exporting, appearance, audio, help. Lines in grey aren't available. <b>Export MP3</b> is planned and not built yet.</p>
+<p>Everything about the whole project is here: saving, importing, exporting, appearance, audio, help. Lines in grey aren't available at the moment.</p>
 <h2 id="02-the-screen-4">Find anything by name</h2>
 <p>Press <code>Cmd+K</code>, type a few letters, press <code>Return</code>. It finds every button, page and menu line. It also knows shortcuts: type <code>cmd s</code> to see what that does.</p>
 <figure><img src="img/02-the-screen-4.png" width="896" height="1252" style="width:45%" alt="All Commands: Cmd+K" loading="lazy"><figcaption>All Commands: Cmd+K</figcaption></figure>
@@ -203,7 +203,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <figure><img src="img/05-blocks-sequence-3.png" width="900" height="1285" style="width:45%" alt="Right-click on highlighted notes" loading="lazy"><figcaption>Right-click on highlighted notes</figcaption></figure>
 <p><b>TRIPLETS...</b> (in that list) puts the highlighted notes of one track on triplet points: 3 in 4 lines, 3 in 8, or 3 in 16. The notes stay ordinary notes, with an <code>Mxx</code> command for their exact timing.</p>
 <h2 id="05-blocks-sequence-8">Feel: GROOVE</h2>
-<p><b>GROOVE</b> (under <b>MORE</b> on the bottom row, or <code>Cmd+K</code>) shifts some lines a little late as the song plays: swing, a lazy break, pushed hats, or a small human drift. Pick one, then how much. The notes in the pattern don't change.</p></section><section><h1 id="06-samples">Samples, recording and slicing</h1>
+<p><b>GROOVE</b> (under <b>MORE</b> on the bottom row, or <code>Cmd+K</code>) shifts some lines a little late as the song plays: swing, a lazy break, pushed hats, or a small human drift. Pick one, then how much. The notes in the pattern don't change. The Drum Lab stays straight unless you press its <b>FOLLOW SONG GROOVE</b>.</p></section><section><h1 id="06-samples">Samples, recording and slicing</h1>
 <h2 id="06-samples-1">Loading a sample</h2>
 <p>Click an instrument, press <b>LOAD</b>, choose <b>SAMPLE</b>. The browser takes the pattern's place.</p>
 <figure><img src="img/06-samples-1.png" width="1560" height="1018" style="width:100%" alt="The sample browser" loading="lazy"><figcaption>The sample browser</figcaption><ol class="marks"><li>The other tabs load synths, plug-ins, MIDI and CV instead.</li><li><b>+ THIS FOLDER</b> keeps this folder in FAVOURITES. Keep as many as you like.</li><li>Up and down move through the files. Each one plays.</li><li>Click the wave to play from that point.</li><li><b>AUTO PLAY</b> off: files stay silent until you press <code>Space</code>.</li><li>Loads it. <code>Return</code> or a double-click does the same.</li></ol></figure>
@@ -626,16 +626,25 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <li><b>2 ticks late on ghosts</b> makes them drag.</li>
 </ul>
 <p>The kick and the first snare are best left on time: they are what the rest leans on.</p>
-<p>The whole song's <b>GROOVE</b> works on the Drum Lab's note like any other. For one drum, use <b>DELAY</b>.</p>
-<h2 id="17-drum-lab-rolls-bars-4">Working in bars</h2>
-<figure><img src="img/17-drum-lab-rolls-bars-3.png" width="1408" height="461" style="width:98%" alt="Copying bars" loading="lazy"><figcaption>Copying bars</figcaption></figure>
+<h2 id="17-drum-lab-rolls-bars-4">FOLLOW SONG GROOVE</h2>
+<figure><img src="img/17-drum-lab-rolls-bars-3.png" width="1560" height="217" style="width:100%" alt="FOLLOW SONG GROOVE, lit" loading="lazy"><figcaption>FOLLOW SONG GROOVE, lit</figcaption></figure>
+<p>The Drum Lab's steps are straight, even when the song has a <b>GROOVE</b>. Press <b>FOLLOW SONG GROOVE</b> (in the top box, lit when on) and every step moves exactly as a tracker note on that line would.</p>
+<ul>
+<li>It is off in every song until you turn it on, and it is saved with the song.</li>
+<li>A step with its own <b>DELAY</b> keeps that delay and isn't moved twice.</li>
+<li>A roll starts with the groove and fits its hits into what's left.</li>
+<li>Bounces, stems and <b>TO TRACKER</b> come out the same as what you hear.</li>
+<li>With the song's <b>GROOVE</b> off, it changes nothing. The status line says so.</li>
+</ul>
+<h2 id="17-drum-lab-rolls-bars-5">Working in bars</h2>
+<figure><img src="img/17-drum-lab-rolls-bars-4.png" width="1408" height="461" style="width:98%" alt="Copying bars" loading="lazy"><figcaption>Copying bars</figcaption></figure>
 <ul>
 <li><b>BAR 1</b> to <b>BAR 8</b> choose the bar you see.</li>
 <li><b>COPY BAR</b>, <b>PASTE BAR</b> and <b>CLEAR BAR</b> work on that bar alone. They take all 16 lanes, the hidden ones too, with everything in their steps.</li>
 <li>You can paste into any bar of any pattern in the kit. It asks before it replaces steps.</li>
 <li><b>FOLLOW</b> moves the view along as the pattern plays.</li>
 </ul>
-<h2 id="17-drum-lab-rolls-bars-5">Longer patterns fill themselves</h2>
+<h2 id="17-drum-lab-rolls-bars-6">Longer patterns fill themselves</h2>
 <p>Press <b>2 BARS</b> on a one-bar pattern and the second bar is a copy of the first. From two bars to four you get 1 2 1 2. So you never start from an empty bar.</p>
 <ol start="1">
 <li>Make one good bar.</li>
@@ -643,7 +652,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <li>Pick <b>BAR 4</b> and change only that: a roll, one kick fewer.</li>
 </ol>
 <p>Want them empty instead? <b>MORE</b>, <b>EXTEND WITH EMPTY BARS</b>. Making a pattern shorter asks first if steps would be lost.</p>
-<h2 id="17-drum-lab-rolls-bars-6">Keyboard</h2>
+<h2 id="17-drum-lab-rolls-bars-7">Keyboard</h2>
 <p><code>1</code> to <code>8</code> pick a pattern. <code>Space</code> plays and stops.</p></section><section><h1 id="18-drum-lab-export">Drum Lab: export, bounce and stems</h1>
 <p>Scroll down the Drum Lab's page for <b>EXPORT</b>. It shows what will be made before it makes anything.</p>
 <figure><img src="img/18-drum-lab-export-1.png" width="1560" height="1018" style="width:100%" alt="EXPORT, with its plan" loading="lazy"><figcaption>EXPORT, with its plan</figcaption><ol class="marks"><li><b>TO TRACKER</b> writes ordinary notes and instruments. <b>AS AUDIO</b> makes sound.</li><li>How the drums are shared out over tracks. Press to change.</li><li>What it needs. Here, six tracks and none are free, so nothing can be written yet.</li><li>Adds the tracks it needs.</li><li>The notes it will write.</li></ol></figure>
@@ -657,6 +666,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <li>or export <b>AS AUDIO</b>.</li>
 </ul>
 <p>A roll that fades can be written out when each of its hits has a line of its own, such as 8 hits over 8 steps. Several fading hits inside one line can't be: no tracker command gives each its own level. The app says so. <b>AS AUDIO</b> always works.</p></div>
+<p>With <b>FOLLOW SONG GROOVE</b> on, the notes are written plain, and the song's <b>GROOVE</b> moves them. A roll on a line the groove moves can't be written that way: the app says so.</p>
 <p>Export again without changing anything and the same instruments are used, so they don't pile up.</p>
 <h2 id="18-drum-lab-export-2">As audio</h2>
 <ul>
@@ -713,11 +723,27 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <p><b>Open Project Archive...</b> unpacks one into a new folder and never writes over anything.</p>
 <h2 id="20-saving-5">Exporting audio</h2>
 <p><b>Render WAV...</b> in the menu asks what you want:</p>
-<table><thead><tr><th>Choice</th><th>You get</th></tr></thead><tbody><tr><td><b>SONG</b></td><td>One stereo 24-bit WAV</td></tr><tr><td><b>STEMS</b></td><td>A WAV for each track, group and send, and the master, all lined up</td></tr><tr><td><b>THE HIGHLIGHTED RANGE</b></td><td>A WAV for each track, of just the highlighted lines</td></tr></tbody></table>
+<table><thead><tr><th>Choice</th><th>You get</th></tr></thead><tbody><tr><td><b>SONG</b></td><td>One stereo 24-bit WAV</td></tr><tr><td><b>STEMS</b></td><td>A WAV for each track, group and send, and the master, all lined up</td></tr><tr><td><b>THE HIGHLIGHTED RANGE</b></td><td>A WAV for each track, of just the highlighted lines</td></tr><tr><td><b>THE SONG AS AN MP3</b></td><td>The same as <b>Export MP3...</b>, below</td></tr></tbody></table>
 <p>Reverb and echo tails are allowed to ring out. MIDI and CV instruments play outside the computer, so they can't be in a WAV.</p>
 <p><b>Save MOD...</b> writes a ProTracker file. It can only hold what a MOD can: samples, notes and ProTracker's commands. The app says what it left out.</p>
-<div class="box limits"><b class="t">Limits</b><p><b>Export MP3</b> isn't available yet. Export a WAV and convert it with another program.</p></div>
-<h2 id="20-saving-6">Newer and older versions</h2>
+<h2 id="20-saving-6">Exporting an MP3</h2>
+<p><b>Export MP3...</b> in the menu makes one MP3 of the whole song, for sending to someone or playing on a phone.</p>
+<ol start="1">
+<li>Choose a quality. The first one, <b>320 KBPS</b>, is right for nearly everything.</li>
+<li>Choose the name. It starts in your <b>EXPORTS</b> folder.</li>
+<li>Carry on working, or press <b>STOP</b>. The status line says when it's done.</li>
+</ol>
+<figure><img src="img/20-saving-3.png" width="1120" height="660" style="width:75%" alt="The five qualities" loading="lazy"><figcaption>The five qualities</figcaption></figure>
+<table><thead><tr><th>Quality</th><th>Good for</th></tr></thead><tbody><tr><td><b>320 KBPS</b></td><td>The best. About 2.4 MB a minute</td></tr><tr><td><b>256</b> or <b>192 KBPS</b></td><td>A smaller file that still sounds good</td></tr><tr><td><b>128 KBPS</b></td><td>The smallest: a quick idea to share</td></tr><tr><td><b>VBR, HIGH QUALITY</b></td><td>Close to 320, using fewer bits where the music is simple</td></tr></tbody></table>
+<ul>
+<li>The <b>MONITOR</b> dial doesn't change it. It is what comes out of the master bus, as in a WAV.</li>
+<li>An MP3 holds 48 kHz at most. If your sound card runs at 96 kHz, the song is played into it at 48.</li>
+<li>At 192 and 128 the encoder turns the song down very slightly (0.3 to 0.4 dB), so loud peaks don't clip.</li>
+<li>If you stop it, or something goes wrong, a file that was there before stays as it was.</li>
+</ul>
+<p>Keep a WAV as your master. An MP3 always loses a little.</p>
+<div class="box note"><b class="t">Note</b><p>MP3s are made by <b>LAME</b> 4.1 (https://lame.sourceforge.io), a separate free program inside the app. Its licence and its whole source code are in the app too, in <code>Contents/Resources/LAME</code>.</p></div>
+<h2 id="20-saving-7">Newer and older versions</h2>
 <p>A song that uses a new feature may not open in an older version of the app. It says so instead of opening it wrongly. The first time you save such a song over an older file, the older file is kept beside it.</p></section><section><h1 id="21-files-and-cloud">File locations and cloud folders</h1>
 <h2 id="21-files-and-cloud-1">Choose where things go</h2>
 <p>Open the menu and choose <b>File Locations...</b>.</p>
@@ -951,7 +977,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <ul>
 <li>One track plays one note at a time (chords on plug-ins and one-key chords are the exceptions).</li>
 <li>16 tracks, 63 instruments, 256 lines in a block.</li>
-<li>MP3 export isn't available yet.</li>
+<li><b>Export MP3</b> makes the whole song. For stems, use WAV.</li>
 <li>MIDI and CV instruments can't be in an exported WAV.</li>
 <li>The Drum Lab runs at the song's speed.</li>
 </ul></section><section><h1 id="26-fx-reference">FX command reference</h1>

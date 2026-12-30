@@ -1,7 +1,7 @@
 # PF-020 — MP3 export: implementation specification (separate LAME executable)
 
-9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **A specification. Nothing is implemented**, and
-it will not be until the owner gives final approval to ship an LGPL component (PF_020_MP3_LICENSING_REVIEW.md, option A).
+9 December 2026 (Beta 3.1, checkpoint 3). Written by engineering (Claude). **Approved by the owner on 30 December 2026 and implemented in PW.13: section 9 says what was built, and wins where it
+differs from the plan below** (PF_020_MP3_LICENSING_REVIEW.md, option A).
 The licensing notes are an engineer's reading, not legal advice.
 
 ## 1. What the user gets
@@ -121,3 +121,13 @@ A title with quotes, `$(x)` and accents went in as plain text: arguments are pas
 
 **One decision is the owner's:** may Twisted Tracker ship LAME as a separate program inside the app, under the LGPL, with its licence text, a credit and its source in the repository? Everything
 else in section 7 has a proposed default (V0 / 320 choice, artist left empty, source vendored) and needs no answer to start. Work after a yes: about 6 hours, and the next Mac build tests its signing.
+
+## 9. As built (PW.13, 30 Dec 2026)
+
+- **Qualities:** 320 (first), 256, 192, 128 CBR (`-q 2`), VBR `-V 0`. From the menu's Export MP3..., or RENDER WAV's last choice. The window starts in the EXPORTS folder.
+- **Source:** `lame-4.1.tar.gz`, 3,113,779 bytes, from github.com/enzo1982/lame (a LAME developer's mirror), release `RELEASE__4_1`. Its SHA-256 is the one Homebrew's formula has for the release (section 4), so it is the released file. `third_party/lame/CMakeLists.txt` checks it before every build. No LAME file is changed; `config.h` and the build file are ours, and are shipped.
+- **Where:** the program is `Contents/Helpers/lame`, where macOS signs nested programs with the app; its papers are in `Contents/Resources/LAME`: the licence, `SOURCE.md`, the whole source, the build file, `config.h`.
+- **The app writes the title itself** (ID3v2.3, UTF-16), so any alphabet works; the tempo only when SPEED is 6. No artist field.
+- **Plain C, no processor-specific routines:** about 140 times faster than playing here, and the same code on every Mac.
+- **Level:** at 192 and 128 LAME lowers the song by 0.3 and 0.4 dB, its own room against clipping. Left as LAME has it, and said in the manual.
+- **Windows:** not built yet; the app says so there and WAV works. To do before a Windows release.

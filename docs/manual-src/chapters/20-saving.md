@@ -63,7 +63,7 @@ Reverb and echo tails are allowed to ring out. MIDI and CV instruments play outs
 2. Choose the name. It starts in your **EXPORTS** folder.
 3. Carry on working, or press **STOP**. The status line says when it's done.
 
-![The five qualities](m_mp3 w=0.8)
+![The five qualities](m_mp3 crop=440,300,560,330 w=0.75)
 
 | Quality | Good for |
 |---|---|
