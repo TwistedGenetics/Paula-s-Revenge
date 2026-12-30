@@ -456,9 +456,8 @@ public:
     void setAutomationTiming (bool legacy);
     static juce::String automationTimingText (const prv::Song&);
     static bool notesLegacy (const prv::Song&);
-    // (PB-008, NEW-065) how this song is played. Built and reviewed, NOT OFFERED: the menu shows neither line until Jamie has heard and approved each; then its switch here becomes true
-    static inline bool offerAntiClick = false, offerGritShut = false;
-    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void setPlayChoices (bool antiClick, bool gritShut);
+    // (PB-008, NEW-065) how this song is played: right-click SONG
+    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); void setPlayChoices (int antiClickMs, bool gritShut);
     static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)

@@ -914,6 +914,10 @@ Every track has a **second effect column** so a note can carry two effects; **FX
 
 For breaks, load the break, put `C-3` on line 0 and use `9xx` sample offsets to jump around it, or slice it (see Slicing).
 
+**8CH GRIT and shut tracks.** Two tracks that share a Paula channel share its roughness. In songs from earlier builds that stays so even when one of them can't be heard, because its group is muted or its fader is right down: a faint gritty trace of it is left in its partner. In a new song it leaves nothing. Any song can have it either way: right-click **SONG** → **8CH GRIT**. A track that is heard anywhere, through a send too, sounds the same both ways.
+
+**ANTI-CLICK** (each song's own; **CLEAN** only): right-click **SONG** → **ANTI-CLICK** → **ON, 1 MS** or **ON, 2 MS**. A sound that the next note cuts fades out under it over that time instead of stopping dead, and `OFF`, STOP, a sample that ends abruptly, the sample browser and the change to another song end softly too. The new note itself isn't touched. Where a loud note lands on another, the two sound together for that moment, so the peak can be a little higher: least with 1 MS. The Amiga and Akai machines never change. Above 96 kHz it isn't available; the song keeps the setting. It starts OFF. A song saved with it on needs this version or later.
+
 ### How the Paula modes work
 
 Based on Henryk Richter's measurements in *Amiga Paula vs. System Theory*, with the band-limited step method of OpenMPT and Antti S. Lankila:

@@ -48,7 +48,7 @@ PaulaProcessor::PaulaProcessor()
                                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                                         .withOutput ("CV Out", juce::AudioChannelSet::discreteChannels (prv::kCvOutputs - 2), true))
 {
-    addStarterInstruments (song);
+    addStarterInstruments (song); song.newSongChoices();
     song.chords = globalChords;
     fullVelocity = prv::prefs().getBoolValue ("fullVelocity", false);
     followClock = prv::prefs().getBoolValue ("followMidiClock", false);
@@ -1149,7 +1149,7 @@ void PaulaProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiB
     }
     renderTo (n);
     chunksRun.fetch_add (1, std::memory_order_relaxed);
-    if (const bool ac = player.antiClickWanted(); ac != auditionWithSong) { auditionWithSong = ac; auditionReleaseMs = ac ? 5.0 : 0.0; auditionTakeover = true; }
+    if (const bool ac = player.antiClickWanted() != 0; ac != auditionWithSong) { auditionWithSong = ac; auditionReleaseMs = ac ? 5.0 : 0.0; auditionTakeover = true; }
     if (swapFade.load (std::memory_order_acquire) != 0)
     {
         const int len = std::max (1, (int) (currentRate * 0.005)); swapPos = std::max (0, swapPos);

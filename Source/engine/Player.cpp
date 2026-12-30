@@ -2820,7 +2820,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
 
 void Player::render (float* left, float* right, int numSamples)
 {
-    if (const bool want = antiClickWanted(); want != antiClickOn) { antiClickOn = want; setAntiClickProposal (want); }   // (PB-008: the song's setting)
+    if (const int want = antiClickWanted(); want != antiClickOn) { antiClickOn = want; setAntiClickProposal (want != 0, want); }   // (PB-008: the song's setting)
     // in blocks the mixer can take
     for (int done = 0; done < numSamples;)
     {

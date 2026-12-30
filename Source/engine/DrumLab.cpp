@@ -83,6 +83,17 @@ DrumRole DrumKit::roleOf (int l) const
     return DrumRole::Percussion;
 }
 bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
+void Song::newSongChoices() { antiClick = kAntiClickInNewSongs; gritShut = true; }
+bool Song::gritCanMatter() const
+{
+    const auto shut = [] (float db) { return db <= -59.9f; }; for (int t = 0; t < kMixTracks; ++t) if (shut (mixer.ch[t].volumeDb)) return true;
+    for (const auto& g : mixer.group) if (g.mute || shut (g.volumeDb)) return true;
+    const auto level = [] (int target, int param) { return param == 0 && ((target >= kModStripBase && target < kModStripBase + kMixTracks) || isGroupStripTarget (target)); };
+    for (const auto& b : blocks) for (const auto& l : b.lanes) if (level (l.target, l.param)) return true;
+    for (const auto& t : mixer.trackAuto) for (const auto& a : t) if (level (a.target, a.param)) return true;
+    for (const auto& i : mixer.instMacro) for (const auto& m : i) for (const auto& r : m.route) if (level (r.target, r.param)) return true;
+    return false;
+}
 bool Song::usesLateLevel() const
 {
     const uint8_t M = cmdLetter ('M'); uint8_t p = 0;

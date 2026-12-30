@@ -285,7 +285,7 @@ public:
     void startInner (int newBlock, int fromLine = 0);                          // that block from its top, at the next tick; what sounds rings on
     // (PW.13) FOLLOW SONG GROOVE, for the Player that plays a kit: which feel (0: straight), how much, and the song's line this row belongs to
     bool kitLateLegacy = false;                               // (NEW-105: as the song it is in)
-    bool kitAntiClick = false;                                // (PB-008: the same)
+    int kitAntiClick = 0;                                // (PB-008: the same)
     bool lateLevels() const { return inner ? ! kitLateLegacy : ! song->lateLevelLegacy; }
     int  stepGroove = 0, stepGrooveAmount = 0, stepGrooveLine = 0;
     void haltInner() { setMode (Mode::Stopped); }             // no more lines; what sounds rings on
@@ -807,7 +807,7 @@ public:
     // stopAtOnset: the release ends before a sharp onset that the outgoing sample's own data shows coming inside it (the
     // "flam" at break slice points), never shorter than 0.5 ms
     void setTailStudyOptions (bool skipUnsounded, bool stopAtOnset) { tailStudySkipUnsounded = skipUnsounded; tailStudyOnset = stopAtOnset; }
-    // (PW.14, PB-008) ANTI-CLICK as reviewed on 30 Dec 2026: CLEAN alone, whatever is asked - a replaced note 1 ms (or 2: Jamie's ears decide), a note-off 5 ms, STOP 5 ms, a sample
+    // (PW.14, PB-008) ANTI-CLICK as reviewed on 30 Dec 2026: CLEAN alone, whatever is asked - a replaced note 1 ms (or 2, the song's choice), a note-off 5 ms, STOP 5 ms, a sample
     // that runs out 2 ms, with skipUnsounded and stopAtOnset. In the app only a song's own setting turns it on (Song::antiClick, below); the tools call this
     static constexpr double kAntiClickReplaceMs = 1.0, kAntiClickMaxRate = 96000.0;
     void setAntiClickProposal (bool on, double replaceMs = kAntiClickReplaceMs)
@@ -816,8 +816,8 @@ public:
         tailStudyCleanOnly = on; tailStudyOffMs = on ? 5.0 : -1.0;
     }
     // the song asks for it, and this rate can have it: above 96 kHz it is left out (not validated there), and the song's setting stays as it is
-    bool antiClickWanted() const { return (inner ? kitAntiClick : song != nullptr && song->antiClick) && sampleRate <= kAntiClickMaxRate + 0.5; }
-    bool antiClickInUse() const { return antiClickOn && options.model == PaulaOptions::Model::Clean; }   // (audio thread, or under the lock)
+    int  antiClickWanted() const { return sampleRate > kAntiClickMaxRate + 0.5 ? 0 : inner ? kitAntiClick : song != nullptr ? song->antiClick : 0; }   // (ms under a new note; 0: off)
+    bool antiClickInUse() const { return antiClickOn != 0 && options.model == PaulaOptions::Model::Clean; }   // (audio thread, or under the lock)
     // (PW.14, NEW-065 study) for the tools; in the app Song::gritShut: a track that can't be heard anywhere (its fader or its group shut, no sends) isn't on its Paula channel, so its partner's 8CH GRIT has none of it.
     // Every song in which both are heard, or neither, plays the same bits
     void setGritClosedStudy (bool on) { gritClosedStudy = on; }
@@ -862,7 +862,7 @@ public:
     int  tailsCut = 0;           // (candidate) a take-over fade itself taken over before its end: cut
 private:
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
-    bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false, antiClickOn = false; uint32_t gritShutNow = 0; bool gritRoutes = true;
+    bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false; int antiClickOn = 0; uint32_t gritShutNow = 0; bool gritRoutes = true;
     bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
     bool shutInMixer (int t) const;   // (the NEW-065 study: nothing of track t gets out)
     bool tailStudySkipUnsounded = false, tailStudyOnset = false;

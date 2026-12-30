@@ -523,6 +523,8 @@ struct SongSection
     std::string name;
 };
 
+// (PB-008) ANTI-CLICK in new songs: 0 until Jamie has approved it by ear in the studio; then 1 (ms). Heard in CLEAN only, whatever it says
+constexpr uint8_t kAntiClickInNewSongs = 0;
 struct Song
 {
     std::string name = "UNTITLED";
@@ -591,11 +593,15 @@ struct Song
     // (NEW-105, 30 Dec 2026) a note that GROOVE or Mxx makes late lost its Cxx: it played at full. Corrected (false): at the level written, and the sound before it keeps its own. A saved song that has such
     // notes and doesn't say it is corrected plays as it always did (true), until its owner corrects it
     bool lateLevelLegacy = false;
-    // (PB-008; ChatGPT's review of 30 Dec 2026) ANTI-CLICK: a sound that is cut fades out over a moment instead. CLEAN only. Off in every song until its owner turns it on, saved with it (PLAY)
-    bool antiClick = false;
-    // (NEW-065) 8CH GRIT: a track nothing can be heard of (its fader or its group shut, no send open) isn't on its Paula channel, as a MUTEd one never was. Off: as every build before
+    // (PB-008; ChatGPT's review of 30 Dec 2026) ANTI-CLICK: a sound that is cut fades out over a moment instead. CLEAN only. Off in every saved song until its owner turns it on, saved with it (PLAY): 0 off, else how many ms a sound has
+    // under the note that takes its track: 1 or 2. New songs: kAntiClickInNewSongs
+    uint8_t antiClick = 0;
+    // (NEW-065) 8CH GRIT: a track nothing can be heard of (its fader or its group shut, no send open) isn't on its Paula channel, as a MUTEd one never was. Off in every song saved before it: as every build before. On in new songs (Jamie, 30 Dec 2026)
     bool gritShut = false;
-    bool usesPlayChoices() const { return antiClick || gritShut; }
+    // can a track be shut at all as the song is (its fader, a group, automation or a knob that moves one)? When in doubt, yes. If none can, earlier builds play it the very same
+    bool gritCanMatter() const;
+    bool usesPlayChoices() const { return antiClick != 0 || (gritShut && gritCanMatter()); }   // (an earlier build would play it another way)
+    void newSongChoices();   // a new song's: called where one is made, never for one that is opened
     bool usesLateLevel() const;
     bool usesNoteTiming() const
     {
@@ -704,7 +710,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || usesPlayChoices() || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || gritShut || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -818,7 +824,7 @@ struct Song
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
         tableCommands2 = true;
-        noteTimingLegacy = false; lateLevelLegacy = false; antiClick = gritShut = false;
+        noteTimingLegacy = false; lateLevelLegacy = false; antiClick = 0; gritShut = false;
         automationLegacy = false;   // (NEW-062: a new song's lanes at the heard tick)
         chordsLegacy = false;
         chordsSaved = true;
