@@ -800,6 +800,16 @@ public:
     // stopAtOnset: the release ends before a sharp onset that the outgoing sample's own data shows coming inside it (the
     // "flam" at break slice points), never shorter than 0.5 ms
     void setTailStudyOptions (bool skipUnsounded, bool stopAtOnset) { tailStudySkipUnsounded = skipUnsounded; tailStudyOnset = stopAtOnset; }
+    // (PW.14, PB-008 review package) the proposed production behaviour as one switch, STUDY ONLY: CLEAN alone, whatever is asked - a replaced note 2 ms, a note-off 5 ms,
+    // STOP 5 ms, a sample that runs out 2 ms, with skipUnsounded and stopAtOnset. Nothing in the app sets it (docs/engineering/PB_008_REVIEW_PACKAGE.md)
+    void setAntiClickProposal (bool on)
+    {
+        setTailStudy (on ? kReleaseCandidateMs : 0.0, true, true); setTailStudyOptions (on, on); setEndGuardStudy (on ? 2.0 : 0.0, false); setStopReleaseStudy (on ? 5.0 : 0.0, false);
+        tailStudyCleanOnly = on; tailStudyOffMs = on ? 5.0 : -1.0;
+    }
+    // (PW.14, NEW-065 study) STUDY ONLY: a track that can't be heard anywhere (its fader or its group shut, no sends) isn't on its Paula channel, so its partner's 8CH GRIT has none of it.
+    // Every song in which both are heard, or neither, plays the same bits
+    void setGritClosedStudy (bool on) { gritClosedStudy = on; }
     int  tailsShortened = 0;     // (study) releases ended early at an onset
     // (checkpoint 6) NATURAL-TERMINATION GUARD STUDY: a one-shot that stops while its data is away from zero fades over
     // its last ms of OUTPUT time (DSP-Lab round 13's 'edge' rule). 0 = off: the default, and what the app runs.
@@ -841,6 +851,9 @@ public:
     int  tailsCut = 0;           // (candidate) a take-over fade itself taken over before its end: cut
 private:
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
+    bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false;
+    bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
+    bool shutInMixer (int t) const;   // (the NEW-065 study: nothing of track t gets out)
     bool tailStudySkipUnsounded = false, tailStudyOnset = false;
     double endGuardMs = 0.0; bool endGuardHeritage = false;
     bool endGuardRegions = false; int endGuardShortRule = 0;

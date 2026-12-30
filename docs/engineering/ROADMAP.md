@@ -42,12 +42,12 @@ instrument types and inputs, routing-graph lifecycle checks, VDC Linux checks; n
 
 Every entry of the feedback register, the 52 Production Workflow requirements (57 numbers, five of them pairs) and the owner's recorded studio results were compared. **An old line in a register is not new work.**
 
-**The feedback register, 178 entries** (counted again on 30 Dec, after the owner's decisions)
+**The feedback register, 178 entries** (counted again on 30 Dec, PW.14)
 
 | State | Count | Which |
 |---|---|---|
-| Implemented and accepted by the owner (a recorded PASS or confirmation) | 72 | Drum Lab, colour schemes, Serum AU presets, metering, modulation, LEARN, Collect All & Save, file locations, favourites, the animated logo, list keys, instrument workflow, FX entry, cloning and others. The register names the test |
-| Implemented, waiting for his result | 98 | PW.13's own, and the many smaller Beta 3.1-PW.10 features never written up one by one. Most have been in builds he has used for weeks: **silence isn't recorded as acceptance** |
+| Implemented and accepted by the owner (a recorded PASS or confirmation; two "appears fixed") | 74 | Drum Lab, colour schemes, Serum AU presets, metering, modulation, LEARN, Collect All & Save, file locations, favourites, the animated logo, list keys, instrument workflow, FX entry, cloning and others. The register names the test |
+| Implemented, waiting for his result | 97 | PW.13's own, and the many smaller Beta 3.1-PW.10 features never written up one by one. Most have been in builds he has used for weeks: **silence isn't recorded as acceptance** |
 | Outstanding and approved | 1 | PB-008 anti-click: built and measured, switched off; needs review before it goes live |
 | Blocked by something outside this repository | 2 | PF-009 shared MUTATOR core; PF-023 OctaMED (DSP-Lab) |
 | Waiting on an owner decision | 0 | MP3 and the Drum Lab's GROOVE: decided on 30 Dec, implemented in PW.13 |
@@ -57,24 +57,29 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 **The 52 Production Workflow requirements:** all 52 implemented (27 counts its TRIPLETS; its per-track grid is withdrawn). 19 have a recorded studio PASS: 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 28, 29, 32, 33, 34, 38,
 41, 42, 45, 48, 57.
 
-**Completion:** of the 172 entries still wanted (178 less 3 withdrawn, less 2 later, less PF-009, a project of its own), **170 are implemented (99 %)**; 72 (42 %) are formally accepted.
+**Completion:** of the 172 entries still wanted (178 less 3 withdrawn, less 2 later, less PF-009, a project of its own), **171 are implemented (99 %)**; 74 (43 %) are formally accepted.
 
-## The way to a release candidate
+## The way to a release candidate (PW.14, 30 Dec 2026)
 
-| | What | Effort here | Depends on |
-|---|---|---|---|
-| **Essential** | One studio build with PW.13, its short test and corrections | 2-6 h, one Mac run | Jamie |
-| | One consolidated acceptance checklist for the 98, by page, most ticked by simply using the app | 2 h, then his studio time | - |
-| | PB-008 anti-click: review, then switched on or left off for good | 2-4 h | ChatGPT, Jamie's ears |
-| | Audio reliability on the Mac: his own large project with DIAGNOSTIC open | 1 h, plus what it shows | Jamie |
-| | Retired skins' code removed; the whole test again | 4-6 h | PW.8's acceptance |
-| | Feature freeze, whole native tests, compatibility of old songs, installation, final pictures for the manual | 6-10 h and paid Mac runs | Jamie's authorisation |
-| **If he wants it** | MP3 export on Windows (Mac: PW.13) | 2-3 h | a Windows release |
-| | Exact modulation timing | 10-20 h more, and a format decision | review |
-| | OctaMED playback | 8-12 h after the research | DSP-Lab |
-| **After 1.0** | Shared MUTATOR core, phone companion, Windows with ASIO | not estimated | other projects |
+**Seven states, never mixed.** Implemented 171 of 172 wanted (all but PB-008) · automatically verified on Linux 171 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 only by their own sections** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 3.
+The 97 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
 
-So the essential engineering left is about **20-30 hours**, and the calendar depends mostly on studio testing and review.
+| Real release blockers | Whose | Effort |
+|---|---|---|
+| The whole native test hasn't run since PW.9; Intel is not in the studio builds | Jamie's authorisation | One release-route Mac run, about 1.5-2 h, plus what it finds |
+| PW.14's corrections in a studio build and used | Jamie | One studio run, about 30 min |
+| PB-008 anti-click: on, or left off for 1.0 | ChatGPT, then Jamie's ears | 4 h if on |
+| Exports with moving controls differ from live (NEW-108): correct it, or say so in the manual | ChatGPT, then Jamie | 2-3 h |
+| His largest real project on his Mac with DIAGNOSTIC open | Jamie | 1 h |
+| Freeze, then last pictures and the manual | Claude | 3-4 h |
+
+| Not blockers | |
+|---|---|
+| Retired skins' code | Ready to remove; waits for PW.8's four lines (first in the acceptance register). 4-6 h. The release can go without it: nothing of it can be reached |
+| NEW-065, 8CH GRIT through a closed group (-48 dB) | Correction built, off; a choice |
+| NEW-014, song files frozen from every older version | 2-3 h, a safety net |
+| MP3 on Windows; Windows itself | With a Windows release |
+| Exact modulation timing, OctaMED playback, shared MUTATOR core | Research, after 1.0 unless Jamie says otherwise (PW14_REPORT.md s7) |
 
 ## Beta 4 — functional development
 

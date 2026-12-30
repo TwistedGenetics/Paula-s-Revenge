@@ -1,0 +1,60 @@
+PB-008 ANTI-CLICK, the proposal against the app as it is. CLEAN, 48 kHz. Corner: the sharpest bend in the sound, dB re full scale (a click is a corner)
+
+whole file, dB                                    before     after  peak bef  peak aft  fades   the old notes' endings: own corner, before, after
+01 sub bass retriggered every beat                -18.1     -41.1      -8.9      -8.9      1
+                                                -41.4   -18.1   -43.9
+02 kick and snare over a sub on one track         -11.3     -11.3      -6.9      -4.0      1
+                                                -23.8   -15.6   -26.5
+03 chops that end away from zero                  -14.1     -17.3      -9.3      -9.3      0
+04 notes ended with OFF                           -16.1     -41.2      -8.9      -8.9      1
+                                                -42.0   -16.1   -41.7
+05 keys tried quickly                             -18.7     -31.6     -12.0      -9.1      1
+06 looped sub bassline                            -15.6     -40.6      -8.9      -8.9      1
+                                                -41.5   -15.6   -42.2
+07 STOP while a sub sounds                        -18.4     -37.0      -3.0      -3.0      2
+08 STOP, then another song 10 ms later            -23.6     -41.1      -8.9      -8.9      1
+09 break chopped and rolled                       -10.1     -10.1      -7.9      -7.9      1
+                                                -17.4   -16.1   -16.1
+10 drums alone, nothing to fade                    -9.6      -9.6      -6.9      -6.9      0
+   holds: drums on their own tracks, each heard to its end at zero: the same bits, before and after
+
+The length of the fade under a new note: the worst ending's corner / how much louder the loudest moment gets, dB
+                                                  0.5 ms            1.0 ms            2.0 ms            3.0 ms        
+01 sub bass retriggered every beat       -18.1    -43.5 / +0.0     -44.8 / +0.0     -43.9 / +0.0     -43.7 / +0.0 
+02 kick and snare over a sub on one track -15.6    -27.1 / +1.2     -27.1 / +1.9     -26.5 / +2.8     -25.6 / +3.1 
+06 looped sub bassline                   -15.6    -42.2 / +0.0     -42.2 / +0.0     -42.2 / +0.0     -42.2 / +0.0 
+09 break chopped and rolled              -16.1    -16.1 / +0.0     -16.1 / +0.0     -16.1 / +0.0     -16.1 / +0.0 
+
+The new note's attack. After minus before must be the old sound alone x a falling gain, over 2 ms
+   kick   differs from sample +0 to +95 of the note, off that by at most 0.00780, peak over the louder of the two +2.96 dB
+   holds: the old sound x its fade, within 2 ms of the cut, and nothing else
+   snare  differs from sample +0 to +95 of the note, off that by at most 0.00780, peak over the louder of the two +1.30 dB
+   holds: the old sound x its fade, within 2 ms of the cut, and nothing else
+   hat    differs from sample +0 to +95 of the note, off that by at most 0.00780, peak over the louder of the two +3.47 dB
+   holds: the old sound x its fade, within 2 ms of the cut, and nothing else
+   pad    differs from sample +0 to +95 of the note, off that by at most 0.00780, peak over the louder of the two -2.67 dB
+   holds: the old sound x its fade, within 2 ms of the cut, and nothing else
+
+Heritage: every other machine with the proposal on
+   5 machines
+   holds: bit for bit the same on all of them
+   holds: the same at buffers of 32, 64, 256, 480 and 1024
+
+Cost, 16 tracks each replacing a sounding note at every line (170 BPM, SPD 6), this computer, 48 kHz, buffers of 64
+   SPD 6: mean 1443 -> 1557 ns a sample (6.93 % -> 7.47 % of real time), worst buffer 300 -> 415 us of 1333, at most 16 fades at once
+   SPD 1: mean 1463 -> 1831 ns a sample (7.02 % -> 8.79 % of real time), worst buffer 272 -> 379 us of 1333, at most 16 fades at once
+   Memory: none added. The voices it uses are in every Player already (72 places); nothing is allocated, locked or freed while it plays
+
+NEW-065: 8CH GRIT, a closed track or group and its partner. Tracks 1 + 5 share a Paula channel. A500. Peak left, dB re full scale
+   track 1 plays, both heard                             now    -8.9, closed left out    -8.9; with track 5 playing the two differ by at most  -180.0
+   holds: a track that is heard somewhere: the same bits
+   track 1 plays, its group MUTEd                        now   -48.0, closed left out  -180.0; with track 5 playing the two differ by at most   -43.6
+   holds: closed: silence
+   track 1 plays, its fader shut                         now   -48.0, closed left out  -180.0; with track 5 playing the two differ by at most   -43.6
+   holds: closed: silence
+   track 1 plays, its group's fader shut                 now   -48.0, closed left out  -180.0; with track 5 playing the two differ by at most   -43.6
+   holds: closed: silence
+   track 1 plays, its fader shut, a pre-fader send open  now    -4.8, closed left out    -4.8; with track 5 playing the two differ by at most  -180.0
+   holds: a track that is heard somewhere: the same bits
+
+Everything that must hold does.

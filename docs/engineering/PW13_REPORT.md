@@ -71,7 +71,7 @@ One run, authorised by Jamie on 30 December 2026, 02:07, on `integration/pw9-mac
 - **Result: delivered.** Run 52682556235, 27 minutes, commit `fdd1eb0` (source `pw/pw13` `2bcc0f3`). [The disk image](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52682556235/artifacts/18214815118); GitHub keeps it until 30 March 2027.
   `TwistedTracker-macOS.dmg`, 42,467,025 bytes, SHA-256 `100afce6928f193283cb2d0d0c6a8f19d3bd69fa365bf009e6f7a2ee7978940b`.
 - **Passed on the Mac:** all 6 interface sections (EXPORT MP3, the Drum Lab, HELP), project files 3 / 3, installers, MP3, note timing, first notes, signature, start-up from the disk image, LAME there making a 320 kbps MP3.
-- **Not passed: 1 of 13 Drum Lab engine checks**, so the image's READ ME says NOT PASSED. It was a fault in the test, not the app: it read outside its own list (BUILD_RELIABILITY.md part 1). Corrected on `pw/pw13` and passed on Linux; **not run again on a Mac**. The marker's own check in the interface passed there.
+- **Not passed: 1 of 13 Drum Lab engine checks**, so the image's READ ME says NOT PASSED. It was a fault in the test, not the app: it read outside its own list (BUILD_RELIABILITY.md part 1). Corrected on `pw/pw13` and passed on Linux; **not run again on a Mac** (PW.14 checks both ends of the list, with a test of its own). The marker's own check in the interface passed there.
 - NOT RUN on a Mac: the whole interface test and the rest of the engine tests. The disk image wasn't opened by Claude: it can't be downloaded from here.
 
 ## 9. Checks on Linux

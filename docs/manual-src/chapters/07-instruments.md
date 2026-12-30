@@ -21,6 +21,10 @@ Press **LOAD**, choose **BUILT-IN SYNTH**, pick one, then **LOAD INTO**. **EDIT*
 | **DRUM LAB** | A step drum machine for your own samples. It has its own chapter |
 | **CHOPPAGE** | A break chopper with its own pads, effects and patterns |
 
+:::note
+**CHOPPAGE says a break isn't found?** Its file was moved or renamed. The break is silent, but its slices and patterns stay in the song. Press **FIND IT...** and pick the file, then save. A song saved as a **project** plays its own copies of the breaks, so it can't happen.
+:::
+
 ## What every synth page has
 
 ![REESE](m_reese)

@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **105**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **108**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 142 |
+| CONFIRMED | 145 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **105**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 105 |
+| OPEN | 108 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -212,6 +212,9 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-061](#new-061) | Linked modulators depended on how the audio was split into blocks: a note or automation arriving inside a block was seen by a step that began before it, the routes applied the step computed ahead (up to 31 samples early), and a block that computed no step lost the links' offsets | M | CONFIRMED | G2 | OPEN |
 | [NEW-062](#new-062) | Automation lanes are read one tick ahead of the playing row and hold at the line's end through the last tick of each line | L | CONFIRMED | G3 | OPEN |
 | [NEW-105](#new-105) | A note that GROOVE or Mxx makes late, with a volume (Cxx), plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
+| [NEW-106](#new-106) | CHOPPAGE is silent in every render: RENDER WAV, stems, MP3, the archive's preview and bounces | H | CONFIRMED | G1 | OPEN |
+| [NEW-107](#new-107) | A song saved while a CHOPPAGE break is missing, or still loading, loses that break's slices, settings, patterns and memories | H | CONFIRMED | G1 | OPEN |
+| [NEW-108](#new-108) | An export is worked out in buffers of 1024 samples, live playing in the sound card's: a song with automation or modulation doesn't export exactly as it is heard | M | CONFIRMED | G2 | OPEN |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1808,6 +1811,30 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp (Cxx is read with the line; the late note is struck after it, and starts at the instrument's volume)`
 - **Evidence:** Found while comparing the Drum Lab's FOLLOW SONG GROOVE with the same drums on tracks (30 Dec 2026): C20 with M40, or in a song with GROOVE, plays as C40. The same fault as NEW-103, for the other two ways to be late.
 - **Plan:** Right in new songs. A song from before that has such notes keeps its sound until its owner corrects it, by the same switch as NEW-102 and NEW-103 (right-click SONG). Saved with the required chunk NVOL (level 47), only when corrected and used.
+
+## NEW-106
+
+**CHOPPAGE is silent in every render: RENDER WAV, stems, MP3, the archive's preview and bounces** · priority H · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp synthFactory; third_party/choppage/src/Session.cpp (its breaks load in the background)`
+- **Evidence:** PW.14 (30 Dec 2026), found while reproducing NEW-079: a render makes its own CHOPPAGE, whose breaks load in the background and are handed over by its window's timer. RENDER WAV never let that happen: peak 0.0000 where the song plays the break. A render in the background could lose the first beats.
+- **Plan:** A render waits until the breaks are in (30 s at most; then CHOPPAGE is named as left out). CHOPPAGE's own sound is untouched.
+
+## NEW-107
+
+**A song saved while a CHOPPAGE break is missing, or still loading, loses that break's slices, settings, patterns and memories** · priority H · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `third_party/choppage/src/Session.cpp saveState`
+- **Evidence:** PW.14 (30 Dec 2026), found with NEW-106: only a loaded break was written whole. Open a song with a break moved elsewhere, save, put the break back: the chops are gone. The same in the first moments after opening, so an autosave then could hold a song without its chops.
+- **Plan:** What the song said of a break that isn't loaded is kept word for word and saved as it was. A song that already lost its chops this way can't get them back; an earlier version or autosave may have them.
+
+## NEW-108
+
+**An export is worked out in buffers of 1024 samples, live playing in the sound card's: a song with automation or modulation doesn't export exactly as it is heard** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/SongFile.cpp renderSongToWav (block 4096; the mixer takes 1024 at a time); Source/engine/Player.cpp (moving controls take one value a buffer)`
+- **Evidence:** PW.14 (30 Dec 2026), prv_reliability_study: with nothing moving, live and WAV are the same at any buffer. With automation, at buffers of 256 and 64 the difference is 33 and 28 dB under the song; with 28 modulation banks 5 dB under. At 1024 and more, the same.
+- **Plan:** For ChatGPT, then the owner: let an export use the sound card's own buffer size, so that it is what was heard. Small and safe to build, but an old song exports a little differently from its earlier exports. The full answer is exact modulation timing (study branch).
 
 ## NEW-104
 

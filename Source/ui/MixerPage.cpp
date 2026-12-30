@@ -2113,7 +2113,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     }
     detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! slotDetached (fxSlot)); };   // (M-9: OPEN - its window, where it was)
     detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (Feature Update 5: an outlined action, never "selected")
-    detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
+    detachBtn.setTooltip (PluginEditorArea::floatingOnly ? "THE PLUG-IN'S OWN EDITOR, IN ITS OWN WINDOW: OPENS IT, OR BRINGS IT TO THE FRONT. THE PLUG-IN KEEPS ITS SETTINGS" : "THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
     sigPathBtn.onClick = [this] { setSignalPathOpen (! sigOpen); };
     addChildComponent (detachBtn);
     addChildComponent (sigPathBtn);

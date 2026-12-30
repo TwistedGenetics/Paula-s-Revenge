@@ -120,7 +120,7 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     changeBtn.onClick = [this] { setBrowsing (true); };
     // (TB4 owner feedback, PG-025) POLAR: the plug-in's own editor in this page - the shared editor area, as on the FX page
     detachBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Outline);   // (as the FX page's: an outlined action)
-    detachBtn.setTooltip ("THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
+    detachBtn.setTooltip (PluginEditorArea::floatingOnly ? "THE PLUG-IN'S OWN EDITOR, IN ITS OWN WINDOW: OPENS IT, OR BRINGS IT TO THE FRONT. THE PLUG-IN KEEPS ITS SETTINGS" : "THE PLUG-IN'S OWN EDITOR IN ITS OWN WINDOW (DETACH) OR IN THIS PAGE (ATTACH) - THE PLUG-IN KEEPS ITS SETTINGS");
     detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! editorArea.isDetached (proc.editorState.instrument)); };   // (M-9: OPEN)
     knobsBtn.setClickingTogglesState (false);
     knobsBtn.setTooltip ("ITS KNOBS L Q H W AND THE TRACK'S AUTO A / B - SHOWN HERE IN PLACE OF ITS EDITOR");

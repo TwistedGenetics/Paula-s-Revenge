@@ -4373,7 +4373,7 @@ void PaulaEditor::setSkin (int id)
     refreshAll();
     resized();
     repaint();
-    setStatus ("SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin) + " - RIGHT-CLICK FOR MORE");
+    if (prv::ui::Theme::retiredSkins) setStatus ("SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin) + " - RIGHT-CLICK FOR MORE");
 }
 
 // ---- SMARTER LAYOUT: the sidebar's panels fold to their titles
