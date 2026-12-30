@@ -159,7 +159,20 @@ int main()
         // a new song: corrected GRIT kept in its file, which PW.13 still opens until a track can be shut; ANTI-CLICK off until approved; a song from before never changed by opening it
         { auto n = std::make_unique<Song>(); n->newSongChoices(); put (*n, 0, 37, 1); if (! n->gritShut || n->antiClick != kAntiClickInNewSongs || songLevel (*n) > 43) wrong.add ("a new song's choices, or the build it asks for"); const auto f = writeSong (*n); auto u = std::make_unique<Song>(); if (! readSong (f.getData(), f.getSize(), *u, e) || ! u->gritShut || writeSong (*u) != f) wrong.add ("a new song's GRIT isn't kept: " + e);
           auto needs = [&] (const char* what, const std::function<void (Song&)>& set) { auto v = std::make_unique<Song> (*n); set (*v); if (songLevel (*v) != kSongLevelPw14) wrong.add (juce::String (what) + " can shut a track, and the file doesn't say what it needs"); };
-          needs ("a fader", [] (Song& v) { v.mixer.ch[2].volumeDb = -60; }); needs ("a group", [] (Song& v) { v.mixer.group[1].volumeDb = -60; }); needs ("a lane", [] (Song& v) { AutoLane l; l.target = kModGroupStripBase; l.param = 0; l.points = { { 0, 0, 0 } }; v.blocks[0].lanes.push_back (l); }); needs ("a track's AUTO", [] (Song& v) { v.mixer.trackAuto[1][0].target = kModStripBase + 1; v.mixer.trackAuto[1][0].param = 0; }); }
+          needs ("a fader", [] (Song& v) { v.mixer.ch[2].volumeDb = -60; }); needs ("a group", [] (Song& v) { v.mixer.group[1].volumeDb = -60; }); needs ("a lane", [] (Song& v) { AutoLane l; l.target = kModGroupStripBase; l.param = 0; l.points = { { 0, 0, 0 } }; v.blocks[0].lanes.push_back (l); }); needs ("a track's AUTO", [] (Song& v) { v.mixer.trackAuto[1][0].target = kModStripBase + 1; v.mixer.trackAuto[1][0].param = 0; });
+          // (ChatGPT's finding) every place a modulator lives, at a track's fader and a group's; then what must not ask for it: the same routes at a pan or a send
+          auto aim = [] (Modulator& m, int target, int param) { m.route[1].target = target; m.route[1].param = param; m.route[1].amount = -1.0f; };
+          struct Home { const char* name; std::function<Modulator& (Song&)> at; }; const Home homes[] = {
+              { "the old modulators", [] (Song& v) -> Modulator& { auto& m = v.mixer.mods.mod[2]; initModulator (m, ModSource::Lfo); return m; } },
+              { "the mixer's bank", [] (Song& v) -> Modulator& { v.mixer.bank.p = std::make_unique<ModBank> (makeModBank()); return v.mixer.bank.p->src[1]; } },
+              { "a track's bank", [] (Song& v) -> Modulator& { v.mixer.chanBank[3].p = std::make_unique<ModBank> (makeModBank()); return v.mixer.chanBank[3].p->src[kBankEnv0]; } },
+              { "a group's bank", [] (Song& v) -> Modulator& { v.mixer.chanBank[kChanBankGroup + 1].p = std::make_unique<ModBank> (makeModBank()); return v.mixer.chanBank[kChanBankGroup + 1].p->src[kBankDraw0]; } },
+              { "an instrument's bank", [] (Song& v) -> Modulator& { v.instruments[2].bank.p = std::make_unique<ModBank> (makeModBank()); return v.instruments[2].bank.p->src[0]; } } };
+          for (const auto& h : homes) for (int target : { kModStripBase + 3, kModGroupStripBase + 1 })
+          {
+              needs (h.name, [&] (Song& v) { aim (h.at (v), target, 0); }); auto v = std::make_unique<Song> (*n); aim (h.at (*v), target, 0); const auto file = writeSong (*v); auto back = std::make_unique<Song>(); if (! readSong (file.getData(), file.getSize(), *back, e) || ! back->gritShut || songLevel (*back) != kSongLevelPw14) wrong.add (juce::String (h.name) + ": read back, it doesn't ask for this version " + e);
+              v->gritShut = false; if (songLevel (*v) >= kSongLevelPw14) wrong.add (juce::String (h.name) + ": a song without the correction asks for this version"); auto w = std::make_unique<Song> (*n); aim (h.at (*w), target, 1); if (songLevel (*w) >= kSongLevelPw14) wrong.add (juce::String (h.name) + ": a send's route asks for it");
+          } }
         check ("the song file: PLAY only when one is on (PW.14's level, 48); every other song's file as it was, and opens with both off");
     }
     dir.deleteRecursively(); std::printf ("%d of %d passed\n", count - bad, count); return bad ? 1 : 0;

@@ -170,7 +170,7 @@ void PluginSynthImpl::renderPiece (float* left, float* right, int n)
 int PluginSynthImpl::breakWaitMs = 30000;
 void PluginSynthImpl::waitLoaded (int ms)
 {
-    auto* c = dynamic_cast<ChoppageProcessor*> (plugin.get()); if (c == nullptr) return;
+    auto* c = dynamic_cast<ChoppageProcessor*> (plugin.get()); if (c == nullptr || ms <= 0) return;   // (0, the tests: not waited for at all, however quick the disk)
     auto loading = [&] { for (int i = 0; i < bc::kSlots; ++i) if (c->session().slot (i).status == bc::Session::Status::loading) return true; return false; };
     for (const auto end = juce::Time::getMillisecondCounterHiRes() + ms;;) { c->session().poll(); if (! loading() || juce::Time::getMillisecondCounterHiRes() >= end) return; juce::Thread::sleep (3); }
 }

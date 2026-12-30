@@ -20,6 +20,9 @@ Its findings: docs/tasks/PW14_INDEPENDENT_REVIEW_2026-12-30.md. This section is 
 
 Jamie's decisions: docs/tasks/PW14_OWNER_DECISIONS_2026-12-30.md.
 
+**ChatGPT's second look (`1d50227`): approved, one finding, corrected.** `Song::gritCanMatter()` left out the modulation banks. Now a route to a track's or group's fader counts wherever it lives: the old modulators, the mixer's bank, a track's, a group's or an instrument's. Such a song asks for PW.14 and an earlier build refuses it. `engine.pw14` checks all five places at both kinds of fader, written and read back.
+To be exact: no song played differently because of it. The correction goes by faders that are shut or automated, not by one that modulation takes to nothing for a moment, so there both versions still sound the same. The file now errs on the safe side.
+
 **For ChatGPT:** `Session.h` / `Session.cpp` again (third_party/choppage/PAULA-NOTES.md lists every change); the 5 ms fade before a song change, for which the window waits up to 80 ms.
 
 ## 1. Corrected
