@@ -259,6 +259,12 @@
                     else if (where == "FILE BROWSER") { ed.openLoad (0); took = ed.browser.keyPressed (way == "RETURN" ? K (K::downKey) : k); }
                     else if (where == "PAGES") { ed.setView (V::Params); took = ed.keyPressed (k); }
                     else if (where == "HELP") on (V::Help, ed.help);
+                    else if (where == "DRUM LAB")   // (PW.14: SPACE plays, then stops; DELETE clears a step that is there; the pattern keys, a row, are pressed with SPACE)
+                    {
+                        st.instrument = 30; ed.refreshAll(); if (! ed.getDrumLab().isLab()) ed.makeBuiltinSynth (prv::kDrumLabKey); auto& lab = ed.getDrumLab(); pr.player.stop(); settle();
+                        if (way == "SPACE") { took = lab.keyPressed (k) && lab.playing; took = lab.keyPressed (k) && ! lab.playing && took; for (int n = 8; --n >= 0;) took = lab.keyPressed (K ('1' + n, MK(), (juce::juce_wchar) ('1' + n))) && lab.pat == n && took; }
+                        else { lab.showPattern (0); lab.edit ("STEP", false, [] (prv::DrumKit& q) { q.pattern[0].at (0, 0).vel = 100; q.compile (0); }); lab.selLane = 0; lab.selStep = 0; took = lab.kit()->pattern[0].at (0, 0).vel > 0; took = lab.keyPressed (k) && ! lab.kit()->pattern[0].at (0, 0).vel > 0 && took; }
+                    }
                     else if (where == "VISUALS") on (V::Visuals, ed.visualsPage);
                     else if (where == "CHORDS") { ed.openChords (1); took = ed.chords.keyPressed (k); pr.player.jamAllOff(); }
                     else if (where == "RADIO") { ed.setView (V::Radio); took = way == "RETURN" ? true : ed.radioPage.keyPressed (k); }   // (RETURN goes on line: not pressed)
