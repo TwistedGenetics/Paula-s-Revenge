@@ -52,16 +52,16 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 | Blocked by something outside this repository | 2 | PF-009 shared MUTATOR core; PF-023 OctaMED (DSP-Lab) |
 | Waiting on an owner decision | 0 | MP3 and the Drum Lab's GROOVE: decided on 30 Dec, implemented in PW.13 |
 | Later, or kept in case it returns | 2 | PF-053 phone companion; PB-009 Amiga playback, not reproduced |
-| Withdrawn or replaced by a later decision | 3 | PF-075 per-track grids; PG-007 the old skins; PF-018 plug-in editors fitted into the page (now their own windows) |
+| Withdrawn or replaced by a later decision | 2 | PF-075 per-track grids; PG-007 the old skins. (PF-018, plug-in editors, is among the 97: their own windows replaced the first idea) |
 
 **The 52 Production Workflow requirements:** all 52 implemented (27 counts its TRIPLETS; its per-track grid is withdrawn). 19 have a recorded studio PASS: 6, 7, 16 + 50, 21, 23 + 49, 24, 25, 27, 28, 29, 32, 33, 34, 38,
 41, 42, 45, 48, 57.
 
-**Completion:** of the 172 entries still wanted (178 less 3 withdrawn, less 2 later, less PF-009, a project of its own), **171 are implemented (99 %)**; 74 (43 %) are formally accepted.
+**Completion:** of the 173 entries still wanted (178 less 2 withdrawn, less 2 later, less PF-009, a project of its own), **171 are implemented (99 %)**; 74 (43 %) are formally accepted.
 
 ## The way to a release candidate (PW.14, 30 Dec 2026)
 
-**Seven states, never mixed.** Implemented 171 of 172 wanted (all but PB-008) · automatically verified on Linux 171 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 only by their own sections** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 3.
+**Seven states, never mixed.** Implemented 171 of 173 wanted (all but PB-008 and PF-023) · automatically verified on Linux 171 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 only by their own sections** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
 The 97 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
 
 | Real release blockers | Whose | Effort |

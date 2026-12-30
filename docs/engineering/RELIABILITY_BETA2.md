@@ -199,3 +199,14 @@ priority. The 2.0 ms check is **kept unchanged**: it passed in every CI run on m
 - **PR-AUD-001:** the five ranked holds of the table above are all corrected in the code by now (copied outside, swapped inside, freed after). The shared lock itself is unchanged, so the finding stays OUTSTANDING. No fault in the owner's use points to it now: he passed "audio stability and dropouts" in PW.11. A new design
   isn't proposed without evidence from his own Mac.
 - **A song's late effects and the Drum Lab** (PB-046): corrected, see PW13_REPORT.md s2.
+
+## PW.14 (30 Dec 2026): the whole processor under use
+
+Linux VM, 2 cores, 48 kHz / 256 (5333 us a buffer). Not native. Files: evidence/pw14_2026-12-30/.
+
+- **A large song played while things are done to it** (`prv_reliability_study`: notes, UNDO, an instrument replaced, effects in and out, routing, SAVE, another large song opened): 18,619 buffers, no silent one, no bad number, no lock wait recorded.
+  Late: 1, in the control, with nothing being done (10.5 ms of CPU: the machine). The window was held 29.6 ms at most, by SAVE.
+- **Soak, 12 minutes** (`prv_soak_test`, 270,006 buffers, 14,336 edits, 23 autosaves): passed. 36 late buffers (of 128 samples, 2667 us), none with a lock wait. Run again with the machine idle: 52, so other work wasn't the cause. A third run timed a fixed calculation beside each buffer: 23 late in 202,514; beside 12 of them the calculation itself slowed, up to 70 times. No slow place came back in another run, and 3,000 edits replayed without pauses gave 1 slow buffer in 57,000. That points to this virtual machine, not the app; **only his Mac can confirm it.** Memory 112.6 to 121.9 MB.
+- **The studio song:** 29 % of a core, 34 % with 28 modulation banks; no allocation on the audio thread.
+- **Live against the WAV:** the same without moving controls; different with them, by the size of the sound card's buffer (NEW-108).
+- **PR-AUD-001 stays OUTSTANDING.** Nothing measured here asks for a rewrite of the shared lock. The missing evidence is Jamie's largest project on his Mac.
