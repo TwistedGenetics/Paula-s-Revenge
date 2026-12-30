@@ -1889,7 +1889,7 @@
    "status": "IN-PROGRESS",
    "fix": "Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).",
    "class": "OUTSTANDING",
-   "class_note": "4: v37 frozen now; files written by earlier releases still to be made and frozen."
+   "class_note": "4: v37 frozen; since PW.15 (30 Dec 2026) also files written by PW.8, PW.9, PW.11, PW.12, PW.13 and PW.14 themselves (Tests/data/frozen): engine.pw15 reads each, writes it again to the byte and plays it. Left: v1 to v36, from before the beta."
   },
   {
    "id": "NEW-015",
