@@ -2606,6 +2606,20 @@
    "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."
   },
   {
+   "id": "NEW-109",
+   "title": "With ANTI-CLICK on and no audio running, opening another song waits longer than it should",
+   "priority": "L",
+   "location": "Source/PluginProcessor.cpp fadeForSwap",
+   "disposition": "CONFIRMED",
+   "evidence": "Native run 52833317472 (PW.14 studio build), ui2_test pw14Choices: 338 ms where 40 were meant. The wait counted sleeps of 1 ms as milliseconds; there a sleep took about 8. At most about half a second, only with ANTI-CLICK on, CLEAN, and no sound card running. No sound or data is touched.",
+   "plan": "The wait goes by the clock. In the delivered PW.14 build; corrected in the source after it.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux; native pending: the next build."
+  },
+  {
    "id": "NEW-104",
    "title": "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo",
    "priority": "L",

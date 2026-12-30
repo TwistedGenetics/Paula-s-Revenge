@@ -584,6 +584,12 @@ I('NEW-108', "An export is worked out in buffers of 1024 samples, live playing i
   "PW.14 (30 Dec 2026), prv_reliability_study: with nothing moving, live and WAV are the same at any buffer. With automation, at buffers of 256 and 64 the difference is 33 and 28 dB under the song; with 28 modulation banks 5 dB under. At 1024 and more, the same.",
   "For ChatGPT, then the owner: let an export use the sound card's own buffer size, so that it is what was heard. Small and safe to build, but an old song exports a little differently from its earlier exports. The full answer is exact modulation timing (study branch).",
   'G2', status='OPEN')
+I('NEW-109', "With ANTI-CLICK on and no audio running, opening another song waits longer than it should", 'L',
+  'Source/PluginProcessor.cpp fadeForSwap',
+  'CONFIRMED',
+  "Native run 52833317472 (PW.14 studio build), ui2_test pw14Choices: 338 ms where 40 were meant. The wait counted sleeps of 1 ms as milliseconds; there a sleep took about 8. At most about half a second, only with ANTI-CLICK on, CLEAN, and no sound card running. No sound or data is touched.",
+  "The wait goes by the clock. In the delivered PW.14 build; corrected in the source after it.",
+  'G2', status='OPEN')
 I('NEW-104', "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo", 'L',
   'Source/ui/LogoMark.cpp (drawn as a component of its own; the still one with the top bar)',
   'CONFIRMED',
@@ -999,6 +1005,7 @@ CLASS_OVERRIDE = {
  "NEW-071":    ("CORRECTED", "PW.6 (24 Dec 2026): unused bank sources no longer run; PW.5's S&H values unchanged (unimod part 12). Linux only; native NOT RUN."),
  "NEW-093":    ("OBSERVED", "Mac preflights 52098351126 and 52112416239 (27 Dec 2026): a fault in the test window, shown by the second run's log and reproduced on Linux; the correction passed on a Mac in runs 52135864162 and 52139830015."),
  "NEW-098":    ("CORRECTED", "Mac preflight 52283409038 (28 Dec 2026): a test fault; the correction passed natively in 52297927988 (whole and alone)."),
+ "NEW-109":    ("CORRECTED", "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux; native pending: the next build."),
  "NEW-108":    ("CORRECTED", "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."),
  "NEW-106":    ("CORRECTED", "PW.14 (30 Dec 2026): ui2_test pw14Breaks. After ChatGPT's finding A: each break is asked for by itself (missing, unreadable, still loading, another file in its place) before RENDER WAV, stems, MP3, the preview, a range or a bounce writes anything; SHOW ME, EXPORT ANYWAY - INCOMPLETE, or nothing. Linux; native and owner confirmation pending."),
  "NEW-107":    ("CORRECTED", "PW.14 (30 Dec 2026): ui2_test pw14Breaks. After ChatGPT's finding B: a break found again is in a save from that moment with its new path and its own chops; a file that can't be read leaves everything as it was; one standing in for a missing break is never saved as the song's own until KEEP THIS ONE. Linux; native and owner confirmation pending."),

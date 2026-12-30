@@ -531,7 +531,8 @@ void PaulaProcessor::fadeForSwap()
 {
     bool wanted = false; withLock ([&] { wanted = player.antiClickInUse(); }); if (! wanted) return;
     const auto was = chunksRun.load(); swapFade.store (1, std::memory_order_release);
-    for (int ms = 0; ms < 80 && swapFade.load (std::memory_order_acquire) != 2; ++ms) { if (ms == 40 && chunksRun.load() == was) break; juce::Thread::sleep (1); }
+    // (NEW-109: by the clock - a 1 ms sleep can take 8 on a Mac)
+    for (const auto from = juce::Time::getMillisecondCounterHiRes(); swapFade.load (std::memory_order_acquire) != 2; juce::Thread::sleep (swapNapMs)) { const auto ms = juce::Time::getMillisecondCounterHiRes() - from; if (ms >= 80 || (ms >= 40 && chunksRun.load() == was)) break; }
 }
 
 void PaulaProcessor::replaceSong (prv::Song&& newSong)

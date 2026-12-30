@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **108**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **109**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 145 |
+| CONFIRMED | 146 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **108**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 108 |
+| OPEN | 109 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -215,6 +215,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-106](#new-106) | CHOPPAGE is silent in every render: RENDER WAV, stems, MP3, the archive's preview and bounces | H | CONFIRMED | G1 | OPEN |
 | [NEW-107](#new-107) | A song saved while a CHOPPAGE break is missing, or still loading, loses that break's slices, settings, patterns and memories | H | CONFIRMED | G1 | OPEN |
 | [NEW-108](#new-108) | An export is worked out in buffers of 1024 samples, live playing in the sound card's: a song with automation or modulation doesn't export exactly as it is heard | M | CONFIRMED | G2 | OPEN |
+| [NEW-109](#new-109) | With ANTI-CLICK on and no audio running, opening another song waits longer than it should | L | CONFIRMED | G2 | OPEN |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1835,6 +1836,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/SongFile.cpp renderSongToWav (block 4096; the mixer takes 1024 at a time); Source/engine/Player.cpp (moving controls take one value a buffer)`
 - **Evidence:** PW.14 (30 Dec 2026), prv_reliability_study: with nothing moving, live and WAV are the same at any buffer. With automation, at buffers of 256 and 64 the difference is 33 and 28 dB under the song; with 28 modulation banks 5 dB under. At 1024 and more, the same.
 - **Plan:** For ChatGPT, then the owner: let an export use the sound card's own buffer size, so that it is what was heard. Small and safe to build, but an old song exports a little differently from its earlier exports. The full answer is exact modulation timing (study branch).
+
+## NEW-109
+
+**With ANTI-CLICK on and no audio running, opening another song waits longer than it should** · priority L · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginProcessor.cpp fadeForSwap`
+- **Evidence:** Native run 52833317472 (PW.14 studio build), ui2_test pw14Choices: 338 ms where 40 were meant. The wait counted sleeps of 1 ms as milliseconds; there a sleep took about 8. At most about half a second, only with ANTI-CLICK on, CLEAN, and no sound card running. No sound or data is touched.
+- **Plan:** The wait goes by the clock. In the delivered PW.14 build; corrected in the source after it.
 
 ## NEW-104
 
