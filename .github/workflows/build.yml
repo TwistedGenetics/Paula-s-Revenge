@@ -34,10 +34,10 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 3G
       CCACHE_COMPILERCHECK: content
-      # OWNER STUDIO BUILD, THIS BRANCH AND MARKER ONLY (owner, 29 Dec 2026, 17:53: docs/tasks/PW12_FINAL_CORRECTIONS_AND_DELIVERY_2026-12-29.md). PW.12 for Apple Silicon: compiled, project files checked,
-      # the PW.12 sections run, signed, started, packed. No preflight and no whole native test. Not a validated release. Never merged; every other build keeps every gate.
+      # OWNER STUDIO BUILD, THIS BRANCH AND MARKER ONLY (owner, 30 Dec 2026, 02:07: docs/tasks/PW13_OWNER_DECISIONS_2026-12-30.md). PW.13 for Apple Silicon: compiled, project files checked,
+      # the PW.13 sections run, signed, started, packed. No preflight and no whole native test. Not a validated release. Never merged; every other build keeps every gate.
       # (The branch is PW.9's because GitHub keeps compiler caches apart by branch)
-      STUDIO: ${{ github.ref == 'refs/heads/integration/pw9-mac' && contains(github.event.head_commit.message, '[pw12 studio build]') }}
+      STUDIO: ${{ github.ref == 'refs/heads/integration/pw9-mac' && contains(github.event.head_commit.message, '[pw13 studio build]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -198,41 +198,41 @@ jobs:
           path: native-gui
           if-no-files-found: ignore
 
-      # what PW.12 changed, on this Mac. Stops the build: project files (the Drum Lab's too), instruments (NEW-101), any crash, hang or run without its summary. Another failed check is named in
+      # what PW.13 changed, on this Mac. Stops the build: project files (the Drum Lab's too), instruments (NEW-101), any crash, hang or run without its summary. Another failed check is named in
       # the run, in the disk image and in the report, and doesn't stop it
       - name: Studio build - project files
         if: ${{ env.STUDIO == 'true' }}
         timeout-minutes: 25
         run: |
           mkdir -p studio
-          find build -type f \( -name prv_project_test -o -name prv_file_test -o -name prv_drumlab_file_test -o -name prv_drumlab_test -o -name prv_notetiming_test \) -perm +111 -delete
-          cmake --build build --config Release -j 4 --target prv_project_test prv_file_test prv_drumlab_file_test prv_drumlab_test prv_notetiming_test > studio/build_project.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" studio/build_project.log | head -40; exit 1; }
+          find build -type f \( -name prv_project_test -o -name prv_file_test -o -name prv_drumlab_file_test -o -name prv_drumlab_test -o -name prv_notetiming_test -o -name prv_mp3_test -o -name prv_first_use \) -perm +111 -delete
+          cmake --build build --config Release -j 4 --target prv_project_test prv_file_test prv_drumlab_file_test prv_drumlab_test prv_notetiming_test prv_mp3_test prv_first_use > studio/build_project.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" studio/build_project.log | head -40; exit 1; }
           ctest --test-dir build -R '^(files\.(project|robustness)|engine\.drumlabfile)$' --no-tests=error --output-on-failure
           bash tools/gui_audit/signed_project_test.sh "$(find build -type f -name prv_project_test -perm +111 | head -1)" "$RUNNER_TEMP"
-      - name: Studio build - what PW.12 changed
+      - name: Studio build - what PW.13 changed
         if: ${{ env.STUDIO == 'true' }}
         timeout-minutes: 40
         run: |
           cmake -B guibuild -S tools/gui_audit -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/build/_deps/juce-src" -DCMAKE_OSX_ARCHITECTURES=arm64 > studio/configure_gui.log 2>&1 || { tail -60 studio/configure_gui.log; exit 1; }
           rm -f guibuild/ui2_test
           cmake --build guibuild --config Release -j 4 --target ui2_test > studio/build_gui.log 2>&1 || { grep -E "error:|Error [0-9]|undefined symbol" studio/build_gui.log | head -40; exit 1; }
-          python3 tools/gui_audit/run_sections.py guibuild/ui2_test studio/focused --timeout 300 --only pw12Keys,pw12Seen,pw12Lab,drumLab,pw10Instruments || true
-          ctest --test-dir build -R '^engine\.(drumlab|notetiming)$' --no-tests=error --output-on-failure --timeout 900 2>&1 | tee studio/engine.txt || true
+          python3 tools/gui_audit/run_sections.py guibuild/ui2_test studio/focused --timeout 300 --only pw13Lab,pw13Mp3,pw13Help,pw12Lab,drumLab,pw10Instruments || true
+          ctest --test-dir build -R '^engine\.(drumlab|notetiming|mp3|firstuse)$' --no-tests=error --output-on-failure --timeout 900 2>&1 | tee studio/engine.txt || true
           python3 - <<'PY'
           import json, sys
           runs = {r["label"]: r for r in json.load(open("studio/focused/outcomes.json"))["runs"]}
-          want = ["pw12Keys", "pw12Seen", "pw12Lab", "drumLab", "pw10Instruments"]
+          want = ["pw13Lab", "pw13Mp3", "pw13Help", "pw12Lab", "drumLab", "pw10Instruments"]
           missing = [w for w in want if w not in runs]; bad = {k: r for k, r in runs.items() if r["kind"] != "passed"}
           stop = missing + [k for k, r in bad.items() if k == "pw10Instruments" or r["kind"] != "checks failed"]
           said = "Changed functions tested on this Mac: %d of %d sections passed." % (sum(k not in bad for k in want if k in runs), len(want))
           if bad: said += " NOT PASSED: " + "; ".join("%s (%s)" % (k, r["why"]) for k, r in bad.items()) + "."
-          eng = open("studio/engine.txt").read(); ok = "100% tests passed" in eng and "out of 2" in eng
-          said += " Engine tests of the Drum Lab and the note timing: " + ("passed." if ok else "NOT PASSED.")
+          eng = open("studio/engine.txt").read(); ok = "100% tests passed" in eng and "out of 4" in eng
+          said += " Engine tests of the Drum Lab, the note timing, the MP3 encoder and first notes: " + ("passed." if ok else "NOT PASSED.")
           if not ok: bad["engine"] = {}
           if any(w in eng for w in ("SEGFAULT", "Subprocess aborted", "Timeout", "Not Run", "No tests")) or not eng.strip(): stop.append("engine tests crashed, hung or didn't run")
           open("studio/said.txt", "w").write(said + "\n"); print(said)
-          if bad or missing: print("::warning title=PW.12 sections::" + said)
-          if stop: print("::error title=PW.12 studio build stopped::" + ", ".join(stop)); sys.exit(1)
+          if bad or missing: print("::warning title=PW.13 sections::" + said)
+          if stop: print("::error title=PW.13 studio build stopped::" + ", ".join(stop)); sys.exit(1)
           PY
 
       - name: Keep the compiler cache
@@ -309,10 +309,10 @@ jobs:
           mkdir -p dmg
           if [ "$STUDIO" = true ]; then
             export LAUNCH_ARCHS=arm64
-            printf '%s\n' "Twisted Tracker 1.01.0-beta.3.1-pw.12 - owner studio beta, Apple Silicon only." "" \
-              "NOT A FULLY VALIDATED RELEASE. Tested on this Mac: project files and installers, signature, start-up, and what PW.12 changed." "$(cat studio/said.txt)" \
+            printf '%s\n' "Twisted Tracker 1.01.0-beta.3.1-pw.13 - owner studio beta, Apple Silicon only." "" \
+              "NOT A FULLY VALIDATED RELEASE. Tested on this Mac: project files and installers, signature, start-up, and what PW.13 changed." "$(cat studio/said.txt)" \
               "NOT RUN on a Mac: the whole interface test and the rest of the audio engine tests (all passed on Linux)." \
-              "Keep PW.11 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" "Source pw/pw12 2b935ed054b382554356b52d07616d8c5c42f331" > "dmg/READ ME FIRST.txt"
+              "Keep PW.12 beside it, and work on copies of your songs." "" "Commit $(git rev-parse HEAD)" "Source pw/pw13 2bcc0f384deeaf47b7bae04ac4d3377f0d470819" > "dmg/READ ME FIRST.txt"
             cat "dmg/READ ME FIRST.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           ditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"
@@ -332,6 +332,14 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/image" || hdiutil detach -force "$RUNNER_TEMP/image"
           diff -r "dist/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
           bash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
+          # (EXPORT MP3) LAME out of the disk image: signed with the app, for this Mac, makes an MP3; its licence and whole source beside it
+          if [ "$STUDIO" = true ]; then
+            C="$RUNNER_TEMP/fromdmg/Twisted Tracker.app/Contents"
+            codesign --verify --strict --verbose=2 "$C/Helpers/lame"; file "$C/Helpers/lame" | grep arm64
+            { afconvert -f WAVE -d LEI24@48000 /System/Library/Sounds/Glass.aiff "$RUNNER_TEMP/glass.wav" && "$C/Helpers/lame" --cbr -b 320 -q 2 --noreplaygain --nohist "$RUNNER_TEMP/glass.wav" "$RUNNER_TEMP/glass.mp3" && afinfo "$RUNNER_TEMP/glass.mp3" | grep -E "ormat|bit rate|duration"; } || echo "::warning title=EXPORT MP3::the encoder out of the disk image didn't make an MP3"
+            test -s "$C/Resources/LAME/LAME LICENCE (COPYING).txt"; test -s "$C/Resources/LAME/SOURCE.md"; test -s "$C/Resources/LAME/config.h"; test -s "$C/Resources/LAME/CMakeLists.txt"
+            echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  $C/Resources/LAME/lame-4.1.tar.gz" | shasum -a 256 -c -
+          fi
           shasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
           ls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
 
@@ -344,7 +352,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.STUDIO == 'true' && 'TwistedTracker-PW12-studio-beta-AppleSilicon-DMG' || 'TwistedTracker-macOS-DMG' }}
+          name: ${{ env.STUDIO == 'true' && 'TwistedTracker-PW13-studio-beta-AppleSilicon-DMG' || 'TwistedTracker-macOS-DMG' }}
           path: TwistedTracker-macOS.dmg
 
   windows:
