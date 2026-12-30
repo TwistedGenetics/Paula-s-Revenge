@@ -60,3 +60,12 @@ RELIABILITY_BETA2.md, "PW.13". A heavy song uses 28 % of one core here with no l
 Everything on `pw/pw13`, the short route of PW.11 and PW.12 (Apple Silicon, one run, about 22 minutes last time), PW13_OWNER_CHECKLIST.md (13 tests). **It waits for Jamie's word.** The way to a release candidate, with hours: ROADMAP.md.
 
 ## 9. Checks on Linux
+| | Result |
+|---|---|
+| Whole interface test (`ui2_test`) | 2381 / 2381 |
+| Engine, file and project tests, g++ (`ctest`) | 49 / 49. `engine.drumlabfile` was NOT RUN in the first pass (its program hadn't been built) and the two file tests had old programs: all three were built and run again, passed |
+| The same with Clang and FMA, as Apple's compiler works (`ctest -L engine`) | 25 / 25, the same three again |
+| 300 random songs, before and after | the same, bit for bit |
+| On a Mac | **NOT RUN** |
+
+One test was changed because the app changed: `pw12Lab` picks OVER 4 STEPS from a longer list. `StandaloneApp.cpp` was only checked for syntax here: the app itself is first built whole on the Mac.
