@@ -705,7 +705,8 @@ struct Song
         return mixer.master.eq.abUsed();
     }
     bool usesAsRecorded() const { for (const auto& in : instruments) if (in.asRecorded) return true; return false; }   // (PW08: IREC)
-    bool usesDrumLabPw12() const;   // (... with something PW.11's lab hasn't: DrumLab.cpp)
+    bool usesDrumLabPw12() const;
+    bool usesDrumLabPw13() const;                        // (rolls PW.12 can't read)   // (... with something PW.11's lab hasn't: DrumLab.cpp)
     bool usesDrumLab() const { for (const auto& in : instruments) if (in.isDrumLab()) return true; return false; }   // (item 34: DLAB)
     bool usesMonoInstruments() const { for (const auto& in : instruments) if (in.mono) return true; return false; }   // (item 28: IMNO)
     bool usesModNotesByInstrument() const { for (const auto& m : mixer.mods.mod) if (m.on() && m.x.notesInstr >= 0) return true; return false; }   // (item 32: MNIN)

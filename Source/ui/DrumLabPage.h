@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 
+struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
 namespace prv::ui
 {
 class DrumLabPage : public juce::Component, public juce::FileDragAndDropTarget
@@ -59,7 +60,7 @@ public:
     struct Render; std::unique_ptr<Render> job;
     struct Body; std::unique_ptr<Body> body; juce::Viewport view;
 private:
-    friend struct Body;
+    friend struct Body; friend struct ::Ui2Test;
     PaulaProcessor& proc;
     int lane = 0, pat = 0, page = 0, tab = 0, fxSlot = 0, selLane = -1, selStep = -1, dropLane = -1; bool all16 = false, follow = true, exportAudio = false, tails = true, playing = false; int audioWhat = 0;
     DrumExportAsk ask; DrumPattern clip; bool haveClip = false; std::vector<DrumStep> barClip;   // (the bar's own clipboard, beside the pattern's; empty: nothing copied)

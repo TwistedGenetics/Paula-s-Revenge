@@ -642,7 +642,7 @@ private:
     void tickEffects (int ch);
     void scheduleEarlyNotes();
     bool innerTick = false; double innerRemain = 0.0;
-    struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][6]; bool stepBusy = false;
+    struct StepHit { Cell cell; long long left = -1; double lateBy = 0; } stepHits[kMaxTracks][16]; bool stepBusy = false;
     void stepRow (int ch, const Cell& c, const struct StepTiming&);
     void queueMicro (Voice&, const Cell&, long long delay, double lateBy);
     void setInstrument (Voice& v, int instrNumber);

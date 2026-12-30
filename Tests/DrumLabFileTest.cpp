@@ -54,6 +54,15 @@ int main()
         // a saved instrument, a copy, an older build's MOD
         if (! saveInstrumentFile (*s, LAB, f, e)) bad.add ("saved as an instrument"); InstrumentFile inf; if (! loadInstrumentFile (f, inf, e) || ! inf.instrument.isDrumLab() || ! (inf.instrument.kit.get()->pattern == k.pattern)) bad.add ("and opened: " + e); f.deleteFile(); p.deleteFile();
     }
+    // (PW.13) a roll of more hits, of another length, or that fades: layout 3, only then
+    for (int what = 0; what < 3; ++what)
+    {
+        auto s = song(); auto& k = kit (*s); const auto was = writeSong (*s); const auto keep = k.pattern[0]; auto& t = k.pattern[0].at (0, 0); t = {}; t.vel = 99; t.hits = (uint8_t) (what == 0 ? 7 : 4); if (what == 1) t.over = 3; if (what == 2) t.shape (99, 12); k.compileAll(); juce::String e; const auto at = "PW.13 data " + juce::String (what);
+        const auto d = writeSong (*s); auto b = std::make_unique<Song>(); if (! readSong (d.getData(), d.getSize(), *b, e) || writeSong (*b) != d || ! (kit (*b).pattern == k.pattern) || songLevel (*s) != kSongLevelPw13) bad.add (at + ": " + e);
+        const auto f = juce::File::createTempFile (".prvkit"); DrumKit got; if (! saveKitFile (k, f, e) || ! loadKitFile (f, got, e) || ! (got.pattern == k.pattern)) bad.add (at + " as a kit: " + e); DrumPattern p; if (! savePatternFile (k.pattern[0], f, e) || ! loadPatternFile (f, p, e) || ! (p == k.pattern[0])) bad.add (at + " as a pattern: " + e); f.deleteFile();
+        k.pattern[0] = keep; k.compileAll(); if (writeSong (*s) != was) bad.add (at + " taken out again, it isn't the file it was");
+        juce::MemoryBlock raw; { juce::MemoryInputStream in (d, false); juce::GZIPDecompressorInputStream gz (in); gz.readIntoMemoryBlock (raw); } bool three = false; for (int i = 0; i + 4 < (int) raw.getSize(); ++i) three = three || std::memcmp ((const char*) raw.getData() + i, "DLB3", 4) == 0; if (! three) bad.add (at + ": no DLB3, so PW.12 would call it damaged");
+    }
     // (PW.12) a one-bar pattern, a roll over steps, a role: only then the new layout, back as saved; an earlier build refuses the song as newer, never as damaged
     {
         for (int what = 0; what < 3; ++what)

@@ -19,7 +19,7 @@ namespace drumlab_ui
 {
 namespace P = modern::polar;
 inline juce::String hex2 (int v) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', 2); }
-inline juce::Colour laneColour (int l) { static const juce::uint32 c[] = { 0x55c8e8, 0xa7a5f3, 0xaf9fed, 0x7bd6bd, 0xefa3cc, 0xf0c375, 0x72cdd0, 0xe89bb9 }; return P::col::of (c[l % 8]); }
+inline juce::Colour laneColour (int l) { return modern::live().trackColour[l % kDrumLanes]; }   // (PW.13: lane 1 wears track 1's colour and so on, as the mixer and the pattern do, whatever the colour scheme)
 inline juce::String cmdText (int cmd, int param) { if (cmd == 0 && param == 0) return {}; const char c = cmd < 10 ? (char) ('0' + cmd) : cmd < 36 ? (char) ('A' + cmd - 10) : cmd == kCmdCond ? '?' : '~'; return juce::String::charToString ((juce::juce_wchar) c) + hex2 (param); }
 }
 using namespace drumlab_ui;
@@ -32,10 +32,10 @@ struct DrumLabPage::Body : public juce::Component
     PixButton bank[kDrumPatterns] { PixButton ("1"), PixButton ("2"), PixButton ("3"), PixButton ("4"), PixButton ("5"), PixButton ("6"), PixButton ("7"), PixButton ("8") };
     PixButton change { "CHANGE AT THE NEXT BAR" }, bars[4] { PixButton ("1 BAR"), PixButton ("2 BARS"), PixButton ("4 BARS"), PixButton ("8 BARS") }, copy { "COPY PATTERN" }, paste { "PASTE PATTERN" }, clear { "CLEAR PATTERN" }, copyBar { "COPY BAR" }, pasteBar { "PASTE BAR" }, clearBar { "CLEAR BAR" }, more { "MORE" }, drag { "DRAG TO THE TRACKER" };
     PixButton bar[kDrumMaxBars] { PixButton ("BAR 1"), PixButton ("BAR 2"), PixButton ("BAR 3"), PixButton ("BAR 4"), PixButton ("BAR 5"), PixButton ("BAR 6"), PixButton ("BAR 7"), PixButton ("BAR 8") }, follow { "FOLLOW" }, show { "SHOW 16 LANES" };
-    PixButton browse { "BROWSE SAMPLES" }, from { "FROM AN INSTRUMENT" }, hear { "HEAR" }, tab[3] { PixButton ("SOUND"), PixButton ("LOOP AND EQ"), PixButton ("EFFECTS") }, modulation { "MODULATION" }, loopOn { "LOOP" }, ping { "PING-PONG" }, eqOn { "EQ" }, plugWindow { "OPEN ITS WINDOW" }, slot[kInstInserts] { PixButton ("1 EMPTY"), PixButton ("2 EMPTY"), PixButton ("3 EMPTY"), PixButton ("4 EMPTY") }, command { "NO COMMAND" }, over { "ROLL INSIDE ITS STEP" }, role { "ROLE" }, toTracker { "TO TRACKER" }, asAudio { "AS AUDIO" };
+    PixButton browse { "BROWSE SAMPLES" }, from { "FROM AN INSTRUMENT" }, hear { "HEAR" }, tab[3] { PixButton ("SOUND"), PixButton ("LOOP AND EQ"), PixButton ("EFFECTS") }, modulation { "MODULATION" }, loopOn { "LOOP" }, ping { "PING-PONG" }, eqOn { "EQ" }, plugWindow { "OPEN ITS WINDOW" }, slot[kInstInserts] { PixButton ("1 EMPTY"), PixButton ("2 EMPTY"), PixButton ("3 EMPTY"), PixButton ("4 EMPTY") }, command { "NO COMMAND" }, over { "ROLL INSIDE ITS STEP" }, shape { "FLAT" }, role { "ROLE" }, toTracker { "TO TRACKER" }, asAudio { "AS AUDIO" };
     PixButton how { "EACH LANE ITS OWN TRACK" }, addTracks { "ADD TRACKS" }, longer { "LENGTHEN THE BLOCK" }, agree { "AGREE" }, go { "EXPORT" }, what { "ONE LOOP OF THE WHOLE PATTERN" }, tails { "KEEP THE EFFECT TAILS" };
     PluginParamList plugList { proc };   // (a plug-in on the lane: its five dials)
-    static constexpr int kDials = 14; static_assert (kDials >= kDrumParams && kDials >= kFxParams); std::unique_ptr<PixSlider> dial[kDials]; std::unique_ptr<PixSlider> step[4];
+    static constexpr int kDials = 14; static_assert (kDials >= kDrumParams && kDials >= kFxParams); std::unique_ptr<PixSlider> dial[kDials]; static constexpr int kStepDials = 6; std::unique_ptr<PixSlider> step[kStepDials];
     DrumExportPlan plan; int shownLanes() const { return o.all16 ? 16 : 8; }
 
     explicit Body (DrumLabPage& p) : o (p), proc (p.proc)
@@ -45,7 +45,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int k = 0; k < kDrumPatterns; ++k) { add (bank[k]); bank[k].onClick = [this, k] { o.showPattern (k); }; }
         for (int k = 0; k < 4; ++k) { add (bars[k]); bars[k].onClick = [this, k] { setBars (1 << k); }; }
         for (int k = 0; k < kDrumMaxBars; ++k) { add (bar[k]); bar[k].onClick = [this, k] { o.page = k; o.follow = false; o.refresh(); }; }
-        for (auto* b : { &copyBar, &pasteBar, &clearBar, &change, &copy, &paste, &clear, &more, &drag, &follow, &show, &browse, &from, &hear, &command, &over, &role, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
+        for (auto* b : { &copyBar, &pasteBar, &clearBar, &change, &copy, &paste, &clear, &more, &drag, &follow, &show, &browse, &from, &hear, &command, &over, &shape, &role, &toTracker, &asAudio, &how, &addTracks, &longer, &agree, &go, &what, &tails }) add (*b);
         for (int k = 0; k < 3; ++k) { add (tab[k]); tab[k].onClick = [this, k] { o.tab = k; o.refresh(); }; }
         addChildComponent (plugList); for (int k = 0; k < kHostDials; ++k) plugList.dial (k).wheelScrollsPage = true; plugList.onStatus = [this] (const juce::String& w) { o.say (w); }; plugList.onOpenWindow = [this] { openPlugin(); }; plugList.onAutomate = [this] (int t, int p) { if (o.onAutomate) o.onAutomate (t, p); };
         for (auto* b : { &loopOn, &ping, &eqOn, &modulation, &plugWindow }) add (*b); plugWindow.onClick = [this] { openPlugin(); };
@@ -67,7 +67,7 @@ struct DrumLabPage::Body : public juce::Component
         browse.onClick = [this] { if (o.onBrowse) o.onBrowse (o.lane); };
         from.onClick = [this] { pickInstrument(); };
         hear.onClick = [this] { o.hear (o.lane); };
-        command.onClick = [this] { o.commandMenu(); }; over.onClick = [this] { overMenu(); }; role.onClick = [this] { roleMenu (o.lane); };
+        command.onClick = [this] { o.commandMenu(); }; over.onClick = [this] { overMenu(); }; shape.onClick = [this] { shapeMenu(); }; role.onClick = [this] { roleMenu (o.lane); };
         toTracker.onClick = [this] { o.exportAudio = false; o.refresh(); }; asAudio.onClick = [this] { o.exportAudio = true; o.refresh(); };
         how.onClick = [this] { juce::Component::SafePointer<Body> s (this); std::vector<MenuItem> m; for (auto h : { DrumExport::SeparateTracks, DrumExport::KickSnare, DrumExport::SingleTrack }) m.push_back ({ howName (h, asked().track), [s, h] { if (s) { s->o.ask.how = h; s->o.ask.allowClose = false; s->o.refresh(); } } }); showMenu ("PATTERN " + juce::String (o.pat + 1) + " TO THE TRACKER", std::move (m)); };
         addTracks.onClick = [this] { o.ask.addTracks = ! o.ask.addTracks; o.refresh(); }; longer.onClick = [this] { o.ask.lengthenBlock = ! o.ask.lengthenBlock; o.refresh(); }; agree.onClick = [this] { o.ask.allowClose = ! o.ask.allowClose; o.refresh(); };
@@ -82,8 +82,8 @@ struct DrumLabPage::Body : public juce::Component
             setModTarget (s, [this, k] (juce::Point<float>) { return canMove (k) ? ModTargetRef { autoTarget(), autoParam (k), autoName (k), {} } : ModTargetRef {}; });
             addAndMakeVisible (s);
         }
-        static const char* const sn[4] = { "VELOCITY", "PITCH", "ROLL", "DELAY" };
-        for (int k = 0; k < 4; ++k) { step[k] = std::make_unique<PixSlider> (sn[k]); auto& s = *step[k]; s.wheelScrollsPage = true; s.rotary = s.knob = s.nameBelow = true; s.bipolar = k == 1; s.getProperties().set ("prvModern", true); s.defaultValue = k == 0 ? 99.0f / 126 : k == 1 ? 0.5f : 0.0f; s.format = [k] (float v) { const int n = stepValue (k, v); return k == 0 ? juce::String (n) : k == 1 ? (n > 0 ? "+" : "") + juce::String (n) + " ST" : k == 2 ? (n > 1 ? juce::String (n) + " HITS" : juce::String ("OFF")) : n > 0 ? juce::String (n) + (n == 1 ? " TICK" : " TICKS") : juce::String ("ON TIME"); }; s.onChange = [this, k] (float v) { setStep (k, v); }; addAndMakeVisible (s); }
+        static const char* const sn[kStepDials] = { "VELOCITY", "PITCH", "ROLL", "DELAY", "START VEL", "END VEL" };
+        for (int k = 0; k < kStepDials; ++k) { step[k] = std::make_unique<PixSlider> (sn[k]); auto& s = *step[k]; s.wheelScrollsPage = true; s.rotary = s.knob = s.nameBelow = true; s.bipolar = k == 1; s.getProperties().set ("prvModern", true); s.defaultValue = k == 0 || k > 3 ? 99.0f / 126 : k == 1 ? 0.5f : 0.0f; s.format = [k] (float v) { const int n = stepValue (k, v); return k == 0 || k > 3 ? juce::String (n) : k == 1 ? (n > 0 ? "+" : "") + juce::String (n) + " ST" : k == 2 ? (n > 1 ? juce::String (n) + " HITS" : juce::String ("OFF")) : n > 0 ? juce::String (n) + (n == 1 ? " TICK" : " TICKS") : juce::String ("ON TIME"); }; s.onChange = [this, k] (float v) { setStep (k, v); }; addAndMakeVisible (s); }
     }
     ~Body() override { drag.removeMouseListener (&dragger); for (auto& b : bank) b.removeMouseListener (&dragger); }
     // a pattern's key (or DRAG TO THE TRACKER) taken out over the app
@@ -99,7 +99,7 @@ struct DrumLabPage::Body : public juce::Component
         void mouseUp (const juce::MouseEvent& e) override { if (std::exchange (going, false) && b.o.onDragPattern) b.o.onDragPattern (p, e.getScreenPosition(), true); }
     } dragger { *this };
 
-    static int stepValue (int k, float v) { return k == 0 ? 1 + juce::roundToInt (v * 126) : k == 1 ? juce::roundToInt (v * 48) - 24 : k == 2 ? 1 + juce::roundToInt (v * 5) : juce::roundToInt (v * 5); }
+    static int stepValue (int k, float v) { return k == 0 || k > 3 ? 1 + juce::roundToInt (v * 126) : k == 1 ? juce::roundToInt (v * 48) - 24 : k == 2 ? 1 + juce::roundToInt (v * (kDrumMaxHits - 1)) : juce::roundToInt (v * 5); }
     static juce::String audioName (int k) { static const char* const n[] = { "ONE LOOP INTO A NEW INSTRUMENT", "ONE LOOP AS A WAV FILE", "A STEM (WAV) FOR EACH LANE", "ONLY THE LANES IN SOLO, AS A WAV FILE" }; return n[k]; }
     static juce::String howName (DrumExport h, int track)
     {
@@ -112,11 +112,22 @@ struct DrumLabPage::Body : public juce::Component
         for (auto r : { DrumRole::Kick, DrumRole::Snare, DrumRole::Percussion, DrumRole::FromName }) m.push_back ({ r == DrumRole::FromName ? "FROM ITS SAMPLE'S NAME (NOW: " + guess + ")" : roleName (r), [s, l, r] { if (s) s->o.edit ("DRUM LAB: LANE ROLE", false, [l, r] (DrumKit& x) { x.role[(size_t) l] = r; }); } });
         showMenu ("LANE " + juce::String (l + 1) + " IS WHAT? (FOR THE KICK + SNARE EXPORT; THE SOUND DOESN'T CHANGE)", std::move (m));
     }
+    // the picked step, changed
+    void stepEdit (const juce::String& what, std::function<void (DrumStep&)> fn) { o.edit (what, false, [this, fn] (DrumKit& q) { auto& p = q.pattern[(size_t) o.pat]; if (o.selLane < 0 || o.selStep >= p.lines()) return; if (auto& t = p.at (o.selLane, o.selStep); t.on()) fn (t); q.compile (o.pat); }); }
+    const DrumStep* picked() const { const auto* q = o.kit(); if (q == nullptr || o.selLane < 0) return nullptr; const auto& p = q->pattern[(size_t) o.pat]; return o.selStep < p.lines() && p.at (o.selLane, o.selStep).on() ? &p.at (o.selLane, o.selStep) : nullptr; }
     void overMenu()
     {
-        juce::Component::SafePointer<Body> s (this); std::vector<MenuItem> m; const char* const n[] = { "INSIDE ITS OWN STEP (THE HITS CLOSE TOGETHER: A BUZZ)", "OVER 2 STEPS", "OVER 4 STEPS (A BEAT)" };
-        for (int k = 0; k < 3; ++k) m.push_back ({ n[k], [s, k] { if (s) s->o.edit ("DRUM LAB: STEP ROLL LENGTH", false, [s, k] (DrumKit& q) { auto& p = q.pattern[(size_t) s->o.pat]; if (s->o.selLane < 0 || s->o.selStep >= p.lines()) return; auto& t = p.at (s->o.selLane, s->o.selStep); if (t.on()) t.over = (uint8_t) (1 << k); q.compile (s->o.pat); }); } });
+        juce::Component::SafePointer<Body> s (this); std::vector<MenuItem> m;
+        for (int n : { 1, 2, 3, 4, 6, 8, 12, 16 }) m.push_back ({ n == 1 ? juce::String ("INSIDE ITS OWN STEP (THE HITS CLOSE TOGETHER: A BUZZ)") : "OVER " + juce::String (n) + " STEPS" + (n == 4 ? " (A BEAT)" : n == 8 ? " (HALF A BAR)" : n == 16 ? " (A BAR)" : ""), [s, n] { if (s) s->stepEdit ("DRUM LAB: STEP ROLL LENGTH", [n] (DrumStep& t) { t.over = (uint8_t) n; }); } });
         showMenu ("THE ROLL'S HITS EVENLY... (THE LANE'S NEXT STEP CUTS IT SHORT)", std::move (m));
+    }
+    // (PW.13) how loud a roll's hits are, from the first to the last
+    static juce::String shapeName (const DrumStep& t) { return ! t.shaped() || t.from == t.to ? "FLAT" : t.from < t.to ? "FADE UP" : "FADE DOWN"; }
+    void shapeMenu()
+    {
+        juce::Component::SafePointer<Body> s (this); std::vector<MenuItem> m; auto put = [s] (int how) { return [s, how] { if (s) s->stepEdit ("DRUM LAB: ROLL SHAPE", [how] (DrumStep& t) { const int loud = t.vel, soft = std::max (1, loud / 4); if (how == 0) t.shape (0, 0); else if (how == 1) t.shape (soft, loud); else t.shape (loud, soft); }); }; };
+        m.push_back ({ "FLAT: EVERY HIT AT THE STEP'S VELOCITY", put (0) }); m.push_back ({ "FADE UP: SOFT TO LOUD", put (1) }); m.push_back ({ "FADE DOWN: LOUD TO SOFT", put (2) });
+        showMenu ("THE ROLL'S VELOCITY (THEN SET WHERE IT STARTS AND ENDS WITH THE DIALS)", std::move (m));
     }
     DrumExportAsk asked() const { auto a = o.ask; const auto& st = proc.editorState; a.instrument = st.instrument; a.pattern = o.pat; a.block = proc.song.safeBlock (st.block); a.line = 0; a.track = st.track; return a; }
     Instrument* in() const { auto* q = o.kit(); return q != nullptr ? &q->song.instruments[(size_t) o.lane] : nullptr; }
@@ -228,8 +239,8 @@ struct DrumLabPage::Body : public juce::Component
     }
     void setStep (int k, float v)
     {
-        if (o.selLane < 0) return; const int l = o.selLane, s = o.selStep, n = stepValue (k, v); static const char* const nm[] = { "VELOCITY", "PITCH", "ROLL", "DELAY" };
-        o.edit (juce::String ("DRUM LAB: STEP ") + nm[k], true, [&] (DrumKit& q) { auto& p = q.pattern[(size_t) o.pat]; if (s >= p.lines()) return; auto& t = p.at (l, s); if (! t.on()) return; if (k == 0) t.vel = (uint8_t) n; else if (k == 1) t.pitch = (int8_t) n; else if (k == 2) t.hits = (uint8_t) n; else t.late = (uint8_t) n; q.compile (o.pat); });
+        if (o.selLane < 0) return; const int l = o.selLane, s = o.selStep, n = stepValue (k, v); static const char* const nm[] = { "VELOCITY", "PITCH", "ROLL", "DELAY", "ROLL START", "ROLL END" };
+        o.edit (juce::String ("DRUM LAB: STEP ") + nm[k], true, [&] (DrumKit& q) { auto& p = q.pattern[(size_t) o.pat]; if (s >= p.lines()) return; auto& t = p.at (l, s); if (! t.on()) return; if (k == 0) t.vel = (uint8_t) n; else if (k == 1) t.pitch = (int8_t) n; else if (k == 2) { t.hits = (uint8_t) n; if (n == 1) t.shape (0, 0); } else if (k == 3) t.late = (uint8_t) n; else if (t.shaped()) t.shape (k == 4 ? n : t.from, k == 5 ? n : t.to); q.compile (o.pat); });
     }
 
     // ---- the grid
@@ -261,7 +272,7 @@ struct DrumLabPage::Body : public juce::Component
         for (int l = 0; l < shownLanes(); ++l) if (nameBox (l).contains (p) && ! keyBox (l, 0).contains (p) && ! keyBox (l, 1).contains (p)) { o.lane = l; o.refresh(); o.onBrowse (l); return; }
         if (wave.contains (p) && ! o.kit()->laneUsed (o.lane)) o.onBrowse (o.lane);
     }
-    void put (int v) { o.edit (v > 0 ? "DRUM LAB: STEP" : "DRUM LAB: STEP OFF", dmoved, [this, v] (DrumKit& q) { auto& t = q.pattern[(size_t) o.pat].at (dl, ds); if (v == 0) t = DrumStep {}; else t.vel = (uint8_t) v; q.compile (o.pat); }); }
+    void put (int v) { o.edit (v > 0 ? "DRUM LAB: STEP" : "DRUM LAB: STEP OFF", dmoved, [this, v] (DrumKit& q) { auto& t = q.pattern[(size_t) o.pat].at (dl, ds); if (v == 0) t = DrumStep {}; else if (t.shaped()) { const float k = (float) v / (float) std::max (1, (int) t.vel); t.shape (juce::jlimit (1, 127, juce::roundToInt ((float) t.from * k)), juce::jlimit (1, 127, juce::roundToInt ((float) t.to * k))); } else t.vel = (uint8_t) v; q.compile (o.pat); }); }
     void mouseDrag (const juce::MouseEvent& e) override { if (dl < 0) return; const int d = -e.getDistanceFromDragStartY(); if (! dmoved && std::abs (d) < 5) return; if (! dmoved) proc.history.instrument (proc.editorState.instrument, "DRUM LAB: STEP", ! dhad); dmoved = true; put (juce::jlimit (1, 127, dv + juce::roundToInt ((float) d * 1.5f))); }
     void mouseUp (const juce::MouseEvent&) override
     {
@@ -301,15 +312,17 @@ struct DrumLabPage::Body : public juce::Component
         dy += H + S (8); noFx = { m, dy, lw2 - 2 * m, S (40) }; { const float kw = P::keyW (T, plugWindow.getButtonText()); plugList.extraKeyW = kw / T.scale + 5.0f; plugList.setBounds (juce::Rectangle<float> (m, dy, lw2 - 2 * m, (float) ((kDials + per - 1) / per) * dh).toNearestInt()); plugWindow.setBounds (juce::Rectangle<float> (m + lw2 - 2 * m - kw - S (9), dy + S (8), kw, S (29)).toNearestInt()); }
         for (int k = 0; k < kDials; ++k) { dial[k]->dialLimit = S (62); dial[k]->setBounds (juce::Rectangle<float> (m + (float) (k % per) * dw, dy + (float) (k / per) * dh, dw, dh).toNearestInt()); }
         dy += (float) ((kDials + per - 1) / per) * dh + S (4); wave = { m, dy, lw2 - 2 * m, S (56) }; dy = wave.getBottom() + S (8); 
-        pLane = { 0, y, lw2, dy + m - S (8) - y }; const float sx = side ? lw2 + m : 0, sy = side ? y : pLane.getBottom() + m, sw = side ? w - sx : w; const float sd = (sw - 2 * m) / 4;
-        for (int k = 0; k < 4; ++k) { step[k]->dialLimit = S (62); step[k]->setBounds (juce::Rectangle<float> (sx + m + (float) k * sd, sy + m + H + S (8), sd, dh).toNearestInt()); }
-        float cx = sx + m; const float cy = sy + m + H + S (8) + dh + S (8); row ({ &command }, cx, cy); if (over.isVisible()) row ({ &over }, cx, cy); cmdHint = { sx + m, cy + H + S (6), sw - 2 * m, S (60) }; pStep = { sx, sy, sw, side ? pLane.getHeight() : cmdHint.getBottom() + m - sy }; stepAt = { sx + m, sy + m, sw - 2 * m, H }; y = std::max (pLane.getBottom(), pStep.getBottom()) + m;
+        pLane = { 0, y, lw2, dy + m - S (8) - y }; const float sx = side ? lw2 + m : 0, sy = side ? y : pLane.getBottom() + m, sw = side ? w - sx : w; const auto* pk = picked(); const bool fades = pk != nullptr && pk->shaped(); std::vector<int> dials = fades ? std::vector<int> { 4, 5, 1, 2, 3 } : std::vector<int> { 0, 1, 2, 3 }; const float sd = (sw - 2 * m) / (float) dials.size();
+        for (int k = 0; k < (int) dials.size(); ++k) { auto& d = step[dials[(size_t) k]]; d->dialLimit = S (62); d->setBounds (juce::Rectangle<float> (sx + m + (float) k * sd, sy + m + H + S (8), sd, dh).toNearestInt()); }
+        float cx = sx + m; const float cy = sy + m + H + S (8) + dh + S (8); row ({ &command }, cx, cy); float under = cy + H + S (6); rollView = {};
+        if (over.isVisible()) { float need = cx; for (auto* b : { &over, &shape }) need += P::keyW (T, b->getButtonText(), 14.0f) + gap; float ky = cy; if (need > sx + sw - m) { cx = sx + m; ky += H + gap; } row ({ &over, &shape }, cx, ky); rollView = { sx + m, ky + H + S (8), sw - 2 * m, S (52) }; under = rollView.getBottom() + S (6); }
+        cmdHint = { sx + m, under, sw - 2 * m, S (rollView.isEmpty() ? 60 : 40) }; pStep = { sx, sy, sw, side ? std::max (pLane.getHeight(), cmdHint.getBottom() + m - sy) : cmdHint.getBottom() + m - sy }; if (side) pLane.setHeight (pStep.getHeight()); stepAt = { sx + m, sy + m, sw - 2 * m, H }; y = std::max (pLane.getBottom(), pStep.getBottom()) + m;
         // EXPORT
         y0 = y + m; x = m + P::wordsW (T, "EXPORT", 17) + S (14); row ({ &toTracker, &asAudio }, x, y0); x += S (10); for (auto* b : { &how, &addTracks, &longer, &what, &tails, &agree }) if (b->isVisible()) row ({ b }, x, y0); rightRow ({ &go }, rx, y0);
         const int lines = o.exportAudio ? 0 : juce::jlimit (1, 24, plan.lines); saidAt = { m, y0 + H + S (6), w - 2 * m, S (24) * (float) std::max (1, (int) said.size()) }; table = { m, saidAt.getBottom() + S (6), w - 2 * m, plan.cells.empty() || o.exportAudio ? 0.0f : S (22) * (float) (lines + 1) + S (12) };
         pExp = { 0, y, w, (table.getHeight() > 0 ? table.getBottom() : saidAt.getBottom()) + m - y }; return (int) std::ceil (pExp.getBottom() + S (6));
     }
-    juce::Rectangle<float> lengthAt, patHint, stepHint, laneAt0, wave, noFx, cmdHint, stepAt, saidAt; juce::StringArray said;
+    juce::Rectangle<float> lengthAt, patHint, stepHint, laneAt0, wave, noFx, cmdHint, rollView, stepAt, saidAt; juce::StringArray said;
 
     void paint (juce::Graphics& g) override
     {
@@ -320,7 +333,7 @@ struct DrumLabPage::Body : public juce::Component
         words ({ m, pPat.getY() + m, S (200), H }, "PATTERNS", 17, head); words (lengthAt, "LENGTH", 15, text); words (patHint, "Notes C-3 to G-3 start patterns 1 to 8, in the tracker or from the keys. Keys 1-8 pick one here. Space plays and stops.", 14, muted);
         words ({ m, pSteps.getY() + m, S (200), H }, "STEPS", 17, head); if (stepHint.getWidth() > S (240)) words (stepHint.reduced (S (8), 0), "Click: on / off. Drag up or down: velocity. Right-click: select", 14, muted, juce::Justification::centredRight);
         // the lanes
-        const auto& p = q->pattern[(size_t) o.pat]; const auto* sy = o.synth(); const int now = sy != nullptr && sy->uiPattern.load() == o.pat ? sy->uiStep.load() : -1;
+        const auto& p = q->pattern[(size_t) o.pat]; const int now = o.wasCur == o.pat ? o.wasStep : -1;   // (the step that is heard)
         for (int l = 0; l < shownLanes(); ++l)
         {
             const auto c = laneColour (l); auto n = nameBox (l); if (l == o.lane) { g.setColour (P::col::of (0x163b4d)); g.fillRoundedRectangle (n, S (3)); } if (l == o.dropLane) { g.setColour (P::col::focus); g.drawRoundedRectangle (n.reduced (S (1)), S (3), S (2)); }
@@ -330,8 +343,15 @@ struct DrumLabPage::Body : public juce::Component
             for (int i = 0; i < 16; ++i)
             {
                 const int s = o.page * 16 + i; auto r = cell (l, i); g.setColour ((i >> 2) & 1 ? P::col::of (0x1c2733) : P::col::of (0x121922)); g.fillRoundedRectangle (r, S (3)); const bool here = s < p.lines(); const auto t = here ? p.at (l, s) : DrumStep {};
-                if (t.on()) { auto f = r.reduced (S (1)); f = f.removeFromBottom (std::max (f.getHeight() * 0.12f, f.getHeight() * (float) t.vel / 127.0f)); g.setColour (q->heard (l) ? c.withAlpha (0.92f) : c.withAlpha (0.35f)); g.fillRect (f);
-                              juce::String u; if (t.hits > 1) { u << "R" << (int) t.hits; if (t.over > 1) u << "/" << (int) t.over; } if (t.pitch != 0) u << " " << (t.pitch > 0 ? "+" : "") << (int) t.pitch; if (t.late > 0 && (t.over == 1 || t.hits == 1)) u << " D" << (int) t.late; if (t.cmd != 0 || t.param != 0) u << " " << cmdText (t.cmd, t.param);
+                // (PW.13) a roll: each of its hits where it falls, as tall as it is loud - over the steps it runs through too
+                if (StepTiming h; here && ! (t.on() && t.hits == 1)) if (const int from = DrumKit::hitsInLine (p, l, s, h); from >= 0)
+                {
+                    const auto& st = p.at (l, from); const auto f = r.reduced (S (1)); const float gapOf = h.gap > 0 ? h.gap : (1.0f - (float) h.late / 6.0f) / (float) h.hits, first = h.gap > 0 ? h.first : (float) h.late / 6.0f, bw = std::max (S (1.5f), f.getWidth() * std::min (gapOf, 0.34f) * 0.72f);
+                    g.setColour (c.withAlpha ((q->heard (l) ? 0.92f : 0.35f) * (from == s ? 1.0f : 0.72f)));
+                    for (int k = 0; k < h.hits; ++k) { const float v = h.level[0] > 0 ? (float) h.level[(size_t) k] / 64.0f : (float) st.vel / 127.0f, bh = std::max (f.getHeight() * 0.12f, f.getHeight() * v); const float bx = f.getX() + f.getWidth() * (first + (float) k * gapOf); g.fillRect (bx, f.getBottom() - bh, std::min (bw, f.getRight() - bx), bh); }
+                }
+                if (t.on()) { auto f = r.reduced (S (1)); f = f.removeFromBottom (std::max (f.getHeight() * 0.12f, f.getHeight() * (float) t.vel / 127.0f)); g.setColour (q->heard (l) ? c.withAlpha (0.92f) : c.withAlpha (0.35f)); if (t.hits == 1) g.fillRect (f);
+                              juce::String u; if (t.hits > 1) { u << "R" << (int) t.hits; if (t.over > 1) u << "/" << (int) t.over; if (t.shaped() && t.from != t.to) u << (t.from < t.to ? "+" : "-"); } if (t.pitch != 0) u << " " << (t.pitch > 0 ? "+" : "") << (int) t.pitch; if (t.late > 0 && (t.over == 1 || t.hits == 1)) u << " D" << (int) t.late; if (t.cmd != 0 || t.param != 0) u << " " << cmdText (t.cmd, t.param);
                               if (u.isNotEmpty()) { const auto a = r.reduced (S (3), S (1)).removeFromTop (S (15)); words (a.translated (S (1), S (1)), u.trim(), 11.5f, P::col::of (0x101821), juce::Justification::centredRight); words (a, u.trim(), 11.5f, P::col::of (0xffffff), juce::Justification::centredRight); } }
                 const bool sel = l == o.selLane && s == o.selStep; g.setColour (sel || s == now ? P::col::of (0xffffff) : P::col::of (0x36414d)); g.drawRoundedRectangle (r.reduced (S (0.5f)), S (3), sel ? S (2) : S (1));
             }
@@ -349,6 +369,12 @@ struct DrumLabPage::Body : public juce::Component
         if (o.tab == 2 && fx()->type == FxType::None) words (noFx, "Press a slot to put an effect on this lane.", 15, muted);
         // the step
         const bool has = o.selLane >= 0 && o.selStep < p.lines() && p.at (o.selLane, o.selStep).on(); words (stepAt, has ? "STEP " + juce::String (o.selStep + 1) + " - LANE " + juce::String (o.selLane + 1) : juce::String ("STEP"), 17, head);
+        if (const auto* t = picked(); t != nullptr && t->hits > 1 && ! rollView.isEmpty())
+        {
+            P::field (g, rollView, T); const auto w = rollView.reduced (S (6), S (5)); const int n = t->hits, over_ = std::max<int> (1, t->over); const auto c = laneColour (o.selLane);
+            g.setColour (P::col::of (0x36414d)); for (int k = 1; k < over_; ++k) g.fillRect (w.getX() + w.getWidth() * (float) k / (float) over_, w.getY(), S (1), w.getHeight());
+            const float each = w.getWidth() / (float) n, bw = std::max (S (3), each * 0.55f); for (int k = 0; k < n; ++k) { const float bh = std::max (S (2), w.getHeight() * (float) t->hitVel (k) / 127.0f); g.setColour (c); g.fillRect (w.getX() + (float) k * each, w.getBottom() - bh, bw, bh); }
+        }
         if (! has) words (cmdHint.withY (stepAt.getBottom() + S (8)), "Pick a step that is on: its velocity, pitch, roll, delay and one tracker command.", 15, muted, juce::Justification::topLeft);
         else { const auto& t = p.at (o.selLane, o.selStep); words (cmdHint, t.cmd != 0 || t.param != 0 ? juce::String (describeCommand (t.cmd, t.param)) : juce::String ("The tracker's own commands, with their own meaning, for this drum alone."), 14, muted, juce::Justification::topLeft); }
         // the export: what would be written, and where
@@ -384,8 +410,8 @@ struct DrumLabPage::Body : public juce::Component
             s.setValue (dialValue (k)); s.setAlpha (used ? 1.0f : 0.45f); s.setEnabled (used);
         }
         dressDials();
-        const bool has = o.selLane >= 0 && o.selStep < p.lines() && p.at (o.selLane, o.selStep).on(); command.setVisible (has); const bool rolls = has && p.at (o.selLane, o.selStep).hits > 1; over.setVisible (rolls); for (auto& s : step) s->setVisible (has);
-        if (has) { const auto& t = p.at (o.selLane, o.selStep); over.setButtonText (t.over > 1 ? "ROLL OVER " + juce::String ((int) t.over) + " STEPS" : juce::String ("ROLL INSIDE ITS STEP")); step[3]->setEnabled (! (rolls && t.over > 1)); step[0]->setValue ((float) (t.vel - 1) / 126); step[1]->setValue ((float) (t.pitch + 24) / 48); step[2]->setValue ((float) (t.hits - 1) / 5); step[3]->setValue ((float) t.late / 5); command.setButtonText (t.cmd != 0 || t.param != 0 ? "COMMAND " + cmdText (t.cmd, t.param) : juce::String ("NO COMMAND")); }
+        const bool has = o.selLane >= 0 && o.selStep < p.lines() && p.at (o.selLane, o.selStep).on(); command.setVisible (has); const bool rolls = has && p.at (o.selLane, o.selStep).hits > 1; over.setVisible (rolls); shape.setVisible (rolls); { const bool f = has && p.at (o.selLane, o.selStep).shaped(); for (int k = 0; k < kStepDials; ++k) step[k]->setVisible (has && (k == 0 ? ! f : k > 3 ? f : true)); }
+        if (has) { const auto& t = p.at (o.selLane, o.selStep); over.setButtonText (t.over > 1 ? "ROLL OVER " + juce::String ((int) t.over) + " STEPS" : juce::String ("ROLL INSIDE ITS STEP")); step[3]->setEnabled (! (rolls && t.over > 1)); step[0]->setValue ((float) (t.vel - 1) / 126); step[1]->setValue ((float) (t.pitch + 24) / 48); shape.setButtonText (shapeName (t)); step[4]->setValue ((float) (std::max<int> (1, t.from) - 1) / 126); step[5]->setValue ((float) (std::max<int> (1, t.to) - 1) / 126); step[2]->setValue ((float) (t.hits - 1) / (float) (kDrumMaxHits - 1)); step[3]->setValue ((float) t.late / 5); command.setButtonText (t.cmd != 0 || t.param != 0 ? "COMMAND " + cmdText (t.cmd, t.param) : juce::String ("NO COMMAND")); }
         // the export's plan, always as the song is now
         plan = planDrumExport (proc.song, asked()); said.clear(); toTracker.setToggleState (! o.exportAudio, juce::dontSendNotification); asAudio.setToggleState (o.exportAudio, juce::dontSendNotification); const auto a = asked();
         for (auto* b : { &how, &addTracks, &longer, &agree }) b->setVisible (! o.exportAudio); what.setVisible (o.exportAudio); tails.setVisible (o.exportAudio); what.setButtonText (audioName (o.audioWhat)); tails.setToggleState (o.tails, juce::dontSendNotification); tails.setVisible (o.exportAudio);

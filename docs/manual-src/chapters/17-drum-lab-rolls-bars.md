@@ -3,8 +3,16 @@
 ## Rolls
 
 1. Right-click a step to select it.
-2. Turn **ROLL** to 2, 3, 4, 5 or 6 hits.
-3. The key under it says how long the roll is. Press it to change.
+2. Turn **ROLL** to 2 to 16 hits.
+3. Press **ROLL INSIDE ITS STEP** to say how long the roll is.
+4. Press **FLAT** to make it fade up or down.
+
+![A roll of 12 hits over 8 steps, fading up](m_drum_roll crop=862,140,578,390 w=0.8)
+@ START VEL | How hard the first hit is.
+@ END VEL | How hard the last hit is.
+@ ROLL | How many hits, 2 to 16.
+@ ROLL OVER 8 STEPS | How long the roll lasts.
+@ FADE UP | **FLAT**, **FADE UP** or **FADE DOWN**.
 
 ![How a roll's hits are spread](diagram:roll)
 
@@ -12,11 +20,21 @@
 |---|---|
 | **ROLL INSIDE ITS STEP** | All the hits inside one step: a buzz |
 | **OVER 2 STEPS** | A quick drum roll |
+| **OVER 3 STEPS** | A dotted, tumbling roll |
 | **OVER 4 STEPS** | A clear run of separate hits, one beat long |
+| **OVER 6, 8, 12 or 16 STEPS** | A long build: 16 steps is a whole bar |
 
 Every hit starts the drum again from its beginning, so each one is a full hit. The last one rings out. If the lane has another step before the roll ends, that step takes over.
 
-**In jungle:** a snare with 3 hits **OVER 2 STEPS** on the last beat of bar 2 leads back to bar 1.
+## Rolls that fade
+
+- **FLAT:** every hit as hard as the step's **VELOCITY**.
+- **FADE UP:** soft to loud. It pulls you into the next bar.
+- **FADE DOWN:** loud to soft, like an echo.
+
+Then set **START VEL** and **END VEL** yourself. The grid shows each hit where it falls, as tall as it is loud. A `+` or `-` beside the roll's number means it fades.
+
+**In jungle:** a snare with 16 hits **OVER 8 STEPS**, **FADE UP**, is the classic build into a drop. A snare with 3 hits **OVER 2 STEPS** on the last beat of bar 2 leads back to bar 1.
 
 ## Micro-timing
 

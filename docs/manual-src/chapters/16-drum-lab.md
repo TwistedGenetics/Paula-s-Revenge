@@ -24,6 +24,13 @@ A step drum machine for your own samples. Up to **16 drums** and **8 patterns** 
 The height of a step is how hard it hits. Make the off-beat hats lower than the on-beat ones, and add a few very low ghost snares. The pattern above does both.
 :::
 
+## Keeping time with the song
+
+- Press **PLAY** while the song plays and the pattern joins in at the song's own place in the bar.
+- The white marker shows the step you **hear**.
+- Some effects are late: a look-ahead limiter, for one. The app holds everything else back so that the song stays together. With the song **stopped** you don't wait for that. A drum you try, or **PLAY**, sounds at once. In such a song it is then heard at its track's level but without the track's effects.
+- A late effect on the **master** is the exception: everything goes through it. Bypass it while you write.
+
 ## Shape each drum
 
 ![A lane's sound, and a step's settings](m_drum_step)

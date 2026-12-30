@@ -9,13 +9,15 @@
 #include "PluginSynth.h"
 #include <array>
 #include <atomic>
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 
 namespace prv
 {
 constexpr const char* kDrumLabKey = "SYN:DRUMLAB";
-constexpr int kDrumLanes = 16, kDrumPatterns = 8, kDrumStepsPerBar = 16, kDrumMaxBars = 8, kDrumMaxHits = 6, kDrumMaxLate = 5;
+constexpr int kDrumLanes = 16, kDrumPatterns = 8, kDrumStepsPerBar = 16, kDrumMaxBars = 8, kDrumMaxHits = 16, kDrumMaxOver = 16, kDrumMaxLate = 5;
 constexpr int kDrumFirstNote = 60;                       // MIDI: C-3, pattern 1
 
 struct DrumStep
@@ -25,9 +27,13 @@ struct DrumStep
     uint8_t hits = 1;                                    // a roll: this many, evenly over what is left of the step
     uint8_t late = 0;                                    // ticks after the step's start, 0 .. 5
     uint8_t cmd = 0, param = 0;                          // one tracker command
-    uint8_t over = 1;                                    // (PW.12) the roll's hits evenly over this many steps: 1, 2 or 4 (cut short by the lane's next step, or the pattern's end)
+    uint8_t over = 1;                                    // (PW.12) the roll's hits evenly over this many steps: 1, 2 or 4, since PW.13 up to 16 (cut short by the lane's next step, or the pattern's end)
+    uint8_t from = 0, to = 0;                            // (PW.13) a roll whose hits go from one velocity to another in even steps, 1 .. 127 (vel: the louder of the two); 0: every hit at vel
     bool on() const { return vel > 0; }
-    bool operator== (const DrumStep& o) const { return vel == o.vel && pitch == o.pitch && hits == o.hits && late == o.late && cmd == o.cmd && param == o.param && over == o.over; }
+    bool shaped() const { return hits > 1 && from > 0 && to > 0; }
+    int  hitVel (int k) const { return ! shaped() ? vel : std::clamp ((int) std::lround (from + ((double) to - from) * k / (hits - 1)), 1, 127); }
+    void shape (int a, int b) { from = (uint8_t) a; to = (uint8_t) b; if (a > 0) vel = (uint8_t) std::max (a, b); }
+    bool operator== (const DrumStep& o) const { return vel == o.vel && pitch == o.pitch && hits == o.hits && late == o.late && cmd == o.cmd && param == o.param && over == o.over && from == o.from && to == o.to; }
 };
 struct DrumPattern
 {
@@ -36,6 +42,7 @@ struct DrumPattern
     int lines() const { return bars * kDrumStepsPerBar; }
     DrumStep& at (int lane, int step) { return steps[(size_t) (step * kDrumLanes + lane)]; }
     const DrumStep& at (int lane, int step) const { return steps[(size_t) (step * kDrumLanes + lane)]; }
+    bool needsPw13() const;
     int hitsIn (int lane) const { int n = 0; for (int s = 0; s < lines(); ++s) n += at (lane, s).on(); return n; }
     bool empty() const { for (const auto& s : steps) if (s.on()) return false; return true; }
     // shorter: the steps past the end go (how many: asked about first); longer: the new bars are empty
@@ -52,7 +59,8 @@ enum class DrumChange { Now, NextBar, PatternEnd };      // when a pattern asked
 
 // what the Player that plays a kit needs beside its cells: a roll's hits and a delay for each step
 // (first and gap: a roll over several steps, in lines - gap 0: evenly over what is left of its own line)
-struct StepTiming { uint8_t hits = 1, late = 0; float first = 0, gap = 0; };
+// (level: 0, or - a roll that fades - this line's hits' own Cxx values, 1 .. 64)
+struct StepTiming { uint8_t hits = 1, late = 0; float first = 0, gap = 0; std::array<uint8_t, kDrumMaxHits> level {}; };
 // (PW.12, brief s11) what a lane is, for the KICK + SNARE export. FromName: not said - taken from its sample's name, and shown as a guess
 enum class DrumRole : uint8_t { FromName, Kick, Snare, Percussion };
 struct StepSource { virtual ~StepSource() = default; virtual const StepTiming* row (int block, int line) const = 0; };   // (one for each track)
@@ -70,10 +78,12 @@ struct DrumKit : StepSource
     DrumRole roleOf (int lane) const;                    // (never FromName: said, or guessed)
     bool needsPw12() const;                              // one-bar patterns, rolls over several steps or roles: a PW.11 can't read them
     bool heard (int lane) const { return solo != 0 ? (solo >> lane) & 1 : ! ((mute >> lane) & 1); }
+    bool needsPw13() const;                              // rolls of more than 6 hits, over other lengths than 1, 2 and 4 steps, or that fade
     void compile (int p);                                // the pattern into its block; after any change to it
     void compileAll() { for (int p = 0; p < kDrumPatterns; ++p) compile (p); }
     // the hits of a lane that fall in one line, a roll over several steps' included: whose step they are (-1: none)
     static int hitsInLine (const DrumPattern&, int lane, int line, StepTiming&);
+    static uint8_t levelOf (int vel);                    // a velocity as the Cxx it is
     static Cell cellFor (const DrumStep&, int lane);     // the step as the tracker would write it (its roll and delay apart)
     const StepTiming* row (int block, int line) const override;
     std::array<std::vector<StepTiming>, kDrumPatterns> timing;

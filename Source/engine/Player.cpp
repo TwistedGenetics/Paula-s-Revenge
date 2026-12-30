@@ -1061,19 +1061,21 @@ void Player::processRow()
 void Player::stepRow (int ch, const Cell& c, const StepTiming& t)
 {
     const int hits = t.hits, late = t.late;
-    if (c.note == 0 || (hits <= 1 && late <= 0 && t.first <= 0)) { processCell (ch, c); return; }
+    // (PW.13: a roll that fades - each hit at its own level)
+    const auto hit = [&] (int k) { Cell x = c; if (t.level[(size_t) k] > 0 && x.cmd == 0xC) x.param = t.level[(size_t) k]; return x; };
+    if (c.note == 0 || (hits <= 1 && late <= 0 && t.first <= 0)) { processCell (ch, hit (0)); return; }
     // (PW.12) a roll over several steps: this line's share of its hits, at their own places in it
     const double from = t.gap > 0 ? t.first * rowLen : std::min (rowLen, late * samplesPerTick()), gap = t.gap > 0 ? t.gap * rowLen : (rowLen - from) / std::max (1, hits);
     const bool later = late > 0 || t.first > 0;
-    if (later) processCell (ch, Cell {}); else processCell (ch, c);
-    for (int k = later ? 0 : 1; k < std::min (hits, 6); ++k)
+    if (later) processCell (ch, Cell {}); else processCell (ch, hit (0));
+    for (int k = later ? 0 : 1; k < std::min (hits, kDrumMaxHits); ++k)
     {
         const double at = from + k * gap; if (at >= rowLen) break;   // (a delay past its own line never sounds, as EDx)
         // on a tick: the very sample the song's tick comes at, counted as render() counts it. Between two: rounded up, as a tick is
         const double ticks = at / samplesPerTick(); const int whole = (int) std::lround (ticks); long long left = 0;
         if (std::abs (ticks - whole) < 1e-6) { double r = tickRemain; for (int t = 0; t < whole; ++t) { r += samplesPerTick(); while (r > 0.0) { r -= 1.0; ++left; } } }
         else left = std::max (0ll, (long long) std::ceil (at + tickRemain - 1e-6));
-        stepHits[ch][k] = { c, left, at }; stepBusy = true;
+        stepHits[ch][k] = { hit (k), left, at }; stepBusy = true;
     }
 }
 void Player::startInner (int newBlock, int fromLine)

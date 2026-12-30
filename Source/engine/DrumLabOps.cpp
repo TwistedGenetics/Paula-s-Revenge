@@ -37,6 +37,11 @@ DrumInsert insertDrumPattern (Song& s, int instrument, int pattern, int block, i
 DrumCell drumStepCell (const DrumStep& st, int lane, const Instrument& in, double lineSamples, int speed, Cell& c, std::string& why, bool legacyTiming, const StepTiming* part)
 {
     c = DrumKit::cellFor (st, lane); if (! st.on()) return DrumCell::Exact;
+    if (st.shaped() && part != nullptr)
+    {
+        // (PW.13) a roll that fades: a line with one of its hits says that hit's level; one with several can't - E9x repeats a note at the level it has, and Rxy's steps are its own
+        c.param = part->level[0]; for (int k = 1; k < part->hits; ++k) if (part->level[(size_t) k] != part->level[0]) { why = "A ROLL THAT FADES INSIDE ONE LINE: NO COMMAND CAN SAY EACH HIT'S LEVEL. SPREAD IT OVER MORE STEPS, OR EXPORT IT AS AUDIO"; return DrumCell::No; }
+    }
     const bool own = st.cmd != 0 || st.param != 0, full = c.param >= 64; DrumCell how = DrumCell::Exact;
     auto close = [&] (const char* w) { how = DrumCell::Close; why = w; };
     std::vector<std::pair<uint8_t, uint8_t>> want; bool volume = ! full;   // (full: what a note has without Cxx)

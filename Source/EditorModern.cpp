@@ -382,11 +382,7 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
         if (! mr.tools.isEmpty()) { g.setColour (P::col::of (0x18202a)); g.fillRect (mr.tools); rule (mr.tools.getBottom() - 1, 0x2d3b48); }
         g.setColour (P::col::of (0x1a212b)); g.fillRect (mr.footer); rule (mr.footer.getY(), 0x394b58);
         {   // the mark and the name
-            const auto f = t.label (P::css (21)).withExtraKerningFactor (0.09f);
-            auto r = mr.title.withTrimmedLeft (S (13));
-            if (! logoMark.isVisible()) prv::ui::LogoMark::drawStill (g, mr.title, S (1));   // (PW.10: else it draws itself)
-            r.removeFromLeft (S (28));
-            md::paint::text (g, "TWISTED TRACKER", r.withRight (mr.songBox.getX() - S (6)), f, P::col::of (0x4bcbf5), juce::Justification::centredLeft);
+            if (! logoMark.isVisible()) { prv::ui::LogoMark::drawStill (g, mr.title, S (1)); prv::ui::LogoMark::drawName (g, mr.title, S (1), mr.songBox.getX()); }   // (PW.10: else it draws itself; PW.13: the name with it)
         }
         g.setGradientFill (juce::ColourGradient (P::col::of (0x2b333e), 0, mr.songBox.getY(), P::col::of (0x222a34), 0, mr.songBox.getBottom(), false)); g.fillRoundedRectangle (mr.songBox, S (4));
         g.setColour (P::col::of (0x465866)); g.drawRoundedRectangle (mr.songBox.reduced (0.5f), S (4), std::max (1.0f, S (1)));

@@ -25,7 +25,7 @@ Open the menu and choose **Colour Scheme...**.
 | In the menu | What it does |
 |---|---|
 | **Interface Size** | Everything bigger or smaller |
-| **Animated Logo** | Slow colour in the logo. Off to start with. It rests while you record |
+| **Animated Logo** | Slow colour through the logo and its name. Off to start with. It rests while you record |
 | **Spectrum / Scopes** | The spectrum strip and the tracks' scopes |
 | **Side Panels** | Which panels show |
 | **CRT Effect** | Lines and dark corners, like an old monitor. Only a look |

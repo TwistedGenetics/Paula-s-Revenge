@@ -24,6 +24,8 @@ One track plays one sound at a time. If a kick is still ringing when the snare c
 - shorten the kick with **DECAY** or **END**;
 - give each lane its own track;
 - or export **AS AUDIO**.
+
+A roll that fades can be written out when each of its hits has a line of its own, such as 8 hits over 8 steps. Several fading hits inside one line can't be: no tracker command gives each its own level. The app says so. **AS AUDIO** always works.
 :::
 
 Export again without changing anything and the same instruments are used, so they don't pile up.

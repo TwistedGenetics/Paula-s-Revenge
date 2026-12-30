@@ -574,10 +574,17 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 </ol>
 <figure><img src="img/16-drum-lab-1.png" width="1560" height="1018" style="width:100%" alt="Twisted Drum Lab" loading="lazy"><figcaption>Twisted Drum Lab</figcaption><ol class="marks"><li><b>PATTERNS.</b> Eight. Keys 1 to 8 pick one.</li><li><b>LENGTH.</b> 1, 2, 4 or 8 bars.</li><li>Which bar you see and edit.</li><li>A lane: one drum. <b>M</b> mutes it, <b>S</b> solos it.</li><li>A step. <b>Click</b> for on or off. <b>Drag up or down</b> for how hard it hits. <b>Right-click</b> to select it.</li><li>The other eight lanes.</li><li>Another sample for this lane. Its settings and steps stay.</li><li>The selected step's own settings.</li></ol></figure>
 <div class="box tip"><b class="t">Velocity is the groove</b><p>The height of a step is how hard it hits. Make the off-beat hats lower than the on-beat ones, and add a few very low ghost snares. The pattern above does both.</p></div>
-<h2 id="16-drum-lab-2">Shape each drum</h2>
+<h2 id="16-drum-lab-2">Keeping time with the song</h2>
+<ul>
+<li>Press <b>PLAY</b> while the song plays and the pattern joins in at the song's own place in the bar.</li>
+<li>The white marker shows the step you <b>hear</b>.</li>
+<li>Some effects are late: a look-ahead limiter, for one. The app holds everything else back so that the song stays together. With the song <b>stopped</b> you don't wait for that. A drum you try, or <b>PLAY</b>, sounds at once. In such a song it is then heard at its track's level but without the track's effects.</li>
+<li>A late effect on the <b>master</b> is the exception: everything goes through it. Bypass it while you write.</li>
+</ul>
+<h2 id="16-drum-lab-3">Shape each drum</h2>
 <figure><img src="img/16-drum-lab-2.png" width="1560" height="1018" style="width:100%" alt="A lane's sound, and a step's settings" loading="lazy"><figcaption>A lane's sound, and a step's settings</figcaption><ol class="marks"><li><b>SOUND</b>: pitch, start and end, filter and envelope.</li><li>Loop part of the sample. A three-band EQ.</li><li>Four effects on this drum alone: built-in or your plug-ins.</li><li>LFOs and envelopes for the lane's knobs.</li><li>The selected step.</li></ol></figure>
 <p>A step can also have one tracker command, such as <code>S04</code> or <code>U01</code>, which works on that drum only.</p>
-<h2 id="16-drum-lab-3">Put it in the song</h2>
+<h2 id="16-drum-lab-4">Put it in the song</h2>
 <ol start="1">
 <li>Press <b>DRAG TO THE TRACKER</b>, or drag a pattern's number onto a line in the pattern.</li>
 <li>A note appears. <code>C-3</code> is pattern 1, <code>C#3</code> pattern 2, and so on up to <code>G-3</code>.</li>
@@ -585,7 +592,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 </ol>
 <figure><img src="img/16-drum-lab-3.png" width="1326" height="688" style="width:85%" alt="Patterns 1 and 2 played from the tracker, on track 8" loading="lazy"><figcaption>Patterns 1 and 2 played from the tracker, on track 8</figcaption></figure>
 <p>Double-click that note to come back and edit the pattern. <b>CHANGE AT THE NEXT BAR</b> decides when a new pattern takes over: at once, at the next bar, or at the pattern's end.</p>
-<h2 id="16-drum-lab-4">Kits</h2>
+<h2 id="16-drum-lab-5">Kits</h2>
 <p><b>KIT</b> saves and loads the whole kit: samples, sounds and patterns. <b>MORE</b> saves and loads one pattern.</p>
 <div class="box limits"><b class="t">Good to know</b><ul>
 <li>The Drum Lab runs on the song's own speed. A lane can't run at a speed of its own.</li>
@@ -595,14 +602,23 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <h2 id="17-drum-lab-rolls-bars-1">Rolls</h2>
 <ol start="1">
 <li>Right-click a step to select it.</li>
-<li>Turn <b>ROLL</b> to 2, 3, 4, 5 or 6 hits.</li>
-<li>The key under it says how long the roll is. Press it to change.</li>
+<li>Turn <b>ROLL</b> to 2 to 16 hits.</li>
+<li>Press <b>ROLL INSIDE ITS STEP</b> to say how long the roll is.</li>
+<li>Press <b>FLAT</b> to make it fade up or down.</li>
 </ol>
-<figure><img src="img/17-drum-lab-rolls-bars-1.png" width="1408" height="416" style="width:98%" alt="How a roll's hits are spread" loading="lazy"><figcaption>How a roll's hits are spread</figcaption></figure>
-<table><thead><tr><th>Setting</th><th>You hear</th></tr></thead><tbody><tr><td><b>ROLL INSIDE ITS STEP</b></td><td>All the hits inside one step: a buzz</td></tr><tr><td><b>OVER 2 STEPS</b></td><td>A quick drum roll</td></tr><tr><td><b>OVER 4 STEPS</b></td><td>A clear run of separate hits, one beat long</td></tr></tbody></table>
+<figure><img src="img/17-drum-lab-rolls-bars-1.png" width="1156" height="780" style="width:80%" alt="A roll of 12 hits over 8 steps, fading up" loading="lazy"><figcaption>A roll of 12 hits over 8 steps, fading up</figcaption><ol class="marks"><li>How hard the first hit is.</li><li>How hard the last hit is.</li><li>How many hits, 2 to 16.</li><li>How long the roll lasts.</li><li><b>FLAT</b>, <b>FADE UP</b> or <b>FADE DOWN</b>.</li></ol></figure>
+<figure><img src="img/17-drum-lab-rolls-bars-2.png" width="1408" height="416" style="width:98%" alt="How a roll's hits are spread" loading="lazy"><figcaption>How a roll's hits are spread</figcaption></figure>
+<table><thead><tr><th>Setting</th><th>You hear</th></tr></thead><tbody><tr><td><b>ROLL INSIDE ITS STEP</b></td><td>All the hits inside one step: a buzz</td></tr><tr><td><b>OVER 2 STEPS</b></td><td>A quick drum roll</td></tr><tr><td><b>OVER 3 STEPS</b></td><td>A dotted, tumbling roll</td></tr><tr><td><b>OVER 4 STEPS</b></td><td>A clear run of separate hits, one beat long</td></tr><tr><td><b>OVER 6, 8, 12 or 16 STEPS</b></td><td>A long build: 16 steps is a whole bar</td></tr></tbody></table>
 <p>Every hit starts the drum again from its beginning, so each one is a full hit. The last one rings out. If the lane has another step before the roll ends, that step takes over.</p>
-<p><b>In jungle:</b> a snare with 3 hits <b>OVER 2 STEPS</b> on the last beat of bar 2 leads back to bar 1.</p>
-<h2 id="17-drum-lab-rolls-bars-2">Micro-timing</h2>
+<h2 id="17-drum-lab-rolls-bars-2">Rolls that fade</h2>
+<ul>
+<li><b>FLAT:</b> every hit as hard as the step's <b>VELOCITY</b>.</li>
+<li><b>FADE UP:</b> soft to loud. It pulls you into the next bar.</li>
+<li><b>FADE DOWN:</b> loud to soft, like an echo.</li>
+</ul>
+<p>Then set <b>START VEL</b> and <b>END VEL</b> yourself. The grid shows each hit where it falls, as tall as it is loud. A <code>+</code> or <code>-</code> beside the roll's number means it fades.</p>
+<p><b>In jungle:</b> a snare with 16 hits <b>OVER 8 STEPS</b>, <b>FADE UP</b>, is the classic build into a drop. A snare with 3 hits <b>OVER 2 STEPS</b> on the last beat of bar 2 leads back to bar 1.</p>
+<h2 id="17-drum-lab-rolls-bars-3">Micro-timing</h2>
 <p><b>DELAY</b> plays a step 1 to 5 ticks late. At the usual speed there are 6 ticks in a step, so 3 is half a step.</p>
 <ul>
 <li><b>1 tick late on hats</b> sounds relaxed.</li>
@@ -611,15 +627,15 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 </ul>
 <p>The kick and the first snare are best left on time: they are what the rest leans on.</p>
 <p>The whole song's <b>GROOVE</b> works on the Drum Lab's note like any other. For one drum, use <b>DELAY</b>.</p>
-<h2 id="17-drum-lab-rolls-bars-3">Working in bars</h2>
-<figure><img src="img/17-drum-lab-rolls-bars-2.png" width="1408" height="461" style="width:98%" alt="Copying bars" loading="lazy"><figcaption>Copying bars</figcaption></figure>
+<h2 id="17-drum-lab-rolls-bars-4">Working in bars</h2>
+<figure><img src="img/17-drum-lab-rolls-bars-3.png" width="1408" height="461" style="width:98%" alt="Copying bars" loading="lazy"><figcaption>Copying bars</figcaption></figure>
 <ul>
 <li><b>BAR 1</b> to <b>BAR 8</b> choose the bar you see.</li>
 <li><b>COPY BAR</b>, <b>PASTE BAR</b> and <b>CLEAR BAR</b> work on that bar alone. They take all 16 lanes, the hidden ones too, with everything in their steps.</li>
 <li>You can paste into any bar of any pattern in the kit. It asks before it replaces steps.</li>
 <li><b>FOLLOW</b> moves the view along as the pattern plays.</li>
 </ul>
-<h2 id="17-drum-lab-rolls-bars-4">Longer patterns fill themselves</h2>
+<h2 id="17-drum-lab-rolls-bars-5">Longer patterns fill themselves</h2>
 <p>Press <b>2 BARS</b> on a one-bar pattern and the second bar is a copy of the first. From two bars to four you get 1 2 1 2. So you never start from an empty bar.</p>
 <ol start="1">
 <li>Make one good bar.</li>
@@ -627,7 +643,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <li>Pick <b>BAR 4</b> and change only that: a roll, one kick fewer.</li>
 </ol>
 <p>Want them empty instead? <b>MORE</b>, <b>EXTEND WITH EMPTY BARS</b>. Making a pattern shorter asks first if steps would be lost.</p>
-<h2 id="17-drum-lab-rolls-bars-5">Keyboard</h2>
+<h2 id="17-drum-lab-rolls-bars-6">Keyboard</h2>
 <p><code>1</code> to <code>8</code> pick a pattern. <code>Space</code> plays and stops.</p></section><section><h1 id="18-drum-lab-export">Drum Lab: export, bounce and stems</h1>
 <p>Scroll down the Drum Lab's page for <b>EXPORT</b>. It shows what will be made before it makes anything.</p>
 <figure><img src="img/18-drum-lab-export-1.png" width="1560" height="1018" style="width:100%" alt="EXPORT, with its plan" loading="lazy"><figcaption>EXPORT, with its plan</figcaption><ol class="marks"><li><b>TO TRACKER</b> writes ordinary notes and instruments. <b>AS AUDIO</b> makes sound.</li><li>How the drums are shared out over tracks. Press to change.</li><li>What it needs. Here, six tracks and none are free, so nothing can be written yet.</li><li>Adds the tracks it needs.</li><li>The notes it will write.</li></ol></figure>
@@ -639,7 +655,8 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <li>shorten the kick with <b>DECAY</b> or <b>END</b>;</li>
 <li>give each lane its own track;</li>
 <li>or export <b>AS AUDIO</b>.</li>
-</ul></div>
+</ul>
+<p>A roll that fades can be written out when each of its hits has a line of its own, such as 8 hits over 8 steps. Several fading hits inside one line can't be: no tracker command gives each its own level. The app says so. <b>AS AUDIO</b> always works.</p></div>
 <p>Export again without changing anything and the same instruments are used, so they don't pile up.</p>
 <h2 id="18-drum-lab-export-2">As audio</h2>
 <ul>
@@ -736,7 +753,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <h2 id="22-appearance-2">This manual, in the app</h2>
 <p><b>A-</b> and <b>A+</b> at the top of HELP change its text size. <b>LIGHT PAGE</b> switches between dark text on a light page and your colour scheme. Click a picture to see it as large as the page.</p>
 <h2 id="22-appearance-3">Other choices</h2>
-<table><thead><tr><th>In the menu</th><th>What it does</th></tr></thead><tbody><tr><td><b>Interface Size</b></td><td>Everything bigger or smaller</td></tr><tr><td><b>Animated Logo</b></td><td>Slow colour in the logo. Off to start with. It rests while you record</td></tr><tr><td><b>Spectrum / Scopes</b></td><td>The spectrum strip and the tracks' scopes</td></tr><tr><td><b>Side Panels</b></td><td>Which panels show</td></tr><tr><td><b>CRT Effect</b></td><td>Lines and dark corners, like an old monitor. Only a look</td></tr><tr><td><b>Full Screen</b></td><td>The whole display</td></tr></tbody></table></section><section><h1 id="23-live">Playing live</h1>
+<table><thead><tr><th>In the menu</th><th>What it does</th></tr></thead><tbody><tr><td><b>Interface Size</b></td><td>Everything bigger or smaller</td></tr><tr><td><b>Animated Logo</b></td><td>Slow colour through the logo and its name. Off to start with. It rests while you record</td></tr><tr><td><b>Spectrum / Scopes</b></td><td>The spectrum strip and the tracks' scopes</td></tr><tr><td><b>Side Panels</b></td><td>Which panels show</td></tr><tr><td><b>CRT Effect</b></td><td>Lines and dark corners, like an old monitor. Only a look</td></tr><tr><td><b>Full Screen</b></td><td>The whole display</td></tr></tbody></table></section><section><h1 id="23-live">Playing live</h1>
 <h2 id="23-live-1">LIVE MODE</h2>
 <p>Press <b>LIVE</b> (under <b>MORE</b> on the bottom row), or <code>Cmd+7</code>.</p>
 <figure><img src="img/23-live-1.png" width="1560" height="1018" style="width:100%" alt="LIVE MODE" loading="lazy"><figcaption>LIVE MODE</figcaption><ol class="marks"><li><b>Sixteen pads.</b> Each launches a block. The keys <code>1</code> to <code>4</code>, <code>Q</code> to <code>R</code>, <code>A</code> to <code>F</code> and <code>Z</code> to <code>V</code> are the same pads.</li><li>When a new block takes over.</li><li>The pads play an instrument's slices instead.</li><li>Records which blocks you launch. They become the song.</li><li>Hold for an effect on the whole mix. Let go and it stops.</li></ol></figure>

@@ -41,11 +41,12 @@ DrumKit::DrumKit()
     for (int l = 0; l < kDrumLanes; ++l) { auto& in = song.instruments[(size_t) l]; in = Instrument {}; in.amigaPan = false; in.pan = 128; }
     compileAll();
 }
+uint8_t DrumKit::levelOf (int vel) { return (uint8_t) std::clamp ((int) std::lround (vel * 64.0 / 127.0), 1, 64); }
 Cell DrumKit::cellFor (const DrumStep& s, int lane)
 {
     Cell c; if (! s.on()) return c;
     c.note = (uint8_t) std::clamp (37 + (int) s.pitch, 1, (int) kNoteMax); c.instr = (uint8_t) (lane + 1);
-    c.cmd = 0xC; c.param = (uint8_t) std::clamp ((int) std::lround (s.vel * 64.0 / 127.0), 1, 64); c.cmd2 = s.cmd; c.param2 = s.param; return c;
+    c.cmd = 0xC; c.param = levelOf (s.vel); c.cmd2 = s.cmd; c.param2 = s.param; return c;
 }
 void DrumKit::compile (int p)
 {
@@ -56,16 +57,17 @@ void DrumKit::compile (int p)
 }
 int DrumKit::hitsInLine (const DrumPattern& p, int lane, int line, StepTiming& t)
 {
-    t = StepTiming {}; const auto over = [] (const DrumStep& s) { return s.hits > 1 && s.over > 1 ? std::min<int> (s.over, 4) : 1; };
+    t = StepTiming {}; const auto over = [] (const DrumStep& s) { return s.hits > 1 && s.over > 1 ? std::min<int> (s.over, kDrumMaxOver) : 1; };
+    const auto levels = [&t] (const DrumStep& s, int k0) { if (s.shaped()) for (int k = 0; k < t.hits; ++k) t.level[(size_t) k] = levelOf (s.hitVel (k0 + k)); };
     const auto& own = p.at (lane, line);
-    if (own.on() && over (own) == 1) { t.hits = (uint8_t) std::clamp ((int) own.hits, 1, kDrumMaxHits); t.late = (uint8_t) std::clamp ((int) own.late, 0, kDrumMaxLate); return line; }
-    for (int back = 0; back < 4 && line - back >= 0; ++back)
+    if (own.on() && over (own) == 1) { t.hits = (uint8_t) std::clamp ((int) own.hits, 1, kDrumMaxHits); t.late = (uint8_t) std::clamp ((int) own.late, 0, kDrumMaxLate); levels (own, 0); return line; }
+    for (int back = 0; back < kDrumMaxOver && line - back >= 0; ++back)
     {
         const auto& s = p.at (lane, line - back); if (! s.on()) continue;
         const int n = over (s), h = std::clamp ((int) s.hits, 1, kDrumMaxHits); if (back >= n) return -1;
         // hit k is at k * n / h lines from the step: the ones in [back, back + 1)
         const int k0 = (back * h + n - 1) / n, k1 = ((back + 1) * h + n - 1) / n; if (k1 <= k0) return -1;
-        t.hits = (uint8_t) (k1 - k0); t.gap = (float) n / (float) h; t.first = (float) (k0 * n - back * h) / (float) h; return line - back;
+        t.hits = (uint8_t) (k1 - k0); t.gap = (float) n / (float) h; t.first = (float) (k0 * n - back * h) / (float) h; levels (s, k0); return line - back;
     }
     return -1;
 }
@@ -81,6 +83,9 @@ DrumRole DrumKit::roleOf (int l) const
     return DrumRole::Percussion;
 }
 bool Song::usesDrumLabPw12() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw12()) return true; return false; }
+bool Song::usesDrumLabPw13() const { for (const auto& in : instruments) if (in.isDrumLab() && in.kit.get()->needsPw13()) return true; return false; }
+bool DrumPattern::needsPw13() const { for (const auto& s : steps) if (s.on() && (s.hits > 6 || s.shaped() || (s.over != 1 && s.over != 2 && s.over != 4))) return true; return false; }
+bool DrumKit::needsPw13() const { for (const auto& p : pattern) if (p.needsPw13()) return true; return false; }
 bool DrumKit::needsPw12() const
 {
     for (auto r : role) if (r != DrumRole::FromName) return true;

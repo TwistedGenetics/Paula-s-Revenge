@@ -227,5 +227,22 @@ int main()
         }
         check ("in a song with late effects (track, its own track, return, group, instrument, master): in time with the song, at once when it is stopped, the marker with the sound");
     }
+    // 16. (PW.13) rolls of 2 to 16 hits over 1 to 16 steps, flat and fading: every hit struck, at its place and its level; bounced and written out alike, or refused with the reason
+    {
+        for (int over : { 1, 2, 3, 4, 6, 8, 12, 16 }) for (int h = 2; h <= 16; ++h)
+        {
+            auto s = song(); auto& k = kit (*s); auto in = tick(); in.data.resize (30); k.setLane (0, in, "T"); auto& t = k.pattern[0].at (0, 4); t.vel = 127; t.hits = (uint8_t) h; t.over = (uint8_t) over; if (h % 3 == 1) t.shape (30, 120); else if (h % 3 == 2) t.shape (120, 30); k.compile (0); s->blocks[0].at (0, 0) = trig (0); const auto x = play (*s, (int) (L * 30)); const auto got = starts (x); const std::string at = std::to_string (h) + " over " + std::to_string (over);
+            if ((int) got.size() != h) { add (at + ": " + std::to_string (got.size()) + " hits heard"); continue; }
+            double off = 0, wrong = 0, one = 0; for (int q = 0; q < h; ++q) { off = std::max (off, std::abs (got[(size_t) q] - 1 - L * (4 + (double) q * over / h))); double pk = 0; for (int n = got[(size_t) q]; n < got[(size_t) q] + 50; ++n) pk = std::max (pk, (double) std::abs (x.l[(size_t) n])); const double lv = DrumKit::levelOf (t.hitVel (q)); if (q == 0) one = pk / lv; wrong = std::max (wrong, std::abs (pk / lv / one - 1)); }
+            if (off > 2) add (at + ": " + std::to_string (off) + " samples off"); if (wrong > 0.01) add (at + ": a hit's level is " + std::to_string (wrong * 100) + "% off");
+        }
+        // eight hits over eight steps, fading: as eight notes with those velocities, the whole drum each time; played, bounced, copied to another bar, written out
+        auto two = [&] (bool roll, bool inside = false) { auto s = song(); auto& k = kit (*s); auto in = drum (6); in.volEnv = { true, 0.002f, 0.09f, 0.3f, 0.05f }; in.filter = FilterType::LowPass; in.cutoff = 3000; in.filterEnvAmount = 2; k.setLane (0, in, "D"); DrumStep r; r.vel = 120; r.hits = (uint8_t) (inside ? 3 : 8); r.over = (uint8_t) (inside ? 1 : 8); r.shape (20, 120); if (roll) k.pattern[0].at (0, 4) = r; else for (int q = 0; q < 8; ++q) k.pattern[0].at (0, 4 + q).vel = (uint8_t) r.hitVel (q); k.pattern[0].setBar (1, k.pattern[0].bar (0)); k.compile (0); s->blocks[0].at (0, 0) = trig (0); return s; };
+        const int len = (int) (L * 32) - 64; const auto a = two (true), b = two (false); const auto x = play (*a, len); if (peak (x) < 0.05 || apart (x, play (*b, len)) != 0) add ("a fading roll isn't its notes one by one");
+        auto bn = drumBounceSong (*a, LAB, 0); if (apart (x, play (*bn.song, len)) > 1e-5) add ("bounced it differs");
+        DrumExportAsk q; q.instrument = LAB; q.block = 1; q.addTracks = true; { auto w = two (true); const auto pl = planDrumExport (*w, q); if (! pl.ok || ! applyDrumExport (*w, q, pl)) add ("written out: " + (pl.why.empty() ? std::string ("no") : pl.why[0])); else { w->sequence = { 1 }; const auto y = play (*w, len, 512, {}, true); if (apart (x, y) > 1e-5) add ("written out it differs by " + std::to_string (apart (x, y))); } }
+        { auto w = two (true, true); const auto pl = planDrumExport (*w, q); if (pl.ok || pl.why.empty() || pl.why[0].find ("FADES INSIDE ONE LINE") == std::string::npos) add ("a fade inside one line isn't refused"); }
+    }
+    check ("rolls of 2 to 16 hits over 1 to 16 steps, flat, up and down: every hit at its place and level, the whole drum; bounced and written out alike, or refused with the reason");
     std::printf ("%d / %d PASSED\n", checks - failed, checks); return failed ? 1 : 0;
 }

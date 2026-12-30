@@ -360,7 +360,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     auto S = [&] (float v) { return t.s (v); };
     const bool home = st.view == View::Pattern;
     mr.title = { 0, 0, W, S (46) };
-    logoMark.place (mr.title, S (1));   // (PW.10)
     const juce::Rectangle<float> commands (S (12), S (53.5f), W - S (24), S (30.3f));
     mr.nav = { 0, S (92), W, S (48) };
     mr.tools = home ? juce::Rectangle<float> (0, S (140), W, S (31)) : juce::Rectangle<float>();
@@ -376,6 +375,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     {
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
         mr.songBox = juce::Rectangle<float> (juce::jlimit (S (110), W * 0.34f, textW (song, 14) + S (54)), S (30)).withCentre ({ W * 0.5f, S (23) });
+        logoMark.place (mr.title, S (1), mr.songBox.getX());   // (PW.10; PW.13: and the name)
         auto r = mr.title.reduced (S (13), S (6));
         outMeter.stacked = true;
         outMeter.setBounds (r.removeFromRight (S (92)).withSizeKeepingCentre (S (92), S (19)).toNearestInt()); r.removeFromRight (S (4));
