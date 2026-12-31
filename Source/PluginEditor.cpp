@@ -3322,7 +3322,17 @@ void PaulaEditor::guardUnsaved (const juce::String& doing, std::function<void()>
     projects.sheet.show (*this, std::move (c));
 }
 
-void PaulaEditor::openLoadPanel() { loadPanel.show (*this, recentPaths()); }
+void PaulaEditor::openLoadPanel()
+{
+    const auto times = juce::StringArray::fromLines (prv::prefs().getValue ("recentOpened")); std::vector<prv::ui::LoadPanel::Recent> all;
+    for (const auto& p : recentPaths())
+    {
+        const juce::File f (p); juce::Time when = f.getLastModificationTime();   // (one from before the time was kept: when its file was last saved)
+        for (const auto& t : times) if (t.fromFirstOccurrenceOf ("|", false, false) == p) when = juce::Time (t.getLargeIntValue());
+        all.push_back ({ f, when });
+    }
+    loadPanel.show (*this, all);
+}
 
 // (v0.88) a blank canvas: no instruments, one empty block, the mixer as new, 125 BPM
 void PaulaEditor::clearToNewSong()

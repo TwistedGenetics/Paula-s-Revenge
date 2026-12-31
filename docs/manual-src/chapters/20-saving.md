@@ -17,8 +17,8 @@
 ![LOAD](x_load w=1)
 
 - **Double-click** one to open it. **NOT FOUND** means its file has moved.
-- **BROWSE FILES...** opens any song or module.
-- **NEW PROJECT** starts an empty one.
+- **BROWSE FILES** opens any song or module.
+- **NEW SONG** starts an empty one.
 
 If you have changes you haven't saved, it asks before it opens anything.
 

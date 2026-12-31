@@ -9047,7 +9047,7 @@
       "id": "PF-086",
       "date_reported": "2026-12-30",
       "owner_description": "LOAD: the ten latest projects, NEW PROJECT, BROWSE FILES",
-      "technical_description": "LoadPanel, over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not)",
+      "technical_description": "LoadPanel, the owner's approved picture (docs/design/approved-load-screen-2026-12-31), over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not)",
       "category": "Feature",
       "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
       "os": "macOS, M2 Max (owner)",

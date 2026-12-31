@@ -12,7 +12,7 @@
 | 5 | Menu > Animated Logo on, for ten seconds. Then with your own colour scheme. Then off | Colour only inside the mark and the letters, no box. Off: the still logo | |
 | 6 | Save a project a few times. Quit, open the app, change something, SAVE | It saves. No question about another computer | |
 | 7 | SAVE AS, with a name that is taken | One question: replace it or not (on a Mac, the Mac's own) | |
-| 8 | LOAD | Your ten latest projects, the last used first. Double-click opens one. BROWSE FILES opens the usual window | |
+| 8 | LOAD | As your picture. Your ten latest songs, the last opened first. Double-click or OPEN SONG opens one. BROWSE FILES opens the usual window | |
 | 9 | Change something, then LOAD another project | It asks first: SAVE FIRST, DON'T SAVE, CANCEL | |
 | 10 | PHRASES, beside TABLE; press it again | The picked instrument's phrases, then back where you were | |
 | 11 | The navigation row, on several pages | HOME, PARAMS, EDIT, INSTR FX, the instrument, then MIXER, GROUPS, MODULATION, MIXER FX. Nothing moves | |

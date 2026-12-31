@@ -154,6 +154,10 @@ void PaulaEditor::rememberRecent (const juce::File& f)
     list.insert (0, f.getFullPathName());
     while (list.size() > 10) list.remove (list.size() - 1);
     prv::prefs().setValue ("recentSongs", list.joinIntoString ("\n"));
+    auto times = juce::StringArray::fromLines (prv::prefs().getValue ("recentOpened"));   // (PW.15, LOAD's LAST OPENED: "milliseconds|path")
+    for (int i = times.size(); --i >= 0;) { const auto p = times[i].fromFirstOccurrenceOf ("|", false, false); if (p == f.getFullPathName() || ! list.contains (p)) times.remove (i); }
+    times.insert (0, juce::String (juce::Time::currentTimeMillis()) + "|" + f.getFullPathName());
+    prv::prefs().setValue ("recentOpened", times.joinIntoString ("\n"));
     prv::prefs().saveIfNeeded();
 }
 

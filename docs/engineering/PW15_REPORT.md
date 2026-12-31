@@ -36,7 +36,7 @@
 |---|---|---|
 | **Logo** (PB-050, NEW-111) | macOS colours text letter by letter through a mask. The space between the words has no shape, so no mask, and the colour filled the box | The letters are one shape. Only a Mac can confirm it |
 | **Save question** (PB-051, NEW-112) | After a restart the app knew the file's name but not what it had saved, so the first save took its own file for another computer's | The open project never asks. If something else did change the file, that version is kept aside first and the status line says so. A taken name: OVERWRITE, RENAME / SAVE AS, CANCEL |
-| **LOAD** (PF-086) | | The ten latest, missing ones said, NEW PROJECT, BROWSE FILES, CANCEL. Also: opening a project never asked about unsaved changes, only NEW did. Now every way does; NEW still asks when everything is saved, too |
+| **LOAD** (PF-086) | | Jamie's approved picture (31 Dec, docs/design/approved-load-screen-2026-12-31): NEW SONG, BROWSE FILES, RECENT SONGS with when each was last opened, CANCEL, OPEN SONG. Missing ones said. Also: opening a project never asked about unsaved changes, only NEW did. Now every way does; NEW still asks when everything is saved, too |
 | **PHRASES** (PG-047), **navigation** (PG-048) | | As the brief says, the same on every page at three window sizes |
 | **NEW-014** | No song files from earlier builds to test against | Files written by PW.8, 9, 11, 12, 13 and 14 themselves, read and written again to the byte. v1 to v36 are left |
 | Anti-click with a written fade (E3x, EFx) | The old sound went into two tails, twice as loud for a moment | One |
@@ -53,7 +53,7 @@ CHOPPAGE's own code wasn't changed. The question came from Paula's save, also wi
 
 ## 4. Limits
 - On a Mac, SAVE AS uses the Mac's save window, which asks in its own words about a taken name. Paula's question comes where that window can't have asked. Asking twice would be worse.
-- LOAD: no picture of an approved design is in the repository or came with the brief. It is built from the brief's list in the app's existing dialogue style. **Jamie: if you approved a drawing, send it.**
+- LOAD uses the app's own lettering, which is narrower than the picture's.
 - A Drum Lab lane still cuts its own last hit, and rolls and E9x still restart a sound without a release: as before.
 - A sound with a long release, on a track with more than six notes inside it: the quietest release ends early, over 5 ms.
 
