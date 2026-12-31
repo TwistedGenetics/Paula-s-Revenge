@@ -2718,6 +2718,20 @@
    "class_note": "For the owner before anyone else is given the app; not a hindrance to his own use (PW.16). The notices are in the app now."
   },
   {
+   "id": "NEW-117",
+   "title": "With ANTI-CLICK on, a note repeated inside its line still clicks",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)",
+   "disposition": "CONFIRMED",
+   "evidence": "PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.",
+   "plan": "Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Written as a study switch on pw/pb008-lengths (PB_008_LENGTH_STUDY.md), off. Not in the app until reviewed and approved.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "INVESTIGATE",
+   "class_note": "PB-008 length study (31 Dec 2026): measured, the correction written behind a study switch; waits for ChatGPT's review and Jamie."
+  },
+  {
    "id": "NEW-104",
    "title": "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo",
    "priority": "L",

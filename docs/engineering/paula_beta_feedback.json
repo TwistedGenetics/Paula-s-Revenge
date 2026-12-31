@@ -2440,6 +2440,11 @@
           "date": "2026-12-31",
           "status": "Reproduced",
           "note": "Owner, PW.15 test 16 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s4): \"There still some clicking on some samples, it goes with 2ms but this isnt good for drums so we are looking into it.\" Investigation of 0.2 to 2 ms ordered; no default and no new setting until it is reviewed"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Reproduced",
+          "note": "Length study done (pw/pb008-lengths, PB_008_LENGTH_STUDY.md): 1 ms raised cosine is the shortest that leaves no click in the drum cases; a soft deep bass keeps a thump at 1 and at 2 ms (NOTE RELEASE is the tool for it); E9x and R repeats get no fade (NEW-117). For review and listening; nothing changed in the app"
         }
       ]
     },
