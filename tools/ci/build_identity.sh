@@ -10,7 +10,7 @@
 set -euo pipefail
 excluded='^(STATUS[.]md|TASK[.]md|CLAUDE[.]md|[.]github/delivery-request[.]txt|docs/(engineering|tasks|gui)/.*|docs/design/.*)$'
 although='^docs/design/table-help/'   # (built into the app)
-JUCE=51d11a2be6d5c97ccf12b4e5e827006e19f0555a   # 8.0.4
+JUCE=e929d107f59a7d14d826236bbe66fcc4ee46fdc8   # 8.0.18-security
 
 relevant() { awk -F'\t' -v x="$excluded" -v k="$although" '$NF !~ x || $NF ~ k'; }
 listing() { git -c core.quotepath=off ls-tree -r "$1" | relevant; }

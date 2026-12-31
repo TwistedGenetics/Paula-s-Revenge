@@ -136,7 +136,7 @@ namespace
             tf = juce::Typeface::createSystemTypefaceFor (data, (size_t) size);
             if (tf != nullptr)
                 if (auto gH = tf->getNominalGlyphForCodepoint ('H'))
-                    cap = std::max (0.2f, tf->getGlyphBounds (kind, (int) *gH).getHeight());
+                    cap = std::max (0.2f, tf->getGlyphBounds ((int) *gH).getHeight() * tf->getMetrics (kind).heightToPoints);   // JUCE 8.0.18: bounds come per point, not per unit of height
         }
         const G* glyph (juce::juce_wchar c)
         {
@@ -146,9 +146,7 @@ namespace
             if (auto gi = tf->getNominalGlyphForCodepoint (c); gi && *gi != 0)
             {
                 g.index = (int) *gi;
-                juce::Array<int> glyphs; juce::Array<float> xs;
-                tf->getGlyphPositions (kind, juce::String::charToString (c), glyphs, xs);
-                g.adv = xs.size() > 1 ? xs[xs.size() - 1] : 0.0f;
+                g.adv = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (tf).withMetricsKind (kind).withHeight (100.0f)), juce::String::charToString (c)) / 100.0f;
             }
             auto& slot = cache[c] = g;
             return slot.adv > 0 ? &slot : nullptr;

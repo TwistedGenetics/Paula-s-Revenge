@@ -15,7 +15,7 @@ else()
     include(FetchContent)
     FetchContent_Declare(JUCE
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG        8.0.4
+        GIT_TAG        8.0.18-security
         GIT_SHALLOW    TRUE)
     FetchContent_MakeAvailable(JUCE)
 endif()
@@ -393,51 +393,23 @@ target_compile_definitions(PaulasRevenge PUBLIC
     JUCE_WASAPI=1
     JUCE_DIRECTSOUND=1)
 
-# ASIO (Windows, v0.89): with -DPRV_ASIO_SDK=<the ASIO SDK folder> (the build fetches it from Steinberg; see build.yml),
-# the app can play through an interface's ASIO driver - straight to the hardware, past Windows' sound processing.
-# ASIO is a trademark and software of Steinberg Media Technologies GmbH (used under Steinberg's ASIO licence agreement)
-set(PRV_ASIO_SDK "" CACHE PATH "The Steinberg ASIO SDK folder (Windows): builds in ASIO")
-# (Windows candidate, 14 Dec 2026) the SDK is pinned to 2.3.4 (2025-10-15), the version Test Build 3 built with: its interface
-# declares long, which JUCE 8.0.4's ASIO code is written against (Steinberg's newer SDKs declare ASIOInt32 and do not compile
-# with it). asio.h and asiosys.h are pinned by SHA-256 of their text (line endings ignored: an archive may carry CRLF);
-# iasiodrv.h by its interface (copies differ in their include lines), its hash printed so it can be recorded against
-# Steinberg's archive. Anything else stops the configure: an SDK is either the pinned one or not used.
-# PRV_REQUIRE_ASIO=ON (distribution builds): no ASIO stops the configure - no ASIO-less Windows package by accident.
-option(PRV_REQUIRE_ASIO "Windows: stop if ASIO can't be built in (distribution builds)" OFF)
-set(PRV_ASIO_PINNED_VERSION "2.3.4")
-set(PRV_ASIO_PIN_asio.h    "6d83d9b6815d21c002b055c628860e8b0a1ca94c5ae1d9d18f137e308ba98096")
-set(PRV_ASIO_PIN_asiosys.h "387fc21d036c3f39d7f74704bebb1e9cfe0bd8564ccd48088827162b06afe583")
-function(prv_asio_text_sha256 file out)
-    file(READ "${file}" t)
-    string(REPLACE "\r" "" t "${t}")
-    string(SHA256 h "${t}")
-    set(${out} "${h}" PARENT_SCOPE)
-endfunction()
+# ASIO (Windows): the app can play through an interface's ASIO driver - straight to the hardware, past Windows' sound processing.
+# (PW.17, NEW-053) Since 8.0.11 JUCE carries Steinberg's ASIO headers itself (modules/juce_audio_devices/native/asio): nothing is downloaded or
+# pinned here any more, and the version is JUCE's. ASIO is a trademark and software of Steinberg Media Technologies GmbH; its licence is beside
+# those headers, and an app given to others needs Steinberg's agreement (the owner's to sign).
+option(PRV_ASIO "Windows: build in ASIO, with the headers that come with JUCE" OFF)
+# PRV_REQUIRE_ASIO=ON (distribution builds): ASIO is built in, or the configure stops - no ASIO-less Windows package by accident.
+option(PRV_REQUIRE_ASIO "Windows: ASIO must be built in (distribution builds)" OFF)
 set(PRV_ASIO_ON OFF)
-if(WIN32 AND PRV_ASIO_SDK)
-    set(_asio "${PRV_ASIO_SDK}/common")
-    foreach(f asio.h asiosys.h iasiodrv.h)
-        if(NOT EXISTS "${_asio}/${f}")
-            message(FATAL_ERROR "ASIO: ${_asio}/${f} is missing - not the pinned ASIO SDK ${PRV_ASIO_PINNED_VERSION}")
-        endif()
-    endforeach()
-    foreach(f asio.h asiosys.h)
-        prv_asio_text_sha256("${_asio}/${f}" h)
-        if(NOT h STREQUAL "${PRV_ASIO_PIN_${f}}")
-            message(FATAL_ERROR "ASIO: ${f} is not ASIO SDK ${PRV_ASIO_PINNED_VERSION}'s (text SHA-256 ${h}, pinned ${PRV_ASIO_PIN_${f}})")
-        endif()
-    endforeach()
-    file(READ "${_asio}/iasiodrv.h" _iasio)
-    if(_iasio MATCHES "ASIOInt32" OR NOT _iasio MATCHES "getChannels\\(long \\*numInputChannels, long \\*numOutputChannels\\)")
-        message(FATAL_ERROR "ASIO: iasiodrv.h is not ASIO SDK ${PRV_ASIO_PINNED_VERSION}'s interface (JUCE 8.0.4 needs its long declarations)")
+if(WIN32 AND (PRV_ASIO OR PRV_REQUIRE_ASIO))
+    get_target_property(_ad juce::juce_audio_devices INTERFACE_JUCE_MODULE_PATH)
+    if(EXISTS "${_ad}/juce_audio_devices/native/asio/iasiodrv.h")
+        set(PRV_ASIO_ON ON)
+        message(STATUS "ASIO: on - the headers that come with JUCE ${JUCE_VERSION}")
+        target_compile_definitions(PaulasRevenge PUBLIC JUCE_ASIO=1 PRV_ASIO_SDK_VERSION="JUCE ${JUCE_VERSION}")
     endif()
-    prv_asio_text_sha256("${_asio}/iasiodrv.h" _ih)
-    set(PRV_ASIO_ON ON)
-    message(STATUS "ASIO: on - ASIO SDK ${PRV_ASIO_PINNED_VERSION} (${PRV_ASIO_SDK}); asio.h, asiosys.h as pinned; iasiodrv.h text SHA-256 ${_ih}")
-    target_compile_definitions(PaulasRevenge PUBLIC JUCE_ASIO=1 PRV_ASIO_SDK_VERSION="${PRV_ASIO_PINNED_VERSION}")
-    target_include_directories(PaulasRevenge PRIVATE "${_asio}")
 elseif(WIN32)
-    message(STATUS "ASIO: off (no PRV_ASIO_SDK)")
+    message(STATUS "ASIO: off (PRV_ASIO is off)")
 endif()
 if(WIN32 AND PRV_REQUIRE_ASIO AND NOT PRV_ASIO_ON)
     message(FATAL_ERROR "ASIO: required (PRV_REQUIRE_ASIO=ON) but not built in - a Windows package without ASIO is never distributed")

@@ -120,7 +120,7 @@ void NotesPanel::show (bool fb)
     for (auto* b : { &bugBtn, &featureBtn, &guiBtn, &exportBtn, &imageBtn, &captureBtn, &zipBtn }) b->setVisible (fb);
     if (fb) startTimerHz (5); else stopTimer();   // (the images follow the cursor's entry)
     loading = true;
-    box.setText (fb ? feedbackFile().loadFileAsString() : juce::String::fromUTF8 (proc.song.notes.c_str()), false);
+    box.setText (fb ? feedbackFile().loadFileAsString().removeCharacters ("\r") : juce::String::fromUTF8 (proc.song.notes.c_str()).removeCharacters ("\r"), false);   // JUCE 8.0.18 no longer takes the CRs out itself
     // (PW-WP3) as many letters as the song's bytes hold - never one that would be cut when it is saved
     struct Limit : juce::TextEditor::InputFilter
     {
@@ -443,7 +443,7 @@ void NotesPanel::songNotesReplaced()
 {
     if (! isVisible() || feedback) return;
     loading = true;
-    box.setText (juce::String::fromUTF8 (proc.song.notes.c_str()), false);
+    box.setText (juce::String::fromUTF8 (proc.song.notes.c_str()).removeCharacters ("\r"), false);
     loading = false;
     box.moveCaretToEnd();
     repaint();
