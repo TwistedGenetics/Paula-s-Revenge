@@ -28,7 +28,7 @@ Click above 2 kHz, the worst of 16 cutting places, dBFS, raised cosine. In brack
 | Break slice, cut on the hit | - | -16 | -16 (-0.1) | -16 (-0.2) | -16 (-0.4) |
 
 - **On a kick the "click" is part of its attack.** Snares, hats and breaks lose little, and gain nothing.
-- **Shapes** differ by 1 to 5 dB. At 0.5 ms a straight line is best on bass (-38); fast rise keeps up to 0.7 dB more of the first millisecond. No shape changes the answer.
+- **Shapes** differ by 1 to 5 dB. At 0.5 ms a straight line is best on bass (-38); fast rise keeps up to 0.8 dB more of the first millisecond. No shape changes the answer.
 - **A zero crossing isn't enough by itself:** in stereo the other side is elsewhere. Where the crossing is real, -45, close to the bass's own.
 - **What the app has:** VOL ENVELOPE on, ATK 1 ms: -35. ATK 2 ms: -42, better than any start fade here. FADE IN in the sample editor does it for good.
 - **A side effect to know:** when the next sample carries on exactly where the last stopped, any fade is heard more than the cut: bass -45 OFF, -16 with 1 ms under it, -23 with a 0.2 ms start as well. Such joints are rare in a sequence (Sxx slices end by themselves, and aren't affected). One more reason against fades nobody asked for.
