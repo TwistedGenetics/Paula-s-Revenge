@@ -14,6 +14,7 @@ SAVE's limit: between its last look and the rename there is still an instant. No
 
 ## 2. NEW-014: finished
 A song file for **every format, 1 to 49**. Formats 1 to 42 were written by their own builds, compiled again from this repository's history (37 was frozen earlier). Today's app reads the same 3,485 values those builds read, saves them without loss and plays them. A planted wrong value is caught.
+**What that proves, exactly** (added at PW.18, ChatGPT's review): one song a format, filled with what that format brought; the values listed in `Tests/FrozenDump.h` are compared, the song is saved and read again, and it plays. Not every possible setting of every format was tried.
 Not compared: how the old builds sounded. That was changed on purpose since.
 
 ## 3. PW.15's review points

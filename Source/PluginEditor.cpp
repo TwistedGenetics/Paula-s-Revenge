@@ -3323,7 +3323,9 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         const bool isKnown = ! file.exists() || (known.isNotEmpty() ? first == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2));
         bool go = true;
         juce::String held = first;   // what the file held when it was looked at here, or when it was kept
-        if (changed == Changed::Look && ! isKnown)
+        // (PW.18, ChatGPT's review of PW.17) it is there, but what it holds can't be read: nobody can say whose it is, so nothing is put over it
+        if (changed == Changed::Look && file.exists() && first.isEmpty()) { r.why = "ITS FILE IS THERE BUT CAN'T BE READ, SO IT WASN'T REPLACED: NOTHING WAS SAVED. USE SAVE AS"; go = false; }
+        else if (changed == Changed::Look && ! isKnown)
         {
             const auto aside = keptAsideFolder(); aside.createDirectory(); const auto keep = aside.getNonexistentChildFile (file.getFileNameWithoutExtension() + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M"), ".prv", false);
             if (prv::filesafe::copyNew (file, keep, r.why, {}, &held)) { if (known.isNotEmpty() || knownTime != juce::Time()) r.keptOther = keep.getFileName(); }   // (never read or written by this app that it knows of: kept all the same, but not called changed)
@@ -3334,7 +3336,10 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
             prv::beforeSongSave (*extras);
             auto lastLook = [&]() -> juce::String
             {
-                if (changed == Changed::Ignore || (file.existsAsFile() ? prv::sha256Of (file) : juce::String()) == held) return {};
+                if (changed == Changed::Ignore) return {};
+                const bool there = file.exists(); const auto now = there ? prv::sha256Of (file) : juce::String();
+                if (there && now.isEmpty()) return "ITS FILE CAN'T BE READ ANY MORE, SO IT WASN'T REPLACED: NOTHING WAS SAVED. USE SAVE AS";
+                if (now == held) return {};
                 r.changed = true;
                 return "IT WAS CHANGED WHILE IT WAS BEING SAVED";
             };

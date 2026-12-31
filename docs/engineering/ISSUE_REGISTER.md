@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **117**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **118**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 154 |
+| CONFIRMED | 155 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **117**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 49 |
+| CORRECTED | 50 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -224,6 +224,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-115](#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | G2 | OPEN |
 | [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | OPEN |
+| [NEW-118](#new-118) | SAVE could put a song over a file that is there but can't be read | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1915,7 +1916,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 - **Location (verified):** `Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)`
 - **Evidence:** PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.
-- **Plan:** Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Written as a study switch on pw/pb008-lengths (PB_008_LENGTH_STUDY.md), off. Not in the app until reviewed and approved.
+- **Plan:** Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Written on its own branch, pw/new-117 (3fa5a54): Player::repeatTail. Not in the release candidate until reviewed and approved. RET in a TABLE starts a sample again the same way: seen, not changed.
+
+## NEW-118
+
+**SAVE could put a song over a file that is there but can't be read** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp startSaving; Source/project/FileSafe.cpp sha256Of`
+- **Evidence:** ChatGPT's review of PW.17, 31 Dec 2026: checked. With the file's contents not known from before and its date as expected, a file that couldn't be read counted as unchanged, both at the start and at the last look, and was replaced.
+- **Plan:** It isn't replaced: nothing is saved, it says so, and SAVE AS is the way on. The same when it can't be read any more just before the new one takes its place.
 
 ## NEW-104
 

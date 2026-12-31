@@ -1,15 +1,15 @@
 # Release candidate: readiness and checklist
-31 December 2026, PW.16. Kept up to date until 1.0. No new test framework: every line uses what exists.
+31 December 2026, PW.18. Kept up to date until 1.0. **Where RC1 stands now, and the build's own checklist: [RC1_READINESS.md](RC1_READINESS.md).** No new test framework: every line uses what exists.
 
 ## 1. Is it ready? Ten areas
 **Verdict: the code is close; the proof on a Mac isn't there yet.** Nothing known loses work or stops the music. What is missing is a whole Mac test and Jamie's own use, not development.
 
 | Area | Evidence | Risk that is left |
 |---|---|---|
-| Samples and instruments | `engine.pw15`; 152 heritage renders; engine.all | The bass clicks: corrected and measured, not yet confirmed by Jamie |
-| Save, load, recovery | Formats 1 to 49 opened and compared; damaged, full-disk and mid-save changes planted; autosave recovery | Low. The last look before the rename leaves an instant nobody can close |
+| Samples and instruments | `engine.pw15`; 152 heritage renders; engine.all | PW.15's 23 passes include the bass. Some of his samples still click: PB-008 |
+| Save, load, recovery | One song of each format, 1 to 49: selected stored values compared, saved, read again and played (not every possible setting); a file that can't be read is never replaced; damaged, full-disk and mid-save changes planted; autosave recovery | Low. The last look before the rename leaves an instant nobody can close |
 | Plug-in hosting | Real VST3 test plug-ins and Apple's AUs (whole Mac test at PW.9); Serum by Jamie | A plug-in that crashes takes the app with it: autosave brings the song back |
-| Latency and compensation | Processor and engine tests; NEW-110 corrected | What Jamie heard late after changing projects was never reproduced here. His test decides |
+| Latency and compensation | Processor and engine tests; NEW-110 corrected | Passed in his PW.15 test |
 | Sequencer timing | Late and early notes accepted; swing, micro-timing tests | Low |
 | Modulation and automation | Exports equal live (NEW-108); routes and copies accepted | Fast modulation follows the sound card's buffer. Known and written down; exact timing is research |
 | Export and bounce | WAV, stems, MP3, CV compared with live | MP3 encoder on Jamie's own Mac |

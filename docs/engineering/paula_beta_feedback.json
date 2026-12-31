@@ -2445,6 +2445,11 @@
           "date": "2026-12-31",
           "status": "Reproduced",
           "note": "Length study done (pw/pb008-lengths, PB_008_LENGTH_STUDY.md): 1 ms raised cosine is the shortest that leaves no click in the drum cases; a soft deep bass keeps a thump at 1 and at 2 ms (NOTE RELEASE is the tool for it); E9x and R repeats get no fade (NEW-117). For review and listening; nothing changed in the app"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Reproduced",
+          "note": "PW.18 (PB_008_FINAL_ANTICLICK.md): starts and endings measured too. No start fade and no new controls recommended for 1.0; 1 ms the working choice, 2 ms at a sample's abrupt end as now; E9x and R corrected on pw/new-117 for review. Nothing changed in the app. New listening files sent to Jamie; his decision on new songs is open."
         }
       ]
     },
