@@ -206,6 +206,7 @@ public:
         // (WP7 / D3, SMOOTH FX MOVES) DECAY (in its log), TONE and LOW CUT glide across the block when they moved
         moves.begin();
         rDecay.begin (std::log (t60), moves.enhanced); rTone.begin (spring[0].lp.a, moves.enhanced); rLow.begin (inHp.a, moves.enhanced);
+        double gAt = -1.0; float gOf[3] {};
         for (int k = 0; k < n; ++k)
         {
             moves.step (k, n);
@@ -219,6 +220,7 @@ public:
             x += drip * 1.5f * emph.hp (x);   // the "drip": the attack pushed into the springs
             const float kd = 1.0f + 5.0f * drive;
             x = os.process (x, [kd] (float v) { return satK (v, kd); });
+            if (t60k != gAt) { gAt = t60k; for (int j = 0; j < 3; ++j) gOf[j] = (float) std::pow (10.0, -3.0 * (kLen[j] * 0.001) / t60k); }   // (PW.17, PR-PERF-011)
             const float a = -(0.38f + 0.45f * drip);
             const double wob = 0.0004 * sr * lfo.sine();
             float out[3];
@@ -226,7 +228,7 @@ public:
             {
                 auto& sp = spring[j];
                 const double len = kLen[j] * 0.001 * sr;
-                const float g = (float) std::pow (10.0, -3.0 * (kLen[j] * 0.001) / t60k);
+                const float g = gOf[j];
                 float v = 0.5f * x + sp.fb * g;
                 for (auto& ap : sp.ap) v = ap.process (v, a);
                 sp.d.write (flushDenormal (v));

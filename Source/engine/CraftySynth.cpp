@@ -146,13 +146,16 @@ struct CraftySynth::Impl
             presetNow = preset;
             sent.assign (t.params.size(), -1);
         }
-        for (size_t k = 1; k < t.params.size(); ++k)
-        {
-            const int v = std::clamp ((int) std::lround (values[k]), 0, 127);
-            if (sent[k] == v) continue;
-            sent[k] = v;
-            cr_inst_param (inst.get(), (uint32_t) t.crId[k], (uint32_t) v);
-        }
+        for (size_t k = 1; k < t.params.size(); ++k) one (t, k);
+    }
+    // (PW.17, PR-PERF-017) one control moved: only that one is looked at
+    void apply (size_t k) { const auto& t = table(); if (values.size() != t.params.size()) return; if ((int) std::lround (values[0]) != presetNow) apply(); else if (k > 0) one (t, k); }
+    template <class T> void one (const T& t, size_t k)
+    {
+        const int v = std::clamp ((int) std::lround (values[k]), 0, 127);
+        if (sent[k] == v) return;
+        sent[k] = v;
+        cr_inst_param (inst.get(), (uint32_t) t.crId[k], (uint32_t) v);
     }
     void handle (const Ev& e)
     {
@@ -234,14 +237,14 @@ void CraftySynth::setParameter (int i, float v01)
     const auto& ps = craftyParams();
     if (i <= 0 || i >= (int) ps.size()) return;
     d->values[(size_t) i] = ps[(size_t) i].toValue (v01);
-    d->apply();
+    d->apply ((size_t) i);
 }
 
 float CraftySynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? builtinParamBase (craftyParams(), i, d->base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
 
 void CraftySynth::restoreParameter (int i)
 {
-    if (i > 0 && i < (int) d->values.size()) { d->values[(size_t) i] = d->base[(size_t) i]; d->apply(); }
+    if (i > 0 && i < (int) d->values.size()) { d->values[(size_t) i] = d->base[(size_t) i]; d->apply ((size_t) i); }
 }
 
 void CraftySynth::setValues (const std::vector<float>& v)

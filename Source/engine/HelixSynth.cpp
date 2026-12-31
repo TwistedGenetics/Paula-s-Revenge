@@ -317,24 +317,27 @@ struct HelixSynth::Impl
             std::fill (applied.begin(), applied.end(), std::numeric_limits<float>::quiet_NaN());
             for (int s = 0; s < 2; ++s) tableNow[s] = -1;
         }
-        for (size_t i = 1; i < t.params.size(); ++i)
+        for (size_t i = 1; i < t.params.size(); ++i) one (t, i);
+    }
+    // (PW.17, PR-PERF-017) one control moved: only that one is looked at (with the preset as it was, the others are as they were left)
+    void apply (size_t i) { const auto& t = table(); if (values.size() != t.params.size()) return; if ((int) std::lround (values[0]) != presetNow) apply(); else if (i > 0) one (t, i); }
+    template <class T> void one (const T& t, size_t i)
+    {
+        if (applied[i] == values[i]) return;
+        applied[i] = values[i];
+        const int hi = t.helixIndex[i];
+        if (hi == helix::P_A_TABLE || hi == helix::P_B_TABLE)
         {
-            if (applied[i] == values[i]) continue;
-            applied[i] = values[i];
-            const int hi = t.helixIndex[i];
-            if (hi == helix::P_A_TABLE || hi == helix::P_B_TABLE)
+            const int s = hi == helix::P_A_TABLE ? 0 : 1, idx = (int) std::lround (values[i]);
+            if (idx != tableNow[s])
             {
-                const int s = hi == helix::P_A_TABLE ? 0 : 1, idx = (int) std::lround (values[i]);
-                if (idx != tableNow[s])
-                {
-                    tableNow[s] = idx;
-                    engine.params().set (hi, (float) idx);
-                    wantIndex[s].store (idx, std::memory_order_release);   // (the dispatcher asks the library)
-                }
-                continue;
+                tableNow[s] = idx;
+                engine.params().set (hi, (float) idx);
+                wantIndex[s].store (idx, std::memory_order_release);   // (the dispatcher asks the library)
             }
-            engine.params().set (hi, toHelix (t.params[i], hi, values[i]));
+            return;
         }
+        engine.params().set (hi, toHelix (t.params[i], hi, values[i]));
     }
 };
 
@@ -405,14 +408,14 @@ void HelixSynth::setParameter (int i, float v01)
     const auto& ps = helixParams();
     if (i <= 0 || i >= (int) ps.size()) return;   // (PRESET isn't a knob)
     d->values[(size_t) i] = ps[(size_t) i].toValue (v01);
-    d->apply();
+    d->apply ((size_t) i);
 }
 
 float HelixSynth::parameterBase (int i) const { return i > 0 && i < (int) d->values.size() ? builtinParamBase (helixParams(), i, d->base[(size_t) i]) : -1.0f; }   // (MOD-V4: its 0 .. 1 position)
 
 void HelixSynth::restoreParameter (int i)
 {
-    if (i > 0 && i < (int) d->values.size()) { d->values[(size_t) i] = d->base[(size_t) i]; d->apply(); }
+    if (i > 0 && i < (int) d->values.size()) { d->values[(size_t) i] = d->base[(size_t) i]; d->apply ((size_t) i); }
 }
 
 void HelixSynth::setValues (const std::vector<float>& v)

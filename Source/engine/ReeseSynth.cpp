@@ -252,12 +252,12 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
         v.pitch += v.glideStep;
         if ((v.glideStep > 0 && v.pitch >= v.target) || (v.glideStep < 0 && v.pitch <= v.target)) { v.pitch = v.target; v.glideStep = 0; }
     }
-    if (v.bendEnv < -0.0005f) v.bendEnv *= (float) std::exp (-1.0 / std::max (1.0, p[BendTime] * 0.001 * sr * 0.3));
+    if (v.bendEnv < -0.0005f) v.bendEnv *= (float) mBend (-1.0 / std::max (1.0, p[BendTime] * 0.001 * sr * 0.3), [] (double x) { return std::exp (x); });
     else v.bendEnv = 0;
     const int wobTarget = (int) std::lround (p[WobTarget]);
     const float wobAmt = wobNow * p[WobbleDepth] * 0.01f;
     const double semis = v.pitch + v.bendEnv + bend + p[Octave] * 12.0f + (wobTarget == TPitch ? wobAmt * 12.0f : 0.0f);
-    const double hz = 440.0 * std::pow (2.0, (semis - 69.0) / 12.0);
+    const double hz = 440.0 * v.mHz ((semis - 69.0) / 12.0, [] (double x) { return std::pow (2.0, x); });
     const int n = std::clamp ((int) std::lround (p[Voices]), 1, kOsc);
     const bool hoover = std::lround (p[Type]) == Hoover;
     const int wave = (int) std::lround (p[OscWave]);
@@ -282,7 +282,7 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
             if (std::abs (v.driftTo[o] - v.drift[o]) < 0.02f) v.driftTo[o] = rnd();
         }
         cents += v.drift[o] * drift * 25.0f;
-        double f = hz * std::pow (2.0, cents / 1200.0) * (1.0 + 0.0007 * o);   // (a hair apart even at 0)
+        double f = hz * v.mDet[o] (cents / 1200.0, [] (double x) { return std::pow (2.0, x); }) * (1.0 + 0.0007 * o);   // (a hair apart even at 0)
         // STACK: every other one an octave up, down, or a fifth up
         if ((o & 1) == 1 && stack != 0) f *= stack == 1 ? 2.0 : stack == 2 ? 0.5 : 1.4983;
         const double dt = std::min (0.45, f / sr);
@@ -314,13 +314,14 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
     // steady tone; a square goes through the filter with the rest (it's part of the buzz)
     float subOut = 0;
     {
-        const double subHz = 440.0 * std::pow (2.0, (v.pitch + v.bendEnv + bend + p[Octave] * 12.0f - 69.0) / 12.0);
+        const double subHz = 440.0 * v.mSub ((v.pitch + v.bendEnv + bend + p[Octave] * 12.0f - 69.0) / 12.0, [] (double x) { return std::pow (2.0, x); });
         const double dt = (subHz * (std::lround (p[SubOctave]) >= 1 ? 0.25 : 0.5)) / sr;
         v.phSub += dt; if (v.phSub >= 1.0) v.phSub -= 1.0;
         int shape = (int) std::lround (p[SubShape]);
         if (shape == 0) shape = hoover ? 3 : 1;
         float s;
-        if (shape == 3) { double t2 = v.phSub + 0.5; if (t2 >= 1.0) t2 -= 1.0; s = 0.5f * (saw (v.phSub, dt) - saw (t2, dt)); }
+        if (p[SubLevel] == 0.0f) s = 0.0f;   // (PW.17, PR-PERF-003: not heard, not worked out; its phase runs on)
+        else if (shape == 3) { double t2 = v.phSub + 0.5; if (t2 >= 1.0) t2 -= 1.0; s = 0.5f * (saw (v.phSub, dt) - saw (t2, dt)); }
         else if (shape == 2) { double q = v.phSub + 0.25; if (q >= 1.0) q -= 1.0; s = (float) (q < 0.5 ? 4.0 * q - 1.0 : 3.0 - 4.0 * q); }   // (from 0, like the sine)
         else s = (float) std::sin (kTwoPiR * v.phSub);
         s *= p[SubLevel] * 0.01f;
@@ -332,14 +333,14 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
     switch (v.stage)
     {
         case 1: v.env += (float) (1.0 / std::max (1.0, p[Attack] * 0.001 * sr)); if (v.env >= 1.0f) { v.env = 1.0f; v.stage = 2; } break;
-        case 2: v.env = sus + (v.env - sus) * (float) std::exp (-1.0 / std::max (1.0, p[Decay] * 0.001 * sr * 0.3)); break;
-        case 3: v.env *= (float) std::exp (-1.0 / std::max (1.0, p[Release] * 0.001 * sr * 0.3));
+        case 2: v.env = sus + (v.env - sus) * (float) mDecay (-1.0 / std::max (1.0, p[Decay] * 0.001 * sr * 0.3), [] (double x) { return std::exp (x); }); break;
+        case 3: v.env *= (float) mRelease (-1.0 / std::max (1.0, p[Release] * 0.001 * sr * 0.3), [] (double x) { return std::exp (x); });
                 if (v.env < 0.00003f) { v.env = 0; v.stage = 0; } break;
         default: break;
     }
     const int atk = std::max (1, (int) (sr * p[EnvAttack] * 0.001));
     if (v.tick < atk) { v.fenv += (1.0f - v.fenv) * std::min (1.0f, 1.92f / (float) atk); ++v.tick; }   // (2 MS: as before v0.82)
-    else v.fenv *= (float) std::exp (-1.0 / std::max (1.0, p[FilterDecay] * 0.001 * sr * 0.3));
+    else v.fenv *= (float) mFilter (-1.0 / std::max (1.0, p[FilterDecay] * 0.001 * sr * 0.3), [] (double x) { return std::exp (x); });
     // the filter: its cutoff from CUTOFF, the envelope, KEY TRACK, the wobble (worked out every 16 samples)
     const int mode = (int) std::lround (p[FilterMode]);
     if (v.upd-- <= 0 || v.a1 == 0 || v.mode != mode)

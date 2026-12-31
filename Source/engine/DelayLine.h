@@ -29,6 +29,7 @@ struct DelayLine
     {
         if (l.empty()) return;
         delay = std::clamp (delay, 0, mask);
+        if (delay == 0) { write (L, R, n); return; }   // (PW.17, PR-PERF-008: what comes out is what went in; only the history is kept)
         for (int i = 0; i < n; ++i)
         {
             l[(size_t) w] = L[i];
@@ -45,7 +46,11 @@ struct DelayLine
     void write (const float* L, const float* R, int n)
     {
         if (l.empty()) return;
-        for (int i = 0; i < n; ++i) { l[(size_t) w] = L[i]; r[(size_t) w] = R[i]; w = (w + 1) & mask; }
+        for (int i = 0; i < n;)
+        {
+            const int m = std::min (n - i, mask + 1 - w);
+            std::copy (L + i, L + i + m, l.begin() + w); std::copy (R + i, R + i + m, r.begin() + w); w = (w + m) & mask; i += m;
+        }
         held = std::min (mask + 1, held + n);
     }
     // (CP11 review A) the last n samples written (this block), read `delay` behind - for a crossfade from an old latency

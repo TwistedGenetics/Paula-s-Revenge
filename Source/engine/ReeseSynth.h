@@ -10,6 +10,7 @@
 // Plays through the synth rack like SUB (pluginKey "SYN:REESE"). Plain C++, unit tested.
 #pragma once
 
+#include "Memo.h"
 #include "EventQueue.h"
 #include "BuiltinSynths.h"
 
@@ -99,11 +100,13 @@ private:
         int   order = 0, tick = 0, upd = 0;
         float drift[kOsc] {}, driftTo[kOsc] {};   // (each oscillator's wander)
         int   mode = 0;                 // (the filter type its coefficients are for)
+        Memo  mHz, mSub, mDet[kOsc];    // (PW.17: the pitches' powers of two)
     };
     static constexpr int kVoices = 6;
     Voice voices[kVoices];
     NoteStack held;
     int pendingRelease = -1;
+    Memo mBend, mDecay, mRelease, mFilter;   // (PW.17: the envelopes' steps)
     float bend = 0; int bendRange = 2;
     int orderCount = 0;
     double move = 0, wob = 0, pwmPh = 0;   // the LFOs
