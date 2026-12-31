@@ -1,0 +1,30 @@
+ 1/29 Test  #4: files.robustness .................   Passed   55.80 sec
+ 2/29 Test  #5: engine.drumlab ...................   Passed  148.09 sec
+ 3/29 Test  #6: engine.drumlabfile ...............   Passed    7.92 sec
+ 4/29 Test  #7: engine.pw14 ......................   Passed   73.47 sec
+ 5/29 Test  #8: engine.pw15 ......................   Passed   11.18 sec
+ 6/29 Test  #9: engine.pw16 ......................   Passed    2.56 sec
+ 7/29 Test #10: files.project ....................   Passed    9.18 sec
+ 8/29 Test #11: engine.mp3 .......................   Passed    1.19 sec
+ 9/29 Test #12: app.processor ....................   Passed   46.19 sec
+10/29 Test #13: app.pb002 ........................   Passed    0.97 sec
+11/29 Test #14: app.pb004 ........................   Passed    0.11 sec
+12/29 Test #15: app.new022 .......................   Passed    0.03 sec
+13/29 Test #16: app.new030 .......................   Passed    0.03 sec
+14/29 Test #17: app.new030lifetime ...............   Passed    1.21 sec
+15/29 Test #18: app.tablepreview .................   Passed    0.07 sec
+16/29 Test #19: app.stack512 .....................   Passed    0.01 sec
+17/29 Test #20: app.tablepublish .................   Passed    0.59 sec
+18/29 Test #21: app.tb6browse ....................   Passed    0.56 sec
+19/29 Test #22: app.monitor ......................   Passed    0.38 sec
+20/29 Test #23: app.mf007taps ....................   Passed    0.15 sec
+21/29 Test #24: app.mftelemetry ..................   Passed    0.39 sec
+22/29 Test #26: study.pb008sr ....................   Passed    1.00 sec
+23/29 Test #41: engine.firstuse ..................   Passed    9.44 sec
+24/29 Test #42: instruments.integration ..........   Passed    8.87 sec
+25/29 Test #43: beta.journeys ....................   Passed   96.64 sec
+26/29 Test #44: drums.rehit ......................   Passed   30.61 sec
+27/29 Test #45: engine.notetiming ................   Passed    1.17 sec
+28/29 Test #46: heritage.baseline ................   Passed    2.15 sec
+29/29 Test #47: engine.all .......................   Passed  607.07 sec
+100% tests passed, 0 tests failed out of 29

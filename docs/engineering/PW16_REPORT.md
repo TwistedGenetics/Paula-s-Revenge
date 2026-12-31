@@ -35,8 +35,17 @@ Not compared: how the old builds sounded. That was changed on purpose since.
 - **Old skins' code:** RETIRED_SKIN_REMOVAL_PLAN.md. About 7 hours, pictures compared pixel for pixel after each step. It waits for PW.8's four lines (PG-044, PF-069, PF-070, PG-045).
 - **Release candidate:** RELEASE_CANDIDATE_CHECKLIST.md: ten areas, blockers, ten steps, five decisions.
 
-## 6. Tests (Linux, on `COMMIT`)
-TESTS
+## 6. Tests (Linux, on `fd4a9f3`; only documents changed after it)
+| | |
+|---|---|
+| Whole interface test | 2384 of 2384 |
+| Engine, format, hosting, project and export suites (GCC) | 53 of 53, the 152 heritage renders among them |
+| Clang with FMA, as Apple's compiler does | 29 of 29 |
+| 300 random old songs, engine before and after | The same bits |
+| Changed pages on displays 681 and 743 high | 15 of 15 at each |
+| `engine.pw16`, new | 4 of 4 |
+
+`engine.pw16` showed as "not run" in the first GCC run because it hadn't been built there; built, it passes. Mac: **NOT RUN**, none of this package.
 
 ## 7. Where things stand
 Feedback register: 185 entries; 178 of 180 wanted are implemented, 74 accepted, 104 waiting for Jamie's word. That count is unchanged: this package adds no features.
