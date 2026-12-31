@@ -17,7 +17,6 @@ namespace
 
 LivePage::LivePage (PaulaProcessor& p) : proc (p)
 {
-    Theme::markDarkPage (*this);
     setWantsKeyboardFocus (true);
     setOpaque (true);
     for (auto* b : { &closeBtn, &blocksBtn, &slicesBtn, &quantBtn, &recBtn, &visualsBtn, &playBtn, &stopBtn, &pageDown, &pageUp }) addAndMakeVisible (*b);

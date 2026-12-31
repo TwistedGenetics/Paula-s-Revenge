@@ -24,7 +24,7 @@ double Spectrum::axisHi() const
     const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
     return std::min (16000.0, rate * 0.45);
 }
-bool Spectrum::traceStyle() const { return onlyInstrument >= 0 && modern::appliesTo (*this) && modern::live().polar(); }
+bool Spectrum::traceStyle() const { return onlyInstrument >= 0; }
 int Spectrum::columns() const { return traceStyle() ? std::max (16, (int) plotArea().getWidth()) : kBands; }
 
 void Spectrum::restart()
@@ -118,7 +118,7 @@ bool Spectrum::barsStyle()
 {
     return prv::prefs().getBoolValue ("spectrumBars", true);
 }
-bool Spectrum::isModernStyle() const { return modern::appliesTo (*this); }
+bool Spectrum::isModernStyle() const { return true; }
 void Spectrum::setBarsStyle (bool on) { prv::prefs().setValue ("spectrumBars", on); prv::prefs().saveIfNeeded(); }
 
 juce::Rectangle<float> Spectrum::plotArea() const
@@ -219,7 +219,7 @@ void Spectrum::paintModern (juce::Graphics& g)
     if (onlyInstrument >= 0)
     {
         const juce::String txt = "INSTRUMENT " + juce::String::toHexString (onlyInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " ONLY";
-        const auto f = t.polar() ? t.label (17) : t.label (13);
+        const auto f = t.label (17);
         auto box = juce::Rectangle<float> (juce::GlyphArrangement::getStringWidth (f, txt) + t.s (16), t.s (24)).withPosition (inner.getX(), inner.getY());
         g.setColour (t.screen.withAlpha (0.85f)); g.fillRoundedRectangle (box, t.s (3));
         modern::paint::text (g, txt, box, f, t.text, juce::Justification::centred);
@@ -228,45 +228,7 @@ void Spectrum::paintModern (juce::Graphics& g)
 
 void Spectrum::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this)) { paintModern (g); return; }
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    auto r = getLocalBounds().toFloat();
-    g.fillAll (sk.bg);
-
-    auto inner = r.reduced (px * 2, px * 2);
-    // a faint grid: 100 Hz, 1 kHz, 10 kHz stronger, the steps between them lighter; levels across
-    {
-        const double rate = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
-        const double lo = 40.0, hi = std::min (16000.0, rate * 0.45);
-        auto xOf = [&] (double hz) { return inner.getX() + inner.getWidth() * (float) (std::log (hz / lo) / std::log (hi / lo)); };
-        for (double hz : { 50.0, 200.0, 500.0, 2000.0, 5000.0 })
-        { g.setColour (sk.rule.withAlpha (0.35f)); g.fillRect (xOf (hz), inner.getY(), 1.0f, inner.getHeight()); }
-        for (double hz : { 100.0, 1000.0, 10000.0 })
-        { g.setColour (sk.rule.withAlpha (0.7f)); g.fillRect (xOf (hz), inner.getY(), 1.0f, inner.getHeight()); }
-        for (int k = 1; k < 4; ++k)
-        { g.setColour (sk.rule.withAlpha (0.25f)); g.fillRect (inner.getX(), inner.getY() + inner.getHeight() * (float) k / 4.0f, inner.getWidth(), 1.0f); }
-        if (inner.getHeight() >= PixelFont::textHeight (px) * 4)
-            for (auto [hz, t] : { std::pair<double, const char*> { 100.0, "100" }, { 1000.0, "1K" }, { 10000.0, "10K" } })
-                PixelFont::draw (g, t, xOf (hz) + px * 2, inner.getBottom() - PixelFont::textHeight (px) - px, px, sk.dim);
-    }
-    // the analyser: a smooth line, the fill fading under it, the peak hold above (in the spectrum's colour, or RAINBOW)
-    {
-        const std::vector<float> lv = levels01(), pk = peaks01();
-        drawAnalyser (g, inner, lv, pk, [] (float x01) { return meters::spectrum (juce::roundToInt (x01 * (kBands - 1)), kBands); });
-    }
-    g.setColour (sk.dim);
-    g.fillRect (inner.getX(), inner.getBottom(), inner.getWidth(), 1.0f);
-    if (overlay) overlay (g, inner);
-    if (onlyInstrument >= 0)
-    {
-        const juce::String t = "INSTRUMENT " + juce::String::toHexString (onlyInstrument + 1).toUpperCase().paddedLeft ('0', 2) + " ONLY";
-        auto box = juce::Rectangle<float> (PixelFont::textWidth (t, px) + px * 4, px * 10).withPosition (inner.getX(), inner.getY());
-        g.setColour (sk.bg);
-        g.fillRect (box);
-        PixelFont::draw (g, t, box.getX() + px * 2, box.getY() + px * 1.5f, px, sk.text);
-    }
-    Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f));
+    paintModern (g); return;
 }
 
 void OutputMeter::tick()
@@ -282,54 +244,30 @@ void OutputMeter::tick()
 void OutputMeter::paint (juce::Graphics& g)
 {
     auto toFrac = [] (float v) { return meterDbToPos (juce::Decibels::gainToDecibels (v, -60.0f)); };
-    if (modern::appliesTo (*this))
+    // (UI-2) L and R: segmented, the accent (or the colour picked for the meters), amber and red at the top, a peak hold
+    const auto& t = modern::live();
+    auto row = getLocalBounds().toFloat();
+    const float half = (row.getWidth() - t.s (30)) / 2;
+    const auto col = meters::vuChoice() == meters::count() - 1 ? t.accent : meters::vu (0);
+    if (stacked)
     {
-        // (UI-2) L and R: segmented, the accent (or the colour picked for the meters), amber and red at the top, a peak hold
-        const auto& t = modern::live();
-        auto row = getLocalBounds().toFloat();
-        const float half = (row.getWidth() - t.s (30)) / 2;
-        const auto col = meters::vuChoice() == meters::count() - 1 ? t.accent : meters::vu (0);
-        if (stacked)
-        {
-            const float rowH = row.getHeight() / 2;
-            for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
-            {
-                auto line = row.removeFromTop (rowH);
-                if (PixelFont::polar) { modern::paint::meter (g, line.reduced (t.s (2), 0).withSizeKeepingCentre (line.getWidth() - t.s (4), std::max (3.0f, rowH - t.s (2))), t, toFrac (v), toFrac (hold), col); continue; }   // (PW.7: the approved top bar - two lines, no letters)
-                modern::paint::text (g, name, line.removeFromLeft (t.s (22)), t.label (t.polar() ? 18 : 14.5f), t.fieldLabel, juce::Justification::centredLeft);
-                modern::paint::meter (g, line.withSizeKeepingCentre (line.getWidth(), std::min (t.s (12), rowH - t.s (5))), t, toFrac (v), toFrac (hold), col);
-            }
-            return;
-        }
-        int i = 0;
+        const float rowH = row.getHeight() / 2;
         for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
         {
-            modern::paint::text (g, name, row.removeFromLeft (t.s (26)), t.label (t.polar() ? 21 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);
-            auto m = row.removeFromLeft (half - t.s (26)).withSizeKeepingCentre (half - t.s (26), t.s (14)).reduced (t.s (1.5f), 0);
-            modern::paint::meter (g, m, t, toFrac (v), toFrac (hold), col);
-            if (i++ == 0) row.removeFromLeft (t.s (30));
+            auto line = row.removeFromTop (rowH);
+            modern::paint::meter (g, line.reduced (t.s (2), 0).withSizeKeepingCentre (line.getWidth() - t.s (4), std::max (3.0f, rowH - t.s (2))), t, toFrac (v), toFrac (hold), col); continue;
         }
         return;
     }
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    auto area = getLocalBounds().toFloat();
-    const float labelW = px * PixelFont::kCellW * 1.5f;
-    const float half = (area.getWidth() - px * 2) / 2.0f;
     int i = 0;
     for (auto [v, hold, name] : { std::tuple<float, float, const char*> { l, holdL, "L" }, { r, holdR, "R" } })
     {
-        auto cell = juce::Rectangle<float> (area.getX() + (half + px * 2) * (float) i++, area.getY(), half, area.getHeight());
-        PixelFont::drawLeft (g, name, cell.withWidth (labelW), px, Theme::ink);
-        auto bar = cell.withTrimmedLeft (labelW).reduced (0, area.getHeight() * 0.22f);
-        g.setColour (sk.bg);
-        g.fillRect (bar);
-        g.setColour (toFrac (v) > 0.84f ? sk.hot : meters::vu (3));
-        g.fillRect (bar.withWidth (bar.getWidth() * toFrac (v)));
-        g.setColour (sk.text);
-        g.fillRect (bar.getX() + bar.getWidth() * toFrac (hold) - 1.0f, bar.getY(), 2.0f, bar.getHeight());
-        Theme::bevel (g, bar, false, 1.0f);
+        modern::paint::text (g, name, row.removeFromLeft (t.s (26)), t.label (21.0f), t.fieldLabel, juce::Justification::centredLeft);
+        auto m = row.removeFromLeft (half - t.s (26)).withSizeKeepingCentre (half - t.s (26), t.s (14)).reduced (t.s (1.5f), 0);
+        modern::paint::meter (g, m, t, toFrac (v), toFrac (hold), col);
+        if (i++ == 0) row.removeFromLeft (t.s (30));
     }
+    return;
 }
 void Spectrum::mouseDown (const juce::MouseEvent& e)
 {

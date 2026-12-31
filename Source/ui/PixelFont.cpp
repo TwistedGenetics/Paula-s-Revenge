@@ -165,22 +165,7 @@ namespace
         }
     };
     Face& monoFace() { static Face f (PrvFonts::JetBrainsMonoBold_ttf, PrvFonts::JetBrainsMonoBold_ttfSize); return f; }
-    Face& sansFace()
-    {
-        static Face inter (PrvFonts::InterSemiBold_ttf, PrvFonts::InterSemiBold_ttfSize);
-        static Face space (PrvFonts::SpaceGroteskBold_ttf, PrvFonts::SpaceGroteskBold_ttfSize);
-        static Face barlow (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize);
-        static Face nunito (PrvFonts::NunitoExtraBold_ttf, PrvFonts::NunitoExtraBold_ttfSize);
-        static Face montserrat (PrvFonts::MontserratBold_ttf, PrvFonts::MontserratBold_ttfSize);
-        switch (PixelFont::sans)
-        {
-            case PixelFont::Montserrat:      return montserrat;
-            case PixelFont::SpaceGrotesk:    return space;
-            case PixelFont::BarlowCondensed: return barlow;
-            case PixelFont::Nunito:          return nunito;
-            default:                         return inter;
-        }
-    }
+    Face& sansFace() { static Face f (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize); return f; }
 
     float snapTo (float v) { return std::round (v * PixelFont::snapScale) / PixelFont::snapScale; }
 
@@ -228,30 +213,6 @@ juce::String PixelFont::forScreen (const juce::String& text)
     return out;
 }
 
-void PixelFont::addText (juce::RectangleList<float>& list, const juce::String& rawText, float x, float y, float px)
-{
-    const auto& t = table();
-    const auto text = forScreen (rawText);
-    x = std::round (x * snapScale) / snapScale;
-    y = std::round (y * snapScale) / snapScale;
-    for (auto ch : text)
-    {
-        juce::juce_wchar c = ch;
-        if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
-        if (c > 0 && c < 128)
-            for (auto& r : t.glyphs[c].runs)
-            {
-                // each edge on a whole screen pixel: crisp even when a font pixel is 2.5 of them
-                const float x0 = std::round ((x + (float) r.getX() * px) * snapScale) / snapScale;
-                const float x1 = std::round ((x + (float) r.getRight() * px) * snapScale) / snapScale;
-                const float y0 = std::round ((y + (float) r.getY() * px) * snapScale) / snapScale;
-                const float y1 = std::round ((y + (float) (r.getY() + 1) * px) * snapScale) / snapScale;
-                list.addWithoutMerging ({ x0, y0, x1 - x0, y1 - y0 });
-            }
-        x += kCellW * px;
-    }
-}
-
 namespace
 {
     // monospaced: each character centred on its pixel cell, never wider than it
@@ -281,7 +242,7 @@ namespace
     // (PW.7, POLAR) the words in Barlow at their own widths; symbols the typeface hasn't, drawn at the capitals' height
     float polarWords (juce::Graphics* g, const juce::String& text, float x, float base, float px, juce::Colour c)
     {
-        static Face barlow (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize);
+        auto& barlow = sansFace();
         const float cap = PixelFont::polarHeight (px) * 0.583f, s = cap / barlow.cap, sym = cap / 7.0f, track = s * 0.012f, x0 = x;
         juce::GlyphArrangement ga; juce::Path p;
         const auto* fnt = barlow.tf != nullptr ? &barlow.font (s, 1.0f) : nullptr;
@@ -296,122 +257,33 @@ namespace
     }
     void drawMono (juce::Graphics& g, const juce::String& text, float x, float y, float px, juce::Colour c)
     {
-        if (PixelFont::polar) { polarWords (&g, text, x, snapTo (y + 3.5f * px + PixelFont::polarHeight (px) * 0.2915f), px, c); return; }
-        juce::GlyphArrangement ga; juce::Path pix;
-        addMono (ga, pix, text, x, y, px);
-        g.setColour (c);
-        ga.draw (g);
-        if (! pix.isEmpty()) g.fillPath (pix);
+        polarWords (&g, text, x, snapTo (y + 3.5f * px + PixelFont::polarHeight (px) * 0.2915f), px, c);
     }
 
-    // proportional (labels): the natural widths, squeezed only if it would be wider than the pixel text
+    // labels, centred or from the left of an area
     void drawSans (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c, bool centred)
     {
-        if (PixelFont::polar)
-        {
-            // (never wider than its place: a size smaller, as far as it stays readable)
-            float w = PixelFont::polarWidth (text, px);
-            if (w > area.getWidth() && w > 0) { px *= std::max (0.78f, area.getWidth() / w); w = PixelFont::polarWidth (text, px); }
-            polarWords (&g, text, centred ? area.getCentreX() - w * 0.5f : area.getX(), snapTo (area.getCentreY() + PixelFont::polarHeight (px) * 0.2915f), px, c);
-            return;
-        }
-        auto& F = sansFace();
-        const float s = capFor (px) / F.cap;
-        const float cell = PixelFont::kCellW * px;
-        float w = 0;
-        for (auto ch : text)
-        {
-            if (pixelOnly (ch)) { w += cell; continue; }
-            if (auto* G = F.glyph (ch)) w += G->adv * s;
-            else w += ch == ' ' ? cell * 0.55f : cell;
-        }
-        const float room = PixelFont::textWidth (text, px) - px;
-        const float sx = (w > room && w > 0) ? room / w : 1.0f;
-        w *= sx;
-        const float h = 7.0f * px;
-        float x = snapTo (centred ? area.getCentreX() - w * 0.5f : area.getX());
-        const float y = snapTo (area.getCentreY() - h * 0.5f);
-        const float base = snapTo (y + h);
-        juce::GlyphArrangement ga; juce::Path p;
-        const auto* fnt = F.tf != nullptr ? &F.font (s, sx) : nullptr;
-        for (auto ch : text)
-        {
-            if (pixelOnly (ch)) { addPixelGlyph (p, ch, x + (cell * sx - 5 * px) * 0.5f, y, px); x += cell * sx; continue; }
-            if (auto* G = fnt != nullptr ? F.glyph (ch) : nullptr)
-            {
-                if (ch != ' ') ga.addGlyph (juce::PositionedGlyph (*fnt, ch, G->index, snapTo (x), base, G->adv * s * sx, false));
-                x += G->adv * s * sx;
-            }
-            else
-            {
-                if (ch != ' ') addPixelGlyph (p, ch, x, y, px);
-                x += (ch == ' ' ? cell * 0.55f : cell) * sx;
-            }
-        }
-        g.setColour (c);
-        ga.draw (g);
-        if (! p.isEmpty()) g.fillPath (p);
+        // (never wider than its place: a size smaller, as far as it stays readable)
+        float w = PixelFont::polarWidth (text, px);
+        if (w > area.getWidth() && w > 0) { px *= std::max (0.78f, area.getWidth() / w); w = PixelFont::polarWidth (text, px); }
+        polarWords (&g, text, centred ? area.getCentreX() - w * 0.5f : area.getX(), snapTo (area.getCentreY() + PixelFont::polarHeight (px) * 0.2915f), px, c);
     }
 }
 
-void PixelFont::addText (TextList& list, const juce::String& text, float x, float y, float px)
-{
-    if (smooth) addMono (list.glyphs, list.path, forScreen (text), x, y, px);
-    else addText (list.rects, text, x, y, px);
-}
-
-void PixelFont::draw (juce::Graphics& g, const juce::String& text, float x, float y, float px, juce::Colour c)
-{
-    if (smooth) { drawMono (g, forScreen (text), x, y, px, c); return; }
-    juce::RectangleList<float> list;
-    addText (list, text, x, y, px);
-    g.setColour (c);
-    g.fillRectList (list);
-}
-
-void PixelFont::drawCentred (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c)
-{
-    if (smooth) { drawSans (g, forScreen (text), area, px, c, true); return; }
-    const float w = textWidth (text, px) - px; // drop trailing spacing column
-    const float h = 7 * px;
-    draw (g, text, std::round (area.getCentreX() - w * 0.5f), std::round (area.getCentreY() - h * 0.5f), px, c);
-}
-
-void PixelFont::drawLeft (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c)
-{
-    if (smooth) { drawSans (g, forScreen (text), area, px, c, false); return; }
-    const float h = 7 * px;
-    draw (g, text, std::round (area.getX()), std::round (area.getCentreY() - h * 0.5f), px, c);
-}
+void PixelFont::addText (TextList& list, const juce::String& text, float x, float y, float px) { addMono (list.glyphs, list.path, forScreen (text), x, y, px); }
+void PixelFont::draw (juce::Graphics& g, const juce::String& text, float x, float y, float px, juce::Colour c) { drawMono (g, forScreen (text), x, y, px, c); }
+void PixelFont::drawCentred (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c) { drawSans (g, forScreen (text), area, px, c, true); }
+void PixelFont::drawLeft (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c) { drawSans (g, forScreen (text), area, px, c, false); }
 
 float PixelFont::polarHeight (float px) { return px * 5.2f; }   // (3: 15.6, the reference's 13 px)
 float PixelFont::polarWidth (const juce::String& text, float px) { return polarWords (nullptr, text, 0, 0, px, {}); }
 
-float PixelFont::labelWidth (const juce::String& text0, float px)
+float PixelFont::labelWidth (const juce::String& text, float px) { return polarWidth (text, px) + px; }
+float PixelFont::keyWidth (const juce::String& text0, float px)
 {
-    if (polar) return polarWidth (text0, px) + px;
-    if (! smooth) return textWidth (text0, px);
-    const auto text = forScreen (text0);
-    auto& F = sansFace();
-    const float s = capFor (px) / F.cap;
-    const float cell = kCellW * px;
-    float w = 0;
-    for (auto ch : text)
-    {
-        if (pixelOnly (ch)) { w += cell; continue; }
-        if (auto* G = F.glyph (ch)) w += G->adv * s;
-        else w += ch == ' ' ? cell * 0.55f : cell;
-    }
-    return std::min (w + px, textWidth (text0, px));
-}
-
-juce::Font PixelFont::face (int which, float height)
-{
-    const int was = sans;
-    sans = which;
-    auto& f = sansFace();
-    sans = was;
-    return f.font (height, 1.0f);
+    const auto text = forScreen (text0); auto& F = sansFace(); const float s = capFor (px) / F.cap, cell = kCellW * px; float w = 0;
+    for (auto ch : text) { const auto* G = pixelOnly (ch) ? nullptr : F.glyph (ch); w += G != nullptr ? G->adv * s : pixelOnly (ch) || ch != ' ' ? cell : cell * 0.55f; }
+    return std::min (w + px, (float) text.length() * cell);
 }
 
 float PixelFont::fitPx (int chars, float width, float maxPx)

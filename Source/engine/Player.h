@@ -491,7 +491,7 @@ private:
         // heard leaves no tail); the natural-termination guard's decision (-1 not yet, 0 no, 1 yes), length and gain
         bool   sounded = false;
         int8_t endGuard = -1;
-        int    endGuardLen = 0;
+        int    endGuardLen = 0, startAt = 0, startLen = 0;   // (start...: PW.18 study)
         float  endGuardGain = 1.0f;
         // (v0.99) TABLE: the instrument whose table runs with this note (-1 none), the row, ticks to the next,
         // what its rows have set (semitones from the note, level 0-64) and each row's loops left (-1 not started)
@@ -809,6 +809,9 @@ public:
     // stopAtOnset: the release ends before a sharp onset that the outgoing sample's own data shows coming inside it (the
     // "flam" at break slice points), never shorter than 0.5 ms
     // (PB-008 study, 31 Dec 2026) the repeats inside a line - E9x and the R roll - start the sample again without a new note, so the fade above never sees them. On: what they cut fades as well. Off: the default, and what the app runs
+    void setStartStudy (double ms, int shape, bool edgeOnly) { startStudyMs = ms; startStudyShape = shape; startStudyEdge = edgeOnly; }   // (PW.18 study)
+    void setEndGuardShapeStudy (bool straight, bool always) { endGuardStraight = straight; endGuardAlways = always; }
+    int  startsFaded = 0;
     void setTailStudyRepeats (bool on) { tailStudyRepeats = on; }
     void setTailStudyOptions (bool skipUnsounded, bool stopAtOnset) { tailStudySkipUnsounded = skipUnsounded; tailStudyOnset = stopAtOnset; }
     // (PW.14, PB-008) ANTI-CLICK as reviewed on 30 Dec 2026: CLEAN alone, whatever is asked - a replaced note 1 ms (or 2, the song's choice), a note-off 5 ms, STOP 5 ms, a sample
@@ -874,7 +877,8 @@ private:
     bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0);
     int8_t tailCh[kTailPool] {};
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
-    bool tailStudyRepeats = false;
+    bool tailStudyRepeats = true; double startStudyMs = 0.0; int startStudyShape = 1; bool startStudyEdge = false, endGuardStraight = false, endGuardAlways = false;
+    float startGain (Voice& v, const Instrument& in);
     bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false; int antiClickOn = 0; uint32_t gritShutNow = 0; bool gritRoutes = true;
     bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
     bool shutInMixer (int t) const;   // (the NEW-065 study: nothing of track t gets out)
@@ -904,6 +908,7 @@ private:
     uint32_t quickBusy = 0;
     int tailNext[kVoices] = {};
     BlepChannel* blepBank = nullptr;      // (while a tail renders: its own band-limited-step channel)
+    void repeatTail (Voice& v);   // (NEW-117) E9x and R: what the repeat cuts fades under it, with ANTI-CLICK on
     void startTail (Voice& v, int ch, double ms = -1.0, bool written = false);   // v is about to be replaced or cut: its sound carries on in a tail (ms >= 0: the STOP study's release)
     // (PF-007) FADE OUT, written on a step: E3x over x ticks (E30: the rest of the step), EFx over a time. How long, in samples (-1: no fade on it)
     double fadeSamples (const Cell& c, double lateBy) const;

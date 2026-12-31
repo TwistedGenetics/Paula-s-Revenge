@@ -23,7 +23,7 @@ struct DrumLabPage::Render : RenderJob
     }
 };
 
-DrumLabPage::DrumLabPage (PaulaProcessor& p) : proc (p) { setDrumInstrumentTwin(); Theme::markDarkPage (*this); setWantsKeyboardFocus (true); setOpaque (true); body = std::make_unique<Body> (*this); view.setViewedComponent (body.get(), false); view.setScrollBarsShown (true, false); addAndMakeVisible (view); }
+DrumLabPage::DrumLabPage (PaulaProcessor& p) : proc (p) { setDrumInstrumentTwin(); setWantsKeyboardFocus (true); setOpaque (true); body = std::make_unique<Body> (*this); view.setViewedComponent (body.get(), false); view.setScrollBarsShown (true, false); addAndMakeVisible (view); }
 DrumLabPage::~DrumLabPage() { RenderJob::release (std::move (job)); view.setViewedComponent (nullptr, false); }
 DrumLabSynth* DrumLabPage::synth() const { return dynamic_cast<DrumLabSynth*> (const_cast<PaulaProcessor&> (proc).player.synths().at (proc.editorState.instrument)); }
 void DrumLabPage::paint (juce::Graphics& g) { const auto& T = modern::live(); g.fillAll (P::col::of (0x151a22)); auto r = getLocalBounds().toFloat().removeFromTop (T.s (44)); const int i = proc.editorState.instrument; P::pageTitle (g, r.reduced (T.s (12), 0), T, "TWISTED DRUM LAB", isLab() ? "Instrument " + hex2 (i + 1) + ", " + juce::String (proc.song.instruments[(size_t) i].name) : juce::String()); }

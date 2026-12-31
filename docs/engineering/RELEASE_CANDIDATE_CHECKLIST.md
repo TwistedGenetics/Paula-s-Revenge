@@ -20,7 +20,7 @@
 ## 2. Blockers for 1.01.0 Stable
 | | Whose | What it takes |
 |---|---|---|
-| B1 | PW.15's studio results: bass, project change, LOAD, SAVE, logo | Jamie; then corrections, if any |
+| ~~B1~~ | **Cleared, 31 Dec:** PW.15's studio test, 23 PASS, 0 FAIL | - |
 | B2 | The whole native test: not run since PW.9 | Jamie's word for one release-route run, 1.5-2 h of machine time |
 | B3 | His largest real project on his Mac with DIAGNOSTIC open, 1 h (PR-AUD-001) | Jamie |
 | B4 | PB-008 anti-click: a default, or left off for 1.0. Off is a valid answer | Jamie |
@@ -45,7 +45,8 @@
 - **D2. Apple signing and notarisation: put off.** The first start stays "Open Anyway".
 - **D3. The number: 1.01.0 RC1, then 1.01.0 Stable.** The label is set when the candidate's source is frozen (step 3), not before.
 - **D4. macOS first.** Windows goes on by itself and never holds the Mac up.
-- **Still his: D5.** PB-008 (B4), and PW.8's four lines for the old skins' code.
+- **Decided, 31 Dec:** PW.8's four lines are accepted; the old skins' code goes before the candidate. **It has gone** (RETIRED_SKIN_REMOVAL_PLAN.md).
+- **Still his: D5.** PB-008 (B4): how long the fade is, what it covers, and whether new songs start with it.
 
 ## 5. Not for 1.0
 OctaMED playback, the shared MUTATOR core, exact modulation timing, DSP-Lab's 46 studies, speed work (PR-PERF), true-peak metering, a softer STOP (NEW-028), the limiter across a song change (NEW-029),

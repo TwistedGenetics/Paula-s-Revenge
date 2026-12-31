@@ -62,7 +62,7 @@ juce::Rectangle<float> ModGraph::plotArea() const
         const auto& T = modern::live();
         return getLocalBounds().toFloat().withTrimmedTop (toolsRow().getHeight() + T.s (12)).withTrimmedBottom (footRow().getHeight() + T.s (21)).withTrimmedLeft (T.s (42)).withTrimmedRight (T.s (13));
     }
-    if (bankSource && modern::live().polar())   // (PW.7: the approved graph - the curve from edge to edge, its handles inside)
+    if (bankSource)   // (PW.7: the approved graph - the curve from edge to edge, its handles inside)
     {
         const auto& T = modern::live(); const auto all = getLocalBounds().toFloat();
         return all.withTrimmedTop (std::max (T.s (24), all.getHeight() * 0.14f)).withTrimmedBottom (all.getHeight() * 0.12f).reduced (editsPoints() || gmode == Mode::Env ? T.s (7) : 1.0f, 0);
@@ -356,7 +356,7 @@ void ModGraph::paint (juce::Graphics& g)
     const auto& T = M::live();
     const float px = Theme::px;
     const auto all = getLocalBounds().toFloat();
-    const bool pol = bankSource && T.polar();
+    const bool pol = bankSource;
     if (drawEditor()) { paintDraw (g); return; }
     if (pol) M::polar::graph (g, all, T, 8, 4); else M::paint::well (g, all, T, true);
     const auto a = plotArea();
@@ -455,7 +455,7 @@ void ModGraph::paint (juce::Graphics& g)
 }
 
 // ------------------------------------------------------------------------------------------------ (PW.8 B) a bank's DRAW 1-4
-bool ModGraph::drawEditor() const { return bankSource && gmode == Mode::Lfo && md.x.drawn && md.x.numPts >= 2 && modern::live().polar(); }
+bool ModGraph::drawEditor() const { return bankSource && gmode == Mode::Lfo && md.x.drawn && md.x.numPts >= 2; }
 
 // the engine's curve is slow-then-fast above 0, whichever way the slope runs; what is seen is the opposite on a rising slope
 float ModGraph::bendOf (const ModExt& x, int i) { return i < 0 || i + 1 >= x.numPts ? 0.0f : x.pts[i + 1].v >= x.pts[i].v ? 0.0f - x.pts[i].curve : x.pts[i].curve; }

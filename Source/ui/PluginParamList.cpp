@@ -437,104 +437,48 @@ void PluginParamList::paintListBoxItem (int row, juce::Graphics& g, int w, int h
 
 void PluginParamList::resized()
 {
-    if (modern::live().polar() && modern::appliesTo (*this))
-    {
-        // (PW.7) the approved AU/VST page: its name and keys along the top, five dials across it (LEARN under each); ALL PARAMETERS beside them
-        namespace P = modern::polar; const auto& T = modern::live();
-        auto r = getLocalBounds().toFloat().reduced (T.s (9), T.s (8));
-        headArea = r.removeFromTop (T.s (29)); r.removeFromTop (T.s (5));
-        auto h = headArea.withTrimmedRight (T.s (extraKeyW));
-        allBtn.setBounds (h.removeFromRight ((float) P::keyW (T, allBtn.getButtonText())).toNearestInt()); h.removeFromRight (T.s (4));
-        for (juce::Component* c : { (juce::Component*) &search, (juce::Component*) &learnBtn, (juce::Component*) &list }) c->setVisible (wide);
-        listArea = {};
-        if (wide)
-        {
-            listArea = r.getWidth() > T.s (820) ? r.removeFromRight (r.getWidth() * 0.44f) : r.removeFromBottom (r.getHeight() * 0.5f); if (r.getWidth() > T.s (400)) r.removeFromRight (T.s (8));
-            auto top = listArea.removeFromTop (T.s (27)); listArea.removeFromTop (T.s (4));
-            learnBtn.setBounds (top.removeFromRight ((float) P::keyW (T, learnBtn.getButtonText())).toNearestInt()); top.removeFromRight (T.s (4));
-            search.setBounds (top.toNearestInt()); search.applyFontToAllText (T.label (P::css (13)));
-            list.setRowHeight (T.si (28)); list.setBounds (listArea.toNearestInt());
-        }
-        dialsArea = r;
-        auto a = r; a.removeFromBottom (T.s (18));   // (the hint)
-        const float w = a.getWidth() / (float) kHostDials, lh = T.s (24);
-        const float ch = std::min (a.getHeight(), P::cellH (P::dialMax(), T) + lh + T.s (8)), y0 = a.getY() + (a.getHeight() - ch) * 0.5f;
-        for (int k = 0; k < kHostDials; ++k)
-        {
-            auto c = juce::Rectangle<float> (a.getX() + w * (float) k, y0, w, ch);
-            dialLearn[k]->setBounds (c.removeFromBottom (lh).withSizeKeepingCentre (std::min (c.getWidth() - T.s (6), T.s (70)), lh).toNearestInt());
-            c.removeFromBottom (T.s (4));
-            dials[k]->dialLimit = P::dialMax(); dials[k]->setBounds (c.toNearestInt());
-        }
-        return;
-    }
-    for (auto& d : dials) d->dialLimit = 0;
-    const float px = Theme::px;
-    auto r = getLocalBounds().toFloat().reduced (px);
-    // (its keys share the dials' title row while only the dials are shown: the height is the dials')
-    headArea = wide ? r.removeFromTop (px * 10.0f) : r.withHeight (px * 10.0f);
-    auto h = headArea;
-    allBtn.setBounds (h.removeFromRight (px * 52.0f).reduced (px * 0.5f).toNearestInt());
-    fitKeyText (allBtn);
+    // (PW.7) the approved AU/VST page: its name and keys along the top, five dials across it (LEARN under each); ALL PARAMETERS beside them
+    namespace P = modern::polar; const auto& T = modern::live();
+    auto r = getLocalBounds().toFloat().reduced (T.s (9), T.s (8));
+    headArea = r.removeFromTop (T.s (29)); r.removeFromTop (T.s (5));
+    auto h = headArea.withTrimmedRight (T.s (extraKeyW));
+    allBtn.setBounds (h.removeFromRight ((float) P::keyW (T, allBtn.getButtonText())).toNearestInt()); h.removeFromRight (T.s (4));
     for (juce::Component* c : { (juce::Component*) &search, (juce::Component*) &learnBtn, (juce::Component*) &list }) c->setVisible (wide);
-    if (wide)
-    {
-        learnBtn.setBounds (h.removeFromRight (px * 26.0f).reduced (px * 0.5f).toNearestInt());
-        h.removeFromRight (px);
-        search.setBounds (h.removeFromRight (std::min (h.getWidth() * 0.6f, px * 130.0f)).reduced (0, px * 0.5f).toNearestInt());
-        search.applyFontToAllText (modern::live().label (10.0f).withHeight (std::max (16.0f, px * 6.5f)));
-    }
-    if (wide) r.removeFromTop (px);
     listArea = {};
     if (wide)
     {
-        // (beside the dials where there is room for both, else under them)
-        if (r.getWidth() > px * 260.0f) { listArea = r.removeFromRight (r.getWidth() * 0.5f); r.removeFromRight (px * 2.0f); }
-        else { listArea = r.removeFromBottom (r.getHeight() * 0.5f); r.removeFromBottom (px * 2.0f); }
-        list.setRowHeight ((int) std::round (px * 11.0f));
-        list.setBounds (listArea.toNearestInt());
+        listArea = r.getWidth() > T.s (820) ? r.removeFromRight (r.getWidth() * 0.44f) : r.removeFromBottom (r.getHeight() * 0.5f); if (r.getWidth() > T.s (400)) r.removeFromRight (T.s (8));
+        auto top = listArea.removeFromTop (T.s (27)); listArea.removeFromTop (T.s (4));
+        learnBtn.setBounds (top.removeFromRight ((float) P::keyW (T, learnBtn.getButtonText())).toNearestInt()); top.removeFromRight (T.s (4));
+        search.setBounds (top.toNearestInt()); search.applyFontToAllText (T.label (P::css (13)));
+        list.setRowHeight (T.si (28)); list.setBounds (listArea.toNearestInt());
     }
     dialsArea = r;
-    auto a = r.reduced (px * 2.0f);
-    a.removeFromTop (px * 9.0f);   // (its title)
-    const float learnH = px * 9.0f, w = a.getWidth() / (float) kHostDials, hh = std::min (a.getHeight(), px * 84.0f);
+    auto a = r; a.removeFromBottom (T.s (18));   // (the hint)
+    const float w = a.getWidth() / (float) kHostDials, lh = T.s (24);
+    const float ch = std::min (a.getHeight(), P::cellH (P::dialMax(), T) + lh + T.s (8)), y0 = a.getY() + (a.getHeight() - ch) * 0.5f;
     for (int k = 0; k < kHostDials; ++k)
     {
-        auto c = juce::Rectangle<float> (a.getX() + w * (float) k, a.getY(), w, hh).reduced (px, 0);
-        dialLearn[k]->setBounds (c.removeFromBottom (learnH).withSizeKeepingCentre (std::min (c.getWidth(), px * 36.0f), learnH).toNearestInt());
-        c.removeFromBottom (px);
-        dials[k]->dialPx = juce::jlimit (12.0f, 34.0f, std::min (c.getWidth() / px * 0.8f, c.getHeight() / px - 19.0f));
-        dials[k]->setBounds (c.toNearestInt());
+        auto c = juce::Rectangle<float> (a.getX() + w * (float) k, y0, w, ch);
+        dialLearn[k]->setBounds (c.removeFromBottom (lh).withSizeKeepingCentre (std::min (c.getWidth() - T.s (6), T.s (70)), lh).toNearestInt());
+        c.removeFromBottom (T.s (4));
+        dials[k]->dialLimit = P::dialMax(); dials[k]->setBounds (c.toNearestInt());
     }
+    return;
 }
 
 void PluginParamList::paint (juce::Graphics& g)
 {
     namespace M = modern;
     const auto& T = M::live();
-    if (T.polar() && M::appliesTo (*this))
-    {
-        namespace P = M::polar;
-        P::module (g, getLocalBounds().toFloat(), T);
-        auto h = headArea.withRight ((float) allBtn.getX());
-        const auto name = instance() != nullptr ? instance()->getName().toUpperCase() : juce::String ("AU/VST");
-        M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW (ESC CANCELS)" : name + juce::String::fromUTF8 (" \xc2\xb7 HOSTED PARAMETER CONTROLS"), h, T.label (P::css (14)), learnFor >= 0 ? P::col::record : P::col::of (0x56cffa), juce::Justification::centredLeft);
-        if (instance() == nullptr) { g.setColour (P::col::soft); g.setFont (T.label (P::css (13))); g.drawFittedText ("THE PLUG-IN'S PARAMETERS SHOW HERE ONCE IT HAS LOADED", dialsArea.toNearestInt().withHeight (T.si (24)), juce::Justification::centred, 1); }
-        M::paint::text (g, juce::String::fromUTF8 ("FIVE ASSIGNABLE DIALS \xc2\xb7 LEARN, OR RIGHT-CLICK TO CHOOSE A PARAMETER \xc2\xb7 MODULATION AND AUTOMATION STAY IN PAULA"), dialsArea.withTop (dialsArea.getBottom() - T.s (18)), T.label (P::css (11)), P::col::soft, juce::Justification::centredLeft);
-        if (wide) { g.setColour (P::col::input); g.fillRoundedRectangle (listArea, T.s (3)); g.setColour (P::col::inputEdge); g.drawRoundedRectangle (listArea.reduced (0.5f), T.s (3), 1.0f); }
-        return;
-    }
-    g.setColour (juce::Colours::black.withAlpha (0.25f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), Theme::px * 2.0f);
-    const float px = Theme::px;
-    g.setColour (pc (0xff222932)); g.fillRoundedRectangle (dialsArea, px * 1.5f);
-    g.setColour (pc (0xff42606c)); g.drawRoundedRectangle (dialsArea, px * 1.5f, 1.0f);
-    M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW - ESC CANCELS" : juce::String ("ASSIGNABLE PLUG-IN DIALS"), dialsArea.withHeight (px * 10.0f), T.label (px * 6.6f / T.scale), T.text, juce::Justification::centred);
-    if (instance() == nullptr)
-    {
-        g.setColour (T.text.withAlpha (0.6f));
-        g.setFont (T.label (14.0f));
-        g.drawFittedText ("THE PLUG-IN'S PARAMETERS SHOW HERE ONCE IT HAS LOADED", getLocalBounds().reduced ((int) (Theme::px * 4)), juce::Justification::centred, 2);
-    }
+    namespace P = M::polar;
+    P::module (g, getLocalBounds().toFloat(), T);
+    auto h = headArea.withRight ((float) allBtn.getX());
+    const auto name = instance() != nullptr ? instance()->getName().toUpperCase() : juce::String ("AU/VST");
+    M::paint::text (g, learnFor >= 0 ? "PARAM " + juce::String (learnFor + 1) + ": MOVE A CONTROL IN THE PLUG-IN'S WINDOW (ESC CANCELS)" : name + juce::String::fromUTF8 (" \xc2\xb7 HOSTED PARAMETER CONTROLS"), h, T.label (P::css (14)), learnFor >= 0 ? P::col::record : P::col::of (0x56cffa), juce::Justification::centredLeft);
+    if (instance() == nullptr) { g.setColour (P::col::soft); g.setFont (T.label (P::css (13))); g.drawFittedText ("THE PLUG-IN'S PARAMETERS SHOW HERE ONCE IT HAS LOADED", dialsArea.toNearestInt().withHeight (T.si (24)), juce::Justification::centred, 1); }
+    M::paint::text (g, juce::String::fromUTF8 ("FIVE ASSIGNABLE DIALS \xc2\xb7 LEARN, OR RIGHT-CLICK TO CHOOSE A PARAMETER \xc2\xb7 MODULATION AND AUTOMATION STAY IN PAULA"), dialsArea.withTop (dialsArea.getBottom() - T.s (18)), T.label (P::css (11)), P::col::soft, juce::Justification::centredLeft);
+    if (wide) { g.setColour (P::col::input); g.fillRoundedRectangle (listArea, T.s (3)); g.setColour (P::col::inputEdge); g.drawRoundedRectangle (listArea.reduced (0.5f), T.s (3), 1.0f); }
+    return;
 }
 } // namespace prv::ui

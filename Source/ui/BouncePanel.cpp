@@ -530,8 +530,7 @@ bool BouncePanel::keyPressed (const juce::KeyPress& k)
 
 void BouncePanel::resized()
 {
-    const bool mod = modern::appliesTo (*this);
-    const float s = mod ? modern::live().scale : Theme::px / 3.0f;
+    const float s = modern::live().scale;
     auto S = [s] (float v) { return v * s; };
     auto area = getLocalBounds().toFloat().reduced (S (16));
     titleArea = area.removeFromTop (S (52)); area.removeFromTop (S (8));
@@ -586,7 +585,6 @@ void BouncePanel::resized()
 
 void BouncePanel::paint (juce::Graphics& g)
 {
-    const bool mod = modern::appliesTo (*this);
     const juce::String scopeText = "BLOCK " + juce::String (scope.block).paddedLeft ('0', 3) + "   LINES " + juce::String (scope.line0).paddedLeft ('0', 3) + " - "
                                  + juce::String (scope.line1).paddedLeft ('0', 3) + "   TRACKS " + juce::String (scope.track0 + 1) + " - " + juce::String (scope.track1 + 1)
                                  + (hasSelection ? "" : "   (THE WHOLE BLOCK)");
@@ -604,75 +602,57 @@ void BouncePanel::paint (juce::Graphics& g)
     const bool busy = rendering();
     const juce::String opts = what == Highlighted ? "AS BOUNCE ALWAYS DID: 44100 HZ, A PLAIN SAMPLE INSTRUMENT"
                                                   : "TAIL: UNTIL QUIET (-90 DB FOR 1 S, AT MOST 20 S)   THE SESSION'S RATE   STEREO (MONO WHEN BOTH SIDES MATCH)   PLUG-IN DELAY TRIMMED";
-    if (mod)
-    {
-        namespace M = modern;
-        const auto& t = M::live();
-        M::paint::window (g, getLocalBounds().toFloat(), t);
-        auto title = titleArea;
-        M::paint::text (g, "BOUNCE", title.removeFromLeft (t.s (220)), t.label (34), t.text, juce::Justification::centredLeft);
-        M::paint::textFit (g, scopeText, title, t, true, t.muted, juce::Justification::centredRight, t.s (22));
-        M::paint::plate (g, whatArea, t, "WHAT TO BOUNCE");
-        M::paint::plate (g, modeArea, t, what == Highlighted ? "EFFECTS IN IT" : what == Group ? "WHAT IT MAKES" : "MODE");
-        if (what == OneInstrument)
-            for (int k = 0; k < 3; ++k)
-            {
-                g.setFont (t.labelLight (t.s (19))); g.setColour (mode == k ? t.text : t.muted);
-                g.drawFittedText (modeSays[k], modeText[k].reduced (t.s (4), 0).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
-            }
-        else if (what == Group)
-            M::paint::textFit (g, "A NEW INSTRUMENT FROM THE GROUP'S OUTPUT - NOTHING IN THE PATTERN CHANGES (A GROUP HAS NO MODES B OR C: IT HAS NO NOTES OF ITS OWN)",
-                               modeArea.withTrimmedTop (t.s (34)).reduced (t.s (16), t.s (8)).withHeight (t.s (54)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
-        auto happensBox = M::paint::plate (g, happensArea, t, "WHAT HAPPENS").reduced (t.s (12), t.s (6));
-        if (cloneBtn.isVisible()) happensBox.removeFromBottom (t.s (60));
-        M::paint::well (g, happensBox, t, true);
-        auto box = happensBox.reduced (t.s (14), t.s (8));
-        const float lh = std::min (t.s (30), box.getHeight() / (float) std::max<size_t> (1, lines.size()));
-        for (const auto& l : lines)
-            M::paint::textFit (g, l.text, box.removeFromTop (lh), t, false, l.tone == 2 ? t.amber : l.tone == 1 ? t.muted : l.tone == 3 ? t.accent : t.text,
-                               juce::Justification::centredLeft, std::min (t.s (21), lh * 0.8f));
-        auto op = M::paint::plate (g, optionsArea, t, "OPTIONS").reduced (t.s (16), t.s (8)).withHeight (t.s (50));
-        M::paint::text (g, "NORMALISE", op.removeFromLeft (t.s (150)), t.label (20), what == Highlighted ? t.disabledText : t.muted, juce::Justification::centredLeft);
-        op.removeFromLeft (t.s (3 * 130 + 16));
-        if (resampleBtn.isVisible()) op.removeFromRight (t.s (436));
-        M::paint::textFit (g, opts, op, t, false, t.text, juce::Justification::centredLeft, t.s (18));
-        auto foot = footArea.reduced (0, t.s (6));
-        foot.removeFromRight (t.s (200 + 12 + 380 + 16));
-        if (busy)
+    namespace M = modern;
+    const auto& t = M::live();
+    M::paint::window (g, getLocalBounds().toFloat(), t);
+    auto title = titleArea;
+    M::paint::text (g, "BOUNCE", title.removeFromLeft (t.s (220)), t.label (34), t.text, juce::Justification::centredLeft);
+    M::paint::textFit (g, scopeText, title, t, true, t.muted, juce::Justification::centredRight, t.s (22));
+    M::paint::plate (g, whatArea, t, "WHAT TO BOUNCE");
+    M::paint::plate (g, modeArea, t, what == Highlighted ? "EFFECTS IN IT" : what == Group ? "WHAT IT MAKES" : "MODE");
+    if (what == OneInstrument)
+        for (int k = 0; k < 3; ++k)
         {
-            if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
-            {
-                auto bar = foot.removeFromLeft (foot.getWidth() * 0.6f);
-                M::paint::well (g, bar.reduced (0, t.s (16)), t);
-                g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
-                foot.removeFromLeft (t.s (16));
-            }
-            bool amber = false;
-            const auto say = renderFooter (amber);
-            M::paint::textFit (g, say.isNotEmpty() ? say : "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK, NOTHING MADE",
-                               foot, t, false, amber ? t.amber : t.text, juce::Justification::centredLeft, t.s (20));
+            g.setFont (t.labelLight (t.s (19))); g.setColour (mode == k ? t.text : t.muted);
+            g.drawFittedText (modeSays[k], modeText[k].reduced (t.s (4), 0).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
         }
-        else
-        {
-            juce::String why;
-            M::paint::textFit (g, canBounce (&why) ? juce::String ("RENDERED AWAY FROM THE PLAYING SOUND") : why, foot, t, false, canBounce() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (19));
-        }
-        return;
-    }
-    // the pixel skins: the same words, plainly
-    const float px = Theme::px;
-    const auto& pal = Theme::palFor (*this);
-    g.fillAll (pal.paper);
-    PixelFont::drawLeft (g, "BOUNCE  " + scopeText, titleArea, px, pal.ink);
-    for (auto* r : { &whatArea, &modeArea, &happensArea, &optionsArea }) { g.setColour (pal.faint); g.drawRect (*r, 1.0f); }
-    auto box = happensArea.withTrimmedTop (px * 12).reduced (px * 4, px * 2);
-    if (cloneBtn.isVisible()) box.removeFromBottom (px * 20);
-    for (const auto& l : lines) PixelFont::drawLeft (g, l.text, box.removeFromTop (px * 9), px, l.tone == 2 ? pal.pressedInk : l.tone == 1 ? pal.faint : pal.ink);
+    else if (what == Group)
+        M::paint::textFit (g, "A NEW INSTRUMENT FROM THE GROUP'S OUTPUT - NOTHING IN THE PATTERN CHANGES (A GROUP HAS NO MODES B OR C: IT HAS NO NOTES OF ITS OWN)",
+                           modeArea.withTrimmedTop (t.s (34)).reduced (t.s (16), t.s (8)).withHeight (t.s (54)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
+    auto happensBox = M::paint::plate (g, happensArea, t, "WHAT HAPPENS").reduced (t.s (12), t.s (6));
+    if (cloneBtn.isVisible()) happensBox.removeFromBottom (t.s (60));
+    M::paint::well (g, happensBox, t, true);
+    auto box = happensBox.reduced (t.s (14), t.s (8));
+    const float lh = std::min (t.s (30), box.getHeight() / (float) std::max<size_t> (1, lines.size()));
+    for (const auto& l : lines)
+        M::paint::textFit (g, l.text, box.removeFromTop (lh), t, false, l.tone == 2 ? t.amber : l.tone == 1 ? t.muted : l.tone == 3 ? t.accent : t.text,
+                           juce::Justification::centredLeft, std::min (t.s (21), lh * 0.8f));
+    auto op = M::paint::plate (g, optionsArea, t, "OPTIONS").reduced (t.s (16), t.s (8)).withHeight (t.s (50));
+    M::paint::text (g, "NORMALISE", op.removeFromLeft (t.s (150)), t.label (20), what == Highlighted ? t.disabledText : t.muted, juce::Justification::centredLeft);
+    op.removeFromLeft (t.s (3 * 130 + 16));
+    if (resampleBtn.isVisible()) op.removeFromRight (t.s (436));
+    M::paint::textFit (g, opts, op, t, false, t.text, juce::Justification::centredLeft, t.s (18));
+    auto foot = footArea.reduced (0, t.s (6));
+    foot.removeFromRight (t.s (200 + 12 + 380 + 16));
     if (busy)
     {
+        if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
+        {
+            auto bar = foot.removeFromLeft (foot.getWidth() * 0.6f);
+            M::paint::well (g, bar.reduced (0, t.s (16)), t);
+            g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
+            foot.removeFromLeft (t.s (16));
+        }
         bool amber = false;
         const auto say = renderFooter (amber);
-        PixelFont::drawLeft (g, say.isNotEmpty() ? say : "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, amber ? pal.pressedInk : pal.ink);
+        M::paint::textFit (g, say.isNotEmpty() ? say : "RENDERING " + juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK, NOTHING MADE",
+                           foot, t, false, amber ? t.amber : t.text, juce::Justification::centredLeft, t.s (20));
     }
+    else
+    {
+        juce::String why;
+        M::paint::textFit (g, canBounce (&why) ? juce::String ("RENDERED AWAY FROM THE PLAYING SOUND") : why, foot, t, false, canBounce() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (19));
+    }
+    return;
 }
 } // namespace prv::ui

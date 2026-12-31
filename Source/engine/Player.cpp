@@ -1294,6 +1294,18 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
     }
 }
 
+// (NEW-117, ANTI-CLICK) E9x and the R roll start the sample again inside a line, without a new note: what they cut fades out under the repeat, over the song's own length, as under a new note.
+// Only with ANTI-CLICK on, in CLEAN; the repeat itself, its place, level and envelopes are as they were. Never twice at one place: what has not sounded since the last repeat leaves nothing
+void Player::repeatTail (Voice& v)
+{
+    if (! tailStudyRepeats || ! tailsOn() || ! v.active || ! v.sounded || &v < voices || &v >= voices + kVoices) return;
+    v.prevInstr = -1;                                   // (what sounds is the instrument it has now; the one from before the line is long gone)
+    const bool fading = v.fadeOut > 0;                  // (an E3x / EFx under way: what is cut keeps its own fade and ends within the same length)
+    startTail (v, (int) (&v - voices), fading ? tailStudyMs : -1.0, fading);
+    v.sounded = false;
+    v.svf = {}; megaVoice[(size_t) (&v - voices)].reset();   // (the filter's memory goes with the old sound: it would sound twice. A new note starts so as well)
+}
+
 // (PF-007, docs/engineering/PF_007_FADE_COMMAND_SPEC.md) The lengths of EF1-EFF; the shorter wins where both columns hold a fade
 double Player::fadeSamples (const Cell& c, double lateBy) const
 {
@@ -2445,7 +2457,7 @@ void Player::tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int
         case 0xA: volSlide(); break;
         case 0xE:
             if (x == 0x9 && y > 0 && tick % y == 0 && v.synthNote >= 0) synthRetrigger (v, 0);
-            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { if (tailStudyRepeats && tailsOn()) startTail (v, (int) (&v - voices)); v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
+            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { repeatTail (v); v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
             if (x == 0xC && tick == y) { v.volume = 0; synthRelease (v); }
             break;
         default: break;
@@ -2489,7 +2501,7 @@ void Player::tickEffects (int ch)
         synthRetrigger (v, v.rollVolStep * 2);
     if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData())
     {
-        if (tailStudyRepeats && tailsOn()) startTail (v, (int) (&v - voices));
+        repeatTail (v);
         const auto& ri = song->instruments[(size_t) v.instr];
         v.pos = v.reverse ? (v.regionEnd > 0 ? v.regionEnd : (double) ri.rangeEnd()) - 1.0 : (v.regionStart > 0 ? v.regionStart : (double) ri.rangeStart());
         v.volume = std::clamp (v.volume + v.rollVolStep, 0, 64);
@@ -2636,7 +2648,7 @@ float Player::endGuardGain (Voice& v, const Instrument& in, double p0, double in
             if ((int) x.size() <= std::max (e, e2)) return false;
             return std::abs ((int) x[(size_t) e]) > 33 || std::abs ((int) x[(size_t) e] - (int) x[(size_t) e2]) > 328;   // (-60 dBFS, -40 dBFS)
         };
-        if (! edge (in.data) && ! (in.isStereo() && edge (in.dataR))) return 1.0f;
+        if (! endGuardAlways && ! edge (in.data) && ! (in.isStereo() && edge (in.dataR))) return 1.0f;
         const double toEnd = std::max (1.0, (v.reverse ? p0 - begin : end - p0) / inc);   // the note's played length, in output samples
         const double G = sampleRate * endGuardMs / 1000.0;
         if (endGuardShortRule == 1 && toEnd < 4.0 * G) return 1.0f;   // (round 14's rule: a note under 4 G is left as it is)
@@ -2650,9 +2662,24 @@ float Player::endGuardGain (Voice& v, const Instrument& in, double p0, double in
     {
         const float x = (float) std::max (0.0, left / (double) v.endGuardLen);
         // (never back up: a pitch that falls inside the guard does not raise it again)
-        v.endGuardGain = std::min (v.endGuardGain, 0.5f - 0.5f * std::cos (3.14159265f * x));
+        v.endGuardGain = std::min (v.endGuardGain, endGuardStraight ? x : 0.5f - 0.5f * std::cos (3.14159265f * x));
     }
     return v.endGuardGain;
+}
+
+// (PW.18, the owner's brief of 31 Dec 2026 s2 A) STUDY: the first moments of a sample fade in. Nothing in the app sets it. shape 0 straight, 1 raised cosine, 2 fast rise (a quarter of a sine). edge: only a sample
+// whose first value is more than -40 dBFS from zero
+float Player::startGain (Voice& v, const Instrument& in)
+{
+    if (! v.sounded)
+    {
+        v.startAt = 0; v.startLen = 0; const auto i = (size_t) std::clamp ((int) v.pos, 0, (int) in.data.size() - 1);
+        const int first = std::max (std::abs ((int) in.data[i]), in.isStereo() ? std::abs ((int) in.dataR[i]) : 0);
+        if (options.model == PaulaOptions::Model::Clean && (! startStudyEdge || first > 328)) { v.startLen = std::max (1, (int) std::lround (sampleRate * startStudyMs / 1000.0)); ++startsFaded; }
+    }
+    if (v.startAt >= v.startLen) return 1.0f;
+    const float x = (float) v.startAt++ / (float) v.startLen;
+    return startStudyShape == 0 ? x : startStudyShape == 1 ? 0.5f - 0.5f * std::cos (3.14159265f * x) : std::sin (1.57079633f * x);
 }
 
 // ---- (PB-008, checkpoint 6) the "flam" at break slice points - a study option (setTailStudyOptions). A release that
@@ -2727,6 +2754,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     // (PB-008 natural-termination guard study: with endGuardMs 0, the default and what the app runs, guardG stays 1 and
     // is never applied)
     const float guardG = endGuardMs > 0.0 ? endGuardGain (v, in, v.pos, inc, begin, end, looped) : 1.0f;
+    const float startG = startStudyMs > 0.0 ? startGain (v, in) : 1.0f;   // (PW.18 study: off, the default and what the app runs)
     v.sounded = true;
 
     auto conv = [drop] (int s) -> float
@@ -2742,6 +2770,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
         float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
         g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
+        if (startG != 1.0f) g *= startG;
         if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
         {
@@ -2885,6 +2914,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     // note volume (Cxx, slides, tremolo) times the instrument's level
     float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
     g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
+    if (startG != 1.0f) g *= startG;
     if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
     {

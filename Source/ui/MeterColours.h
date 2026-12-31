@@ -33,7 +33,7 @@ inline juce::StringArray names (bool spectrum)
 }
 
 // (MUTATOR / POLAR: the meters follow the track colours until one is picked)
-inline int vuChoice()       { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("vuColour", Theme::skin.custom() ? count() - 1 : 0)); }
+inline int vuChoice()       { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("vuColour", count() - 1)); }
 inline int spectrumChoice() { return juce::jlimit (0, count() - 1, prv::prefs().getIntValue ("spectrumColour", count() - 1)); }
 inline void setVuChoice (int i)       { prv::prefs().setValue ("vuColour", juce::jlimit (0, count() - 1, i)); prv::prefs().saveIfNeeded(); }
 inline void setSpectrumChoice (int i) { prv::prefs().setValue ("spectrumColour", juce::jlimit (0, count() - 1, i)); prv::prefs().saveIfNeeded(); }
@@ -42,7 +42,7 @@ inline juce::Colour colourOf (int choice, int track)
 {
     const auto& c = choices()[(size_t) juce::jlimit (0, count() - 1, choice)];
     if (c.dark == 0) return Theme::skin.track[juce::jlimit (0, 7, track)];
-    return juce::Colour (Theme::skin.dark ? c.dark : c.light);
+    return juce::Colour (c.dark);
 }
 
 // a level meter's colour (track: the track it belongs to, for TRACK COLOURS)
@@ -51,14 +51,13 @@ inline juce::Colour vu (int track) { return colourOf (vuChoice(), track); }
 // a spectrum band's colour (RAINBOW: the track colours left to right, as before)
 inline juce::Colour spectrum (int band, int bands)
 {
-    if (Theme::skin.custom() && ! prv::prefs().containsKey ("spectrumColour"))   // MUTATOR / POLAR: their own gradient until one is picked
+    if (! prv::prefs().containsKey ("spectrumColour"))   // MUTATOR / POLAR: their own gradient until one is picked
     {
-        const bool mut = Theme::skin.ledTitles;
-        const auto a = pc (mut ? 0xff7ee08a : 0xff1a6fc4), b = pc (mut ? 0xff3fd0d8 : 0xff36d0ff);
+        const auto a = pc (0xff1a6fc4), b = pc (0xff36d0ff);
         return a.interpolatedWith (b, (float) band / (float) std::max (1, bands - 1));
     }
     if (spectrumChoice() == count() - 1)
-        return Theme::skin.dark ? Theme::skin.track[(band * 8) / std::max (1, bands)] : Theme::skin.specBar;
+        return Theme::skin.track[(band * 8) / std::max (1, bands)];
     return colourOf (spectrumChoice(), 0);
 }
 } // namespace prv::ui::meters

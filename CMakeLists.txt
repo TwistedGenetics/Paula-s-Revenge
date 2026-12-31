@@ -284,10 +284,6 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/PixelFont.cpp
     Source/ui/Widgets.cpp
     Source/ui/PolarScheme.cpp Source/ui/SchemeFile.cpp Source/ui/modern/ModernTheme.cpp Source/ui/modern/PolarPaint.cpp
-    Source/ui/modern/ModernControls.cpp
-    Source/ui/modern/ModernGallery.cpp
-    Source/ui/modern/ModernMainPreview.cpp
-    Source/ui/heritage/Heritage.cpp
     Source/ui/PatternEditor.cpp
     Source/ui/Panels.cpp
     Source/ui/LanePads.cpp
@@ -498,9 +494,9 @@ juce_add_binary_data(PaulasRevengeDocs
 juce_add_binary_data(PaulasRevengeFonts
     HEADER_NAME PrvFonts.h
     NAMESPACE PrvFonts
-    SOURCES Resources/fonts/JetBrainsMono-Bold.ttf Resources/fonts/Inter-SemiBold.ttf Resources/fonts/SpaceGrotesk-Bold.ttf
-            Resources/fonts/BarlowCondensed-SemiBold.ttf Resources/fonts/Nunito-ExtraBold.ttf Resources/fonts/Montserrat-Bold.ttf
-            Resources/fonts/Montserrat-Medium.ttf Resources/fonts/AtkinsonHyperlegible-Regular.ttf Resources/fonts/AtkinsonHyperlegible-Bold.ttf)
+    SOURCES Resources/fonts/JetBrainsMono-Bold.ttf
+            Resources/fonts/BarlowCondensed-SemiBold.ttf
+            Resources/fonts/AtkinsonHyperlegible-Regular.ttf Resources/fonts/AtkinsonHyperlegible-Bold.ttf)
 
 target_link_libraries(PaulasRevenge
     PRIVATE
@@ -754,6 +750,9 @@ if(PRV_BUILD_TESTS)
     add_executable(prv_anticlick_lengths EXCLUDE_FROM_ALL Tests/AntiClickLengthStudy.cpp)   # (PB-008, 31 Dec 2026: the fade's length and shape; built on request)
     target_include_directories(prv_anticlick_lengths PRIVATE Source)
     target_link_libraries(prv_anticlick_lengths PRIVATE prv_engine)
+    add_executable(prv_anticlick_edges EXCLUDE_FROM_ALL Tests/AntiClickEdgeStudy.cpp)   # (PW.18: a sample's own start and end)
+    target_include_directories(prv_anticlick_edges PRIVATE Source)
+    target_link_libraries(prv_anticlick_edges PRIVATE prv_engine)
     add_executable(prv_trigger_study EXCLUDE_FROM_ALL Tests/TriggerClickStudy.cpp)   # (built on request: cmake --build . --target prv_trigger_study)
     target_include_directories(prv_trigger_study PRIVATE Source $<TARGET_PROPERTY:PaulasRevenge,INCLUDE_DIRECTORIES>)
     target_compile_definitions(prv_trigger_study PRIVATE $<TARGET_PROPERTY:PaulasRevenge,COMPILE_DEFINITIONS>)

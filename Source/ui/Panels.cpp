@@ -30,8 +30,8 @@ juce::Rectangle<float> PixList::thumb() const
     return { t.getX(), y, t.getWidth(), h };
 }
 
-bool PixList::isModern() const { return modernRowH > 0 && modern::appliesTo (*this); }
-bool PixList::isPolarRows() const { return modern::live().polar() && modern::appliesTo (*this) && (paintPolarRow != nullptr || (modernRowH <= 0 && getRowText != nullptr)); }
+bool PixList::isModern() const { return modernRowH > 0; }
+bool PixList::isPolarRows() const { return (paintPolarRow != nullptr || (modernRowH <= 0 && getRowText != nullptr)); }
 void PixList::plainPolarRow (juce::Graphics& g, int row, juce::Rectangle<float> r)
 {
     // (PW.7) any other list's row in the approved look: its stripe, star or play mark, its words, its picture, its status
@@ -51,7 +51,7 @@ float PixList::nameWidth (const juce::String& n) const
     return juce::GlyphArrangement::getStringWidth (modern::live().label (modern::polar::css (14)), n.toUpperCase());
 }
 float PixList::rowHeight() const { return isModern() ? modernRowH : isPolarRows() ? std::round (modern::live().s (polarRowH)) : Theme::px * 11; }
-float PixList::barWidth() const { return isModern() || isPolarRows() ? modern::live().s (modern::live().polar() ? 8 : 12) : Theme::px * 9; }
+float PixList::barWidth() const { return isModern() || isPolarRows() ? modern::live().s (8) : Theme::px * 9; }
 
 void PixList::paint (juce::Graphics& g)
 {
@@ -120,34 +120,21 @@ void PixList::paint (juce::Graphics& g)
             const auto& t = modern::live();
             // (Test Build 4, Feature Update 5) POLAR: the selected row in the selected key's treatment, restrained (the halo
             // follows the row's height)
-            if (t.polar()) modern::paint::key (g, rr.reduced (t.s (1), t.s (1)), t, {}, true, modern::KeyKind::Normal, {});
-            else
-            {
-                g.setGradientFill (juce::ColourGradient (t.accent.withAlpha (0.22f), rr.getX(), 0, t.second.withAlpha (0.10f), rr.getRight(), 0, false));
-                g.fillRect (rr);
-            }
+            modern::paint::key (g, rr.reduced (t.s (1), t.s (1)), t, {}, true, modern::KeyKind::Normal, {});
             auto bar = rr.withWidth (t.s (3));
             juce::Path bp; bp.addRectangle (bar); modern::paint::glowFill (g, bp, t.accent, t.s (3), 0.6f);
             g.setColour (t.accent); g.fillRect (bar);
         }
-        else if (row == selected && Theme::skin.custom())
+        else if (row == selected)
         {
             // MUTATOR: colour A fading to colour B, a lit bar at its left; POLAR: a raised key face, a glowing cyan bar
             const auto& K = Theme::skin;
-            if (K.ledTitles)
-            {
-                g.setGradientFill (juce::ColourGradient (K.accentSel.withAlpha (0.22f), rr.getX(), 0, K.accentB.withAlpha (0.10f), rr.getRight(), 0, false));
-                g.fillRect (rr);
-            }
-            else
-            {
-                g.setGradientFill (juce::ColourGradient (pc (0xff3a4250), 0, rr.getY(), pc (0xff262c37), 0, rr.getBottom(), false));
-                g.fillRect (rr);
-                g.setColour (pc (0xffffffff).withAlpha (0.10f));
-                g.fillRect (rr.getX(), rr.getY(), rr.getWidth(), 1.0f / Theme::deviceScale);
-            }
+            g.setGradientFill (juce::ColourGradient (pc (0xff3a4250), 0, rr.getY(), pc (0xff262c37), 0, rr.getBottom(), false));
+            g.fillRect (rr);
+            g.setColour (pc (0xffffffff).withAlpha (0.10f));
+            g.fillRect (rr.getX(), rr.getY(), rr.getWidth(), 1.0f / Theme::deviceScale);
             const float bw = std::max (2.0f, px);
-            if (! K.ledTitles) Theme::softGlow (g, rr.withWidth (bw), 0.0f, K.accentSel, px * 1.2f, 0.6f);
+            Theme::softGlow (g, rr.withWidth (bw), 0.0f, K.accentSel, px * 1.2f, 0.6f);
             g.setColour (K.accentSel);
             g.fillRect (rr.withWidth (bw));
         }
@@ -682,7 +669,7 @@ SequencePanel::SequencePanel (PaulaProcessor& p, std::function<void()> c) : proc
     // (Production Workflow item 43, POLAR) a block the song plays more than once: a chain link and its count; the tooltip says where
     list.getRowBadge = [this] (int r) -> juce::String
     {
-        if (! modern::live().polar() || r < 0 || r >= (int) proc.song.sequence.size()) return {};
+        if (r < 0 || r >= (int) proc.song.sequence.size()) return {};
         const int n = (int) std::count (proc.song.sequence.begin(), proc.song.sequence.end(), proc.song.sequence[(size_t) r]);
         return n > 1 ? "x" + juce::String (n) : juce::String();
     };
@@ -1098,9 +1085,7 @@ static void paintPolarPanel (juce::Graphics& g, const juce::Component& c, const 
 
 void SequencePanel::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this) && modern::live().polar()) { const bool all = proc.editorState.sidebarFold == 6; paintPolarPanel (g, *this, all ? juce::String::fromUTF8 ("SEQUENCE \xc2\xb7 SHOW ALL") : juce::String ("SEQUENCE"), 28, (float) (arrangerBtn.isVisible() ? arrangerBtn.getX() : wholeBtn.getX())); return; }
-    if (modern::appliesTo (*this)) { modern::paint::plate (g, getLocalBounds().toFloat().reduced (modern::live().s (2)), modern::live(), "Sequence"); return; }
-    Theme::panelBox (g, getLocalBounds().toFloat(), "SEQUENCE");
+    const bool all = proc.editorState.sidebarFold == 6; paintPolarPanel (g, *this, all ? juce::String::fromUTF8 ("SEQUENCE \xc2\xb7 SHOW ALL") : juce::String ("SEQUENCE"), 28, (float) (arrangerBtn.isVisible() ? arrangerBtn.getX() : wholeBtn.getX())); return;
 }
 
 void SequencePanel::combineSelection()
@@ -1135,22 +1120,6 @@ void SequencePanel::setLoopSelection (bool on)
                                : juce::String ("LOOP SELECTION OFF"));
 }
 
-
-// (UI-2) MUTATOR / POLAR: the panels laid out as approved in UI-1 (docs/gui/accepted/ui1). Geometry in the modern
-// tokens' scale; the plate's content box as the painter draws it.
-static juce::Rectangle<float> modernContent (const juce::Component& c, bool polar)
-{
-    const auto& t = modern::live();
-    auto r = c.getLocalBounds().toFloat().reduced (t.s (2)).reduced (t.s (16), t.s (6));
-    r.removeFromTop (t.s (polar ? 30 : 24) + t.s (8));
-    return r;
-}
-// a list's row: 33 at the approved size; when the room holds a whole number of rows only by closing up, down to 28
-static float modernRowFit (float h, const modern::Tokens& t)
-{
-    const int rows = std::max (2, (int) std::floor (h / t.s (33) + 0.0001f));
-    return std::floor (juce::jlimit (t.s (28), t.s (33), (h - 1.0f) / (float) rows) * 8.0f) / 8.0f;   // (whole rows, never a hair short)
-}
 // a row whose keys share its width by their words (the reference's flex: 1 1 auto)
 static void shareRow (juce::Rectangle<float> r, std::initializer_list<PixButton*> keys, float px = 12.0f, float gap = 3.0f)
 {
@@ -1162,19 +1131,12 @@ static void shareRow (juce::Rectangle<float> r, std::initializer_list<PixButton*
     size_t i = 0;
     for (auto* b : keys) { b->getProperties().remove ("prvTextH"); b->setVisible (true); b->setBounds (r.removeFromLeft (w[i++] + extra).toNearestInt()); r.removeFromLeft (t.s (gap)); }
 }
-static void modernKey (PixButton& b, juce::Rectangle<float> r, const juce::String& text = {})
-{
-    b.getProperties().set ("prvModern", true);
-    if (text.isNotEmpty()) b.setButtonText (text);
-    b.setVisible (true);
-    b.setBounds (r.toNearestInt());
-}
 static void popupOf (juce::Component& target, std::vector<std::pair<juce::String, std::function<void()>>> items)
 {
     juce::PopupMenu m;
     for (size_t i = 0; i < items.size(); ++i) m.addItem ((int) i + 1, items[i].first);
     auto shared = std::make_shared<decltype (items)> (std::move (items));
-    prv::ui::styleMenu (m); auto at = juce::PopupMenu::Options().withTargetComponent (&target); if (modern::appliesTo (target) && modern::live().polar() && target.getTopLevelComponent() != nullptr && target.getTopLevelComponent()->getLocalPoint (&target, juce::Point<int>()).y > target.getTopLevelComponent()->getHeight() / 2) at = at.withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::upwards);   // (PW.7: as approved, over the window)
+    prv::ui::styleMenu (m); auto at = juce::PopupMenu::Options().withTargetComponent (&target); if (target.getTopLevelComponent() != nullptr && target.getTopLevelComponent()->getLocalPoint (&target, juce::Point<int>()).y > target.getTopLevelComponent()->getHeight() / 2) at = at.withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::upwards);   // (PW.7: as approved, over the window)
     m.showMenuAsync (at, [shared] (int r) { if (r > 0 && (*shared)[(size_t) r - 1].second) (*shared)[(size_t) r - 1].second(); });
 }
 
@@ -1182,7 +1144,7 @@ std::vector<std::pair<juce::String, std::function<void()>>> SequencePanel::editM
 {
     std::vector<std::pair<juce::String, std::function<void()>>> items;
     // (item 46) POLAR with no room for NOTES beside EDIT: the song's notes lead this menu instead
-    if (modern::appliesTo (*this) && modern::live().polar() && ! notesBtn.isVisible())
+    if (! notesBtn.isVisible())
         items.push_back ({ "SONG NOTES (KEPT IN THE SONG)...", [this] { if (openNotes) openNotes(); } });
     items.push_back ({ "CUT", [this] { cutBtn.onClick(); } });
     items.push_back ({ "COPY", [this] { copyBtn.onClick(); } });
@@ -1197,132 +1159,31 @@ void SequencePanel::resized()
 {
     editMenuBtn.setVisible (false);
     notesBtn.setVisible (false);
-    if (modern::appliesTo (*this) && modern::live().polar())
-    {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = polarPanel (*this, 28);
-        const float ty = S (7.5f), th = S (22);
-        auto key = [&] (PixButton& b, float& right) { b.getProperties().remove ("prvTextH"); const float w = juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (11)), b.getButtonText()) + S (12); b.setVisible (true); b.setBounds (juce::Rectangle<float> (right - w, ty, w, th).toNearestInt()); right -= w + S (4); };
-        float right = (float) getWidth() - S (9);
-        key (wholeBtn, right); if (! wholeBtn.getToggleState()) key (arrangerBtn, right); else arrangerBtn.setVisible (false);
-        auto row2 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
-        auto row1 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
-        blockBox.modernLabelW = 0;
-        blockBox.setBounds (row1.removeFromLeft (row1.getWidth() * 0.422f).toNearestInt()); blockBox.resized(); row1.removeFromLeft (S (3));
-        shareRow (row1, { &insBtn, &newBtn, &delBtn });
-        loopSectBtn.getProperties().set ("prvShort", "LOOP SECT");
-        for (auto* b : { &editMenuBtn, &notesBtn }) { if (b->getParentComponent() == nullptr) addChildComponent (b); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvKind", (int) modern::KeyKind::Normal); }
-        editMenuBtn.setButtonText (juce::String::fromUTF8 ("EDIT \xe2\x96\xbe")); notesBtn.setButtonText ("NOTES");
-        editMenuBtn.onClick = [this] { popupOf (editMenuBtn, editMenuItems()); };
-        notesBtn.setClickingTogglesState (false);
-        notesBtn.setTooltip ("SONG NOTES: YOUR NOTES ABOUT THIS SONG, KEPT IN IT AND SAVED WITH IT (THE MAIN MENU'S SONG NOTES; NOT BUGS & REQUESTS)");
-        notesBtn.onClick = [this] { if (openNotes) openNotes(); };
-        shareRow (row2, { &upBtn, &downBtn, &cloneInPlaceBtn, &loopSectBtn, &editMenuBtn, &notesBtn });
-        for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
-        list.modernRowH = S (34); list.modernTextPx = S (1.8f);
-        list.setBounds (c.toNearestInt());
-        layoutList();
-        return;
-    }
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = modernContent (*this, t.polar());
-        // SHOW ALL in the title row
-        wholeBtn.getProperties().set ("prvTextH", t.polar() ? 19 : 14);
-        wholeBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (96), S (8), S (96), S (26)).toNearestInt());
-        arrangerBtn.getProperties().set ("prvTextH", t.polar() ? 19 : 14);
-        arrangerBtn.setVisible (true);
-        arrangerBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (96) - S (8) - S (108), S (8), S (108), S (26)).toNearestInt());
-        const float rowH = std::min (S (38), std::max (S (24), (c.getHeight() - S (33) * 2 - S (22)) / 2));
-        auto row2 = c.removeFromBottom (rowH); c.removeFromBottom (S (7));
-        auto row1 = c.removeFromBottom (rowH); c.removeFromBottom (S (6));
-        blockBox.modernLabelW = S (64);
-        blockBox.setBounds (row1.removeFromLeft (S (262)).toNearestInt()); row1.removeFromLeft (S (7));
-        for (auto* b : { &insBtn, &newBtn, &delBtn }) { b->setBounds (row1.removeFromLeft (S (84)).toNearestInt()); row1.removeFromLeft (S (7)); }
-        const std::pair<PixButton*, float> keys2[] = { { &upBtn, 46 }, { &downBtn, 46 }, { &cloneInPlaceBtn, 150 }, { &loopSectBtn, 104 } };   // (Beta 3.1: no SONG VIEW key - the ARRANGER has what that page had)
-        for (auto& [b, w] : keys2) { b->setBounds (row2.removeFromLeft (S (w)).toNearestInt()); row2.removeFromLeft (S (5)); }
-        loopSectBtn.getProperties().set ("prvShort", "LOOP SECT");
-        if (editMenuBtn.getParentComponent() == nullptr) addChildComponent (editMenuBtn);
-        editMenuBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);
-        modernKey (editMenuBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("EDIT \xe2\x96\xbe"));
-        editMenuBtn.onClick = [this] { popupOf (editMenuBtn, editMenuItems()); };
-        if (t.polar() && row2.getWidth() >= S (5 + 72))
-        {
-            // (item 46, POLAR) NOTES beside EDIT, where the row has room for it
-            if (notesBtn.getParentComponent() == nullptr) addChildComponent (notesBtn);
-            row2.removeFromLeft (S (5));
-            notesBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);
-            modernKey (notesBtn, row2.removeFromLeft (std::min (S (90), row2.getWidth())), "NOTES");
-            notesBtn.setClickingTogglesState (false);
-            notesBtn.setTooltip ("SONG NOTES: YOUR NOTES ABOUT THIS SONG, KEPT IN IT AND SAVED WITH IT (THE MAIN MENU'S SONG NOTES; NOT BUGS & REQUESTS)");
-            notesBtn.onClick = [this] { if (openNotes) openNotes(); };
-        }
-        for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
-        list.modernRowH = modernRowFit (c.getHeight(), t); list.modernTextPx = S (1.8f);
-        list.setBounds (c.toNearestInt());
-        layoutList();
-        return;
-    }
-    for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (true);
-    list.modernRowH = -1;
-    // four rows of buttons under the list:
-    //   BLOCK [-] 000 [+]   ADD  NEW  DEL
-    //   [UP] [DOWN]  CUT  COPY  PASTE  ARRANGE
-    //   CLONE IN PLACE   DUPLICATE
-    //   LOOP SELECTION   LOOP SECTION
-    const float px = Theme::px;
-    auto r = getLocalBounds().reduced ((int) (px * 2));
-    const int rowH = (int) (px * 11);
-    const int gap = (int) px;
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-    {
-        // SHOW ALL sits at the right end of the title bar
-        auto titleRow = r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
-        wholeBtn.setBounds (titleRow.removeFromRight (charsW (8)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
-        // ARRANGER at the left end (the title is in the middle); not when the panel is too narrow for it beside the title
-        const int aw2 = charsW (8);
-        const bool room = (titleRow.getWidth() + charsW (8)) / 2 - (int) (PixelFont::textWidth ("SEQUENCE", px) * 0.5f) - (int) (px * 4) >= aw2;
-        arrangerBtn.setVisible (room);
-        arrangerBtn.setBounds (titleRow.removeFromLeft (aw2).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
-    }
-
-    auto row4 = r.removeFromBottom (rowH); r.removeFromBottom (gap);
-    auto row3 = r.removeFromBottom (rowH); r.removeFromBottom (gap);
-    auto row2 = r.removeFromBottom (rowH); r.removeFromBottom (gap);
-    auto row1 = r.removeFromBottom (rowH); r.removeFromBottom ((int) px * 2);
-    // (spread wide by SHOW ALL: the buttons keep their sidebar size, at the left)
-    const int btnW = charsW (31);
-    for (auto* row : { &row1, &row2, &row3, &row4 }) if (row->getWidth() > btnW + charsW (4)) *row = row->withWidth (btnW);
-
-    delBtn.setBounds (row1.removeFromRight (charsW (4))); row1.removeFromRight (gap);
-    newBtn.setBounds (row1.removeFromRight (charsW (4))); row1.removeFromRight (gap);
-    insBtn.setBounds (row1.removeFromRight (charsW (4))); row1.removeFromRight (gap * 2);
-    blockBox.setBounds (row1);
-
-    const int aw = (int) (px * 6 * 3);
-    upBtn.setBounds (row2.removeFromLeft (aw)); row2.removeFromLeft (gap);
-    downBtn.setBounds (row2.removeFromLeft (aw)); row2.removeFromLeft (gap * 2);
-    // widths follow the labels; whatever is left over is shared out
-    auto share = [&] (juce::Rectangle<int> row, std::vector<PixButton*> bs)
-    {
-        int need = gap * ((int) bs.size() - 1);
-        for (auto* b : bs) need += charsW (b->getButtonText().length());
-        const int extra = std::max (0, row.getWidth() - need) / (int) bs.size();
-        for (auto* b : bs)
-        {
-            b->setBounds (b == bs.back() ? row : row.removeFromLeft (charsW (b->getButtonText().length()) + extra));
-            row.removeFromLeft (gap);
-        }
-    };
-    share (row2, { &cutBtn, &copyBtn, &pasteBtn });   // (Beta 3.1: the SONG VIEW key is gone; ARRANGER is in the title bar)
-    share (row3, { &cloneInPlaceBtn, &dupBtn });
-    share (row4, { &loopSelBtn, &loopSectBtn });
-
-    list.setBounds (r);
+    const auto& t = modern::live();
+    auto S = [&] (float v) { return t.s (v); };
+    auto c = polarPanel (*this, 28);
+    const float ty = S (7.5f), th = S (22);
+    auto key = [&] (PixButton& b, float& right) { b.getProperties().remove ("prvTextH"); const float w = juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (11)), b.getButtonText()) + S (12); b.setVisible (true); b.setBounds (juce::Rectangle<float> (right - w, ty, w, th).toNearestInt()); right -= w + S (4); };
+    float right = (float) getWidth() - S (9);
+    key (wholeBtn, right); if (! wholeBtn.getToggleState()) key (arrangerBtn, right); else arrangerBtn.setVisible (false);
+    auto row2 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
+    auto row1 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
+    blockBox.modernLabelW = 0;
+    blockBox.setBounds (row1.removeFromLeft (row1.getWidth() * 0.422f).toNearestInt()); blockBox.resized(); row1.removeFromLeft (S (3));
+    shareRow (row1, { &insBtn, &newBtn, &delBtn });
+    loopSectBtn.getProperties().set ("prvShort", "LOOP SECT");
+    for (auto* b : { &editMenuBtn, &notesBtn }) { if (b->getParentComponent() == nullptr) addChildComponent (b); b->getProperties().set ("prvModern", true); b->getProperties().set ("prvKind", (int) modern::KeyKind::Normal); }
+    editMenuBtn.setButtonText (juce::String::fromUTF8 ("EDIT \xe2\x96\xbe")); notesBtn.setButtonText ("NOTES");
+    editMenuBtn.onClick = [this] { popupOf (editMenuBtn, editMenuItems()); };
+    notesBtn.setClickingTogglesState (false);
+    notesBtn.setTooltip ("SONG NOTES: YOUR NOTES ABOUT THIS SONG, KEPT IN IT AND SAVED WITH IT (THE MAIN MENU'S SONG NOTES; NOT BUGS & REQUESTS)");
+    notesBtn.onClick = [this] { if (openNotes) openNotes(); };
+    shareRow (row2, { &upBtn, &downBtn, &cloneInPlaceBtn, &loopSectBtn, &editMenuBtn, &notesBtn });
+    for (auto* b : { &cutBtn, &copyBtn, &pasteBtn, &dupBtn, &loopSelBtn }) b->setVisible (false);
+    list.modernRowH = S (34); list.modernTextPx = S (1.8f);
+    list.setBounds (c.toNearestInt());
     layoutList();
+    return;
 }
 
 void SequencePanel::layoutList()
@@ -1607,13 +1468,8 @@ int BlockPanel::applyPurge (bool onlyEmpty)
 juce::Rectangle<int> BlockPanel::titleArea() const
 {
     // the title row, left of GRID
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        return juce::Rectangle<float> (t.s (10), t.s (5), (float) pageViewBtn.getX() - t.s (18), t.s (30)).toNearestInt();
-    }
-    const float px = Theme::px;
-    return juce::Rectangle<float> ((float) pageViewBtn.getRight() + px, 0.0f, (float) (gridBtn.getX() - pageViewBtn.getRight()) - px * 2, PixelFont::textHeight (px) + px * 3).toNearestInt();
+    const auto& t = modern::live();
+    return juce::Rectangle<float> (t.s (10), t.s (5), (float) pageViewBtn.getX() - t.s (18), t.s (30)).toNearestInt();
 }
 
 // (PG-002) a double-click on the title: the block's name, typed where it stands
@@ -1768,144 +1624,40 @@ void BlockPanel::paint (juce::Graphics& g)
     // (PG-001) and its length in bars (16 lines to the bar): after the name when both fit, else in place of it
     const auto bars = juce::String (blockBarsText (blk.lines));
     juce::String title = "BLOCK";
-    if (modern::appliesTo (*this) && modern::live().polar())
-    {
-        const auto& t = modern::live();
-        paintPolarPanel (g, *this, juce::String::fromUTF8 ("BLOCK \xc2\xb7 ") + bars, 36, (float) pageViewBtn.getX());
-        modern::paint::text (g, "OF " + juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), modernCountArea, t.label (modern::polar::css (11)), t.fieldLabel, juce::Justification::centredRight);
-        return;
-    }
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        const auto tf = t.label (t.polar() ? 24 : 17.5f);
-        // (Beta 3.1: on POLAR "BLOCK - 4 BARS" ran under the VIEW key. POLAR centres a panel's title across the whole plate,
-        // and this panel has two keys in its title row. The title is now set in the room there really is - from the plate's
-        // edge to the VIEW key - and only as much of it as fits there, its letter spacing allowed for.)
-        const auto row = juce::Rectangle<float> (t.s (18), t.s (8), (float) pageViewBtn.getX() - t.s (18) - t.s (12), t.s (t.polar() ? 30 : 24));
-        const auto fits = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (tf, t.caps (s)) * (t.polar() ? 1.25f : 1.12f) + (t.polar() ? t.s (40) : t.s (28)) < row.getWidth(); };
-        if (nm.isNotEmpty() && fits ("BLOCK: " + nm + "  -  " + bars)) title = "BLOCK: " + nm + "  -  " + bars;
-        else if (fits ("BLOCK  -  " + bars)) title = "BLOCK  -  " + bars;
-        else if (nm.isNotEmpty() && fits ("BLOCK: " + nm)) title = "BLOCK: " + nm;
-        else if (fits (bars)) title = bars;
-        modern::paint::plate (g, getLocalBounds().toFloat().reduced (t.s (2)), t, {});
-        modern::paint::sectionTitle (g, row, t, title);
-        // OF and the block count in a well (the retro count label is not shown)
-        auto a = modernCountArea;
-        modern::paint::text (g, t.caps ("OF"), a.removeFromLeft (t.s (34)), t.label (t.polar() ? 23 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);
-        modern::paint::well (g, a, t);
-        modern::paint::text (g, juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), a, t.mono (std::min (26.0f, a.getHeight() / t.scale * 0.72f)), t.text, juce::Justification::centred);
-        return;
-    }
-    {
-        // (the title is centred between VIEW, at the left, and GRID: what fits between them)
-        const float room = (float) getWidth() - Theme::px * 12 - 2.0f * (float) std::max (gridBtn.getWidth(), pageViewBtn.getWidth());
-        const auto fits = [&] (const juce::String& s) { return PixelFont::textWidth (s, Theme::px) < room; };
-        if (nm.isNotEmpty() && fits ("BLOCK: " + nm + " - " + bars)) title = "BLOCK: " + nm + " - " + bars;
-        else if (fits ("BLOCK - " + bars)) title = "BLOCK - " + bars;
-        else if (nm.isNotEmpty() && PixelFont::textWidth ("BLOCK: " + nm, Theme::px) < getWidth() - Theme::px * 24 - gridBtn.getWidth() * 2) title = "BLOCK: " + nm;
-    }
-    Theme::panelBox (g, getLocalBounds().toFloat(), title);
+    const auto& t = modern::live();
+    paintPolarPanel (g, *this, juce::String::fromUTF8 ("BLOCK \xc2\xb7 ") + bars, 36, (float) pageViewBtn.getX());
+    modern::paint::text (g, "OF " + juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), modernCountArea, t.label (modern::polar::css (11)), t.fieldLabel, juce::Justification::centredRight);
+    return;
 }
 
 void BlockPanel::resized()
 {
     moreBtn.setVisible (false);
-    if (modern::appliesTo (*this) && modern::live().polar())
+    const auto& t = modern::live();
+    auto S = [&] (float v) { return t.s (v); };
+    auto c = polarPanel (*this, 36);
+    gridBtn.getProperties().set ("prvDropdown", true); pageViewBtn.getProperties().set ("prvDropdown", true);
+    const float right = (float) getWidth() - S (9);
+    gridBtn.setBounds (juce::Rectangle<float> (right - S (76), S (7.5f), S (76), S (30)).toNearestInt());
+    pageViewBtn.setBounds (juce::Rectangle<float> (right - S (76 + 4 + 88), S (7.5f), S (88), S (30)).toNearestInt());
+    auto row1 = c.removeFromTop (S (29)); c.removeFromTop (S (5));
+    modernCountArea = row1.removeFromRight (S (34)); row1.removeFromRight (S (3));
+    current.modernLabelW = S (28); current.setBounds (row1.toNearestInt()); current.resized();
+    countLabel.setVisible (false);
+    auto row2 = c.removeFromTop (S (29));
+    lines.modernLabelW = S (26); lines.setBounds (row2.removeFromLeft (row2.getWidth() * 0.345f).toNearestInt()); lines.resized(); row2.removeFromLeft (S (3));
+    doubleBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc3\x97" "2"));
+    halveBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc2\xbd"));
+    if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
+    moreBtn.getProperties().set ("prvModern", true); moreBtn.setButtonText (juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
+    moreBtn.onClick = [this]
     {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = polarPanel (*this, 36);
-        gridBtn.getProperties().set ("prvDropdown", true); pageViewBtn.getProperties().set ("prvDropdown", true);
-        const float right = (float) getWidth() - S (9);
-        gridBtn.setBounds (juce::Rectangle<float> (right - S (76), S (7.5f), S (76), S (30)).toNearestInt());
-        pageViewBtn.setBounds (juce::Rectangle<float> (right - S (76 + 4 + 88), S (7.5f), S (88), S (30)).toNearestInt());
-        auto row1 = c.removeFromTop (S (29)); c.removeFromTop (S (5));
-        modernCountArea = row1.removeFromRight (S (34)); row1.removeFromRight (S (3));
-        current.modernLabelW = S (28); current.setBounds (row1.toNearestInt()); current.resized();
-        countLabel.setVisible (false);
-        auto row2 = c.removeFromTop (S (29));
-        lines.modernLabelW = S (26); lines.setBounds (row2.removeFromLeft (row2.getWidth() * 0.345f).toNearestInt()); lines.resized(); row2.removeFromLeft (S (3));
-        doubleBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc3\x97" "2"));
-        halveBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc2\xbd"));
-        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        moreBtn.getProperties().set ("prvModern", true); moreBtn.setButtonText (juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
-        moreBtn.onClick = [this]
-        {
-            popupOf (moreBtn, { { "RENAME BLOCK... (CMD+R)", [this] { renameBlock(); } }, { "CLEAR BLOCK... (ITS NOTES; THE BLOCK STAYS)", [this] { clearBlockAsk(); } }, { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
-                                { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } }, { "PURGE UNUSED BLOCKS...", [this] { purgeUnusedBlocks(); } } });
-        };
-        shareRow (row2, { &doubleBtn, &halveBtn, &newBtn, &cloneBtn, &moreBtn });
-        for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
-        return;
-    }
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = modernContent (*this, t.polar());
-        // GRID as a dropdown in the title row
-        gridBtn.getProperties().set ("prvDropdown", true);
-        gridBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112), S (6), S (112), S (28)).toNearestInt());
-        pageViewBtn.getProperties().set ("prvDropdown", true);
-        // (POLAR Design A revision 2 review: POLAR's wider capitals cut "VIEW FULL" to "VIEW FUL" - 14 more there, POLAR only)
-        const float viewW = modern::live().polar() ? 138.0f : 124.0f;
-        pageViewBtn.setBounds (juce::Rectangle<float> (c.getRight() - S (112) - S (8) - S (viewW), S (6), S (viewW), S (28)).toNearestInt());
-        const float rowH = std::min (S (34), (c.getHeight() - S (7)) / 2);
-        auto row1 = c.removeFromTop (rowH); c.removeFromTop (S (7));
-        current.modernLabelW = S (64);
-        current.setBounds (row1.removeFromLeft (S (290)).toNearestInt()); row1.removeFromLeft (S (12));
-        modernCountArea = row1.removeFromLeft (S (120));
-        countLabel.setVisible (false);
-        auto row2 = c.removeFromTop (rowH);
-        lines.modernLabelW = S (64);
-        lines.setBounds (row2.removeFromLeft (S (220)).toNearestInt()); row2.removeFromLeft (S (6));
-        doubleBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc3\x97" "2"));
-        halveBtn.getProperties().set ("prvShort", juce::String::fromUTF8 ("\xc2\xbd"));
-        const std::pair<PixButton*, float> keys2[] = { { &doubleBtn, 48 }, { &halveBtn, 48 }, { &newBtn, 62 }, { &cloneBtn, 78 } };
-        for (auto& [b, w] : keys2) { b->setBounds (row2.removeFromLeft (S (w)).toNearestInt()); row2.removeFromLeft (S (5)); }
-        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        modernKey (moreBtn, row2.removeFromLeft (S (82)), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
-        moreBtn.onClick = [this]
-        {
-            popupOf (moreBtn, { { "CLEAR BLOCK... (ITS NOTES; THE BLOCK STAYS)", [this] { clearBlockAsk(); } }, { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
-                                { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } }, { "PURGE UNUSED BLOCKS...", [this] { purgeUnusedBlocks(); } } });
-        };
-        for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
-        return;
-    }
-    for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (true);
-    countLabel.setVisible (true);
-    gridBtn.getProperties().remove ("prvDropdown");
-    pageViewBtn.getProperties().remove ("prvDropdown");
-    const float px = Theme::px;
-    auto r = getLocalBounds().reduced ((int) (px * 2));
-    {
-        // GRID at the right end of the title bar (as SEQUENCE's SHOW ALL)
-        auto titleRow = r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
-        gridBtn.setBounds (titleRow.removeFromRight ((int) (px * 6 * 7 + px * 4)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
-        // VIEW at the left end of the title bar (as ARRANGER on SEQUENCE's)
-        pageViewBtn.setBounds (titleRow.removeFromLeft ((int) (px * 6 * pageViewBtn.getButtonText().length() + px * 4)).withTrimmedTop (-(int) px).withTrimmedBottom ((int) (px * 0.5f)));
-    }
-    const int rowH = (int) (px * 11);
-    auto row1 = r.removeFromTop (rowH);
-    countLabel.setBounds (row1.removeFromRight ((int) (px * 6 * 7)));
-    row1.removeFromRight ((int) (px * 3));
-    current.setBounds (row1);
-    r.removeFromTop ((int) px * 2);
-    auto row2 = r.removeFromTop (rowH);
-    const int sb = (int) (px * 6 * 3 + px * 4);
-    halveBtn.setBounds (row2.removeFromRight (sb)); row2.removeFromRight ((int) px);
-    doubleBtn.setBounds (row2.removeFromRight (sb)); row2.removeFromRight ((int) px * 2);
-    lines.setBounds (row2);
-    r.removeFromTop ((int) px * 2);
-    auto row3 = r.removeFromTop (rowH);
-    const int bw = (row3.getWidth() - (int) px * 4) / 5;
-    for (auto* b : { &newBtn, &cloneBtn, &delBtn, &numDownBtn, &numUpBtn })
-    {
-        b->setBounds (row3.removeFromLeft (bw));
-        row3.removeFromLeft ((int) px);
-    }
+        popupOf (moreBtn, { { "RENAME BLOCK... (CMD+R)", [this] { renameBlock(); } }, { "CLEAR BLOCK... (ITS NOTES; THE BLOCK STAYS)", [this] { clearBlockAsk(); } }, { "DELETE BLOCK", [this] { delBtn.onClick(); } }, { "NUM - (SWAP WITH THE BLOCK BEFORE)", [this] { numDownBtn.onClick(); } },
+                            { "NUM + (SWAP WITH THE BLOCK AFTER)", [this] { numUpBtn.onClick(); } }, { "PURGE UNUSED BLOCKS...", [this] { purgeUnusedBlocks(); } } });
+    };
+    shareRow (row2, { &doubleBtn, &halveBtn, &newBtn, &cloneBtn, &moreBtn });
+    for (auto* b : { &delBtn, &numDownBtn, &numUpBtn }) b->setVisible (false);
+    return;
 }
 
 // =========================================================================== Wave view
@@ -1918,93 +1670,44 @@ int WaveView::sampleAt (float x) const
 
 void WaveView::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this))
-    {
-        // (UI-2) a screen well with the sample's own min / max outline in the accent, its rate at the right
-        const auto& t = modern::live();
-        auto r = getLocalBounds().toFloat();
-        modern::paint::well (g, r, t, true);
-        const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-        auto inner = r.reduced (t.s (6), t.s (4));
-        if (! in.hasData())
-        {
-            modern::paint::text (g, openSample ? "NO SAMPLE - CLICK TO RECORD" : "NO SAMPLE", inner, t.polar() ? t.label (18) : t.label (14), t.dim, juce::Justification::centred);
-            return;
-        }
-        const juce::String rateText = juce::String (juce::roundToInt (in.rate)) + " HZ" + (in.isStereo() ? " ST" : "");
-        const auto rf = t.mono (std::min (19.0f, inner.getHeight() / t.scale * 0.7f));
-        auto rateArea = inner.removeFromRight (juce::GlyphArrangement::getStringWidth (rf, rateText) + t.s (10));
-        const float n = (float) in.data.size();
-        if (in.isLooped())
-        {
-            const float x1 = inner.getX() + inner.getWidth() * in.loopStart / n, x2 = inner.getX() + inner.getWidth() * (in.loopStart + in.loopLength) / n;
-            g.setColour (t.accent.withAlpha (0.08f)); g.fillRect (x1, inner.getY(), x2 - x1, inner.getHeight());
-            g.setColour (t.second); g.fillRect (x1, inner.getY(), t.s (1), inner.getHeight()); g.fillRect (x2 - t.s (1), inner.getY(), t.s (1), inner.getHeight());
-        }
-        const int cols = std::max (2, (int) (inner.getWidth() / t.s (1.5f)));
-        juce::Path p;
-        for (int x = 0; x < cols; ++x)
-        {
-            const int a = (int) ((int64_t) x * (int64_t) in.data.size() / cols);
-            const int b = std::max (a + 1, (int) ((int64_t) (x + 1) * (int64_t) in.data.size() / cols));
-            int lo = 32767, hi = -32768;
-            for (int i = a; i < b && i < (int) in.data.size(); ++i) { lo = std::min (lo, (int) in.data[(size_t) i]); hi = std::max (hi, (int) in.data[(size_t) i]); }
-            const float xx = inner.getX() + inner.getWidth() * (float) x / (float) (cols - 1);
-            p.startNewSubPath (xx, inner.getCentreY() - hi / 32768.0f * inner.getHeight() * 0.48f);
-            p.lineTo (xx, inner.getCentreY() - lo / 32768.0f * inner.getHeight() * 0.48f + t.s (0.5f));
-        }
-        // (one soft underlay, not the full glow: a few hundred strokes - see UI2_REPORT, GUI performance)
-        g.setColour (t.accent.withAlpha (0.22f)); g.strokePath (p, juce::PathStrokeType (t.s (3.0f)));
-        g.setColour (t.accent); g.strokePath (p, juce::PathStrokeType (t.s (1.2f)));
-        modern::paint::text (g, rateText, rateArea, rf, t.text, juce::Justification::centredRight);
-        return;
-    }
-    const float px = Theme::px;
+    // (UI-2) a screen well with the sample's own min / max outline in the accent, its rate at the right
+    const auto& t = modern::live();
     auto r = getLocalBounds().toFloat();
-    g.setColour (Theme::skin.bg);
-    g.fillRect (r);
+    modern::paint::well (g, r, t, true);
     const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-    auto inner = r.reduced (2.0f);
+    auto inner = r.reduced (t.s (6), t.s (4));
     if (! in.hasData())
     {
-        PixelFont::drawCentred (g, openSample ? "NO SAMPLE - CLICK TO RECORD" : "NO SAMPLE", inner, px, Theme::skin.dim);
-        Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f));
+        modern::paint::text (g, openSample ? "NO SAMPLE - CLICK TO RECORD" : "NO SAMPLE", inner, t.label (18), t.dim, juce::Justification::centred);
         return;
     }
+    const juce::String rateText = juce::String (juce::roundToInt (in.rate)) + " HZ" + (in.isStereo() ? " ST" : "");
+    const auto rf = t.mono (std::min (19.0f, inner.getHeight() / t.scale * 0.7f));
+    auto rateArea = inner.removeFromRight (juce::GlyphArrangement::getStringWidth (rf, rateText) + t.s (10));
     const float n = (float) in.data.size();
     if (in.isLooped())
     {
-        const float x1 = inner.getX() + inner.getWidth() * in.loopStart / n;
-        const float x2 = inner.getX() + inner.getWidth() * (in.loopStart + in.loopLength) / n;
-        g.setColour (Theme::skin.stripe);
-        g.fillRect (x1, inner.getY(), x2 - x1, inner.getHeight());
-        g.setColour (Theme::skin.track[0]);
-        g.fillRect (x1, inner.getY(), std::max (1.0f, px * 0.5f), inner.getHeight());
-        g.fillRect (x2 - std::max (1.0f, px * 0.5f), inner.getY(), std::max (1.0f, px * 0.5f), inner.getHeight());
+        const float x1 = inner.getX() + inner.getWidth() * in.loopStart / n, x2 = inner.getX() + inner.getWidth() * (in.loopStart + in.loopLength) / n;
+        g.setColour (t.accent.withAlpha (0.08f)); g.fillRect (x1, inner.getY(), x2 - x1, inner.getHeight());
+        g.setColour (t.second); g.fillRect (x1, inner.getY(), t.s (1), inner.getHeight()); g.fillRect (x2 - t.s (1), inner.getY(), t.s (1), inner.getHeight());
     }
-    g.setColour (Theme::skin.text);
-    const float mid = inner.getCentreY();
-    g.fillRect (inner.getX(), mid, inner.getWidth(), 1.0f);
-    const int cols = (int) inner.getWidth();
+    const int cols = std::max (2, (int) (inner.getWidth() / t.s (1.5f)));
+    juce::Path p;
     for (int x = 0; x < cols; ++x)
     {
         const int a = (int) ((int64_t) x * (int64_t) in.data.size() / cols);
         const int b = std::max (a + 1, (int) ((int64_t) (x + 1) * (int64_t) in.data.size() / cols));
         int lo = 32767, hi = -32768;
-        for (int i = std::max (0, a - 1); i < b && i < (int) in.data.size(); ++i) { lo = std::min (lo, (int) in.data[(size_t) i]); hi = std::max (hi, (int) in.data[(size_t) i]); }
-        const float y1 = mid - hi / 32768.0f * inner.getHeight() * 0.48f;
-        const float y2 = mid - lo / 32768.0f * inner.getHeight() * 0.48f;
-        g.fillRect (inner.getX() + x, y1, 1.0f, std::max (1.0f, y2 - y1));
+        for (int i = a; i < b && i < (int) in.data.size(); ++i) { lo = std::min (lo, (int) in.data[(size_t) i]); hi = std::max (hi, (int) in.data[(size_t) i]); }
+        const float xx = inner.getX() + inner.getWidth() * (float) x / (float) (cols - 1);
+        p.startNewSubPath (xx, inner.getCentreY() - hi / 32768.0f * inner.getHeight() * 0.48f);
+        p.lineTo (xx, inner.getCentreY() - lo / 32768.0f * inner.getHeight() * 0.48f + t.s (0.5f));
     }
-    const juce::String rateText = juce::String (juce::roundToInt (in.rate)) + "HZ" + (in.isStereo() ? " ST" : "");
-    {
-        auto box = juce::Rectangle<float> (PixelFont::textWidth (rateText, px) + px * 2, px * 9)
-                       .withPosition (r.getRight() - PixelFont::textWidth (rateText, px) - px * 5, r.getY() + px);
-        g.setColour (Theme::skin.bg.withAlpha (0.85f));
-        g.fillRect (box);
-        PixelFont::drawCentred (g, rateText, box, px, Theme::skin.text);
-    }
-    Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f));
+    // (one soft underlay, not the full glow: a few hundred strokes - see UI2_REPORT, GUI performance)
+    g.setColour (t.accent.withAlpha (0.22f)); g.strokePath (p, juce::PathStrokeType (t.s (3.0f)));
+    g.setColour (t.accent); g.strokePath (p, juce::PathStrokeType (t.s (1.2f)));
+    modern::paint::text (g, rateText, rateArea, rf, t.text, juce::Justification::centredRight);
+    return;
 }
 
 void WaveView::mouseDoubleClick (const juce::MouseEvent&) { if (openEditor) openEditor(); }
@@ -2232,7 +1935,7 @@ juce::String InstrumentPanel::polarKind (const Instrument& in)
 
 void InstrumentPanel::setActivity (bool on, const prv::InstrumentUsage& u, uint64_t sounding, uint64_t triggered)
 {
-    const float w = on ? modern::live().s (modern::live().polar() ? 1.0f : 132.0f) : 0.0f;
+    const float w = on ? modern::live().s (1.0f) : 0.0f;
     if (on == actOn && w == list.rowStatusW && sounding == actSounding && triggered == actTriggered && u.song == actUsage.song && u.block == actUsage.block) return;
     const bool resize = w != list.rowStatusW;
     actOn = on; actUsage = u; actSounding = sounding; actTriggered = triggered;
@@ -2522,7 +2225,7 @@ void InstrumentPanel::refresh()
     if (list.selected != st.instrument || shownInstrument != st.instrument) list.ensureVisible (st.instrument);
     shownInstrument = st.instrument;
     list.selected = st.instrument;
-    if (modern::appliesTo (*this) && modern::live().polar() && ! polarDetail.isEmpty())   // (PW.7: a sample's waveform comes and goes with the instrument; the line under the list says which)
+    if (! polarDetail.isEmpty())   // (PW.7: a sample's waveform comes and goes with the instrument; the line under the list says which)
     {
         const bool sample = ! proc.song.instruments[(size_t) st.instrument].isPlugin();
         if (wave.isVisible() && ! sample) resized(); else if (sample != polarSample) resized();
@@ -2548,155 +2251,55 @@ void InstrumentPanel::refresh()
 
 void InstrumentPanel::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this) && modern::live().polar())
-    {
-        namespace P = modern::polar;
-        const auto& t = modern::live();
-        paintPolarPanel (g, *this, "INSTRUMENTS", 28, (float) loadBtn.getX());
-        auto r = polarDetail;
-        g.setColour (P::col::of (0x161e28)); g.fillRect (r);
-        r = r.reduced (t.s (3), 0);
-        const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-        const juce::String out = "OUT " + (in.outDb <= Instrument::kOutMinDb ? juce::String ("-INF") : juce::String (in.outDb, 1)) + " DB";
-        modern::paint::text (g, out, r, t.label (P::css (12)), P::col::of (0x4bd0f2), juce::Justification::centredRight);
-        modern::paint::textFit (g, juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2) + juce::String::fromUTF8 (" \xc2\xb7 ") + (in.name.empty() ? juce::String (in.isPlugin() ? in.pluginName : std::string ("-")) : juce::String (in.name)).toUpperCase(),
-                                r.withTrimmedRight (t.s (80)), t, false, P::col::of (0xb6c8d4), juce::Justification::centredLeft, t.s (P::css (11)));
-        return;
-    }
-    if (modern::appliesTo (*this)) { modern::paint::plate (g, getLocalBounds().toFloat().reduced (modern::live().s (2)), modern::live(), "Instruments"); return; }
-    Theme::panelBox (g, getLocalBounds().toFloat(), "INSTRUMENTS");
+    namespace P = modern::polar;
+    const auto& t = modern::live();
+    paintPolarPanel (g, *this, "INSTRUMENTS", 28, (float) loadBtn.getX());
+    auto r = polarDetail;
+    g.setColour (P::col::of (0x161e28)); g.fillRect (r);
+    r = r.reduced (t.s (3), 0);
+    const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
+    const juce::String out = "OUT " + (in.outDb <= Instrument::kOutMinDb ? juce::String ("-INF") : juce::String (in.outDb, 1)) + " DB";
+    modern::paint::text (g, out, r, t.label (P::css (12)), P::col::of (0x4bd0f2), juce::Justification::centredRight);
+    modern::paint::textFit (g, juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2) + juce::String::fromUTF8 (" \xc2\xb7 ") + (in.name.empty() ? juce::String (in.isPlugin() ? in.pluginName : std::string ("-")) : juce::String (in.name)).toUpperCase(),
+                            r.withTrimmedRight (t.s (80)), t, false, P::col::of (0xb6c8d4), juce::Justification::centredLeft, t.s (P::css (11)));
+    return;
 }
 
 void InstrumentPanel::resized()
 {
     moreBtn.setVisible (false);
-    if (modern::appliesTo (*this) && modern::live().polar())
+    const auto& t = modern::live();
+    auto S = [&] (float v) { return t.s (v); };
+    auto c = polarPanel (*this, 28);
+    loadBtn.getProperties().remove ("prvTextH");
     {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = polarPanel (*this, 28);
-        loadBtn.getProperties().remove ("prvTextH");
-        {
-            const float w = juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (11)), "LOAD") + S (12);
-            const float x = S (9) + juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (16)).withExtraKerningFactor (0.045f), "INSTRUMENTS") + S (8);
-            loadBtn.setBounds (juce::Rectangle<float> (x, S (7.5f), w, S (22)).toNearestInt());
-        }
-        const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
-        // (the waveform: a sample's, where the list keeps four rows)
-        const bool showWave = ! in.isPlugin() && c.getHeight() - S (29 + 29 + 27 + 15 + 41) >= S (34) * 4;
-        wave.setVisible (showWave);
-        if (showWave) { wave.setBounds (c.removeFromBottom (S (36)).toNearestInt()); c.removeFromBottom (S (5)); }
-        auto r2 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
-        auto r1 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
-        polarDetail = c.removeFromBottom (S (27)); c.removeFromBottom (S (5));
-        loopStart.setVisible (false); loopLen.setVisible (false); fxBtn.setVisible (false);
-        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        moreBtn.getProperties().set ("prvModern", true); moreBtn.setButtonText (juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
-        moreBtn.onClick = [this] { popupOf (moreBtn, moreItems()); };
-        loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
-        soloBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
-        editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
-        shareRow (r1, { &editBtn, &paramsBtn, &eqOnlyBtn, &fxOnlyBtn, &loopBtn, &soloBtn, &moreBtn });
-        soloBtn.setSize (loopBtn.getWidth(), soloBtn.getHeight());   // (item 41: SOLO the same size as LOOP, also where a system's type makes the words a pixel apart)
-        const float third = (r2.getWidth() - S (6)) / 3.0f;
-        for (auto [nb, lw] : { std::pair<NumberBox*, float> { &vol, 18 }, { &fine, 21 }, { &trans, 23 } }) { nb->modernLabelW = S (lw); nb->setBounds (r2.removeFromLeft (third).toNearestInt()); nb->resized(); r2.removeFromLeft (S (3)); }
-        list.modernRowH = S (34); list.modernTextPx = S (1.8f);
-        list.rowPictureW = 0;
-        list.setBounds (c.toNearestInt());
-        return;
+        const float w = juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (11)), "LOAD") + S (12);
+        const float x = S (9) + juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (16)).withExtraKerningFactor (0.045f), "INSTRUMENTS") + S (8);
+        loadBtn.setBounds (juce::Rectangle<float> (x, S (7.5f), w, S (22)).toNearestInt());
     }
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        auto S = [&] (float v) { return t.s (v); };
-        auto c = modernContent (*this, t.polar());
-        // bottom up: the waveform (folded away when the list would drop under two rows), the value boxes, the keys
-        const bool showWave = c.getHeight() - S (36 + 6 + 32 + 6 + 32 + 8) >= S (28) * 2 + 2;   // (rows close up to 28 first, as approved)
-        wave.setVisible (showWave);
-        if (showWave) { wave.setBounds (c.removeFromBottom (S (36)).toNearestInt()); c.removeFromBottom (S (6)); }
-        auto r2 = c.removeFromBottom (S (32)); c.removeFromBottom (S (6));
-        auto r1 = c.removeFromBottom (S (32)); c.removeFromBottom (S (8));
-        loopStart.setVisible (false); loopLen.setVisible (false);
-        // (Test Build 4, PG-022) POLAR: EQ and FX in EQ/FX's place - LOAD | EDIT | PARAMS | EQ | FX | LOOP | MORE; MUTATOR keeps EQ/FX
-        const bool split = t.polar();
-        fxBtn.setVisible (! split); eqOnlyBtn.setVisible (split); fxOnlyBtn.setVisible (split); soloBtn.setVisible (split);   // (item 41: MORE elsewhere)
-        if (split)
-        {
-            // (item 41) SOLO beside LOOP, as the owner placed it: LOAD | EDIT | PARAMS | EQ | FX | LOOP | SOLO | MORE
-            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 66 }, { &editBtn, 60 }, { &paramsBtn, 82 }, { &eqOnlyBtn, 48 }, { &fxOnlyBtn, 48 }, { &loopBtn, 66 }, { &soloBtn, 66 } };
-            const float want = 66 + 60 + 82 + 48 + 48 + 66 + 66 + 84 + 7 * 6, sc = std::min (1.0f, r1.getWidth() / S (want));
-            for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w) * sc).toNearestInt()); r1.removeFromLeft (S (6) * sc); }
-        }
-        else
-        {
-            const std::pair<PixButton*, float> keys1[] = { { &loadBtn, 76 }, { &editBtn, 70 }, { &paramsBtn, 92 }, { &fxBtn, 80 }, { &loopBtn, 80 } };
-            for (auto& [b, w] : keys1) { b->setBounds (r1.removeFromLeft (S (w)).toNearestInt()); r1.removeFromLeft (S (6)); }
-        }
-        loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
-        soloBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
-        editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
-        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        modernKey (moreBtn, r1.removeFromLeft (std::min (S (split ? 84 : 96), r1.getWidth())), juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
-        moreBtn.onClick = [this]
-        {
-            popupOf (moreBtn, moreItems());
-        };
-        for (auto* nb : { &vol, &fine, &trans })
-        {
-            nb->modernLabelW = S (nb == &vol ? 44 : nb == &fine ? 52 : 58);
-            nb->setBounds (r2.removeFromLeft (S (180)).toNearestInt()); r2.removeFromLeft (S (6));
-        }
-        list.modernRowH = modernRowFit ((float) c.toNearestInt().getHeight(), t); list.modernTextPx = S (1.8f);
-        list.rowPictureW = S (64);
-        list.setBounds (c.toNearestInt());
-        return;
-    }
-    wave.setVisible (true);
-    eqOnlyBtn.setVisible (false); fxOnlyBtn.setVisible (false); fxBtn.setVisible (true); soloBtn.setVisible (false);
-    list.modernRowH = -1;
-    loopBtn.getProperties().remove ("prvKind");
-    editBtn.getProperties().remove ("prvKind");
-    const float px = Theme::px;
-    list.rowPictureW = px * 20;
-    auto r = getLocalBounds().reduced ((int) (px * 2));
-    r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
-    const int rowH = (int) (px * 11);
-    const int gap = (int) (px * 2);
-
-    // bottom up: wave, params, buttons. (Exact loop points are set in the sample
-    // editor now; the loop markers can still be dragged in the little waveform.)
-    wave.setBounds (r.removeFromBottom ((int) (px * 14)));
-    r.removeFromBottom (gap);
-    loopStart.setVisible (false);
-    loopLen.setVisible (false);
-    auto pRow2 = r.removeFromBottom (rowH);
-    trans.setBounds (pRow2.removeFromLeft (pRow2.getWidth() / 2 - (int) px));
-    pRow2.removeFromLeft ((int) px * 2);
-    loopBtn.setBounds (pRow2);
-    r.removeFromBottom (gap);
-    auto pRow1 = r.removeFromBottom (rowH);
-    vol.setBounds (pRow1.removeFromLeft (pRow1.getWidth() / 2 - (int) px));
-    pRow1.removeFromLeft ((int) px * 2);
-    fine.setBounds (pRow1);
-    r.removeFromBottom (gap);
-    auto bRow = r.removeFromBottom (rowH);
-    {
-        // widths follow the label lengths so every label stays full size
-        // (PG-010) MORE on the original skins too: SAVE / LOAD INSTRUMENT, NAME, CLEAR, the WHAT KIND? list
-        if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
-        moreBtn.setVisible (true);
-        moreBtn.onClick = [this] { juce::Component::SafePointer<InstrumentPanel> safe (this); std::vector<MenuItem> items; for (auto& [n, f] : moreItems()) items.push_back ({ n, f }); showMenu ("INSTRUMENT " + juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2) + ": MORE", std::move (items)); };
-        const std::pair<PixButton*, int> btns[] = { { &loadBtn, 4 }, { &editBtn, 4 }, { &fxBtn, 5 }, { &paramsBtn, 6 }, { &moreBtn, 4 } };
-        const int total = 4 + 4 + 5 + 6 + 4 + 5 * 2;
-        const int avail = bRow.getWidth() - (int) px * 4;
-        for (auto& [b, chars] : btns)
-        {
-            b->setBounds (bRow.removeFromLeft (avail * (chars + 2) / total));
-            bRow.removeFromLeft ((int) px);
-        }
-    }
-    r.removeFromBottom (gap);
-    list.setBounds (r);
+    const auto& in = proc.song.instruments[(size_t) proc.editorState.instrument];
+    // (the waveform: a sample's, where the list keeps four rows)
+    const bool showWave = ! in.isPlugin() && c.getHeight() - S (29 + 29 + 27 + 15 + 41) >= S (34) * 4;
+    wave.setVisible (showWave);
+    if (showWave) { wave.setBounds (c.removeFromBottom (S (36)).toNearestInt()); c.removeFromBottom (S (5)); }
+    auto r2 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
+    auto r1 = c.removeFromBottom (S (29)); c.removeFromBottom (S (5));
+    polarDetail = c.removeFromBottom (S (27)); c.removeFromBottom (S (5));
+    loopStart.setVisible (false); loopLen.setVisible (false); fxBtn.setVisible (false);
+    if (moreBtn.getParentComponent() == nullptr) addChildComponent (moreBtn);
+    moreBtn.getProperties().set ("prvModern", true); moreBtn.setButtonText (juce::String::fromUTF8 ("MORE \xe2\x96\xbe"));
+    moreBtn.onClick = [this] { popupOf (moreBtn, moreItems()); };
+    loopBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
+    soloBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Secondary);
+    editBtn.getProperties().set ("prvKind", (int) modern::KeyKind::Normal);   // (the sample editor, not record)
+    shareRow (r1, { &editBtn, &paramsBtn, &eqOnlyBtn, &fxOnlyBtn, &loopBtn, &soloBtn, &moreBtn });
+    soloBtn.setSize (loopBtn.getWidth(), soloBtn.getHeight());   // (item 41: SOLO the same size as LOOP, also where a system's type makes the words a pixel apart)
+    const float third = (r2.getWidth() - S (6)) / 3.0f;
+    for (auto [nb, lw] : { std::pair<NumberBox*, float> { &vol, 18 }, { &fine, 21 }, { &trans, 23 } }) { nb->modernLabelW = S (lw); nb->setBounds (r2.removeFromLeft (third).toNearestInt()); nb->resized(); r2.removeFromLeft (S (3)); }
+    list.modernRowH = S (34); list.modernTextPx = S (1.8f);
+    list.rowPictureW = 0;
+    list.setBounds (c.toNearestInt());
+    return;
 }
 
 // (PG-006) the instrument's name, typed in its row of the list
@@ -3132,8 +2735,7 @@ void InstrumentPanel::showPageKeys (bool load, bool edit, bool params, bool eq, 
     if (fxOnlyBtn.getToggleState() != fx) fxOnlyBtn.setToggleState (fx, juce::dontSendNotification);
     // (Production Workflow item 3, PG-024 extended) POLAR: LOAD, EDIT and PARAMS lit like EQ and FX while their page is up -
     // one key at most. The other skins keep these keys unlit, as before (INTERFACE_ALIGNMENT_REGISTER)
-    const bool polar = modern::appliesTo (*this) && modern::live().polar();
-    const std::pair<PixButton*, bool> keys[] = { { &loadBtn, polar && load }, { &editBtn, polar && edit }, { &paramsBtn, polar && params } };
+    const std::pair<PixButton*, bool> keys[] = { { &loadBtn, load }, { &editBtn, edit }, { &paramsBtn, params } };
     for (auto& k : keys)
         if (k.first->getToggleState() != k.second) k.first->setToggleState (k.second, juce::dontSendNotification);
 }

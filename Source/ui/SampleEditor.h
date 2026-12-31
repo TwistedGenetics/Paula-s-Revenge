@@ -103,7 +103,6 @@ public:
     int  sxxTagAt (juce::Point<float>) const;   // the Sxx tag under the mouse (-1: none)
 
     std::unique_ptr<class InstrumentDials> dials;   // (PW.7, POLAR) the instrument's level, filter and amplitude beside its waveform
-    bool polar() const;
     void layoutPolar();
 private:
     PaulaProcessor& proc;

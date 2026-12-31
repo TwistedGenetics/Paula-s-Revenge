@@ -87,7 +87,6 @@ public:
     void setFavouritesOnly (bool on) { favouritesOnly = on; onlyBtn.setToggleState (on, juce::dontSendNotification); if (onChanged) onChanged(); }
 
     // (PW.7, POLAR) the search on a line of its own, its two keys under it; a list's row in columns
-    static bool pol() { return PixelFont::polar && modern::live().polar(); }
     static int polarHeight() { const auto& T = modern::live(); return T.si (35) + T.si (7) + T.si (30); }
     static void polarRow (juce::Graphics& g, juce::Rectangle<float> rr, const juce::PluginDescription& d, bool on)
     {
@@ -107,41 +106,14 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        if (pol())
-        {
-            namespace P = modern::polar; const auto& T = modern::live(); P::field (g, textArea, T, query.isNotEmpty());
-            g.setFont (T.label (P::css (14))); g.setColour (query.isEmpty() ? P::col::of (0x8296a6) : T.text);
-            g.drawText (query.isEmpty() ? juce::String ("SEARCH VST / AU") : query + "_", textArea.reduced (T.s (10), 0), juce::Justification::centredLeft, true); return;
-        }
-        const float px = Theme::px;
-        const auto& pal = Theme::palFor (*this);
-        g.setColour (Theme::skin.bg);
-        g.fillRect (textArea);
-        Theme::bevel (g, textArea, false, std::max (1.0f, px * 0.5f), pal);
-        const auto inner = textArea.reduced (px * 2, 0);
-        if (query.isEmpty()) PixelFont::drawLeft (g, "TYPE TO SEARCH", inner, px, Theme::skin.dim);
-        else
-        {
-            juce::String t = "SEARCH: " + query + "_";
-            const int n = std::max (4, (int) (inner.getWidth() / (px * PixelFont::kCellW)));
-            if (t.length() > n) t = t.substring (t.length() - n);
-            PixelFont::drawLeft (g, t, inner, px, Theme::skin.text);
-        }
+        namespace P = modern::polar; const auto& T = modern::live(); P::field (g, textArea, T, query.isNotEmpty());
+        g.setFont (T.label (P::css (14))); g.setColour (query.isEmpty() ? P::col::of (0x8296a6) : T.text);
+        g.drawText (query.isEmpty() ? juce::String ("SEARCH VST / AU") : query + "_", textArea.reduced (T.s (10), 0), juce::Justification::centredLeft, true); return;
     }
     void resized() override
     {
-        if (pol())
-        {
-            const auto& T = modern::live(); auto a = getLocalBounds(); textArea = a.removeFromTop (T.si (35)).toFloat(); a.removeFromTop (T.si (7));
-            modern::polar::flowKeys (a, T, { &favBtn, &onlyBtn }, T.si (30)); return;
-        }
-        const float px = Theme::px;
-        const int gap = (int) std::max (2.0f, px * 1.5f);
-        auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-        auto r = getLocalBounds();
-        onlyBtn.setBounds (r.removeFromRight (charsW (15))); r.removeFromRight (gap);
-        favBtn.setBounds (r.removeFromRight (charsW (9))); r.removeFromRight (gap);
-        textArea = r.toFloat();
+        const auto& T = modern::live(); auto a = getLocalBounds(); textArea = a.removeFromTop (T.si (35)).toFloat(); a.removeFromTop (T.si (7));
+        modern::polar::flowKeys (a, T, { &favBtn, &onlyBtn }, T.si (30)); return;
     }
 
     PixButton favBtn { "FAVOURITE" }, onlyBtn { "FAVOURITES ONLY", true };
