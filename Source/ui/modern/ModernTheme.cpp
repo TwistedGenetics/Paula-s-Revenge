@@ -168,14 +168,6 @@ void led (juce::Graphics& g, juce::Point<float> c0, float d, const Tokens& t, bo
     }
 }
 
-void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, float value, bool bipolar, float modFrom, float modTo,
-           float modLive, int steps, State st)
-{
-    polar::knob (g, area, t, value, bipolar, steps, st);
-    if (modTo >= 0) polar::ring (g, area, t, modFrom, modTo, modLive, t.mod);
-    return;
-}
-
 void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float value, State st, float modFrom, float modTo)
 {
     // (the reference's range: a thin track, filled to the value, a round thumb)
@@ -238,21 +230,6 @@ void tab (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const ju
     polar::key (g, r, t, label, on, KeyKind::Normal, st, 0); return;
 }
 
-void numberBox (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& lbl, const juce::String& value, State st, float labelWidth)
-{
-    auto a = r;
-    const float th = polar::keyTextFor (r, t);
-    if (lbl.isNotEmpty()) text (g, t.caps (lbl), a.removeFromLeft (labelWidth > 0 ? labelWidth : t.s (34)), t.label (polar::css (11)), t.fieldLabel, juce::Justification::centredLeft);
-    const float bw = std::min (a.getHeight() * 0.95f, a.getWidth() * 0.3f);
-    State ks = st; ks.focus = false;
-    polar::key (g, a.removeFromLeft (bw), t, juce::String::fromUTF8 ("\xe2\x88\x92"), false, KeyKind::Normal, ks, 0);
-    polar::key (g, a.removeFromRight (bw), t, "+", false, KeyKind::Normal, ks, 0);
-    a = a.reduced (t.s (3), t.s (1));
-    polar::field (g, a, t, st.focus);
-    text (g, value, a, t.mono (th * 0.98f), st.enabled ? t.text : t.disabledText, juce::Justification::centred);
-    return;
-}
-
 void dropdown (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& s, State st)
 {
     polar::choice (g, r, t, s, st); return;
@@ -276,21 +253,6 @@ void spectrum (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, con
             g.setColour (pc (0xffffffff).withAlpha (0.9f)); g.fillRect (juce::Rectangle<float> (x, py - t.s (2), w, t.s (2)));
         }
     }
-}
-
-void waveform (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const float* s, int n, juce::Colour col)
-{
-    if (n < 2) return;
-    juce::Path p;
-    for (int i = 0; i < n; ++i)
-    {
-        const float x = r.getX() + r.getWidth() * (float) i / (float) (n - 1);
-        const float y = r.getCentreY() - r.getHeight() * 0.45f * juce::jlimit (-1.0f, 1.0f, s[i]);
-        if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
-    }
-    const auto cc = col.isTransparent() ? t.accent : col;
-    glowStroke (g, p, cc, t.s (1.2f), t.s (2), 0.35f);
-    g.setColour (cc); g.strokePath (p, juce::PathStrokeType (t.s (1.2f)));
 }
 
 void helix (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)

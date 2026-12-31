@@ -22,11 +22,9 @@ void Theme::wear()
     pal = { pc (0xff101721), pc (0xff151a22), pc (0xff2d3440), pc (0xff0b0e13), pc (0xffdce4ee), pc (0xff1a64b8), pc (0xff9aa6b7), pc (0xff343b48), pc (0xff0b0e13), pc (0xffffffff) };
     k.bg = scheme::as (scheme::Grid, 0xff101721); k.text = pc (0xffdce6ee); k.dim = scheme::as (scheme::RowNum, 0xff6f8ba0); k.stripe = scheme::as (scheme::Beat, 0xff18212b);
     k.band = pc (0xff1d2833); k.cursor = pc (0xff174052); k.cursorEdge = scheme::as (scheme::Accent, 0xff34c2ed); k.rule = pc (0xff263442);   // (PW.7: the approved design's)
-    k.hot = pc (0xffff5971); k.specBar = pc (0xff2fc8ff);
+    k.hot = pc (0xffff5971);
     k.accentSel = pc (0xff2fc8ff); k.accentMod = pc (0xffb08dff); k.accentRec = pc (0xffff5c7a);
-    k.washA = pc (0xff1a2029); k.washB = pc (0xff1a2029);
-    k.amber = pc (0xffffbf4a); k.slot = pc (0xff0e1117); k.bezel = pc (0xff0b0e13); k.accentB = pc (0xff9fe9ff);
-    k.disabledInk = pc (0xff5b6574); k.well = pc (0xff171b23); k.wellTop = pc (0xff191d25);
+    k.accentB = pc (0xff9fe9ff);
     // cool and glowing: cyan, azure, teal, violet, ice, mint, pink, amber
     const juce::uint32 v[8] = { 0xff2fd0ff, 0xff6a9bff, 0xff35e3bd, 0xffb08dff, 0xff9fe9ff, 0xff46e08f, 0xffff6fb8, 0xffffc04a };
     for (int i = 0; i < 8; ++i) k.track[i] = scheme::track (i, v[i]);
@@ -42,7 +40,6 @@ void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, flo
 void Theme::panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title) { panelBox (g, r, title, lightPalette()); }
 
 const Theme::Palette& Theme::lightPalette() { if (pal.ink.isTransparent()) wear(); return pal; }
-const Theme::Palette& Theme::darkPalette()  { return lightPalette(); }
 const Theme::Palette& Theme::palFor (const juce::Component&) { return lightPalette(); }
 
 void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, float, const Palette&)
@@ -51,32 +48,6 @@ void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, flo
     r = juce::Rectangle<float> (snap (r.getX()), snap (r.getY()), snap (r.getWidth()), snap (r.getHeight()));
     const float hair = 1.0f / deviceScale;
     g.setColour (juce::Colour (raised ? 0xff465561 : 0xff3f4857)); g.drawRoundedRectangle (r.reduced (hair * 0.5f), std::min (modern::live().s (3), r.getHeight() * 0.5f), hair);
-}
-
-void Theme::paintBackground (juce::Graphics& g, juce::Rectangle<int> area)
-{
-    // a soft wash: deep purple top left, navy to the right, near black below - made once for the size, then just drawn
-    static juce::Image img;
-    static juce::Rectangle<int> made;
-    static juce::uint32 madeFor = 0;
-    const float sc = std::max (1.0f, deviceScale);
-    const auto key = skin.washA.getARGB() ^ (skin.washB.getARGB() << 1) ^ skin.bg.getARGB();
-    if (img.isNull() || made != area || madeFor != key)
-    {
-        const int w = std::max (1, (int) std::ceil (area.getWidth() * sc)), h = std::max (1, (int) std::ceil (area.getHeight() * sc));
-        img = juce::Image (juce::Image::RGB, w, h, false);
-        juce::Graphics ig (img);
-        ig.setColour (paper);
-        ig.fillAll();
-        juce::ColourGradient a (skin.washA, 0.0f, 0.0f, skin.washA.withAlpha (0.0f), (float) w * 0.7f, (float) h * 0.9f, true);
-        ig.setGradientFill (a); ig.fillAll();
-        juce::ColourGradient b (skin.washB, (float) w, 0.0f, skin.washB.withAlpha (0.0f), (float) w * 0.25f, (float) h * 0.8f, true);
-        ig.setGradientFill (b); ig.fillAll();
-        made = area; madeFor = key;
-    }
-    // (made at the screen's own size, so it's a straight copy - only the part being repainted)
-    if (sc == 1.0f) g.drawImageAt (img, area.getX(), area.getY());
-    else g.drawImageTransformed (img, juce::AffineTransform::scale (1.0f / sc).translated ((float) area.getX(), (float) area.getY()));
 }
 
 // ---------------------------------------------------------------- (v1.01) MUTATOR and POLAR's materials
@@ -89,22 +60,6 @@ void Theme::softGlow (juce::Graphics& g, juce::Rectangle<float> r, float radius,
         g.setColour (c.withAlpha (alpha * (1.0f - t) * 0.35f));
         g.fillRoundedRectangle (r.expanded (size * t), radius + size * t);
     }
-}
-
-void Theme::customWell (juce::Graphics& g, juce::Rectangle<float> r, float rad)
-{
-    const float hair = 1.0f / deviceScale;
-    const auto& K = skin;
-    // POLAR: a sunken well - a hard dark edge, a shadow under its top lip, light caught along its foot
-    g.setColour (K.wellTop);
-    g.fillRoundedRectangle (r, rad);
-    g.setColour (juce::Colour (0xff0a0c10));
-    g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
-    g.setColour (juce::Colours::white.withAlpha (0.06f));
-    g.fillRect (r.getX() + rad, r.getBottom() + hair, r.getWidth() - rad * 2, hair);
-    const float sh = std::min (r.getHeight() * 0.4f, px * 2.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0, r.getY(), juce::Colours::transparentBlack, 0, r.getY() + sh, false));
-    g.fillRoundedRectangle (r.withHeight (sh + rad).reduced (hair, hair), rad);
 }
 
 void Theme::customKey (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Colour accent, bool angled)
@@ -178,11 +133,6 @@ void Theme::panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::S
     const auto& T = modern::live();
     modern::polar::module (g, r, T);
     if (title.isNotEmpty()) modern::polar::moduleHeading (g, r.withHeight (px * 11).reduced (T.s (9), 0), T, title.toUpperCase());
-}
-
-bool Theme::outlined()
-{
-    return lightPalette().panel.getPerceivedBrightness() < 0.45f;
 }
 
 // ---------------------------------------------------------------------------
@@ -441,14 +391,6 @@ juce::StringArray PixSlider::knobLines (const juce::String& label, float width, 
     return out;
 }
 
-float PixSlider::moduleTextH (float dialPixels)
-{
-    // (MF-006 R2) the name and value under a module knob: 18 units at the concept's medium knob, a little larger with a large
-    // dial, never under 17 (big and readable: the owner's direction)
-    const float u = dialPixels / std::max (0.01f, modern::live().scale);
-    return juce::jlimit (17.0f, 20.0f, 13.6f + u * 0.07f);
-}
-
 PixSlider::PolarDial PixSlider::polarDial() const
 {
     namespace P = modern::polar;
@@ -613,22 +555,6 @@ void PixSlider::setFromX (float x)
 {
     auto t = trough().reduced (Theme::px);
     setValue ((x - t.getX()) / std::max (1.0f, t.getWidth()), true);
-}
-
-void PixSlider::paintModTag (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    const auto& T = modern::live();
-    const float h = r.getHeight() * 0.98f;
-    auto f = T.label (h / T.scale);
-    const juce::String s = (automated ? juce::String ("AUTO") : juce::String()) + (automated && modTag.isNotEmpty() ? "  " : "") + modTag;
-    const float w = juce::GlyphArrangement::getStringWidth (f, s);
-    if (w > r.getWidth() && w > 0) f = T.label (std::max (0.62f * h, h * r.getWidth() / w) / T.scale);
-    const float wAuto = automated ? juce::GlyphArrangement::getStringWidth (f, modTag.isNotEmpty() ? "AUTO  " : "AUTO") : 0.0f, all = std::min (r.getWidth(), juce::GlyphArrangement::getStringWidth (f, s));
-    auto a = r.withSizeKeepingCentre (all + 4.0f, r.getHeight());
-    g.setColour (juce::Colour (0xff1b212b).withAlpha (0.85f)); g.fillRoundedRectangle (a, 2.0f);   // (over the dial's open foot: readable on anything)
-    a.reduce (2.0f, 0);
-    if (automated) modern::paint::text (g, "AUTO", a.removeFromLeft (wAuto), f, juce::Colour (0xffffc45c), juce::Justification::centredLeft);
-    if (modTag.isNotEmpty()) modern::paint::text (g, modTag, a, f, modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredLeft);
 }
 
 bool PixSlider::inRing (juce::Point<float> p) const

@@ -85,10 +85,6 @@ namespace paint
     void well (juce::Graphics&, juce::Rectangle<float>, const Tokens&, bool screen = false, bool focus = false);
     void key (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String& text, bool on, KeyKind, State,
               float textHeight = 0, bool angled = false);
-    // a rotary knob. value 0..1; bipolar: the arc grows from 12 o'clock; modFrom / modTo: a modulation range (0..1,
-    // modTo < 0: none) and modLive the live modulated value (< 0: none); steps > 1: a stepped knob (tick marks)
-    void knob (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value, bool bipolar, float modFrom,
-               float modTo, float modLive, int steps, State);
     void hslider (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value, State, float modFrom = -1, float modTo = -1);
     // a mixer fader: recessed channel, dB scale (marks at the given dB values), unity line, cap. fit (Mac feedback MF-002): the
     // cap, channel and scale drawn smaller together (the cap keeps its proportions) - 1: as always
@@ -99,13 +95,9 @@ namespace paint
     void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak, juce::Colour colour,
                 int segments = 0);
     void tab (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String& text, bool on, State);
-    // a value box: [-] [ value ] [+] with the label to its left (label may be empty)
-    void numberBox (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String& label, const juce::String& value,
-                    State, float labelWidth = 0);
     void dropdown (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const juce::String& text, State);
     // spectrum bars from real magnitudes (0..1 each) with peak caps
     void spectrum (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const float* bars, const float* peaks, int n);
-    void waveform (juce::Graphics&, juce::Rectangle<float>, const Tokens&, const float* samples, int n, juce::Colour = {});
     // the title area's logo: a double helix, TWISTED GENETICS and the PAULA'S REVENGE wordmark
     void wordmark (juce::Graphics&, juce::Rectangle<float>, const Tokens&);
     void helix (juce::Graphics&, juce::Rectangle<float>, const Tokens&);

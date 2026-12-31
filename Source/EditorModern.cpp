@@ -10,7 +10,6 @@
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
 #include "ui/modern/PolarPaint.h"
-#include "ui/modern/RowFit.h"
 
 namespace md = prv::ui::modern;
 

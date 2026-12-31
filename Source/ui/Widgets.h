@@ -34,33 +34,26 @@ struct Theme
     // SELECTED, MODULATED (orange), RECORDING (red), one colour per track.
     struct Skin
     {
-        juce::Colour washA, washB;
-        juce::Colour bg, text, dim, stripe, band, cursor, cursorEdge, rule, hot, specBar;
+        juce::Colour bg, text, dim, stripe, band, cursor, cursorEdge, rule, hot;
         juce::Colour accentSel, accentMod, accentRec;
         juce::Colour track[16];   // (9-16 the same as 1-8)
-        juce::Colour amber, slot, bezel, accentB, disabledInk, well, wellTop;
+        juce::Colour accentB;
     };
     static Skin skin;
     static void wear();                      // the colours made again: at the start, and when a colour scheme is chosen
     static inline bool crt = false;          // CRT: scanlines over the window
 
     static void bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, float t);
-    // the window's background: a soft wash, drawn once per size and kept
-    static void paintBackground (juce::Graphics&, juce::Rectangle<int> area);
     static void panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title);
 
     // The colours pages and widgets draw with: one set, the scheme's
     struct Palette { juce::Colour paper, panel, light, shadow, ink, pressed, faint, hover, edge, pressedInk; };
     static const Palette& lightPalette();
-    static const Palette& darkPalette();     // (the same: a page asks by either name)
     static const Palette& palFor (const juce::Component& c);
     static void bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, float t, const Palette&);
     static void panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette&);
-    // a dark colour scheme: the bars at the top and bottom get a rule
-    static bool outlined();
-    // a soft glow round a rounded rectangle (rings fading out: cheap, no blur), a sunken screen / well, and a key face
+    // a soft glow round a rounded rectangle (rings fading out: cheap, no blur), and a key face
     static void softGlow (juce::Graphics&, juce::Rectangle<float> r, float radius, juce::Colour, float size, float alpha);
-    static void customWell (juce::Graphics&, juce::Rectangle<float> r, float radius);
     static void customKey (juce::Graphics&, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Colour accent, bool angled = false);
 };
 
@@ -187,7 +180,6 @@ public:
     bool nameBelow = false;
     juce::Colour arcColour { 0xff2fd3ff };
     float nameTextH = 0;   // (nameBelow) its name's and value's size, design units (0: from the dial) - a module's knobs share one
-    static float moduleTextH (float dialPx);   // (nameBelow) the name's and value's text size, design units, for a dial of that many pixels
     static juce::StringArray knobLines (const juce::String& label, float width, float px);
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set
     std::function<void()> onDragStart;     // e.g. to mark an undo step
@@ -209,7 +201,6 @@ public:
     {
         if (c != modColour || tag != modTag || isAuto != automated || negative != modNegative) { modColour = c; modTag = tag; automated = isAuto; modNegative = negative; repaint(); }
     }
-    void paintModTag (juce::Graphics&, juce::Rectangle<float> under);
     void setMod (float lo, float hi, float now)
     {
         if (std::abs (lo - modLo) > 0.002f || std::abs (hi - modHi) > 0.002f || std::abs (now - modNow) > 0.002f) { modLo = lo; modHi = hi; modNow = now; repaint(); }

@@ -480,7 +480,6 @@ public:
     TrackBankBar (PaulaProcessor& p, PatternEditor& pe) : proc (p), pat (pe) { setWantsKeyboardFocus (false); setMouseClickGrabsKeyboardFocus (false); }
     bool wanted() const;                       // more tracks than a page
     bool inlineRow = false;                    // (POLAR Design A R2) in the transport row: no name, no row of its own, the banks share its width
-    int  preferredHeight() const;
     int  banks() const;
     juce::Rectangle<float> bankRect (int i) const;
     void paint (juce::Graphics&) override;

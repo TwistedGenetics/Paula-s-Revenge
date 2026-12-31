@@ -382,7 +382,6 @@ public:
     // play it in the song (bright: in this block), a lamp lit while it sounds as heard, a ring when a note of it starts. The editor
     // feeds it (POLAR only); off, the list is as it was
     void setActivity (bool on, const prv::InstrumentUsage& usage, uint64_t sounding, uint64_t triggered);
-    bool activityShown() const { return actOn; }
     juce::String activityTooltip (int instrument) const;
 private:
     bool actOn = false;

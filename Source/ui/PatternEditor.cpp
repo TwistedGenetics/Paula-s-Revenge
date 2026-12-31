@@ -172,7 +172,6 @@ static bool allKeyOffered (const PaulaProcessor& p, const juce::Component& c)
 { return ! p.editorState.fourTrackView && p.song.numTracks > 8; }
 bool TrackBankBar::wanted() const { return proc.song.numTracks > basePage (proc); }
 int  TrackBankBar::banks() const { const int pg = basePage (proc); return (proc.song.numTracks + pg - 1) / pg + (allKeyOffered (proc, *this) ? 2 : 0); }
-int  TrackBankBar::preferredHeight() const { return juce::roundToInt (modern::live().s (36)); }
 juce::Rectangle<float> TrackBankBar::bankRect (int i) const
 {
     const float px = Theme::px;

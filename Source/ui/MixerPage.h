@@ -233,7 +233,6 @@ public:
     int  channelInstrument() const { return chInstrument; }   // (-1: a mixer track)
     void openEffect (int slot);
     // (mixer stage 6) the strips' inserts: all 8 shown in every strip ("+n") or as many as fit with a useful fader (LESS)
-    bool insertsOpen() const { return insOpen; }
     void setInsertsOpen (bool open);
     const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
     void tickStripsWith (const prv::Player::Meters& m) { heard = m; auto live = std::exchange (outputMeter, nullptr); tickStripsNow(); outputMeter = std::move (live); }   // (tests, item 39: the strips' meters from these, the MASTER's too)

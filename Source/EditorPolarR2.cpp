@@ -18,7 +18,6 @@
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
 #include "ui/modern/PolarPaint.h"
-#include "ui/modern/RowFit.h"
 #include "ChordPrefs.h"
 
 namespace md = prv::ui::modern;
@@ -326,31 +325,6 @@ void PaulaEditor::showAppMenu (juce::Component* drawInside)
 }
 
 // ------------------------------------------------------------------------------------------------ the layout
-namespace
-{
-    struct Item { prv::ui::PixButton* key; float width; int priority; };
-    // alwaysMore: MORE is part of the row whether or not anything went into it (the bottom row: GROOVE and LIVE live there)
-    void placeKeys (const std::vector<Item>& items, juce::Rectangle<float> area, float scale, float gap, float moreW,
-                    prv::ui::PixButton& more, std::vector<prv::ui::PixButton*>& overflow, bool alwaysMore)
-    {
-        std::vector<md::RowItem> ri;
-        for (auto& it : items) ri.push_back ({ it.key != nullptr ? juce::String ("k") : juce::String(), it.width, it.key != nullptr ? it.priority : 100 });
-        // (MORE is always in the row here, so its room is taken off first)
-        const auto fit = alwaysMore ? md::fitRow (ri, area.getWidth() - (moreW * scale + gap), scale, gap, 0) : md::fitRow (ri, area.getWidth(), scale, gap, moreW);
-        overflow.clear();
-        float x = area.getX();
-        for (int i : fit.shown)
-        {
-            const float w = items[(size_t) i].width * scale;
-            if (auto* k = items[(size_t) i].key) { k->setVisible (true); k->setBounds (juce::Rectangle<float> (x, area.getY(), w, area.getHeight()).toNearestInt()); }
-            x += w + gap;
-        }
-        for (int i : fit.overflow) if (auto* k = items[(size_t) i].key) { k->setVisible (false); overflow.push_back (k); }
-        more.setVisible (alwaysMore || ! overflow.empty());
-        more.setBounds (juce::Rectangle<float> (x, area.getY(), moreW * scale, area.getHeight()).toNearestInt());
-    }
-}
-
 // (PW.7) the approved design's rows (docs/design/approved-polar-v3-2026-12-25): the title bar, the commands with the transport in the middle and
 // the tempo at the right, one navigation bar, HOME's tools row, the page, the footer. Sizes are the reference's own pixels at scale 1
 void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)

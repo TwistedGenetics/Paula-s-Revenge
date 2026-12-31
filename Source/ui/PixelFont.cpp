@@ -285,7 +285,6 @@ float PixelFont::keyWidth (const juce::String& text0, float px)
     for (auto ch : text) { const auto* G = pixelOnly (ch) ? nullptr : F.glyph (ch); w += G != nullptr ? G->adv * s : pixelOnly (ch) || ch != ' ' ? cell : cell * 0.55f; }
     return std::min (w + px, (float) text.length() * cell);
 }
-juce::Font PixelFont::face (float height) { return sansFace().font (height, 1.0f); }
 
 float PixelFont::fitPx (int chars, float width, float maxPx)
 {

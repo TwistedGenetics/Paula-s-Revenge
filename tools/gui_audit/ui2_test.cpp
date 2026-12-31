@@ -436,12 +436,40 @@ struct Ui2Test
             }
             runs.push_back (sig);
         }
+        // what every key does, as all four layouts gave it before the other three were removed (31 Dec 2026)
+        const std::vector<std::pair<const char*, const char*>> was {
+            { "DOWN x3", "line 1 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "RIGHT", "line 3 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "TAB (next track)", "line 3 track 1 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "SHIFT+TAB", "line 3 track 0 col 0 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "ESC (edit)", "line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "Q (a note)", "line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "W", "line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "2", "line 3 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "DELETE", "line 4 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "PAGE DOWN", "line 20 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "HOME", "line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "CMD+Z (undo)", "line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "CMD+SHIFT+Z (redo)", "line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "F3 (octave)", "line 0 track 0 col 0 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "CMD+RIGHT", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells d65ee12e336c5533" },
+            { "CMD+DOWN", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "ESC", "line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "RETURN (play)", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "SPACE", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 0 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "RETURN", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "F1 (help)", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 8 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "F1", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 0 cells da52b51388c91213" },
+            { "CMD+K (palette)", "line 0 track 0 col 1 edit 1 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213" },
+            { "ESC", "line 0 track 0 col 1 edit 0 oct 3 block 0 seq 0 view 0 ins 0 step 1 play 1 follow 1 fx2 0 big 0 pal 1 cells da52b51388c91213" } };
+        size_t k = 0;
         for (size_t i = 0; i < keys.size(); ++i)
-        {
-            const bool same = runs[0][(int) i] == runs[1][(int) i] && runs[0][(int) i] == runs[2][(int) i] && runs[0][(int) i] == runs[3][(int) i];
-            if (juce::String (keys[i].first).isNotEmpty() || ! same)
-                check (same, juce::String (keys[i].first).paddedRight (' ', 20) + " -> " + runs[2][(int) i]);
-        }
+            if (juce::String (keys[i].first).isNotEmpty())
+            {
+                const bool same = k < was.size() && juce::String (was[k].first) == keys[i].first && runs[0][(int) i] == was[k].second; ++k;
+                check (same, juce::String (keys[i].first).paddedRight (' ', 20) + " -> " + runs[0][(int) i]);
+            }
+        check (k == was.size(), "every key of the list was tried (" + juce::String ((int) k) + ")");
     }
 
     // ---------------------------------------------------------------- E: GUI performance
@@ -456,6 +484,21 @@ struct Ui2Test
         std::sort (ms.begin(), ms.end());
         return ms[ms.size() / 2];
     }
+    // a drawing that never changes: the whole area filled, then half as much over it, 28 short words (the performance limit's measure of the machine)
+    static double rulerMs (int w, int h, int n)
+    {
+        juce::Image img (juce::Image::ARGB, w, h, true); std::vector<double> ms;
+        for (int i = 0; i < n + 2; ++i)
+        {
+            const double t0 = juce::Time::getMillisecondCounterHiRes(); juce::Graphics g (img);
+            for (int k = 0; k < kRulerFills; ++k) { g.setColour (juce::Colour (0xff202830).withAlpha (k == 0 ? 1.0f : 0.5f)); g.fillRect (0, 0, w, h); }
+            g.setFont (juce::FontOptions (14.0f)); g.setColour (juce::Colours::white);
+            for (int k = 0; k < 28; ++k) g.drawText ("C-2 01 A0F", (k % 14) * 100, (k / 14) * 18, 98, 16, juce::Justification::centredLeft, false);
+            if (i > 1) ms.push_back (juce::Time::getMillisecondCounterHiRes() - t0);
+        }
+        std::sort (ms.begin(), ms.end()); return ms[ms.size() / 2];
+    }
+    static constexpr int kRulerFills = 2;
     // (Beta 2) dialogs and right-click menus (one component: ChoiceBox) by keyboard, in a retro and a modern skin
     static void dialogKeys()
     {
@@ -1755,7 +1798,7 @@ struct Ui2Test
                            "RADIO (bottom row): its own callback (on the radio page it goes back); a rectangular key (" + ed.radioBtn.getBounds().toString() + ")");
                     st.view = was; ed.refreshAll(); ed.resized(); pump (2);
                 }
-                check (ed.statusLabel.isVisible() && ed.statusLabel.getBottom() <= ed.newBtn.getY() && ed.statusLabel.getWidth() > 200, "the status read-out is in the title row (" + juce::String (ed.statusLabel.getWidth()) + " px wide, two lines)");
+                check (ed.statusLabel.isVisible() && ed.statusLabel.getBottom() <= ed.loadBtn.getY() && ed.statusLabel.getWidth() > 200, "the status read-out is in the title row (" + juce::String (ed.statusLabel.getWidth()) + " px wide, two lines)");
                 ed.setStatus ("A TEST MESSAGE"); pump (2);
                 check (ed.statusLabel.getText() == "A TEST MESSAGE", "... and shows what the app says");
             }
@@ -9143,7 +9186,7 @@ struct Ui2Test
         // item 43 (POLAR): a block the song plays more than once - a chain link and its count in the sequence list, a tooltip naming the
         // other positions, SHOW ALL OCCURRENCES and GO TO ITS NEXT OCCURRENCE; the other skins unchanged
         {
-            bool polarOk = false, mutOk = false;
+            bool polarOk = false;
             juce::String why;
             for (int skin : { 22 })
             {
@@ -9162,10 +9205,9 @@ struct Ui2Test
                     polarOk = b0 == "x3" && b1.isEmpty() && b4 == "x3" && tip.contains ("PLAYED 3 TIMES") && tip.contains ("ALSO AT 000, 004") && p1 == 2 && p2 == 4 && p3 == 0;
                     why = "badges '" + b0 + "' / '" + b1 + "' / '" + b4 + "', next " + juce::String (p1) + " " + juce::String (p2) + " " + juce::String (p3) + "; " + tip;
                 }
-                else mutOk = b0.isEmpty() && b4.isEmpty();
             }
-            check (polarOk && mutOk, "item 43: POLAR's sequence list marks a reused block (chain link, x3), its tooltip names the other positions, GO TO ITS NEXT "
-                                     "OCCURRENCE goes round them; MUTATOR unchanged (" + why + ")");
+            check (polarOk, "item 43: POLAR's sequence list marks a reused block (chain link, x3), its tooltip names the other positions, GO TO ITS NEXT "
+                                     "OCCURRENCE goes round them (" + why + ")");
         }
         // item 43 (owner-approved 21 Dec): the marks follow every change - CLONE IN PLACE makes a position its own, DEL takes one away, the
         // arrows move one, and UNDO puts each back
@@ -10058,7 +10100,7 @@ struct Ui2Test
             const auto n440 = EG::noteOfHz (440.0, c440), n1k = EG::noteOfHz (1000.0, c1k), nC4 = EG::noteOfHz (261.6256, cMid), nA0 = EG::noteOfHz (27.5, cLow);
             int cHalf = 0; const auto nHalf = EG::noteOfHz (440.0 * std::pow (2.0, 0.5 / 12.0), cHalf);   // (exactly half a semitone up: A#4 -50)
             const bool notes = n440 == "A4" && c440 == 0 && n1k == "B5" && c1k == 21 && nC4 == "C4" && cMid == 0 && nA0 == "A0" && cLow == 0 && nHalf == "A#4" && cHalf == -50;
-            bool polarOk = false, mutOk = false; juce::String why;
+            bool polarOk = false; juce::String why;
             for (int skin : { 22 })
             {
                 Rig r (skin);
@@ -10087,9 +10129,8 @@ struct Ui2Test
                               && ! boxRight.isEmpty() && boxRight.getRight() <= eg.hzToX (19000.0) + 1.0f && hovering && gone;
                     why = "'" + txt + "'; boxes " + boxMid.toString() + " / " + boxRight.toString() + " / " + boxLeft.toString();
                 }
-                else mutOk = ! hovering;
             }
-            check (notes && polarOk && mutOk, "item 14: POLAR's EQ - the mouse's frequency, its note and cents (A4 = 440 Hz; 1 kHz = B5 +21), the curve's gain there "
+            check (notes && polarOk, "item 14: POLAR's EQ - the mouse's frequency, its note and cents (A4 = 440 Hz; 1 kHz = B5 +21), the curve's gain there "
                                               "(the spectrum's level apart when it shows); the readout inside the graph at both edges; gone when the mouse leaves; "
                                               "MUTATOR: none (" + why + ")");
         }
@@ -11939,31 +11980,21 @@ struct Ui2Test
     static void performance()
     {
         line ("E. GUI PERFORMANCE (this machine: a cloud VM, software rendering; compare the columns, not the absolute figures)");
-        const char* names[] = { "WORKBENCH", "DARK", "MUTATOR (e9348ec look = retro layout)", "MUTATOR", "POLAR" };
         for (auto& d : { std::pair<int, int> { 1440, 940 }, { 3840, 2160 } })
         {
-            double ms[4] = {}; juce::String each;
-            int k = 0;
-            for (int skin : { 22 })
-            {
-                Rig r (skin, d.first, d.second);
-                r.play (100); r.ed->refreshMeters();
-                paintMs (*r.ed, 2);
-                ms[k++] = paintMs (*r.ed, d.first > 2000 ? 6 : 15); each << " | " << skin << ": " << lastPaints;
-                // the 60 Hz tick with the song playing (meters, pattern, spectrum analysis), no painting
-                r.ed->playSongBtn.triggerClick();
-                const double t0 = juce::Time::getMillisecondCounterHiRes();
-                for (int i = 0; i < 240; ++i) { r.play (2); r.ed->timerCallback(); }
-                const double tick = (juce::Time::getMillisecondCounterHiRes() - t0) / 240.0;
-                line ("        " + juce::String (d.first) + " x " + juce::String (d.second) + "  " + juce::String (skin == 0 ? names[0] : skin == 1 ? names[1] : skin == 21 ? names[3] : names[4]).paddedRight (' ', 10)
-                      + "  whole-window paint " + juce::String (ms[k - 1], 1) + " ms   tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms");
-            }
-            // (owner, 27 Dec 2026, NEW-094) POLAR is the app's look and is judged, by the same limit as before. MUTATOR is retired: measured against that limit and
-            // said, over it or not, but it doesn't stop a studio beta. Never a pass, never left out
-            const double limit = 3.0 * std::max (ms[0], ms[1]) + 10.0; const bool within = ms[3] < limit;
-            const juce::String size = juce::String (d.first) + " x " + juce::String (d.second), against = " ms, limit " + juce::String (limit, 1) + " (three times the retro skins' " + juce::String (ms[0], 1) + " / " + juce::String (ms[1], 1) + " ms, and 10)";
-            check (within, size + ": POLAR's whole paint within its limit: " + juce::String (ms[3], 1) + against + (within ? juce::String() : " - each paint by skin (22 = POLAR, 21 = MUTATOR):" + each));
-            line ("  EXTENDED (not judged for a studio beta)  " + size + ": MUTATOR's whole paint, a retired skin: " + juce::String (ms[2], 1) + against + (ms[2] < limit ? " - within" : " - OVER THE LIMIT (NEW-094); each paint:" + each));
+            const int n = d.first > 2000 ? 6 : 15;
+            Rig r (22, d.first, d.second); r.play (100); r.ed->refreshMeters();
+            paintMs (*r.ed, 2); const double ms = paintMs (*r.ed, n); const juce::String each = lastPaints;
+            // the 60 Hz tick with the song playing (meters, pattern, spectrum analysis), no painting
+            r.ed->playSongBtn.triggerClick();
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < 240; ++i) { r.play (2); r.ed->timerCallback(); }
+            const double tick = (juce::Time::getMillisecondCounterHiRes() - t0) / 240.0, ruler = rulerMs (d.first, d.second, n);
+            // (NEW-094) the limit was three times the paint of WORKBENCH and DARK, and 10 ms. Those looks are gone: a fixed drawing takes their place, set to cost
+            // what they did on the machine that measured both (31 Dec 2026), so the limit is the same and still goes with the machine's own speed
+            const double limit = 3.0 * ruler + 10.0; const bool within = ms < limit;
+            check (within && ruler > 0.05, juce::String (d.first) + " x " + juce::String (d.second) + ": the whole paint within its limit: " + juce::String (ms, 1) + " ms, limit " + juce::String (limit, 1)
+                   + " (three times a fixed drawing's " + juce::String (ruler, 1) + " ms, and 10); tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms" + (within ? juce::String() : " - each paint: " + each));
         }
     }
 

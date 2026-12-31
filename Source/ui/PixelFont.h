@@ -48,7 +48,6 @@ public:
     // how wide a label is, with the space after it
     static float labelWidth (const juce::String& text, float px);
     static float keyWidth (const juce::String& text, float px);     // as set in a key at that size, never more than 6 a character (HELIX's TABLE keys)
-    static juce::Font face (float height);   // the labels' typeface as a font
 
     // Largest whole-ish pixel size that fits `chars` characters into `width`
     static float fitPx (int chars, float width, float maxPx);
