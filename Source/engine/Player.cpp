@@ -2445,7 +2445,7 @@ void Player::tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int
         case 0xA: volSlide(); break;
         case 0xE:
             if (x == 0x9 && y > 0 && tick % y == 0 && v.synthNote >= 0) synthRetrigger (v, 0);
-            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
+            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { if (tailStudyRepeats && tailsOn()) startTail (v, (int) (&v - voices)); v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
             if (x == 0xC && tick == y) { v.volume = 0; synthRelease (v); }
             break;
         default: break;
@@ -2489,6 +2489,7 @@ void Player::tickEffects (int ch)
         synthRetrigger (v, v.rollVolStep * 2);
     if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData())
     {
+        if (tailStudyRepeats && tailsOn()) startTail (v, (int) (&v - voices));
         const auto& ri = song->instruments[(size_t) v.instr];
         v.pos = v.reverse ? (v.regionEnd > 0 ? v.regionEnd : (double) ri.rangeEnd()) - 1.0 : (v.regionStart > 0 ? v.regionStart : (double) ri.rangeStart());
         v.volume = std::clamp (v.volume + v.rollVolStep, 0, 64);

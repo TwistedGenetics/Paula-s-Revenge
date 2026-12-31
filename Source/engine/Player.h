@@ -808,6 +808,8 @@ public:
     // was never heard, so it cannot click; without this a burst of keys at one sample stacks every replaced attack).
     // stopAtOnset: the release ends before a sharp onset that the outgoing sample's own data shows coming inside it (the
     // "flam" at break slice points), never shorter than 0.5 ms
+    // (PB-008 study, 31 Dec 2026) the repeats inside a line - E9x and the R roll - start the sample again without a new note, so the fade above never sees them. On: what they cut fades as well. Off: the default, and what the app runs
+    void setTailStudyRepeats (bool on) { tailStudyRepeats = on; }
     void setTailStudyOptions (bool skipUnsounded, bool stopAtOnset) { tailStudySkipUnsounded = skipUnsounded; tailStudyOnset = stopAtOnset; }
     // (PW.14, PB-008) ANTI-CLICK as reviewed on 30 Dec 2026: CLEAN alone, whatever is asked - a replaced note 1 ms (or 2, the song's choice), a note-off 5 ms, STOP 5 ms, a sample
     // that runs out 2 ms, with skipUnsounded and stopAtOnset. In the app only a song's own setting turns it on (Song::antiClick, below); the tools call this
@@ -872,6 +874,7 @@ private:
     bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0);
     int8_t tailCh[kTailPool] {};
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
+    bool tailStudyRepeats = false;
     bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false; int antiClickOn = 0; uint32_t gritShutNow = 0; bool gritRoutes = true;
     bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
     bool shutInMixer (int t) const;   // (the NEW-065 study: nothing of track t gets out)
