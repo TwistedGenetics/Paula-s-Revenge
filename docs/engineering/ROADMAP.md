@@ -59,27 +59,25 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 
 **Completion:** of the 173 entries still wanted (178 less 2 withdrawn, less 2 later, less PF-009, a project of its own), **171 are implemented (99 %)**; 74 (43 %) are formally accepted.
 
-## The way to a release candidate (PW.15, 30 Dec 2026)
+## The way to a release candidate (PW.16, 31 Dec 2026)
 
-_The table above is PW.14's count; PW.15 added seven entries, all implemented (185 in the register)._
+**[RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md)** has the readiness, the blockers, the steps and Jamie's decisions. The feedback register has 185 entries.
 
-**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008 and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 and PW.15 only by their own sections** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
+**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008's default and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.15 only by their own sections, PW.16 not at all** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
 The 104 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
 
-| Real release blockers | Whose | Effort |
+| Work left before 1.0 | Whose | Effort |
 |---|---|---|
-| The whole native test hasn't run since PW.9; Intel is not in the studio builds | Jamie's authorisation | One release-route Mac run, about 1.5-2 h, plus what it finds |
-| PW.15 reviewed and used, with what PW.13 and PW.14 left untested (its studio build: 52887198344) | ChatGPT and Jamie | A studio session |
-| PB-008 anti-click: offered per song, off. Approved for new songs, or left off for 1.0 | Jamie's ears, at studio acceptance | minutes |
-| His largest real project on his Mac with DIAGNOSTIC open | Jamie | 1 h |
-| Freeze, then last pictures and the manual | Claude | 3-4 h |
+| PW.15's studio results, then what they ask for | Jamie, then Claude | A studio session; 2-6 h, a guess until they are in |
+| ChatGPT's review of PW.15 and PW.16 | ChatGPT | 1-2 h of answers |
+| Freeze, version, last pictures and manual, Linux checks | Claude | 2-3 h, mostly the machine's |
+| The release-route Mac run | Jamie's authorisation | 1.5-2 h, plus what it finds (2-4 h allowed) |
+| His largest project on his Mac | Jamie | 1 h |
 
 | Not blockers | |
 |---|---|
-| Retired skins' code | Ready to remove; waits for PW.8's four lines (first in the acceptance register). 4-6 h. The release can go without it: nothing of it can be reached |
-| NEW-065, 8CH GRIT through a closed group | **Accepted by Jamie**, PW.14 studio test 09 |
-| NEW-108, exports against live | Corrected (30 Dec); the exact timing stays research |
-| NEW-014, song files frozen from older versions | Every delivered build from PW.8 done (PW.15); v1 to v36, from before the beta, 2-3 h |
+| Retired skins' code | Prepared as a task of its own: [RETIRED_SKIN_REMOVAL_PLAN.md](RETIRED_SKIN_REMOVAL_PLAN.md), about 7 h. Waits for PW.8's four lines |
+| NEW-014, song files frozen from older versions | **Complete, PW.16**: every format from 1 to 49 |
 | MP3 on Windows; Windows itself | With a Windows release |
 | Exact modulation timing, OctaMED playback, shared MUTATOR core | Research, after 1.0 unless Jamie says otherwise (PW14_REPORT.md s7) |
 

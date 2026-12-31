@@ -2,7 +2,8 @@
 _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge; app branding Twisted Tracker (unchanged); not the Twisted-PolyEnd-Tracker firmware. The docs are the record; this only indexes them._
 
 ## Now
-- **PW.15, `pw/pw15`: docs/engineering/PW15_REPORT.md (latest documented checkpoint).** Owner corrections: sampled bass clicks (NOTE RELEASE), delay kept after changing projects, logo, save question, LOAD window, PHRASES, navigation. Brief: docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md. **Studio build delivered: run 52887198344, `e017146`, authorised by Jamie before ChatGPT's review; its one run is used.**
+- **PW.16, `pw/pw16`: docs/engineering/PW16_REPORT.md (latest documented checkpoint).** Release preparation; no Mac build. RELEASE_CANDIDATE_CHECKLIST.md is the way to 1.0. Brief: docs/tasks/PW16_RELEASE_CANDIDATE_PREPARATION_2026-12-31.md.
+- **PW.15, `pw/pw15`: docs/engineering/PW15_REPORT.md.** Owner corrections: sampled bass clicks (NOTE RELEASE), delay kept after changing projects, logo, save question, LOAD window, PHRASES, navigation. Brief: docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md. **Studio build delivered: run 52887198344, `e017146`, authorised by Jamie before ChatGPT's review; its one run is used.**
 - **PW.14, `pw/pw14`: studio build delivered** (run 52833317472, `cd074f5`; PW14_REPORT.md). Jamie, 30 Dec: 1 PASS (8CH GRIT accepted), 0 FAIL, 8 untested.
 - **PW.13: accepted for studio testing, not as a release** (`pw/pw13` `f7163db`; run 52682556235, `fdd1eb0`; docs/engineering/PW13_REPORT.md). Jamie is testing it: PW13_OWNER_CHECKLIST.md.
 - **PW.12: accepted by Jamie, 17 PASS, 0 FAIL, 29 Dec** (studio beta, run 52587576742, `2b935ed`; docs/engineering/PW12_REPORT.md). None of it is to be tested again unless a change touches it.
@@ -15,7 +16,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 
 ## Waiting on
 - **Jamie:** PW15_OWNER_CHECKLIST.md (it holds what PW.13 and PW.14 left untested) · his word on four PW.8 features (first in ACCEPTANCE_REGISTER.md), which unlocks the skin clean-up · PB-008: he listens again after the bass correction.
-- **ChatGPT:** review of PW.15 (PW15_REPORT.md s3) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
+- **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 
 ## Permanently withdrawn (owner) — not to be proposed again
@@ -30,4 +31,4 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - **PW.15, under test (run 52887198344)** · PW.14 (52833317472) · PW.13 (52682556235) · PW.12 (52587576742) · PW.11 (52502560001) · PW.6 (51800112596).
 
 ## Next
-1. PW.15's studio results and ChatGPT's review. 2. The skin clean-up, on his four lines. 3. The release blockers in ROADMAP.md.
+1. PW.15's studio results into the next consolidated candidate. 2. The skin clean-up (RETIRED_SKIN_REMOVAL_PLAN.md), on his four lines. 3. RELEASE_CANDIDATE_CHECKLIST.md s3; every Mac run needs his word.
