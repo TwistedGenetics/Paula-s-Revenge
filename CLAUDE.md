@@ -22,7 +22,7 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
   documents being updated anyway; never rewrite history just for naming.
 - **POLAR only (owner, 27 Dec 2026; docs/tasks/PW8_POLAR_ONLY_AND_DELIVERY_2026-12-27.md; supersedes every earlier decision on other app skins).** POLAR is the app's one look; no other
   can be chosen, a saved one opens in POLAR, and none is developed, aligned or optimised. The approved POLAR designs are frozen: no redesign without the owner. The retired skins' code
-  stays shut out (`Theme::retiredSkins`, tests only) until a separate clean-up after PW.8's studio acceptance. The built-in synths' original panels are archived in
+  is gone (owner, 31 Dec 2026, on `pw/skins`; a saved skin number is read and opens in POLAR). The built-in synths' original panels are archived in
   docs/design/legacy-instruments/ (commit `0e20fec`): a later POLAR / HERITAGE choice inside an instrument's page is possible, not authorised. Looks are not sound: no synth, effect,
   Paula / A1200 / Akai behaviour, DSP or format goes with a skin. CHOPPAGE and the shared MUTATOR DSP work stay protected.
 - **Incremental owner testing.** Each owner-testing build carries a short checklist of only what is new, changed,
