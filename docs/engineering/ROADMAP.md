@@ -88,7 +88,7 @@ repository, so nothing more was credited to them than PW.13 already had. Of the 
 
 | Not blockers | |
 |---|---|
-| Retired skins' code | Prepared as a task of its own: [RETIRED_SKIN_REMOVAL_PLAN.md](RETIRED_SKIN_REMOVAL_PLAN.md), about 7 h. Waits for PW.8's four lines |
+| Retired skins' code | **Removed**, 31 Dec 2026 ([RETIRED_SKIN_REMOVAL_PLAN.md](RETIRED_SKIN_REMOVAL_PLAN.md)): 850 pictures compared, nothing looks different. Not yet run on a Mac |
 | NEW-014, song files frozen from older versions | **Complete, PW.16**: every format from 1 to 49 |
 | MP3 on Windows; Windows itself | With a Windows release |
 | Exact modulation timing, OctaMED playback, shared MUTATOR core | Research, after 1.0 unless Jamie says otherwise (PW14_REPORT.md s7) |
@@ -141,7 +141,7 @@ without a new request of his. Selected-note TRIPLETS, micro-timing (Mxx, EDx) an
 its text is in this file's history and in docs/design/deferred-appearance/.
 
 - **Done in PW.8:** no other skin can be chosen; saved ones open in POLAR; the original instrument panels archived ([legacy-instruments](../design/legacy-instruments/README.md)).
-- **After PW.8's studio acceptance, its own task:** remove the retired skins' code. Not before the archive is checked; no instrument, effect, DSP or format goes with it.
+- **Done, 31 Dec 2026** (accepted by Jamie, authorised in the 11:56 brief): the retired skins' code removed. No instrument, effect, DSP or format went with it; the archive of the original panels stays.
 - **Possible later, not authorised:** POLAR / HERITAGE inside a built-in instrument's page. The app around it stays POLAR.
 - The interface alignment register keeps its entries; targets for retired skins are superseded, never marked Done.
 

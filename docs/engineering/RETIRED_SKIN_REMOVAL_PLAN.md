@@ -11,7 +11,8 @@
 
 ## Proof (Linux)
 - **The same pictures, pixel for pixel:** 850 of the app's pages, menus and states (POLAR at 1280 x 800, 1440 x 940 and 1920 x 1080; two colour schemes; all 13 synths) before and after. 838 are identical but for the meters, clock and CPU figure, which move by themselves. The
-  other 12 (5 states: playing, recording, a table still loading) differ from one run of the *old* app to the next as well; taken again three times, each has its identical twin in the old app.
+  other 12 (5 states: playing, recording, a table still loading) differ from one run of the *old* app to the next as well; taken again three times at 1280 x 800 and 1440 x 940, each of those pages had an identical twin in the old app.
+- **Heights 681 and 743:** 36 of 36 sections at each. **Engine and file suites:** 53 of 53.
 - **Interface test:** 1865 of 1865 in 110 sections. It was 2384: what went are the same checks repeated in the old looks.
 - **No engine file is touched.** The program is 2.3 MB smaller here (47.0 to 44.7).
 

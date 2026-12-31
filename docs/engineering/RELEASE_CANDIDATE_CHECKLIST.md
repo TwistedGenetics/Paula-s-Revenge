@@ -45,7 +45,7 @@
 - **D2. Apple signing and notarisation: put off.** The first start stays "Open Anyway".
 - **D3. The number: 1.01.0 RC1, then 1.01.0 Stable.** The label is set when the candidate's source is frozen (step 3), not before.
 - **D4. macOS first.** Windows goes on by itself and never holds the Mac up.
-- **Decided, 31 Dec:** PW.8's four lines are accepted; the old skins' code goes before the candidate.
+- **Decided, 31 Dec:** PW.8's four lines are accepted; the old skins' code goes before the candidate. **It has gone** (RETIRED_SKIN_REMOVAL_PLAN.md).
 - **Still his: D5.** PB-008 (B4): how long the fade is, what it covers, and whether new songs start with it.
 
 ## 5. Not for 1.0
