@@ -1,4 +1,4 @@
-// Paula's Revenge - (PW.16, 31 Dec 2026) NEW-014: a song file written by the code of each of the formats 1 to 36 says today what it said to the build that wrote it, plays, and is saved again without loss. And PR-DSP-021:
+// Paula's Revenge - (PW.16, 31 Dec 2026) NEW-014: a song file written by the code of each of the formats 1 to 42 says today what it said to the build that wrote it, plays, and is saved again without loss. And PR-DSP-021:
 // the LOW-END CHECK's peak slips away by the time gone, whatever the block. Tests/data/frozen/old: the files, and beside each what its own build read back from it (Tests/FrozenDump.h)
 #define main studio_load_main
 #include "StudioLoadStudy.cpp"
@@ -18,8 +18,9 @@ juce::String valueOf (const juce::StringArray& a, const juce::String& key) { for
 void old()
 {
     const auto dir = juce::File (__FILE__).getParentDirectory().getChildFile ("data/frozen/old"); int files = 0, values = 0, played = 0; juce::StringArray again, silent;
-    for (int v = 1; v <= 36; ++v)
+    for (int v = 1; v <= 42; ++v)
     {
+        if (v == 37) continue;   // (golden_v37.prv: prv_file_test)
         const auto n = "v" + juce::String (v).paddedLeft ('0', 2); juce::MemoryBlock m; if (! dir.getChildFile (n + ".prv").loadFileAsData (m)) { wrong.add (n + " isn't there"); continue; }
         const int says = songFileVersion (m.getData(), m.getSize()); if (says != v) wrong.add (n + " says format " + juce::String (says));
         auto s = std::make_unique<Song>(); juce::String e; if (! readSong (m.getData(), m.getSize(), *s, e)) { wrong.add (n + " not opened: " + e); continue; }
@@ -33,7 +34,7 @@ void old()
         if (top > 0.01f && finite) ++played; else silent.add (n);
     }
     std::printf ("     %d files, %d values compared, %d played\n", files, values, played);
-    check ("a song written by each of the formats 1 to 36: opened today, every value as the build that wrote it read it");
+    check ("a song written by each of the formats 1 to 42 (37 in prv_file_test): opened today, every value as the build that wrote it read it");
     if (! again.isEmpty()) wrong.add (again.joinIntoString (" ")); check ("... saved by today's app and opened again: the same song");
     if (! silent.isEmpty()) wrong.add (silent.joinIntoString (" ")); check ("... and each one plays");
 }
@@ -45,7 +46,7 @@ void meter()
         std::vector<float> said; for (int block : { 32, 64, 256, 512, 2048 }) { LowEndCheck c; c.prepare (r); std::vector<float> b ((size_t) block); const int n = (int) (3.2 * r); juce::Random q (1); for (int d = 0; d < n; d += block) { for (auto& x : b) x = 0.001f * q.nextFloat(); if (d == 0) b[0] = 0.5f; c.process (b.data(), b.data(), block); } said.push_back (c.report().peakDb); }
         const float lo = *std::min_element (said.begin(), said.end()), hi = *std::max_element (said.begin(), said.end()); std::printf ("     %.0f Hz: %.1f %.1f %.1f %.1f %.1f dB\n", r, said[0], said[1], said[2], said[3], said[4]); if (hi - lo > 4.5f || hi > -12 || lo < -40) wrong.add (juce::String (r) + ": " + juce::String (lo, 1) + " to " + juce::String (hi, 1));
     }
-    check ("PR-DSP-021: the LOW-END CHECK's peak slips away at one speed for blocks of 32 to 2048 (within a block's length), at 48 and 96 kHz");
+    check ("PR-DSP-021: the LOW-END CHECK's peak slips away at one speed for blocks of 32 to 2048, at 48 and 96 kHz");
 }
 }
 int main() { std::setvbuf (stdout, nullptr, _IOLBF, 0); old(); meter(); std::printf ("%d / %d PASSED%s\n", count - bad, count, bad ? " - FAILED" : ""); return bad ? 1 : 0; }

@@ -768,8 +768,8 @@
    "gate": "G4",
    "status": "OPEN",
    "fix": "",
-   "class": "OUTSTANDING",
-   "class_note": "3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio)."
+   "class": "CORRECTED",
+   "class_note": "PW.16 (31 Dec 2026, Linux): LOW-END CHECK's old peak slips away by the time gone, at the speed it had with 512-sample blocks at 48 kHz; the same for blocks of 32 to 2048 at 48 and 96 kHz (engine.pw16). Display only, no audio."
   },
   {
    "id": "PR-DSP-022",
@@ -1888,8 +1888,8 @@
    "gate": "G2",
    "status": "IN-PROGRESS",
    "fix": "Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).",
-   "class": "OUTSTANDING",
-   "class_note": "4: v37 frozen; since PW.15 (30 Dec 2026) also files written by PW.8, PW.9, PW.11, PW.12, PW.13 and PW.14 themselves (Tests/data/frozen): engine.pw15 reads each, writes it again to the byte and plays it. Left: v1 to v36, from before the beta."
+   "class": "CORRECTED",
+   "class_note": "4: complete, PW.16 (31 Dec 2026, Linux): a song file for every format 1 to 49. 1 to 42 written by each format's last commit, compiled from this repository's history, with what that build's own reader read back beside it (Tests/data/frozen/old; engine.pw16: every value compared, saved again, played; evidence/pw16/old_formats.md), 37 being golden_v37.prv; 43 to 49 by the delivered builds (engine.pw15). The old builds' sound isn't compared: it was changed on purpose since."
   },
   {
    "id": "NEW-015",
@@ -2308,7 +2308,7 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). Checkpoint 8: COMPRESSOR (THRESH, RATIO, MAKEUP, MIX), REVERB (SIZE, DAMP, WIDTH, MIX) and CHORUS (DEPTH, DELAY, FEEDBACK, MIX) glide too (block steps 0.000-0.001 x), and the studio reverbs, modulation effects and FREQ SHIFTER follow moves in 1 ms ramps with their decays, dampings and cuts gliding (reverb sizes and pre-delays, FREEZE, THRU-ZERO, SPRINGS, STAGES and modes kept); legacy renders 67 / 67 bit-identical. Linux only; DSP-Lab and native not yet; owner confirmation pending.",
-   "class": "DECISION",
+   "class": "CORRECTED",
    "class_note": "Test Build 6: D3 approved with restrictions (TB6 Checkpoint 1 review, 13 Dec 2026) - parameter-specific smoothing for enhanced modulation only, legacy playback kept, DSP-Lab validation; FILTER / DELAY / DRIVE (TB6 Checkpoints 5-7) and COMPRESSOR / REVERB / CHORUS with the studio reverbs, modulation effects and FREQ SHIFTER (TB6 Checkpoint 8) done under SMOOTH FX MOVES; WP15: TAPE ECHO / MULTI-TAP TONE and COMPRESSOR KNEE, the last stepping continuous controls the per-control FX matrix found (tb6_inventory/FX_CAPABILITY_MATRIX.md: what is left unchanged and why); legacy renders proven unchanged (67 / 67); owner confirmation pending."
   },
   {
@@ -2688,6 +2688,34 @@
    "fix": "",
    "class": "CORRECTED",
    "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
+  },
+  {
+   "id": "NEW-115",
+   "title": "A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost",
+   "priority": "M",
+   "location": "Source/PluginEditor.cpp startSaving",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.16, asked for by the PW.15 review. The last look before the new file takes its place compared size and date first and the contents only if those differed. Planted at each step of the save (packing, writing, checking): with another size or date the other version was kept; with the same ones it was lost, three times of three.",
+   "plan": "What the file holds (SHA-256) is taken once before anything else and compared again just before the new file takes its place. Changed: that version is kept, then the song is saved; changed again and again: nothing is saved and it says so. Between that last look and the rename there is still an instant no program can close.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6."
+  },
+  {
+   "id": "NEW-116",
+   "title": "Licences to settle before the app is given to anyone else",
+   "priority": "M",
+   "location": "third_party/helix-core/third_party/dnfx/dn_dsp.h; third_party/choppage/include/choppage/Akaizer.h; JUCE 8.0.4; the package",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.16, found preparing the release. (1) HELIX's dn_dsp.h says its soft clip, polyBLEP saw and filter follow GPL-3.0 code by another author; only the soft clip runs in this app. (2) CHOPPAGE's Akaizer engine says it is a line-for-line port of Ben Burchett's Akaizer 1.2, recovered from its machine code. (3) JUCE in a closed app needs a JUCE licence; which one depends on what the owner earns with it. (4) The app didn't carry the notices its typefaces and libraries ask for.",
+   "plan": "(4) done: Resources/THIRD_PARTY_NOTICES.txt, put into the app. (1) to (3) are the owner's, with legal advice if he wants it: nothing is accepted or signed for him. No sound is changed for it without his word.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "DECISION",
+   "class_note": "For the owner before anyone else is given the app; not a hindrance to his own use (PW.16). The notices are in the app now."
   },
   {
    "id": "NEW-104",

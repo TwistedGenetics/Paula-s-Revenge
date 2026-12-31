@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **114**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **116**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 151 |
+| CONFIRMED | 153 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -21,7 +21,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **114**
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 114 |
+| OPEN | 116 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -221,6 +221,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-112](#new-112) | The first save after a restart asks whether the file was changed on another computer | M | CONFIRMED | G2 | OPEN |
 | [NEW-113](#new-113) | A new note on a track cuts the one before it dead, whatever its amp release | M | CONFIRMED | G2 | OPEN |
 | [NEW-114](#new-114) | In stepped playback the end of a release clicks | M | CONFIRMED | G2 | OPEN |
+| [NEW-115](#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | G2 | OPEN |
+| [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1889,6 +1891,22 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp renderVoice, shapeVoice`
 - **Evidence:** PW.15, found with NEW-113: the band-limited steps are made before the VOL ENVELOPE. When a release reached nothing, the last step, at full level, came out after it. Every Amiga model and CLEAN with stepped playback on, keys and tracks alike: -20 dB, now -48. The Akai models don't step this way.
 - **Plan:** What is left of the step has the envelope's level. With NOTE RELEASE only, so saved songs stay bit for bit; the vintage stepping itself is untouched.
+
+## NEW-115
+
+**A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginEditor.cpp startSaving`
+- **Evidence:** PW.16, asked for by the PW.15 review. The last look before the new file takes its place compared size and date first and the contents only if those differed. Planted at each step of the save (packing, writing, checking): with another size or date the other version was kept; with the same ones it was lost, three times of three.
+- **Plan:** What the file holds (SHA-256) is taken once before anything else and compared again just before the new file takes its place. Changed: that version is kept, then the song is saved; changed again and again: nothing is saved and it says so. Between that last look and the rename there is still an instant no program can close.
+
+## NEW-116
+
+**Licences to settle before the app is given to anyone else** · priority M · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `third_party/helix-core/third_party/dnfx/dn_dsp.h; third_party/choppage/include/choppage/Akaizer.h; JUCE 8.0.4; the package`
+- **Evidence:** PW.16, found preparing the release. (1) HELIX's dn_dsp.h says its soft clip, polyBLEP saw and filter follow GPL-3.0 code by another author; only the soft clip runs in this app. (2) CHOPPAGE's Akaizer engine says it is a line-for-line port of Ben Burchett's Akaizer 1.2, recovered from its machine code. (3) JUCE in a closed app needs a JUCE licence; which one depends on what the owner earns with it. (4) The app didn't carry the notices its typefaces and libraries ask for.
+- **Plan:** (4) done: Resources/THIRD_PARTY_NOTICES.txt, put into the app. (1) to (3) are the owner's, with legal advice if he wants it: nothing is accepted or signed for him. No sound is changed for it without his word.
 
 ## NEW-104
 
