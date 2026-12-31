@@ -137,13 +137,13 @@ void PaulaEditor::showAudioModelMenu (juce::Component* drawInside)
 }
 
 // ------------------------------------------------------------------------------------------------ recent projects
-juce::StringArray PaulaEditor::recentSongs()
+juce::StringArray PaulaEditor::recentPaths()
 {
     juce::StringArray out;
-    for (auto& p : juce::StringArray::fromLines (prv::prefs().getValue ("recentSongs")))
-        if (p.isNotEmpty() && juce::File::isAbsolutePath (p) && juce::File (p).existsAsFile()) out.addIfNotAlreadyThere (p);
+    for (auto& p : juce::StringArray::fromLines (prv::prefs().getValue ("recentSongs"))) if (p.isNotEmpty() && juce::File::isAbsolutePath (p)) out.addIfNotAlreadyThere (p);
     return out;
 }
+juce::StringArray PaulaEditor::recentSongs() { auto out = recentPaths(); for (int i = out.size(); --i >= 0;) if (! juce::File (out[i]).existsAsFile()) out.remove (i); return out; }
 
 void PaulaEditor::rememberRecent (const juce::File& f)
 {
@@ -154,6 +154,10 @@ void PaulaEditor::rememberRecent (const juce::File& f)
     list.insert (0, f.getFullPathName());
     while (list.size() > 10) list.remove (list.size() - 1);
     prv::prefs().setValue ("recentSongs", list.joinIntoString ("\n"));
+    auto times = juce::StringArray::fromLines (prv::prefs().getValue ("recentOpened"));   // (PW.15, LOAD's LAST OPENED: "milliseconds|path")
+    for (int i = times.size(); --i >= 0;) { const auto p = times[i].fromFirstOccurrenceOf ("|", false, false); if (p == f.getFullPathName() || ! list.contains (p)) times.remove (i); }
+    times.insert (0, juce::String (juce::Time::currentTimeMillis()) + "|" + f.getFullPathName());
+    prv::prefs().setValue ("recentOpened", times.joinIntoString ("\n"));
     prv::prefs().saveIfNeeded();
 }
 
@@ -203,14 +207,14 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     juce::PopupMenu m;
     m.addSectionHeader ("PROJECT");
     item (m, "New Project", [safe] { if (safe) safe->newSong(); });
-    item (m, "Open Project...", [safe] { if (safe) safe->loadSong(); }, false, true, cmd + "O");
+    item (m, "Open Project...", [safe] { if (safe) safe->openLoadPanel(); }, false, true, cmd + "O");
     {
         juce::PopupMenu recent;
         const auto files = recentSongs();
         for (auto& p : files)
         {
             const juce::File f (p);
-            item (recent, f.getFileName() + "   -   " + f.getParentDirectory().getFullPathName(), [safe, f] { if (safe) safe->openSong (f); });
+            item (recent, f.getFileName() + "   -   " + f.getParentDirectory().getFullPathName(), [safe, f] { if (safe) safe->guardUnsaved ("OPENING " + f.getFileNameWithoutExtension().toUpperCase(), [safe, f] { if (safe != nullptr) safe->openSong (f); }); });
         }
         if (files.isEmpty()) item (recent, "(no songs opened or saved yet)", nullptr, false, false);
         m.addSubMenu ("Recent Projects", recent);
@@ -452,7 +456,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         const float aw = textW ("AUDIO  A1200", 14) + S (20);
         put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
         skinBtn.setVisible (false);   // (POLAR only, owner, 27 Dec 2026: nothing to choose; CRT is in the menu)
-        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
+        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
         viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
         const float fw = keyW (fullBtn, 11, 7);
         put (fullBtn, { W - S (12) - fw, r.getY(), fw, r.getHeight() });

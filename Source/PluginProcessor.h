@@ -271,6 +271,7 @@ public:
     {
         FocusSection focus = FocusSection::Page;
         int instrument = 0;     // 0-based
+        juce::String fileSha;   // (PW.15, NEW-112) what the song's file held when this app last read or wrote it: kept with the file's name between launches
         int octave = 3;
         int step = 1;
         int block = 0;
@@ -488,6 +489,7 @@ private:
     double auditionReleaseMs = 0.0; bool auditionWithSong = false;   // (the song's ANTI-CLICK: the browser's own player too)
     // (PB-008, song replacement) with ANTI-CLICK on, everything the outgoing song sounds - samples, synths, echoes - fades over 5 ms, and only then is it changed. The message thread
     // asks and waits (80 ms at most; not at all when no audio runs); the audio thread fades and holds silence until the change. No lock is held meanwhile
+    static inline int swapNapMs = 1;   // (tests: a machine whose sleeps are long)
     void fadeForSwap(); std::atomic<int> swapFade { 0 }; int swapPos = -1; std::atomic<uint32_t> chunksRun { 0 };
     bool auditionTakeover = true;
     using PreviewBin = std::unique_ptr<PreviewAudio>[kPreviewRetire];

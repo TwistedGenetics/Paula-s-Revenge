@@ -1889,7 +1889,7 @@
    "status": "IN-PROGRESS",
    "fix": "Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).",
    "class": "OUTSTANDING",
-   "class_note": "4: v37 frozen now; files written by earlier releases still to be made and frozen."
+   "class_note": "4: v37 frozen; since PW.15 (30 Dec 2026) also files written by PW.8, PW.9, PW.11, PW.12, PW.13 and PW.14 themselves (Tests/data/frozen): engine.pw15 reads each, writes it again to the byte and plays it. Left: v1 to v36, from before the beta."
   },
   {
    "id": "NEW-015",
@@ -2606,6 +2606,90 @@
    "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."
   },
   {
+   "id": "NEW-109",
+   "title": "With ANTI-CLICK on and no audio running, opening another song waits longer than it should",
+   "priority": "L",
+   "location": "Source/PluginProcessor.cpp fadeForSwap",
+   "disposition": "CONFIRMED",
+   "evidence": "Native run 52833317472 (PW.14 studio build), ui2_test pw14Choices: 338 ms where 40 were meant. The wait counted sleeps of 1 ms as milliseconds; there a sleep took about 8. At most about half a second, only with ANTI-CLICK on, CLEAN, and no sound card running. No sound or data is touched.",
+   "plan": "The wait goes by the clock. In the delivered PW.14 build; corrected in the source after it.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux; native pending: the next build."
+  },
+  {
+   "id": "NEW-110",
+   "title": "After a project with late effects, the next one still counts their delay and plays the end of its sound",
+   "priority": "M",
+   "location": "Source/engine/Mixer.cpp resetExcept, process; Source/engine/Player.cpp setSong",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.15 (30 Dec 2026), from the owner's report PB-049. The figure for the whole delay was only written while the mixer ran; a project with nothing in the mixer never runs it. The track lines weren't emptied at a change of project. Measured: 6,000 to 27,000 samples still said, the old project's sound at 0.17 of full scale in the new one. Taking the last plug-in off within a project left the figure standing too. Where a note starts in the engine: the same as after a fresh start, before and after.",
+   "plan": "Nothing is kept from one project to the next; with the mixer at rest the delay is 0. Compensation that is needed is as it was. Not related to NEW-109, which is how long the window waits before opening a song.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux; native and owner confirmation pending."
+  },
+  {
+   "id": "NEW-111",
+   "title": "The animated logo's gradient fills its whole box on the Mac",
+   "priority": "L",
+   "location": "Source/ui/LogoMark.cpp paint; JUCE CoreGraphicsContext::drawGlyphs",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.15, PB-050: read in JUCE's source. Text in a gradient is drawn letter by letter as a clip and a fill; a space is an empty path, an empty path clips nothing, and the fill covers the box. The only text in a gradient in the app.",
+   "plan": "The letters are filled as one path.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Pages (Linux can only show the shapes are right; the Mac has to confirm). Linux; native and owner confirmation pending."
+  },
+  {
+   "id": "NEW-112",
+   "title": "The first save after a restart asks whether the file was changed on another computer",
+   "priority": "M",
+   "location": "Source/PluginEditor.cpp startSaving; Source/PluginProcessor.cpp getStateInformation",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.15, PB-051: the state kept between launches had the file's name but not its hash or date, and a file of which nothing is known counts as changed.",
+   "plan": "The hash is kept with the name. No question for the open song; a version written by something else goes to the app's own folder, Kept before saving, before it is replaced.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Projects, wp3. Linux; native and owner confirmation pending."
+  },
+  {
+   "id": "NEW-113",
+   "title": "A new note on a track cuts the one before it dead, whatever its amp release",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp triggerNoteInner",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.15, PB-048: measured with a looped bass. Where notes meet, the sharpest bend is -21 dB in CLEAN; the sound's own is -58. From the keys -58.",
+   "plan": "NOTE RELEASE, a song's own choice: on in new projects, off in saved ones (chunk RELS, level 49). Drum Lab lanes, rolls and E9x are as they were.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux; native and owner confirmation pending."
+  },
+  {
+   "id": "NEW-114",
+   "title": "In stepped playback the end of a release clicks",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp renderVoice, shapeVoice",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.15, found with NEW-113: the band-limited steps are made before the VOL ENVELOPE. When a release reached nothing, the last step, at full level, came out after it. Every Amiga model and CLEAN with stepped playback on, keys and tracks alike: -20 dB, now -48. The Akai models don't step this way.",
+   "plan": "What is left of the step has the envelope's level. With NOTE RELEASE only, so saved songs stay bit for bit; the vintage stepping itself is untouched.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux; native and owner confirmation pending."
+  },
+  {
    "id": "NEW-104",
    "title": "The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo",
    "priority": "L",
@@ -3163,7 +3247,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14 (30 Dec 2026): approved by Jamie for new songs, a choice in every other (right-click SONG; Song::gritShut, chunk PLAY). It goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts). engine.pw14, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner (-48 dB before). Saved songs play as they did. Linux; native and owner confirmation pending."
+   "class_note": "PW.14 (30 Dec 2026): approved by Jamie for new songs, a choice in every other (right-click SONG; Song::gritShut, chunk PLAY). It goes by the levels being played (automation, modulation, sends, nested groups, the instrument's inserts). engine.pw14, 17 routings: a track heard anywhere plays the same bits; one shut all the way leaves nothing in its partner (-48 dB before). Saved songs play as they did. **OWNER ACCEPTED, 30 Dec 2026: PW.14 studio test 09, run 52833317472.**"
   },
   {
    "id": "NEW-064",

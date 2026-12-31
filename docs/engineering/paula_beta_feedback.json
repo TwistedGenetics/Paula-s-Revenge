@@ -2420,6 +2420,11 @@
           "date": "2026-12-30",
           "status": "Reproduced",
           "note": "PW.14: ChatGPT approved the approach in principle (1 ms under a new note, provisionally; the other fades as proposed). Built as the song's own setting (Song::antiClick, required chunk PLAY, level 48): CLEAN only, off in every song, left out above 96 kHz with the setting kept, the browser's player with it, and everything faded over 5 ms before another song takes its place. engine.pw14 and ui2_test pw14Choices pass on Linux. Jamie, the same day: 1 ms provisionally, 2 ms kept as a choice; on in new songs once he has approved it by ear at studio acceptance. Offered per song (right-click SONG), off everywhere until then."
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Reproduced",
+          "note": "Owner, PW.14 studio feedback: no time chosen, not approved for new songs. Stays off everywhere, CLEAN only; he listens again with the sampled bass corrected (PB-048)"
         }
       ]
     },
@@ -8870,6 +8875,286 @@
           "date": "2026-12-30",
           "status": "Approved for implementation",
           "note": "Owner, 30 Dec 2026, 02:07"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-048",
+      "date_reported": "2026-12-30",
+      "owner_description": "Sampled bass: clean from the keys with POLY and a short amp release, but it clicks when the sequencer plays it",
+      "technical_description": "A new note on a track took over the voice of the one before it, cutting it dead whatever its release; keys have a voice each and are released. NOTE RELEASE (Song::noteRelease): POLY, the old note goes into its own release in a tail voice; MONO, it gives way over 5 ms. And (NEW-114) in stepped playback the end of every release clicked, keys included",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "Player::releaseUnder, triggerNoteInner, shapeVoice",
+      "reproduction": "A looped bass with a VOL ENVELOPE, notes straight after each other on one track",
+      "expected": "As from the keys",
+      "actual": "The old note stopped dead: a step 30 dB over the sound itself",
+      "severity": "Major",
+      "release_priority": "P0",
+      "related_finding": "NEW-113, NEW-114",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "engine.pw15 1-8, ui2_test pw15Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "On in new projects; a project saved before plays as it did until NOTE RELEASE is turned on (right-click SONG, or POLY / MONO)",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-049",
+      "date_reported": "2026-12-30",
+      "owner_description": "After a busy project, a new project with one sample is delayed until Paula is quit and opened again",
+      "technical_description": "The mixer worked out the delay compensation only while it ran. An empty project doesn't need it, so the last project's figure stayed in force for the play line, the meters, the key latency and the Drum Lab's audition, and its tracks' lines kept the end of its sound. The note itself left the engine on time in every case measured",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "MixerEngine::resetExcept, restLatency; Player::forgetLines",
+      "reproduction": "Late plug-ins on a track, the master and an instrument; play; NEW; one sample",
+      "expected": "As after a fresh start",
+      "actual": "The last project's delay still said (6,000 to 27,000 samples in the tests), up to that much of its sound heard in the new project",
+      "severity": "Major",
+      "release_priority": "P0",
+      "related_finding": "NEW-110",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "engine.pw15 7, ui2_test pw15Projects",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "If a delay can still be heard, DIAGNOSTIC: TIMING AND LATENCY says where",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-050",
+      "date_reported": "2026-12-30",
+      "owner_description": "The animated logo shows a large rectangular gradient over the header",
+      "technical_description": "macOS draws text in a gradient by clipping to each letter in turn. The space between TWISTED and TRACKER has no shape, so nothing was clipped and the gradient filled the box. The letters are now one shape",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "LogoMark::paint",
+      "reproduction": "Animated Logo on, on a Mac",
+      "expected": "The colour inside the mark and the letters only",
+      "actual": "A coloured box",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "NEW-111",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "ui2_test pw15Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "Linux draws text another way, so it was never seen there",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PB-051",
+      "date_reported": "2026-12-30",
+      "owner_description": "Saving keeps asking about a file changed on another computer",
+      "technical_description": "After a restart the app came back with the song and its file's name but not with what the file held, so the first save took its own file for a stranger's. Now kept between launches, and the open song never asks: a version something else has written is kept aside first and the status line says so. A name that is taken: OVERWRITE, RENAME / SAVE AS, CANCEL",
+      "category": "Bug",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PaulaEditor::startSaving, EditorState::fileSha",
+      "reproduction": "Save, quit, open, change, SAVE",
+      "expected": "Saved",
+      "actual": "A question with copies named after the computer",
+      "severity": "Major",
+      "release_priority": "P1",
+      "related_finding": "NEW-112",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "ui2_test pw15Projects, wp3",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-086",
+      "date_reported": "2026-12-30",
+      "owner_description": "LOAD: the ten latest projects, NEW PROJECT, BROWSE FILES",
+      "technical_description": "LoadPanel, the owner's approved picture (docs/design/approved-load-screen-2026-12-31), over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not)",
+      "category": "Feature",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "LoadPanel, PaulaEditor::guardUnsaved",
+      "reproduction": "docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s7",
+      "expected": "The latest first; a double click opens",
+      "actual": "LOAD opened the file window",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "ui2_test pw15Projects",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PG-047",
+      "date_reported": "2026-12-30",
+      "owner_description": "PHRASES beside TABLE in the bottom row, not in PITCH AND TIME",
+      "technical_description": "PaulaEditor::openPhrases: the selected instrument; again goes back",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "EditorPolarR2, ParamsPage",
+      "reproduction": "docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s8",
+      "expected": "Beside TABLE",
+      "actual": "In PITCH AND TIME",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "ui2_test pw15Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PG-048",
+      "date_reported": "2026-12-30",
+      "owner_description": "PARAMS, EDIT and INSTR FX beside HOME",
+      "technical_description": "PolarNav: HOME PARAMS EDIT INSTR FX, the instrument | MIXER GROUPS MODULATION MIXER FX",
+      "category": "GUI",
+      "app_version": "1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PolarNav::layoutFor",
+      "reproduction": "docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md s9",
+      "expected": "The owner's order, the instrument in one place on every page",
+      "actual": "They were after MODULATION",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "Beta 4 (PW.15)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw15, 30 Dec 2026",
+      "regression_test": "ui2_test pw15Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "Reported",
+          "note": "PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md"
+        },
+        {
+          "date": "2026-12-30",
+          "status": "Approved for implementation",
+          "note": "The same brief"
         },
         {
           "date": "2026-12-30",

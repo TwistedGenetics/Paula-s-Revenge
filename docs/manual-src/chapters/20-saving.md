@@ -7,6 +7,20 @@
 - A song is one `.prv` file. **Every sample is inside it.**
 - Saving happens in the background. The music keeps playing.
 - The old file is only replaced once the new one is complete.
+- If a name is taken, you choose: overwrite it, use another name, or cancel.
+- If something else changed the file, that version is kept first, and the status line says so.
+
+## Load
+
+**LOAD** (`Cmd+O`) lists the ten projects you last opened or saved. The latest is first.
+
+![LOAD](x_load w=1)
+
+- **Double-click** one to open it. **NOT FOUND** means its file has moved.
+- **BROWSE FILES** opens any song or module.
+- **NEW SONG** starts an empty one.
+
+If you have changes you haven't saved, it asks before it opens anything.
 
 ## If the app or the computer crashes
 

@@ -112,7 +112,7 @@ public:
     Player();
 
     void setSampleRate (double sr);
-    void setSong (const Song* s) { song = s; dropTails(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
+    void setSong (const Song* s) { song = s; dropTails(); forgetLines(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
     void playSong (int seqPos = 0, int line = 0);
@@ -482,6 +482,8 @@ private:
         // switched off while sounding: fades out
         int    fadeOut = 0, fadeLen = 1;
         int    fadeShape = 0;       // (PB-008 study) 0: linear, as it always was. 1: raised cosine. Only a release tail has 1.
+        bool   released = false;    // (PW.15, NOTE RELEASE: a tail that lives out its own release under the note that took its track)
+        float  shaped = 1.0f;       // (PW.15) its VOL ENVELOPE's level now (1 with it off): what is left of its band-limited step has it too
         bool   fadeCmd = false;     // (PF-007) E3x / EFx is ending it, or has: nothing starts it again but a note
         double lateBy = 0;          // (PF-007) how far into its step the step's note starts, in samples (E30 lasts the rest of the step)
         int    prevInstr = -1;      // (PB-008 study) the instrument that was sounding before this row changed it
@@ -736,7 +738,7 @@ private:
     struct SynthShape { Voice::EnvState amp, flt; Voice::Svf svf; int note = 37; uint32_t seen = 0; };
     SynthShape synthShape[kMaxInstruments];
     // (v0.96) the Mega Synth filters (an instrument's MODEL other than PAULA SVF): one a voice, one a plug-in instrument
-    std::unique_ptr<MegaFilter[]> megaVoice, megaShape;
+    std::unique_ptr<MegaFilter[]> megaVoice, megaShape, megaTail;   // (megaTail: PW.15 - the tails', then the quick ones': a release goes on through its own filter)
     int megaCount = 0;   // (each filter's settings are looked at again every 16 samples)
     uint32_t synthOnSerial[kMaxInstruments] {};
     uint8_t shapeEvt[kMaxInstruments][MixerEngine::kMaxBlock] {};
@@ -860,7 +862,15 @@ public:
     int  voicesSounding() const { int n = 0; for (const auto& v : voices) n += v.active ? 1 : 0; return n; }   // (study tools, on the render thread)
     int  tailsStolen = 0;        // (study) a tail taken over before it had finished (candidate: faded over 1 ms)
     int  tailsCut = 0;           // (candidate) a take-over fade itself taken over before its end: cut
+    // (PW.15, 30 Dec 2026) NOTE RELEASE, a song's own setting (Song::noteRelease): on a track, a new note no longer cuts the one before it dead. POLY: that one goes into its own amp
+    // release and overlaps, as from the keys. MONO: it gives way over 5 ms, as MONO does across the tracks. An instrument without a VOL ENVELOPE in POLY: cut, as trackers do (ANTI-CLICK is
+    // for that, and stays apart). Every machine: the envelope is the instrument's own. The voices are the release tails' (below): a fixed number, nothing allocated
+    static constexpr int kReleasesPerTrack = 6;
+    bool noteReleaseOn() const { return ! inner && song != nullptr && song->noteRelease; }
+    int  releasesTakenOver = 0;  // (a track's oldest release faded early: more than kReleasesPerTrack at once, or no voice left)
 private:
+    bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0);
+    int8_t tailCh[kTailPool] {};
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
     bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false; int antiClickOn = 0; uint32_t gritShutNow = 0; bool gritRoutes = true;
     bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
@@ -878,6 +888,7 @@ private:
     void publishTailStats();
     bool stopReleaseApplies() const { return stopReleaseMs > 0.0 && (options.model == PaulaOptions::Model::Clean || stopReleaseHeritage); }
     void releaseSounding (int count);     // (STOP study) the first count track voices end over stopReleaseMs
+    void forgetLines();
     void dropTails();                     // every tail and take-over fade gone (a new song: they would read its data)
     float endGuardGain (Voice& v, const Instrument& in, double p0, double inc, double begin, double end, bool looped);
     int onsetLimitedFade (const Voice& v, int fadeLen) const;   // (stopAtOnset) the release length, in output samples

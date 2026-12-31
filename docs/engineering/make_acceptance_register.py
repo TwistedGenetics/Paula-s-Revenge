@@ -7,7 +7,7 @@ def accepted(x): return x['owner_confirmation'].lower().startswith(('passed', 'c
 OUT = {'Rejected with justification', 'Deferred', 'Blocked', 'Not reproducible', 'Triaged', 'Reproduced', 'Closed'}
 WAIT = [k for k, x in D.items() if not accepted(x) and x['status'] not in OUT]
 # where it was last proved on a Mac: the whole native test (PW.8's 2370 / 2370, or PW.9's), or only its own sections in a studio build, or not yet
-PART = {'PB-046', 'PF-083', 'PB-047', 'PF-020', 'PF-024', 'PF-085'}; NONE = {'PB-043', 'PB-044', 'PB-045', 'PF-084'}
+PART = {'PB-046', 'PF-083', 'PB-047', 'PF-020', 'PF-024', 'PF-085'}; NONE = {'PB-043', 'PB-044', 'PB-045', 'PF-084', 'PB-048', 'PB-049', 'PB-050', 'PB-051', 'PF-086', 'PG-047', 'PG-048'}
 PAGES = [
  ('First: these four open the way to removing the old skins (PW.8)', [
   ('Mixer strips line up, whatever is loaded in them', 'PG-044'), ('DRAW in the modulation dock has a grid, SNAP and a bend for each slope', 'PF-069'), ('Help > Keyboard Shortcuts opens a list you can search', 'PF-070'), ('Double-click an empty insert: the effects to load', 'PG-045')]),
@@ -17,11 +17,11 @@ PAGES = [
  ('Sequence, blocks and arranger', [
   ('The block list: names, colours, CLEAR, keys', 'PG-001 PG-002 PF-039 PB-030'), ('Sections and markers', 'PG-003 PF-006'), ('Names are easy to type', 'PG-004 PG-006'), ('The arranger: moving, copying, pasting, the lane over the pattern', 'PG-005 PF-001 PF-002 PG-009 PF-014 PF-017'), ('Unused blocks and instruments can be cleared out', 'PF-015 PF-016'), ('A block used elsewhere is marked', 'PG-039')]),
  ('Top of the window and transport', [
-  ('PLAY, STOP and SPACE do what you expect', 'PG-011 PG-012 PG-014'), ('HOME, FOLLOW and the transport where you want them', 'PG-040 PG-043 PG-046'), ('The clock; no song name in the title bar; the name Twisted Tracker', 'PF-056 PG-035 PF-010'), ('POLAR: the look of the main window, its borders and rows', 'PG-015 PG-023 PG-024 PG-032'), ('The logo: the name moves in colour too', 'PF-084')]),
+  ('PLAY, STOP and SPACE do what you expect', 'PG-011 PG-012 PG-014'), ('HOME, FOLLOW and the transport where you want them', 'PG-040 PG-043 PG-046'), ('PARAMS, EDIT and INSTR FX beside HOME; PHRASES beside TABLE', 'PG-047 PG-048'), ('The clock; no song name in the title bar; the name Twisted Tracker', 'PF-056 PG-035 PF-010'), ('POLAR: the look of the main window, its borders and rows', 'PG-015 PG-023 PG-024 PG-032'), ('The logo: the name moves in colour too', 'PF-084 PB-050')]),
  ('Samples and recording', [
   ('Loading another sample keeps the settings, and starts in its folder', 'PB-011 PG-036 PG-010'), ('The middle line of the waveform', 'PG-029'), ('Part of a sample to a new instrument (Cmd+D)', 'PF-072')]),
  ('Instruments and presets', [
-  ('808 and 909 without clicks', 'PB-005 PB-006'), ('Presets of the built-in synths load and save', 'PF-011'), ('A first GRANULAR no longer holds the window', 'PB-045'), ('PHRASES and VISUALS: every key seen whole', 'PB-043')]),
+  ('A sampled bass without clicks on a track, POLY and MONO (NOTE RELEASE)', 'PB-048'), ('808 and 909 without clicks', 'PB-005 PB-006'), ('Presets of the built-in synths load and save', 'PF-011'), ('A first GRANULAR no longer holds the window', 'PB-045'), ('PHRASES and VISUALS: every key seen whole', 'PB-043')]),
  ('Tables', [('The TABLE BANK, and a table chosen by a note', 'PF-027'), ('Commands in tables, as in the pattern', 'PF-028')]),
  ('Plug-ins', [
   ("Their own windows open and come back; they keep their settings", 'PF-018 PG-022 PG-025 PG-026'), ('Favourites; deleting one from a slot', 'PB-014 PF-047')]),
@@ -31,7 +31,7 @@ PAGES = [
  ('Twisted Drum Lab', [('In time and at once in a real song', 'PB-046'), ('Rolls and fades', 'PF-083'), ("Every lane its own colour, in your scheme", 'PB-047'), ('FOLLOW SONG GROOVE', 'PF-085')]),
  ('Playing and timing', [('What you see is in time with what you hear', 'PF-055'), ('UNDO while it plays: no glitch', 'PB-004')]),
  ('Rendering and bouncing', [('RENDER WAV sounds like the song', 'PB-001'), ('BOUNCE an AU or VST track, three ways', 'PF-032'), ('EXPORT MP3', 'PF-020')]),
- ('Saving, notes and files', [('AUTOSAVE', 'PF-019'), ('Song notes, with their own key, and the file beside a project', 'PF-021 PG-041 PF-052'), ('The app keeps its files where you set them', 'PF-022')]),
+ ('Saving, notes and files', [('LOAD: the latest projects', 'PF-086'), ('SAVE asks nothing it needn\'t', 'PB-051'), ('One project after another: no delay', 'PB-049'), ('AUTOSAVE', 'PF-019'), ('Song notes, with their own key, and the file beside a project', 'PF-021 PG-041 PF-052'), ('The app keeps its files where you set them', 'PF-022')]),
  ('Help', [('The manual in HELP, and the PDFs', 'PF-024')]),
 ]
 used = [i for _, r in PAGES for _, ids in r for i in ids.split()]

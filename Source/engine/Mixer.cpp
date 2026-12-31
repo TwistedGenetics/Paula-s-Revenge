@@ -226,9 +226,20 @@ void MixerEngine::resetExcept (const std::vector<Pending>& replaced)
         }
     dryAlign.clear();
     for (auto& d : returnAlign) d.clear();
+    for (auto& d : slotDelay) if (d != nullptr) d->forget();
+    for (auto& d : trackAlign) d.forget();   // (PW.15, NEW-110: they kept the last song's sound and delay - its end was heard in the next one)
     forgetRoutes();
+    restLatency();
     freshStart = true;
     resets.fetch_add (1, std::memory_order_relaxed);   // (CP11 review A: the next block starts from nothing - no transition from what was before)
+}
+
+void MixerEngine::restLatency()
+{
+    for (auto* a : { &uiTotalLat, &uiReturnLat, &uiMasterLat, &uiRouteMaster, &uiRouteSends, &uiStemTrack, &uiOverLimit, &uiOverLimitWorst }) a->store (0, std::memory_order_relaxed);
+    for (auto& a : uiTrackLat) a.store (0, std::memory_order_relaxed);
+    for (int g = 0; g < kGroups; ++g) for (auto* a : { &uiGroupLat[g], &uiGroupOut[g], &uiGroupStem[g] }) a->store (0, std::memory_order_relaxed);
+    for (int r = 0; r < kReturns; ++r) for (auto* a : { &uiRetLat[r], &uiRetOut[r], &uiRetStem[r], &uiRetInOff[r] }) a->store (0, std::memory_order_relaxed);
 }
 
 void MixerEngine::forgetRoutes()

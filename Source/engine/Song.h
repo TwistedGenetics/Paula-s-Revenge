@@ -598,6 +598,10 @@ struct Song
     uint8_t antiClick = 0;
     // (NEW-065) 8CH GRIT: a track nothing can be heard of (its fader or its group shut, no send open) isn't on its Paula channel, as a MUTEd one never was. Off in every song saved before it: as every build before. On in new songs (Jamie, 30 Dec 2026)
     bool gritShut = false;
+    // (PW.15, 30 Dec 2026) NOTE RELEASE: a new note on a track lets the one before it into its instrument's own amp release (MONO: it gives way over 5 ms) instead of cutting it dead, as the keys always
+    // have. Off in every song saved before it, which plays as it did until its owner turns it on; on in new songs. Saved with it (RELS)
+    bool noteRelease = false;
+    bool usesNoteRelease() const { if (noteRelease) for (const auto& in : instruments) if (in.hasData() && ! in.isPlugin() && (in.volEnv.on || in.mono)) return true; return false; }   // (an earlier build would play it another way)
     // can a track be shut at all as the song is (its fader, a group, automation or a knob that moves one)? When in doubt, yes. If none can, earlier builds play it the very same
     bool gritCanMatter() const;
     bool usesPlayChoices() const { return antiClick != 0 || (gritShut && gritCanMatter()); }   // (an earlier build would play it another way)
@@ -710,7 +714,7 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || gritShut || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {
@@ -824,7 +828,7 @@ struct Song
         chords = defaultChordTable();
         for (auto& b : tableBank) b = BankTable {};
         tableCommands2 = true;
-        noteTimingLegacy = false; lateLevelLegacy = false; antiClick = 0; gritShut = false;
+        noteTimingLegacy = false; lateLevelLegacy = false; antiClick = 0; gritShut = false; noteRelease = false;
         automationLegacy = false;   // (NEW-062: a new song's lanes at the heard tick)
         chordsLegacy = false;
         chordsSaved = true;

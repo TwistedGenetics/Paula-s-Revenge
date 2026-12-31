@@ -558,7 +558,7 @@ public:
             switch (info.commandID)
             {
                 case cmdNew:           ed->newSong(); return true;
-                case cmdLoad:          ed->loadSong(); return true;
+                case cmdLoad:          ed->openLoadPanel(); return true;
                 case cmdSave:          ed->saveSong(); return true;
                 case cmdSaveAs:        ed->saveSongAs(); return true;
                 case cmdSaveMod:       ed->exportMod(); return true;

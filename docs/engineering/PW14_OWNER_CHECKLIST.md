@@ -1,4 +1,4 @@
-# PW.14 - studio walkthrough (for its build, once authorised)
+# PW.14 - studio walkthrough (1.01.0-beta.3.1-pw.14)
 
 Only what changed after PW.13. Everything you passed stays passed. PW.13's own checklist still stands for PW.13's features. Work on **copies**.
 
@@ -13,5 +13,7 @@ Only what changed after PW.13. Everything you passed stays passed. PW.13's own c
 | 7 | A look-ahead effect in the song, song stopped, try a drum in the Drum Lab | The page says it is heard without the track's effects. The song and exports have them |
 | 8 | **Listening approval.** A bass line with CLEAN lit. Right-click SONG > ANTI-CLICK: compare OFF, 1 MS and 2 MS on your monitors. Then with drums over the bass on one track | The clicks between notes go; the drums hit as hard. **Tell me: approved for new songs, yes or no, and 1 or 2 ms** |
 | 9 | NEW song, A500, 8CH GRIT on. Tracks 1 and 5 with sounds, track 1 into a group, MUTE the group | Nothing of track 1 is left. Right-click SONG > 8CH GRIT changes it back; in an older song it starts as it always was |
+
+**Known:** with ANTI-CLICK on and no sound card running, opening another song can take half a second longer. Corrected for the next build.
 
 Anything wrong: Help > Diagnostics, or a sentence saying what you did and saw.

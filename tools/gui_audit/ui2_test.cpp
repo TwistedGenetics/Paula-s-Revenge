@@ -5329,7 +5329,7 @@ struct Ui2Test
             // the modules hold their controls
             auto in = [&] (int m, std::initializer_list<juce::Component*> cs) { bool ok = ! pp.moduleArea (m).isEmpty(); for (auto* c : cs) ok &= pp.moduleArea (m).contains (c->getBounds().toFloat()); return ok; };
             check (in (0, { &pp.envOnBtn, &pp.atk, &pp.dec, &pp.sus, &pp.rel }) && in (1, { &pp.fOff, &pp.fMore, &pp.modelBtn, &pp.slopeBtn, &pp.cutoff, &pp.reso, &pp.envAmt, &pp.keyTrk, &pp.fDrive, &pp.fMix, &pp.fChar })
-                   && in (2, { &pp.fAtk, &pp.fDec, &pp.fSus, &pp.fRel }) && in (3, { &pp.pitchBox, &pp.fineBox, &pp.tuneBtn, &pp.syncBtn, &pp.linesBox, &pp.fitBtn, &pp.keepBtn, &pp.semiBox, &pp.phraseBtn })
+                   && in (2, { &pp.fAtk, &pp.fDec, &pp.fSus, &pp.fRel }) && in (3, { &pp.pitchBox, &pp.fineBox, &pp.tuneBtn, &pp.syncBtn, &pp.linesBox, &pp.fitBtn, &pp.keepBtn, &pp.semiBox })
                    && in (4, { &pp.amigaBtn, &pp.pan, &pp.utility }),
                    sz + "VOL ENVELOPE, FILTER, FILTER ENVELOPE, PITCH AND TIME, VOLUME each hold their controls");
             const auto& Tk = prv::ui::modern::live();
@@ -5373,9 +5373,6 @@ struct Ui2Test
             check (amiga != in0.amigaPan, sz + "AMIGA L/R toggles");
             pp.resetBtn.triggerClick(); settle();
             check (std::abs (in0.volEnv.attack - 0.005f) < 1e-4f && std::abs (in0.cutoff - prv::Instrument().cutoff) < 1e-3f, sz + "RESET ALL: back to the defaults");
-            pp.phraseBtn.triggerClick(); settle();
-            check (pp.phrasesShown(), sz + "PHRASES... shows the phrases");
-            pp.showPhrases (false);
             check (pp.playBtn.isVisible() && pp.learnA.isVisible() && pp.learnB.isVisible() && pp.pluginBtn.isVisible() && pp.tuneBtn.isVisible() && pp.keepBtn.isVisible()
                    && pp.onBtn.isVisible() && pp.trackBox.isVisible(), sz + "HOLD TO PLAY, LEARN A / B, PLUG-IN / MIDI OUT, TUNE TO C, KEEP PITCH, ON and TRACK all there");
         }
@@ -6476,9 +6473,8 @@ struct Ui2Test
         prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray&, std::function<void (int)>) { menuTitle = t; };
         // K1 NEW asks first
         press ('n', cmd);
-        auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
-        const bool k1 = alert != nullptr && alert->getName() == "New song";
-        if (alert != nullptr) { alert->exitModalState (0); pump (5); }
+        const bool k1 = ed.projects.sheet.isVisible() && (ed.projects.sheet.title() == "START A NEW PROJECT?" || ed.projects.sheet.title().startsWith ("THIS PROJECT HAS CHANGES"));   // (PW.15: the app's own question)
+        ed.projects.sheet.close(); pump (5);
         // K2 LOOP on / off: with nothing marked it says so (as the button does); with lines 0-15 marked, on and off
         st.loopBlock = -1; st.loopOn = false; ed.refreshAll(); pump (2);
         press ('l', cmd); const bool refusedSaid = ! st.loopOn && ed.statusText.startsWith ("MARK A LOOP FIRST");
@@ -7135,6 +7131,7 @@ struct Ui2Test
     #include "pw12_tests.inl"
     #include "pw13_tests.inl"
     #include "pw14_tests.inl"
+    #include "pw15_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12430,7 +12427,7 @@ int main (int argc, char** argv)
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
         { "mf007Spectra", false, [&] { Ui2Test::mf007Spectra (out); } },   // (Mac feedback MF-007)
         { "pw7Shots", false, [&] { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); } },   // (evidence: on its own)
-        { "pw13Help", true, [&] { Ui2Test::pw13Help (out); } }, { "pw13Lab", true, [&] { Ui2Test::pw13Lab (out); } }, { "pw13Mp3", true, [&] { Ui2Test::pw13Mp3 (out); } }, { "pw14Breaks", true, [&] { Ui2Test::pw14Breaks (out); } }, { "pw14Choices", true, [&] { Ui2Test::pw14Choices (out); } },   // (PF-024: the manual in HELP)
+        { "pw13Help", true, [&] { Ui2Test::pw13Help (out); } }, { "pw13Lab", true, [&] { Ui2Test::pw13Lab (out); } }, { "pw13Mp3", true, [&] { Ui2Test::pw13Mp3 (out); } }, { "pw14Breaks", true, [&] { Ui2Test::pw14Breaks (out); } }, { "pw14Choices", true, [&] { Ui2Test::pw14Choices (out); } }, { "pw15Pages", true, [&] { Ui2Test::pw15Pages (out); } }, { "pw15Projects", true, [&] { Ui2Test::pw15Projects (out); } },   // (PF-024: the manual in HELP)
         { "manualData", false, [&] { Ui2Test::manualData (out); } },   // (PF-024: the commands and shortcuts for tools/make_manual.py)
         { "wp3Audio", false, [&] { Ui2Test::wp3Audio (out); } },   // (R05: a timing study, on its own; never part of the acceptance run)
         { "shortcutInventory", false, [&] { Ui2Test::shortcutInventory (out); } },   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)

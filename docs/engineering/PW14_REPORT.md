@@ -1,5 +1,5 @@
 # PW.14: release-candidate preparation
-30 December 2026 · `pw/pw14` from `pw/pw13` · 1.01.0-beta.3.1-pw.14 · Brief: docs/tasks/PW14_RELEASE_CANDIDATE_PREPARATION_2026-12-30.md. **Linux only. No Mac run was made or is authorised.**
+30 December 2026 · `pw/pw14` from `pw/pw13` · 1.01.0-beta.3.1-pw.14 · Brief: docs/tasks/PW14_RELEASE_CANDIDATE_PREPARATION_2026-12-30.md. Checked on Linux; one Mac studio build (s9).
 
 ## 0. After ChatGPT's review (30 December, `8e9278a`)
 Its findings: docs/tasks/PW14_INDEPENDENT_REVIEW_2026-12-30.md. This section is what to review now.
@@ -95,8 +95,13 @@ Per-track grids stay withdrawn.
 ## 8. Roadmap
 ROADMAP.md, "The way to a release candidate": 171 of 173 wanted features implemented, 74 accepted, 97 waiting for Jamie's word. Left: PB-008, and PF-023 with DSP-Lab.
 
-## 9. Build readiness
-**Ready for ChatGPT's second look.** After it, one Apple Silicon studio build, GitHub-hosted, by the PW.13 route: **about 25 to 30 minutes**, no separate preflight. It needs Jamie's authorisation.
+## 9. The studio build
+Authorised by Jamie, 30 December 2026, 20:03; one run, delivered. PW.13's short route, unchanged: Apple Silicon, no preflight, no whole native test, no retry. Never merged; not a validated release.
+- **Run 52833317472**, 26 minutes, commit `cd074f5` (source `pw/pw14` `2f0e76d`). [The disk image](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52833317472/artifacts/18275723392); GitHub keeps it until 30 March 2027. `TwistedTracker-macOS.dmg`, 42,469,866 bytes, SHA-256 `f4a33d017cc641a73ec228a98f351fbe53c339e7107543a1db1462889657b427`.
+- **Passed on the Mac:** exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, MP3 and first notes (engine, 5 of 5); project files, 3 of 3; installers; 5 of 6 interface sections: CHOPPAGE's breaks, projects and archives, the Drum Lab, EXPORT MP3, HELP; signature; start-up from the disk image; its MP3 encoder.
+- **Not passed: 1 check in the sixth section** (`pw14Choices`), so the image's READ ME says so. **A small fault in the app, NEW-109:** with anti-click on, CLEAN, and no sound card running, opening another song takes up to about half a second longer. Nothing is heard or lost. Corrected in the source after the build; in the next one.
+- NOT RUN on a Mac: the whole interface test and the rest of the engine tests. The disk image wasn't opened by Claude: it can't be downloaded from here.
+
 A release needs the full route besides: preflight, the whole native test, universal build: about 1.5 to 2 hours, plus whatever it finds.
 
 ## 10. Studio checklist

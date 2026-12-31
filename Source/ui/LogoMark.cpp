@@ -17,6 +17,13 @@ juce::Path LogoMark::outline (juce::Rectangle<float> title, float u)
 void LogoMark::drawStill (juce::Graphics& g, juce::Rectangle<float> title, float u) { g.setColour (modern::polar::col::of (0x4bcbf5)); g.strokePath (outline (title, u), stroke (u)); }
 
 static juce::Font nameFont() { const auto& t = modern::live(); return t.label (modern::polar::css (21)).withExtraKerningFactor (0.09f); }
+// TWISTED TRACKER as one shape, exactly where drawText puts it
+juce::Path LogoMark::letters (juce::Rectangle<float> n)
+{
+    juce::GlyphArrangement ga; ga.addCurtailedLineOfText (nameFont(), "TWISTED TRACKER", 0.0f, 0.0f, n.getWidth(), false);
+    ga.justifyGlyphs (0, ga.getNumGlyphs(), n.getX(), n.getY(), n.getWidth(), n.getHeight(), juce::Justification::centredLeft);
+    juce::Path p; ga.createPath (p); return p;
+}
 static juce::Rectangle<float> nameArea (juce::Rectangle<float> title, float u, float right) { return title.withTrimmedLeft (u * 41).withRight (right - u * 6); }
 void LogoMark::drawName (juce::Graphics& g, juce::Rectangle<float> title, float u, float right) { modern::paint::text (g, "TWISTED TRACKER", nameArea (title, u, right), nameFont(), modern::polar::col::of (0x4bcbf5), juce::Justification::centredLeft); }
 
@@ -61,7 +68,7 @@ void LogoMark::paint (juce::Graphics& g)
         const auto n = nameArea (area, px, nameRight); const auto f = nameFont(); const float w = std::max (1.0f, std::min (n.getWidth(), juce::GlyphArrangement::getStringWidth (f, "TWISTED TRACKER")));
         juce::ColourGradient gr (still, n.getX(), 0, still, n.getX() + w, 0, false); gr.clearColours();
         for (int i = 0; i <= 24; ++i) { const double at = i / 24.0, k = std::min (1.0, 1.35 * hump (at)); gr.addColour (at, still.interpolatedWith (strong (at < p * 1.9 - 0.45 ? other : band, k), (float) k)); }
-        g.setFont (f); g.setGradientFill (gr); g.drawText ("TWISTED TRACKER", n, juce::Justification::centredLeft, false);
+        g.setGradientFill (gr); g.fillPath (letters (n));   // (PW.15, NEW-111: the letters as one shape. Drawn as text, macOS clips to each letter in turn, and the space between the words - no shape, so no clip - let the gradient fill the whole box)
     }
     juce::Path front; front.startNewSubPath (b.getX(), b.getBottom()); front.lineTo (b.getRight(), b.getY());
     for (const auto& [wide, alpha] : { std::pair<float, float> { 6.5f, 0.16f }, { 3.8f, 0.24f } })   // (the glow: nothing of it where the band isn't)

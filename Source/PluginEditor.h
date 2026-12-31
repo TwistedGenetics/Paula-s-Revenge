@@ -15,6 +15,7 @@ struct Ui2Test;   // (the UI-2 acceptance tests: tools/gui_audit/ui2_test.cpp)
 #include "ui/BankDock.h"   // (MOD-V4 B)
 #include "ui/ModMatrix.h"
 #include "ui/PolarNav.h"
+#include "ui/LoadPanel.h"
 #include "ui/BouncePanel.h"
 #include "ui/DrumLabPage.h"
 #include "ui/RangeExportPanel.h"
@@ -155,9 +156,11 @@ public:
     bool exportSamplesTo (const juce::File& folder, int& written, juce::String& error);
     // the File menu (the standalone's menu bar; tests)
     void newSong();
-    void loadSong();
+    void loadSong();                                  // the file window
+    void openLoadPanel();                             // (PW.15) LOAD: the latest projects, NEW, BROWSE
     void saveSong();
-    void saveSongAs (const juce::String& newName = {});
+    void saveSongAs (const juce::String& newName = {}, const juce::File& suggested = {});
+    void saveAsChosen (const juce::File&, bool windowAsks);
     // (PG-006) the song's name edited where it is shown
     void renameSongInPlace();
     void renameSong (const juce::String& name);
@@ -236,14 +239,19 @@ private:
     std::thread saveThread;
     bool saving = false, lastSaveOk = false;
     juce::Time knownFileTime;                         // the song's file as this app last wrote / read it
-    juce::String knownFileSha;                        // ... and what it held (PW-WP3, R01: contents decide, not dates)
     // (PW-WP3) a song read from the disk, on any thread, and put in on this one
     struct ReadSong { juce::File file; std::unique_ptr<prv::Song> song; juce::String err, sha; juce::StringArray notes; juce::Time time; juce::int64 bytes = 0; bool ok = false; std::shared_ptr<prv::ui::ProjectControl::Opened> opened; };
     static std::shared_ptr<ReadSong> readSongFile (const juce::File&, const juce::File& from);
     bool putIn (ReadSong&);
     int openToken = 0;
-    enum class Changed { Ask, KeepBoth, Ignore };     // the song's file was changed by something else: ask; keep that one under its own name first; (a new name)
-    void askChanged (const juce::File&);
+    enum class Changed { Look, Ignore };              // (PW.15, NEW-112) the song's own file: if something else changed it, that version is kept aside first; another name: written as asked
+    int saveTries = 0;                                // (changed again while it was being saved: once more)
+    std::function<void()> afterSave;                  // (what waits for this save: opening another project)
+    void askNameTaken (const juce::File&, std::function<void()> overwrite);
+    void guardUnsaved (const juce::String& doing, std::function<void()>);   // unsaved changes: save them, leave them, or stay
+public:
+    static juce::File keptAsideFolder();              // versions of songs' files that something else had written, before a save took their place
+private:
     struct SaveResult { bool ok; juce::File file; uint64_t id; double ms; size_t bytes; juce::String why; bool changed = false; juce::String sha, keptOther; std::shared_ptr<prv::SaveExtras> extras; int level = 0; };
     struct { juce::File file; juce::int64 size = -1; juce::Time time; int level = 0; } levelKnown;   // (PW.9, E01)
     int levelOf (const juce::File&);
@@ -273,6 +281,7 @@ private:
     void exportWav (bool stems);
 
     PaulaProcessor& proc;
+    juce::String& knownFileSha = proc.editorState.fileSha;   // ... and what the song's file held then (PW-WP3, R01: contents decide, not dates; PW.15: kept between launches)
     using PixButton = prv::ui::PixButton;
     using NumberBox = prv::ui::NumberBox;
     using PixSlider = prv::ui::PixSlider;
@@ -311,6 +320,9 @@ private:
     PixButton mixerBtn { "MIXER", true };
     int syncedBlock = -1, syncedPos = -1;   // (PF-003) the block and song position as last shown
     PixButton skinBtn { "DARK", true }, specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
+    PixButton phrasesNavBtn { "PHRASES", true };   // (PW.15, the owner) beside TABLE: the selected instrument's phrases; again goes back
+    void openPhrases();
+    prv::ui::LoadPanel loadPanel;
     PixButton tableNavBtn { "TABLE", true };   // (PG-023, Test Build 4) POLAR's bottom row: the TABLE page, a permanent key
     PixLabel  statusLabel;
     // (UI-2) MUTATOR / POLAR: the approved modern layout of this window (docs/gui/accepted/ui1). The keys below are its
@@ -350,6 +362,7 @@ public:
     juce::PopupMenu buildAppMenu();                           // (tests) the same menu, not shown
     juce::PopupMenu buildAudioModelMenu();                    // (tests) AUDIO's list, not shown: PLAYBACK MODEL, PLAYBACK OPTIONS
     void audioMenuChosen (int id);                            // an entry of that list chosen (as the shown menu does it)
+    static juce::StringArray recentPaths();                   // ... and those that don't
     static juce::StringArray recentSongs();                   // most recent first; only files that still exist
     void showAbout();
     void showAudioModelMenuForTest (juce::Component* drawInside) { showAudioModelMenu (drawInside); }
@@ -457,7 +470,7 @@ public:
     static juce::String automationTimingText (const prv::Song&);
     static bool notesLegacy (const prv::Song&);
     // (PB-008, NEW-065) how this song is played: right-click SONG
-    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); void setPlayChoices (int antiClickMs, bool gritShut);
+    static juce::String antiClickText (const prv::Song&, double rate, prv::PaulaOptions::Model); static juce::String gritShutText (const prv::Song&); void chooseAntiClick(); static juce::String noteReleaseText (const prv::Song&); void setNoteRelease (bool on); void setPlayChoices (int antiClickMs, bool gritShut);
     static juce::String noteTimingText (const prv::Song&); void chooseNoteTiming(); void setNoteTiming (bool legacy);   // (NEW-102, NEW-103)
     void setLatencyMode (bool performance, bool takeOutHighLatency);   // (the choice made; also the tests')
     bool autosaveOn() const;                             // (PF-019)
@@ -575,6 +588,7 @@ private:
     prv::ui::RadioPage radioPage { proc };
     prv::ui::BreakPage breakPage { proc };
     prv::ui::TablePage tablePage { proc };   // (v0.99) an instrument's TABLE
+    PaulaProcessor::EditorState::View phraseReturn = PaulaProcessor::EditorState::View::Pattern;
     PaulaProcessor::EditorState::View tableReturn = PaulaProcessor::EditorState::View::Pattern;
     prv::ui::LivePage livePage { proc };
     prv::ui::VisualsPage visualsPage { proc };

@@ -72,7 +72,7 @@ Player::Player()
     for (auto& g : outGl) g.set (1.0f, 1);
     for (float* a : { modVolNow, modVolWas, modOutNow, modOutWas }) std::fill (a, a + kMaxInstruments, 1.0f);   // (MOD-V4: unmoved)
     for (int i = 0; i < kVoices; ++i) { uiTblSource[i].store (-1, std::memory_order_relaxed); uiTblRow[i].store (-1, std::memory_order_relaxed); }   // (NEW-032)
-    megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices);
+    megaVoice = std::make_unique<MegaFilter[]> ((size_t) kVoices); megaTail = std::make_unique<MegaFilter[]> ((size_t) (kTailPool + kQuickTails));
     megaShape = std::make_unique<MegaFilter[]> ((size_t) kMaxInstruments);
     resetVoices();
     for (auto& j : uiJamPos) j = -1;
@@ -243,6 +243,9 @@ void Player::monoTakeOver (int instr, const Voice* keep)
         if (o.active && o.instr == instr && o.fadeOut == 0) { o.fadeLen = o.fadeOut = fade; o.fadeShape = 0; }
         if (o.synthNote >= 0 && o.synthInstr == instr) synthRelease (o);
     }
+    if (noteReleaseOn())   // (PW.15: and what is still releasing under other notes)
+        for (uint64_t m = tailBusy; m != 0; m &= m - 1)
+            if (Voice& t = tails[std::countr_zero (m)]; t.active && t.instr == instr && t.released) { if (t.fadeOut > 0) shortenFade (t, fade); else { t.fadeLen = t.fadeOut = fade; t.fadeShape = 0; } }
     for (auto& j : jamSynth)
         if (j.note >= 0 && j.instr == instr) { if (auto* s = rack.at (instr)) s->noteOff (j.midi, chunkPos); j = JamSynth {}; }
 }
@@ -568,6 +571,16 @@ void Player::updateFilters()
     }
 }
 
+// (PW.15, NEW-110) another song: nothing of the last one's sound waits in the instruments' and tracks' own lines, and no instrument number keeps where the last one's was heard
+void Player::forgetLines()
+{
+    if (inner) return;   // (a DRUM LAB's own player is handed its kit again as it plays)
+    for (auto& d : sampleAlign) d.forget();
+    for (auto& d : instAlign) d.forget();
+    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; }
+    labLevel = 1;
+}
+
 void Player::resetVoices()
 {
     for (auto& v : voices) v = Voice{};
@@ -596,7 +609,7 @@ void Player::sendClock (int kind, int offset)
 void Player::playSong (int pos, int startLine)
 {
     if (song == nullptr || song->sequence.empty()) return;
-    if (stopReleaseApplies()) releaseSounding (kMaxTracks);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks); else endTails (false);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
     if (mode != Mode::Stopped) sendClock (2, chunkPos);
     synthAllOff();
     resetSwitches();
@@ -624,7 +637,7 @@ void Player::playBlock (int b, int startLine)
 {
     if (song == nullptr || song->blocks.empty()) return;
     clearJump();
-    if (stopReleaseApplies()) releaseSounding (kMaxTracks);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks); else endTails (false);   // (DSP-Lab round 15 STOP study: a restart over sounding voices)
     if (mode != Mode::Stopped) sendClock (2, chunkPos);
     synthAllOff();
     resetSwitches();
@@ -750,9 +763,16 @@ void Player::stop()
     for (int i = 0; i < kMaxTracks; ++i) { voices[i].active = false; voices[i].microDelay = voices[i].microNextDelay = -1; }
     if (! stopReleaseApplies())   // (PF-007: a written fade under way stops with the song, as the notes do)
     {
-        for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); tails[k].fadeCmd) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
-        for (uint32_t m = quickBusy; m != 0; m &= m - 1) if (const int q = std::countr_zero (m); quick[q].fadeCmd) { quick[q].active = false; quickBlep[q].reset(); quickBusy &= ~(1u << q); }
+        endTails (true);
     }
+}
+
+// what goes on under the notes ends with them: the releases (PW.15), and with `written` a written fade under way
+void Player::endTails (bool written, int from)
+{
+    const auto goes = [&] (const Voice& t, int ch) { return ch >= from && (t.released || (written && t.fadeCmd)); };
+    for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); goes (tails[k], tailCh[k])) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
+    for (uint32_t m = quickBusy; m != 0; m &= m - 1) if (const int q = std::countr_zero (m); goes (quick[q], quickCh[q])) { quick[q].active = false; quickBlep[q].reset(); quickBusy &= ~(1u << q); }
 }
 
 // (DSP-Lab round 15, PB-008 STOP study) Each sounding track voice carries on in a tail and ends over stopReleaseMs. Only a
@@ -765,7 +785,8 @@ void Player::releaseSounding (int count)
     for (uint64_t m = tailBusy; m != 0; m &= m - 1)
     {
         Voice& t = tails[std::countr_zero (m)];
-        if (t.active) shortenFade (t, n);
+        if (t.active && t.released && t.fadeOut == 0) { t.fadeLen = t.fadeOut = n; t.fadeShape = 1; }   // (PW.15)
+        else if (t.active) shortenFade (t, n);
     }
     for (int i = 0; i < count && i < kVoices; ++i)
         if (voices[i].active && voices[i].sounded) startTail (voices[i], i, stopReleaseMs);
@@ -834,7 +855,8 @@ void Player::jamNoteOn (int note, int instrIndex, int velocity127, int start, in
     const int slot = jamNext;
     Voice& v = voices[kMaxTracks + slot];
     jamNext = (jamNext + 1) % kJamVoices;
-    if (tailsOn() && v.active) { v.prevInstr = -1; startTail (v, kMaxTracks + slot); }   // (candidate: key-voice take-over)
+    if (v.active) v.prevInstr = -1;
+    if (! releaseUnder (v, kMaxTracks + slot) && tailsOn() && v.active) startTail (v, kMaxTracks + slot);   // (candidate: key-voice take-over)
     v = Voice{};
     v.instr = instrIndex;
     monoTakeOver (instrIndex, &v);   // (item 28: MONO - the key takes over from its other notes)
@@ -909,6 +931,7 @@ void Player::jamAllOff()
     mixerEngine.allMods ([] (auto& e) { e.keysOff(); });   // (Test Build 6: no played key holds a gate)
     for (auto& j : jamSynth) if (j.note >= 0) { if (auto* s = rack.at (j.instr)) s->noteOff (j.midi, chunkPos); j = JamSynth {}; }
     for (int i = kMaxTracks; i < kVoices; ++i) { voices[i].active = false; voices[i].jamNote = -1; }
+    endTails (false, kMaxTracks);
 }
 
 // ---------------------------------------------------------------------------
@@ -1154,6 +1177,79 @@ bool Player::shutInMixer (int t) const
     return at >= 0 && at < kMixTracks && ! mixerEngine.trackHeard (song->mixer, at, gritRoutes);
 }
 
+void Player::toQuick (int slot, double ms)
+{
+    ++tailsStolen;
+    int q = quickBusy == kQuickFull ? -1 : std::countr_one (quickBusy);
+    if (q < 0)
+    {
+        q = 0;
+        for (int k = 1; k < kQuickTails; ++k) if (quickLeft[k] < quickLeft[q]) q = k;
+        ++tailsCut;
+    }
+    quick[q] = tails[slot]; quickCh[q] = tailCh[slot];
+    quickLen[q] = quickLeft[q] = std::max (1, (int) std::lround (sampleRate * ms / 1000.0));
+    quickBlep[q].reset(); std::swap (quickBlep[q], tailBlep[slot]); megaTail[(size_t) (kTailPool + q)].swap (megaTail[(size_t) slot]);
+    quickBusy |= 1u << q;
+    quickPeak = std::max (quickPeak, std::popcount (quickBusy));
+    tails[slot].active = false;
+}
+
+// (PW.15) a voice for a release of track ch's: one of its own two, then one no other track needs now, up to kReleasesPerTrack; then its own quietest gives way, over 5 ms
+int Player::releaseSlot (int ch)
+{
+    int mine = 0, quietest = -1; float least = 0.0f;
+    for (uint64_t m = tailBusy; m != 0; m &= m - 1)
+        if (const int k = std::countr_zero (m); tailCh[k] == ch)
+        {
+            ++mine; const float l = tails[k].active ? tails[k].shaped * (tails[k].fadeOut > 0 ? fadeGain (tails[k]) : 1.0f) : 0.0f;
+            if (quietest < 0 || l < least) { quietest = k; least = l; }
+        }
+    for (int j = 0; j < kTailsPerVoice; ++j) if (const int k = ch * kTailsPerVoice + j; ((tailBusy >> k) & 1u) == 0) return k;
+    if (mine < kReleasesPerTrack) for (int k = kTailPool - 1; k >= 0; --k) if (((tailBusy >> k) & 1u) == 0) return k;
+    const int k = quietest >= 0 ? quietest : ch * kTailsPerVoice;
+    if (tails[k].active) { toQuick (k, 5.0); ++releasesTakenOver; }
+    return k;
+}
+
+// (PW.15, NOTE RELEASE) v's sound goes into its own release, under the note about to take its place. False: there is none to let go (the note cuts it, as ever)
+bool Player::releaseUnder (Voice& v, int ch)
+{
+    if (! noteReleaseOn() || ! v.active || ! v.sounded || ch < 0 || ch >= kVoices || faded (v)) return false;
+    const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
+    if (old < 0) return false;
+    const auto& in = song->instruments[(size_t) old];
+    const bool over = in.mono && old == v.instr;   // (MONO: its own next note. Another instrument's lets it release)
+    if (in.isPlugin() || ! in.hasData() || ! (in.volEnv.on || over || v.fadeOut > 0)) return false;
+    const int slot = releaseSlot (ch);
+    Voice& t = tails[slot];
+    t = v; t.instr = old; t.prevInstr = -1; t.released = true;
+    tailCh[slot] = (int8_t) ch; tailBusy |= (uint64_t) 1 << slot; tailPeak = std::max (tailPeak, std::popcount (tailBusy));
+    t.jamNote = -1; t.microDelay = t.microNextDelay = -1; t.delayTick = -1; t.tblInstr = -1; t.synthNote = -1;
+    t.cmd = t.cmd2 = 0; t.param = t.param2 = 0;
+    if (in.volEnv.on && t.ampEnv.stage != 4) startRelease (t);   // (after an OFF: the release under way goes on)
+    if (const int n = std::max (1, (int) (sampleRate * 0.005)); over) { if (t.fadeOut > 0) shortenFade (t, n); else { t.fadeLen = t.fadeOut = n; t.fadeShape = 0; } }
+    tailBlep[slot].reset();
+    if (options.usesBlep()) std::swap (tailBlep[slot], blepCh[ch]);   // (its band-limited steps go with it; the new note starts on a fresh channel)
+    megaTail[(size_t) slot].swap (megaVoice[(size_t) ch]);
+    v.active = false; v.prevInstr = -1;
+    return true;
+}
+
+void Player::startRelease (Voice& v)
+{
+    const auto& in = song->instruments[(size_t) v.instr];
+    auto rel = [sr = sampleRate] (Voice::EnvState& e, float seconds)
+    {
+        if (e.stage == 0) return;
+        e.stage = 4;
+        e.relStep = e.level / (float) std::max (1.0, (double) std::max (0.001f, seconds) * sr);
+    };
+    const auto* sm = shapeNow (v.instr, chunkPos);   // (PW.6 corrections, R01: RELEASE as it is when the note is let go)
+    rel (v.ampEnv, sm != nullptr ? sm->vol.release : in.volEnv.release);
+    rel (v.fltEnv, sm != nullptr ? sm->flt.release : in.filterEnv.release);
+}
+
 // (PB-008 study) The sound of v - about to be replaced by a new note, or cut - carries on in a tail voice and fades out.
 void Player::startTail (Voice& v, int ch, double ms, bool written)
 {
@@ -1168,23 +1264,8 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
     const int slot = ch * kTailsPerVoice + tailNext[ch];
     tailNext[ch] = (tailNext[ch] + 1) % kTailsPerVoice;
     Voice& t = tails[slot];
-    if (t.active)
-    {
-        // (candidate) the tail being taken over fades out over 1 ms in a quick slot instead of being cut dead
-        ++tailsStolen;
-        int q = quickBusy == kQuickFull ? -1 : std::countr_one (quickBusy);
-        if (q < 0)
-        {
-            q = 0;
-            for (int k = 1; k < kQuickTails; ++k) if (quickLeft[k] < quickLeft[q]) q = k;
-            ++tailsCut;
-        }
-        quick[q] = t; quickCh[q] = ch;
-        quickLen[q] = quickLeft[q] = std::max (1, (int) std::lround (sampleRate * 0.001));
-        quickBlep[q].reset(); std::swap (quickBlep[q], tailBlep[slot]);
-        quickBusy |= 1u << q;
-        quickPeak = std::max (quickPeak, std::popcount (quickBusy));
-    }
+    if (t.active) toQuick (slot, t.released ? 5.0 : 1.0);   // (candidate) the tail being taken over fades out over 1 ms in a quick slot instead of being cut dead
+    tailCh[slot] = (int8_t) ch;
     tailBusy |= (uint64_t) 1 << slot;
     tailPeak = std::max (tailPeak, std::popcount (tailBusy));
     const bool fading = v.fadeOut > 0;      // (STOP study: a voice already fading keeps its own fade)
@@ -1250,11 +1331,12 @@ void Player::fadeSounding (Voice& v, int ch, double samples, int newInstr)
 void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
 {
     if (v.instr < 0) { v.active = false; return; }
+    bool letGo = false;   // (it is in a tail already)
     // (PF-007) a fade on the note's step: what was sounding fades in a tail, under this note, which starts as it would without it
     if (! phraseTriggering && ch >= 0 && ch < kMaxTracks && v.active)
         if (const double fd = fadeSamples (chordSource != nullptr ? *chordSource : cell, v.lateBy); fd >= 1.0)
         {
-            startTail (v, ch, fd * 1000.0 / sampleRate, true);
+            startTail (v, ch, fd * 1000.0 / sampleRate, true); letGo = true;   // (not twice: with ANTI-CLICK on it went into a second tail as well)
             const auto& nin = song->instruments[(size_t) v.instr];
             if (nin.hasPhrase() || ! nin.hasData() || ! instrumentIsOn (v.instr)) v.active = false;   // (nothing takes its place here: it is in the tail only)
         }
@@ -1272,6 +1354,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
             return;
         }
     }
+    if (! letGo) letGo = releaseUnder (v, ch >= 0 ? ch : (int) (&v - voices));   // (PW.15: NOTE RELEASE; nothing without the song's setting)
     if (isSynthVoice (v)) { synthTrigger (v, cell, ch); return; }
     if (v.synthNote >= 0 && song->instruments[(size_t) v.synthInstr].isDrumLab()) synthRelease (v);   // (item 34: another instrument's note on its channel ends a drum pattern. Other synths ring on, as they always have)
     const auto& in = song->instruments[(size_t) v.instr];
@@ -1282,7 +1365,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
         if (v.active && v.fadeOut == 0) v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005));
         return;
     }
-    startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
+    if (! letGo) startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
     v.fadeOut = 0; v.fadeShape = 0; v.fadeCmd = false;
     monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
     if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = labStraight[v.instr] = labHeld[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
@@ -1838,16 +1921,7 @@ void Player::releaseVoice (Voice& v)
         if (tailsOn() && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices), tailStudyOffMs); }
         v.active = false; return;
     }
-    const double sr = sampleRate;
-    auto rel = [sr] (Voice::EnvState& e, float seconds)
-    {
-        if (e.stage == 0) return;
-        e.stage = 4;
-        e.relStep = e.level / (float) std::max (1.0, (double) std::max (0.001f, seconds) * sr);
-    };
-    const auto* sm = shapeNow (v.instr, chunkPos);   // (PW.6 corrections, R01: RELEASE as it is when the note is let go)
-    rel (v.ampEnv, sm != nullptr ? sm->vol.release : in.volEnv.release);
-    rel (v.fltEnv, sm != nullptr ? sm->flt.release : in.filterEnv.release);
+    startRelease (v);
 }
 
 // (PW.6 corrections, R01) the instrument's PARAMS knobs moved by modulation
@@ -2001,14 +2075,16 @@ void Player::shapeVoice (Voice& v, float& l, float& r)
             v.active = false;
         l *= v.ampEnv.level; r *= v.ampEnv.level;
     }
+    v.shaped = in.volEnv.on ? v.ampEnv.level : 1.0f;
 
     const FilterType type = v.fltType >= 0 ? (FilterType) v.fltType : in.filter;
-    const bool isTail = &v < voices || &v >= voices + kVoices;   // (PB-008 study: a tail has no Mega filter of its own yet)
-    if (usesMegaFilter (in, type) && ! isTail)
+    MegaFilter* own = &v >= voices && &v < voices + kVoices ? &megaVoice[(size_t) (&v - voices)] : ! v.released ? nullptr   // (PB-008 study: its tails have no Mega filter of their own)
+                    : &v >= tails && &v < tails + kTailPool ? &megaTail[(size_t) (&v - tails)] : &megaTail[(size_t) (kTailPool + (&v - quick))];
+    if (usesMegaFilter (in, type) && own != nullptr)
     {
         // (v0.96) a Mega Synth filter
         stepEnv (v.fltEnv.stage, v.fltEnv.level, v.fltEnv.relStep, fe, sampleRate);
-        auto& mf = megaVoice[(size_t) std::clamp ((int) (&v - voices), 0, kVoices - 1)];
+        auto& mf = *own;
         auto& f = v.svf;
         if (f.count-- <= 0)
         {
@@ -3477,6 +3553,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                         blepCh[ch].begin ((long long) blepClock + 1);
                         blepCh[ch].set (blepTable, blepClock, 0.0f, 0.0f);
                         blepCh[ch].out (tl, tr);
+                        if (noteReleaseOn()) { tl *= v.shaped; tr *= v.shaped; }   // (PW.15: the last step was outside the VOL ENVELOPE - a release that had reached nothing ended in a full-level click)
                         if (blepCh[ch].settled() && std::abs (tl) < 1e-7f && std::abs (tr) < 1e-7f) blepCh[ch].reset();
                         if (ch >= kMaxTracks || ! (mute[ch].load (std::memory_order_relaxed) || ch >= nt)) { valL[ch] = tl; valR[ch] = tr; }
                     }
@@ -3510,6 +3587,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                         tb.begin ((long long) blepClock + 1);
                         tb.set (blepTable, blepClock, 0.0f, 0.0f);
                         tb.out (sl, sr);
+                        if (t.released || noteReleaseOn()) { sl *= t.shaped; sr *= t.shaped; }
                         if (tb.settled() && std::abs (sl) < 1e-7f && std::abs (sr) < 1e-7f) tb.reset();
                     }
                     else
@@ -3526,12 +3604,12 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                     if (! (ch < kMaxTracks && (mute[ch].load (std::memory_order_relaxed) || ch >= nt)))
                     {
                         if (t.active) markSounding (t.instr, sl, sr);   // (items 22 + 54: a release tail is its instrument sounding)
-                        if (t.fadeCmd && ch < kMaxTracks)
+                        if ((t.fadeCmd || t.released) && ch < kMaxTracks)
                         {
                             // (PF-007) the old sound keeps its own pan and its own instrument's effects, whatever took its place
                             float tp = 0, vp = 0; const bool tf = fixedPanOf (t, ch, tp), vf = fixedPan (ch, vp);
                             const int tc = anyChain && instChain[t.instr] ? t.instr : -1, vc = chainOf (ch);
-                            if (tc != vc || tf != vf || (tf && tp != vp))
+                            if (tc != vc || tf != vf || (tf && tp != vp) || (t.released && song->instruments[(size_t) t.instr].isStereo() != st[ch]))
                             {
                                 const auto& ti = song->instruments[(size_t) t.instr]; const bool two = ti.isStereo();
                                 const float ps = tf ? tp : two || ti.asRecorded ? 0.0f : sidePan (ch); float l = 0, r = 0;
@@ -3553,7 +3631,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 for (uint64_t m = tailBusy; m != 0; m &= m - 1)
                 {
                     const int k = std::countr_zero (m);
-                    if (! one (tails[k], tailBlep[k], k / kTailsPerVoice, 1.0f)) tailBusy &= ~((uint64_t) 1 << k);
+                    if (! one (tails[k], tailBlep[k], tailCh[k], 1.0f)) tailBusy &= ~((uint64_t) 1 << k);
                 }
                 for (uint32_t m = quickBusy; m != 0; m &= m - 1)
                 {
@@ -3911,6 +3989,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     if (tapIns >= 0) insTap.push (tapL, tapR, numSamples);
 
     uiScopeWrite.store (scopeBase + (uint32_t) numSamples, std::memory_order_relaxed);
+    if (! mixActive && chunkMixed) mixerEngine.restLatency();   // (PW.15, NEW-110)
     chunkMixed = mixActive;   // (stages 10 / 11: the shared meters - a track's output after its strip; with the mixer flat, its sum is that)
     for (int t = 0; t < kMaxTracks; ++t)
     {
