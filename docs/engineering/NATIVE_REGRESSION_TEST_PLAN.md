@@ -14,7 +14,7 @@ The whole test last ran on a Mac at PW.9. PW.10 to PW.15 went out by the studio 
 ## 2. The run, in order
 | Stage | What runs | Must be true | Time, about |
 |---|---|---|---|
-| **A. Preflight** (Apple Silicon) | Compile; window code; project files; then four machines at once: window sections alone and together, the whole interface test, every section alone in three shares | Every part's summary printed, none failed, no program left running | 45-60 min |
+| **A. Preflight** (Apple Silicon) | Compile; window code; project files; then five machines at once: window sections alone and together, the whole interface test, every section alone in three shares | Every part's summary printed, none failed, no program left running | 45-60 min |
 | **B. Universal build** | Apple Silicon and Intel, from **the same source** (`build_identity.sh`) | Compiles; the preflight's identity matches | 35-50 min, with C and D |
 | **C. Engine** | `ctest -L engine`: 29 suites, with the STEMS models | 29 of 29. Bit-exact renders written on another machine say NOT JUDGED, never passed | in B |
 | **D. Interface** | The whole test again, in the delivery build | About 2,390 checks, none failed; the exact number is written here when the source is frozen | in B |
@@ -41,7 +41,7 @@ A stops B. A failure anywhere is explained with evidence before anything runs ag
 | | State |
 |---|---|
 | Whole interface test at 1440 x 940 | passed, PW.16: 2384 of 2384 |
-| Whole interface test at the Mac's display heights, 681 and 743 | REHEARSAL |
+| Whole interface test at the Mac's display heights, 681 and 743 | passed today: 2384 of 2384 at each |
 | Engine suites, GCC and Clang with FMA | passed, PW.16: 53 of 53, 29 of 29 |
 | `tools/ci/test_ci_gates.sh`; the runner's self-test | passed today |
 | Source frozen, label RC1, BUILD_RELIABILITY.md part 2 filled in | at the freeze |
