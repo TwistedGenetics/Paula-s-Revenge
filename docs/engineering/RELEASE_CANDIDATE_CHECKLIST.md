@@ -17,21 +17,21 @@
 | POLAR's layout | Whole interface test at 1440 x 940; changed pages at heights 681 and 743 | FOCUS on the modulation dock in the smallest window leaves no room for faders (NEW-087) |
 | Installing and upgrading | Same bundle and settings file since the first beta; started from the disk image natively | Not notarised: "Open Anyway" the first time. Intel has never been tried on an Intel Mac |
 
-## 2. Blockers for 1.0
+## 2. Blockers for 1.01.0 Stable
 | | Whose | What it takes |
 |---|---|---|
 | B1 | PW.15's studio results: bass, project change, LOAD, SAVE, logo | Jamie; then corrections, if any |
 | B2 | The whole native test: not run since PW.9 | Jamie's word for one release-route run, 1.5-2 h of machine time |
 | B3 | His largest real project on his Mac with DIAGNOSTIC open, 1 h (PR-AUD-001) | Jamie |
 | B4 | PB-008 anti-click: a default, or left off for 1.0. Off is a valid answer | Jamie |
-| B5 | **Only if anyone else gets the app:** licences (NEW-116) and signing with Apple | Jamie, s4 |
+| - | Not for private use: licences (NEW-116) and signing with Apple | Jamie, s4 |
 
 ## 3. The candidate, in order
 | | Step | Done when |
 |---|---|---|
 | 1 | PW.15's feedback in; ChatGPT's review of PW.15 and PW.16 answered | No open finding of theirs |
 | 2 | Source frozen: only fixes for blockers from here | Commit named here |
-| 3 | Version label without `beta`, the same in the app, the manual, the image's name | s4, D3 |
+| 3 | Version label `RC1` (later none, for Stable), the same in the app, the manual, the image's name | s4, D3 |
 | 4 | Pictures, manual, PDFs and HELP made again; `pw13Help`, `pw8Keys` pass | From the frozen source |
 | 5 | Linux: ui2 whole, ctest whole, Clang with FMA, 300 old songs, heights 681 and 743 | All pass, numbers kept |
 | 6 | BUILD_RELIABILITY.md part 2 filled in; ChatGPT agrees | Every line answered |
@@ -40,12 +40,12 @@
 | 9 | Upgrade on Jamie's Mac over the build he has: settings, colour scheme, recent songs, plug-in list still there; an old song opens | A few minutes of his |
 | 10 | He accepts it. The previous build is kept as the way back | His word |
 
-## 4. Decisions only Jamie can make
-- **D1. Who is 1.0 for?** Himself: nothing below stands in the way. Others: D2 and NEW-116 first.
-- **D2. Apple's Developer ID** (yearly fee; docs/SIGNING.md). Without it everyone sees a warning the first time.
-- **D3. The number.** The app says 1.01.0 already. "1.0" would look older than the betas: 1.01 or later reads right.
-- **D4. Mac only at first?** Windows is held back: no usable ASIO in its build (NEW-053), slow song changes there (NEW-026), four checks to confirm (NEW-043).
-- **D5. PB-008** (B4), and PW.8's four lines for the old skins' code.
+## 4. Decisions (Jamie, 31 Dec 2026: sent as "proposed owner decisions"; the work follows them)
+- **D1. For private use first,** with later distribution kept open.
+- **D2. Apple signing and notarisation: put off.** The first start stays "Open Anyway".
+- **D3. The number: 1.01.0 RC1, then 1.01.0 Stable.** The label is set when the candidate's source is frozen (step 3), not before.
+- **D4. macOS first.** Windows goes on by itself and never holds the Mac up.
+- **Still his: D5.** PB-008 (B4), and PW.8's four lines for the old skins' code.
 
 ## 5. Not for 1.0
 OctaMED playback, the shared MUTATOR core, exact modulation timing, DSP-Lab's 46 studies, speed work (PR-PERF), true-peak metering, a softer STOP (NEW-028), the limiter across a song change (NEW-029),
