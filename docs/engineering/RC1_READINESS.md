@@ -30,7 +30,7 @@ Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, 
 ## 4. The build's own checklist (BUILD_RELIABILITY.md part 2)
 | | Before the run | State |
 |---|---|---|
-| 1 | Compile risks | CLANGLINE. The Mac-only files are unchanged since PW.15, which compiled there |
+| 1 | Compile risks | Built and tested with GCC; `pw/new-117` with Clang as well, which holds the same engine but for its own correction. The Mac-only files are unchanged since PW.15, which compiled there |
 | 2 | Native windows | No window code changed but what the clean-up took out; the eight window sections still exist by name |
 | 3 | Keyboard and mouse | Whole interface test, s5 |
 | 4 | Small displays | 681 and 743 high: 36 of 36 sections at each, after the clean-up |
@@ -48,10 +48,10 @@ Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, 
 ## 5. Tests on Linux
 | | |
 |---|---|
-| Whole interface test | UI2LINE |
-| Engine, format, hosting, project, export (GCC) | CTLINE |
+| Whole interface test | 1865 of 1865 in 110 sections, with the new SAVE check and the new manual built in |
+| Engine, format, hosting, project, export (GCC) | 53 of 53, the 152 heritage renders among them |
 | 300 old songs | The same bits as PW.15's engine; no engine file has changed since |
-| `pw/new-117`, apart | 53 of 53 with GCC, 300 old songs the same; with Clang and FMA CL117 |
+| `pw/new-117`, apart | 53 of 53 with GCC, 300 old songs the same; 29 of 29 engine suites with Clang and FMA |
 
 ## 6. Jamie's checklist for RC1: only what is new or changed
 | | Do | Expect |
