@@ -205,7 +205,7 @@ juce::StringArray CommandPicker::wrap (const juce::String& text, int chars)
 }
 
 bool CommandPicker::pol() const { return PixelFont::polar && modern::live().polar(); }
-juce::Rectangle<float> CommandPicker::window() const { return pol() ? modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box : getLocalBounds().toFloat(); }
+juce::Rectangle<float> CommandPicker::window() const { return modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box; }
 void CommandPicker::paintPolar (juce::Graphics& g)
 {
     namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
@@ -280,167 +280,26 @@ void CommandPicker::paintPolar (juce::Graphics& g)
 
 void CommandPicker::paint (juce::Graphics& g)
 {
-    if (pol()) { paintPolar (g); return; }
-    Theme::panelBox (g, getLocalBounds().toFloat(), "EFFECT COMMANDS");
-    const float px = Theme::px;
-    const auto& cmds = this->cmds();
-    digitBoxes.clear();
-    exampleRows.clear();
-    if (list.selected < 0 || list.selected >= (int) cmds.size() || cardArea.isEmpty()) return;
-    const auto& c = cmds[(size_t) list.selected];
-    const float cell = px * PixelFont::kCellW;
-    const float lineH = PixelFont::textHeight (px) + px * 2;
-    const int chars = std::max (10, (int) (cardArea.getWidth() / cell));
-    auto r = cardArea;
-    const auto yellow = digitColour();
-    juce::String name = nameFor ? nameFor (c) : juce::String();
-    if (name.isEmpty()) name = c.name;
-    const bool chop = name.startsWith ("CHOP ");
-    if (chop) name = name.substring (5);
-    const juce::String code (c.code);
-
-    // the card's title, underlined: "U - FX PAD (CHOPPAGE)"
-    PixelFont::draw (g, code + " - " + name + (chop ? " (CHOPPAGE)" : ""), r.getX(), r.getY(), px, Theme::ink);
-    r.removeFromTop (lineH);
-    g.setColour (Theme::ink.withAlpha (0.5f));
-    g.fillRect (r.getX(), r.getY(), r.getWidth(), std::max (1.0f, px * 0.5f));
-    r.removeFromTop (px * 4);
-
-    // what it does
-    {
-        juce::String over = overviewFor ? overviewFor (c) : juce::String();
-        if (over.isEmpty()) over = c.overview;
-        for (auto& s : wrap (over, chars)) { PixelFont::draw (g, s, r.getX(), r.getY(), px, Theme::ink); r.removeFromTop (lineH); }
-    }
-    r.removeFromTop (px * 5);
-
-    // the digits, big, each with what it means under it (click one and type, or turn the wheel over it)
-    {
-        const float big = px * 2.2f;
-        const float boxH = PixelFont::textHeight (big) + px * 4;
-        const juce::String hex = hex2 (param);
-        struct D { juce::String text, caption; int part; };
-        std::vector<D> ds;
-        ds.push_back ({ c.extended ? juce::String (c.code) : code, name, -1 });
-        for (int p = 0; p < (int) parts.size(); ++p)
-        {
-            const auto& part = parts[(size_t) p];
-            const juce::String t = part.mask == 0xFF ? hex : (part.shift == 4 ? hex.substring (0, 1) : hex.substring (1));
-            ds.push_back ({ t, afterDash (part.label).upToFirstOccurrenceOf (" (", false, false), p });
-        }
-        float x = r.getX();
-        for (auto& d : ds)
-        {
-            const float w = std::max (PixelFont::textWidth (d.text, big) + px * 8, PixelFont::textWidth (d.caption, px) + px * 2);
-            if (x + w > r.getRight() && x > r.getX()) break;
-            const juce::Rectangle<float> box (x + (w - (PixelFont::textWidth (d.text, big) + px * 8)) * 0.5f, r.getY(),
-                                              PixelFont::textWidth (d.text, big) + px * 8, boxH);
-            const bool typing = d.part >= 0 && d.part == digit;
-            if (typing) { g.setColour (yellow.withAlpha (0.25f)); g.fillRoundedRectangle (box, px); }
-            g.setColour (d.part >= 0 ? yellow : yellow.withAlpha (0.7f));
-            g.drawRoundedRectangle (box, px, std::max (1.0f, px * (typing ? 0.8f : 0.5f)));
-            PixelFont::drawCentred (g, d.text, box, big, yellow);
-            PixelFont::drawCentred (g, d.caption, { x, box.getBottom() + px * 2, w, lineH }, px, Theme::ink);
-            digitBoxes.push_back (d.part >= 0 ? box : juce::Rectangle<float>());
-            x += w + px * 6;
-        }
-        // beside them: what it'll do, in words, and how to change it
-        const float sx = x + px * 2;
-        const int sideChars = std::max (8, (int) ((r.getRight() - sx) / cell));
-        auto said = wrap ("= " + readout().fromFirstOccurrenceOf (" = ", false, false), sideChars);
-        auto hint = wrap (c.cmd == kCmdChord ? "ENTER: THE CHORD LIST" : "CLICK A DIGIT, TYPE 0-F OR TURN THE WHEEL", sideChars);
-        float sy = r.getY();
-        for (auto& s : said) { PixelFont::draw (g, s, sx, sy, px, yellow); sy += lineH; }
-        for (auto& s : hint) { PixelFont::draw (g, s, sx, sy, px, Theme::ink); sy += lineH; }
-        r.removeFromTop (std::max (boxH + px * 2 + lineH, sy - r.getY()) + px * 5);
-    }
-
-    // what each digit can be ("PADS: 1 STUTTER - 2 ROLL ...")
-    for (auto& part : parts)
-    {
-        juce::StringArray named;
-        for (auto& ch : part.choices)
-        {
-            const juce::String n (ch.second);
-            const bool plain = n.length() <= 2 || n.matchesWildcard ("? (*)", true);
-            if (! plain || part.mask == 0xFF) named.add (n);
-        }
-        if (part.choices.empty()) continue;   // (# CHORD: its values are the chord list)
-        const juce::String line = afterDash (part.label) + ": " + (named.isEmpty() ? juce::String ("0-F") : named.joinIntoString ("  -  "));
-        for (auto& s : wrap (line, chars)) { PixelFont::draw (g, s, r.getX(), r.getY(), px, Theme::ink); r.removeFromTop (lineH); }
-    }
-    r.removeFromTop (px * 4);
-
-    // examples, in a box: click one to put it in
-    if (! examples.empty())
-    {
-        PixelFont::draw (g, "EXAMPLES - CLICK ONE TO PUT IT IN", r.getX(), r.getY(), px, Theme::ink);
-        r.removeFromTop (lineH + px);
-        const float rowH = lineH + px * 2;
-        const int n = std::min ((int) examples.size(), std::max (0, (int) ((r.getHeight() - px * 4) / rowH)));   // (as many as fit)
-        auto box = r.removeFromTop (rowH * (float) n + px * 4);
-        g.setColour (Theme::ink.withAlpha (0.5f));
-        g.drawRoundedRectangle (box, px, std::max (1.0f, px * 0.5f));
-        float y = box.getY() + px * 2;
-        for (int k = 0; k < n; ++k)
-        {
-            const juce::Rectangle<float> row (box.getX() + px, y, box.getWidth() - px * 2, rowH);
-            const uint8_t v = examples[(size_t) k];
-            juce::String d = describe ? describe (c.cmd, v) : juce::String (describeCommand (c.cmd, v));
-            d = d.fromFirstOccurrenceOf (": ", false, false).upToFirstOccurrenceOf ("  (", false, false);
-            const juce::String t = juce::String::charToString ((juce::juce_wchar) commandChar (c.cmd)) + hex2 (v);
-            if (v == param) { g.setColour (yellow.withAlpha (0.18f)); g.fillRect (row); }
-            PixelFont::draw (g, t, row.getX() + px * 2, row.getY() + px * 1.5f, px, yellow);
-            PixelFont::draw (g, d.substring (0, std::max (0, chars - 7)), row.getX() + px * 2 + cell * 5, row.getY() + px * 1.5f, px, Theme::ink);
-            exampleRows.push_back (row);
-            y += rowH;
-        }
-    }
+    paintPolar (g); return;
 }
 
 void CommandPicker::resized()
 {
-    if (pol())
-    {
-        namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); auto body = d.body.toNearestInt();
-        list.polarRowH = 34;
-        auto l = body.removeFromLeft (std::min (T.si (350), body.getWidth() * 2 / 5)); body.removeFromLeft (T.si (12)); list.setBounds (l.withTrimmedTop (T.si (36)).reduced (T.si (4), 0).withTrimmedBottom (T.si (4)));
-        cardArea = body.toFloat().reduced (T.s (18), T.s (14));
-        auto foot = d.foot.toNearestInt().reduced (T.si (13), 0).withSizeKeepingCentre (d.foot.toNearestInt().getWidth() - T.si (26), T.si (34));
-        auto put = [&] (PixButton& b, bool show) { b.setVisible (show); if (! show) { b.setBounds ({}); return; } b.setBounds (foot.removeFromRight (P::keyW (T, b.getButtonText()) + T.si (10))); foot.removeFromRight (T.si (8)); };
-        put (cancelBtn, true); insertBtn.setToggleState (true, juce::dontSendNotification); insertBtn.setClickingTogglesState (false); put (insertBtn, true); put (clearBtn, onClear != nullptr);
-        put (matchBtn, onSelectMatching != nullptr && foot.getWidth() > T.si (420) + P::keyW (T, matchBtn.getButtonText()));
-        repaint(); return;
-    }
-    insertBtn.setToggleState (false, juce::dontSendNotification);
-    const float px = Theme::px;
-    auto r = getLocalBounds().reduced ((int) (px * 2));
-    r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
-    const int rowH = (int) (px * 11);
-    // the list down the left: a code and a name
-    list.setBounds (r.removeFromLeft ((int) (px * PixelFont::kCellW * 24 + px * 4)));
-    r.removeFromLeft ((int) (px * 6));
-    auto bottom = r.removeFromBottom (rowH);
-    cancelBtn.setBounds (bottom.removeFromRight ((int) (px * PixelFont::kCellW * 12 + px * 6)));
-    bottom.removeFromRight ((int) (px * 2));
-    insertBtn.setBounds (bottom.removeFromRight ((int) (px * PixelFont::kCellW * 14 + px * 6)));
-    bottom.removeFromRight ((int) (px * 2));
-    clearBtn.setVisible (onClear != nullptr);
-    clearBtn.setBounds (onClear != nullptr ? bottom.removeFromRight ((int) (px * PixelFont::kCellW * 11 + px * 6)) : juce::Rectangle<int>());
-    // (PW.4 C10) SELECT ALL MATCHING: at the bottom's left, where there's room for it
-    const int mw = (int) (px * PixelFont::kCellW * 19 + px * 6);
-    const bool matchFits = onSelectMatching != nullptr && bottom.getWidth() >= mw + (int) (px * 4);
-    matchBtn.setVisible (matchFits);
-    matchBtn.setBounds (matchFits ? bottom.removeFromLeft (mw) : juce::Rectangle<int>());
-    r.removeFromBottom ((int) (px * 2));
-    cardArea = r.toFloat();
-    repaint();
+    namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); auto body = d.body.toNearestInt();
+    list.polarRowH = 34;
+    auto l = body.removeFromLeft (std::min (T.si (350), body.getWidth() * 2 / 5)); body.removeFromLeft (T.si (12)); list.setBounds (l.withTrimmedTop (T.si (36)).reduced (T.si (4), 0).withTrimmedBottom (T.si (4)));
+    cardArea = body.toFloat().reduced (T.s (18), T.s (14));
+    auto foot = d.foot.toNearestInt().reduced (T.si (13), 0).withSizeKeepingCentre (d.foot.toNearestInt().getWidth() - T.si (26), T.si (34));
+    auto put = [&] (PixButton& b, bool show) { b.setVisible (show); if (! show) { b.setBounds ({}); return; } b.setBounds (foot.removeFromRight (P::keyW (T, b.getButtonText()) + T.si (10))); foot.removeFromRight (T.si (8)); };
+    put (cancelBtn, true); insertBtn.setToggleState (true, juce::dontSendNotification); insertBtn.setClickingTogglesState (false); put (insertBtn, true); put (clearBtn, onClear != nullptr);
+    put (matchBtn, onSelectMatching != nullptr && foot.getWidth() > T.si (420) + P::keyW (T, matchBtn.getButtonText()));
+    repaint(); return;
 }
 
 void CommandPicker::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = e.position;
-    if (pol() && ! window().contains (p)) { if (onClose) onClose(); else if (onCancel) onCancel(); return; }   // (beside the window)
+    if (! window().contains (p)) { if (onClose) onClose(); else if (onCancel) onCancel(); return; }   // (beside the window)
     for (int k = 0; k < (int) exampleRows.size(); ++k)
         if (exampleRows[(size_t) k].contains (p)) { pickExample (k); return; }
     for (int k = 0; k < (int) digitBoxes.size(); ++k)

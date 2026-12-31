@@ -263,8 +263,7 @@ bool RangeExportPanel::keyPressed (const juce::KeyPress& k)
 
 void RangeExportPanel::resized()
 {
-    const bool mod = modern::appliesTo (*this);
-    const float s = mod ? modern::live().scale : Theme::px / 3.0f;
+    const float s = modern::live().scale;
     auto S = [s] (float v) { return v * s; };
     auto area = getLocalBounds().toFloat().reduced (S (16));
     titleArea = area.removeFromTop (S (52)); area.removeFromTop (S (8));
@@ -294,75 +293,57 @@ void RangeExportPanel::paint (juce::Graphics& g)
                             + " - NOTHING EXISTING IS OVERWRITTEN. ALL START AT THE RANGE'S FIRST LINE, LINED UP (THE PLUG-INS' DELAY TAKEN OFF ALIKE), ONE LENGTH WITH THE TAILS";
     const juce::String tail = missing.isEmpty() ? juce::String ("NOTHING IN THE SONG, ITS PATTERN OR ITS INSTRUMENTS CHANGES")
                                                 : "COULDN'T BE LOADED: " + missing.joinIntoString (", ") + " - WITHOUT IT THE FILES AREN'T THE SONG'S SOUND (EXPORT ANYWAY - INCOMPLETE, OR CANCEL)";
-    if (modern::appliesTo (*this))
+    namespace M = modern;
+    const auto& t = M::live();
+    M::paint::window (g, getLocalBounds().toFloat(), t);
+    auto title = titleArea;
+    M::paint::text (g, "RENDER THE RANGE", title.removeFromLeft (t.s (360)), t.label (34), t.text, juce::Justification::centredLeft);
+    M::paint::textFit (g, scopeText, title, t, true, t.muted, juce::Justification::centredRight, t.s (22));
+    auto box = M::paint::plate (g, filesArea, t, "WHAT IT WRITES").reduced (t.s (12), t.s (6));
+    M::paint::well (g, box, t, true);
+    box = box.reduced (t.s (14), t.s (8));
+    M::paint::textFit (g, head, box.removeFromTop (t.s (34)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
+    M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, missing.isEmpty() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (20));
+    box.removeFromTop (t.s (6));
+    if (job != nullptr)   // (CP19 review s2) a plug-in not responding: said first, in full, above the files
+        for (const auto& d : job->detail ("EXPORT"))
+            M::paint::textFit (g, d, box.removeFromTop (t.s (34)), t, false, t.amber, juce::Justification::centredLeft, t.s (21));
+    // a line per file: its name, then what it holds (amber where its sound is also inside a group's file); two columns when many
+    const int n = (int) shownRows.size();
+    const int cols = (n > 0 && box.getHeight() / (float) n < t.s (30)) ? 2 : 1;
+    const int perCol = (n + cols - 1) / std::max (1, cols);
+    const float lh = std::min (t.s (38), box.getHeight() / (float) std::max (1, perCol));
+    const float colW = box.getWidth() / (float) cols;
+    for (int i = 0; i < n; ++i)
     {
-        namespace M = modern;
-        const auto& t = M::live();
-        M::paint::window (g, getLocalBounds().toFloat(), t);
-        auto title = titleArea;
-        M::paint::text (g, "RENDER THE RANGE", title.removeFromLeft (t.s (360)), t.label (34), t.text, juce::Justification::centredLeft);
-        M::paint::textFit (g, scopeText, title, t, true, t.muted, juce::Justification::centredRight, t.s (22));
-        auto box = M::paint::plate (g, filesArea, t, "WHAT IT WRITES").reduced (t.s (12), t.s (6));
-        M::paint::well (g, box, t, true);
-        box = box.reduced (t.s (14), t.s (8));
-        M::paint::textFit (g, head, box.removeFromTop (t.s (34)), t, false, t.text, juce::Justification::centredLeft, t.s (20));
-        M::paint::textFit (g, tail, box.removeFromBottom (t.s (34)), t, false, missing.isEmpty() ? t.muted : t.amber, juce::Justification::centredLeft, t.s (20));
-        box.removeFromTop (t.s (6));
-        if (job != nullptr)   // (CP19 review s2) a plug-in not responding: said first, in full, above the files
-            for (const auto& d : job->detail ("EXPORT"))
-                M::paint::textFit (g, d, box.removeFromTop (t.s (34)), t, false, t.amber, juce::Justification::centredLeft, t.s (21));
-        // a line per file: its name, then what it holds (amber where its sound is also inside a group's file); two columns when many
-        const int n = (int) shownRows.size();
-        const int cols = (n > 0 && box.getHeight() / (float) n < t.s (30)) ? 2 : 1;
-        const int perCol = (n + cols - 1) / std::max (1, cols);
-        const float lh = std::min (t.s (38), box.getHeight() / (float) std::max (1, perCol));
-        const float colW = box.getWidth() / (float) cols;
-        for (int i = 0; i < n; ++i)
-        {
-            const auto& r = shownRows[(size_t) i];
-            auto row = juce::Rectangle<float> (box.getX() + colW * (float) (i / perCol), box.getY() + lh * (float) (i % perCol), colW - t.s (12), lh);
-            M::paint::textFit (g, r.file.toUpperCase(), row.removeFromLeft (std::min (t.s (420), row.getWidth() * 0.42f)), t, true, t.text, juce::Justification::centredLeft, std::min (t.s (22), lh * 0.62f));
-            M::paint::textFit (g, r.note, row, t, false, r.tone == 2 ? t.amber : t.muted, juce::Justification::centredLeft, std::min (t.s (20), lh * 0.58f));
-        }
-        auto op = M::paint::plate (g, optionsArea, t, "OPTIONS");
-        juce::ignoreUnused (op);
-        auto lab = optionsArea.withTrimmedTop (t.s (34)).reduced (t.s (16), t.s (8));
-        M::paint::text (g, "RATE", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
-        lab.removeFromTop (t.s (10));
-        M::paint::text (g, "BIT DEPTH", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
-        auto foot = footArea.reduced (0, t.s (6));
-        foot.removeFromRight (t.s (200 + 12 + 260 + 12 + 560 + 16));
-        if (busy)
-        {
-            if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
-            {
-                auto bar = foot.removeFromLeft (foot.getWidth() * 0.55f);
-                M::paint::well (g, bar.reduced (0, t.s (16)), t);
-                g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
-                foot.removeFromLeft (t.s (12));
-            }
-            bool amber = false;
-            const auto say = job != nullptr ? job->footer ("EXPORT", amber) : juce::String();
-            M::paint::textFit (g, say.isNotEmpty() ? say : juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK", foot, t, false, amber ? t.amber : t.text,
-                               juce::Justification::centredLeft, t.s (20));
-        }
-        else M::paint::textFit (g, "RENDERED AWAY FROM THE PLAYING SOUND", foot, t, false, t.muted, juce::Justification::centredLeft, t.s (19));
-        return;
+        const auto& r = shownRows[(size_t) i];
+        auto row = juce::Rectangle<float> (box.getX() + colW * (float) (i / perCol), box.getY() + lh * (float) (i % perCol), colW - t.s (12), lh);
+        M::paint::textFit (g, r.file.toUpperCase(), row.removeFromLeft (std::min (t.s (420), row.getWidth() * 0.42f)), t, true, t.text, juce::Justification::centredLeft, std::min (t.s (22), lh * 0.62f));
+        M::paint::textFit (g, r.note, row, t, false, r.tone == 2 ? t.amber : t.muted, juce::Justification::centredLeft, std::min (t.s (20), lh * 0.58f));
     }
-    // the pixel skins: the same words, plainly
-    const float px = Theme::px;
-    const auto& pal = Theme::palFor (*this);
-    g.fillAll (pal.paper);
-    PixelFont::drawLeft (g, "RENDER THE RANGE  " + scopeText, titleArea, px, pal.ink);
-    auto box = filesArea.reduced (px * 4);
-    PixelFont::drawLeft (g, head, box.removeFromTop (px * 9), px, pal.ink);
-    for (const auto& r : shownRows) PixelFont::drawLeft (g, r.file.toUpperCase() + "  " + r.note, box.removeFromTop (px * 9), px, r.tone == 2 ? pal.pressedInk : pal.ink);
-    PixelFont::drawLeft (g, tail, box.removeFromTop (px * 9), px, pal.faint);
+    auto op = M::paint::plate (g, optionsArea, t, "OPTIONS");
+    juce::ignoreUnused (op);
+    auto lab = optionsArea.withTrimmedTop (t.s (34)).reduced (t.s (16), t.s (8));
+    M::paint::text (g, "RATE", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
+    lab.removeFromTop (t.s (10));
+    M::paint::text (g, "BIT DEPTH", lab.removeFromTop (t.s (54)).removeFromLeft (t.s (160)), t.label (20), t.muted, juce::Justification::centredLeft);
+    auto foot = footArea.reduced (0, t.s (6));
+    foot.removeFromRight (t.s (200 + 12 + 260 + 12 + 560 + 16));
     if (busy)
     {
+        if (job == nullptr || ! job->stopAsked())   // (stopping: no bar - the words get the room)
+        {
+            auto bar = foot.removeFromLeft (foot.getWidth() * 0.55f);
+            M::paint::well (g, bar.reduced (0, t.s (16)), t);
+            g.setColour (t.accent); g.fillRoundedRectangle (bar.reduced (0, t.s (16)).withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, p)), t.s (3));
+            foot.removeFromLeft (t.s (12));
+        }
         bool amber = false;
         const auto say = job != nullptr ? job->footer ("EXPORT", amber) : juce::String();
-        PixelFont::drawLeft (g, say.isNotEmpty() ? say : juce::String ((int) std::lround (p * 100.0)) + "%", footArea, px, amber ? pal.pressedInk : pal.ink);
+        M::paint::textFit (g, say.isNotEmpty() ? say : juce::String ((int) std::lround (p * 100.0)) + "% - CANCEL STOPS IT AT ITS NEXT BLOCK", foot, t, false, amber ? t.amber : t.text,
+                           juce::Justification::centredLeft, t.s (20));
     }
+    else M::paint::textFit (g, "RENDERED AWAY FROM THE PLAYING SOUND", foot, t, false, t.muted, juce::Justification::centredLeft, t.s (19));
+    return;
 }
 } // namespace prv::ui

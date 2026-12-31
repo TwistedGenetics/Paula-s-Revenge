@@ -46,8 +46,8 @@ struct TrackHead : public ModernComponent
         g.setColour (col); g.fillRect (foot);
         paint::led (g, { h.getX() + S (16), h.getY() + S (17) }, S (11), t, true, col, 0.5f);
         paint::text (g, t.caps ("Track " + juce::String (index + 1)), juce::Rectangle<float> (h.getX() + S (28), h.getY() + S (4), h.getWidth() - S (100), S (26)),
-                     t.polar() ? t.label (24) : t.label (18.5f), t.text, juce::Justification::centredLeft);
-        paint::text (g, "AUTO", juce::Rectangle<float> (h.getX() + S (12), h.getY() + S (32), S (50), S (16)), t.polar() ? t.label (15) : t.label (11.5f), t.muted, juce::Justification::centredLeft);
+                     t.label (24), t.text, juce::Justification::centredLeft);
+        paint::text (g, "AUTO", juce::Rectangle<float> (h.getX() + S (12), h.getY() + S (32), S (50), S (16)), t.label (15), t.muted, juce::Justification::centredLeft);
         auto bar = juce::Rectangle<float> (h.getX() + S (66), h.getY() + S (38), h.getWidth() - S (78), S (4));
         g.setColour (t.track); g.fillRoundedRectangle (bar, S (2));
         juce::Path ap; ap.addRoundedRectangle (bar.withWidth (bar.getWidth() * amount), S (2));
@@ -202,14 +202,14 @@ void MainPreview::resized()
     const float rowH = S (33);
     // (compact: a window shorter than the concept's first gives up the instrument waveform, then a sequence row, so
     // neither list drops below two readable rows; taller windows give the extra rows to both lists)
-    const float need = S (618) + S (t.polar() ? 12 : 6);
+    const float need = S (618) + S (12);
     const float extra = left.getHeight() - need;
     const int extraRows = extra > 0 ? (int) (extra / rowH) : 0;
     showInsWave = extra > -S (20);
     r.listRowsSeq = extra >= -S (20) ? 3 + extraRows / 2 : 2;
     r.listRowsIns = 2 + extraRows - extraRows / 2;
     auto seqP = left.removeFromTop (S (238) + rowH * (float) (r.listRowsSeq - 3)); left.removeFromTop (S (10));
-    auto blkP = left.removeFromTop (S (t.polar() ? 128 : 122)); left.removeFromTop (S (10));
+    auto blkP = left.removeFromTop (S (128)); left.removeFromTop (S (10));
     auto insP = left;
     auto plateOf = [&] (juce::Rectangle<float> b, const char* title) -> Plate&
     {
@@ -218,7 +218,7 @@ void MainPreview::resized()
     {
         auto& p = plateOf (seqP, "Sequence");
         auto c = p.content().toFloat().translated (seqP.getX(), seqP.getY());
-        auto& all = make<Key>(); all.text = "SHOW ALL"; all.textHeight = t.polar() ? 19 : 14;
+        auto& all = make<Key>(); all.text = "SHOW ALL"; all.textHeight = 19;
         all.setBounds (juce::Rectangle<float> (c.getRight() - S (96), seqP.getY() + S (8), S (96), S (26)).toNearestInt());
         r.seqList = c.removeFromTop (rowH * (float) r.listRowsSeq + S (4)); c.removeFromTop (S (12));
         auto r1 = c.removeFromTop (S (38)); c.removeFromTop (S (10));
@@ -285,7 +285,7 @@ void MainPreview::resized()
             auto& th = make<TrackHead>(); th.index = i; th.amount = 0.3f + 0.15f * (float) (i % 4); th.setBounds (h.toNearestInt());
             for (int k = 0; k < 2; ++k)
             {
-                auto& mk = make<Key>(); mk.text = k ? "S" : "M"; mk.textHeight = t.polar() ? 15 : 12;
+                auto& mk = make<Key>(); mk.text = k ? "S" : "M"; mk.textHeight = 15;
                 mk.setBounds (juce::Rectangle<float> (h.getRight() - S (k ? 30 : 60) - S (4), h.getY() + S (5), S (28), S (24)).toNearestInt());
             }
         }
@@ -308,7 +308,7 @@ void MainPreview::resized()
         const float half = (row.getWidth() - S (30)) / 2;
         for (int ch = 0; ch < 2; ++ch)
         {
-            auto& lbl = make<Text>(); lbl.text = ch ? "R" : "L"; lbl.height = t.polar() ? 21 : 16.5f; lbl.setBounds (row.removeFromLeft (S (26)).toNearestInt());
+            auto& lbl = make<Text>(); lbl.text = ch ? "R" : "L"; lbl.height = 21.0f; lbl.setBounds (row.removeFromLeft (S (26)).toNearestInt());
             auto& m = make<Meter>(); m.level = ch ? 0.52f : 0.63f; m.peak = ch ? 0.58f : 0.70f;
             m.setBounds (row.removeFromLeft (half - S (26)).withSizeKeepingCentre (half - S (26), S (14)).toNearestInt());
             row.removeFromLeft (S (30));
@@ -321,7 +321,7 @@ void MainPreview::resized()
         for (int k = 0; k < 2; ++k)
         {
             auto part = row.removeFromLeft (half).withTrimmedRight (k == 0 ? S (40) : 0);
-            auto& lbl = make<Text>(); lbl.text = k ? "VOL" : "SEP"; lbl.height = t.polar() ? 23 : 16.5f; lbl.setBounds (part.removeFromLeft (S (54)).toNearestInt());
+            auto& lbl = make<Text>(); lbl.text = k ? "VOL" : "SEP"; lbl.height = 23.0f; lbl.setBounds (part.removeFromLeft (S (54)).toNearestInt());
             auto val = part.removeFromRight (S (70));
             auto& v = make<Text>(); v.text = k ? "82%" : "20%"; v.mono = true; v.mutedInk = false; v.height = 22; v.just = juce::Justification::centredRight; v.setBounds (val.toNearestInt());
             auto& sl = make<HSlider>(); sl.value = k ? 0.82f : 0.20f; sl.setBounds (part.toNearestInt());
@@ -344,25 +344,24 @@ void MainPreview::paint (juce::Graphics& g)
     auto& r = *reg;
     paint::window (g, getLocalBounds().toFloat(), t);
     // the title area: wordmark, a hard rule under it
-    g.setColour (t.polar() ? juce::Colour (0xff1b2029) : t.plate);
+    g.setColour (juce::Colour (0xff1b2029));
     g.fillRect (r.title);
-    if (t.polar())
     {
         juce::ColourGradient gr (juce::Colour (0xff232934), 0, 0, juce::Colour (0xff1b2029), 0, r.title.getBottom(), false);
         g.setGradientFill (gr); g.fillRect (r.title);
     }
-    g.setColour (t.polar() ? juce::Colour (0xff0b0e13) : t.edge);
+    g.setColour (juce::Colour (0xff0b0e13));
     g.fillRect (r.title.withY (r.title.getBottom() - t.s (1)).withHeight (t.s (1)));
     paint::wordmark (g, juce::Rectangle<float> (t.s (14), t.s (3), t.s (520), t.s (46)), t);
     // the song, centred in a key box, with the amber unsaved dot
     paint::key (g, r.songBox, t, {}, false, KeyKind::Normal, {});
-    const auto f = t.polar() ? t.label (25) : t.label (19);
+    const auto f = t.label (25);
     juce::String song ("\"AMEN DREAD\"");
     const float sw = juce::GlyphArrangement::getStringWidth (f, song);
     paint::text (g, song, r.songBox.withTrimmedRight (t.s (18)), f, t.text, juce::Justification::centred);
     paint::led (g, { r.songBox.getCentreX() + sw * 0.5f + t.s (6), r.songBox.getCentreY() }, t.s (9), t, true, t.amber, 0.5f);
     // CPU: the share of the audio callback's time budget used (D2; measured off the audio thread - see the UI-1 notes)
-    paint::text (g, t.caps ("CPU 4%"), r.cpu, t.polar() ? t.label (21) : t.labelLight (16), t.muted, juce::Justification::centredRight);
+    paint::text (g, t.caps ("CPU 4%"), r.cpu, t.label (21), t.muted, juce::Justification::centredRight);
 }
 
 void MainPreview::paintPattern (juce::Graphics& g)
@@ -376,7 +375,7 @@ void MainPreview::paintPattern (juce::Graphics& g)
         paint::well (g, area, t, true);
         const float blkW = S (82);
         // BLK / block number
-        paint::text (g, "BLK", juce::Rectangle<float> (area.getX(), area.getY() + S (6), blkW, S (22)), t.polar() ? t.label (19) : t.label (14), t.muted, juce::Justification::centred);
+        paint::text (g, "BLK", juce::Rectangle<float> (area.getX(), area.getY() + S (6), blkW, S (22)), t.label (19), t.muted, juce::Justification::centred);
         paint::text (g, "001", juce::Rectangle<float> (area.getX(), area.getY() + S (28), blkW, S (26)), t.mono (21), t.text, juce::Justification::centred);
         // track page read-out (D4: the compact navigation; TRK in the transport row moves the cursor to any track)
         paint::text (g, "1-" + juce::String (tracksShown) + " / 8", juce::Rectangle<float> (area.getX(), area.getY() + S (46), blkW, S (16)), t.mono (12.5f), t.muted, juce::Justification::centred);
@@ -394,7 +393,7 @@ void MainPreview::paintPattern (juce::Graphics& g)
             if (i == cursorRow)
             {
                 auto band = juce::Rectangle<float> (area.getX(), y, area.getWidth(), rh);
-                g.setColour (t.accent.withAlpha (t.polar() ? 0.10f : 0.14f)); g.fillRect (band);
+                g.setColour (t.accent.withAlpha (0.10f)); g.fillRect (band);
                 g.setColour (t.accent.withAlpha (0.7f)); g.fillRect (band.withHeight (S (1))); g.fillRect (band.withY (band.getBottom() - S (1)).withHeight (S (1)));
             }
             else if (line % 4 == 0) { g.setColour (juce::Colours::white.withAlpha (0.025f)); g.fillRect (juce::Rectangle<float> (area.getX(), y, area.getWidth(), rh)); }
@@ -435,7 +434,6 @@ void MainPreview::paintPattern (juce::Graphics& g)
             paint::meter (g, juce::Rectangle<float> (x + tw - S (12), rows.getY() + S (4), S (6), rows.getHeight() - S (8)), t, lvl, lvl + 0.05f, t.trackColour[tr % 8]);
         }
         // the pattern's edge glow and notches (POLAR's signature)
-        if (t.polar())
         {
             auto edge = juce::Rectangle<float> (area.getX() - S (12), area.getY(), S (3), area.getHeight() + S (110));
             juce::Path ep; ep.addRectangle (edge); paint::glowFill (g, ep, t.accent, S (4), 0.7f);
@@ -466,9 +464,8 @@ void MainPreview::paintOverChildren (juce::Graphics& g)
             auto row = juce::Rectangle<float> (a.getX(), a.getY() + rh * (float) i, a.getWidth() - S (14), rh);
             if (i == selected)
             {
-                juce::ColourGradient gr (t.accent.withAlpha (t.polar() ? 0.0f : 0.22f), row.getX(), 0, t.second.withAlpha (t.polar() ? 0.0f : 0.10f), row.getRight(), 0, false);
-                if (t.polar()) paint::key (g, row.reduced (0, S (1)), t, {}, false, KeyKind::Normal, {});
-                else { g.setGradientFill (gr); g.fillRect (row); }
+                juce::ColourGradient gr (t.accent.withAlpha (0.0f), row.getX(), 0, t.second.withAlpha (0.0f), row.getRight(), 0, false);
+                paint::key (g, row.reduced (0, S (1)), t, {}, false, KeyKind::Normal, {});
                 auto bar = row.withWidth (S (3));
                 juce::Path bp; bp.addRectangle (bar); paint::glowFill (g, bp, t.accent, S (3), 0.6f);
                 g.setColour (t.accent); g.fillRect (bar);
@@ -476,7 +473,7 @@ void MainPreview::paintOverChildren (juce::Graphics& g)
             if (i == breakRow)
             {
                 g.setColour (t.hot); g.fillRect (row.withHeight (S (2)));
-                paint::text (g, "BREAK", row.reduced (S (12), 0), t.polar() ? t.label (19) : t.label (15), t.hot, juce::Justification::centredRight);
+                paint::text (g, "BREAK", row.reduced (S (12), 0), t.label (19), t.hot, juce::Justification::centredRight);
             }
             const auto lf = t.mono (std::min (22.0f, rh / scale * 0.66f));
             paint::text (g, rows[(size_t) i].first, row.withTrimmedLeft (S (20)), lf, t.text, juce::Justification::centredLeft);
@@ -504,8 +501,7 @@ void MainPreview::paintOverChildren (juce::Graphics& g)
             auto row = juce::Rectangle<float> (a.getX(), a.getY() + rh * (float) i, a.getWidth() - S (14), rh);
             if (i == 0)
             {
-                if (t.polar()) paint::key (g, row.reduced (0, S (1)), t, {}, false, KeyKind::Normal, {});
-                else { juce::ColourGradient gr (t.accent.withAlpha (0.22f), row.getX(), 0, t.second.withAlpha (0.10f), row.getRight(), 0, false); g.setGradientFill (gr); g.fillRect (row); }
+                paint::key (g, row.reduced (0, S (1)), t, {}, false, KeyKind::Normal, {});
                 auto bar = row.withWidth (S (3)); juce::Path bp; bp.addRectangle (bar); paint::glowFill (g, bp, t.accent, S (3), 0.6f);
                 g.setColour (t.accent); g.fillRect (bar);
             }
@@ -520,12 +516,12 @@ void MainPreview::paintOverChildren (juce::Graphics& g)
     // BLOCK n OF m
     {
         auto a = r.blockOf;
-        paint::text (g, t.caps ("OF"), a.removeFromLeft (S (34)), t.label (t.polar() ? 23 : 16.5f), t.fieldLabel, juce::Justification::centredLeft);
+        paint::text (g, t.caps ("OF"), a.removeFromLeft (S (34)), t.label (23.0f), t.fieldLabel, juce::Justification::centredLeft);
         paint::well (g, a, t); paint::text (g, "003", a, t.mono (26), t.text, juce::Justification::centred);
     }
 
     // status read-out
-    paint::text (g, juce::String::fromUTF8 ("SONG PLAY \xc2\xb7 LOOP 2 \xc2\xb7 POS 006/012"), r.status, t.polar() ? t.label (21) : t.labelLight (16),
+    paint::text (g, juce::String::fromUTF8 ("SONG PLAY \xc2\xb7 LOOP 2 \xc2\xb7 POS 006/012"), r.status, t.label (21),
                  t.muted, juce::Justification::centredRight);
 }
 } // namespace prv::ui::modern

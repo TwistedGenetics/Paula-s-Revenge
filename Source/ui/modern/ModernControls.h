@@ -70,7 +70,7 @@ public:
     float textHeight = 0;
     bool angled = false;                 // POLAR's view tabs
     std::function<void (bool)> onClick;
-    void paint (juce::Graphics& g) override { paint::key (g, getLocalBounds().toFloat().reduced (tokens.s (1)), tokens, text, on, kind, state(), textHeight, angled && tokens.polar()); }
+    void paint (juce::Graphics& g) override { paint::key (g, getLocalBounds().toFloat().reduced (tokens.s (1)), tokens, text, on, kind, state(), textHeight, angled); }
     void mouseDown (const juce::MouseEvent&) override { repaint(); }
     void mouseUp (const juce::MouseEvent& e) override;
 };

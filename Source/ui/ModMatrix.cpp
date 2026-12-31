@@ -100,34 +100,15 @@ struct ModMatrix::GroupHead : juce::Component
     {
         namespace M = modern; const auto& T = M::live();
         auto r = getLocalBounds().toFloat();
-        if (T.polar())
-        {
-            namespace P = M::polar; auto a = r.removeFromTop (T.s (33)); g.setColour (P::col::of (0x293743)); g.fillRoundedRectangle (a, T.s (3)); g.setColour (P::col::of (0x394d5a)); g.drawRoundedRectangle (a.reduced (0.5f), T.s (3), 1.0f);
-            auto in = a.reduced (T.s (9), 0); const auto tri = in.removeFromLeft (T.s (15)).withSizeKeepingCentre (T.s (8), T.s (8)).translated (-T.s (3), 0); juce::Path p;
-            if (open) p.addTriangle (tri.getTopLeft(), tri.getTopRight(), { tri.getCentreX(), tri.getBottom() }); else p.addTriangle (tri.getTopLeft(), tri.getBottomLeft(), { tri.getRight(), tri.getCentreY() });
-            g.setColour (P::col::of (0x65cbe8)); g.fillPath (p);
-            M::paint::text (g, meta, in, T.label (P::css (11.5f)), P::col::of (0xc4d1db), juce::Justification::centredRight);
-            const auto f = T.label (P::css (14)); const float tw = juce::GlyphArrangement::getStringWidth (f, title); M::paint::text (g, title, in, f, P::col::of (0x65cbe8), juce::Justification::centredLeft);
-            M::paint::text (g, scope, in.withTrimmedLeft (tw + T.s (9)), T.label (P::css (11.5f)), P::col::soft, juce::Justification::centredLeft);
-            if (open) for (int k = 0; k < 9; ++k) M::paint::text (g, kHeads[k], { r.getX() + 8.0f + (r.getWidth() - 16.0f) * kCols[k], r.getY(), (r.getWidth() - 16.0f) * (kCols[k + 1] - kCols[k]), r.getHeight() }, T.label (P::css (11)), P::col::of (0x9dafbf), juce::Justification::centredLeft);
-            return;
-        }
-        auto bar = r.removeFromTop (open ? r.getHeight() * 0.58f : r.getHeight()).reduced (0, 1);
-        g.setGradientFill (juce::ColourGradient (pc (0xff303a47), 0, bar.getY(), pc (0xff25303c), 0, bar.getBottom(), false));
-        g.fillRoundedRectangle (bar, 4.0f); g.setColour (pc (0xff455564)); g.drawRoundedRectangle (bar, 4.0f, 1.0f);
-        const float h = bar.getHeight() * 0.62f;
-        auto put = [&] (const juce::String& s, juce::Rectangle<float> a, float th, juce::Colour c, juce::Justification j) { M::paint::text (g, s, a, T.label (th / T.scale), c, j); };
-        auto a = bar.reduced (h * 0.5f, 0);
-        juce::Path p; const auto tri = a.removeFromLeft (h).withSizeKeepingCentre (h * 0.5f, h * 0.5f);
+        namespace P = M::polar; auto a = r.removeFromTop (T.s (33)); g.setColour (P::col::of (0x293743)); g.fillRoundedRectangle (a, T.s (3)); g.setColour (P::col::of (0x394d5a)); g.drawRoundedRectangle (a.reduced (0.5f), T.s (3), 1.0f);
+        auto in = a.reduced (T.s (9), 0); const auto tri = in.removeFromLeft (T.s (15)).withSizeKeepingCentre (T.s (8), T.s (8)).translated (-T.s (3), 0); juce::Path p;
         if (open) p.addTriangle (tri.getTopLeft(), tri.getTopRight(), { tri.getCentreX(), tri.getBottom() }); else p.addTriangle (tri.getTopLeft(), tri.getBottomLeft(), { tri.getRight(), tri.getCentreY() });
-        g.setColour (T.accent); g.fillPath (p);
-        put (meta, a, h * 0.85f, pc (0xffb8c4d6), juce::Justification::centredRight);
-        const float w = juce::GlyphArrangement::getStringWidth (T.label (h / T.scale), title) + h;
-        put (title, a.removeFromLeft (w), h, T.accent, juce::Justification::centredLeft);
-        put (scope, a, h * 0.8f, pc (0xff8795a6), juce::Justification::centredLeft);
-        if (! open) return;
-        for (int k = 0; k < 9; ++k)
-            put (kHeads[k], { r.getX() + 8.0f + (r.getWidth() - 16.0f) * kCols[k], r.getY(), (r.getWidth() - 16.0f) * (kCols[k + 1] - kCols[k]), r.getHeight() }, r.getHeight() * 0.68f, pc (0xff9baec4), juce::Justification::centredLeft);
+        g.setColour (P::col::of (0x65cbe8)); g.fillPath (p);
+        M::paint::text (g, meta, in, T.label (P::css (11.5f)), P::col::of (0xc4d1db), juce::Justification::centredRight);
+        const auto f = T.label (P::css (14)); const float tw = juce::GlyphArrangement::getStringWidth (f, title); M::paint::text (g, title, in, f, P::col::of (0x65cbe8), juce::Justification::centredLeft);
+        M::paint::text (g, scope, in.withTrimmedLeft (tw + T.s (9)), T.label (P::css (11.5f)), P::col::soft, juce::Justification::centredLeft);
+        if (open) for (int k = 0; k < 9; ++k) M::paint::text (g, kHeads[k], { r.getX() + 8.0f + (r.getWidth() - 16.0f) * kCols[k], r.getY(), (r.getWidth() - 16.0f) * (kCols[k + 1] - kCols[k]), r.getHeight() }, T.label (P::css (11)), P::col::of (0x9dafbf), juce::Justification::centredLeft);
+        return;
     }
 };
 
@@ -150,7 +131,7 @@ struct ModMatrix::RouteLine : juce::Component
     }
     void resized() override
     {
-        auto r = getLocalBounds().toFloat().reduced (8.0f, modern::live().polar() ? modern::live().s (5) : 1.5f);
+        auto r = getLocalBounds().toFloat().reduced (8.0f, modern::live().s (5));
         juce::Component* c[] = { &source, &dest, &amount, &polarity, &trigger, &onBtn, nullptr, &openBtn, &removeBtn };
         for (int k = 0; k < 9; ++k)
         {
@@ -454,7 +435,7 @@ bool ModMatrix::keyPressed (const juce::KeyPress& k)
 
 void ModMatrix::resized()
 {
-    if (const auto& T = modern::live(); T.polar())
+    if (const auto& T = modern::live(); true)
     {
         // (PW.7) the approved MODULATION MATRIX: its heading and keys, then one module that holds every bank with a route
         namespace P = modern::polar; P::Page page (T, getLocalBounds());
@@ -512,16 +493,10 @@ void ModMatrix::paint (juce::Graphics& g)
 {
     namespace M = modern; const auto& T = M::live(); const float px = Theme::px;
     g.fillAll (pc (0xff151921));
-    if (T.polar())
     {
         namespace P = M::polar; P::pageTitle (g, titleArea, T, "MODULATION MATRIX", "SOURCE / DESTINATION / DEPTH");
         g.setColour (P::col::of (0x202833)); g.fillRoundedRectangle (polarBox, T.s (4)); g.setColour (P::col::of (0x3b5968)); g.drawRoundedRectangle (polarBox.reduced (0.5f), T.s (4), 1.0f);
         M::paint::text (g, counts, countArea, T.label (P::css (13)), P::col::of (0x65cbe8), juce::Justification::centredRight);
-    }
-    else
-    {
-    M::paint::text (g, "PROJECT MODULATION", titleArea, T.label (px * 7.4f / T.scale), T.accent, juce::Justification::centredLeft);
-    M::paint::text (g, counts, countArea, T.label (px * 6.0f / T.scale), pc (0xff9daab9), juce::Justification::centredLeft);
     }
     if (items.empty())
     {

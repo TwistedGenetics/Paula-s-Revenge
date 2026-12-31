@@ -534,8 +534,7 @@ void MidiOutPage::paint (juce::Graphics& g)
     const juce::String title = "INSTRUMENT " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2)
                              + (browsing ? juce::String (": PICK A MIDI OUTPUT") : juce::String (": MIDI OUT"));
     if (browsing && underTabs) { const auto& T = modern::live(); g.fillAll (T.window); modern::polar::module (g, listBox, T); modern::polar::moduleHeading (g, listBox.withHeight (T.s (34)).reduced (T.s (9), 0).translated (0, T.s (2)), T, "MIDI OUTPUTS"); }
-    else if (PixelFont::polar) modern::polar::pageTitle (g, titleArea, modern::live(), title);
-    else PixelFont::drawLeft (g, title, titleArea, px, Theme::palFor (*this).ink);
+    else modern::polar::pageTitle (g, titleArea, modern::live(), title);
     auto fit = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
 
     if (browsing)

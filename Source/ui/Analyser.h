@@ -51,10 +51,10 @@ inline void drawAnalyser (juce::Graphics& g, juce::Rectangle<float> area, const 
     g.saveState();
     g.reduceClipRegion (area.toNearestInt());
     // the fill: the colour, then the background rising over it towards the foot (a soft fade, as on a studio analyser)
-    g.setGradientFill (withAlpha (across, sk.dark ? 0.62f : 0.42f));
+    g.setGradientFill (withAlpha (across, 0.62f));
     g.fillPath (fill);
     g.setGradientFill (juce::ColourGradient (sk.bg.withAlpha (0.0f), 0.0f, area.getY() + area.getHeight() * 0.15f,
-                                             sk.bg.withAlpha (sk.dark ? 0.88f : 0.80f), 0.0f, area.getBottom(), false));
+                                             sk.bg.withAlpha (0.88f), 0.0f, area.getBottom(), false));
     g.fillPath (fill);
     // the peak hold: faint, above
     if (peak01.size() == n)
@@ -64,7 +64,7 @@ inline void drawAnalyser (juce::Graphics& g, juce::Rectangle<float> area, const 
     }
     // the line: bright, a touch lighter than the fill
     auto bright = across;
-    for (int k = 0; k < bright.getNumColours(); ++k) bright.setColour (k, bright.getColour (k).brighter (sk.dark ? 0.35f : 0.0f));
+    for (int k = 0; k < bright.getNumColours(); ++k) bright.setColour (k, bright.getColour (k).brighter (0.35f));
     g.setGradientFill (bright);
     g.strokePath (edge, juce::PathStrokeType (std::max (1.5f, px * 0.6f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.restoreState();

@@ -247,10 +247,6 @@ void markInstrument (juce::Component& page, const std::string& key) { page.getPr
 
 const Material* materialOn (const juce::Component& c)
 {
-    if (! active()) return nullptr;
-    for (auto* p = &c; p != nullptr; p = p->getParentComponent())
-        if (const auto* v = p->getProperties().getVarPointer ("prvHeritageKey"))
-            return materialFor (v->toString().toStdString());
     return nullptr;
 }
 

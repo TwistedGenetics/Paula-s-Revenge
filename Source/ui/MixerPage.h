@@ -250,7 +250,7 @@ public:
     // (PW.7, POLAR's approved mixer) 4 WIDE / 8 CHANNELS / ALL 16 with < > through the banks, COMPACT / FULL / FADERS, the picked channel's row
     bool polar() const;
     static bool& approvedDefaults() { static bool on = true; return on; }   // (COMPACT, and 4 WIDE below 1800 pixels, until the user picks; false: FULL and 8, as PW.6 - its own tests)
-    bool compactMode() const { return polar() && ! stripFaders && stripCompact; }
+    bool compactMode() const { return ! stripFaders && stripCompact; }
     int  stripWidthNow() const;                                 // 0: 4 wide, 1: 8 channels, 2: all
     void setStripWidth (int w);                                 // (this computer's preference)
     void stepStripBank (int by);
@@ -359,7 +359,7 @@ public:
     static constexpr int kGroupsView = 3;
     static constexpr int kFirstGroupStrip = kMixTracks + kReturns + 1;   // (strips: 16 tracks, 2 returns, the master, then the 8 groups)
     bool groupsViewShown() const { return stripPage == kGroupsView; }
-    bool groupsViewAvailable() const { return polarStripTabs(); }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
+    bool groupsViewAvailable() const { return true; }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
     void showGroupsView (bool on);
     bool toggleGroupDest (int g, int target);      // (GROUPS view) a group's G key: to group `target`, or back to the master when it's there
     bool toggleReturnDest (int r, int target);   // (CP15 review s5) a return's G key: into that group, or back to the master

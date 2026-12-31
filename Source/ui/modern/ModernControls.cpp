@@ -7,7 +7,7 @@ namespace prv::ui::modern
 void Knob::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    const float labelH = name.isNotEmpty() ? tokens.s (tokens.polar() ? 26 : 22) : 0.0f;
+    const float labelH = name.isNotEmpty() ? tokens.s (26) : 0.0f;
     auto lab = r.removeFromBottom (labelH);
     auto val = showValue ? r.removeFromBottom (tokens.s (18)) : juce::Rectangle<float> {};
     paint::knob (g, r, tokens, value, bipolar, modFrom, modTo, modLive, steps, state());
@@ -15,7 +15,7 @@ void Knob::paint (juce::Graphics& g)
         paint::text (g, valueText ? valueText (value) : juce::String (juce::roundToInt (value * 100)) + "%", val, tokens.mono (12),
                      isEnabled() ? tokens.text : tokens.disabledText, juce::Justification::centred);
     if (name.isNotEmpty())
-        paint::text (g, tokens.caps (name), lab, tokens.polar() ? tokens.label (23) : tokens.label (16.5f),
+        paint::text (g, tokens.caps (name), lab, tokens.label (23),
                      isEnabled() ? tokens.fieldLabel : tokens.disabledText, juce::Justification::centred);
 }
 void Knob::mouseDown (const juce::MouseEvent&) { dragStart = value; repaint(); }
@@ -63,10 +63,10 @@ void Fader::mouseDrag (const juce::MouseEvent& e)
 void Led::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    const float d = tokens.s (tokens.polar() ? 13 : 14);
+    const float d = tokens.s (13);
     paint::led (g, { r.getX() + d * 0.8f, r.getCentreY() }, d, tokens, on, colour, 0.6f);
     if (text.isNotEmpty())
-        paint::text (g, tokens.caps (text), r.withTrimmedLeft (d * 1.8f), tokens.polar() ? tokens.label (23) : tokens.label (17.5f),
+        paint::text (g, tokens.caps (text), r.withTrimmedLeft (d * 1.8f), tokens.label (23),
                      on ? tokens.text : tokens.muted, juce::Justification::centredLeft);
 }
 
@@ -108,7 +108,7 @@ void Waveform::paint (juce::Graphics& g)
 juce::Rectangle<int> Plate::content() const
 {
     auto r = getLocalBounds().toFloat().reduced (tokens.s (2)).reduced (tokens.s (16), tokens.s (6));
-    if (title.isNotEmpty()) r.removeFromTop (tokens.s (tokens.polar() ? 30 : 24) + tokens.s (8));
+    if (title.isNotEmpty()) r.removeFromTop (tokens.s (30) + tokens.s (8));
     return r.toNearestInt();
 }
 

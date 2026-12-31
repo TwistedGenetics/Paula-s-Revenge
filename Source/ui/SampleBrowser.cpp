@@ -498,47 +498,7 @@ void SampleBrowser::favouriteMenu (int i)
 
 void SampleBrowser::resized()
 {
-    if (pol()) { layoutPolar(); return; }
-    search.setVisible (false);
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px);
-    auto r = getLocalBounds().reduced (gap);
-
-    auto layoutRow = [&] (juce::Rectangle<int> row, std::initializer_list<juce::Component*> comps)
-    {
-        const int n = (int) comps.size();
-        const int w = (row.getWidth() - gap * (n - 1)) / n;
-        for (auto* c : comps) { c->setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); }
-    };
-    layoutRow (r.removeFromTop (rowH), { &upBtn, &homeBtn, &musicBtn, &desktopBtn });
-    r.removeFromTop (gap);
-    layoutRow (r.removeFromTop (rowH), { &downloadsBtn, &docsBtn, &volumesBtn, &finderBtn });
-    r.removeFromTop (gap);
-    layoutRow (r.removeFromTop (rowH), { &favsBtn, &favAdd }); favList.setBounds ({});
-    r.removeFromTop (gap);
-    pathArea = r.removeFromTop (rowH).toFloat();
-    r.removeFromTop (gap);
-
-    auto bottom2 = r.removeFromBottom (rowH);
-    r.removeFromBottom (gap);
-    auto bottom1 = r.removeFromBottom (rowH);
-    {
-        const int w = (bottom1.getWidth() - gap * 3) / 5;
-        playBtn.setBounds (bottom1.removeFromLeft (w)); bottom1.removeFromLeft (gap);
-        stopBtn.setBounds (bottom1.removeFromLeft (w)); bottom1.removeFromLeft (gap);
-        autoBtn.setBounds (bottom1.removeFromLeft (w)); bottom1.removeFromLeft (gap);
-        volSlider.setBounds (bottom1);
-    }
-    cancelBtn.setBounds (bottom2.removeFromRight (bottom2.getWidth() / 4));
-    bottom2.removeFromRight (gap);
-    loadBtn.setBounds (bottom2);
-    r.removeFromBottom (gap * 2);
-    waveArea = r.removeFromBottom ((int) (px * 22)).toFloat();
-    r.removeFromBottom (gap);
-    infoArea = r.removeFromBottom (rowH).toFloat();
-    r.removeFromBottom (gap);
-    list.setBounds (r);
+    layoutPolar(); return;
 }
 
 bool SampleBrowser::pol() const { return PixelFont::polar && modern::live().polar(); }
@@ -601,60 +561,7 @@ void SampleBrowser::paintPolar (juce::Graphics& g)
 
 void SampleBrowser::paint (juce::Graphics& g)
 {
-    if (pol()) { paintPolar (g); return; }
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    g.fillAll (Theme::panel);
-
-    // current folder (cut from the left if it's long)
-    juce::String path = dir.getFullPathName();
-    const int maxChars = std::max (8, (int) (pathArea.getWidth() / (px * PixelFont::kCellW)));
-    if (path.length() > maxChars) path = "..." + path.getLastCharacters (maxChars - 3);
-    PixelFont::drawLeft (g, path, pathArea.withTrimmedLeft (px), px, Theme::ink);
-
-    juce::String line = info.isEmpty() ? juce::String ("UP/DOWN BROWSE - ENTER LOADS - SPACE PLAYS - KEYS PLAY PITCHES") : info;
-    if (auditioning && auditionFile.exists()) line = auditionFile.getFileName() + "   " + info;
-    float ip = px;
-    while (ip > 1.5f && PixelFont::textWidth (line, ip) > infoArea.getWidth()) ip -= 0.5f;
-    PixelFont::drawLeft (g, line, infoArea.withTrimmedLeft (px), ip, Theme::ink);
-
-    // waveform of the auditioned file with a playhead
-    g.setColour (sk.bg);
-    g.fillRect (waveArea);
-    if (! peaks.empty())
-    {
-        const float mid = waveArea.getCentreY(), half = waveArea.getHeight() * 0.45f;
-        const float colW = waveArea.getWidth() / (float) peaks.size();
-        g.setColour (sk.track[0]);
-        for (size_t x = 0; x < peaks.size(); ++x)
-        {
-            const float y1 = mid - peaks[x].second * half, y2 = mid - peaks[x].first * half;
-            g.fillRect (waveArea.getX() + x * colW, y1, std::max (1.0f, colW), std::max (1.0f, y2 - y1));
-        }
-        const int pos = proc.previewPos.load();
-        {
-            // hint in a solid box at the bottom right so it doesn't sit on the waveform
-            const juce::String hint = "CLICK TO PLAY FROM THERE";
-            const float hw = PixelFont::textWidth (hint, px) + px * 4;
-            auto box = juce::Rectangle<float> (waveArea.getRight() - hw - px, waveArea.getBottom() - px * 10, hw, px * 9);
-            g.setColour (sk.bg);
-            g.fillRect (box);
-            PixelFont::drawCentred (g, hint, box, px, sk.dim);
-        }
-        if (auditioning && pos >= 0 && auditionLength > 0)
-        {
-            g.setColour (sk.hot);
-            g.fillRect (waveArea.getX() + waveArea.getWidth() * pos / (float) auditionLength - 1.0f, waveArea.getY(), 2.0f, waveArea.getHeight());
-        }
-    }
-    else PixelFont::drawCentred (g, "SELECT A SAMPLE TO HEAR IT", waveArea, px, sk.dim);
-    Theme::bevel (g, waveArea, false, std::max (1.0f, px * 0.5f));
-
-    if (hasKeyboardFocus (true))
-    {
-        g.setColour (Theme::ink);
-        g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f));
-    }
+    paintPolar (g); return;
 }
 
 void SampleBrowser::mouseDown (const juce::MouseEvent& e)

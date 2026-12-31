@@ -74,90 +74,70 @@ void MiniBar::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat().reduced (1.0f);
-    if (modern::appliesTo (*this))
-    {
-        // (Beta 2) a modern bar: a recessed well, the amount lit in the accent (from the centre when bipolar), the words on it
-        namespace M = modern;
-        const auto& T = M::live();
-        const bool pol = T.polar();
-        if (pol) M::polar::field (g, r, T, false); else M::paint::well (g, r, T);
-        if (showFill && pol)
-        {
-            // (PW.7: the amount as a line along the foot of its box, the words clear)
-            auto in = r.reduced (T.s (3), T.s (2)); in = in.withTop (in.getBottom() - std::max (2.0f, T.s (2.5f)));
-            const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
-            g.setColour (M::polar::col::of (0x3dc6f2).withAlpha (isEnabled() ? 0.95f : 0.35f)); g.fillRect (bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (1.0f, std::abs (x - c)), in.getHeight()) : in.withWidth (in.getWidth() * value));
-        }
-        else if (showFill)
-        {
-            auto in = r.reduced (px * 0.8f);
-            const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
-            const auto lit = bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (px * 0.6f, std::abs (x - c)), in.getHeight())
-                                     : in.withWidth (in.getWidth() * value);
-            g.setGradientFill (juce::ColourGradient (T.sliderFrom.withAlpha (0.55f), lit.getX(), 0, T.sliderTo.withAlpha (0.75f), lit.getRight(), 0, false));
-            g.fillRoundedRectangle (lit, px * 0.6f);
-        }
-        if (modLo >= 0.0f || modHandle)
-        {
-            const auto mc = modColour.isTransparent() ? T.mod : modColour;
-            // (PW.6) the reach over the whole bar's height, faint, and full along its foot: the words stay their size, and readable
-            if (modLo >= 0.0f)
-            {
-                auto in = r.reduced (px * 0.8f);
-                const float a0 = juce::jlimit (0.0f, 1.0f, std::min (modLo, modHi)), a1 = juce::jlimit (0.0f, 1.0f, std::max (modLo, modHi));
-                g.setColour (mc.withAlpha (0.26f)); g.fillRect (in.withX (in.getX() + in.getWidth() * a0).withWidth (in.getWidth() * (a1 - a0)));
-                if (modNow >= 0.0f) { g.setColour (pc (0xffffffff).withAlpha (0.55f)); g.fillRect (in.withX (in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 0.75f).withWidth (1.5f)); }
-            }
-            // (MOD-V4 D) the reach along the foot, the marker where it is now; the foot lit as a handle while the dock can drag it (under the words)
-            const auto foot = modFootArea();
-            auto xAt = [&foot] (float v) { return foot.getX() + foot.getWidth() * juce::jlimit (0.0f, 1.0f, v); };
-            if (modHandle) { g.setColour (mc.withAlpha (0.22f)); g.fillRoundedRectangle (foot, px * 0.5f); }
-            if (modLo >= 0.0f)
-            {
-                const float x0 = xAt (std::min (modLo, modHi)), x1 = xAt (std::max (modLo, modHi));
-                g.setColour (mc.withAlpha (0.85f));
-                g.fillRoundedRectangle (juce::Rectangle<float> (x0, foot.getY(), std::max (px, x1 - x0), foot.getHeight()), px * 0.5f);
-                if (modNow >= 0.0f)
-                {
-                    g.setColour (pc (0xffffffff));
-                    g.fillRect (juce::Rectangle<float> (px * 1.4f, foot.getHeight()).withCentre ({ xAt (modNow), foot.getCentreY() }));   // (within the foot: the words stay clear)
-                }
-            }
-        }
-        const auto f = pol ? T.label (std::min (M::polar::css (12), r.getHeight() / T.scale * 0.66f)) : textH > 0 ? T.label (textH) : T.mono (std::min (r.getHeight() * 0.62f, px * 7.0f));
-        const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
-        // (PW.6, as approved) what moves it, at the right of its own words where both fit; AUTO in its amber
-        const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag;
-        if (tag.isNotEmpty())
-        {
-            const float wt = juce::GlyphArrangement::getStringWidth (f, tag), ww = juce::GlyphArrangement::getStringWidth (f, t);
-            if (wt + ww + px * 5.0f <= r.getWidth())
-            {
-                M::paint::text (g, t, r.reduced (px * 1.5f, 0), f, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
-                M::paint::text (g, tag, r.reduced (px * 1.5f, 0), f, automated && modTag.isEmpty() ? pc (0xffffc45c) : modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredRight);
-                return;
-            }
-            if (automated) { g.setColour (pc (0xffffc45c)); g.fillEllipse (r.getRight() - px * 3.0f, r.getY() + px, px * 1.8f, px * 1.8f); }   // (no room for the word: its amber dot)
-        }
-        M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
-        return;
-    }
-    g.setColour (Theme::palFor (*this).paper);
-    g.fillRect (r);
+    // (Beta 2) a modern bar: a recessed well, the amount lit in the accent (from the centre when bipolar), the words on it
+    namespace M = modern;
+    const auto& T = M::live();
+    M::polar::field (g, r, T, false);
     if (showFill)
     {
-        g.setColour (&Theme::palFor (*this) == &Theme::darkPalette() ? Theme::palFor (*this).pressed : Theme::band);
-        auto in = r.reduced (px * 0.5f);
-        if (bipolar)
-        {
-            const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
-            g.fillRect (juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (px, std::abs (x - c)), in.getHeight()));
-        }
-        else g.fillRect (in.withWidth (in.getWidth() * value));
+        // (PW.7: the amount as a line along the foot of its box, the words clear)
+        auto in = r.reduced (T.s (3), T.s (2)); in = in.withTop (in.getBottom() - std::max (2.0f, T.s (2.5f)));
+        const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
+        g.setColour (M::polar::col::of (0x3dc6f2).withAlpha (isEnabled() ? 0.95f : 0.35f)); g.fillRect (bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (1.0f, std::abs (x - c)), in.getHeight()) : in.withWidth (in.getWidth() * value));
     }
-    Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-    const auto t = shownText (r.getWidth() - px * 2, [px] (const juce::String& x) { return PixelFont::textWidth (x, px) - px; });   // (never squashed)
-    PixelFont::drawCentred (g, t, r, px, isEnabled() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
+    else if (showFill)
+    {
+        auto in = r.reduced (px * 0.8f);
+        const float c = in.getCentreX(), x = in.getX() + in.getWidth() * value;
+        const auto lit = bipolar ? juce::Rectangle<float> (std::min (c, x), in.getY(), std::max (px * 0.6f, std::abs (x - c)), in.getHeight())
+                                 : in.withWidth (in.getWidth() * value);
+        g.setGradientFill (juce::ColourGradient (T.sliderFrom.withAlpha (0.55f), lit.getX(), 0, T.sliderTo.withAlpha (0.75f), lit.getRight(), 0, false));
+        g.fillRoundedRectangle (lit, px * 0.6f);
+    }
+    if (modLo >= 0.0f || modHandle)
+    {
+        const auto mc = modColour.isTransparent() ? T.mod : modColour;
+        // (PW.6) the reach over the whole bar's height, faint, and full along its foot: the words stay their size, and readable
+        if (modLo >= 0.0f)
+        {
+            auto in = r.reduced (px * 0.8f);
+            const float a0 = juce::jlimit (0.0f, 1.0f, std::min (modLo, modHi)), a1 = juce::jlimit (0.0f, 1.0f, std::max (modLo, modHi));
+            g.setColour (mc.withAlpha (0.26f)); g.fillRect (in.withX (in.getX() + in.getWidth() * a0).withWidth (in.getWidth() * (a1 - a0)));
+            if (modNow >= 0.0f) { g.setColour (pc (0xffffffff).withAlpha (0.55f)); g.fillRect (in.withX (in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, modNow) - 0.75f).withWidth (1.5f)); }
+        }
+        // (MOD-V4 D) the reach along the foot, the marker where it is now; the foot lit as a handle while the dock can drag it (under the words)
+        const auto foot = modFootArea();
+        auto xAt = [&foot] (float v) { return foot.getX() + foot.getWidth() * juce::jlimit (0.0f, 1.0f, v); };
+        if (modHandle) { g.setColour (mc.withAlpha (0.22f)); g.fillRoundedRectangle (foot, px * 0.5f); }
+        if (modLo >= 0.0f)
+        {
+            const float x0 = xAt (std::min (modLo, modHi)), x1 = xAt (std::max (modLo, modHi));
+            g.setColour (mc.withAlpha (0.85f));
+            g.fillRoundedRectangle (juce::Rectangle<float> (x0, foot.getY(), std::max (px, x1 - x0), foot.getHeight()), px * 0.5f);
+            if (modNow >= 0.0f)
+            {
+                g.setColour (pc (0xffffffff));
+                g.fillRect (juce::Rectangle<float> (px * 1.4f, foot.getHeight()).withCentre ({ xAt (modNow), foot.getCentreY() }));   // (within the foot: the words stay clear)
+            }
+        }
+    }
+    const auto f = T.label (std::min (M::polar::css (12), r.getHeight() / T.scale * 0.66f));
+    const auto t = shownText (r.getWidth() - px * 2, [&f] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (f, x); });
+    // (PW.6, as approved) what moves it, at the right of its own words where both fit; AUTO in its amber
+    const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag;
+    if (tag.isNotEmpty())
+    {
+        const float wt = juce::GlyphArrangement::getStringWidth (f, tag), ww = juce::GlyphArrangement::getStringWidth (f, t);
+        if (wt + ww + px * 5.0f <= r.getWidth())
+        {
+            M::paint::text (g, t, r.reduced (px * 1.5f, 0), f, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
+            M::paint::text (g, tag, r.reduced (px * 1.5f, 0), f, automated && modTag.isEmpty() ? pc (0xffffc45c) : modColour.isTransparent() ? T.mod : modColour, juce::Justification::centredRight);
+            return;
+        }
+        if (automated) { g.setColour (pc (0xffffc45c)); g.fillEllipse (r.getRight() - px * 3.0f, r.getY() + px, px * 1.8f, px * 1.8f); }   // (no room for the word: its amber dot)
+    }
+    M::paint::text (g, t, r, f, isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+    return;
 }
 
 juce::Rectangle<float> MiniBar::modFootArea() const
@@ -253,14 +233,10 @@ void FaderMeter::setLevels (float l, float r)
 juce::Rectangle<float> FaderMeter::troughArea() const
 {
     auto r = getLocalBounds().toFloat();
-    if (polarFader())
-    {
-        // (PW.7, the approved strip: the scale 32 wide, the meters 42, the fader's channel between them; narrower in a narrow strip)
-        const auto& T = modern::live(); const float sw = std::min (T.s (32), r.getWidth() * 0.24f), mw = std::min (T.s (42), r.getWidth() * 0.30f);
-        const float cap = std::min (T.s (18), r.getHeight() * 0.12f);
-        return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28) + 2.0f, r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
-    }
-    return r.removeFromLeft (r.getWidth() * 0.5f).reduced (Theme::px, Theme::px * 3);
+    // (PW.7, the approved strip: the scale 32 wide, the meters 42, the fader's channel between them; narrower in a narrow strip)
+    const auto& T = modern::live(); const float sw = std::min (T.s (32), r.getWidth() * 0.24f), mw = std::min (T.s (42), r.getWidth() * 0.30f);
+    const float cap = std::min (T.s (18), r.getHeight() * 0.12f);
+    return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28) + 2.0f, r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
 }
 bool FaderMeter::polarFader() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
@@ -270,162 +246,37 @@ void FaderMeter::paint (juce::Graphics& g)
     const float px = Theme::px;
     auto r = getLocalBounds().toFloat();
     auto trough = troughArea();
-    if (polarFader())
+    namespace P = modern::polar; const auto& T = modern::live();
+    modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
+    const float mw = std::min (T.s (42), r.getWidth() * 0.30f);
+    auto yAt = [&] (float p) { return trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, p); };
+    // the scale, each figure where the fader has it
+    const auto sf = T.label (std::min (P::css (12), (trough.getX() - T.s (3)) / T.scale * 0.55f));
+    float last = -1e6f;
+    for (auto [d, w] : { std::pair<float, const char*> { 6.0f, "+6" }, { 0.0f, "0" }, { -6.0f, "-6" }, { -12.0f, "-12" }, { -24.0f, "-24" }, { -48.0f, "-48" }, { -60.0f, "-INF" } })
     {
-        namespace P = modern::polar; const auto& T = modern::live();
-        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
-        const float mw = std::min (T.s (42), r.getWidth() * 0.30f);
-        auto yAt = [&] (float p) { return trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, p); };
-        // the scale, each figure where the fader has it
-        const auto sf = T.label (std::min (P::css (12), (trough.getX() - T.s (3)) / T.scale * 0.55f));
-        float last = -1e6f;
-        for (auto [d, w] : { std::pair<float, const char*> { 6.0f, "+6" }, { 0.0f, "0" }, { -6.0f, "-6" }, { -12.0f, "-12" }, { -24.0f, "-24" }, { -48.0f, "-48" }, { -60.0f, "-INF" } })
-        {
-            const float y = yAt (dbToPos (d)); if (y - last < sf.getHeight() * 0.72f) continue; last = y;
-            if (sf.getHeight() < 8.5f) { g.setColour (P::col::of (0x5b6c7a)); g.fillRect (trough.getX() - 3.0f, std::round (y), 3.0f, 1.0f); continue; }   // (too narrow for figures: a mark)
-            modern::paint::text (g, juce::String (w).replace ("-INF", juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e")).replace ("-", juce::String::fromUTF8 ("\xe2\x88\x92")), { 0.0f, y - T.s (8), std::min (T.s (32), r.getWidth() * 0.24f), T.s (16) }, sf, P::col::of (0xa2b3c1), juce::Justification::centredRight);
-        }
-        const float cw = std::min (T.s (28), trough.getWidth() - 2.0f), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
-        lastFit = cw / T.s (28); lastCapL = trough.getCentreX() - cw * 0.5f; lastCapR = lastCapL + cw; lastScaleR = std::min (T.s (32), r.getWidth() * 0.24f); lastMeterL = r.getRight() - mw;
-        P::fader (g, trough.withSizeKeepingCentre (std::max (3.0f, T.s (4)), trough.getHeight() + ch * 0.6f), juce::Rectangle<float> (cw, ch).withCentre ({ trough.getCentreX(), y }), T, st);
-        if (const float y0 = y + ch * 0.5f, y1 = trough.getBottom() + ch * 0.3f; y1 > y0) { g.setColour (P::col::of (0x28c3ec)); g.fillRect (juce::Rectangle<float> (std::max (1.5f, T.s (2)), y1 - y0).withCentre ({ trough.getCentreX(), (y0 + y1) * 0.5f })); }   // (PW.8 A: up to its cap)
-        const auto mc = modColour.isTransparent() ? T.mod : modColour;
-        if (modLo >= 0.0f)
-        {
-            // what moves it: its reach along the channel, in the source's colour, and where it is now
-            const float x = trough.getCentreX() - cw * 0.5f - T.s (6), y0 = yAt (modHi), y1 = yAt (modLo), bw = T.s (5);
-            g.setColour (mc); g.fillRoundedRectangle (x - bw * 0.5f, y0, bw, std::max (2.0f, y1 - y0), bw * 0.4f);
-            if (modNow >= 0.0f) { g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ x, yAt (modNow) })); g.setColour (mc.interpolatedWith (pc (0xffffffff), 0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (7), T.s (7)).withCentre ({ x, yAt (modNow) })); }
-        }
-        else if (modHandle) { g.setColour (mc.withAlpha (0.8f)); g.fillRoundedRectangle (juce::Rectangle<float> (T.s (4), T.s (16)).withCentre ({ trough.getCentreX() - cw * 0.5f - T.s (6), y }), T.s (2)); }
-        auto m = r.removeFromRight (mw).withTop (trough.getY()).withBottom (trough.getBottom());
-        auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
-        if (stereo) { auto a = m.removeFromLeft (m.getWidth() * 0.5f - T.s (1)); m.removeFromLeft (T.s (2)); P::meter (g, a, T, lvl (levelL), lvl (holdL)); P::meter (g, m, T, lvl (levelR), lvl (holdR)); }
-        else P::meter (g, m, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)));
-        return;
+        const float y = yAt (dbToPos (d)); if (y - last < sf.getHeight() * 0.72f) continue; last = y;
+        if (sf.getHeight() < 8.5f) { g.setColour (P::col::of (0x5b6c7a)); g.fillRect (trough.getX() - 3.0f, std::round (y), 3.0f, 1.0f); continue; }   // (too narrow for figures: a mark)
+        modern::paint::text (g, juce::String (w).replace ("-INF", juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e")).replace ("-", juce::String::fromUTF8 ("\xe2\x88\x92")), { 0.0f, y - T.s (8), std::min (T.s (32), r.getWidth() * 0.24f), T.s (16) }, sf, P::col::of (0xa2b3c1), juce::Justification::centredRight);
     }
-    auto meter = r.withTrimmedLeft (r.getWidth() * 0.5f).reduced (px, px * 3);
-    if (modern::appliesTo (*this))
+    const float cw = std::min (T.s (28), trough.getWidth() - 2.0f), ch = cw * 36.0f / 28.0f, y = yAt (dbToPos (db));
+    lastFit = cw / T.s (28); lastCapL = trough.getCentreX() - cw * 0.5f; lastCapR = lastCapL + cw; lastScaleR = std::min (T.s (32), r.getWidth() * 0.24f); lastMeterL = r.getRight() - mw;
+    P::fader (g, trough.withSizeKeepingCentre (std::max (3.0f, T.s (4)), trough.getHeight() + ch * 0.6f), juce::Rectangle<float> (cw, ch).withCentre ({ trough.getCentreX(), y }), T, st);
+    if (const float y0 = y + ch * 0.5f, y1 = trough.getBottom() + ch * 0.3f; y1 > y0) { g.setColour (P::col::of (0x28c3ec)); g.fillRect (juce::Rectangle<float> (std::max (1.5f, T.s (2)), y1 - y0).withCentre ({ trough.getCentreX(), (y0 + y1) * 0.5f })); }   // (PW.8 A: up to its cap)
+    const auto mc = modColour.isTransparent() ? T.mod : modColour;
+    if (modLo >= 0.0f)
     {
-        // (Beta 2) the design system's fader (channel, dB marks, unity line, cap) beside a segmented meter per side, in the
-        // track's meter colour; the same areas as before, so dragging and the hit area are unchanged
-        namespace M = modern;
-        const auto& T = M::live();
-        M::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
-        // (Mac feedback MF-002) the cap is 30 x 44 units: in a narrow strip (POLAR's ALL 16; 1-8 at 1024 x 700 too, by 7 px) it
-        // reached over the meter, whose dark plate - painted after it - covered its right side, and it sat on the scale's marks.
-        // Such a fader now ends a gap before the meter's plate and is drawn smaller as a whole (cap, channel and scale together;
-        // the cap's proportions kept). Strips whose cap cleared the meter (1-8 and 9-16 from 1280 x 800) are drawn exactly as before
-        auto fr = trough.expanded (px * 2.5f, px * 1.5f);
-        const float fit = M::paint::faderFit (fr, T, meter.getX() - T.s (1.5f));
-        lastFit = fit;
-        M::paint::faderGeometry (fr, T, true, fit, lastScaleR, lastCapL, lastCapR);
-        lastMeterL = meter.getX() - T.s (1.5f);
-        M::paint::fader (g, fr, T, dbToPos (db), dbToPos (0.0f), st, true, fit);
-        const auto col = meters::vu (track);
-        auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
-        if (stereo)
-        {
-            auto left = meter.removeFromLeft (meter.getWidth() * 0.5f - px * 0.4f);
-            meter.removeFromLeft (px * 0.8f);
-            M::paint::meter (g, left, T, lvl (levelL), lvl (holdL), col);
-            M::paint::meter (g, meter, T, lvl (levelR), lvl (holdR), col);
-        }
-        else M::paint::meter (g, meter, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)), col);
-        // (MOD-V4 B) its VOLUME's modulation: the reach along the left edge, and the handle while the dock can drag it
-        const auto mh = modHandleArea();
-        const auto mc = modColour.isTransparent() ? T.mod : modColour;
-        auto yAt = [&] (float p) { return trough.getBottom() - trough.getHeight() * juce::jlimit (0.0f, 1.0f, p); };
-        if (modLo >= 0.0f)
-        {
-            const float y0 = yAt (modHi), y1 = yAt (modLo), bw = std::max (4.0f, px * 2.2f);
-            g.setColour (mc.withAlpha (0.88f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (mh.getCentreX() - bw * 0.5f, y0, bw, std::max (px, y1 - y0)), bw * 0.4f);
-            if (modNow >= 0.0f)
-            {
-                const auto m = juce::Rectangle<float> (bw * 1.7f, px * 1.8f).withCentre ({ mh.getCentreX(), yAt (modNow) });
-                g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillRoundedRectangle (m.expanded (1.0f), px * 0.6f);
-                g.setColour (pc (0xffffffff)); g.fillRoundedRectangle (m, px * 0.6f);
-            }
-        }
-        if (modHandle && modLo < 0.0f)   // (once something moves it, the reach itself is what is dragged)
-        {
-            const float yc = yAt (dbToPos (db));
-            auto h = juce::Rectangle<float> (mh.getWidth(), px * 5.0f).withCentre ({ mh.getCentreX(), yc });
-            g.setColour (mc);
-            g.fillRoundedRectangle (h, px * 1.2f);
-            g.setColour (juce::Colours::black.withAlpha (0.7f));
-            g.setFont (T.label (std::min (h.getHeight() / T.scale * 0.7f, 10.0f)));
-            g.drawFittedText ("M", h.toNearestInt(), juce::Justification::centred, 1);
-        }
-        if (const auto tag = (automated ? juce::String ("AUTO ") : juce::String()) + modTag; tag.isNotEmpty())
-        {
-            auto foot = getLocalBounds().toFloat().removeFromBottom (px * 5.0f);
-            auto tf = T.label (px * 4.8f / T.scale);
-            if (const float w = juce::GlyphArrangement::getStringWidth (tf, tag); w > foot.getWidth()) tf = T.label (std::max (px * 3.2f, px * 4.8f * foot.getWidth() / w) / T.scale);
-            g.setColour (pc (0xe61b212b)); g.fillRect (foot);
-            M::paint::text (g, tag, foot, tf, automated && modTag.isEmpty() ? pc (0xffffc45c) : mc, juce::Justification::centred);
-        }
-        return;
+        // what moves it: its reach along the channel, in the source's colour, and where it is now
+        const float x = trough.getCentreX() - cw * 0.5f - T.s (6), y0 = yAt (modHi), y1 = yAt (modLo), bw = T.s (5);
+        g.setColour (mc); g.fillRoundedRectangle (x - bw * 0.5f, y0, bw, std::max (2.0f, y1 - y0), bw * 0.4f);
+        if (modNow >= 0.0f) { g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (9), T.s (9)).withCentre ({ x, yAt (modNow) })); g.setColour (mc.interpolatedWith (pc (0xffffffff), 0.6f)); g.fillEllipse (juce::Rectangle<float> (T.s (7), T.s (7)).withCentre ({ x, yAt (modNow) })); }
     }
-
-    // scale ticks (0 dB marked) between the fader and the meter
-    g.setColour (Theme::palFor (*this).ink);
-    for (float d : { 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -40.0f })
-    {
-        const float y = trough.getBottom() - trough.getHeight() * dbToPos (d);
-        g.fillRect (trough.getRight() + px * 0.5f, y - px * 0.25f, d == 0.0f ? px * 2.5f : px * 1.5f, std::max (1.0f, px * 0.5f));
-    }
-
-    // fader trough with a centre slot
-    g.setColour (sk.bg);
-    g.fillRect (trough);
-    Theme::bevel (g, trough, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-    g.setColour (sk.dim);
-    g.fillRect (trough.withSizeKeepingCentre (px, trough.getHeight() - px * 2));
-
-    // meter: one bar, or L and R
-    g.setColour (sk.bg);
-    g.fillRect (meter);
-    auto drawBar = [&] (juce::Rectangle<float> bar, float lvl, float hold)
-    {
-        const float pos = dbToPos (juce::Decibels::gainToDecibels (lvl, -60.0f));
-        const float hpos = dbToPos (juce::Decibels::gainToDecibels (hold, -60.0f));
-        const float zero = dbToPos (0.0f);
-        auto lit = bar.withTop (bar.getBottom() - bar.getHeight() * pos);
-        g.setColour (meters::vu (track));
-        g.fillRect (lit.withTop (std::max (lit.getY(), bar.getBottom() - bar.getHeight() * zero)));
-        if (pos > zero)
-        {
-            g.setColour (sk.hot);
-            g.fillRect (lit.withBottom (bar.getBottom() - bar.getHeight() * zero));
-        }
-        if (hold > 0.001f)
-        {
-            g.setColour (hpos > zero ? sk.hot : sk.text);
-            g.fillRect (bar.getX(), bar.getBottom() - bar.getHeight() * hpos - px * 0.5f, bar.getWidth(), std::max (1.0f, px * 0.75f));
-        }
-    };
-    auto inner = meter.reduced (px * 0.5f);
-    if (stereo)
-    {
-        auto left = inner.removeFromLeft (inner.getWidth() * 0.5f - px * 0.25f);
-        inner.removeFromLeft (px * 0.5f);
-        drawBar (left, levelL, holdL);
-        drawBar (inner, levelR, holdR);
-    }
-    else drawBar (inner, std::max (levelL, levelR), std::max (holdL, holdR));
-    Theme::bevel (g, meter, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-
-    // the fader cap
-    const float capH = px * 6;
-    const float y = trough.getBottom() - trough.getHeight() * dbToPos (db);
-    auto cap = juce::Rectangle<float> (trough.getX() - px, y - capH * 0.5f, trough.getWidth() + px * 2, capH);
-    g.setColour (Theme::palFor (*this).panel);
-    g.fillRect (cap);
-    Theme::bevel (g, cap, true, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-    g.setColour (Theme::palFor (*this).ink);
-    g.fillRect (cap.withSizeKeepingCentre (cap.getWidth() - px * 2, std::max (1.0f, px * 0.75f)));
+    else if (modHandle) { g.setColour (mc.withAlpha (0.8f)); g.fillRoundedRectangle (juce::Rectangle<float> (T.s (4), T.s (16)).withCentre ({ trough.getCentreX() - cw * 0.5f - T.s (6), y }), T.s (2)); }
+    auto m = r.removeFromRight (mw).withTop (trough.getY()).withBottom (trough.getBottom());
+    auto lvl = [] (float g01) { return dbToPos (juce::Decibels::gainToDecibels (g01, -60.0f)); };
+    if (stereo) { auto a = m.removeFromLeft (m.getWidth() * 0.5f - T.s (1)); m.removeFromLeft (T.s (2)); P::meter (g, a, T, lvl (levelL), lvl (holdL)); P::meter (g, m, T, lvl (levelR), lvl (holdR)); }
+    else P::meter (g, m, T, lvl (std::max (levelL, levelR)), lvl (std::max (holdL, holdR)));
+    return;
 }
 
 juce::Rectangle<float> FaderMeter::modHandleArea() const
@@ -565,8 +416,7 @@ public:
         moreBtn.onClick = [this]
         {
             // (PW.8 A, POLAR) COMPACT's key for inserts 4-8: this channel's eight slots, to open, fill or empty
-            if (pol()) { page.openSlotChooser (slotIndex (0)); return; }
-            page.setInsertsOpen (! page.insertsOpen());
+            page.openSlotChooser (slotIndex (0)); return;
         };   // (all the strips together: their faders stay level)
         addChildComponent (moreBtn);
         for (int s = 0; s < kSends; ++s)
@@ -835,7 +685,7 @@ public:
     }
 
     // (item 11) POLAR: the name key shows the track's own name and renames it
-    bool namesShared() const { return kind == Kind::Track && modern::appliesTo (page) && modern::live().polar(); }
+    bool namesShared() const { return kind == Kind::Track; }
     void renameTrack()
     {
         auto& proc = page.processor();
@@ -864,7 +714,7 @@ public:
     {
         auto& proc = page.processor();
         const auto& m = proc.song.mixer;
-        if (pol() && kind != Kind::Return && kind != Kind::Master)
+        if (kind != Kind::Return && kind != Kind::Master)
             for (int s = 0; s < kSends; ++s) { const bool pre = kind == Kind::Group ? m.group[index].sendPre[s] : m.ch[index].sendPre[s]; sendPt[s].setButtonText (pre ? "PRE" : "POST"); sendPt[s].setToggleState (pre, juce::dontSendNotification); }
         if (kind == Kind::Group)
         {
@@ -911,13 +761,13 @@ public:
             const auto& s = m.slot (slotIndex (k));
             setSlotBadge (slotBtn[k], fxSlotBadge (proc.song, slotIndex (k)));
             juce::String t = fxShortName (s.type);
-            if (pol() && s.type != FxType::None && s.type != FxType::Plugin)
+            if (s.type != FxType::None && s.type != FxType::Plugin)
                 if (const auto full = juce::String (fxName (s.type)).toUpperCase(); modern::polar::wordsW (modern::live(), full, 13) <= (float) slotBtn[k].getWidth() - modern::live().s (8)) t = full;   // (PW.7: its whole name where the strip has the room)
             if (s.type == FxType::Plugin)
             {
                 // the plug-in's name, cut to fit; "!" when it isn't loaded
                 t = (page.processor().pluginLoaded (slotIndex (k)) ? juce::String() : juce::String ("!")) + juce::String (s.pluginName);
-                const int fit = pol() ? 40 : std::max (3, (int) ((slotBtn[k].getWidth() - Theme::px * 4) / (Theme::px * PixelFont::kCellW)));
+                const int fit = 40;
                 if (t.length() > fit) t = t.substring (0, fit);
             }
             slotBtn[k].setButtonText (t);
@@ -925,13 +775,6 @@ public:
             slotBtn[k].setToggleState (s.active(), juce::dontSendNotification);
         }
         showOverflow();
-        if (! pol() && shownSlots < kChannelInserts)
-        {
-            int hiddenFx = 0;
-            for (int k = shownSlots; k < kChannelInserts; ++k) hiddenFx += m.slot (slotIndex (k)).type != FxType::None;
-            moreBtn.setButtonText (expanded ? "LESS" : "+" + juce::String (kChannelInserts - shownSlots) + (hiddenFx > 0 ? " (" + juce::String (hiddenFx) + ")" : juce::String()));
-            moreBtn.setToggleState (! expanded && hiddenFx > 0, juce::dontSendNotification);
-        }
         if (kind == Kind::Track)
         {
             const auto& c = m.ch[index];
@@ -1071,7 +914,7 @@ public:
             else bar.setMod (bar.value * std::max (0.0f, 1.0f + br.lo), bar.value * std::max (0.0f, 1.0f + br.hi), bar.value * std::max (0.0f, 1.0f + br.now), handle);   // (a multiplier)
         };
         one (send[0], BankCtl::SendA); one (send[1], BankCtl::SendB); one (pan, BankCtl::Pan);
-        if (pol() && fader.modTag + (fader.automated ? "A" : "") != tagShown) { tagShown = fader.modTag + (fader.automated ? "A" : ""); repaint (tagArea.getSmallestIntegerContainer()); }
+        if (fader.modTag + (fader.automated ? "A" : "") != tagShown) { tagShown = fader.modTag + (fader.automated ? "A" : ""); repaint (tagArea.getSmallestIntegerContainer()); }
     }
 
     // (item 39) a diagnostic metering point, named on the meter itself: PRE (before the fader) or INPUT (before EQ and inserts)
@@ -1084,12 +927,10 @@ public:
         const juce::String t = pt == 1 ? "PRE" : "INPUT";
         g.setColour (pc (0xcc101418));
         g.fillRoundedRectangle (r.withSizeKeepingCentre (std::min (r.getWidth(), px * (pt == 1 ? 13.0f : 20.0f)), r.getHeight()), px);
-        if (modern::appliesTo (*this))
         {
             const auto& T = modern::live();
             modern::paint::text (g, t, r, T.label (std::min (r.getHeight() / T.scale * 0.85f, 15.0f)), pc (0xffe0a030), juce::Justification::centred);
         }
-        else PixelFont::drawCentred (g, t, r, px * 0.8f, pc (0xffe0a030));
     }
 
     void paint (juce::Graphics& g) override
@@ -1097,58 +938,26 @@ public:
         const auto& sk = Theme::skin;
         const float px = Theme::px;
         auto r = getLocalBounds().toFloat();
-        if (modern::appliesTo (*this))
+        // (Beta 2) a strip on a plate: the track's colour along its top, the dB readout in a screen, spare rows' words quiet
+        namespace M = modern;
+        const auto& T = M::live();
+        namespace P = M::polar;
+        const bool on = page.pickedStrip() == eqChannel(); const float rad = T.s (4);
+        g.setGradientFill (juce::ColourGradient (P::col::of (0x26303b), 0, 0, P::col::of (0x1b242f), r.getWidth() * 0.35f, r.getHeight(), false)); g.fillRoundedRectangle (r.reduced (0.5f), rad);
+        g.setColour (P::col::of (on ? 0x39d0f2 : 0x44636d)); g.drawRoundedRectangle (r.reduced (on ? 1.0f : 0.5f), rad, on ? 2.0f : 1.0f);
+        g.setColour (inkOf()); g.fillRect (r.withHeight (T.s (3)));
+        g.setColour (P::col::of (0x111a24)); g.fillRoundedRectangle (dbArea, T.s (3));
+        const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e dB") : FaderMeter::dbText (currentDb()) + " dB";
+        M::paint::text (g, level, dbArea, T.label (std::min ({ P::css (18), dbArea.getHeight() / T.scale * 0.76f, dbArea.getWidth() / T.scale * 0.30f })), P::col::of (0x59cbed), juce::Justification::centred);
+        if (inOver > 0) paintKeyBadge (g, dbArea, "IN", pc (0xffe03a3a));
+        if (! destArea.isEmpty()) M::paint::textFit (g, destWords(), destArea, T, false, P::col::of (0xa4b2be), juce::Justification::centred, T.s (P::css (10)));
+        if (! spacerArea.isEmpty()) { g.setColour (P::col::of (0x39414b)); g.fillRoundedRectangle (spacerArea, T.s (3)); g.setColour (P::col::of (0x47505a)); g.drawRoundedRectangle (spacerArea.reduced (0.5f), T.s (3), 1.0f); }
+        if (fader.modTag.isNotEmpty() || fader.automated)
         {
-            // (Beta 2) a strip on a plate: the track's colour along its top, the dB readout in a screen, spare rows' words quiet
-            namespace M = modern;
-            const auto& T = M::live();
-            if (T.polar())
-            {
-                namespace P = M::polar;
-                const bool on = page.pickedStrip() == eqChannel(); const float rad = T.s (4);
-                g.setGradientFill (juce::ColourGradient (P::col::of (0x26303b), 0, 0, P::col::of (0x1b242f), r.getWidth() * 0.35f, r.getHeight(), false)); g.fillRoundedRectangle (r.reduced (0.5f), rad);
-                g.setColour (P::col::of (on ? 0x39d0f2 : 0x44636d)); g.drawRoundedRectangle (r.reduced (on ? 1.0f : 0.5f), rad, on ? 2.0f : 1.0f);
-                g.setColour (inkOf()); g.fillRect (r.withHeight (T.s (3)));
-                g.setColour (P::col::of (0x111a24)); g.fillRoundedRectangle (dbArea, T.s (3));
-                const auto level = currentDb() <= -59.9f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e dB") : FaderMeter::dbText (currentDb()) + " dB";
-                M::paint::text (g, level, dbArea, T.label (std::min ({ P::css (18), dbArea.getHeight() / T.scale * 0.76f, dbArea.getWidth() / T.scale * 0.30f })), P::col::of (0x59cbed), juce::Justification::centred);
-                if (inOver > 0) paintKeyBadge (g, dbArea, "IN", pc (0xffe03a3a));
-                if (! destArea.isEmpty()) M::paint::textFit (g, destWords(), destArea, T, false, P::col::of (0xa4b2be), juce::Justification::centred, T.s (P::css (10)));
-                if (! spacerArea.isEmpty()) { g.setColour (P::col::of (0x39414b)); g.fillRoundedRectangle (spacerArea, T.s (3)); g.setColour (P::col::of (0x47505a)); g.drawRoundedRectangle (spacerArea.reduced (0.5f), T.s (3), 1.0f); }
-                if (fader.modTag.isNotEmpty() || fader.automated)
-                {
-                    const auto tag = (fader.automated ? juce::String ("AUTO") + (fader.modTag.isNotEmpty() ? "  " : "") : juce::String()) + fader.modTag;
-                    M::paint::textFit (g, tag, tagArea, T, false, fader.modTag.isEmpty() ? pc (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
-                }
-                return;
-            }
-            M::paint::plate (g, r, T);
-            g.setColour (fader.colour);
-            g.fillRoundedRectangle (r.reduced (px * 1.5f, 0).withHeight (px * 1.2f).translated (0, px * 0.6f), px * 0.6f);
-            M::paint::well (g, dbArea, T, true);
-            M::paint::text (g, FaderMeter::dbText (currentDb()), dbArea, T.mono (juce::jlimit (8.0f, 18.0f, (dbArea.getHeight() - T.s (4)) / T.scale)), T.accent,   // (CP16 review s4: as large as its row holds)
-                          
-                            juce::Justification::centred);
-            if (inOver > 0) paintKeyBadge (g, dbArea, "IN", pc (0xffe03a3a));   // (item 39: the channel's input overloaded)
-            for (auto& [area, text] : spare)
-                M::paint::text (g, T.caps (text), area, T.labelLight (px * 6.5f), T.muted, juce::Justification::centred, T.letterSpacing);
-            return;
+            const auto tag = (fader.automated ? juce::String ("AUTO") + (fader.modTag.isNotEmpty() ? "  " : "") : juce::String()) + fader.modTag;
+            M::paint::textFit (g, tag, tagArea, T, false, fader.modTag.isEmpty() ? pc (0xffffc45c) : fader.modColour.isTransparent() ? T.mod : fader.modColour, juce::Justification::centred, T.s (P::css (11)));
         }
-        g.setColour (Theme::palFor (*this).panel);
-        g.fillRect (r);
-        Theme::bevel (g, r, true, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-        // colour bar along the top
-        g.setColour (fader.colour);
-        g.fillRect (r.reduced (px).removeFromTop (px * 2));
-        g.setColour (sk.text);
-        // dB readout
-        g.setColour (sk.bg);
-        g.fillRect (dbArea);
-        PixelFont::drawCentred (g, FaderMeter::dbText (currentDb()), dbArea, px, sk.text);
-        Theme::bevel (g, dbArea, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-        // labels in the rows a return / the master don't use
-        for (auto& [area, text] : spare)
-            PixelFont::drawCentred (g, text, area, px, Theme::palFor (*this).faint);
+        return;
     }
 
     // right-click on the strip's name: COPY / PASTE / RESET
@@ -1316,7 +1125,7 @@ public:
         auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (g); return x; };
         auto size = [&] (PixButton& b, float css) { b.getProperties().set ("prvTextH", modern::polar::css (std::min (css, (float) rh / T.scale * 0.64f))); };
         nameBtn.setBounds (take (p.head)); nameRow = nameBtn.getBounds();
-        nameBtn.getProperties().set ("prvOwnFace", true); nameBtn.decorate = [this] (juce::Graphics& gg, juce::Rectangle<float>, const Theme::Palette&) { if (pol()) paintName (gg); };
+        nameBtn.getProperties().set ("prvOwnFace", true); nameBtn.decorate = [this] (juce::Graphics& gg, juce::Rectangle<float>, const Theme::Palette&) { paintName (gg); };
         shownSlots = kChannelInserts; fitsAll = true; expanded = sendsAside = false;
         eqBtn.setVisible (p.racks); moreBtn.setVisible (p.racks && p.slots < kChannelInserts);
         for (int k = 0; k < kChannelInserts; ++k) slotBtn[k].setVisible (p.racks && k < p.slots);
@@ -1374,7 +1183,7 @@ public:
     // COMPACT's one key for inserts 4-8: how many of them hold an effect, and whether any of those is automated or modulated
     void showOverflow()
     {
-        if (! pol() || ! moreBtn.isVisible()) return;
+        if (! moreBtn.isVisible()) return;
         const auto& song = page.processor().song; int n = 0; bool a = false, m = false;
         for (int k = page.stripPlan().slots; k < kChannelInserts; ++k)
         {
@@ -1414,149 +1223,7 @@ public:
 
     void resized() override
     {
-        if (pol()) { layoutPolar(); return; }
-        nameBtn.getProperties().remove ("prvOwnFace"); nameBtn.decorate = nullptr; eqBtn.setVisible (true);
-        for (auto& b : sendPt) b.setVisible (false);
-        const float px = Theme::px;
-        const int gap = std::max (1, (int) std::lround (px * 0.75f));
-        auto r = getLocalBounds().reduced ((int) px * 1, (int) px * 1);
-        r.removeFromTop ((int) (px * 3));
-        // (CP16 review s3 / s4, owner-approved concept cp16_fader_layout) compact rows of fixed unit heights - a larger window makes the FADER
-        // and its meter longer, never the rows: the name and EQ 7.5 units, each insert, send and PAN 6.5, the G1-G8 rows 6, the read-out 6.5,
-        // M / S 7, the fader at least 45. FULL: all 8 inserts; where even that doesn't fit, the rows shrink to 85 % and then the inserts fold
-        // to as many as fit with "+n". FADERS: no insert rack - its room goes to the fader. Every strip has the same height, so every strip
-        // gets the same rows: the faders and the rows stay level across the mixer
-        const bool faders = page.fadersMode();
-        // (the pixel skins' text is 7 cells tall whatever the row, so their rows keep room for it: 8.5 - 9 units)
-        const bool pixelText = ! modern::appliesTo (*this);
-        const float uTop = pixelText ? 9.0f : 7.5f, uIns = pixelText ? 8.5f : 6.5f, uCtl = pixelText ? 8.5f : 6.5f, uG = pixelText ? 8.5f : 6.0f,
-                    uDb = pixelText ? 8.5f : 6.5f, uMs = pixelText ? 9.0f : 7.0f, uFaderMin = 45.0f;
-        auto unitsFor = [&] (int ins, bool more) { return 2 * uTop + (float) (ins + (more ? 1 : 0)) * uIns + (float) (kSends + 1) * uCtl + 2 * uG + uDb + uMs; };
-        auto gapsFor = [&] (int ins, bool more) { return (2 + ins + (more ? 1 : 0) + kSends + 1 + 2 + 2) * gap + 2 * gap; };
-        const int avail = r.getHeight() - (int) std::lround (px * uFaderMin);
-        const int insWanted = faders ? 0 : kChannelInserts;
-        float k = 1.0f;
-        if ((int) std::ceil (unitsFor (insWanted, false) * px) + gapsFor (insWanted, false) > avail)
-            k = juce::jlimit (0.85f, 1.0f, (float) (avail - gapsFor (insWanted, false)) / std::max (1.0f, unitsFor (insWanted, false) * px));
-        auto H = [&] (float u) { return std::max (1, (int) std::lround (u * k * px)); };
-        const int topH = H (uTop), insH = H (uIns), ctlH = H (uCtl), gRowH = H (uG), dbH = H (uDb), msH = H (uMs);
-        auto rowsPx = [&] (int ins, bool more) { return 2 * topH + (ins + (more ? 1 : 0)) * insH + (kSends + 1) * ctlH + 2 * gRowH + dbH + msH + gapsFor (ins, more); };
-        fitsAll = faders || rowsPx (kChannelInserts, false) <= avail;
-        rowHeight = faders ? 0 : insH;
-        spare.clear();
-        auto take = [&] (int h) { auto x = r.removeFromTop (h); r.removeFromTop (gap); return x; };
-        auto gRow = [&] { return take (gRowH); };
-        auto row = [&] { return take (ctlH); };
-        // the keys' text: as large as its row holds (the usual 22 where it fits; never below 11)
-        auto textFit = [&] (juce::Component& b, float widthLimited)
-        {
-            float th = 0.0f;
-            if (modern::appliesTo (*this))
-            {
-                const auto& T = modern::live();
-                const float lim = ((float) b.getHeight() - T.s (4)) / T.scale;
-                if (lim < 22.0f) th = std::max (11.0f, lim);
-            }
-            if (widthLimited > 0) th = th > 0 ? std::min (th, widthLimited) : widthLimited;
-            if (th > 0) b.getProperties().set ("prvTextH", th); else b.getProperties().remove ("prvTextH");
-        };
-        // (CP16 review s4) the sends' and PAN's words the same size as the keys' beside them (they were 60 % of the row)
-        auto barFit = [&] (MiniBar& b)
-        {
-            b.textH = 0.0f;
-            if (! modern::appliesTo (*this)) return;
-            const auto& T = modern::live();
-            b.textH = juce::jlimit (9.0f, 20.0f, ((float) b.getHeight() - T.s (4)) / T.scale);
-        };
-
-        nameBtn.setBounds (take (topH));
-        // (Mac feedback MF-002) a narrow strip (POLAR's ALL 16): its name a size smaller rather than cut ("SEND A", "MASTER")
-        {
-            float widthLimited = 0.0f;
-            if (modern::appliesTo (*this))
-            {
-                const auto& T = modern::live();
-                const float room = (float) nameBtn.getWidth() - T.s (8);
-                const float w = juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (nameBtn.getButtonText()));
-                if (w > room && w > 0) widthLimited = std::max (11.0f, 22.0f * room / w);
-            }
-            textFit (nameBtn, widthLimited);
-        }
-        eqBtn.setBounds (take (topH));   // (CP15 review s3 / s8: a group's, a return's and the master's EQ - the same key as a track's)
-        textFit (eqBtn, 0);
-        r.removeFromTop (gap);
-        {
-            // the insert rack (FULL): all 8, or as many as fit and "+n" - which opens all 8 on every strip until LESS (the sends and pan step
-            // aside while they're open if the fader would otherwise vanish). FADERS: none shown - the inserts still play, untouched
-            int fit = kChannelInserts;
-            if (! fitsAll) { fit = 0; while (fit < kChannelInserts && rowsPx (fit + 1, true) <= avail) ++fit; }
-            expanded = ! faders && ! fitsAll && page.insertsOpen();
-            shownSlots = faders ? 0 : fitsAll ? kChannelInserts : std::max (kLegacyInserts, fit);
-            const int showing = expanded ? kChannelInserts : shownSlots;
-            const int lowerH = (kSends + 1) * (ctlH + gap) + 2 * (gRowH + gap) + dbH + msH + 2 * gap;
-            const bool aside = expanded && r.getHeight() - (kChannelInserts + 1) * (insH + gap) < (int) (px * 15) + lowerH;
-            for (int k2 = 0; k2 < kChannelInserts; ++k2)
-            {
-                slotBtn[k2].setVisible (k2 < showing);
-                if (k2 < showing) slotBtn[k2].setBounds (take (insH));
-                textFit (slotBtn[k2], 0);
-            }
-            moreBtn.setVisible (! faders && ! fitsAll);
-            if (! faders && ! fitsAll) moreBtn.setBounds (take (insH));
-            textFit (moreBtn, 0);
-            sendsAside = aside;
-        }
-        r.removeFromTop (gap);
-        for (int s = 0; s < kSends; ++s)
-        {
-            send[s].setVisible ((kind == Kind::Track || kind == Kind::Group) && ! sendsAside);
-            if (sendsAside) continue;
-            auto sr = row();
-            if (kind == Kind::Track || kind == Kind::Group) { send[s].setBounds (sr); barFit (send[s]); }
-        }
-        pan.setVisible (kind != Kind::Master && ! sendsAside);
-        if (! sendsAside)
-        {
-            auto panRow = row();
-            if (kind != Kind::Master) { pan.setBounds (panRow); barFit (pan); }
-        }
-        // (item 13) G1-G4 / G5-G8 under PAN: four to a row across the strip; "G1" where it reads, else the number alone
-        const bool gKeys = kind != Kind::Master;   // (CP15 review s5: a return's destination too)
-        for (auto& b : groupBtn) b.setVisible (gKeys && ! sendsAside);
-        if (! gKeys && ! sendsAside) { gRow(); gRow(); }   // (the master: the same two rows, so every fader starts level)
-        if (gKeys && ! sendsAside)
-        {
-            const int gGap = std::max (1, gap / 2);
-            for (int rowN = 0; rowN < 2; ++rowN)
-            {
-                auto gr = gRow();
-                const int w = (gr.getWidth() - 3 * gGap) / 4;
-                for (int c = 0; c < 4; ++c)
-                {
-                    auto& b = groupBtn[rowN * 4 + c];
-                    b.setBounds (c < 3 ? gr.removeFromLeft (w) : gr);
-                    if (c < 3) gr.removeFromLeft (gGap);
-                    const juce::String full = "G" + juce::String (rowN * 4 + c + 1), shortT = juce::String (rowN * 4 + c + 1);
-                    const juce::String want = (float) b.getWidth() >= px * 9.0f ? full : shortT;
-                    if (b.getButtonText() != want) b.setButtonText (want);
-                    textFit (b, 0);
-                }
-            }
-        }
-
-        auto bottomRow = [&] (int h) { auto x = r.removeFromBottom (h); r.removeFromBottom (gap); return x; };
-        auto ms = bottomRow (msH);
-        if (kind == Kind::Track || kind == Kind::Group)
-        {
-            const int w = (ms.getWidth() - gap) / 2;
-            muteBtn.setBounds (ms.removeFromLeft (w));
-            ms.removeFromLeft (gap);
-            soloBtn.setBounds (ms);
-        }
-        else if (kind == Kind::Return) muteBtn.setBounds (ms);
-        textFit (muteBtn, 0); textFit (soloBtn, 0);
-        dbArea = bottomRow (dbH).toFloat();
-        fader.setBounds (r);
+        layoutPolar(); return;
     }
 
     MixerPage& page;
@@ -1652,7 +1319,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     modsBtn.onClick = [this] { if (onModulation && integratedPages && modV4Default()) onModulation (! dockBelow); else showMods(); };
     addChildComponent (modsBtn);
     // (owner testing corrections, POLAR) GROUPS: the groups' strips in the mixer (again: back to the tracks); another skin: the GROUPS page
-    groupsBtn.onClick = [this] { if (polarStripTabs()) showGroupsView (! groupsViewShown()); else if (onOpenGroups) onOpenGroups(); };
+    groupsBtn.onClick = [this] { showGroupsView (! groupsViewShown()); };
     addChildComponent (groupsBtn);
     duckBtn.setClickingTogglesState (false);
     duckBtn.onClick = [this] { setDuckPanel (! duckOn); };
@@ -1727,7 +1394,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
     pickMod.onClick = [this] { if (dockFollowHook()) dockFollowHook() (bankFor (kModEqBase + stripPicked)); if (onModulation) onModulation (! dockBelow); };
     for (auto* b : { &bankPrev, &bankNext, &compactBtn, &pickEq, &pickFx, &pickMod }) addChildComponent (*b);
     for (auto* b : { &fullBtn, &fadersBtn }) { b->setClickingTogglesState (false); addChildComponent (*b); }
-    fullBtn.onClick = [this] { if (polar()) setCompact (false); setFadersMode (false); };
+    fullBtn.onClick = [this] { setCompact (false); setFadersMode (false); };
     fadersBtn.onClick = [this] { setFadersMode (true); };
     fullBtn.setToggleState (! stripFaders, juce::dontSendNotification);
     fadersBtn.setToggleState (stripFaders, juce::dontSendNotification);
@@ -1959,7 +1626,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         if (auto* pe = proc.pluginAt (fxSlot))
             proc.pluginHost.openEditor (pe->instance(), slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1) + ": "
                                                + juce::String (proc.song.mixer.slot (fxSlot).pluginName));
-        else if (onStatus) onStatus (polar() ? "THIS PLUG-IN ISN'T LOADED - RIGHT-CLICK ITS SLOT: REPLACE" : "THIS PLUG-IN ISN'T LOADED - PICK ANOTHER WITH PLUG-IN...");
+        else if (onStatus) onStatus ("THIS PLUG-IN ISN'T LOADED - RIGHT-CLICK ITS SLOT: REPLACE");
     };
     pluginList.getNumRows = [this] { return (int) pluginChoices.size(); };
     pluginList.getRowText = [this] (int r) { return PluginSearchBar::rowText (pluginChoices[(size_t) r]); };
@@ -2108,7 +1775,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         fxTabBtn[k].onClick = [this, k] { if (! pickingEffect && ! browsingPlugins && tabSlot (k) >= 0) { if (fxView()) openInstrumentFx (chInstrument, k); else openEffect (tabSlot (k)); } };
         fxTabBtn[k].onRightClick = [this, k] { if (tabSlot (k) >= 0) slotMenu (tabSlot (k)); };   // (items 5 + 36)
         // (PW.8 D, docs/design/approved-polar-direct-insert-loading-2026-12-26) an empty one double-clicked: the effects to load into it
-        fxTabBtn[k].onDoubleClick = [this, k] { if (polar() && tabSlot (k) == fxSlot) loadIntoEmpty(); };
+        fxTabBtn[k].onDoubleClick = [this, k] { if (tabSlot (k) == fxSlot) loadIntoEmpty(); };
         addChildComponent (fxTabBtn[k]);
     }
     detachBtn.onClick = [this] { setDetached (PluginEditorArea::floatingOnly ? true : ! slotDetached (fxSlot)); };   // (M-9: OPEN - its window, where it was)
@@ -2145,7 +1812,7 @@ MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
         resized(); repaint();
     };
     // (Test Build 5 review, NEW-040 / NEW-041) an editor too big for the page tries the expanded view (EXPAND) before its window
-    editorArea.canExpand = [this] { return ! polar() && ! expanded && fxView() && ! browsingPlugins && proc.song.mixer.slot (fxSlot).type == FxType::Plugin; };
+    editorArea.canExpand = [this] { return false; };
     editorArea.expandPage = [this] (bool on) { setEditorExpanded (on); };
 
     showStrips();
@@ -2431,9 +2098,9 @@ bool MixerPage::openPluginWindow (int slot)
 }
 
 // (PW.8 D) the slots of the insert page shown, whoever they belong to (POLAR; another skin: an instrument's, as before)
-int MixerPage::tabCount() const { return currentPage != Page::Effect ? 0 : fxView() ? kInstInserts : polar() ? insertCount (slotPlace (fxSlot).owner) : 0; }
+int MixerPage::tabCount() const { return currentPage != Page::Effect ? 0 : fxView() ? kInstInserts : insertCount (slotPlace (fxSlot).owner); }
 int MixerPage::tabSlot (int k) const { if (k < 0 || k >= tabCount()) return -1; const auto p = slotPlace (fxSlot); return slotNumber (p.owner, p.index, k); }
-bool MixerPage::emptySlotShown() const { return polar() && currentPage == Page::Effect && ! pickingEffect && ! browsingPlugins && ! fxPresetsShowing() && proc.song.mixer.slot (fxSlot).type == FxType::None; }
+bool MixerPage::emptySlotShown() const { return currentPage == Page::Effect && ! pickingEffect && ! browsingPlugins && ! fxPresetsShowing() && proc.song.mixer.slot (fxSlot).type == FxType::None; }
 bool MixerPage::loadIntoEmpty() { if (! emptySlotShown()) return false; showEffectMenu(); return true; }
 
 void MixerPage::replaceEffect (int slot) { openEffect (slot); showEffectMenu(); }   // (items 5 + 36: the slot menu's REPLACE...)
@@ -2442,37 +2109,17 @@ void MixerPage::effectPresets (int slot) { openEffect (slot); showPresetMenu(); 
 void MixerPage::setPickingEffect (bool on)
 {
     pickingEffect = on; fxTiles.setVisible (on);
-    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (polar() && (on || browsingPlugins)); fxKind[k].setToggleState (k == (on ? 0 : 1), juce::dontSendNotification); }
+    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible ((on || browsingPlugins)); fxKind[k].setToggleState (k == (on ? 0 : 1), juce::dontSendNotification); }
     if (on) { browsingPlugins = false; resized(); refreshEffect(); if (onPageShown) onPageShown(); fxTiles.toFront (false); for (auto& b : fxKind) b.toFront (false); fxTiles.grabKeyboardFocus(); }
 }
 
 void MixerPage::showEffectMenu()
 {
-    if (polar())
-    {
-        std::vector<TilePage::Tile> tiles;
-        for (int c = 0; c < (int) FxCategory::Count; ++c) for (auto t : fxTypesIn ((FxCategory) c)) tiles.push_back ({ juce::String (fxName (t)), juce::String (fxCategoryName ((FxCategory) c)) + ": " + effectInfo (t), (int) t });
-        tiles.push_back ({ "EMPTY", "NO EFFECT IN THIS INSERT", (int) FxType::None });
-        fxTiles.open (std::move (tiles), (int) proc.song.mixer.slot (fxSlot).type, "BUILT-IN EFFECTS", "LOAD EFFECT", "SEARCH EFFECTS");
-        setPickingEffect (true); return;
-    }
-    juce::Component::SafePointer<MixerPage> safe (this);
-    std::vector<MenuItem> groups;
-    for (int c = 0; c < (int) FxCategory::Count; ++c)
-    {
-        const auto cat = (FxCategory) c;
-        groups.push_back ({ juce::String (fxCategoryName (cat)) + "...", [safe, cat]
-        {
-            if (! safe) return;
-            std::vector<MenuItem> items;
-            for (auto t : fxTypesIn (cat))
-                items.push_back ({ effectInfo (t), [safe, t] { if (safe) safe->chooseType (t); } });
-            showMenu (juce::String (fxCategoryName (cat)), std::move (items));
-        } });
-    }
-    groups.push_back ({ "PLUG-IN (VST3 / AU)...", [safe] { if (safe) safe->showPluginList (true); } });
-    groups.push_back ({ "EMPTY (NO EFFECT)", [safe] { if (safe) safe->chooseType (FxType::None); } });
-    showMenu ("EFFECT FOR " + slotOwner (fxSlot) + " INSERT " + juce::String (insertOfSlot (fxSlot) + 1), std::move (groups));
+    std::vector<TilePage::Tile> tiles;
+    for (int c = 0; c < (int) FxCategory::Count; ++c) for (auto t : fxTypesIn ((FxCategory) c)) tiles.push_back ({ juce::String (fxName (t)), juce::String (fxCategoryName ((FxCategory) c)) + ": " + effectInfo (t), (int) t });
+    tiles.push_back ({ "EMPTY", "NO EFFECT IN THIS INSERT", (int) FxType::None });
+    fxTiles.open (std::move (tiles), (int) proc.song.mixer.slot (fxSlot).type, "BUILT-IN EFFECTS", "LOAD EFFECT", "SEARCH EFFECTS");
+    setPickingEffect (true); return;
 }
 
 void MixerPage::showPresetMenu()
@@ -2929,7 +2576,7 @@ void MixerPage::refreshFxChrome()
         {
             const auto& sl = proc.song.mixer.slot (tabSlot (k));
             setSlotBadge (fxTabBtn[k], fxSlotBadge (proc.song, tabSlot (k)));
-            fxTabBtn[k].setButtonText ((polar() && sl.type == FxType::None ? "+ " : "") + juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
+            fxTabBtn[k].setButtonText ((sl.type == FxType::None ? "+ " : "") + juce::String (k + 1) + ": " + (sl.type == FxType::None ? juce::String ("EMPTY") : sl.type == FxType::Plugin ? juce::String (sl.pluginName).toUpperCase() : juce::String (fxName (sl.type))));
             fxTabBtn[k].setToggleState (tabSlot (k) == fxSlot, juce::dontSendNotification);
             fxTabBtn[k].onAccent = tabSlot (k) == fxSlot ? Theme::skin.accentSel : juce::Colours::transparentBlack;
         }
@@ -2988,32 +2635,13 @@ void MixerPage::paintSignalPath (juce::Graphics& g)
                             { "UTILITY", in.hasUtility() }, { "EQ", in.hasEq() } };
     for (int k = 0; k < kInstInserts; ++k) { const auto& sl = proc.song.mixer.inst[chInstrument][k]; st.push_back ({ "FX " + juce::String (k + 1), sl.active() }); }
     st.push_back ({ "MIXER", true });
-    if (T.polar())
-    {
-        namespace P = M::polar; const float aw = T.s (18), kw = (sigPathArea.getWidth() - aw * (float) (st.size() - 1)) / (float) st.size(); auto a = sigPathArea;
-        for (size_t i = 0; i < st.size(); ++i)
-        {
-            M::State ks; P::key (g, a.removeFromLeft (kw), T, st[i].name, st[i].on, M::KeyKind::Normal, ks, P::css (12));
-            if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8"), a.removeFromLeft (aw), T.label (P::css (12)), P::col::soft, juce::Justification::centred);
-        }
-        return;
-    }
-    const float px = Theme::px, arrowW = px * 8;
-    const float w = (sigPathArea.getWidth() - arrowW * (float) (st.size() - 1)) / (float) st.size();
-    auto r = sigPathArea.withSizeKeepingCentre (sigPathArea.getWidth(), std::min (sigPathArea.getHeight(), px * 11));
-    // (the words as big as fit every key: the longest one decides)
-    float fh = std::min (r.getHeight() * 0.56f, px * 6.5f);
-    for (const auto& x : st)
-        while (fh > px * 3.0f && juce::GlyphArrangement::getStringWidth (T.mono (fh), x.name) > w - px * 2) fh -= px * 0.25f;
-    const auto f = T.mono (fh);
+    namespace P = M::polar; const float aw = T.s (18), kw = (sigPathArea.getWidth() - aw * (float) (st.size() - 1)) / (float) st.size(); auto a = sigPathArea;
     for (size_t i = 0; i < st.size(); ++i)
     {
-        auto key = r.removeFromLeft (w);
-        g.setColour (st[i].on ? T.accent.withAlpha (0.20f) : juce::Colours::transparentBlack); g.fillRoundedRectangle (key, px);
-        g.setColour (st[i].on ? T.accent : T.muted); g.drawRoundedRectangle (key.reduced (0.5f), px, std::max (1.0f, px * 0.4f));
-        M::paint::text (g, st[i].name, key, f, st[i].on ? T.text : T.muted, juce::Justification::centred);
-        if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x86\x92"), r.removeFromLeft (arrowW), f, T.muted, juce::Justification::centred);
+        M::State ks; P::key (g, a.removeFromLeft (kw), T, st[i].name, st[i].on, M::KeyKind::Normal, ks, P::css (12));
+        if (i + 1 < st.size()) M::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8"), a.removeFromLeft (aw), T.label (P::css (12)), P::col::soft, juce::Justification::centred);
     }
+    return;
 }
 
 bool MixerPage::showsInstrumentPage() const
@@ -3174,7 +2802,7 @@ void MixerPage::updateVisibility()
     fullBtn.setVisible (strip);
     fadersBtn.setVisible (strip);
     {
-        const bool pl = strip && polar(); const bool gv = stripPage == kGroupsView; const int w = stripWidthNow(), nt0 = std::max (1, proc.song.numTracks);
+        const bool pl = strip; const bool gv = stripPage == kGroupsView; const int w = stripWidthNow(), nt0 = std::max (1, proc.song.numTracks);
         for (int k = 0; k < 3; ++k) { widthKey[k].setVisible (pl && (k < 2 || (! gv && nt0 > 8))); widthKey[k].setToggleState (k == w || (gv && k == std::min (w, 1)), juce::dontSendNotification); }
         widthKey[2].setButtonText ("ALL " + juce::String (nt0));
         for (auto* b : { &bankPrev, &bankNext, &compactBtn, &pickEq, &pickFx, &pickMod }) b->setVisible (pl);
@@ -3200,30 +2828,28 @@ void MixerPage::updateVisibility()
     prevBtn.setVisible (! strip && ! insPage && ! mods);
     nextBtn.setVisible (! strip && ! insPage && ! mods);
     const int nt = proc.song.numTracks;
-    const bool tabs = polarStripTabs();
-    if (! tabs && stripPage > 1) stripPage = 0;   // (MF-002: ALL is POLAR's; another skin starts at 1-8 - and has the GROUPS page, not the view)
     if (nt <= 8 && stripPage != kGroupsView) stripPage = 0;
     groupsBtn.setToggleState (stripPage == kGroupsView, juce::dontSendNotification);
-    stripPageBtn.setVisible (strip && nt > 8 && ! tabs);
+    stripPageBtn.setVisible (false);
     stripPageBtn.setButtonText (stripPage == 0 ? "TRACKS 9-" + juce::String (nt) + " " + juce::String::charToString ((juce::juce_wchar) 1)
                                                : juce::String::charToString ((juce::juce_wchar) 8) + " TRACKS 1-8");
     for (int v = 0; v < 3; ++v)
     {
-        stripTab[v].setVisible (strip && nt > 8 && tabs && ! polar());   // (PW.7: 4 WIDE / 8 CHANNELS / ALL 16 and < > in their place)
+        stripTab[v].setVisible (false);   // (PW.7: 4 WIDE / 8 CHANNELS / ALL 16 and < > in their place)
         stripTab[v].setToggleState (stripPage == v, juce::dontSendNotification);   // (none lit on the GROUPS view)
     }
     stripTab[1].setButtonText ("9-" + juce::String (nt));
     stripTab[2].setButtonText ("ALL " + juce::String (nt));
     for (int i = 0; i < (int) strips.size(); ++i)
         strips[(size_t) i]->setVisible (strip && (i < kMixTracks ? stripShown (i) && stripPage != kGroupsView
-                                                  : i >= kFirstGroupStrip ? stripPage == kGroupsView && (! polar() || stripWidthNow() != 0 || (i - kFirstGroupStrip) / 4 == groupBank4) : true));
+                                                  : i >= kFirstGroupStrip ? stripPage == kGroupsView && (stripWidthNow() != 0 || (i - kFirstGroupStrip) / 4 == groupBank4) : true));
     eqGraph.setVisible (ch);
     if (! fx) { instSpectrum.setVisible (false); instSpectrum.setInstrument (-1); }
     for (auto* c : std::initializer_list<juce::Component*> { &ptType, &ptOn, &ptRemove, &eqSpecBtn, &ptFreq, &ptGain, &ptQ, &eqFlatBtn,
                                                              &eqBypassBtn, &eqABtn, &eqBBtn, &eqABMenuBtn, &eqPresetBtn })
         c->setVisible (ch);
-    for (auto& d : eqDial) d.setVisible (ch && polar() && eqOnlyPage());
-    if (ch && polar() && eqOnlyPage()) for (auto* b : { &ptFreq, &ptGain, &ptQ }) b->setVisible (false);
+    for (auto& d : eqDial) d.setVisible (ch && eqOnlyPage());
+    if (ch && eqOnlyPage()) for (auto* b : { &ptFreq, &ptGain, &ptQ }) b->setVisible (false);
     for (int k = 0; k < kChannelInserts; ++k) chInsert[k].setVisible (ch && ! eqOnlyPage() && (chInstrument < 0 || k < kInstInserts));   // (an instrument has 4)
     const bool eqOnly = trackEqOnly();   // (item 12)
     for (auto& s : chSend) s.setVisible (ch && ! insPage && ! eqOnly);
@@ -3237,7 +2863,7 @@ void MixerPage::updateVisibility()
     sigPathBtn.setVisible (fxPage);
     refreshFxChrome();
     learner.cancel();
-    effectBtn.setVisible (fx && ! polar()); presetBtn.setVisible (fx);
+    effectBtn.setVisible (false); presetBtn.setVisible (fx);
     for (auto* c : std::initializer_list<juce::Component*> { &pluginBtn, &rescanBtn, &editPluginBtn, &listCloseBtn, &pluginList,
                                                              &learnTrackBox, &learnABtn, &learnBBtn })
         c->setVisible (false);   // (the effect page shows the ones it needs)
@@ -3351,7 +2977,6 @@ GateStepEditor& MixerPage::gateStepEditor() { return devMods->gateEditor(); }
 bool MixerPage::polarDevice() const
 {
     if (currentPage != Page::Effect || browsingPlugins || fxSlot < 0 || fxSlot >= kTotalSlots) return false;
-    if (! (modern::appliesTo (*this) && modern::live().polar())) return false;
     return isBuiltinFx (proc.song.mixer.slot (fxSlot).type);
 }
 
@@ -3368,20 +2993,20 @@ void MixerPage::refreshEffect()
     const bool isPlugin = s.type == FxType::Plugin;
     const bool fx = currentPage == Page::Effect;
     pluginBtn.setToggleState (isPlugin || browsingPlugins, juce::dontSendNotification);
-    pluginBtn.setVisible (fx && ! polar());
+    pluginBtn.setVisible (false);
     const bool learnable = fx && ! browsingPlugins && s.type != FxType::None;
     learnTrackBox.setVisible (learnable); learnABtn.setVisible (learnable); learnBBtn.setVisible (learnable);
     modulateBtn.setVisible (learnable);
     modulateBtn.setToggleState (learner.armed && learner.what == 2, juce::dontSendNotification);
     learnABtn.setToggleState (learner.armed && learner.what == 0, juce::dontSendNotification);
     learnBBtn.setToggleState (learner.armed && learner.what == 1, juce::dontSendNotification);
-    if (! fx || ! polar()) pickingEffect = false;
+    if (! fx) pickingEffect = false;
     fxTiles.setVisible (pickingEffect);
-    pickCancelBtn.setVisible (fx && polar() && (pickingEffect || browsingPlugins));
-    for (auto& b : fxKind) b.setVisible (fx && polar() && (pickingEffect || browsingPlugins));
+    pickCancelBtn.setVisible (fx && (pickingEffect || browsingPlugins));
+    for (auto& b : fxKind) b.setVisible (fx && (pickingEffect || browsingPlugins));
     pluginList.setVisible (fx && browsingPlugins);
     pluginSearch.setVisible (fx && browsingPlugins);
-    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && (polar() ? isBuiltinFx (s.type) : ! dockBelow));
+    instSpectrum.setVisible (fx && ! browsingPlugins && isInstrumentSlot (fxSlot) && isBuiltinFx (s.type));
     if (! instSpectrum.isVisible()) instSpectrum.setInstrument (-1);
     rescanBtn.setVisible (fx && browsingPlugins);
     listCloseBtn.setVisible (fx && browsingPlugins);
@@ -3453,7 +3078,7 @@ void MixerPage::showPluginList (bool show)
 {
     browsingPlugins = show;
     if (show) { pickingEffect = false; fxTiles.setVisible (false); }
-    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (show && polar()); fxKind[k].setToggleState (k == 1, juce::dontSendNotification); }
+    for (int k = 0; k < 2; ++k) { fxKind[k].setVisible (show); fxKind[k].setToggleState (k == 1, juce::dontSendNotification); }
     if (show)
     {
         refreshPluginList();
@@ -3807,13 +3432,11 @@ void MixerPage::tick()
             const uint32_t age = me.uiBlocks.load (std::memory_order_relaxed) - me.uiFxEffAt[fxSlot].load (std::memory_order_relaxed);
             const bool live = s.type != FxType::Plugin && age < 16 && me.uiFxEffAt[fxSlot].load (std::memory_order_relaxed) != 0;
             const float eff = live ? me.uiFxEff[fxSlot][i].load (std::memory_order_relaxed) : -1.0f;
-            const bool polar = modern::appliesTo (*this) && modern::live().polar();
-            const bool moved = polar && live && std::abs (eff - s.p[i]) > 0.002f;   // (automation alone: a marker, no range)
+            const bool moved = live && std::abs (eff - s.p[i]) > 0.002f;   // (automation alone: a marker, no range)
             const bool preview = BankPreview::get().live (proc, bankFor (fxSlot));   // (M-10: stopped, PREVIEW on - the bank's sources, not the engine's)
             if ((any || moved) && s.type != FxType::Plugin)
                 param[i]->setMod (juce::jlimit (0.0f, 1.0f, s.p[i] + lo), juce::jlimit (0.0f, 1.0f, s.p[i] + hi),
-                                  ! polar ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)        // (other skins: as before)
-                                          : preview && any ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)
+                                  preview && any ? juce::jlimit (0.0f, 1.0f, s.p[i] + now)
                                           : live ? juce::jlimit (0.0f, 1.0f, eff) : -2.0f);   // (POLAR: the engine's value; -2: none now)
             else param[i]->setMod (-1, -1, -1);
             dressModKnob (proc, *param[i], fxSlot, i);   // (PW.6)
@@ -4008,142 +3631,7 @@ juce::String MixerPage::effectInfo (FxType t)
 
 void MixerPage::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this)) { paintModern (g); return; }
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    g.fillAll (Theme::palFor (*this).panel);
-    {
-        // (the strips' title gives way to DUCK... and LOW-END CHECK: the instrument's name goes first, then the rest)
-        auto t = pageTitle();
-        const int room = (int) (titleArea.getWidth() / (px * PixelFont::kCellW));
-        if (currentPage == Page::Strips && t.length() > room)
-        {
-            const int i = proc.editorState.instrument;
-            t = "MIXER  KEYS " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " OCT " + juce::String (proc.editorState.octave) + delayText();
-            if (t.length() > room) t = "MIXER";
-        }
-        PixelFont::drawLeft (g, t, titleArea, px, Theme::palFor (*this).ink);
-    }
-
-    if (currentPage == Page::Strips)
-    {
-        if (Theme::outlined())   // (v1.01) each strip on a pane of its own
-            for (auto& st : strips)
-                if (st != nullptr && st->isVisible())
-                    Theme::outlineBox (g, st->getBounds().toFloat().expanded (px * 0.6f), {}, Theme::palFor (*this));
-        if (lowEndOn) paintLowEnd (g);
-        if (duckOn) paintDuck (g);
-        return;
-    }
-    if (currentPage == Page::Channel)
-    {
-        {
-            const auto& q = const_cast<MixerPage*> (this)->curEq();
-            const int b = eqGraph.selected;
-            Theme::panelBox (g, bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"), Theme::palFor (*this));
-        }
-        Theme::panelBox (g, chInsertsBox, chInstrument >= 0 ? "BUILT-IN EFFECTS" : "INSERTS", Theme::palFor (*this));
-        if (chInstrument >= 0)
-        {
-            // how the instrument's sound goes through
-            Theme::panelBox (g, chSendsBox, "IN THIS ORDER", Theme::palFor (*this));
-            auto r = chSendsBox.reduced (px * 3);
-            r.removeFromTop (px * 10);
-            const auto& in = proc.song.instruments[(size_t) chInstrument];
-            const bool plug = in.isPlugin();
-            juce::StringArray lines { plug ? "1 THE PLUG-IN" : "1 THE SAMPLE",
-                                      in.volEnv.on || in.filter != FilterType::Off ? "2 FILTER, ENVELOPES" : "2 FILTER, ENVELOPES (OFF)",
-                                      in.hasUtility() ? "3 UTILITY" : "3 UTILITY (OFF)",
-                                      in.hasEq() ? "4 THIS EQ" : "4 THIS EQ (FLAT)",
-                                      "5 THESE EFFECTS", "6 ITS MIXER TRACK" };
-            const float lh = px * 11;
-            for (auto& l : lines)
-            {
-                if (r.getHeight() < lh) break;
-                auto fitT = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
-                PixelFont::drawLeft (g, fitT (l, r.getWidth()), r.removeFromTop (lh), px, l.contains ("(") ? Theme::palFor (*this).faint : Theme::palFor (*this).ink);
-            }
-            if (! chMacroBox.isEmpty()) Theme::panelBox (g, chMacroBox, "MACROS", Theme::palFor (*this));
-            return;
-        }
-        if (eqOnlyPage()) return;   // (item 12 / CP15 review s7: an EQ page - a group's, a return's, the master's on any skin)
-        Theme::panelBox (g, chSendsBox, "SENDS AND FADER", Theme::palFor (*this));
-        Theme::panelBox (g, chAutoBox, "AUTOMATION KNOBS", Theme::palFor (*this));
-        {
-            auto fitT = [px] (juce::String t, float w) {
-                const int n0 = std::max (4, (int) (w / (px * PixelFont::kCellW)));
-                if (t.length() > n0 && t.contains (": ") && t.indexOf (": ") != t.lastIndexOf (": "))   // "A (V): PLUG: PARAM" -> "A (V): PARAM"
-                    t = t.upToFirstOccurrenceOf (": ", true, false) + t.fromLastOccurrenceOf (": ", false, false);
-                const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
-            const auto& a = proc.song.mixer.trackAuto[chTrack][0];
-            const auto& b = proc.song.mixer.trackAuto[chTrack][1];
-            PixelFont::drawLeft (g, fitT ("A (V): " + (a.valid() ? juce::String (a.name) : juce::String ("NOT SET")), chAutoA.getWidth() - px * 2), chAutoA.withTrimmedLeft (px), px, a.valid() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
-            PixelFont::drawLeft (g, fitT ("B (J): " + (b.valid() ? juce::String (b.name) : juce::String ("NOT SET")), chAutoB.getWidth() - px * 2), chAutoB.withTrimmedLeft (px), px, b.valid() ? Theme::palFor (*this).ink : Theme::palFor (*this).faint);
-        }
-        return;
-    }
-    if (currentPage == Page::Mods) return;   // (the MODULATION page draws itself)
-    // effect page: parameter names next to the controls are in the sliders; info line
-    const auto& s = proc.song.mixer.slot (fxSlot);
-    g.setColour (sk.bg);
-    g.fillRect (fxInfoArea);
-    Theme::bevel (g, fxInfoArea, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-    auto fit = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
-    juce::String info = browsingPlugins ? juce::String ("DOUBLE-CLICK A PLUG-IN TO LOAD IT") : effectInfo (s.type);
-    PixelFont::drawCentred (g, fit (info, fxInfoArea.getWidth() - px * 4), fxInfoArea, px, sk.text);
-
-    if (! browsingPlugins && s.type != FxType::None)
-    {
-        auto fitL = [px] (juce::String t, float w) { const int n = std::max (4, (int) (w / (px * PixelFont::kCellW))); return t.length() > n ? t.substring (0, n - 2) + ".." : t; };
-        const int tr = learnTrackBox.getValue() - 1;
-        const auto& a = proc.song.mixer.trackAuto[tr][0];
-        const auto& b = proc.song.mixer.trackAuto[tr][1];
-        const juce::String t = learner.armed ? juce::String ("MOVE A CONTROL, OR CLICK BYPASS")
-                             : [&] {
-                                   const int room = (int) (learnInfoArea.getWidth() / (px * PixelFont::kCellW)) / 2 - 4;
-                                   return "A: " + (a.valid() ? shortTargetName (a.name, room) : juce::String ("-"))
-                                        + "  B: " + (b.valid() ? shortTargetName (b.name, room) : juce::String ("-")); }();
-        PixelFont::drawLeft (g, fitL (t, learnInfoArea.getWidth()), learnInfoArea, px, Theme::palFor (*this).ink);
-    }
-    if (pickingEffect) return;
-    if (browsingPlugins)
-    {
-        PluginSearchBar::polarListBox (g, pluginList.getBounds().toFloat(), "PLUG-IN EFFECTS");
-        const auto st = proc.pluginHost.scanStatus();
-        const juce::String t = proc.pluginHost.isScanning() || st.isNotEmpty() ? st
-                             : juce::String ((int) pluginChoices.size()) + (pluginSearch.query.isNotEmpty() || pluginSearch.favouritesOnly ? " FOUND" : " EFFECT PLUG-INS")
-                               + " - RIGHT-CLICK ONE TO STAR IT";
-        PixelFont::drawLeft (g, fit (t, listStatusArea.getWidth()), listStatusArea, px, Theme::palFor (*this).ink);
-    }
-    else if (s.type == FxType::Plugin)
-    {
-        // which plug-in, and whether it's running
-        auto r = pluginInfoArea;
-        const float lh = px * 11;
-        juce::PluginDescription d;
-        const bool known = proc.pluginHost.findDescription (s.pluginKey, d);
-        auto* pe = proc.pluginAt (fxSlot);
-        juce::StringArray lines;
-        lines.add (juce::String (s.pluginName));
-        if (known) lines.add ("BY " + d.manufacturerName.toUpperCase() + "  -  " + (d.pluginFormatName == "AudioUnit" ? juce::String ("AU") : d.pluginFormatName.toUpperCase()));
-        if (pe != nullptr)
-        {
-            const int lat = pe->instance().getLatencySamples();
-            const double sr = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
-            lines.add (lat > 0 ? "LATENCY " + juce::String (lat * 1000.0 / sr, 1) + " MS - COMPENSATED" : juce::String ("NO LATENCY"));
-        }
-        else
-        {
-            const auto err = proc.pluginHost.lastError (s.pluginKey);
-            lines.add ("MISSING: " + (err.isNotEmpty() ? err : juce::String ("NOT LOADED")));
-            lines.add ("AUDIO PASSES THROUGH; ITS SETTINGS ARE KEPT IN THE SONG");
-        }
-        for (auto& l : lines)
-        {
-            auto row = r.removeFromTop (lh);
-            PixelFont::drawLeft (g, fit (l, row.getWidth()), row, px, (&l == &lines.getReference (0)) ? Theme::palFor (*this).ink : Theme::palFor (*this).ink);
-        }
-    }
+    paintModern (g); return;
 }
 
 // (Beta 2) the mixer in MUTATOR / POLAR: the same areas and words as the retro paint above, drawn with the design system -
@@ -4173,7 +3661,7 @@ void MixerPage::paintModern (juce::Graphics& g)
     const auto& T = M::live();
     const float px = Theme::px;
     M::paint::window (g, getLocalBounds().toFloat(), T);
-    if (T.polar() && currentPage != Page::Strips)
+    if (currentPage != Page::Strips)
     {
         juce::String after; const auto t = polarTitle (after);
         g.fillAll (T.window);
@@ -4181,7 +3669,6 @@ void MixerPage::paintModern (juce::Graphics& g)
         if (currentPage == Page::Effect) { paintEffectPolar (g); return; }
     }
     // (Test Build 4, Feature Update 5) POLAR: an instrument's EQ / FX page in the page area is a module of its own, as the side panels are
-    if (T.polar() && insetInWindow() && false) M::paint::plate (g, getLocalBounds().toFloat().reduced (T.s (2)), T);
     const auto f = T.label (px * 7.0f);
     const auto body = T.labelLight (px * 7.0f);
     auto fits = [&] (juce::String t, float w, const juce::Font& font)
@@ -4199,7 +3686,7 @@ void MixerPage::paintModern (juce::Graphics& g)
     };
     // (Test Build 6, WP4 / PG-027) POLAR: a built-in effect's knobs in a module of their own, its border in the effect's
     // restrained accent (the modular border's strength; the selected control keeps the stronger cyan light)
-    if (T.polar() && ! fxKnobGrid.isEmpty() && (param[0]->isVisible() || paramToggle[0]->isVisible()))
+    if (! fxKnobGrid.isEmpty() && (param[0]->isVisible() || paramToggle[0]->isVisible()))
     {
         const auto type = proc.song.mixer.slot (fxSlot).type;
         const auto accent = fxAccent (type, T.onRim);
@@ -4235,22 +3722,7 @@ void MixerPage::paintModern (juce::Graphics& g)
             }
         }
     }
-    if (! T.polar())
-    {
-        auto t = pageTitle();
-        const auto big = T.label (std::min (titleArea.getHeight() * 0.9f, px * 9.0f));
-        if (currentPage == Page::Strips && juce::GlyphArrangement::getStringWidth (big, t) > titleArea.getWidth())
-        {
-            const int i = proc.editorState.instrument;
-            t = "MIXER  KEYS " + juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2) + " OCT " + juce::String (proc.editorState.octave) + delayText();
-            if (juce::GlyphArrangement::getStringWidth (big, t) > titleArea.getWidth()) t = "MIXER";
-        }
-        auto f = big;   // (CP16 review s4) a narrow window: "MIXER" a size smaller rather than cut
-        const float w = juce::GlyphArrangement::getStringWidth (f, T.caps (t));
-        if (w > titleArea.getWidth() && w > 0) f = f.withHeight (std::max (f.getHeight() * 0.5f, f.getHeight() * titleArea.getWidth() / w));
-        M::paint::text (g, T.caps (t), titleArea, f, T.accent, juce::Justification::centredLeft, T.letterSpacing);
-    }
-    if (currentPage == Page::Strips && T.polar())
+    if (currentPage == Page::Strips)
     {
         namespace P = M::polar;
         g.fillAll (T.window);
@@ -4279,7 +3751,7 @@ void MixerPage::paintModern (juce::Graphics& g)
         {
             const auto& q = curEq();
             const int b = eqGraph.selected;
-            if (T.polar() && eqOnlyPage()) { M::polar::module (g, bandBox, T); M::polar::moduleHeading (g, bandBox.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, b >= 0 && q.band[b].used ? juce::String::fromUTF8 ("EQ \xc2\xb7 POINT ") + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ")); }
+            if (eqOnlyPage()) { M::polar::module (g, bandBox, T); M::polar::moduleHeading (g, bandBox.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, b >= 0 && q.band[b].used ? juce::String::fromUTF8 ("EQ \xc2\xb7 POINT ") + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ")); }
             else box (bandBox, b >= 0 && q.band[b].used ? "EQ POINT " + juce::String (b + 1) + " OF " + juce::String (q.points()) : juce::String ("EQ"));
         }
         if (eqOnlyPage()) return;   // (the EQ page: the EQ only - an instrument's, and under POLAR a track's: item 12)
@@ -4386,8 +3858,8 @@ void MixerPage::resized()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
     auto r = getLocalBounds().reduced (gap);
 
-    if (polar() && currentPage == Page::Strips) { layoutStripsPolar (getLocalBounds()); return; }
-    if (polar() && currentPage != Page::Strips)
+    if (currentPage == Page::Strips) { layoutStripsPolar (getLocalBounds()); return; }
+    if (currentPage != Page::Strips)
     {
         layoutHeadPolar (r);
         if (currentPage == Page::Channel) layoutChannel (r); else if (currentPage == Page::Mods) modPage->setBounds (r); else layoutEffect (r);
@@ -4402,10 +3874,8 @@ void MixerPage::resized()
         // (CP16 review s4) each key as wide as its words need (POLAR's condensed type; the pixel skins' cells otherwise); in a window too
         // narrow for them all the right-hand keys take their short names, so FULL / FADERS, the tabs and the title keep their room
         const juce::String mp = meterPt == 0 ? "POST" : meterPt == 1 ? "PRE" : "INPUT";
-        const bool mod = modern::appliesTo (*this);
         auto keyW = [&] (const juce::String& words, int chars)
         {
-            if (! mod) return charsW (chars);
             const auto& T = modern::live();
             return (int) std::ceil (juce::GlyphArrangement::getStringWidth (T.label (22.0f), T.caps (words)) + T.s (30));
         };
@@ -4666,7 +4136,7 @@ bool MixerPage::stripShown (int track) const
 {
     const int nt = proc.song.numTracks;
     if (track < 0 || track >= nt) return false;
-    if (polar() && stripPage < 2 && stripWidthNow() == 0) return track / 4 == juce::jlimit (0, (nt - 1) / 4, stripBank4);   // (PW.7: 4 WIDE)
+    if (stripPage < 2 && stripWidthNow() == 0) return track / 4 == juce::jlimit (0, (nt - 1) / 4, stripBank4);   // (PW.7: 4 WIDE)
     return nt <= 8 || stripPage == 2 || track / 8 == stripPage;   // (MF-002: ALL - every track)
 }
 
@@ -4685,7 +4155,7 @@ bool MixerPage::polarStripTabs() const { return modern::appliesTo (*this) && mod
 
 void MixerPage::setStripView (int v)
 {
-    v = juce::jlimit (0, polarStripTabs() ? kGroupsView : 1, v);
+    v = juce::jlimit (0, kGroupsView, v);
     if (proc.song.numTracks <= 8 && v != kGroupsView) v = 0;
     stripPage = v;
     updateVisibility();
@@ -4763,7 +4233,7 @@ void MixerPage::setFadersMode (bool faders)
     prefs().setValue ("mixerFadersView", faders); prefs().saveIfNeeded();
     fullBtn.setToggleState (! faders, juce::dontSendNotification);
     fadersBtn.setToggleState (faders, juce::dontSendNotification);
-    if (polar()) { fullBtn.setToggleState (! faders && ! stripCompact, juce::dontSendNotification); compactBtn.setToggleState (! faders && stripCompact, juce::dontSendNotification); }
+    fullBtn.setToggleState (! faders && ! stripCompact, juce::dontSendNotification); compactBtn.setToggleState (! faders && stripCompact, juce::dontSendNotification);
     for (auto& st : strips) { st->resized(); st->refresh(); }
     resized();
     repaint();
@@ -4931,27 +4401,11 @@ void MixerPage::layoutStrips (juce::Rectangle<int> r)
     for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Track || s->kind == MixStrip::Kind::Group)) shown.push_back (s.get());
     for (auto& s : strips) if (s->isVisible() && (s->kind == MixStrip::Kind::Return || s->kind == MixStrip::Kind::Master)) shown.push_back (s.get());
     if (shown.empty()) return;
-    if (polar())
-    {
-        planStrips (r.getHeight());
-        deck->show (r, plan.height, true);
-        const float g5 = modern::live().s (5), ww = ((float) deck->stripsWidth() - g5 * (float) (shown.size() - 1)) / (float) shown.size(); float xx = 0;
-        for (auto* s : shown) { s->setBounds (juce::roundToInt (xx), -deck->scroll(), juce::roundToInt (xx + ww) - juce::roundToInt (xx), plan.height); s->resized(); xx += ww + g5; }
-        return;
-    }
-    deck->show (getLocalBounds(), 0, false);
-    // a little space between the tracks (or groups), the returns and the master
-    const int groups = 2;
-    const int n = (int) shown.size();
-    const int w = (r.getWidth() - gap * (n - 1) - gap * 3 * groups) / n;
-    int x = r.getX();
-    for (auto* s : shown)
-    {
-        if (s->kind == MixStrip::Kind::Return && s->index == 0) x += gap * 3;   // before the returns
-        if (s->kind == MixStrip::Kind::Master) x += gap * 3;
-        s->setBounds (x, r.getY(), w, r.getHeight());
-        x += w + gap;
-    }
+    planStrips (r.getHeight());
+    deck->show (r, plan.height, true);
+    const float g5 = modern::live().s (5), ww = ((float) deck->stripsWidth() - g5 * (float) (shown.size() - 1)) / (float) shown.size(); float xx = 0;
+    for (auto* s : shown) { s->setBounds (juce::roundToInt (xx), -deck->scroll(), juce::roundToInt (xx + ww) - juce::roundToInt (xx), plan.height); s->resized(); xx += ww + g5; }
+    return;
 }
 
 int MixerPage::eqDockTarget() const
@@ -4982,7 +4436,7 @@ void MixerPage::layoutEqPolar (juce::Rectangle<int> r)
 
 void MixerPage::layoutChannel (juce::Rectangle<int> r)
 {
-    if (polar() && eqOnlyPage()) { layoutEqPolar (r); return; }
+    if (eqOnlyPage()) { layoutEqPolar (r); return; }
     const float px = Theme::px;
     const int rowH = (int) (px * 11);
     const int gap = (int) std::max (2.0f, px * 1.5f);
@@ -5408,319 +4862,6 @@ void MixerPage::paintEffectPolar (juce::Graphics& g)
 
 void MixerPage::layoutEffect (juce::Rectangle<int> r)
 {
-    if (polar()) { layoutEffectPolar (r); return; }
-    fxKnobGrid = {};
-    grMeterArea = {};
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11);
-    const int bigH = (int) (px * 15);
-    const int gap = (int) std::max (2.0f, px * 1.5f);
-    const float cw = insetInWindow() ? 0.72f : 1.0f;   // (PG-021: beside the panels, as on the EQ / FX page)
-    auto charsW = [px, cw] (int chars) { return (int) (px * 6 * chars * cw + px * 4); };
-
-    if (fxView()) layoutFxChrome (r);
-    if (expandedNow())
-    {
-        // (Checkpoint 13 review) the expanded editor view: the rows under DETACH fold away - the editor has their room
-        fxInfoArea = {}; learnInfoArea = {};
-        editPluginBtn.setBounds ({});
-        const bool note = slotDetached (fxSlot) || editorArea.tooBig() || proc.pluginAt (fxSlot) == nullptr;
-        editorArea.setBounds (r);
-        pluginInfoArea = note ? r.removeFromTop (rowH * 4).toFloat() : juce::Rectangle<float>();
-        return;
-    }
-    auto types = r.removeFromTop (rowH);
-    effectBtn.setBounds (types.removeFromLeft (std::min (charsW (28), types.getWidth() - charsW (22) - gap * 4))); types.removeFromLeft (gap * 2);
-    presetBtn.setBounds (types.removeFromLeft (charsW (10))); types.removeFromLeft (gap * 2);
-    pluginBtn.setBounds (types.removeFromLeft (charsW (10)));
-    // (PW.6) an instrument's FX page with the dock under it (tabs, macros and signal path share the height): BYPASS, DEFAULTS and the effect's words go in the same row: the knobs get the height
-    const bool oneRow = dockBelow && fxView() && types.getWidth() > charsW (8) * 2 + gap * 8;
-    if (! oneRow) r.removeFromTop (gap * 2);
-    if (oneRow) types.removeFromLeft (gap * 2);
-    auto row2 = oneRow ? types : r.removeFromTop (rowH);
-    bypassBtn.setBounds (row2.removeFromLeft (charsW (8))); row2.removeFromLeft (gap);
-    defaultsBtn.setBounds (row2.removeFromLeft (charsW (8))); row2.removeFromLeft (gap * 3);
-    fxInfoArea = row2.toFloat();
-    r.removeFromTop (gap * 2);
-    if (! browsingPlugins && proc.song.mixer.slot (fxSlot).type != FxType::None)
-    {
-        auto row3 = r.removeFromTop (rowH);
-        learnTrackBox.setBounds (row3.removeFromLeft (learnTrackBox.preferredWidth (px))); row3.removeFromLeft (gap * 2);
-        learnABtn.setBounds (row3.removeFromLeft (charsW (16))); row3.removeFromLeft (gap);
-        learnBBtn.setBounds (row3.removeFromLeft (charsW (16))); row3.removeFromLeft (gap * 2);
-        modulateBtn.setBounds (row3.removeFromRight (charsW (8))); row3.removeFromRight (gap * 2);
-        learnInfoArea = row3.toFloat();
-        r.removeFromTop (gap * 2);
-    }
-    r.removeFromTop (gap);
-
-    if (browsingPlugins)
-    {
-        auto bottom = r.removeFromBottom (rowH);
-        rescanBtn.setBounds (bottom.removeFromLeft (charsW (6))); bottom.removeFromLeft (gap);
-        listCloseBtn.setBounds (bottom.removeFromRight (charsW (18))); bottom.removeFromRight (gap);
-        listStatusArea = bottom.toFloat().withTrimmedLeft ((float) gap);
-        r.removeFromBottom (gap);
-        pluginSearch.setBounds (r.removeFromTop (rowH));
-        r.removeFromTop (gap);
-        pluginList.setBounds (r);
-        return;
-    }
-    // an instrument's own effect: that instrument's spectrum along the bottom (MOD-V4 B: not while the modulation dock is under the page)
-    if (isInstrumentSlot (fxSlot) && ! dockBelow)
-    {
-        instSpectrum.setBounds (r.removeFromBottom ((int) (px * 22)));
-        r.removeFromBottom (gap * 2);
-    }
-    const auto& s = proc.song.mixer.slot (fxSlot);
-    if (s.type == FxType::Plugin && ! fxView() && paramList.isVisible())   // (PW.6: a mixer insert's plug-in - its five dials, as an instrument's)
-    {
-        editPluginBtn.setBounds (r.removeFromTop ((int) (px * 11)).removeFromLeft ((int) (px * 80)));
-        r.removeFromTop (gap);
-        paramList.setBounds (r); paramList.setTarget (fxSlot); paramList.toFront (false);
-        pluginInfoArea = {};
-        return;
-    }
-    if (s.type == FxType::Plugin && fxView())
-    {
-        // (Test Build 4, PG-022) the plug-in's own editor here (ATTACH), or a note that it is in its window (DETACH)
-        editPluginBtn.setBounds ({});
-        editorArea.setBounds (r);
-        if (PluginEditorArea::floatingOnly)
-        {
-            // (MOD-V4 C, M-9) the editor floats: its parameters here - search, LEARN, right-click MAP MODULATION / AUTOMATE
-            paramList.setBounds (r);
-            paramList.setTarget (fxSlot);
-            paramList.toFront (false);
-            pluginInfoArea = {};
-            return;
-        }
-        const bool note = slotDetached (fxSlot) || editorArea.tooBig() || proc.pluginAt (fxSlot) == nullptr;
-        pluginInfoArea = note ? r.removeFromTop ((int) (px * 11) * 4).toFloat() : juce::Rectangle<float>();
-        return;
-    }
-    if (s.type == FxType::Plugin)
-    {
-        editPluginBtn.setBounds (r.removeFromTop (bigH).withWidth (charsW (20)));
-        r.removeFromTop (gap * 3);
-        pluginInfoArea = r.removeFromTop ((int) (px * 11) * 4).toFloat();
-        return;
-    }
-    const auto& ps = fxParams (s.type);
-    const int n = std::min ((int) ps.size(), kFxParams);
-    if (modern::appliesTo (*this) && modern::live().polar())
-    {
-        // (Test Build 4, PG-022 / WP5, the approved rotary style) POLAR: each control a knob in a grid, its name over it and its
-        // value and unit under it; on / off controls lit keys in the grid. Ranges, defaults and what they do: as before.
-        // (Production Workflow D1, owner 20 Dec 2026 - supersedes TB6 D4 option B; PG-028) adaptive sizes: the knobs take the room
-        // the page has. The modulation section keeps its body under them; in the height left, the dial is the largest between
-        // kFxDialMin and kFxDialMax units for which every control of this effect fits - few controls, big knobs (concept A);
-        // a full effect, smaller ones, never under the minimum (then, as before, all cells shrink with the window). The columns
-        // spread across the width, each cell at most half again its knob's width, the grid centred. Name / value rows: UI units
-        r = r.withTrimmedLeft ((int) (px * 6)).withTrimmedRight ((int) (px * 4)).withTrimmedTop ((int) (px * 4)).withTrimmedBottom ((int) (px * 3));   // (room for the module border)
-        auto cellFor = [&] (float unit, float dial, int& w, int& h)
-        {
-            w = (int) (unit * std::max (dial / 0.9f + 6.0f, 38.0f));
-            h = (int) (unit * (dial / 0.9f + 19.5f));
-        };
-        int areaW = r.getWidth();   // (the knobs' width: the page's, or its left part beside the modulation section)
-        auto colsFor = [&] (int w) { return std::max (1, (areaW + gap * 2) / (w + gap * 2)); };
-        // in reading order; an on / off key takes two cells when its words need them ("THRU-ZERO: OFF"), a knob one
-        // (Mac feedback MF-001) MORPH: the LFO SHAPE selector after LFO DEPTH - three cells, beside the LFO's other controls
-        int order[kFxParams], no = 0;
-        for (int i = 0; i < n; ++i) if (! (s.type == FxType::Morph && i == kMorphLfoShape)) order[no++] = i;
-        if (s.type == FxType::Morph && n > kMorphLfoShape)
-        {
-            int at = 0;
-            while (at < no && order[at] != 6) ++at;   // (LFO DEPTH)
-            if (at >= no) order[no++] = kMorphLfoShape;
-            else { for (int j = no; j > at + 1; --j) order[j] = order[j - 1]; order[at + 1] = kMorphLfoShape; ++no; }
-        }
-        // the cells this effect needs, in reading order (an on / off key two when its words need them, MORPH's selector three)
-        auto rowsFor = [&] (int w, int cols, int& widest)
-        {
-            int c = 0, k = 0, cells = 0; widest = 0;
-            auto place = [&] (int span) { span = std::min (span, cols); if (c + span > cols) { c = 0; ++k; } c += span; cells += span; widest = std::max (widest, c); };
-            for (int oi = 0; oi < no; ++oi)   // (the placement's own order - MORPH's selector after LFO DEPTH)
-            {
-                const int i = order[oi];
-                if (ps[(size_t) i].hidden) continue;
-                if (i == kMorphLfoShape && s.type == FxType::Morph && lfoShape->isVisible()) { place (3); continue; }
-                place (ps[(size_t) i].toggle && cols >= 2 && charsW (12) > w ? 2 : 1);
-            }
-            if (s.type == FxType::Compressor) place (1);
-            return cells == 0 ? 0 : k + 1;
-        };
-        // the largest dial (in 0.5-unit steps) for which the controls fit an area
-        auto bestDial = [&] (int w, int h, float& out)
-        {
-            const int keepW = areaW; areaW = w;
-            bool ok = false;
-            for (float d = kFxDialMax; d >= kFxDialMin - 0.01f && ! ok; d -= 0.5f)
-            {
-                int cw = 0, ch = 0, wd = 0; cellFor (px, d, cw, ch);
-                if (rowsFor (cw, colsFor (cw), wd) * (ch + gap * 2) - gap * 2 <= h) { out = d; ok = true; }
-            }
-            areaW = keepW;
-            return ok;
-        };
-        const auto page = r;
-        const bool mods = devMods->isVisible();
-        const int modsPref = mods ? devMods->preferredHeight() : 0, modsGap = gap * 3 + (int) (px * 3);
-        // under the knobs (as before), the modulation section taking at most half the page's height ...
-        // (item 1: never less than the least that shows its controls - half the page can be less than that)
-        const int stackModsH = mods ? std::min (modsPref, std::max ({ page.getHeight() / 2, (int) (px * 15), devMods->minimumHeight() })) + modsGap : 0;
-        float dStack = 0.0f, dSide = 0.0f;
-        const bool okStack = ! fxDialFixed && bestDial (page.getWidth(), page.getHeight() - stackModsH, dStack);
-        // ... or beside them (concept A), the modulation section at the right at its full height, when the page is wide enough
-        const int modW = std::max ({ (int) (px * 140), page.getWidth() * 40 / 100, mods ? devMods->preferredWidth() : 0 });
-        const int sideW = page.getWidth() - modW - gap * 4;
-        // (the knobs within two thirds of the page's height, as the approved item 1 proof; item 1 validation: where they can't, the
-        // whole height - beside the section they take nothing from it)
-        const bool okSide = ! fxDialFixed && mods && sideW >= (int) (px * 38)
-                            && (bestDial (sideW, std::min (page.getHeight(), std::max (modsPref, page.getHeight() * 2 / 3)), dSide)
-                                || bestDial (sideW, page.getHeight(), dSide));
-        fxModsBeside = okSide && (! okStack || dSide > dStack + 0.01f);
-        int cellW = 0, cellH = 0, widest = 1;
-        float unit = px, dial = kFxDialMin;
-        // ... else under them with the least the section needs to show its controls (two rows of its smallest knobs: item 1) ...
-        float dLeast = 0.0f;
-        const int leastModsH = mods ? devMods->minimumHeight() + modsGap : 0;
-        const bool okLeast = ! fxDialFixed && mods && ! okStack && ! okSide && bestDial (page.getWidth(), page.getHeight() - leastModsH, dLeast);
-        // ... else (a crowded page) the knobs first, the modulation section keeping at least its header under them, as before D1
-        float dCrowd = 0.0f;
-        const int crowdModsH = mods ? (int) (px * 15) + modsGap : 0;
-        const bool okCrowd = ! fxDialFixed && ! okStack && ! okSide && ! okLeast && bestDial (page.getWidth(), page.getHeight() - crowdModsH, dCrowd);
-        if (fxModsBeside) { dial = dSide; areaW = sideW; cellFor (unit, dial, cellW, cellH); }
-        else if (okStack) { dial = dStack; cellFor (unit, dial, cellW, cellH); }
-        else if (okLeast) { dial = dLeast; cellFor (unit, dial, cellW, cellH); }
-        else if (okCrowd)
-        {
-            // (item 1) a modulator on the section's tab: the knobs as large as leaves the section one row of its knobs (graph, knobs,
-            // MORE...), else at the minimum - the section having all that is left
-            float dRow = 0.0f;
-            const bool withMod = devMods->modulator() >= 0;
-            dial = ! withMod ? dCrowd : bestDial (page.getWidth(), page.getHeight() - devMods->rowHeight() - modsGap, dRow) ? dRow : kFxDialMin;
-            cellFor (unit, dial, cellW, cellH);
-        }
-        else
-        {
-            // no room even at the minimum: the minimum (D4-B's 12 units for the before / after shots) and, as before, every cell
-            // smaller with the window - now by the rows this effect really needs (an on / off key's two cells, MORPH's selector)
-            dial = fxDialFixed ? fxDialUnits : kFxDialMin;
-            cellFor (unit, dial, cellW, cellH);
-            int wd = 0;
-            const int rowsNow = fxDialFixed ? (kFxParams + colsFor (cellW) - 1) / colsFor (cellW) : rowsFor (cellW, colsFor (cellW), wd);
-            const int need = rowsNow * (cellH + gap * 2) - gap * 2;
-            // (the minimum is kept: the knobs shrink below it only when they can't fit the page itself; the modulation section
-            // then has what is left under them, as before D1)
-            // (M-5: the largest scale whose own rows fit - narrower cells take more columns, so fewer rows than at full size; the single
-            //  shrink by the full-size rows left rows of the page empty and the knobs smaller than needed)
-            if (need > r.getHeight() && need > 0 && ! fxDialFixed)
-            {
-                float s = 1.0f;
-                for (; s > 0.5f; s -= 0.01f)
-                {
-                    int w2 = 0, h2 = 0, wd2 = 0; cellFor (px * s, dial, w2, h2);
-                    if (rowsFor (w2, colsFor (w2), wd2) * (h2 + gap * 2) - gap * 2 <= r.getHeight()) break;
-                }
-                // (never smaller than the single shrink, which always fits: its rows are the full-size cells')
-                unit = px * std::max ({ 0.5f, s, (float) r.getHeight() / (float) need }); cellFor (unit, dial, cellW, cellH);
-            }
-            else if (need > r.getHeight() && need > 0) { unit = px * std::max (0.5f, (float) r.getHeight() / (float) need); cellFor (unit, dial, cellW, cellH); }
-        }
-        fxDialNow = dial * unit / px;
-        devMods->setDialCap (std::max (DeviceModPanel::kModDialMin, fxDialNow));   // (D1: the section's knobs never larger than these)
-        fxLayoutTier = juce::String (fxModsBeside ? "beside" : okStack ? "stack" : okLeast ? "least" : okCrowd ? "crowd" : "minimum") + " page " + page.toString()
-                       + " modsPref " + juce::String (modsPref) + " stackModsH " + juce::String (stackModsH) + " leastModsH " + juce::String (leastModsH)
-                       + " dials " + juce::String (dStack, 1) + "/" + juce::String (dSide, 1) + "/" + juce::String (dLeast, 1) + "/" + juce::String (dCrowd, 1);
-        r = r.withWidth (areaW);
-        const int toggleW = cellW;   // (an on / off key's span is decided on this, here and in rowsFor)
-        int cols = colsFor (cellW);
-        if (! fxDialFixed)
-        {
-            // balanced rows: the fewest columns that keep the same number of rows (4 controls on two rows: 2 + 2, not 3 + 1)
-            const int rowsN = rowsFor (cellW, cols, widest);
-            for (int c = 1; c < cols; ++c) if (rowsFor (cellW, c, widest) == rowsN) { cols = c; break; }
-        }
-        rowsFor (cellW, cols, widest);
-        if (! fxDialFixed)
-        {
-            // spread: the columns used share the width, a cell at most 1.5 x its knob's; the grid centred in its area
-            const int used = std::max (1, std::min (cols, widest));
-            const int spread = std::min ((areaW + gap * 2) / used - gap * 2, cellW * 3 / 2);
-            if (spread > cellW) cellW = spread;
-            const int gridW = used * cellW + (used - 1) * gap * 2;
-            if (gridW < areaW) r = r.withTrimmedLeft ((areaW - gridW) / 2).withWidth (gridW);
-        }
-        int c = 0, k = 0;
-        for (int oi = 0; oi < no; ++oi)
-        {
-            const int i = order[oi];
-            if (ps[(size_t) i].hidden) continue;   // (Test Build 6: the GATE's steps have their own editor)
-            if (i == kMorphLfoShape && s.type == FxType::Morph && lfoShape->isVisible())
-            {
-                const int span = std::min (3, cols);
-                if (c + span > cols) { c = 0; ++k; }
-                const auto cell = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2), cellW * span + gap * 2 * (span - 1), cellH);
-                lfoShape->setBounds (cell);
-                fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
-                c += span;
-                continue;
-            }
-            const bool tog = ps[(size_t) i].toggle;
-            const int span = tog && cols >= 2 && charsW (12) > toggleW ? 2 : 1;   // (as rowsFor counted it: the knob's own width, not the spread one)
-            if (c + span > cols) { c = 0; ++k; }
-            const auto cell = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2),
-                                                    cellW * span + gap * 2 * (span - 1), cellH);
-            param[i]->rotary = true; param[i]->knob = true;   // (dragged up / down, as a knob)
-            param[i]->dialPx = dial * unit / px;              // (PixSlider: the dial at this many units, its labels px * 8)
-            if (tog) paramToggle[i]->setBounds (cell.withSizeKeepingCentre (std::min (cell.getWidth(), charsW (12)), rowH + (int) px * 4));
-            else param[i]->setBounds (cell);
-            fxKnobGrid = fxKnobGrid.isEmpty() ? cell : fxKnobGrid.getUnion (cell);
-            c += span;
-        }
-        if (s.type == FxType::Compressor)
-        {
-            // (Test Build 6, WP7) the gain reduction meter: one more cell, in the module with the knobs
-            if (c + 1 > cols) { c = 0; ++k; }
-            grMeterArea = juce::Rectangle<int> (r.getX() + c * (cellW + gap * 2), r.getY() + k * (cellH + gap * 2), cellW, cellH);
-            fxKnobGrid = fxKnobGrid.isEmpty() ? grMeterArea : fxKnobGrid.getUnion (grMeterArea);
-        }
-        // (Test Build 6, WP8) under the knobs, never changing their size: the modulation section (with the GATE's steps as
-        // its first tab while a TREMOLO's GATE is on) - its fixed body when there is room, else as much as fits
-        if (devMods->isVisible() && fxModsBeside)
-        {
-            // (PG-028, concept A) beside the knobs: the page's right part, from the knobs' top, at its full body
-            const auto side = page.withTrimmedLeft (areaW + gap * 4);
-            // (D1, item 1) up to what it uses at this width: its knobs and graph grow with the room (DeviceModPanel::heightFor)
-            devMods->setBounds (side.withHeight (std::min (side.getHeight(), std::max (modsPref, devMods->heightFor (side.getWidth())))));
-            layoutModsExpanded (page);
-            return;
-        }
-        auto below = page.withTop (fxKnobGrid.isEmpty() ? page.getY() : fxKnobGrid.getBottom() + gap * 3);
-        if (devMods->isVisible())
-        {
-            below.removeFromTop ((int) (px * 3));   // (clear of the module border)
-            devMods->setBounds (below.withHeight (std::min (below.getHeight(), devMods->heightFor (below.getWidth()))));   // (D1: with the room it has)
-        }
-        layoutModsExpanded (page);
-        return;
-    }
-    for (int i = 0; i < n; ++i) { param[i]->rotary = false; param[i]->knob = false; }
-    // up to 6 in one column; more in two side by side (Test Build 6: a hidden control takes no row)
-    int shown[kFxParams], nv = 0;
-    for (int i = 0; i < n; ++i) if (! ps[(size_t) i].hidden) shown[nv++] = i;
-    const int cols = nv > 6 ? 2 : 1, perCol = (nv + cols - 1) / std::max (1, cols);
-    auto area = r.withWidth (std::min (r.getWidth(), cols == 1 ? charsW (72) : charsW (140)));
-    const int colW = (area.getWidth() - (cols - 1) * gap * 4) / cols;
-    for (int j = 0; j < nv; ++j)
-    {
-        const int i = shown[j];
-        const int c = j / std::max (1, perCol), k = j % std::max (1, perCol);
-        auto row = juce::Rectangle<int> (area.getX() + c * (colW + gap * 4), area.getY() + k * (bigH + gap * 2), colW, bigH);
-        if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (row.withWidth (charsW (14)));
-        else param[i]->setBounds (row);
-    }
+    layoutEffectPolar (r); return;
 }
 } // namespace prv::ui

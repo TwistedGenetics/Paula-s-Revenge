@@ -415,7 +415,7 @@ bool ModPage::overviewShown() const { return overview != nullptr && overview->is
 void ModPage::refresh()
 {
     if (overviewShown()) overview->refresh();
-    allSettingsBtn.setVisible (modV4Default() && polar() && mixer.songModulatorEffect (sel) >= 0);   // (M-5: the V4 default folds the TB6 section away)
+    allSettingsBtn.setVisible (modV4Default() && mixer.songModulatorEffect (sel) >= 0);   // (M-5: the V4 default folds the TB6 section away)
     const auto& md = cur();
     const int bank = shownBank();
     for (int i = 0; i < kMods; ++i)
@@ -466,15 +466,13 @@ void ModPage::refresh()
         auto& r = *rows[k];
         const auto& rt = md.route[k];
         const bool v = rt.valid();
-        const bool knobs = polar();
-        if (r.name.isVisible() != v || r.knob.isVisible() != (v && knobs)) layoutChanged = true;
-        r.name.setVisible (v); r.amount.setVisible (v && ! knobs); r.remove.setVisible (v && ! knobs); r.knob.setVisible (v && knobs);
+        if (r.name.isVisible() != v || r.knob.isVisible() != v) layoutChanged = true;
+        r.name.setVisible (v); r.amount.setVisible (false); r.remove.setVisible (false); r.knob.setVisible (v);
         if (! v) continue;
         r.amount.setValue ((rt.amount + 1.0f) * 0.5f);
         r.amount.defaultValue = 0.75f;
         r.knob.setValue ((rt.amount + 1.0f) * 0.5f);
         r.knob.defaultValue = 0.75f;
-        if (knobs)
         {
             // "TRACK 1 TAPE ECHO: FEEDBACK": the owner on the key, the control on the knob
             const juce::String full (rt.name);
@@ -483,7 +481,6 @@ void ModPage::refresh()
             r.knob.setLabel (colon > 0 ? full.substring (colon + 2) : juce::String ("AMOUNT"));
             r.name.textScale = 0.62f;
         }
-        else { r.name.setButtonText (juce::String (rt.name)); r.name.textScale = 1.0f; }
     }
     addBtn.setEnabled (md.routes() < kModRoutes);
     if (layoutChanged) resized();
@@ -521,7 +518,6 @@ void ModPage::paint (juce::Graphics& g)
         }
         else g.fillRect (in.withWidth (in.getWidth() * juce::jlimit (0.0f, 1.0f, v)));
     };
-    if (polar())
     {
         // (owner, 13 Dec 2026) the FX device's modules: a recessed band, its border in POLAR's modulation colour
         namespace M = modern;
@@ -582,7 +578,7 @@ void ModPage::resized()
     auto r = getLocalBounds();
     // the list: 16 at a time (D8), the banks above them, then (when all are in use) the reason no new one can be added
     auto list = r.removeFromLeft (charsW (31));
-    const int extra = kModBanks > 1 ? (polar() ? 5 : 4) : 2;   // (the banks' row, the capacity line, SMOOTH FX MOVES, OVERVIEW; POLAR: MIXER MODULATION whole too - cut short in the other skins until their alignment)
+    const int extra = kModBanks > 1 ? 5 : 2;   // (the banks' row, the capacity line, SMOOTH FX MOVES, OVERVIEW; POLAR: MIXER MODULATION whole too - cut short in the other skins until their alignment)
     const int lh = std::min (rowH, (list.getHeight() - gap * (kModsShown - 1 + extra * 2)) / (kModsShown + extra));
     if (kModBanks > 1)
     {
@@ -620,41 +616,7 @@ void ModPage::resized()
     const auto& ps = modParams (md.source);
     const int n = std::min ((int) ps.size(), kModParams);
     paramsFrame = {}; routesFrame = {};
-    if (polar()) { layoutPolar (r, n); return; }
-    for (int i = 0; i < kModParams; ++i) { param[i]->rotary = false; param[i]->knob = false; }   // (another skin: as before)
-    // its controls (up to 6, in a column)
-    auto area = r.withWidth (std::min (r.getWidth(), charsW (72)));
-    for (int i = 0; i < n; ++i)
-    {
-        auto row = area.removeFromTop (bigH); area.removeFromTop (gap * 2);
-        if (ps[(size_t) i].toggle) paramToggle[i]->setBounds (row.withWidth (charsW (14)));
-        else param[i]->setBounds (row);
-    }
-    r.removeFromTop (n * (bigH + gap * 2) + gap);
-    stepsArea = {};
-    if (md.source == ModSource::Stepper) { stepsArea = r.removeFromTop ((int) (px * 36)).withWidth (std::min (r.getWidth(), charsW (100))).toFloat(); r.removeFromTop (gap * 3); }
-    if (md.source == ModSource::Macro)
-    {
-        auto row = r.removeFromTop (rowH);
-        macroInfo = row.removeFromLeft (charsW (15)).toFloat();
-        macroTrack.setBounds (row.removeFromLeft (macroTrack.preferredWidth (px))); row.removeFromLeft (gap * 2);
-        macroA.setBounds (row.removeFromLeft (charsW (11))); row.removeFromLeft (gap);
-        macroB.setBounds (row.removeFromLeft (charsW (11)));
-        r.removeFromTop (gap * 3);
-    }
-    // its targets
-    auto head = r.removeFromTop (rowH);
-    addBtn.setBounds (head.removeFromRight (charsW (13)));
-    routesHead = head.toFloat();
-    r.removeFromTop (gap * 2);
-    for (int k = 0; k < kModRoutes; ++k)
-    {
-        auto row = r.removeFromTop (rowH); r.removeFromTop (gap);
-        auto& rw = *rows[k];
-        rw.remove.setBounds (row.removeFromRight (charsW (1) + gap)); row.removeFromRight (gap);
-        rw.amount.setBounds (row.removeFromRight (std::min (charsW (24), row.getWidth() / 3))); row.removeFromRight (gap * 2);
-        rw.name.setBounds (row);
-    }
+    layoutPolar (r, n); return;
 }
 
 // (Test Build 6, owner 13 Dec 2026) POLAR: the selected modulator's controls as the FX device's knobs and keys in its cells

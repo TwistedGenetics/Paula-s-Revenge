@@ -603,7 +603,7 @@ void BreakPage::mouseDoubleClick (const juce::MouseEvent& e)
 bool BreakPage::keyPressed (const juce::KeyPress& k)
 {
     if ((k.getKeyCode() == juce::KeyPress::deleteKey || k.getKeyCode() == juce::KeyPress::backspaceKey) && selectedMarker > 0)
-        return deleteMarker (selectedMarker) || true;
+        return deleteMarker (selectedMarker);
     if ((k.getKeyCode() == juce::KeyPress::leftKey || k.getKeyCode() == juce::KeyPress::rightKey) && selectedMarker > 0)
     {
         // nudge the picked marker (Shift: further)

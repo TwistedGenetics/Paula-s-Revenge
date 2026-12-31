@@ -79,7 +79,7 @@ void Theme::setSkinId (SkinId shownId)
     k.noteBars = id == SkinId::Prism;
     k.colourNotes = id == SkinId::Prism2 || id == SkinId::Boombox;
     k.wash = id == SkinId::Aurora || id == SkinId::Boombox || id == SkinId::DarkII || id == SkinId::GlassII || id == SkinId::Polar;
-    k.colourNotes = k.colourNotes || id == SkinId::Mutator || id == SkinId::Polar;
+    k.colourNotes = true;
     k.knobStyle = id == SkinId::Mutator ? 1 : id == SkinId::Polar ? 2 : 0;
     k.ledTitles = id == SkinId::Mutator;
     k.emboss = k.angledRail = k.edgeGlow = id == SkinId::Polar;
@@ -344,7 +344,7 @@ void Theme::setSkinId (SkinId shownId)
     k.presentation = presentationOf (shownId);
     skin = k;
     PixelFont::polar = shownId == SkinId::Polar || shownId == SkinId::PolarHeritage;   // (PW.7: the approved type)
-    PixelFont::smooth = k.smoothType;
+    PixelFont::smooth = true;
     PixelFont::sans = k.sans;
     // the chrome colours everything else draws with
     paper = chromePal.paper; panel = chromePal.panel; light = chromePal.light; shadow = chromePal.shadow; ink = chromePal.ink;
@@ -496,7 +496,6 @@ const Theme::PanelSkin* Theme::panelSkinFor (const juce::Component& c)
 const Theme::Palette& Theme::palFor (const juce::Component& c)
 {
     if (const auto* ps = panelSkinFor (c)) return ps->pal;
-    if (! skin.dark) return lightPalette();
     for (auto* p = &c; p != nullptr; p = p->getParentComponent())
         if (p->getProperties().contains ("prvDarkPage")) return darkPalette();
     return lightPalette();
@@ -509,92 +508,28 @@ void Theme::bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, flo
     r = juce::Rectangle<float> (snap (r.getX()), snap (r.getY()), snap (r.getWidth()), snap (r.getHeight()));
     const float hair = 1.0f / deviceScale;
     if (PixelFont::polar) { g.setColour (juce::Colour (raised ? 0xff465561 : 0xff3f4857)); g.drawRoundedRectangle (r.reduced (hair * 0.5f), std::min (modern::live().s (3), r.getHeight() * 0.5f), hair); return; }
-    if (skin.custom() && ! raised)
+    if (! raised)
     {
         // MUTATOR / POLAR: a sunken thing is a screen / a well (its face drawn by whoever filled it: just the edges)
-        if (skin.ledTitles) { g.setColour (juce::Colour (0xff2b2b2b)); g.drawRoundedRectangle (r, std::min (px * 1.2f, r.getHeight() * 0.5f), hair); }
-        else
-        {
-            g.setColour (juce::Colour (0xff0a0c10)); g.drawRoundedRectangle (r, std::min (px * 0.8f, r.getHeight() * 0.5f), hair);
-            g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRect (r.getX() + px, r.getBottom() + hair, r.getWidth() - px * 2, hair);
-        }
+        g.setColour (juce::Colour (0xff0a0c10)); g.drawRoundedRectangle (r, std::min (px * 0.8f, r.getHeight() * 0.5f), hair);
+        g.setColour (juce::Colours::white.withAlpha (0.06f)); g.fillRect (r.getX() + px, r.getBottom() + hair, r.getWidth() - px * 2, hair);
         const float sh = std::min (r.getHeight() * 0.35f, px * 1.6f);
         g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.4f), 0, r.getY() + hair, juce::Colours::transparentBlack, 0, r.getY() + sh, false));
         g.fillRect (r.getX() + hair, r.getY() + hair, r.getWidth() - hair * 2, sh);
         return;
     }
-    if (skin.smoothType)
+    // smooth skins: raised things are just their face; sunken ones get a dark hairline (rounded if the skin is)
+    if (! raised)
     {
-        // smooth skins: raised things are just their face; sunken ones get a dark hairline (rounded if the skin is)
-        if (! raised)
-        {
-            g.setColour (skin.glow ? P.edge : P.shadow);
-            if (skin.round > 1.0f) g.drawRoundedRectangle (r, std::min (skin.round * px, r.getHeight() * 0.5f), hair);
-            else g.drawRect (r, hair);
-        }
-        return;
+        g.setColour (P.shadow);
+        if (skin.round > 1.0f) g.drawRoundedRectangle (r, std::min (skin.round * px, r.getHeight() * 0.5f), hair);
+        else g.drawRect (r, hair);
     }
-    if (skin.style == Style::Flat)
-    {
-        // MODERN: no bevels - a thin border, a touch darker under raised things (a soft drop)
-        g.setColour (P.edge);
-        g.drawRect (r, hair);
-        if (raised)
-        {
-            g.setColour (P.shadow.withAlpha (0.55f));
-            g.fillRect (r.getX() + hair, r.getBottom(), r.getWidth() - hair, hair);
-        }
-        return;
-    }
-    if (skin.style == Style::Glass)
-    {
-        // GLASS: a gloss over the top (strong on small things like buttons, a soft sheen on big panes),
-        // a bright rim along the top, and sunken things lit from inside with a shadow under their top edge
-        const float h = r.getHeight();
-        const bool small = h < px * 24;
-        if (raised)
-        {
-            const float gh = small ? h * 0.5f : std::min (h * 0.5f, px * 40);
-            juce::ColourGradient gloss (juce::Colours::white.withAlpha (small ? 0.40f : 0.16f), 0, r.getY(),
-                                        juce::Colours::white.withAlpha (small ? 0.10f : 0.02f), 0, r.getY() + gh, false);
-            g.setGradientFill (gloss);
-            g.fillRect (r.withHeight (gh));
-            juce::ColourGradient low (juce::Colours::transparentBlack, 0, r.getY() + h * 0.55f, juce::Colours::black.withAlpha (small ? 0.22f : 0.12f), 0, r.getBottom(), false);
-            g.setGradientFill (low);
-            g.fillRect (r.withTrimmedTop (h * 0.55f));
-            g.setColour (P.light.withAlpha (0.85f));
-            g.fillRect (r.getX() + t, r.getY(), r.getWidth() - t * 2, t);           // (the rim)
-            g.setColour (P.light.withAlpha (0.25f));
-            g.fillRect (r.getX(), r.getY(), t, r.getHeight());
-        }
-        else
-        {
-            const float sh = std::min (h * 0.5f, px * 4);
-            juce::ColourGradient in (juce::Colours::black.withAlpha (0.45f), 0, r.getY(), juce::Colours::transparentBlack, 0, r.getY() + sh, false);
-            g.setGradientFill (in);
-            g.fillRect (r.withHeight (sh));
-            g.setColour (P.light.withAlpha (0.35f));
-            g.fillRect (r.getX(), r.getBottom() - hair, r.getWidth(), hair);         // (light caught on the bottom lip)
-        }
-        g.setColour (P.edge.withAlpha (0.9f));
-        g.drawRect (r.expanded (hair), hair);
-        return;
-    }
-    const auto tl = raised ? P.light : P.shadow;
-    const auto br = raised ? P.shadow : P.light;
-    g.setColour (tl);
-    g.fillRect (r.getX(), r.getY(), r.getWidth(), t);
-    g.fillRect (r.getX(), r.getY(), t, r.getHeight());
-    g.setColour (br);
-    g.fillRect (r.getX(), r.getBottom() - t, r.getWidth(), t);
-    g.fillRect (r.getRight() - t, r.getY(), t, r.getHeight());
-    g.setColour (P.edge);
-    g.drawRect (r.expanded (1.0f / deviceScale), 1.0f / deviceScale);
+    return;
 }
 
 void Theme::paintBackground (juce::Graphics& g, juce::Rectangle<int> area)
 {
-    if (! skin.wash) { g.setColour (paper); g.fillRect (area); return; }
     // a soft wash: deep purple top left, navy to the right, near black below - made once for the size, then just drawn
     static juce::Image img;
     static juce::Rectangle<int> made;
@@ -635,24 +570,13 @@ void Theme::customWell (juce::Graphics& g, juce::Rectangle<float> r, float rad)
 {
     const float hair = 1.0f / deviceScale;
     const auto& K = skin;
-    if (K.ledTitles)
-    {
-        // MUTATOR: a navy screen, a touch lighter at the top, in a dark bezel with a shadow inside its top
-        g.setGradientFill (juce::ColourGradient (K.wellTop, 0, r.getY(), K.well, 0, r.getBottom(), false));
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (juce::Colour (0xff2b2b2b));
-        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
-    }
-    else
-    {
-        // POLAR: a sunken well - a hard dark edge, a shadow under its top lip, light caught along its foot
-        g.setColour (K.wellTop);
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (juce::Colour (0xff0a0c10));
-        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
-        g.fillRect (r.getX() + rad, r.getBottom() + hair, r.getWidth() - rad * 2, hair);
-    }
+    // POLAR: a sunken well - a hard dark edge, a shadow under its top lip, light caught along its foot
+    g.setColour (K.wellTop);
+    g.fillRoundedRectangle (r, rad);
+    g.setColour (juce::Colour (0xff0a0c10));
+    g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
+    g.setColour (juce::Colours::white.withAlpha (0.06f));
+    g.fillRect (r.getX() + rad, r.getBottom() + hair, r.getWidth() - rad * 2, hair);
     const float sh = std::min (r.getHeight() * 0.4f, px * 2.0f);
     g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0, r.getY(), juce::Colours::transparentBlack, 0, r.getY() + sh, false));
     g.fillRoundedRectangle (r.withHeight (sh + rad).reduced (hair, hair), rad);
@@ -668,42 +592,6 @@ void Theme::customPlate (juce::Graphics& g, juce::Rectangle<float> r, const juce
         const auto& T = modern::live();
         modern::polar::module (g, r, T);
         if (title.isNotEmpty()) modern::polar::moduleHeading (g, r.withHeight (px * 11).reduced (T.s (9), 0), T, title.toUpperCase());
-        return;
-    }
-    if (K.ledTitles)
-    {
-        // MUTATOR: glass-black, lighter at the top, a dark rim, a lit line along the top from colour A to colour B,
-        // the title after a lit LED
-        const float rad = std::min (px * 2.3f, r.getHeight() * 0.5f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillRoundedRectangle (r.translated (0, px * 0.7f), rad);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1b1b), 0, r.getY(), juce::Colour (0xff111111), 0, r.getBottom(), false));
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (juce::Colour (0xff262626));
-        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
-        g.fillRect (r.getX() + rad, r.getY() + hair * 2, r.getWidth() - rad * 2, hair);
-        juce::ColourGradient lit (K.accentSel.withAlpha (0.0f), r.getX() + rad, 0, K.accentB.withAlpha (0.0f), r.getRight() - rad, 0, false);
-        lit.addColour (0.12, K.accentSel.withAlpha (0.8f));
-        lit.addColour (0.88, K.accentB.withAlpha (0.8f));
-        g.setGradientFill (lit);
-        g.fillRect (r.getX() + rad, r.getY(), r.getWidth() - rad * 2, hair);
-        if (title.isNotEmpty())
-        {
-            const float h = PixelFont::textHeight (px) + px * 2;
-            auto bar = r.withHeight (h).reduced (px * 2.5f, 0);
-            const float d = px * 3.6f;
-            const juce::Rectangle<float> led (bar.getX(), bar.getCentreY() - d * 0.5f + px * 0.3f, d, d);
-            for (int k = 4; k >= 1; --k)
-            {
-                g.setColour (K.accentSel.withAlpha (0.10f * (float) (5 - k)));
-                g.fillEllipse (led.expanded (px * 0.45f * (float) k));
-            }
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white, led.getCentreX() - d * 0.15f, led.getCentreY() - d * 0.2f,
-                                                     K.accentSel.darker (0.5f), led.getRight(), led.getBottom(), true));
-            g.fillEllipse (led);
-            PixelFont::drawLeft (g, title.toUpperCase(), bar.withTrimmedLeft (d + px * 2.5f), px, K.text);
-        }
         return;
     }
     // POLAR: lit from above, a hard dark edge, a highlight inside the top, a dark line inside the foot, a shadow under
@@ -743,33 +631,6 @@ void Theme::customKey (juce::Graphics& g, juce::Rectangle<float> r, bool on, boo
     const auto& K = skin;
     const float hair = 1.0f / deviceScale;
     const bool rec = accent == K.accentRec, mod = accent == K.accentMod;
-    if (K.ledTitles)
-    {
-        // MUTATOR: black keys lit from above with a sheen and a grey rim; on = a dark green face (blue-green for
-        // modulation, dark red for recording) with a lit rim and a soft glow
-        const float rad = std::min (px * 2.0f, r.getHeight() * 0.5f);
-        if (on)
-        {
-            const auto rim = rec ? K.accentRec : mod ? K.accentMod : K.accentSel;
-            softGlow (g, r, rad, rim, px * 1.6f, 0.55f);
-            const juce::Colour top = rec ? juce::Colour (0xff4a1d1a) : mod ? juce::Colour (0xff17393d) : juce::Colour (0xff24482d);
-            const juce::Colour bot = rec ? juce::Colour (0xff2a1210) : mod ? juce::Colour (0xff102a2e) : juce::Colour (0xff11261a);
-            g.setGradientFill (juce::ColourGradient (down ? bot : top, 0, r.getY(), bot, 0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, rad);
-            g.setColour (rim);
-            g.drawRoundedRectangle (r.reduced (0.75f), rad, std::max (1.5f, px * 0.5f));
-            return;
-        }
-        juce::ColourGradient cg (juce::Colour (down ? 0xff181818 : over ? 0xff313131 : 0xff2a2a2a), 0, r.getY(), juce::Colour (0xff161616), 0, r.getBottom(), false);
-        cg.addColour (0.45, juce::Colour (down ? 0xff161616 : over ? 0xff222222 : 0xff1c1c1c));
-        g.setGradientFill (cg);
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (juce::Colours::white.withAlpha (down ? 0.02f : 0.06f));
-        g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.45f).reduced (hair), rad);
-        g.setColour (juce::Colour (0xff3a3a3a));
-        g.drawRoundedRectangle (r.reduced (hair * 0.5f), rad, hair);
-        return;
-    }
     // POLAR: embossed slate keys; on = the lit-blue face with a cyan glow (red for recording)
     const float rad = std::min (px * 1.0f, r.getHeight() * 0.5f);
     const float slant = angled ? std::min (px * 3.3f, r.getWidth() * 0.2f) : 0.0f;
@@ -832,43 +693,29 @@ void Theme::customKey (juce::Graphics& g, juce::Rectangle<float> r, bool on, boo
 
 void Theme::panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette& P)
 {
-    if (skin.custom() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }   // (MUTATOR / POLAR)
+    if ((P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }   // (MUTATOR / POLAR)
     if (outlined() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { outlineBox (g, r, title, P); return; }   // (not on a synth's own panel)
-    if (skin.smoothType && skin.round > 1.0f)
+    if (skin.round > 1.0f)
     {
         // rounded panes (NEON lit from above, with a fine rim)
         const float rad = std::min ({ skin.round * px * 1.5f, px * 4.5f, r.getHeight() * 0.5f });   // (panes: never so round the title meets the curve)
         // (a flat fill: a gradient over a big pane costs a lot to draw at 60 frames a second)
         g.setColour (P.panel);
         g.fillRoundedRectangle (r, rad);
-        if (skin.gradient)
-        {
-            // NEON: a fine rim, lit along the top
-            g.setColour (P.edge);
-            g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f / deviceScale);
-            g.setColour (P.ink.withAlpha (skin.gloss ? 0.22f : 0.10f));
-            g.fillRect (r.getX() + rad, r.getY() + 1.0f / deviceScale, r.getWidth() - rad * 2, 1.0f / deviceScale);
-            if (skin.gloss)
-            {
-                // GLASS II: a faint sheen across the top of the pane (one flat fill: cheap)
-                g.setColour (juce::Colours::white.withAlpha (0.035f));
-                g.fillRoundedRectangle (r.withHeight (std::min (r.getHeight() * 0.35f, px * 30.0f)).reduced (1.0f), rad);
-            }
         }
-    }
     else
     {
         g.setColour (P.panel);
         g.fillRect (r);
     }
     bevel (g, r, true, std::max (1.0f, px * 0.5f), P);
-    if (title.isNotEmpty() && skin.style != Style::Bevel)
+    if (title.isNotEmpty())
     {
         // GLASS / MODERN: the title on its own, left, over an accent line (no Amiga rules)
         const float h = PixelFont::textHeight (px) + px * 2;
         auto bar = r.removeFromTop (h).reduced (px * 2, px * 0.5f);
         PixelFont::drawLeft (g, title, bar, px, P.ink);
-        g.setColour (skin.accentSel.withAlpha (skin.style == Style::Glass ? 0.8f : 1.0f));
+        g.setColour (skin.accentSel.withAlpha (1.0f));
         g.fillRect (bar.getX(), Theme::snap (bar.getBottom()), std::min (bar.getWidth(), PixelFont::textWidth (title, px) + px * 2), std::max (1.0f / deviceScale, Theme::snap (px * 0.5f)));
     }
     else if (title.isNotEmpty())
@@ -889,14 +736,14 @@ void Theme::panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::S
 
 bool Theme::outlined()
 {
-    return skin.smoothType && lightPalette().panel.getPerceivedBrightness() < 0.45f;
+    return lightPalette().panel.getPerceivedBrightness() < 0.45f;
 }
 
 void Theme::outlineBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette& P)
 {
-    if (skin.custom() && (P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }
+    if ((P.panel == chromePal.panel || P.panel == pagePal.panel)) { customPlate (g, r, title); return; }
     const float line = std::max (1.0f / deviceScale, snap (px * 0.5f));
-    const float rad = skin.smoothType ? std::min ({ skin.round * px * 1.5f, px * 4.5f, r.getHeight() * 0.5f }) : 0.0f;
+    const float rad = std::min ({ skin.round * px * 1.5f, px * 4.5f, r.getHeight() * 0.5f });
     const float t = std::max (line * 2, 2.0f / deviceScale);
     g.setColour (P.panel.brighter (0.06f));
     if (rad > 0) g.fillRoundedRectangle (r, rad); else g.fillRect (r);
@@ -958,7 +805,7 @@ namespace { float pressShift() { return std::max (1.0f, Theme::snap (Theme::px *
 void PixButton::paintBadge (juce::Graphics& g, juce::Rectangle<float> b) const
 {
     if (! getProperties().contains ("prvBadge")) return;
-    paintKeyBadge (g, b, getProperties()["prvBadge"].toString(), modern::appliesTo (*this) ? modern::live().accent : Theme::skin.accentMod);
+    paintKeyBadge (g, b, getProperties()["prvBadge"].toString(), modern::live().accent);
 }
 
 void paintKeyBadge (juce::Graphics& g, juce::Rectangle<float> b, const juce::String& text, juce::Colour acc)
@@ -977,203 +824,49 @@ void paintKeyBadge (juce::Graphics& g, juce::Rectangle<float> b, const juce::Str
 
 void PixButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
-    if (modern::appliesTo (*this))
+    // (UI-2) MUTATOR / POLAR on the main window: the modern key (or the angled view tab)
+    const auto& t = modern::live();
+    modern::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down;
+    st.focus = hasKeyboardFocus (false);   // (Feature Update 5: drawn apart from selection)
+    const auto u = getButtonText().toUpperCase();
+    auto kind = modern::KeyKind::Normal;
+    if (getProperties().contains ("prvKind")) kind = (modern::KeyKind) (int) getProperties()["prvKind"];
+    else if (u.contains ("REC") || u.contains ("EDIT") || u.contains ("ARM")) kind = modern::KeyKind::Record;
+    else if (u.contains ("LEARN") || u.contains ("MODUL") || u.startsWith ("MOD")) kind = modern::KeyKind::Secondary;
+    const float th = getProperties().contains ("prvTextH") ? (float) getProperties()["prvTextH"] : 0.0f;
+    // "prvShort": a shorter modern label for the same command (LOOP SECT, x2); the retro label is unchanged
+    auto text = modern::symbols (getProperties().contains ("prvShort") ? getProperties()["prvShort"].toString() : getButtonText());
+    if (getProperties().contains ("prvPlain"))
     {
-        // (UI-2) MUTATOR / POLAR on the main window: the modern key (or the angled view tab)
-        const auto& t = modern::live();
-        modern::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down;
-        st.focus = hasKeyboardFocus (false);   // (Feature Update 5: drawn apart from selection)
-        const auto u = getButtonText().toUpperCase();
-        auto kind = modern::KeyKind::Normal;
-        if (getProperties().contains ("prvKind")) kind = (modern::KeyKind) (int) getProperties()["prvKind"];
-        else if (u.contains ("REC") || u.contains ("EDIT") || u.contains ("ARM")) kind = modern::KeyKind::Record;
-        else if (u.contains ("LEARN") || u.contains ("MODUL") || u.startsWith ("MOD")) kind = modern::KeyKind::Secondary;
-        const float th = getProperties().contains ("prvTextH") ? (float) getProperties()["prvTextH"] : 0.0f;
-        // "prvShort": a shorter modern label for the same command (LOOP SECT, x2); the retro label is unchanged
-        auto text = modern::symbols (getProperties().contains ("prvShort") ? getProperties()["prvShort"].toString() : getButtonText());
-        if (getProperties().contains ("prvPlain") && t.polar())
-        {
-            // (PW.7) the footer's AUDIO: words with a small arrow, no box
-            auto r = getLocalBounds().toFloat().reduced (t.s (4), 0);
-            const auto ar = r.removeFromRight (t.s (9)); const auto ce = ar.getCentre(); const float q = t.s (2.6f);
-            const auto c = st.hover ? modern::polar::col::of (0xbaf3ff) : t.text;
-            modern::paint::textFit (g, text, r, t, false, c, juce::Justification::centredLeft, t.s (modern::polar::css (14)));
-            juce::Path v; v.startNewSubPath (ce.x - q, ce.y - q * 0.4f); v.lineTo (ce.x, ce.y + q * 0.6f); v.lineTo (ce.x + q, ce.y - q * 0.4f);
-            g.setColour (c.withAlpha (0.7f)); g.strokePath (v, juce::PathStrokeType (std::max (1.0f, t.s (1.4f))));
-            return;
-        }
-        if (getProperties().contains ("prvDropdown"))
-        {
-            modern::paint::dropdown (g, getLocalBounds().toFloat().reduced (t.s (1)), t, text, st);
-            return;
-        }
-        if (text == "-") text = juce::String::fromUTF8 ("\xe2\x88\x92");
-        const auto b = getLocalBounds().toFloat().reduced (t.s (1));
-        // (UI-4) a key that draws its own face (the drum pads): its decorate draws the modern face itself
-        if (decorate && getProperties().contains ("prvOwnFace")) { decorate (g, b, Theme::palFor (*this)); return; }
-        // (POLAR Design A R2) "prvRect": the bottom row's keys with straight sides - the key's own lit face when on
-        if (getProperties().contains ("prvTab") && getProperties().contains ("prvRect") && t.polar()) modern::paint::key (g, b, t, text, getToggleState(), modern::KeyKind::Normal, st, th);
-        else if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
-        else if (getProperties().contains ("prvLeft") && t.polar())   // (PW.7: a small window's answers: their words from the left)
-        {
-            modern::paint::key (g, b, t, {}, getToggleState(), kind, st, th);
-            modern::paint::textFit (g, text, b.reduced (t.s (10), 0), t, false, getToggleState() || st.hover ? modern::polar::col::of (0xdff7ff) : t.text, juce::Justification::centredLeft, th > 0 ? th : t.s (modern::polar::css (13.5f)));
-        }
-        else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
-        paintBadge (g, b);
+        // (PW.7) the footer's AUDIO: words with a small arrow, no box
+        auto r = getLocalBounds().toFloat().reduced (t.s (4), 0);
+        const auto ar = r.removeFromRight (t.s (9)); const auto ce = ar.getCentre(); const float q = t.s (2.6f);
+        const auto c = st.hover ? modern::polar::col::of (0xbaf3ff) : t.text;
+        modern::paint::textFit (g, text, r, t, false, c, juce::Justification::centredLeft, t.s (modern::polar::css (14)));
+        juce::Path v; v.startNewSubPath (ce.x - q, ce.y - q * 0.4f); v.lineTo (ce.x, ce.y + q * 0.6f); v.lineTo (ce.x + q, ce.y - q * 0.4f);
+        g.setColour (c.withAlpha (0.7f)); g.strokePath (v, juce::PathStrokeType (std::max (1.0f, t.s (1.4f))));
         return;
     }
-    if (! decorate && Theme::panelSkinFor (*this) != nullptr)
-        if (const auto* her = heritage::materialOn (*this))
-        {
-            // (Beta 2) HERITAGE: a key on the synth's panel - moulded, its LED lit when it's on
-            heritage::paint::State st; st.enabled = isEnabled(); st.hover = over; st.pressed = down; st.focus = hasKeyboardFocus (false);
-            heritage::paint::key (g, getLocalBounds().toFloat().reduced (1.0f), getButtonText(), getToggleState() || down, st, *her, Theme::px);
-            return;
-        }
-    auto r = getLocalBounds().toFloat().reduced (1.0f);
-    const bool on = getToggleState() || down;
-    const auto& P = Theme::palFor (*this);
-    auto label = getButtonText();
-    // colour that means something: recording is red, learning / modulating is the mod colour, the rest (pages, views) the selection
-    auto accent = onAccent;
-    if (accent.isTransparent())
+    if (getProperties().contains ("prvDropdown"))
     {
-        const auto u = label.toUpperCase();
-        accent = (u.contains ("REC") || u.contains ("EDIT") || u.contains ("ARM")) ? Theme::skin.accentRec
-               : (u.contains ("LEARN") || u.contains ("MODUL") || u.startsWith ("MOD")) ? Theme::skin.accentMod
-               : Theme::skin.accentSel;
-        if (Theme::panelSkinFor (*this) != nullptr && accent == Theme::skin.accentSel) accent = P.pressed;   // (a vintage panel: its own colour)
-    }
-    const bool studio = Theme::skin.smoothType;
-    const auto& K = Theme::skin;
-    const bool lit = getToggleState() && ! accent.isTransparent();
-    const bool ledOn = studio && K.leds && on;
-    const bool customKey = K.custom() && Theme::panelSkinFor (*this) == nullptr;
-    if (customKey)
-    {
-        // MUTATOR / POLAR keys (the bottom view bar's keys angled on POLAR)
-        Theme::customKey (g, r, lit || (on && ! getToggleState()), down, over, lit ? accent : K.accentSel,
-                          K.angledRail && getProperties().contains ("prvViewBar"));
-    }
-    else if (studio)
-    {
-        const float rad = std::max (1.0f, Theme::px * K.round);
-        if (K.leds)
-        {
-            // HARDWARE: rubber-grey keys; on lights an LED along the top (pressed darkens the key)
-            g.setColour (down ? P.pressed : (over ? P.hover : P.light));
-            g.fillRoundedRectangle (r, rad);
-            g.setColour (P.shadow.withAlpha (0.6f));
-            g.fillRect (r.getX() + rad, r.getBottom() - std::max (1.0f, Theme::px * 0.4f), r.getWidth() - rad * 2, std::max (1.0f, Theme::px * 0.4f));
-            if (on)
-            {
-                const auto led = lit ? accent : K.accentSel;
-                const float lh = std::max (2.0f, Theme::px * 0.7f);
-                juce::Rectangle<float> strip (r.getX() + Theme::px * 1.5f, r.getY() + Theme::px * 0.8f, r.getWidth() - Theme::px * 3.0f, lh);
-                g.setColour (led.withAlpha (0.28f));
-                g.fillRoundedRectangle (strip.expanded (Theme::px * 0.6f), lh);
-                g.setColour (led);
-                g.fillRoundedRectangle (strip, lh * 0.5f);
-            }
-        }
-        else
-        {
-            // STUDIO / PRISM flat, NEON lit from above and glowing: on = filled with what it means (dark text on it)
-            const auto face = on ? (lit ? accent : P.pressed) : (over ? P.hover : P.light);
-            auto f = r;
-            if (K.glow)
-            {
-                f = r.reduced (std::max (1.0f, Theme::px * 0.6f));
-                if (on)
-                    for (int k = 3; k >= 1; --k)
-                    {
-                        g.setColour (face.withAlpha (0.10f * (float) (4 - k)));
-                        g.fillRoundedRectangle (f.expanded ((float) k * std::max (0.5f, Theme::px * 0.25f)), rad + (float) k);
-                    }
-            }
-            g.setColour (K.gradient ? face.darker (on ? 0.06f : 0.14f) : face);
-            g.fillRoundedRectangle (f, rad);
-            if (K.gradient)
-            {
-                // lit from above: a lighter top half (two flat fills - a real gradient on every button costs too much)
-                g.setColour (face.brighter (on ? 0.22f : 0.16f).withAlpha (0.55f));
-                g.fillRoundedRectangle (f.withHeight (f.getHeight() * 0.5f), rad);
-            }
-            if (K.gloss)
-            {
-                // GLASS II: a glassy shine over the top half and a bright line along the top edge
-                g.setColour (juce::Colours::white.withAlpha (on ? 0.26f : 0.13f));
-                g.fillRoundedRectangle (f.withHeight (f.getHeight() * 0.46f).reduced (std::max (1.0f, Theme::px * 0.4f), 0.0f).translated (0.0f, std::max (1.0f, Theme::px * 0.3f)), rad * 0.8f);
-                g.setColour (juce::Colours::white.withAlpha (on ? 0.6f : 0.3f));
-                g.fillRect (f.getX() + rad, f.getY() + 1.0f / Theme::deviceScale, f.getWidth() - rad * 2, 1.0f / Theme::deviceScale);
-            }
-            if (K.gradient && ! on)
-            {
-                // a fine rim catching the light
-                g.setColour (P.edge.brighter (0.4f).withAlpha (0.7f));
-                g.drawRoundedRectangle (f.reduced (0.5f), rad, 1.0f / Theme::deviceScale);
-            }
-        }
-    }
-    else
-    {
-        g.setColour (on ? P.pressed : (over ? P.hover : P.panel));
-        g.fillRect (r);
-        Theme::bevel (g, r, ! on, std::max (1.0f, Theme::px * 0.5f), P);
-    }
-    const float px = Theme::px * textScale;
-    if (label.containsChar ('\n'))
-    {
-        // lines stacked (a tall, narrow button)
-        juce::StringArray lines; lines.addLines (label);
-        const float lh = px * (PixelFont::kCellH + 3);
-        const float sh = on && ! studio ? pressShift() : 0.0f;
-        auto area = r.translated (sh, sh);
-        float y = area.getCentreY() - lh * (float) lines.size() * 0.5f;
-        for (const auto& l : lines)
-        {
-            PixelFont::drawCentred (g, l, juce::Rectangle<float> (area.getX(), y, area.getWidth(), lh), px, isEnabled() ? (on && ! ledOn ? P.pressedInk : P.ink) : P.faint);
-            y += lh;
-        }
+        modern::paint::dropdown (g, getLocalBounds().toFloat().reduced (t.s (1)), t, text, st);
         return;
     }
-    if (decorate) decorate (g, r, P);
-    float usePx = px;
-    // (the text's own width: the last character's spacing column doesn't count)
-    while (usePx > 1.0f && PixelFont::textWidth (label, usePx) - usePx > r.getWidth() - 4) usePx -= 0.5f;
-    const auto inkNow = ! isEnabled() ? (customKey ? K.disabledInk : P.faint)
-                      : customKey ? (on ? P.pressedInk : P.ink) : (on && ! ledOn ? P.pressedInk : P.ink);
-    const float shift = on && ! studio ? pressShift() : 0.0f;
-    const float textW = PixelFont::textWidth (label, usePx) - usePx;
-    const float iconW = usePx * 9;   // (7 dots and a gap of 2)
-    iconShown = icon != Icon::None && usePx == px && textW + iconW <= r.getWidth() - px * 3;
-    if (iconShown)
+    if (text == "-") text = juce::String::fromUTF8 ("\xe2\x88\x92");
+    const auto b = getLocalBounds().toFloat().reduced (t.s (1));
+    // (UI-4) a key that draws its own face (the drum pads): its decorate draws the modern face itself
+    if (decorate && getProperties().contains ("prvOwnFace")) { decorate (g, b, Theme::palFor (*this)); return; }
+    // (POLAR Design A R2) "prvRect": the bottom row's keys with straight sides - the key's own lit face when on
+    if (getProperties().contains ("prvTab") && getProperties().contains ("prvRect")) modern::paint::key (g, b, t, text, getToggleState(), modern::KeyKind::Normal, st, th);
+    else if (getProperties().contains ("prvTab")) modern::paint::tab (g, b, t, text, getToggleState(), st);
+    else if (getProperties().contains ("prvLeft"))   // (PW.7: a small window's answers: their words from the left)
     {
-        const float x0 = std::round (r.getCentreX() - (textW + iconW) * 0.5f) + shift;
-        const float y0 = std::round (r.getCentreY() - 3.5f * usePx) + shift;
-        drawIcon (g, icon, x0, y0, usePx, inkNow);
-        PixelFont::drawCentred (g, label, juce::Rectangle<float> (x0 + iconW, r.getY() + shift, textW + usePx, r.getHeight()), usePx, inkNow);
+        modern::paint::key (g, b, t, {}, getToggleState(), kind, st, th);
+        modern::paint::textFit (g, text, b.reduced (t.s (10), 0), t, false, getToggleState() || st.hover ? modern::polar::col::of (0xdff7ff) : t.text, juce::Justification::centredLeft, th > 0 ? th : t.s (modern::polar::css (13.5f)));
     }
-    else PixelFont::drawCentred (g, label, r.translated (shift, shift), usePx, inkNow);
-    if (studio) return;   // (the face is the accent)
-    if (onAccent.isTransparent() && (Theme::skin.id == Theme::SkinId::Dark || Theme::skin.id == Theme::SkinId::DarkIII) && &P == &Theme::lightPalette())
-    {
-        // DARK's chrome is the light Workbench chrome: its accents too
-        const auto u = label.toUpperCase();
-        accent = (u.contains ("REC") || u.contains ("EDIT") || u.contains ("ARM")) ? juce::Colour (0xffd01818)
-               : (u.contains ("LEARN") || u.contains ("MODUL") || u.startsWith ("MOD")) ? juce::Colour (0xffd86a00)
-               : juce::Colour (0xff2f5fb0);
-    }
-    if (std::abs (accent.getPerceivedBrightness() - P.pressed.getPerceivedBrightness()) < 0.2f)
-        accent = P.pressedInk;                                   // (too close to the pressed face to see)
-    if (getToggleState() && ! accent.isTransparent())
-    {
-        // the accent: a stripe along the foot
-        const float h = std::max (2.0f / Theme::deviceScale, Theme::snap (Theme::px * 0.6f));
-        g.setColour (accent);
-        g.fillRect (r.getX() + Theme::px, r.getBottom() - h - Theme::px * 0.5f, r.getWidth() - Theme::px * 2, h);
-    }
+    else modern::paint::key (g, b, t, text, getToggleState(), kind, st, th);
+    paintBadge (g, b);
+    return;
 }
 
 // ---------------------------------------------------------------------------
@@ -1212,74 +905,30 @@ int NumberBox::preferredWidth (float px) const
 
 void NumberBox::resized()
 {
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        auto r = getLocalBounds().toFloat();
-        r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (t.polar() ? modern::polar::css (11) : 16.5f), t.caps (label.trim())) + t.s (t.polar() ? 5 : 12));
-        minus.setVisible (! noSteppers); plus.setVisible (! noSteppers);
-        if (noSteppers) { minus.setBounds ((int) r.getX(), 0, 0, 0); valueArea = r.reduced (0, t.s (1)); return; }
-        const float bw = t.polar() ? std::min (r.getHeight() * 1.0f, r.getWidth() * 0.32f) : r.getHeight() * 0.86f;
-        minus.setBounds (r.removeFromLeft (bw).toNearestInt());
-        plus.setBounds (r.removeFromRight (bw).toNearestInt());
-        valueArea = r.reduced (t.s (t.polar() ? 3 : 5), t.polar() ? t.s (1) : 0.0f);
-        return;
-    }
-    minus.setVisible (true); plus.setVisible (true);
-    const float px = Theme::px;
+    const auto& t = modern::live();
     auto r = getLocalBounds().toFloat();
-    r.removeFromLeft (labelWidth (px));
-    const float bw = std::min (r.getHeight(), compact ? px * 5 + 7 : px * 9);   // (compact: just room for the - / + at full size)
+    r.removeFromLeft (modernLabelW >= 0 ? modernLabelW : juce::GlyphArrangement::getStringWidth (t.label (modern::polar::css (11)), t.caps (label.trim())) + t.s (5));
+    minus.setVisible (! noSteppers); plus.setVisible (! noSteppers);
+    if (noSteppers) { minus.setBounds ((int) r.getX(), 0, 0, 0); valueArea = r.reduced (0, t.s (1)); return; }
+    const float bw = std::min (r.getHeight() * 1.0f, r.getWidth() * 0.32f);
     minus.setBounds (r.removeFromLeft (bw).toNearestInt());
     plus.setBounds (r.removeFromRight (bw).toNearestInt());
-    valueArea = r.reduced (px * 0.5f, 0);
+    valueArea = r.reduced (t.s (3), t.s (1));
+    return;
 }
 
 void NumberBox::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this))
-    {
-        const auto& t = modern::live();
-        auto r = getLocalBounds().toFloat();
-        const float lw = noSteppers ? valueArea.getX() : (float) minus.getX();
-        if (t.polar())
-        {
-            const float px = noSteppers ? 13.0f : 11.0f, vh = modern::polar::keyTextFor (valueArea, t);
-            modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (modern::polar::css (px)), isEnabled() ? noSteppers ? modern::polar::col::of (0xa3b0bc) : t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
-            modern::polar::field (g, valueArea, t);
-            const auto vf = noSteppers ? t.label (modern::polar::css (13)) : t.mono (std::min (vh, valueArea.getHeight() / t.scale * 0.6f));
-            auto shown = vf; const juce::String s = format (value); if (const float w = juce::GlyphArrangement::getStringWidth (vf, s), room = valueArea.getWidth() - 3; w > room && room > 3) shown = vf.withHeight (vf.getHeight() * room / w);
-            modern::paint::text (g, s, valueArea, shown, isEnabled() ? modern::polar::col::of (0xf3f6f7) : t.disabledText, juce::Justification::centred);
-            return;
-        }
-        modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (t.polar() ? 23 : 16.5f), isEnabled() ? t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
-        modern::paint::well (g, valueArea, t);
-        if (noSteppers)
-        {   // (POLAR revision 2) the number stands alone: a clear edge so it reads as a field that can be dragged or typed into
-            g.setColour (t.muted.withAlpha (0.55f));
-            g.drawRoundedRectangle (valueArea.reduced (0.5f), t.s (t.wellRadius), std::max (1.0f, t.s (1.2f)));
-        }
-        const float h = std::min (noSteppers ? 22.0f : 26.0f, valueArea.getHeight() / t.scale * 0.72f);
-        if (t.polar()) modern::paint::text (g, format (value), valueArea.translated (0, t.s (0.5f)), t.mono (h), t.accent.withAlpha (0.3f), juce::Justification::centred);
-        modern::paint::text (g, format (value), valueArea, t.mono (h), isEnabled() ? t.text : t.disabledText, juce::Justification::centred);
-        return;
-    }
-    const float px = Theme::px;
+    const auto& t = modern::live();
     auto r = getLocalBounds().toFloat();
-    const auto& P = Theme::palFor (*this);
-    if (Theme::skin.custom() && Theme::panelSkinFor (*this) == nullptr)
-    {
-        // MUTATOR / POLAR: the label in the muted colour, the number in a screen / well
-        PixelFont::drawLeft (g, compact ? label.trim() : label, r.withWidth (labelWidth (px)), px, P.faint);
-        Theme::customWell (g, valueArea, std::min (px * (Theme::skin.ledTitles ? 1.6f : 0.8f), valueArea.getHeight() * 0.5f));
-        PixelFont::drawCentred (g, format (value), valueArea, px, juce::Colours::white);
-        return;
-    }
-    PixelFont::drawLeft (g, compact ? label.trim() : label, r.withWidth (labelWidth (px)), px, P.ink);
-    g.setColour (P.paper);
-    g.fillRect (valueArea);
-    Theme::bevel (g, valueArea, false, std::max (1.0f, px * 0.5f), P);
-    PixelFont::drawCentred (g, format (value), valueArea, px, P.ink);
+    const float lw = noSteppers ? valueArea.getX() : (float) minus.getX();
+    const float px = noSteppers ? 13.0f : 11.0f, vh = modern::polar::keyTextFor (valueArea, t);
+    modern::paint::text (g, t.caps (label.trim()), r.withWidth (lw), t.label (modern::polar::css (px)), isEnabled() ? noSteppers ? modern::polar::col::of (0xa3b0bc) : t.fieldLabel : t.disabledText, juce::Justification::centredLeft);
+    modern::polar::field (g, valueArea, t);
+    const auto vf = noSteppers ? t.label (modern::polar::css (13)) : t.mono (std::min (vh, valueArea.getHeight() / t.scale * 0.6f));
+    auto shown = vf; const juce::String s = format (value); if (const float w = juce::GlyphArrangement::getStringWidth (vf, s), room = valueArea.getWidth() - 3; w > room && room > 3) shown = vf.withHeight (vf.getHeight() * room / w);
+    modern::paint::text (g, s, valueArea, shown, isEnabled() ? modern::polar::col::of (0xf3f6f7) : t.disabledText, juce::Justification::centred);
+    return;
 }
 
 void NumberBox::mouseDown (const juce::MouseEvent& e)
@@ -1333,23 +982,8 @@ PixSlider::PixSlider (const juce::String& l) : label (l)
 
 juce::Rectangle<float> PixSlider::trough() const
 {
-    if (rangeLook && modern::appliesTo (*this) && modern::live().polar()) { const auto& T = modern::live(); auto r = getLocalBounds().toFloat(); r.removeFromLeft (label.isEmpty() ? T.s (7) : modern::polar::wordsW (T, label.toUpperCase(), 13) + T.s (16)); r.removeFromRight (T.s (46)); return r.expanded (Theme::px, 0); }
-    if (modern::appliesTo (*this) && modern::live().polar()) return getLocalBounds().toFloat().reduced (modern::live().s (3) - 0.0f, 0).expanded (Theme::px, 0);   // (PW.7: the whole box)
-    if (! knob && ! fader && modern::appliesTo (*this))   // (the painter's slot, plus the px the callers take off)
-    {
-        auto r = getLocalBounds().toFloat();
-        if (! getProperties().contains ("prvModern"))   // (Beta 2: on a page - the label left, the value right, as on every skin)
-        {
-            r.removeFromLeft (Theme::px * PixelFont::kCellW * labelChars);
-            r.removeFromRight (Theme::px * PixelFont::kCellW * valueChars);
-        }
-        return r.reduced (std::max (0.0f, modern::live().s (10) - Theme::px), 0);
-    }
-    const float px = Theme::px;
-    auto r = getLocalBounds().toFloat();
-    r.removeFromLeft (px * PixelFont::kCellW * labelChars);
-    r.removeFromRight (px * PixelFont::kCellW * valueChars);
-    return r.reduced (px, std::max (px, r.getHeight() * 0.2f));
+    if (rangeLook) { const auto& T = modern::live(); auto r = getLocalBounds().toFloat(); r.removeFromLeft (label.isEmpty() ? T.s (7) : modern::polar::wordsW (T, label.toUpperCase(), 13) + T.s (16)); r.removeFromRight (T.s (46)); return r.expanded (Theme::px, 0); }
+    return getLocalBounds().toFloat().reduced (modern::live().s (3) - 0.0f, 0).expanded (Theme::px, 0);
 }
 
 void PixSlider::setValue (float v, bool notify)
@@ -1463,8 +1097,8 @@ void PixSlider::paintPolarDial (juce::Graphics& g)
 
 void PixSlider::paint (juce::Graphics& g)
 {
-    if (knob && ! fader && modern::appliesTo (*this) && modern::live().polar()) { paintPolarDial (g); return; }
-    if (rotary && nameBelow && modern::appliesTo (*this))
+    if (knob && ! fader) { paintPolarDial (g); return; }
+    if (rotary && nameBelow)
     {
         // (Mac feedback MF-006 R2, the approved PARAMS concept) the dial, then its name, then its value; the value arc in the
         // module's colour with a soft glow over a dark groove, a metal face with a lit pointer; MF-004's modulation arcs as on
@@ -1562,7 +1196,7 @@ void PixSlider::paint (juce::Graphics& g)
         g.strokePath (ptr, juce::PathStrokeType (pw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         return;
     }
-    if (rotary && modern::appliesTo (*this))
+    if (rotary)
     {
         namespace M = modern;
         const auto& T = M::live();
@@ -1643,7 +1277,7 @@ void PixSlider::paint (juce::Graphics& g)
         g.drawLine (juce::Line<float> (c + (tip - c) * 0.45f, tip), std::max (1.5f, px * 0.7f));
         return;
     }
-    if (! knob && ! fader && modern::appliesTo (*this) && modern::live().polar())
+    if (! knob && ! fader)
     {
         // (PW.7) a setting on a line of its own: its name and value in a box, the amount along the box's foot (as the mixer's sends and PAN)
         namespace P = modern::polar; const auto& T = modern::live();
@@ -1681,7 +1315,7 @@ void PixSlider::paint (juce::Graphics& g)
         if (nm.isNotEmpty()) modern::paint::text (g, nm, a, ff, isEnabled() ? T.text : T.disabledText, juce::Justification::centredLeft);
         return;
     }
-    if (! knob && ! fader && modern::appliesTo (*this))
+    if (! knob && ! fader)
     {
         modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
         const auto& T = modern::live();
@@ -1707,7 +1341,7 @@ void PixSlider::paint (juce::Graphics& g)
         return;
     }
     const float px = Theme::px;
-    if (fader && modern::appliesTo (*this))
+    if (fader)
     {
         // (UI-4) a fader on a modern synth page: the design system's channel and cap (no dB scale: these aren't levels in dB),
         // the modulation's live position as a dot beside it, the name under it - in the same rows as before
@@ -1789,7 +1423,7 @@ void PixSlider::paint (juce::Graphics& g)
             PixelFont::drawCentred (g, line, names.removeFromTop (px * 9.5f), px, P.ink);
         return;
     }
-    if (knob && modern::appliesTo (*this))
+    if (knob)
     {
         // (UI-4) a knob on a modern synth page: the design system's knob (value arc, stepped ticks, the modulation range and
         // its live position), the value under it in the mono face and the name under that - in the same rows as before, so
@@ -1801,7 +1435,7 @@ void PixSlider::paint (juce::Graphics& g)
         modern::State st; st.enabled = isEnabled(); st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown();
         st.focus = hasKeyboardFocus (false);
         // (PW.6) the thick ring outside the dial: the dial gives it its room while something moves the control
-        const bool ring = modLo >= 0.0f && T.polar();
+        const bool ring = modLo >= 0.0f;
         modern::paint::knob (g, ring ? dial.reduced (d * 0.1f) : dial, T, value, false, ring ? -1.0f : modLo, ! ring && modLo >= 0.0f ? modHi : -1.0f, ! ring && modLo >= 0.0f ? modNow : -1.0f,
                              steps > 1 ? steps : 0, st);
         if (ring)
@@ -1820,7 +1454,7 @@ void PixSlider::paint (juce::Graphics& g)
                 g.setColour (juce::Colour (0xfff2eaff)); g.fillEllipse (pt.x - rr * 0.72f, pt.y - rr * 0.72f, rr * 1.44f, rr * 1.44f);
             }
         }
-        if (T.polar() && (modTag.isNotEmpty() || automated)) paintModTag (g, juce::Rectangle<float> (r.getX(), dial.getBottom() - px * 4.0f, r.getWidth(), px * 5.0f));
+        if ((modTag.isNotEmpty() || automated)) paintModTag (g, juce::Rectangle<float> (r.getX(), dial.getBottom() - px * 4.0f, r.getWidth(), px * 5.0f));
         auto below = r.withTrimmedTop (d + px * 1.5f);
         if (showValue)
             modern::paint::text (g, format (value), below.removeFromTop (px * 9), T.mono (px * 7.0f),
@@ -1854,7 +1488,7 @@ void PixSlider::paint (juce::Graphics& g)
                     heritage::paint::legendText (g, line, below.removeFromTop (px * 9.5f), isEnabled() ? her->ink : her->quiet, px * 8.6f);
                 return;
             }
-        if (ps == nullptr && Theme::skin.custom())
+        if (ps == nullptr)
         {
             // MUTATOR's lit encoder (a clear cap glowing colour A with the value, grip ridges, the value arc, no pointer)
             // or POLAR's dome (a dark dome in a sunken ring, a thin cyan arc, a glowing dot on the rim)
@@ -1872,45 +1506,6 @@ void PixSlider::paint (juce::Graphics& g)
                 g.setColour (col);
                 g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             };
-            if (K.ledTitles)
-            {
-                const float w = std::max (2.0f, R * 0.13f);
-                arc (a0, a1, R - w * 0.5f, w, K.slot);
-                const float from = a0;
-                if (std::abs (av - from) > 0.01f)
-                {
-                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, w * 2.2f, K.accentSel.withAlpha (0.18f));
-                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, w, K.accentSel);
-                    arc (std::min (from, av), std::max (from, av), R - w * 0.5f, std::max (1.0f, w * 0.35f), juce::Colours::white.withAlpha (0.7f));
-                }
-                const float cr = R * 0.70f;
-                g.setColour (juce::Colours::black.withAlpha (0.6f));
-                g.fillEllipse (c.x - cr, c.y - cr + px * 0.6f, cr * 2, cr * 2);
-                g.setColour (juce::Colour (0xff101010));
-                g.fillEllipse (c.x - cr, c.y - cr, cr * 2, cr * 2);
-                const float glow = 0.30f + 0.65f * value;
-                g.setGradientFill (juce::ColourGradient (K.accentSel.withAlpha (0.95f * glow), c.x, c.y, K.accentSel.withAlpha (0.0f), c.x + cr, c.y, true));
-                g.fillEllipse (c.x - cr, c.y - cr, cr * 2, cr * 2);
-                g.setColour (juce::Colours::white.withAlpha (0.10f));
-                for (int k = 0; k < 48; ++k)
-                {
-                    const float a = (float) k * juce::MathConstants<float>::twoPi / 48.0f;
-                    g.drawLine (c.x + std::sin (a) * cr * 0.83f, c.y - std::cos (a) * cr * 0.83f, c.x + std::sin (a) * cr * 0.98f, c.y - std::cos (a) * cr * 0.98f, 1.0f);
-                }
-                const float sr = cr * 0.28f;
-                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.9f * glow), c.x, c.y, K.accentSel.withAlpha (0.15f), c.x + sr, c.y, true));
-                g.fillEllipse (c.x - sr, c.y - sr, sr * 2, sr * 2);
-                g.setColour (juce::Colours::white.withAlpha (0.10f));
-                g.fillEllipse (c.x - cr * 0.7f, c.y - cr * 0.92f, cr * 1.4f, cr * 0.7f);
-                if (modLo >= 0.0f)
-                {
-                    const float m0 = a0 + (a1 - a0) * modLo, m1 = a0 + (a1 - a0) * modHi, mn = a0 + (a1 - a0) * modNow;
-                    arc (m0, std::max (m0 + 0.01f, m1), R + px * 0.6f, std::max (1.5f, px * 0.5f), K.accentMod);
-                    g.setColour (K.accentMod);
-                    g.fillEllipse (c.x + std::sin (mn) * (R + px * 0.6f) - px, c.y - std::cos (mn) * (R + px * 0.6f) - px, px * 2, px * 2);
-                }
-            }
-            else
             {
                 // the sunken ring, three tick dots, the cyan arc in the ring, the dome, the dot on its rim
                 g.setColour (juce::Colour (0xff0e1117));
@@ -2015,20 +1610,19 @@ void PixSlider::paint (juce::Graphics& g)
     }
     auto r = getLocalBounds().toFloat();
     const auto& P = Theme::palFor (*this);
-    if (Theme::skin.custom() && Theme::panelSkinFor (*this) == nullptr)
+    if (Theme::panelSkinFor (*this) == nullptr)
     {
         // MUTATOR: a navy slot, the fill colour A to B with a glow, a white round thumb.
         // POLAR: a thin dark slot, the fill blue to cyan with a glow, a metal thumb with a glowing line set in it
         const auto& K = Theme::skin;
         PixelFont::drawLeft (g, label, r, px, P.faint);
         auto t = trough();
-        const bool mut = K.ledTitles;
-        const float sh = mut ? std::max (3.0f, px * 2.6f) : std::max (2.0f, px * 1.3f);
+        const float sh = std::max (2.0f, px * 1.3f);
         const juce::Rectangle<float> slot (t.getX() + px, t.getCentreY() - sh * 0.5f, t.getWidth() - px * 2, sh);
-        g.setColour (mut ? K.slot : juce::Colour (0xff07090c));
+        g.setColour (juce::Colour (0xff07090c));
         g.fillRoundedRectangle (slot, sh * 0.5f);
         const float xv = slot.getX() + slot.getWidth() * value;
-        const auto c0 = mut ? K.accentSel : juce::Colour (0xff1a7fd6), c1 = mut ? K.accentB : juce::Colour (0xff36d0ff);
+        const auto c0 = juce::Colour (0xff1a7fd6), c1 = juce::Colour (0xff36d0ff);
         if (value > 0.0f)
         {
             auto fill = slot.withRight (xv);
@@ -2042,16 +1636,6 @@ void PixSlider::paint (juce::Graphics& g)
             g.fillRect (juce::Rectangle<float> (slot.getX() + slot.getWidth() * modLo, slot.getBottom() + px * 0.6f, std::max (px, slot.getWidth() * (modHi - modLo)), px * 0.8f));
             g.fillEllipse (slot.getX() + slot.getWidth() * modNow - px, slot.getBottom() + px * 0.2f, px * 2, px * 2);
         }
-        if (mut)
-        {
-            const float d = std::min (px * 5.3f, (float) getHeight() - 2.0f);
-            const juce::Rectangle<float> thumb (xv - d * 0.5f, slot.getCentreY() - d * 0.5f, d, d);
-            g.setColour (juce::Colours::black.withAlpha (0.5f));
-            g.fillEllipse (thumb.translated (0, px * 0.5f));
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white, thumb.getCentreX(), thumb.getY(), juce::Colour (0xffd8dde2), thumb.getCentreX(), thumb.getBottom(), false));
-            g.fillEllipse (thumb);
-        }
-        else
         {
             const float tw = std::max (4.0f, px * 4.0f), th = std::min (px * 8.6f, (float) getHeight() - 2.0f);
             const juce::Rectangle<float> thumb (xv - tw * 0.5f, slot.getCentreY() - th * 0.5f, tw, th);
@@ -2120,42 +1704,12 @@ void PixSlider::paintModTag (juce::Graphics& g, juce::Rectangle<float> r)
 
 bool PixSlider::inRing (juce::Point<float> p) const
 {
-    if (! modern::appliesTo (*this) || ! knob || fader) return false;
+    if (! knob || fader) return false;
     const auto& T = modern::live();
-    if (T.polar())
-    {
-        // (PW.7) the band the drawing puts its ring on: from the face's edge outwards
-        if (! rotary && modLo < 0.0f) return false;
-        const auto o = polarDial().dial; const float q = p.getDistanceFrom (o.getCentre()), rr = modern::polar::ringRadius (o.getWidth(), T);
-        return q >= rr * 0.78f && q <= rr + T.s (8);
-    }
-    const float px = Theme::px;
-    auto a = getLocalBounds().toFloat();
-    if (! rotary)   // (PW.6: a synth page's knob - its ring is there once something moves it)
-    {
-        if (! T.polar() || modLo < 0.0f) return false;
-        const float dd = std::min (a.getWidth() - px, px * dialPx), q = p.getDistanceFrom ({ a.getCentreX(), a.getY() + px * 0.5f + dd * 0.5f });
-        return q >= dd * 0.36f && q <= dd * 0.5f + px * 2.5f;
-    }
-    float d;
-    if (nameBelow)
-    {
-        const float maxD = px * dialPx;
-        const float th = nameTextH > 0 ? nameTextH : moduleTextH (std::min (maxD, a.getWidth()));
-        const float rowH = T.s (th) * 1.3f;
-        a.removeFromBottom (rowH * 2.0f + T.s (3));
-        d = std::min (maxD, std::max (8.0f, std::min (a.getWidth(), a.getHeight())));
-    }
-    else
-    {
-        const float nameH = std::min (a.getHeight() * 0.24f, px * 8.0f);
-        a.removeFromTop (nameH);
-        a.removeFromBottom (nameH * 1.15f + px * 1.5f);
-        if (modTag.isNotEmpty() || automated) a.removeFromBottom (px * 5.0f);
-        d = std::min (px * dialPx, std::max (8.0f, std::min (a.getWidth(), a.getHeight()) * 0.9f));
-    }
-    const float r = p.getDistanceFrom (a.getCentre()), R = d * 0.5f;
-    return r >= R * 0.62f && r <= R + px * 3.0f;   // (the ring and just outside it: the reach's arc; inside: the dial)
+    // (PW.7) the band the drawing puts its ring on: from the face's edge outwards
+    if (! rotary && modLo < 0.0f) return false;
+    const auto o = polarDial().dial; const float q = p.getDistanceFrom (o.getCentre()), rr = modern::polar::ringRadius (o.getWidth(), T);
+    return q >= rr * 0.78f && q <= rr + T.s (8);
 }
 
 void PixSlider::mouseDown (const juce::MouseEvent& e)
@@ -2227,44 +1781,35 @@ void PixSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 // ---------------------------------------------------------------------------
 bool paintModernFold (juce::Graphics& g, juce::Component& c, const juce::String& title)
 {
-    if (! modern::appliesTo (c)) return false;
     // a folded panel: the plate's title row alone, a key to open it
     const auto& t = modern::live();
-    auto r = c.getLocalBounds().toFloat().reduced (t.polar() ? 0.0f : t.s (2));
-    if (t.polar()) modern::polar::panel (g, r, t); else modern::paint::plate (g, r, t, {});
-    const auto f = t.polar() ? t.label (modern::polar::css (16)) : t.label (17.5f);
+    auto r = c.getLocalBounds().toFloat().reduced (0.0f);
+    modern::polar::panel (g, r, t);
+    const auto f = t.label (modern::polar::css (16));
     modern::paint::text (g, juce::String::fromUTF8 ("\xe2\x96\xb8  ") + t.caps (title.substring (0, 1) + title.substring (1).toLowerCase()),
-                         r.reduced (t.s (t.polar() ? 9 : 16), 0), f, c.isMouseOver() ? t.text : t.muted, juce::Justification::centredLeft);
+                         r.reduced (t.s (9), 0), f, c.isMouseOver() ? t.text : t.muted, juce::Justification::centredLeft);
     return true;
 }
 
 void PixLabel::paint (juce::Graphics& g)
 {
-    if (modern::appliesTo (*this))
+    // (UI-2) the status read-out: right-aligned, muted; long messages step down in size, then end in "..."
+    const auto& t = modern::live();
+    auto f = t.label (21);
+    const float minH = f.getHeight() * 0.72f;
+    while (f.getHeight() > minH && juce::GlyphArrangement::getStringWidth (f, text) > (float) getWidth()) f = f.withHeight (f.getHeight() * 0.95f);
+    g.setColour (colour.isTransparent() ? t.muted : colour);
+    if (modernLines > 1)
     {
-        // (UI-2) the status read-out: right-aligned, muted; long messages step down in size, then end in "..."
-        const auto& t = modern::live();
-        auto f = t.polar() ? t.label (21) : t.labelLight (16);
-        const float minH = f.getHeight() * 0.72f;
-        while (f.getHeight() > minH && juce::GlyphArrangement::getStringWidth (f, text) > (float) getWidth()) f = f.withHeight (f.getHeight() * 0.95f);
-        g.setColour (colour.isTransparent() ? t.muted : colour);
-        if (modernLines > 1)
-        {
-            // (POLAR Design A R2) in the title row: a long message takes a second line before it is made smaller or cut
-            f = (t.polar() ? t.label (modern::polar::css (11)) : t.labelLight (15));
-            g.setFont (f);
-            g.drawFittedText (text, getLocalBounds(), juce::Justification::centredRight, modernLines, 0.85f);
-            return;
-        }
+        // (POLAR Design A R2) in the title row: a long message takes a second line before it is made smaller or cut
+        f = (t.label (modern::polar::css (11)));
         g.setFont (f);
-        g.drawText (text, getLocalBounds(), centre ? juce::Justification::centred : juce::Justification::centredRight, true);
+        g.drawFittedText (text, getLocalBounds(), juce::Justification::centredRight, modernLines, 0.85f);
         return;
     }
-    float px = Theme::px * textScale;
-    while (px > 1.5f && PixelFont::textWidth (text, px) > (float) getWidth()) px -= 0.5f;
-    const auto c = (colour.isTransparent() || colour == Theme::ink) ? Theme::palFor (*this).ink : colour;   // (the page's text colour)
-    if (centre) PixelFont::drawCentred (g, text, getLocalBounds().toFloat(), px, c);
-    else        PixelFont::drawLeft (g, text, getLocalBounds().toFloat(), px, c);
+    g.setFont (f);
+    g.drawText (text, getLocalBounds(), centre ? juce::Justification::centred : juce::Justification::centredRight, true);
+    return;
 }
 } // namespace prv::ui
 
@@ -2337,89 +1882,21 @@ juce::Rectangle<float> LeverSwitch::polarKey (int k) const
 
 int LeverSwitch::pickAt (float y) const
 {
-    if (modern::appliesTo (*this) && modern::live().polar())
-    {
-        for (int k = 0; k < options.size(); ++k) if (y < polarKey (k).getBottom() + 1.5f) return k;
-        return std::max (0, options.size() - 1);
-    }
-    return juce::jlimit (0, std::max (0, options.size() - 1), (int) ((y - Theme::px) / lineH()));
+    for (int k = 0; k < options.size(); ++k) if (y < polarKey (k).getBottom() + 1.5f) return k;
+    return std::max (0, options.size() - 1);
 }
 
 void LeverSwitch::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
-    if (modern::appliesTo (*this))
-    {
-        // (UI-4) on a modern synth page: a vertical segmented selector - one key per setting, the chosen one lit - in the
-        // lever's own rows (pickAt is unchanged), the name under it
-        const auto& T = modern::live();
-        if (T.polar())
-        {
-            modern::State ps; ps.enabled = isEnabled();
-            for (int k = 0; k < options.size(); ++k) { ps.hover = isMouseOver() && polarKey (k).contains (getMouseXYRelative().toFloat()); modern::polar::key (g, polarKey (k), T, options[k].toUpperCase(), k == selected, modern::KeyKind::Normal, ps, 0); }
-            const float ny = polarKey (options.size() - 1).getBottom() + T.s (4);
-            modern::paint::text (g, name.toUpperCase(), { 0.0f, ny, (float) getWidth(), T.s (20) }, T.label (modern::polar::css (14)), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
-            return;
-        }
-        const float lh = lineH();
-        const auto w = std::min ((float) getWidth() - px * 2, std::max (px * 24.0f, (float) preferredWidth (px)));
-        const float x0 = ((float) getWidth() - w) * 0.5f;
-        modern::State st; st.enabled = isEnabled(); st.hover = isMouseOver();
-        for (int k = 0; k < options.size(); ++k)
-        {
-            const juce::Rectangle<float> key (x0, px + lh * (float) k, w, lh);
-            modern::paint::key (g, key.reduced (0, px * 0.4f), T, T.caps (options[k]), k == selected, modern::KeyKind::Normal, st, px * 6.0f);
-        }
-        modern::paint::text (g, T.caps (name), { 0.0f, px + lh * (float) options.size() + px, (float) getWidth(), px * 9.5f },
-                             T.label (px * 7.0f), T.text, juce::Justification::centred, T.letterSpacing);
-        return;
-    }
-    if (const auto* her = Theme::panelSkinFor (*this) != nullptr ? heritage::materialOn (*this) : nullptr)
-    {
-        // (Beta 2) HERITAGE: the toggle in its bushing, its settings printed beside it (the one chosen lit), the name under
-        const float lh = lineH();
-        const int n = std::max (1, options.size());
-        const float x0 = (getWidth() - (float) preferredWidth (px)) * 0.5f + px;
-        const juce::Rectangle<float> slot (x0, px, px * 6, lh * (float) n);
-        heritage::paint::State st; st.enabled = isEnabled(); st.hover = isMouseOver(); st.focus = hasKeyboardFocus (false);
-        heritage::paint::lever (g, slot, n, selected, st, *her, px);
-        for (int k = 0; k < options.size(); ++k)
-        {
-            const juce::Rectangle<float> row (slot.getRight() + px * 2, slot.getY() + lh * (float) k, (float) getWidth() - slot.getRight() - px * 2, lh);
-            if (k == selected)
-            {
-                g.setColour (her->led.withAlpha (0.9f));
-                g.fillEllipse (row.getX(), row.getCentreY() - px, px * 2, px * 2);
-            }
-            heritage::paint::legendText (g, options[k], row.withTrimmedLeft (px * 3), k == selected ? her->ink : her->quiet, px * 8.2f,
-                                         juce::Justification::centredLeft);
-        }
-        heritage::paint::legendText (g, name, { 0.0f, slot.getBottom() + px, (float) getWidth(), px * 9.5f }, her->ink, px * 8.6f);
-        return;
-    }
-    const auto& P = Theme::palFor (*this);
-    const auto* ps = Theme::panelSkinFor (*this);
-    PixelFont::PanelType type;
-    const float lh = lineH();
-    const int n = std::max (1, options.size());
-    const float x0 = (getWidth() - (float) preferredWidth (px)) * 0.5f + px;
-    // the slot, then the bat at the setting chosen
-    const juce::Rectangle<float> slot (x0, px, px * 6, lh * (float) n);
-    g.setColour (juce::Colours::black);
-    g.fillRoundedRectangle (slot, px * 3);
-    g.setColour (juce::Colours::white.withAlpha (0.15f));
-    g.drawRoundedRectangle (slot, px * 3, std::max (1.0f, px * 0.4f));
-    const juce::Rectangle<float> bat (slot.getX() + px, slot.getY() + lh * (float) selected + px * 0.6f, px * 4, lh - px * 1.2f);
-    juce::ColourGradient cg (juce::Colour (0xff8d9096), bat.getX(), 0, juce::Colour (0xff6b6e74), bat.getRight(), 0, false);
-    cg.addColour (0.4, juce::Colours::white);
-    g.setGradientFill (cg);
-    g.fillRoundedRectangle (bat, px * 1.5f);
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
-    g.drawRoundedRectangle (bat, px * 1.5f, std::max (1.0f, px * 0.3f));
-    const auto on = ps != nullptr ? ps->knobArc : Theme::skin.custom() ? Theme::skin.accentSel : P.pressed;
-    for (int k = 0; k < options.size(); ++k)
-        PixelFont::drawLeft (g, options[k], { slot.getRight() + px * 2, slot.getY() + lh * (float) k, (float) getWidth(), lh }, px, k == selected ? on : P.ink);
-    PixelFont::drawCentred (g, name, { 0.0f, slot.getBottom() + px, (float) getWidth(), px * 9.5f }, px, P.ink);
+    // (UI-4) on a modern synth page: a vertical segmented selector - one key per setting, the chosen one lit - in the
+    // lever's own rows (pickAt is unchanged), the name under it
+    const auto& T = modern::live();
+    modern::State ps; ps.enabled = isEnabled();
+    for (int k = 0; k < options.size(); ++k) { ps.hover = isMouseOver() && polarKey (k).contains (getMouseXYRelative().toFloat()); modern::polar::key (g, polarKey (k), T, options[k].toUpperCase(), k == selected, modern::KeyKind::Normal, ps, 0); }
+    const float ny = polarKey (options.size() - 1).getBottom() + T.s (4);
+    modern::paint::text (g, name.toUpperCase(), { 0.0f, ny, (float) getWidth(), T.s (20) }, T.label (modern::polar::css (14)), isEnabled() ? T.text : T.disabledText, juce::Justification::centred);
+    return;
 }
 
 void LeverSwitch::mouseDown (const juce::MouseEvent& e)

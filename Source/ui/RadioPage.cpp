@@ -60,8 +60,7 @@ RadioPage::RadioPage (PaulaProcessor& p) : proc (p)
     left.getRowText = [this] (int r)
     {
         const auto t = leftMode == Left::Genres ? genreNames()[r] : countryNames[r];
-        if (pol()) return t;
-        return fit (t, left.getWidth() - left.textX() - Theme::px * 10, Theme::px);
+        return t;
     };
     left.onClick = [this] (int r, const juce::MouseEvent&)
     {
@@ -588,157 +587,11 @@ void RadioPage::paintPolar (juce::Graphics& g)
 
 void RadioPage::paint (juce::Graphics& g)
 {
-    if (pol()) { paintPolar (g); return; }
-    const auto& sk = Theme::skin;
-    const auto& pal = Theme::palFor (*this);
-    const float px = Theme::px;
-    g.fillAll (pal.panel);
-    PixelFont::drawLeft (g, fit ("INTERNET RADIO", titleArea.getWidth(), px), titleArea, px, pal.ink);
-
-    // the search line
-    g.setColour (sk.bg);
-    g.fillRect (searchArea);
-    Theme::bevel (g, searchArea, false, std::max (1.0f, px * 0.5f), pal);
-    {
-        const bool blink = (juce::Time::getMillisecondCounter() / 500) % 2 == 0 && hasKeyboardFocus (false);
-        const auto t = query.isEmpty() ? juce::String ("TYPE TO SEARCH, THEN ENTER") : "SEARCH: " + query.toUpperCase() + (blink ? "_" : " ");
-        PixelFont::drawLeft (g, fit (t, searchArea.getWidth() - px * 4, px), searchArea.reduced (px * 2, 0), px, query.isEmpty() ? sk.dim : sk.text);
-    }
-    // what's listed
-    {
-        juce::String h = listHeading.isEmpty() ? juce::String ("STATIONS") : listHeading;
-        if (loading > 0) h << " - LOADING" << juce::String ("...").substring (0, 1 + (int) (juce::Time::getMillisecondCounter() / 300) % 3);
-        else if (problemText.isNotEmpty()) h << " - " << problemText;
-        else h << ": " << juce::String ((int) stations.size()) << " STATIONS";
-        PixelFont::drawLeft (g, fit (h, headArea.getWidth(), px), headArea, px, problemText.isNotEmpty() && loading == 0 ? sk.track[1] : pal.ink);
-    }
-
-    // NOW PLAYING
-    Theme::panelBox (g, nowBox, "NOW PLAYING", pal);
-    {
-        auto r = nowArea;
-        const float lh = px * 11;
-        const auto lines = juce::StringArray::fromLines (nowText());
-        for (int i = 0; i < lines.size() && r.getHeight() >= lh; ++i)
-        {
-            // (the stream's title can be long: up to 2 lines of it)
-            auto t = lines[i];
-            const int n = std::max (4, (int) (r.getWidth() / (px * PixelFont::kCellW)));
-            const bool isTitle = i == 1 && lines.size() == 4;
-            const auto col = i == lines.size() - 1 ? (proc.radio.state() == RadioPlayer::State::Failed ? sk.track[1] : pal.ink) : pal.ink;
-            if ((isTitle || i == lines.size() - 1) && t.length() > n && r.getHeight() >= lh * 2)
-            {
-                int cut = t.substring (0, n).lastIndexOfChar (' ');
-                if (cut < n / 2) cut = n;
-                PixelFont::drawLeft (g, t.substring (0, cut).trimEnd(), r.removeFromTop (lh), px, col);
-                t = t.substring (cut).trimStart();
-            }
-            PixelFont::drawLeft (g, fit (t, r.getWidth(), px), r.removeFromTop (lh), px, col);
-        }
-        // the level
-        g.setColour (sk.bg);
-        g.fillRect (meterArea);
-        auto m = meterArea.reduced (px);
-        const float h = (m.getHeight() - px) / 2;
-        auto bar = [&] (juce::Rectangle<float> b, float v)
-        {
-            const float w = b.getWidth() * juce::jlimit (0.0f, 1.0f, std::sqrt (v));
-            g.setColour (v > 0.98f ? sk.track[1] : sk.track[3]);
-            g.fillRect (b.withWidth (w));
-        };
-        bar (m.removeFromTop (h), meterL);
-        m.removeFromTop (px);
-        bar (m, meterR);
-        Theme::bevel (g, meterArea, false, std::max (1.0f, px * 0.5f), pal);
-    }
-
-    // the GRAB buffer
-    Theme::panelBox (g, bufferBox, "GRAB BUFFER", pal);
-    PixelFont::drawLeft (g, "SEC", bufLabel, px, pal.ink);
-    {
-        g.setColour (sk.bg);
-        g.fillRect (bufferBar);
-        const double held = proc.radio.grabHeldSeconds(), len = std::max (1, proc.radio.grabSeconds());
-        g.setColour (sk.track[2].withAlpha (0.45f));
-        g.fillRect (bufferBar.reduced (px).withWidth ((bufferBar.getWidth() - px * 2) * (float) juce::jlimit (0.0, 1.0, held / len)));
-        Theme::bevel (g, bufferBar, false, std::max (1.0f, px * 0.5f), pal);
-        PixelFont::drawCentred (g, fit (bufferText(), bufferBar.getWidth() - px * 2, px), bufferBar, px, sk.text);
-    }
-    // (copyright)
-    {
-        auto r = noteArea;
-        const float lh = px * 10;
-        for (auto line : { "STREAMS ARE COPYRIGHTED:", "CLEAR SAMPLES BEFORE", "YOU RELEASE THEM." })
-            if (r.getHeight() >= lh) PixelFont::drawLeft (g, fit (line, r.getWidth(), px), r.removeFromTop (lh), px, pal.faint);
-    }
+    paintPolar (g); return;
 }
 
 void RadioPage::resized()
 {
-    if (pol()) { layoutPolar(); return; }
-    { static const char* secs[4] = { "5", "10", "20", "30" }; for (int k = 0; k < 4; ++k) bufBtn[k].setButtonText (secs[k]); grabBtn.textScale = 1.5f; }
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-    auto r = getLocalBounds().reduced (gap * 2);
-
-    auto head = r.removeFromTop (rowH);
-    closeBtn.setBounds (head.removeFromRight (charsW (5)));
-    head.removeFromRight (gap * 2);
-    titleArea = head.toFloat();
-    r.removeFromTop (gap * 2);
-
-    // right: NOW PLAYING and the GRAB buffer
-    auto right = r.removeFromRight (std::min (charsW (30), r.getWidth() / 3));
-    r.removeFromRight (gap * 3);
-    // left: genres / countries
-    auto leftCol = r.removeFromLeft (std::min (charsW (20), r.getWidth() / 3));
-    r.removeFromLeft (gap * 3);
-    {
-        auto row = leftCol.removeFromTop (rowH); leftCol.removeFromTop (gap);
-        const int hw = (row.getWidth() - gap) / 2;
-        genresBtn.setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap); countriesBtn.setBounds (row);
-        row = leftCol.removeFromTop (rowH); leftCol.removeFromTop (gap * 2);
-        favsBtn.setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap); recentBtn.setBounds (row);
-        left.setBounds (leftCol);
-    }
-    // middle: the search, what's listed, the stations
-    searchArea = r.removeFromTop (rowH).toFloat();
-    r.removeFromTop (gap);
-    headArea = r.removeFromTop (rowH).toFloat();
-    r.removeFromTop (gap);
-    list.setBounds (r);
-
-    // NOW PLAYING: 5 lines, the level, PLAY / STAR, VOL
-    const int title = (int) (px * 11);
-    const int nowH = title + rowH * 5 + gap * 2 + (int) (px * 8) + gap * 2 + rowH + gap + rowH + gap * 4;
-    auto nb = right.removeFromTop (std::min (right.getHeight(), nowH));
-    nowBox = nb.toFloat();
-    {
-        auto in = nb.reduced (gap * 2).withTrimmedTop (title);
-        volSlider.setBounds (in.removeFromBottom (rowH)); in.removeFromBottom (gap);
-        auto row = in.removeFromBottom (rowH); in.removeFromBottom (gap * 2);
-        const int hw = (row.getWidth() - gap) / 2;
-        playBtn.setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap); starBtn.setBounds (row);
-        meterArea = in.removeFromBottom ((int) (px * 8)).toFloat(); in.removeFromBottom (gap);
-        nowArea = in.toFloat();
-    }
-    right.removeFromTop (gap * 3);
-    // GRAB: the length, how much is held, and the button (big)
-    const int bufH = title + rowH * 3 + gap * 6 + rowH;
-    auto bb = right.removeFromTop (std::min (right.getHeight(), bufH));
-    bufferBox = bb.toFloat();
-    {
-        auto in = bb.reduced (gap * 2).withTrimmedTop (title);
-        auto row = in.removeFromTop (rowH); in.removeFromTop (gap);
-        bufLabel = row.removeFromRight (charsW (3)).toFloat(); row.removeFromRight (gap);
-        const int w = (row.getWidth() - gap * 3) / 4;
-        for (auto& b : bufBtn) { b.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); }
-        bufferBar = in.removeFromTop (rowH).toFloat(); in.removeFromTop (gap * 2);
-        grabBtn.setBounds (in.removeFromTop (rowH * 2));
-    }
-    right.removeFromTop (gap * 2);
-    noteArea = right.toFloat();
+    layoutPolar(); return;
 }
 } // namespace prv::ui

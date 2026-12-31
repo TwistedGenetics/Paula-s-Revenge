@@ -775,74 +775,7 @@ void SampleEditor::layoutPolar()
 void SampleEditor::resized()
 {
     if (dials == nullptr) { dials = std::make_unique<InstrumentDials> (proc); dials->onChanged = [this] { if (onChanged) onChanged(); }; dials->onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); }; addChildComponent (*dials); }
-    if (polar()) { layoutPolar(); return; }
-    dials->setVisible (false);
-    const float px = Theme::px;
-    auto r = getLocalBounds();
-    const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px);
-
-    auto layoutRow = [&] (juce::Rectangle<int> row, std::initializer_list<juce::Component*> comps)
-    {
-        const int n = (int) comps.size();
-        const int w = (row.getWidth() - gap * (n - 1)) / n;
-        for (auto* b : comps) { b->setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); }
-    };
-    auto inner = r.reduced (gap);
-    std::vector<juce::Rectangle<int>> rows;
-    for (int i = 0; i < 9; ++i) { rows.insert (rows.begin(), inner.removeFromBottom (rowH)); inner.removeFromBottom (gap); }
-    inner.removeFromBottom (gap);
-    layoutRow (rows[0], { &playBtn, &playSelBtn, &loopBtn, &stopBtn, &selKeysBtn });
-    layoutRow (rows[1], { &zoomInBtn, &zoomOutBtn, &zoomSelBtn, &showAllBtn, &selAllBtn });
-    layoutRow (rows[2], { &cutBtn, &copyBtn, &pasteBtn, &deleteBtn, &cropBtn });
-    layoutRow (rows[3], { &silenceBtn, &reverseBtn, &normBtn, &gainDownBtn, &gainUpBtn });
-    layoutRow (rows[4], { &fadeInBtn, &fadeOutBtn, &monoBtn, &drawBtn, &sliceBtn });
-    layoutRow (rows[5], { &loopOnBtn, &pingBtn, &loopSelBtn, &toolsBtn, &loadBtn });   // loop: on/off, mode, from selection; more tools; LOAD... another sample
-    layoutRow (rows[6], { &loopStartBox, &loopEndBox });                  // loop points
-    layoutRow (rows[7], { &stretchBtn, &saveBtn, &undoBtn, &redoBtn, &closeBtn });
-    {
-        auto row = rows[8];
-        const float unit = (row.getWidth() - gap * 4) / 8.0f;
-        rateBox.setBounds (row.removeFromLeft ((int) (unit * 2.45f))); row.removeFromLeft (gap);
-        presetBtn.setBounds (row.removeFromLeft ((int) (unit * 1.2f))); row.removeFromLeft (gap);
-        toBox.setBounds (row.removeFromLeft ((int) (unit * 2.0f))); row.removeFromLeft (gap);
-        rawBtn.setBounds (row.removeFromLeft ((int) (unit * 0.8f))); row.removeFromLeft (gap);
-        resampleBtn.setBounds (row);
-    }
-
-    // stretch panel uses the same space as the button rows
-    stretchInfoArea = rows[0].toFloat();
-    layoutRow (rows[1], { &stClassic, &stRevised, &stHard, &stAkaizer });
-    layoutRow (rows[2], { &stTime, &stLines, &stFit });
-    layoutRow (rows[3], { &stCycle, &stSemi, &stCents });
-    layoutRow (rows[4], { &stFreqLink, &stFreq, &stQuirk });
-    {
-        // the tempo helper: the boxes need room for their labels
-        auto row = rows[5];
-        const int w = row.getWidth() - gap * 2;
-        stBpmFrom.setBounds (row.removeFromLeft (w * 40 / 100)); row.removeFromLeft (gap);
-        stBpmTo.setBounds (row.removeFromLeft (w * 34 / 100)); row.removeFromLeft (gap);
-        stBpmSet.setBounds (row);
-    }
-    stretchInfo2Area = rows[6].toFloat();
-    layoutRow (rows[7], { &stPreview, &stApply, &stCancel });
-
-    // slicer panel uses the same space too (help text on rows 0, 1 and 5)
-    slicerInfoArea = rows[0].toFloat().getUnion (rows[1].toFloat());
-    slicerHelpArea = rows[6].toFloat();   // (row 5: SXX PARTS and PLAY THRU)
-    layoutRow (rows[2], { &slAuto, &slSens, &slEven, &slCount });
-    layoutRow (rows[3], { &slAdd, &slRemove, &slClear });
-    layoutRow (rows[4], { &slKeys, &slPlay });
-    layoutRow (rows[5], { &slSxx, &slThru });
-    layoutRow (rows[7], { &slDone });
-
-    auto area = inner.toFloat();
-    headerArea = area.removeFromTop (px * 20);
-    area.removeFromTop (px);
-    overviewArea = area.removeFromBottom (px * 12);
-    area.removeFromBottom (px * 2);
-    waveArea = area;
-    clampView();
+    layoutPolar(); return;
 }
 
 juce::Rectangle<float> SampleEditor::loopHandle (int which) const
@@ -853,7 +786,7 @@ juce::Rectangle<float> SampleEditor::loopHandle (int which) const
     const bool looped = in.isLooped();
     const int pos = which == 1 ? (looped ? in.loopStart : 0) : (looped ? in.loopStart + in.loopLength : length());
     // (v1.01) named in words, so a loop handle isn't taken for START / END
-    const float w = polar() ? modern::polar::wordsW (modern::live(), which == 1 ? "LOOP" : "LOOP END", 11) + modern::live().s (10) : PixelFont::textWidth (which == 1 ? "LOOP" : "LOOP END", px) + px * 4, h = tagHeight (px * 11);
+    const float w = modern::polar::wordsW (modern::live(), which == 1 ? "LOOP" : "LOOP END", 11) + modern::live().s (10), h = tagHeight (px * 11);
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getY(), w, h);
 }
@@ -862,9 +795,7 @@ juce::Rectangle<float> SampleEditor::loopHandle (int which) const
 // height: on a short wave they shrink so the three rows never overlap (their words are fitted to them). The retro skins: as before.
 float SampleEditor::tagHeight (float wanted) const
 {
-    if (polar()) return std::max (6.0f, std::min (modern::live().s (17), (waveArea.getHeight() - 4.0f) / 3.0f));
-    if (! modern::appliesTo (*this)) return wanted;
-    return std::max (6.0f, std::min (wanted, (waveArea.getHeight() - 4.0f) / 3.0f));
+    return std::max (6.0f, std::min (modern::live().s (17), (waveArea.getHeight() - 4.0f) / 3.0f));
 }
 
 juce::Rectangle<float> SampleEditor::playHandle (int which) const
@@ -872,7 +803,7 @@ juce::Rectangle<float> SampleEditor::playHandle (int which) const
     const auto& in = inst();
     const float px = Theme::px;
     const int pos = which == 1 ? in.rangeStart() : in.rangeEnd();
-    const float w = polar() ? modern::polar::wordsW (modern::live(), which == 1 ? "START" : "END", 11) + modern::live().s (10) : PixelFont::textWidth (which == 1 ? "START" : "END", px) + px * 4, h = tagHeight (px * 11);
+    const float w = modern::polar::wordsW (modern::live(), which == 1 ? "START" : "END", 11) + modern::live().s (10), h = tagHeight (px * 11);
     const float x = sampleToX (pos);
     return juce::Rectangle<float> (which == 1 ? x : x - w, waveArea.getCentreY() - h * 0.5f, w, h);
 }
@@ -883,7 +814,7 @@ juce::Rectangle<float> SampleEditor::sliceHandle (int i) const
     const float px = Theme::px;
     if (i < 0 || i >= in.numSlices()) return {};
     const juce::String label = juce::String (i + 1);
-    const float w = polar() ? modern::polar::wordsW (modern::live(), label, 11) + modern::live().s (8) : PixelFont::textWidth (label, px) + px * 3, h = polar() ? tagHeight (0) : px * 9;
+    const float w = modern::polar::wordsW (modern::live(), label, 11) + modern::live().s (8), h = tagHeight (0);
     return juce::Rectangle<float> (sampleToX (in.slices[(size_t) i]), waveArea.getBottom() - h, w, h);
 }
 
@@ -934,7 +865,6 @@ void SampleEditor::paintLane (juce::Graphics& g, juce::Rectangle<float> lane, co
     }
     // (Production Workflow item 4, PG-029) POLAR: the zero (silence) line drawn clearly over the wave, in each channel's lane,
     // at every zoom - so a cut point can be seen against it. Nothing else moves; the other skins keep their line under the wave
-    if (modern::appliesTo (*this) && modern::live().polar())
     {
         const auto& T = modern::live();
         const float th = std::max (1.0f, std::round (T.s (1.5f)));
@@ -947,22 +877,14 @@ void SampleEditor::paint (juce::Graphics& g)
 {
     const auto& sk = Theme::skin;
     const float px = Theme::px;
-    const bool modernPage = modern::appliesTo (*this);   // (Beta 2: MUTATOR / POLAR)
     const auto& T = modern::live();
-    const bool pol = polar();
     namespace P = modern::polar;
-    if (pol)
-    {
-        g.fillAll (T.window);
-        P::module (g, waveBox, T); P::moduleHeading (g, waveBox.withHeight (T.s (31)).reduced (T.s (9), 0).translated (0, T.s (1)), T, "SAMPLE WAVEFORM");
-        P::module (g, keysBox, T); P::moduleHeading (g, keysBox.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, stretchOpen ? "TIME STRETCH" : slicerOpen ? "SLICES" : "EDIT");
-    }
-    else if (modernPage) modern::paint::window (g, getLocalBounds().toFloat(), T);
-    else g.fillAll (Theme::panel);
+    g.fillAll (T.window);
+    P::module (g, waveBox, T); P::moduleHeading (g, waveBox.withHeight (T.s (31)).reduced (T.s (9), 0).translated (0, T.s (1)), T, "SAMPLE WAVEFORM");
+    P::module (g, keysBox, T); P::moduleHeading (g, keysBox.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, stretchOpen ? "TIME STRETCH" : slicerOpen ? "SLICES" : "EDIT");
     // a marker's tag: the pixel font as before; on a modern page the label face sized to its tag, so it stays inside it
     auto tag = [&] (const juce::String& t, juce::Rectangle<float> r, juce::Colour c)
     {
-        if (! modernPage) { PixelFont::drawCentred (g, t, r, px, c); return; }
         float h = r.getHeight() * 0.72f;
         while (h > 6.0f && juce::GlyphArrangement::getStringWidth (T.label (h), t) > r.getWidth() - 2.0f) h -= 0.5f;
         modern::paint::text (g, t, r, T.label (h), c, juce::Justification::centred);
@@ -982,7 +904,6 @@ void SampleEditor::paint (juce::Graphics& g)
                                           : "POS " + juce::String (cursor);
         const juce::String botR = "OCT " + juce::String (proc.editorState.octave) + (lastNote > 0 ? "   NOTE " + juce::String (noteName ((uint8_t) lastNote)) : juce::String())
                                 + (selKeysBtn.getToggleState() ? "   KEYS: SEL" : "");
-        if (pol)
         {
             const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
             P::pageTitle (g, headerArea, T, "INSTRUMENT " + idx + dot + (in.name.empty() ? juce::String ("(NO NAME)") : juce::String (in.name)).toUpperCase() + juce::String::fromUTF8 (" \xe2\x80\x94 SAMPLE EDIT"));
@@ -993,35 +914,20 @@ void SampleEditor::paint (juce::Graphics& g)
         auto line2 = headerArea.withTrimmedTop (headerArea.getHeight() / 2);
         auto drawPair = [&] (juce::Rectangle<float> r, const juce::String& l, const juce::String& rt)
         {
-            if (modernPage)
-            {
-                // the name in the label face, the figures in the mono face; both sized to the line, never cut
-                float h = std::min (r.getHeight() * 0.78f, px * 9.0f);
-                while (h > px * 4.0f && juce::GlyphArrangement::getStringWidth (T.label (h), l) + juce::GlyphArrangement::getStringWidth (T.mono (h * 0.85f), rt) + px * 6 > r.getWidth()) h -= px * 0.5f;
-                modern::paint::text (g, l, r, T.label (h), r.getY() == line1.getY() ? T.accent : T.text, juce::Justification::centredLeft, T.letterSpacing);
-                modern::paint::text (g, rt, r, T.mono (h * 0.85f), T.text, juce::Justification::centredRight);
-                return;
-            }
-            float hp = px;
-            while (hp > 1.5f && PixelFont::textWidth (l + "  " + rt, hp) > r.getWidth()) hp -= 0.5f;
-            PixelFont::drawLeft (g, l, r, hp, Theme::ink);
-            PixelFont::draw (g, rt, r.getRight() - PixelFont::textWidth (rt, hp) + hp, std::round (r.getCentreY() - 3.5f * hp), hp, Theme::ink);
+            // the name in the label face, the figures in the mono face; both sized to the line, never cut
+            float h = std::min (r.getHeight() * 0.78f, px * 9.0f);
+            while (h > px * 4.0f && juce::GlyphArrangement::getStringWidth (T.label (h), l) + juce::GlyphArrangement::getStringWidth (T.mono (h * 0.85f), rt) + px * 6 > r.getWidth()) h -= px * 0.5f;
+            modern::paint::text (g, l, r, T.label (h), r.getY() == line1.getY() ? T.accent : T.text, juce::Justification::centredLeft, T.letterSpacing);
+            modern::paint::text (g, rt, r, T.mono (h * 0.85f), T.text, juce::Justification::centredRight);
+            return;
         };
-        if (! pol) { drawPair (line1, top, topR);
-        drawPair (line2, bot, botR); }
-    }
+        }
 
     // waveform
-    if (pol) P::graph (g, waveArea.expanded (1.0f), T, 8, 4);
-    else if (modernPage) modern::paint::well (g, waveArea.expanded (px * 0.5f), T, true);
-    else
-    {
-        g.setColour (sk.bg);
-        g.fillRect (waveArea);
-    }
+    P::graph (g, waveArea.expanded (1.0f), T, 8, 4);
     if (len == 0)
     {
-        if (pol) modern::paint::text (g, "NO SAMPLE: LOAD ONE, OR PASTE", waveArea, T.label (P::css (14)), P::col::soft, juce::Justification::centred); else PixelFont::drawCentred (g, "NO SAMPLE - LOAD ONE, OR PASTE", waveArea, px, sk.dim);
+        modern::paint::text (g, "NO SAMPLE: LOAD ONE, OR PASTE", waveArea, T.label (P::css (14)), P::col::soft, juce::Justification::centred);
     }
     else
     {
@@ -1049,10 +955,8 @@ void SampleEditor::paint (juce::Graphics& g)
             paintLane (g, bot.reduced (0, px), in.dataR, sk.track[1]);
             g.setColour (sk.rule);
             g.fillRect (waveArea.getX(), bot.getY(), waveArea.getWidth(), 1.0f);
-            if (pol) for (int k = 0; k < 2; ++k) modern::paint::text (g, k ? "R" : "L", (k ? bot : top).withTrimmedLeft (T.s (6)).withHeight (T.s (18)), T.label (P::css (11)), P::col::of (0xaebcc9), juce::Justification::centredLeft);
-            if (! pol) PixelFont::draw (g, "L", waveArea.getX() + px * 2, top.getY() + px * 2, px, sk.text);
-            if (! pol) PixelFont::draw (g, "R", waveArea.getX() + px * 2, bot.getY() + px * 2, px, sk.text);
-        }
+            for (int k = 0; k < 2; ++k) modern::paint::text (g, k ? "R" : "L", (k ? bot : top).withTrimmedLeft (T.s (6)).withHeight (T.s (18)), T.label (P::css (11)), P::col::of (0xaebcc9), juce::Justification::centredLeft);
+            }
         else paintLane (g, waveArea.reduced (0, px), in.data, sk.track[0]);
 
         // slice markers with numbered tabs at the bottom
@@ -1081,7 +985,7 @@ void SampleEditor::paint (juce::Graphics& g)
             const int parts = in.sxxPartCount();
             const float h = tagHeight (px * 9);
             // the tags every 1, 2, 4, 8 or 16 parts - whichever is the first to fit - so they land on beats and bars
-            const float tagW = pol ? P::wordsW (T, "S00", 11) + T.s (10) : PixelFont::textWidth ("S00", px) + px * 4;
+            const float tagW = P::wordsW (T, "S00", 11) + T.s (10);
             const float partW = (float) (sampleToX (lo + (hi - lo) / parts) - sampleToX (lo));
             int step = 1;
             while (step < 16 && partW * step < tagW) step *= 2;
@@ -1102,7 +1006,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 g.setColour (sk.track[3].withAlpha (k % 16 == 0 ? 0.95f : k % 4 == 0 ? 0.7f : 0.4f));
                 if (k > 0) g.fillRect (x - 0.5f, waveArea.getY(), std::max (1.0f, px * (k % 16 == 0 ? 0.75f : 0.5f)), waveArea.getHeight());
                 const juce::String label = "S" + juce::String::toHexString (k).toUpperCase().paddedLeft ('0', 2);
-                const float w = pol ? P::wordsW (T, label, 11) + T.s (8) : PixelFont::textWidth (label, px) + px * 3;
+                const float w = P::wordsW (T, label, 11) + T.s (8);
                 if (k % step != 0 || x < lastRight || x + w > waveArea.getRight()) continue;   // no room for its number
                 const juce::Rectangle<float> tab (x, waveArea.getBottom() - h, w, h);
                 g.setColour (sk.track[3].withAlpha (0.85f));
@@ -1142,9 +1046,7 @@ void SampleEditor::paint (juce::Graphics& g)
                 tag (which == 1 ? "LOOP" : "LOOP END", hnd, Theme::ink);
             }
             const juce::String lt = "DRAG LOOP OR LOOP END IN TO LOOP";
-            if (pol) modern::paint::text (g, lt, loopHandle (1).withX (loopHandle (1).getRight() + T.s (6)).withWidth (T.s (260)), T.label (P::css (11)), P::col::soft, juce::Justification::centredLeft);
-            else if (waveArea.getWidth() > PixelFont::textWidth (lt, px) + px * 30)
-                PixelFont::draw (g, lt, loopHandle (1).getRight() + px * 3, waveArea.getY() + px * 2.0f, px, sk.text);
+            modern::paint::text (g, lt, loopHandle (1).withX (loopHandle (1).getRight() + T.s (6)).withWidth (T.s (260)), T.label (P::css (11)), P::col::soft, juce::Justification::centredLeft);
         }
         if (in.isLooped())
         {
@@ -1183,7 +1085,6 @@ void SampleEditor::paint (juce::Graphics& g)
         }
         g.restoreState();
     }
-    if (! pol) Theme::bevel (g, waveArea, false, std::max (1.0f, px * 0.5f));
     if (drawMode) PixelFont::draw (g, "DRAW MODE", waveArea.getRight() - PixelFont::textWidth ("DRAW MODE", px) - px * 2, waveArea.getY() + px * 2, px, sk.hot);
 
     // overview of the whole sample with the visible window
@@ -1206,7 +1107,7 @@ void SampleEditor::paint (juce::Graphics& g)
         g.setColour (sk.text);
         g.drawRect (juce::Rectangle<float> (vx, overviewArea.getY(), vw, overviewArea.getHeight()), std::max (1.0f, px * 0.5f));
     }
-    if (! pol) Theme::bevel (g, overviewArea, false, std::max (1.0f, px * 0.5f)); else { g.setColour (P::col::graphEdge); g.drawRect (overviewArea, 1.0f); }
+    g.setColour (P::col::graphEdge); g.drawRect (overviewArea, 1.0f);
 
     if (slicerOpen)
     {
@@ -1222,7 +1123,7 @@ void SampleEditor::paint (juce::Graphics& g)
         {
             float tp = px;
             while (tp > 1.5f && PixelFont::textWidth (t, tp) > r.getWidth()) tp -= 0.5f;
-            if (pol) modern::paint::text (g, t, r, T.label (P::css (12)), T.text, juce::Justification::centredLeft); else PixelFont::drawLeft (g, t, r, tp, Theme::ink);
+            modern::paint::text (g, t, r, T.label (P::css (12)), T.text, juce::Justification::centredLeft);
         }
     }
     if (stretchOpen)
@@ -1234,7 +1135,7 @@ void SampleEditor::paint (juce::Graphics& g)
                              + juce::String (outLen / std::max (1.0, inst().rate), 2) + " S)";
         float tp = px;
         while (tp > 1.5f && PixelFont::textWidth (t, tp) > stretchInfoArea.getWidth()) tp -= 0.5f;
-        if (pol) modern::paint::text (g, t, stretchInfoArea, T.label (P::css (12)), T.text, juce::Justification::centredLeft); else PixelFont::drawLeft (g, t, stretchInfoArea, tp, Theme::ink);
+        modern::paint::text (g, t, stretchInfoArea, T.label (P::css (12)), T.text, juce::Justification::centredLeft);
         // second line: what the chosen mode does with these settings
         const auto s = stretchSettings();
         juce::String t2;
@@ -1246,13 +1147,13 @@ void SampleEditor::paint (juce::Graphics& g)
         else t2 = "CYCLE = " + juce::String (cycleSamples (s)) + " SMP AT THIS RATE";
         float tp2 = px;
         while (tp2 > 1.5f && PixelFont::textWidth (t2, tp2) > stretchInfo2Area.getWidth()) tp2 -= 0.5f;
-        if (pol) modern::paint::text (g, t2, stretchInfo2Area, T.label (P::css (12)), P::col::soft, juce::Justification::centredLeft); else PixelFont::drawLeft (g, t2, stretchInfo2Area, tp2, Theme::ink);
+        modern::paint::text (g, t2, stretchInfo2Area, T.label (P::css (12)), P::col::soft, juce::Justification::centredLeft);
     }
 
     if (hasKeyboardFocus (true))
     {
-        g.setColour (pol ? P::col::focus.withAlpha (0.8f) : Theme::ink);
-        g.drawRect (getLocalBounds().toFloat(), pol ? 1.0f : std::max (2.0f, px * 0.5f));
+        g.setColour (P::col::focus.withAlpha (0.8f));
+        g.drawRect (getLocalBounds().toFloat(), 1.0f);
     }
 }
 

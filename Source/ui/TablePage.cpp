@@ -133,7 +133,7 @@ struct TablePage::HelpPanel : public juce::Component
     {
         const auto& pal = Theme::palFor (*this);
         g.fillAll (pal.panel);
-        g.setColour (PixelFont::polar ? pc (0xff39707e) : Theme::skin.hot);
+        g.setColour (pc (0xff39707e));
         g.drawRect (getLocalBounds().toFloat(), std::max (1.0f, Theme::px * 0.75f));
         PixelFont::drawLeft (g, "TABLE HELP", juce::Rectangle<float> (Theme::px * 4, Theme::px * 3, (float) getWidth(), PixelFont::textHeight (Theme::px * 1.75f) + Theme::px * 4), Theme::px * 1.75f, pal.ink);
     }
@@ -146,7 +146,7 @@ struct TablePage::HelpPanel : public juce::Component
         r.removeFromTop ((int) (px * 2));
         view.setBounds (r);
         content.ink = Theme::palFor (*this).ink;
-        content.head = PixelFont::polar ? pc (0xff6ad4f5) : Theme::skin.hot;
+        content.head = pc (0xff6ad4f5);
         layoutText();
     }
     bool keyPressed (const juce::KeyPress& k) override
@@ -872,7 +872,7 @@ void TablePage::refilter()
     listTop = juce::jlimit (0, std::max (0, (int) listed.size() - 1), listTop);
 }
 
-float TablePage::listRowH() const { if (pol()) return std::round (modern::live().s (31)); return std::max (Theme::px * 11.0f, PixelFont::textHeight (Theme::px * 1.25f) + Theme::px * 4); }
+float TablePage::listRowH() const { return std::round (modern::live().s (31)); }
 
 void TablePage::ensureSlotVisible()
 {
@@ -959,17 +959,8 @@ float TablePage::rowH() const { return gridRowH > 0 ? gridRowH : textPx() * 10.0
 
 juce::Rectangle<float> TablePage::cellRect (int r, int c) const
 {
-    if (pol())
-    {
-        const float lw = std::min (modern::live().s (68), gridArea.getWidth() * 0.12f), w = (gridArea.getWidth() - lw) / 4.0f;
-        return { gridArea.getX() + lw + w * (float) c, headArea.getBottom() + rowH() * (float) r, w, rowH() };
-    }
-    const float tp = textPx(), cw = tp * 6.0f;
-    const float rowLabel = cw * 4;
-    const float widths[4] = { cw * 5, cw * 4, cw * 5, cw * 5 };
-    float x = gridArea.getX() + rowLabel;
-    for (int k = 0; k < c; ++k) x += widths[k];
-    return { x, headArea.getBottom() + rowH() * r, widths[c] - tp, rowH() };
+    const float lw = std::min (modern::live().s (68), gridArea.getWidth() * 0.12f), w = (gridArea.getWidth() - lw) / 4.0f;
+    return { gridArea.getX() + lw + w * (float) c, headArea.getBottom() + rowH() * (float) r, w, rowH() };
 }
 
 juce::String TablePage::cellText (int r, int c) const
@@ -1115,239 +1106,12 @@ void TablePage::paintPolar (juce::Graphics& g)
 void TablePage::paint (juce::Graphics& g)
 {
     newCmdsBtn.setToggleState (proc.song.tableCommands2, juce::dontSendNotification);
-    if (pol()) { paintPolar (g); return; }
-    newCmdsBtn.setToggleState (proc.song.tableCommands2, juce::dontSendNotification);   // (Test Build 6: the song's switch, as it is now)
-    const auto& pal = Theme::palFor (*this);
-    const auto& sk = Theme::skin;
-    const float px = Theme::px, tp = textPx();
-    const bool bank = bankView();
-    g.fillAll (pal.panel);
-    PixelFont::drawLeft (g, "TABLE", titleArea, px, pal.ink);
-    // the instrument: the table's owner (INSTRUMENT TABLE), the sound the audition plays (TABLE BANK)
-    g.setColour (sk.bg);
-    g.fillRect (insArea);
-    Theme::bevel (g, insArea, false, std::max (1.0f, px * 0.5f), pal);
-    auto nm = (bank ? "PLAY WITH " : "") + insName (instrument());
-    while (nm.length() > 3 && PixelFont::textWidth (nm, px) > insArea.getWidth() - px * 3) nm = nm.dropLastCharacters (1);
-    PixelFont::drawLeft (g, nm, insArea.withTrimmedLeft (px * 2), px, sk.text);
-    const auto& t = table();
-    PixelFont::drawCentred (g, t.speed == 0 ? juce::String ("SPEED: A LINE") : "SPEED " + juce::String (t.speed) + (t.speed == 1 ? " TICK" : " TICKS"), speedArea, px, pal.ink);
-
-    if (bank)
-    {
-        // the bank slot being edited: &xx, its name and category
-        const auto& b = proc.song.tableBank[(size_t) bankSlot()];
-        g.setColour (sk.bg);
-        g.fillRect (slotArea);
-        Theme::bevel (g, slotArea, false, std::max (1.0f, px * 0.5f), pal);
-        auto head = "&" + hx (bankSlot() + 1) + " " + (b.present() ? (b.name.empty() ? juce::String ("(NO NAME)") : juce::String (b.name).toUpperCase()) : juce::String ("(EMPTY SLOT)"))
-                  + (b.category.empty() ? juce::String() : " - " + juce::String (b.category).toUpperCase());
-        while (head.length() > 3 && PixelFont::textWidth (head, px) > slotArea.getWidth() - px * 3) head = head.dropLastCharacters (1);
-        PixelFont::drawLeft (g, head, slotArea.withTrimmedLeft (px * 2), px, sk.hot);
-        PixelFont::drawLeft (g, "SEARCH", searchLabel, px, pal.ink);
-        // the list: number, name, category
-        g.setColour (sk.bg);
-        g.fillRect (listArea);
-        Theme::bevel (g, listArea, false, std::max (1.0f, px * 0.5f), pal);
-        const float lh = listRowH(), lp = px * 1.25f;
-        const int fits = std::max (1, (int) ((listArea.getHeight() - px * 4) / lh));
-        float y = listArea.getY() + px * 2;
-        if (listed.empty())
-            PixelFont::drawLeft (g, searchText.isNotEmpty() || categoryFilter.isNotEmpty() ? "NOTHING MATCHES" : "EMPTY - ADD MAKES A TABLE",
-                                 { listArea.getX() + px * 3, y, listArea.getWidth() - px * 6, lh }, lp, sk.dim);
-        for (int k = listTop; k < (int) listed.size() && k < listTop + fits; ++k)
-        {
-            const int s = listed[(size_t) k];
-            const auto& e = proc.song.tableBank[(size_t) s];
-            const juce::Rectangle<float> rr (listArea.getX() + px, y, listArea.getWidth() - px * 2, lh);
-            if (s == bankSlot())
-            {
-                g.setColour (listFocus && hasKeyboardFocus (false) ? sk.cursor : sk.cursor.withAlpha (0.45f));
-                g.fillRect (rr);
-                if (listFocus) { g.setColour (sk.cursorEdge); g.drawRect (rr, std::max (1.0f, px * 0.5f)); }
-            }
-            const auto colour = e.present() ? sk.text : sk.dim;
-            PixelFont::drawLeft (g, hx (s + 1), rr.withTrimmedLeft (px * 2), lp, s == bankSlot() ? sk.text : sk.hot);
-            const float nameX = px * 2 + lp * 6 * 3;
-            const float catW = std::min (rr.getWidth() * 0.38f, lp * 6 * 9);
-            auto name = e.present() ? (e.name.empty() ? juce::String ("(NO NAME)") : juce::String (e.name).toUpperCase()) : juce::String ("-");
-            const float nameW = rr.getWidth() - nameX - catW - px * 2;
-            while (name.length() > 2 && PixelFont::textWidth (name, lp) > nameW) name = name.dropLastCharacters (1);
-            PixelFont::drawLeft (g, name, rr.withTrimmedLeft (nameX).withWidth (nameW), lp, colour);
-            auto cat = juce::String (e.category).toUpperCase();
-            while (cat.length() > 2 && PixelFont::textWidth (cat, lp) > catW) cat = cat.dropLastCharacters (1);
-            PixelFont::drawLeft (g, cat, rr.withLeft (rr.getRight() - catW), lp, sk.dim);
-            y += lh;
-        }
-        if ((int) listed.size() > fits)
-            PixelFont::drawLeft (g, juce::String (listTop + 1) + "-" + juce::String (std::min ((int) listed.size(), listTop + fits)) + " OF " + juce::String ((int) listed.size()),
-                                 { listArea.getX() + px * 2, listArea.getBottom() + px, listArea.getWidth(), PixelFont::textHeight (px) + px }, px, pal.ink);
-    }
-
-    // the grid
-    g.setColour (sk.bg);
-    g.fillRect (gridArea);
-    Theme::bevel (g, gridArea, false, std::max (1.0f, px * 0.5f), pal);
-    static const char* heads[4] = { "NOTE", "VOL", "FX1", "FX2" };
-    PixelFont::drawLeft (g, "ROW", headArea.withX (gridArea.getX() + tp * 3).withWidth (tp * 6 * 4), tp, sk.dim);
-    for (int c = 0; c < 4; ++c)
-        PixelFont::drawLeft (g, heads[c], cellRect (0, c).withY (headArea.getY()).withHeight (headArea.getHeight()), tp, sk.dim);
-    const int playing = shownRow >= 0 ? shownRow : playingRow();
-    const bool gridActive = ! bank || ! listFocus;
-    for (int r = 0; r < kTableRows; ++r)
-    {
-        const auto line = juce::Rectangle<float> (gridArea.getX() + px, cellRect (r, 0).getY(), gridArea.getWidth() - px * 2, rowH());
-        if (r % 4 == 0) { g.setColour (sk.band.withAlpha (0.5f)); g.fillRect (line); }
-        if (r == playing && playing >= 0) { g.setColour (sk.accentSel.withAlpha (0.35f)); g.fillRect (line); }
-        if (r == row && gridActive) { g.setColour (sk.cursor.withAlpha (0.35f)); g.fillRect (line); }
-        PixelFont::drawLeft (g, hx (r), line.withTrimmedLeft (tp * 3).withWidth (tp * 6 * 3), tp, sk.dim);
-        for (int c = 0; c < 4; ++c)
-        {
-            const auto cr = cellRect (r, c);
-            const auto text = cellText (r, c);
-            const bool empty = text.startsWith ("-") && text.containsOnly ("-");
-            if (r == row && c == col && gridActive)
-            {
-                g.setColour (sk.cursor);
-                g.fillRect (cr.reduced (0, px * 0.5f));
-                g.setColour (sk.cursorEdge);
-                g.drawRect (cr.reduced (0, px * 0.5f), std::max (1.0f, px * 0.5f));
-            }
-            PixelFont::drawLeft (g, text, cr.withTrimmedLeft (tp), tp, empty ? sk.dim : sk.text);
-        }
-    }
-    if (helpArea.getWidth() < px * 6 * 12 || helpArea.getHeight() < px * 30) return;
-    // the help for the cursor's cell
-    Theme::panelBox (g, helpArea, bank && listFocus ? juce::String ("TABLE BANK") : "ROW " + hx (row) + " " + juce::String (heads[col]), pal);
-    auto h = helpArea.reduced (px * 4).withTrimmedTop (px * 10);
-    const float lineH = PixelFont::textHeight (px) + px * 4;
-    auto para = [&] (const juce::String& text)
-    {
-        // word-wrapped to the box (never cut short): what doesn't fit below is left out whole
-        juce::String lineText;
-        for (const auto& w : juce::StringArray::fromTokens (text, " ", ""))
-        {
-            const auto trial = lineText.isEmpty() ? w : lineText + " " + w;
-            if (PixelFont::textWidth (trial, px) > h.getWidth() && lineText.isNotEmpty())
-            {
-                if (h.getHeight() >= lineH) PixelFont::drawLeft (g, lineText, h.removeFromTop (lineH), px, pal.ink);
-                lineText = w;
-            }
-            else lineText = trial;
-        }
-        if (lineText.isNotEmpty() && h.getHeight() >= lineH) PixelFont::drawLeft (g, lineText, h.removeFromTop (lineH), px, pal.ink);
-        if (h.getHeight() >= lineH) h.removeFromTop (lineH * 0.5f);
-    };
-    if (bank)
-    {
-        para (listFocus ? juce::String ("UP / DOWN PICK A TABLE. TAB OR EDIT: EDIT IT. SPACE: HEAR IT WITH THE INSTRUMENT ABOVE.") : helpFor());
-        para ("&XX IN THE PATTERN PLAYS BANK TABLE XX WITH THAT NOTE ONLY. IT WINS OVER $XX AND THE INSTRUMENT'S OWN TABLE.");
-        para ("&00, OR AN EMPTY SLOT: NO EFFECT.");
-        para ("? EXPLAINS IT ALL.");
-        return;
-    }
-    para (helpFor());
-    para ("ON: EVERY NOTE OF THE INSTRUMENT PLAYS WITH ITS TABLE.");
-    para ("$XX IN THE PATTERN: THAT NOTE PLAYS WITH INSTRUMENT XX'S TABLE.");
-    para ("SPEED: TICKS A ROW (0 = A ROW A LINE).");
-    para ("DELETE CLEARS A CELL. ARROWS MOVE. SPACE PLAYS. ? EXPLAINS TABLES.");
+    paintPolar (g); return;
 }
 
 void TablePage::resized()
 {
-    if (pol()) { layoutPolar(); return; }
-    const float px = Theme::px;
-    auto charsW = [px] (int c) { return (int) (px * 6 * c + px * 4); };
-    const int rH = (int) (px * 11), gap = (int) px;
-    const bool bank = bankView();
-    auto r = getLocalBounds().reduced ((int) (px * 3));
-    // the title row: TABLE, the two views, ? and CLOSE
-    auto top = r.removeFromTop (rH);
-    closeBtn.setBounds (top.removeFromRight (charsW (5))); top.removeFromRight (gap * 2);
-    helpBtn.setBounds (top.removeFromRight (charsW (1) + (int) (px * 4))); top.removeFromRight (gap * 4);
-    titleArea = top.removeFromLeft (charsW (6)).toFloat();
-    instView.setBounds (top.removeFromLeft (std::min (charsW (16), std::max (charsW (8), top.getWidth() / 2 - gap)))); top.removeFromLeft (gap);
-    bankViewBtn.setBounds (top.removeFromLeft (std::min (charsW (10), top.getWidth())));
-    r.removeFromTop (gap * 2);
-    if (help != nullptr) help->setBounds (r);
-    if (browser != nullptr) browser->setBounds (r);
-
-    // a row of buttons, wrapped onto a second row when the window is narrow (nothing overlaps or is hidden)
-    auto flow = [&] (juce::Rectangle<int>& area, std::initializer_list<std::pair<juce::Component*, int>> items, int spacing)
-    {
-        auto bar = area.removeFromTop (rH);
-        for (const auto& [c, w] : items)
-        {
-            if (! c->isVisible()) continue;
-            if (w > bar.getWidth() && bar.getWidth() < area.getWidth()) { area.removeFromTop (gap * 2); bar = area.removeFromTop (rH); }
-            c->setBounds (bar.removeFromLeft (w)); bar.removeFromLeft (spacing);
-        }
-    };
-    // the instrument and the table's SPEED (both views)
-    {
-        auto bar = r.removeFromTop (rH);
-        insDown.setBounds (bar.removeFromLeft (charsW (1))); bar.removeFromLeft (gap);
-        insArea = bar.removeFromLeft (charsW (bank ? 26 : 22)).toFloat(); bar.removeFromLeft (gap);
-        insUp.setBounds (bar.removeFromLeft (charsW (1))); bar.removeFromLeft (gap * 4);
-        if (! bank) { onBtn.setBounds (bar.removeFromLeft (charsW (2))); bar.removeFromLeft (gap * 4); }
-        speedDown.setBounds (bar.removeFromLeft (charsW (1)));
-        speedArea = bar.removeFromLeft (charsW (14)).toFloat();
-        speedUp.setBounds (bar.removeFromLeft (charsW (1))); bar.removeFromLeft (gap * 4);
-        r.removeFromTop (gap * 2);
-        flow (r, { { &presetBtn, charsW (10) }, { &copyBtn, charsW (4) }, { &pasteBtn, charsW (5) }, { &clearBtn, charsW (5) },
-                   { &toBankBtn, charsW (7) }, { &toInstBtn, charsW (13) }, { &newCmdsBtn, charsW (12) } }, gap);
-        if (bank)
-        {
-            r.removeFromTop (gap * 2);
-            flow (r, { { &addBtn, charsW (3) }, { &editBtn, charsW (4) }, { &cloneBtn, charsW (5) }, { &renameBtn, charsW (6) }, { &catBtn, charsW (8) },
-                       { &deleteBtn, charsW (6) }, { &importBtn, charsW (9) }, { &exportBtn, charsW (9) } }, gap);
-        }
-    }
-    r.removeFromTop (gap * 2);
-    auto playRow = r.removeFromBottom (rH);
-    playBtn.setBounds (playRow.removeFromLeft (charsW (14)));
-    r.removeFromBottom (gap * 2);
-    if (bank)
-    {
-        // the bank: search and the list on the left, the slot's name over the table editor on the right
-        auto left = r.removeFromLeft (juce::jlimit (charsW (24), charsW (40), r.getWidth() * 2 / 5));
-        r.removeFromLeft (gap * 4);
-        auto sRow = left.removeFromTop (rH);
-        searchLabel = sRow.removeFromLeft (charsW (6)).toFloat();
-        search.setBounds (sRow);
-        // big, high-contrast text (the owner's request for screens): POLAR's own face where it applies
-        search.setFont (modern::appliesTo (*this) ? modern::live().mono ((float) rH / modern::live().scale * 0.62f)
-                                                  : juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (13.0f, (float) rH * 0.78f), juce::Font::bold)));
-        search.setTextToShowWhenEmpty ("SEARCH NAME, CATEGORY OR NUMBER", Theme::skin.text.withAlpha (0.62f));
-        search.applyFontToAllText (search.getFont());
-        search.setColour (juce::TextEditor::backgroundColourId, Theme::skin.bg);
-        search.setColour (juce::TextEditor::textColourId, Theme::skin.text);
-        search.setColour (juce::TextEditor::outlineColourId, Theme::skin.dim);
-        search.setColour (juce::TextEditor::focusedOutlineColourId, Theme::skin.hot);
-        search.setColour (juce::CaretComponent::caretColourId, Theme::skin.text);
-        left.removeFromTop (gap * 2);
-        auto fRow = left.removeFromTop (rH);
-        emptyBtn.setBounds (fRow.removeFromRight (charsW (11))); fRow.removeFromRight (gap);
-        filterBtn.setBounds (fRow);
-        left.removeFromTop (gap * 2);
-        listArea = left.withTrimmedBottom ((int) (PixelFont::textHeight (px) + px * 2)).toFloat();
-        slotArea = r.removeFromTop (rH).toFloat();
-        r.removeFromTop (gap * 2);
-        ensureSlotVisible();
-    }
-    else
-    {
-        search.setBounds ({}); listArea = {}; slotArea = {};
-    }
-    // the grid: its text as big as lets all 16 rows and the heading fit (up to 1.5x); the help beside it when there's room
-    gridRowH = std::min (Theme::px * 15.0f, ((float) r.getHeight() - px * 4) / (float) (kTableRows + 1));
-    gridPx = std::max (Theme::px, std::min (Theme::px * 1.5f, gridRowH / 9.0f));
-    const float tp = textPx();
-    const float gridW = tp * 6 * 23 + tp * 4;
-    const float needH = rowH() * (kTableRows + 1) + px * 4;
-    gridArea = r.toFloat().removeFromLeft (std::min ((float) r.getWidth() * (bank ? 1.0f : 0.62f), gridW)).withHeight (std::min ((float) r.getHeight(), needH));
-    headArea = gridArea.withHeight (rowH()).translated (0, px * 2);
-    helpArea = r.toFloat().withTrimmedLeft (gridArea.getWidth() + px * 4);
+    layoutPolar(); return;
 }
 
 // ---- mouse and keys
@@ -1430,7 +1194,7 @@ void TablePage::showFxMenu (int r, int which)
     auto area = (parent == this ? getLocalBounds() : parent->getLocalBounds().withTop (getY()).withBottom (getBottom())).reduced ((int) (px * 3));
     const int want = (int) (px * PixelFont::kCellW * 100 + px * 16);
     picker->place = "TABLE " + hx ((bankView() ? bankSlot() : instrument()) + 1) + " / ROW " + hx (pickRow) + " / FX" + juce::String (pickWhich + 1);
-    if (picker->pol() && parent != this) picker->setBounds (parent->getLocalBounds()); else
+    if (parent != this) picker->setBounds (parent->getLocalBounds()); else
     picker->setBounds (area.withSizeKeepingCentre (std::min (area.getWidth(), want), area.getHeight()));
     picker->open (c == 0 && p == 0 ? -1 : c, p);
     picker->setVisible (true);

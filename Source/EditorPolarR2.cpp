@@ -257,13 +257,6 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSectionHeader ("DISPLAY & APPEARANCE");
     item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
     { const auto why = logoRestsBecause(); item (m, "Animated Logo" + (why.isEmpty() ? juce::String() : " (" + why + ")"), [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted); }
-    if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
-    {
-        juce::PopupMenu skins;
-        for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
-            item (skins, prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), [safe, i] { if (safe) safe->setSkin (i); }, st.skin == i);
-        m.addSubMenu ("Skin   (" + juce::String (prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin)) + ")", skins);
-    }
     {
         juce::PopupMenu size;
         const int pct = 100 + 6 * st.uiZoom;

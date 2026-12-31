@@ -44,7 +44,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     Theme::crt = st.crt;
     // DARK: click flips WORKBENCH / DARK; right-click (or the View menu) has every SKIN and CRT
     skinBtn.setClickingTogglesState (false);
-    skinBtn.onClick = [this, &st] { if (prv::ui::Theme::skin.custom()) showSkinMenu(); else setSkin (st.skin == 0 ? 1 : 0); };   // (MUTATOR / POLAR: the menu - a click never drops back to WORKBENCH)
+    skinBtn.onClick = [this, &st] { showSkinMenu(); };   // (MUTATOR / POLAR: the menu - a click never drops back to WORKBENCH)
     skinBtn.onRightClick = [this] { showSkinMenu(); };
     specBtn.onClick = [this, &st] { st.showSpectrum = specBtn.getToggleState(); resized(); };
     automation.onClose = [this] { autoBtn.triggerClick(); };
@@ -799,8 +799,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
 
     setResizable (true, true);
     // (the transport row at full size; MUTATOR / POLAR: 1280 x 800, D7)
-    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
-    else setResizeLimits (1000, 640, 8000, 5000);
+    setResizeLimits (1280, 800, 8000, 5000);
     setSize (1440, 900);
     refreshAll();
     setView (st.view == View::Browser ? View::Pattern : st.view);
@@ -1473,12 +1472,8 @@ void PaulaEditor::paint (juce::Graphics& g)
 
     // title bar: horizontal rules with the name knocked out (drawn in black on white; on a wash, straight on it)
     auto title = r.removeFromTop (px * 14);
-    if (Theme::skin.custom())
-    {
-        paintCustomTitle (g, title);
-    }
-    else paintTitle (g, title);
-    if (Theme::skin.edgeGlow && pattern.isVisible() && pattern.getX() >= 3)
+    paintCustomTitle (g, title);
+    if (pattern.isVisible() && pattern.getX() >= 3)
     {
         // POLAR: a lit cyan edge down the pattern's left, broken by small notches
         auto pr = pattern.getBounds().toFloat();
@@ -1506,12 +1501,6 @@ void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
     using prv::ui::Theme;
     using prv::ui::PixelFont;
     const float px = Theme::px;
-    if (! Theme::skin.wash)
-    {
-        g.setColour (Theme::panel);
-        g.fillRect (title);
-        Theme::bevel (g, title.reduced (1.0f), true, std::max (1.0f, px * 0.5f));
-    }
     const float tpx = px * 1.5f;
     const juce::String name = "TWISTED TRACKER";   // (PF-010: was PAULA'S REVENGE)
     const float nameW = PixelFont::textWidth (name, tpx);
@@ -1543,25 +1532,14 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
     const auto& K = Theme::skin;
     const float px = Theme::px;
     const float hair = 1.0f / Theme::deviceScale;
-    const bool mut = K.ledTitles;
-    if (mut)
-    {
-        g.setColour (pc (0xff151515));
-        g.fillRect (title);
-        g.setColour (pc (0xff3a3a3a));
-        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
-    }
-    else
-    {
-        g.setGradientFill (juce::ColourGradient (pc (0xff222833), 0, title.getY(), pc (0xff161a22), 0, title.getBottom(), false));
-        g.fillRect (title);
-        g.setColour (pc (0xff0b0e13));
-        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
-        g.setColour (pc (0xff2fc8ff).withAlpha (0.25f));
-        g.fillRect (title.getX(), title.getBottom() - hair * 2, title.getWidth(), hair);
-    }
-    const auto colA = mut ? pc (0xff7ee08a) : pc (0xff7fe2ff);
-    const auto colB = mut ? pc (0xff3fd0d8) : pc (0xff1d9be0);
+    g.setGradientFill (juce::ColourGradient (pc (0xff222833), 0, title.getY(), pc (0xff161a22), 0, title.getBottom(), false));
+    g.fillRect (title);
+    g.setColour (pc (0xff0b0e13));
+    g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
+    g.setColour (pc (0xff2fc8ff).withAlpha (0.25f));
+    g.fillRect (title.getX(), title.getBottom() - hair * 2, title.getWidth(), hair);
+    const auto colA = pc (0xff7fe2ff);
+    const auto colB = pc (0xff1d9be0);
     const float right = (float) helpBtn.getX() - px * 3;
 
     // the helix: two strands crossing, joined by rungs
@@ -1595,22 +1573,14 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
     // the name: TWISTED GENETICS small above (MUTATOR), PAULA'S REVENGE in the gradient with a glow
     float x = logo.getRight() + px * 3;
-    auto nameFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * (mut ? 0.46f : 0.72f));
-    if (! mut) nameFont = nameFont.withExtraKerningFactor (0.04f);
+    auto nameFont = PixelFont::face (PixelFont::BarlowCondensed, title.getHeight() * 0.72f);
+    nameFont = nameFont.withExtraKerningFactor (0.04f);
     const juce::String name = "TWISTED TRACKER";
     const float nameW = juce::GlyphArrangement::getStringWidth (nameFont, name);
     float nameRight = x;
     if (x + nameW < right)
     {
         auto nameArea = juce::Rectangle<float> (x, title.getY(), nameW + px, title.getHeight());
-        if (mut)
-        {
-            auto small = PixelFont::face (PixelFont::Montserrat, title.getHeight() * 0.22f).withExtraKerningFactor (0.18f);
-            g.setFont (small);
-            g.setColour (pc (0xff9fb0c0));
-            g.drawText ("TWISTED GENETICS", nameArea.withHeight (title.getHeight() * 0.42f).withTrimmedTop (title.getHeight() * 0.1f), juce::Justification::bottomLeft, false);
-            nameArea = nameArea.withTrimmedTop (title.getHeight() * 0.40f).withTrimmedBottom (title.getHeight() * 0.06f);
-        }
         g.setFont (nameFont);
         for (int k = 3; k >= 1; --k)   // the glow: the name again, wider and fainter
             for (auto d : { juce::Point<float> (-1, 0), { 1, 0 }, { 0, -1 }, { 0, 1 } })
@@ -1619,7 +1589,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
                 g.drawText (name, nameArea.translated (d.x * k * px * 0.5f, d.y * k * px * 0.5f), juce::Justification::centredLeft, false);
             }
         juce::ColourGradient grad (colA, nameArea.getX(), 0, colB, nameArea.getX() + nameW, 0, false);
-        if (! mut) grad.addColour (0.5, pc (0xff2fc8ff));
+        grad.addColour (0.5, pc (0xff2fc8ff));
         g.setGradientFill (grad);
         g.drawText (name, nameArea, juce::Justification::centredLeft, false);
         nameRight = x + nameW;
@@ -1627,7 +1597,7 @@ void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> ti
 
     // the song: its name in a key box, an amber dot while it has unsaved changes
     const juce::String song = proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name);
-    auto songFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * 0.46f);
+    auto songFont = PixelFont::face (PixelFont::BarlowCondensed, title.getHeight() * 0.46f);
     const float dot = px * 2.0f;
     const float sw = juce::GlyphArrangement::getStringWidth (songFont, song) + px * 6 + dot * 2;
     const float room = right - nameRight - px * 6;
@@ -1903,7 +1873,7 @@ void PaulaEditor::resized()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
 
     auto r = getLocalBounds();
-    modernUi = Theme::skin.custom();
+    modernUi = true;
     juce::Rectangle<int> main;
     if (modernUi)
     {
@@ -2209,7 +2179,7 @@ void PaulaEditor::resized()
         const int lit = loadTabShown();
         tabsLaidOut = lit >= 0;
         auto tabbed = main;
-        const bool ph = tabsLaidOut && modernUi && prv::ui::modern::live().polar();
+        const bool ph = tabsLaidOut && modernUi;
         const auto& PT = prv::ui::modern::live();
         loadTitleArea = {};
         if (ph)
@@ -2247,7 +2217,7 @@ void PaulaEditor::resized()
 
 juce::Rectangle<int> PaulaEditor::notesArea (const juce::Component& page) const
 {
-    if (modernUi && prv::ui::modern::live().polar() && proc.editorState.view == View::Pattern && ! mr.patternPlate.isEmpty()) return mr.patternPlate.getSmallestIntegerContainer();
+    if (modernUi && proc.editorState.view == View::Pattern && ! mr.patternPlate.isEmpty()) return mr.patternPlate.getSmallestIntegerContainer();
     return page.getBounds();
 }
 
@@ -2543,7 +2513,7 @@ void PaulaEditor::replaceKeepSettings (int i)
 // (PW.7) the approved SAVED INSTRUMENTS: the folder's instruments as a list, with a search; LOAD (or a double-click) takes one
 bool PaulaEditor::showSavedInstruments (int i)
 {
-    if (! modernUi || ! prv::ui::modern::live().polar()) return false;
+    if (! modernUi) return false;
     auto files = prv::instrumentFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + prv::kInstrumentExt);
     std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
     const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
@@ -2574,7 +2544,7 @@ void PaulaEditor::openLoad (int kind)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         const auto& in = proc.song.instruments[(size_t) i];
         const bool has = in.hasData() || in.isPlugin();
-        if (modernUi && prv::ui::modern::live().polar())
+        if (modernUi)
         {
             // (PW.7) the approved SYNTHS page: large keys; one is picked, LOAD (or a second press) turns the instrument into it
             struct S { const char* name; const char* detail; const char* key; };
@@ -3166,9 +3136,8 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
        #if JUCE_MAC
         const bool ctrlToo = m.isCtrlDown();   // (Ctrl+Cmd keys stay the system's / full screen's)
        #else
-        const bool ctrlToo = false;            // (on a PC Cmd is Ctrl)
-       #endif
-        if (! m.isAltDown() && ! ctrlToo)
+        #endif
+        if (! m.isAltDown())
         {
             const bool shift = m.isShiftDown();
             const bool onPattern = proc.editorState.view == View::Pattern;
@@ -3220,9 +3189,8 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
        #if JUCE_MAC
         const bool fullScreenKeys = m.isCtrlDown();   // (Ctrl+Cmd+F stays full screen)
        #else
-        const bool fullScreenKeys = false;
-       #endif
-        if (ch == 'f' && ! fullScreenKeys)
+        #endif
+        if (ch == 'f')
         {
             auto& st = proc.editorState;
             st.follow = ! st.follow;
@@ -3248,7 +3216,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         if (! m.isCommandDown() && ! m.isCtrlDown() && ! m.isAltDown() && proc.editorState.view == View::Pattern && code == juce::KeyPress::spaceKey)
         { pattern.togglePlayStop (m.isShiftDown(), false); refreshAll(); return true; }
         if (code == juce::KeyPress::escapeKey) { setFocusSection (PaulaProcessor::FocusSection::Page); return true; }
-        if (! sec->hasKeyboardFocus (true)) return sec->keyPressed (k) || true;   // (the key landed on the window: it is the section's)
+        if (! sec->hasKeyboardFocus (true)) return sec->keyPressed (k);   // (the key landed on the window: it is the section's)
         if (! m.isCommandDown() && k.getTextCharacter() > 32)
             setStatus ("THE KEYBOARD IS IN THE " + juce::String (proc.editorState.focus == PaulaProcessor::FocusSection::Block ? "BLOCK SECTION" : proc.editorState.focus == PaulaProcessor::FocusSection::Arranger ? "ARRANGER" : "SEQUENCE LIST")
                        + " - CLICK THE PATTERN (OR PRESS RETURN / ESC) TO TYPE NOTES");
@@ -4160,9 +4128,8 @@ void PaulaEditor::saveSongAs (const juce::String& newName, const juce::File& sug
        #if JUCE_MAC
         const bool windowAsks = true;
        #else
-        const bool windowAsks = false;
-       #endif
-        if (safe != nullptr) safe->saveAsChosen (fc.getResult(), windowAsks);
+        #endif
+        if (safe != nullptr) safe->saveAsChosen (fc.getResult(), false);
     });
 }
 
@@ -4442,13 +4409,11 @@ void PaulaEditor::setSkin (int id)
     st.darkSkin = prv::ui::Theme::skinIsDark (st.skin);
     prv::ui::Theme::setSkinId ((prv::ui::Theme::SkinId) st.skin);
     // (MUTATOR / POLAR: the modern layout's minimum, D7; the window grows to it if it was smaller)
-    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
-    else setResizeLimits (1000, 640, 8000, 5000);
+    setResizeLimits (1280, 800, 8000, 5000);
     refreshAll();
     resized();
     repaint();
-    if (prv::ui::Theme::retiredSkins) setStatus ("SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin) + " - RIGHT-CLICK FOR MORE");
-}
+    }
 
 // ---- SMARTER LAYOUT: the sidebar's panels fold to their titles
 void PaulaEditor::TitleClicks::mouseDown (const juce::MouseEvent& e)
@@ -4570,8 +4535,6 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
                                                 { "PAGE: SAMPLE EDITOR", V::SampleEdit } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
     // the look and the layout
-    if (prv::ui::Theme::retiredSkins) for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
-        out.push_back ({ "SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), {}, "VIEW", [safe, i] { if (safe) safe->setSkin (i); } });
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })

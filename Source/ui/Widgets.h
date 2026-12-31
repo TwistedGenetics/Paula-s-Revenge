@@ -44,7 +44,7 @@ struct Theme
     // (Owner, 27 Dec 2026: POLAR only) the app has one look, POLAR. The others can't be chosen, and a saved one opens in POLAR. Their code stays until the
     // clean-up after PW.8 (docs/design/legacy-instruments/). Only the tests turn this on, to go on checking that code
     static inline bool retiredSkins = false;
-    static int allowedSkin (int id) { return retiredSkins ? juce::jlimit (0, kSkins - 1, id) : (int) SkinId::Polar; }
+    static int allowedSkin (int id) { return (int) SkinId::Polar; }
     static juce::String skinName (SkinId);
     // (Beta 2) a skin is two choices: the HOST (the window, panels, pattern, mixer, editors) and the INSTRUMENT PRESENTATION
     // (how a built-in synth's page is drawn). MUTATOR HERITAGE = MUTATOR's host + HERITAGE instruments; POLAR HERITAGE likewise.

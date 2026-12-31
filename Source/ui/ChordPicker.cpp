@@ -79,42 +79,25 @@ void ChordPicker::pick (int row)
 }
 
 bool ChordPicker::pol() const { return PixelFont::polar && modern::live().polar(); }
-juce::Rectangle<float> ChordPicker::window() const { return pol() ? modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box : getLocalBounds().toFloat(); }
+juce::Rectangle<float> ChordPicker::window() const { return modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box; }
 
 void ChordPicker::paint (juce::Graphics& g)
 {
-    if (pol())
-    {
-        namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
-        P::paintDialog (g, d, T, juce::String::fromUTF8 ("CHORD \xe2\x80\x94 PICK A SLOT"), "  #XY PLAYS SLOT XY", place, juce::String::fromUTF8 ("\xe2\x86\x91 \xe2\x86\x93 SELECT") + dot + "TYPE SLOT NUMBER" + dot + "ENTER TO INSERT");
-        const auto lb = list.getBounds().toFloat(); P::pane (g, d.body, T);
-        P::tableHead (g, { d.body.getX() + 1, d.body.getY() + 1, d.body.getWidth() - 2, T.s (33) }, T, { { "SLOT", 0.0f }, { "CHORD", 0.065f }, { "SEMITONE INTERVALS", 0.32f }, { "NOTE", 0.79f } });
-        juce::ignoreUnused (lb); return;
-    }
-    Theme::panelBox (g, getLocalBounds().toFloat(), "CHORD - PICK A SLOT (#XY PLAYS SLOT XY)");
+    namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    P::paintDialog (g, d, T, juce::String::fromUTF8 ("CHORD \xe2\x80\x94 PICK A SLOT"), "  #XY PLAYS SLOT XY", place, juce::String::fromUTF8 ("\xe2\x86\x91 \xe2\x86\x93 SELECT") + dot + "TYPE SLOT NUMBER" + dot + "ENTER TO INSERT");
+    const auto lb = list.getBounds().toFloat(); P::pane (g, d.body, T);
+    P::tableHead (g, { d.body.getX() + 1, d.body.getY() + 1, d.body.getWidth() - 2, T.s (33) }, T, { { "SLOT", 0.0f }, { "CHORD", 0.065f }, { "SEMITONE INTERVALS", 0.32f }, { "NOTE", 0.79f } });
+    juce::ignoreUnused (lb); return;
 }
 
 void ChordPicker::resized()
 {
-    cmdBtn.setVisible (pol());
-    if (pol())
-    {
-        namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); list.polarRowH = 34;
-        list.setBounds (d.body.toNearestInt().withTrimmedTop (T.si (36)).reduced (T.si (4), 0).withTrimmedBottom (T.si (4)));
-        auto foot = d.foot.toNearestInt().withSizeKeepingCentre (d.foot.toNearestInt().getWidth() - T.si (26), T.si (34));
-        for (auto* b : { &cancelBtn, &editBtn, &cmdBtn }) { b->setBounds (foot.removeFromRight (P::keyW (T, b->getButtonText()) + T.si (10))); foot.removeFromRight (T.si (8)); }
-        return;
-    }
-    const float px = Theme::px;
-    auto r = getLocalBounds().reduced ((int) (px * 2));
-    r.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2));
-    const int rowH = (int) (px * 11);
-    auto bottom = r.removeFromBottom (rowH);
-    cancelBtn.setBounds (bottom.removeFromRight ((int) (px * 6 * 12 + px * 4)));
-    bottom.removeFromRight ((int) px * 2);
-    editBtn.setBounds (bottom.removeFromRight ((int) (px * 6 * 14 + px * 4)));
-    r.removeFromBottom ((int) px);
-    list.setBounds (r);
+    cmdBtn.setVisible (true);
+    namespace P = modern::polar; const auto& T = modern::live(); const auto d = P::dialog (getLocalBounds().toFloat(), T); list.polarRowH = 34;
+    list.setBounds (d.body.toNearestInt().withTrimmedTop (T.si (36)).reduced (T.si (4), 0).withTrimmedBottom (T.si (4)));
+    auto foot = d.foot.toNearestInt().withSizeKeepingCentre (d.foot.toNearestInt().getWidth() - T.si (26), T.si (34));
+    for (auto* b : { &cancelBtn, &editBtn, &cmdBtn }) { b->setBounds (foot.removeFromRight (P::keyW (T, b->getButtonText()) + T.si (10))); foot.removeFromRight (T.si (8)); }
+    return;
 }
 
 bool ChordPicker::keyPressed (const juce::KeyPress& k)

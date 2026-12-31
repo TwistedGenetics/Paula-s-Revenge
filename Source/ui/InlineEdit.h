@@ -29,7 +29,7 @@ inline juce::String capitalisedName (const juce::String& typed, int maxChars)
 // a stored name as this skin shows it
 inline juce::String shownName (const juce::String& stored)
 {
-    return Theme::skin.custom() ? modern::live().caps (stored) : stored.toUpperCase();
+    return modern::live().caps (stored);
 }
 
 inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Component& parent, juce::Rectangle<int> area, const juce::String& text,
@@ -43,11 +43,9 @@ inline void openInlineEdit (std::unique_ptr<juce::TextEditor>& slot, juce::Compo
     };
     auto ed = std::make_unique<NameBox>();
     auto* e = ed.get();
-    const bool modernSkin = modern::appliesTo (parent);
     const auto& sk = Theme::skin;
     const float h = (float) area.getHeight();
-    e->setFont (modernSkin ? modern::live().mono (h / modern::live().scale * 0.62f)
-                           : juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (9.0f, h * 0.78f), juce::Font::bold)));
+    e->setFont (modern::live().mono (h / modern::live().scale * 0.62f));
     e->setColour (juce::TextEditor::backgroundColourId, sk.bg);
     e->setColour (juce::TextEditor::textColourId, sk.text);
     e->setColour (juce::TextEditor::highlightColourId, sk.hot.withAlpha (0.45f));

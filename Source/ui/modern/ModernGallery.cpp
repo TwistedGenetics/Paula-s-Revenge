@@ -9,11 +9,7 @@ namespace
     // the palette as the component sheet lists it, per skin
     std::vector<std::pair<juce::String, juce::Colour>> paletteOf (const Tokens& t)
     {
-        if (! t.polar())
-            return { { "Window", t.window }, { "Plate", t.plate }, { "Button", t.keyMid }, { "Edge", t.edge },
-                     { "Text", t.text }, { "Muted", t.muted }, { "Screen", t.screen }, { "Screen top", t.screenTop },
-                     { "Grid", t.grid }, { "Track", t.track }, { "Colour A", t.accent }, { "Colour B", t.second },
-                     { "Hot / rec", t.hot }, { "Amber", t.amber }, { "Dim", t.dim }, { "Bezel", t.bezel } };
+        ;
         return { { "Window", t.window }, { "Plate", t.plate }, { "Plate top", t.plateTop }, { "Edge", t.edge },
                  { "Text", t.text }, { "Muted", t.muted }, { "Screen", t.screen }, { "Key top", t.keyTop },
                  { "Key bottom", t.keyFoot }, { "Grid", t.grid }, { "Cyan", t.accent }, { "Lit blue", t.second },
@@ -73,30 +69,28 @@ struct GallerySheet::Half : public juce::Component
         paint::window (g, getLocalBounds().toFloat(), t);
         // the title: the skin's name in its own type, then its description
         const juce::String name = look == Look::Polar ? "POLAR" : "MUTATOR";
-        const auto f = t.polar() ? t.label (46).withExtraKerningFactor (0.06f) : t.label (44);
+        const auto f = t.label (46).withExtraKerningFactor (0.06f);
         juce::GlyphArrangement ga; ga.addLineOfText (f, name, 25, 58);
         juce::Path p; ga.createPath (p);
         paint::glowFill (g, p, t.accent, 4, 0.3f);
-        juce::ColourGradient gr = t.polar() ? juce::ColourGradient (juce::Colour (0xff7fe2ff), 0, p.getBounds().getY(), juce::Colour (0xff1d9be0), 0, p.getBounds().getBottom(), false)
-                                            : juce::ColourGradient (t.accent, p.getBounds().getX(), 0, t.second, p.getBounds().getRight(), 0, false);
+        juce::ColourGradient gr = juce::ColourGradient (juce::Colour (0xff7fe2ff), 0, p.getBounds().getY(), juce::Colour (0xff1d9be0), 0, p.getBounds().getBottom(), false);
         g.setGradientFill (gr); g.fillPath (p);
-        const juce::String sub = t.polar() ? juce::String::fromUTF8 ("Gunmetal slate \xc2\xb7 embossed keys \xc2\xb7 cyan glow \xc2\xb7 Barlow Condensed")
-                                           : juce::String::fromUTF8 ("Matte black \xc2\xb7 navy screens \xc2\xb7 Montserrat \xc2\xb7 colour A \xe2\x96\xb8 B");
-        paint::text (g, sub, { p.getBounds().getRight() + 14, 36, 540, 30 }, t.labelLight (t.polar() ? 21 : 17), t.muted, juce::Justification::centredLeft);
+        const juce::String sub = juce::String::fromUTF8 ("Gunmetal slate \xc2\xb7 embossed keys \xc2\xb7 cyan glow \xc2\xb7 Barlow Condensed");
+        paint::text (g, sub, { p.getBounds().getRight() + 14, 36, 540, 30 }, t.labelLight (21), t.muted, juce::Justification::centredLeft);
     }
     void paintOverChildren (juce::Graphics& g) override
     {
         // SEP and its value; the palette swatches; the track colour tiles (drawn by the painters from the tokens)
-        paint::text (g, t.caps ("SEP"), { 40, 248, 44, 24 }, t.label (t.polar() ? 21 : 15), t.fieldLabel, juce::Justification::centredLeft);
+        paint::text (g, t.caps ("SEP"), { 40, 248, 44, 24 }, t.label (21), t.fieldLabel, juce::Justification::centredLeft);
         paint::text (g, "35%", { 602, 246, 80, 28 }, t.mono (22), t.text, juce::Justification::centredRight);
         auto pal = paletteOf (t);
         for (int i = 0; i < (int) pal.size(); ++i)
         {
             const float x = 39.0f + 163.0f * (float) (i % 4), y = 513.0f + 41.0f * (float) (i / 4);
             juce::Rectangle<float> sw (x, y - 11, 30, 22);
-            g.setColour (pal[(size_t) i].second); g.fillRoundedRectangle (sw, t.polar() ? 2.0f : 4.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.18f)); g.drawRoundedRectangle (sw, t.polar() ? 2.0f : 4.0f, 1.0f);
-            paint::text (g, pal[(size_t) i].first, { x + 38, y - 18, 124, 20 }, t.polar() ? t.label (19.5f) : t.label (15.5f), t.text, juce::Justification::centredLeft);
+            g.setColour (pal[(size_t) i].second); g.fillRoundedRectangle (sw, 2.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.18f)); g.drawRoundedRectangle (sw, 2.0f, 1.0f);
+            paint::text (g, pal[(size_t) i].first, { x + 38, y - 18, 124, 20 }, t.label (19.5f), t.text, juce::Justification::centredLeft);
             paint::text (g, hex (pal[(size_t) i].second), { x + 38, y + 1, 124, 17 }, t.mono (13.5f), t.muted, juce::Justification::centredLeft);
         }
         for (int i = 0; i < 8; ++i)
@@ -107,7 +101,7 @@ struct GallerySheet::Half : public juce::Component
             juce::Path bp; bp.addRectangle (bar);
             paint::glowFill (g, bp, t.trackColour[i], 3, 0.6f);
             g.setColour (t.trackColour[i]); g.fillRect (bar);
-            paint::text (g, juce::String (i + 1), tile.withHeight (30).translated (0, 2), t.polar() ? t.label (25) : t.label (20), t.trackColour[i], juce::Justification::centred);
+            paint::text (g, juce::String (i + 1), tile.withHeight (30).translated (0, 2), t.label (25), t.trackColour[i], juce::Justification::centred);
             paint::text (g, hex (t.trackColour[i]).substring (1), tile.withTrimmedTop (28).withTrimmedBottom (6), t.mono (13), juce::Colours::white, juce::Justification::centred);   // (brighter: item 4)
         }
     }
@@ -245,7 +239,7 @@ struct GalleryStates::Half : public juce::Component
     void paintOverChildren (juce::Graphics& g) override
     {
         for (auto& [s, r] : captions)
-            paint::text (g, t.caps (s), r.toFloat(), t.polar() ? t.label (17) : t.labelLight (13), t.muted, juce::Justification::centredLeft);
+            paint::text (g, t.caps (s), r.toFloat(), t.label (17), t.muted, juce::Justification::centredLeft);
     }
 };
 

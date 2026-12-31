@@ -20,8 +20,7 @@ float PaulaEditor::modernScaleFor (int w, int h, int uiZoom)
     const float base = juce::jlimit (0.9f, 3.0f, std::min ((float) w / 1440.0f, (float) h / 940.0f));
     // (PW.7) POLAR: the approved reference keeps its own pixels at 1440 and above - a larger window has more room, not larger keys (A- / A+ does
     // that) - and is about a tenth smaller below, as its own breakpoint is
-    if (! prv::ui::Theme::skin.ledTitles) return juce::jlimit (0.8f, 3.4f, juce::jlimit (0.89f, 1.0f, std::min ((float) w / 1440.0f, (float) h / 900.0f)) * (1.0f + 0.06f * (float) uiZoom));
-    return juce::jlimit (0.8f, 3.4f, base * (1.0f + 0.06f * (float) uiZoom));
+    return juce::jlimit (0.8f, 3.4f, juce::jlimit (0.89f, 1.0f, std::min ((float) w / 1440.0f, (float) h / 900.0f)) * (1.0f + 0.06f * (float) uiZoom));
 }
 
 int PaulaEditor::cpuPercent() const
@@ -144,9 +143,9 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     auto& st = proc.editorState;
     const float W = (float) getWidth(), H = (float) getHeight();
     const float scale = modernScaleFor (getWidth(), getHeight(), st.uiZoom);
-    md::setLive (prv::ui::Theme::skin.ledTitles ? md::Look::Mutator : md::Look::Polar, scale);
+    md::setLive (md::Look::Polar, scale);
     const auto& t = md::live();
-    if (t.polar() && polarR2Enabled) { layoutPolarR2 (main); return; }
+    if (polarR2Enabled) { layoutPolarR2 (main); return; }
     leavePolarR2();
     auto S = [&] (float v) { return v * scale; };
     const float M = S (8), gap = S (7);
@@ -163,7 +162,7 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
 
     // ---- title: the wordmark (painted), the song centred, CPU and HELP at the right
     {
-        const auto f = t.polar() ? t.label (25) : t.label (19);
+        const auto f = t.label (25);
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
         const float w = juce::jlimit (S (300), std::max (S (300), W * 0.3f), juce::GlyphArrangement::getStringWidth (f, song) + S (60));
         mr.songBox = juce::Rectangle<float> (w, S (34)).withCentre ({ W * 0.5f, S (26) });
@@ -206,14 +205,6 @@ void PaulaEditor::layoutModernChrome (juce::Rectangle<int>& main)
     {
         auto row = outRow;
         PixButton* const audioKeys[] = { &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn };
-        if (! t.polar())
-        {
-            for (auto* b : audioKeys) b->setVisible (false);
-            updateAudioKeyText();
-            audioBtn.setVisible (true);
-            audioBtn.setBounds (row.removeFromLeft (S (210)).toNearestInt());
-        }
-        else
         {
             audioBtn.setVisible (false);
             for (auto* b : audioKeys) b->setVisible (true);
@@ -307,41 +298,19 @@ void PaulaEditor::layoutModernPanels (juce::Rectangle<int>& main, int fold)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     auto mainF = main.toFloat();
-    if (t.polar())
-    {
-        // (PW.7) the approved column: SEQUENCE, BLOCK and INSTRUMENTS, 24 % of the room (26 % below 1440); BLOCK has its rows, the lists share the rest
-        auto col = mainF.removeFromLeft (std::max (S (260), mainF.getWidth() * (getWidth() < 1440 ? 0.26f : 0.24f)));
-        mainF.removeFromLeft (S (9));
-        const float gap7 = S (7), foldH7 = S (34), blk = (fold & 2) == 0 ? S (116) : foldH7;
-        const bool s7 = (fold & 1) == 0, i7 = (fold & 4) == 0;
-        const float room = col.getHeight() - blk - 2 * gap7, fixedSeq = S (113), fixedInst = S (152);
-        const float lists = std::max (0.0f, room - fixedSeq - fixedInst);
-        const float seq = ! s7 ? foldH7 : ! i7 ? room - foldH7 : fixedSeq + std::max (S (68), std::min (lists - S (102), lists * (lists < S (330) ? 0.375f : 0.46f)));
-        (s7 ? (juce::Component&) sequence : (juce::Component&) seqFold).setBounds (col.removeFromTop (seq).toNearestInt()); col.removeFromTop (gap7);
-        ((fold & 2) == 0 ? (juce::Component&) blockPanel : (juce::Component&) blockFold).setBounds (col.removeFromTop (blk).toNearestInt()); col.removeFromTop (gap7);
-        if (i7) instruments.setBounds (col.toNearestInt()); else instFold.setBounds (col.removeFromTop (foldH7).toNearestInt());
-        main = mainF.toNearestInt();
-        return;
-    }
-    const float leftW = std::min (S (590), (float) getWidth() * 0.42f);
-    auto left = mainF.removeFromLeft (leftW - S (8));
-    mainF.removeFromLeft (S (11));
-    const float rowH = S (33), foldH = S (44), blkH = S (t.polar() ? 128 : 122);
-    const bool seqOpen = (fold & 1) == 0, blockOpen = (fold & 2) == 0, instOpen = (fold & 4) == 0;
-    const float need = S (618) + S (t.polar() ? 12 : 6);
-    const float extra = left.getHeight() - need;
-    const int extraRows = extra > 0 ? (int) (extra / rowH) : 0;
-    const int seqRows = extra >= -S (20) ? 3 + extraRows / 2 : 2;
-    float seqH = S (238) + rowH * (float) (seqRows - 3);
-    if (! seqOpen) seqH = foldH;
-    else if (! instOpen) seqH = left.getHeight() - (blockOpen ? blkH : foldH) - foldH - S (20);   // (the room the folded list leaves)
-    (seqOpen ? (juce::Component&) sequence : (juce::Component&) seqFold).setBounds (left.removeFromTop (seqH).toNearestInt());
-    left.removeFromTop (S (10));
-    (blockOpen ? (juce::Component&) blockPanel : (juce::Component&) blockFold).setBounds (left.removeFromTop (blockOpen ? blkH : foldH).toNearestInt());
-    left.removeFromTop (S (10));
-    if (instOpen) instruments.setBounds (left.toNearestInt());
-    else instFold.setBounds (left.removeFromTop (foldH).toNearestInt());
+    // (PW.7) the approved column: SEQUENCE, BLOCK and INSTRUMENTS, 24 % of the room (26 % below 1440); BLOCK has its rows, the lists share the rest
+    auto col = mainF.removeFromLeft (std::max (S (260), mainF.getWidth() * (getWidth() < 1440 ? 0.26f : 0.24f)));
+    mainF.removeFromLeft (S (9));
+    const float gap7 = S (7), foldH7 = S (34), blk = (fold & 2) == 0 ? S (116) : foldH7;
+    const bool s7 = (fold & 1) == 0, i7 = (fold & 4) == 0;
+    const float room = col.getHeight() - blk - 2 * gap7, fixedSeq = S (113), fixedInst = S (152);
+    const float lists = std::max (0.0f, room - fixedSeq - fixedInst);
+    const float seq = ! s7 ? foldH7 : ! i7 ? room - foldH7 : fixedSeq + std::max (S (68), std::min (lists - S (102), lists * (lists < S (330) ? 0.375f : 0.46f)));
+    (s7 ? (juce::Component&) sequence : (juce::Component&) seqFold).setBounds (col.removeFromTop (seq).toNearestInt()); col.removeFromTop (gap7);
+    ((fold & 2) == 0 ? (juce::Component&) blockPanel : (juce::Component&) blockFold).setBounds (col.removeFromTop (blk).toNearestInt()); col.removeFromTop (gap7);
+    if (i7) instruments.setBounds (col.toNearestInt()); else instFold.setBounds (col.removeFromTop (foldH7).toNearestInt());
     main = mainF.toNearestInt();
+    return;
 }
 
 void PaulaEditor::paintModern (juce::Graphics& g)
@@ -371,7 +340,7 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     md::paint::window (g, getLocalBounds().toFloat(), t);
-    if (t.polar() && ! mr.nav.isEmpty())
+    if (! mr.nav.isEmpty())
     {
         namespace P = md::polar;
         auto band = [&] (juce::Rectangle<float> r, juce::Colour a, juce::Colour b) { g.setGradientFill (juce::ColourGradient (a, 0, r.getY(), b, 0, r.getBottom(), false)); g.fillRect (r); };
@@ -390,14 +359,11 @@ void PaulaEditor::paintModernBack (juce::Graphics& g)
         return;
     }
     // the title area: a hard rule under it
-    g.setColour (t.polar() ? prv::ui::pc (0xff1b2029) : t.plate);
+    g.setColour (prv::ui::pc (0xff1b2029));
     g.fillRect (mr.title);
-    if (t.polar())
-    {
-        g.setGradientFill (juce::ColourGradient (prv::ui::pc (0xff232934), 0, 0, prv::ui::pc (0xff1b2029), 0, mr.title.getBottom(), false));
-        g.fillRect (mr.title);
-    }
-    g.setColour (t.polar() ? prv::ui::pc (0xff0b0e13) : t.edge);
+    g.setGradientFill (juce::ColourGradient (prv::ui::pc (0xff232934), 0, 0, prv::ui::pc (0xff1b2029), 0, mr.title.getBottom(), false));
+    g.fillRect (mr.title);
+    g.setColour (prv::ui::pc (0xff0b0e13));
     g.fillRect (mr.title.withY (mr.title.getBottom() - S (1)).withHeight (S (1)));
     // the wordmark (only as wide as the room left of the song)
     if (mr.songBox.getX() - S (24) > S (300)) md::paint::wordmark (g, juce::Rectangle<float> (S (14), S (3), std::min (S (520), mr.songBox.getX() - S (30)), S (46)), t);
@@ -428,12 +394,12 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     }
     // the song, the amber dot while it has unsaved changes
     {
-        const auto f = t.polar() ? t.label (md::polar::css (14)) : t.label (19);
+        const auto f = t.label (md::polar::css (14));
         const juce::String song = "\"" + (proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name)) + "\"";
         const float sw = std::min (juce::GlyphArrangement::getStringWidth (f, song), mr.songBox.getWidth() - S (40));
         md::paint::text (g, song, mr.songBox.withTrimmedRight (S (18)).withSizeKeepingCentre (sw + S (4), mr.songBox.getHeight()), f, t.text, juce::Justification::centred);
         if (proc.history.isDirty())
-            md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (t.polar() ? 12.0f : 6.0f), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
+            md::paint::led (g, { mr.songBox.getCentreX() - S (9) + sw * 0.5f + S (12.0f), mr.songBox.getCentreY() }, S (9), t, true, t.amber, 0.5f);
     }
     if (polarR2)
     {
@@ -443,7 +409,7 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     // (PF-019) AUTOSAVE OFF, said beside the CPU read-out for as long as it is off
     else if (! autosaveOn())
         md::paint::text (g, "AUTOSAVE OFF", juce::Rectangle<float> (mr.songBox.getRight() + S (16), mr.cpu.getY(), mr.cpu.getX() - mr.songBox.getRight() - S (28), mr.cpu.getHeight()),
-                         t.polar() ? t.label (21) : t.label (16), t.amber, juce::Justification::centredRight);
+                         t.label (21), t.amber, juce::Justification::centredRight);
     // (Production Workflow item 56, D15) POLAR's playback clock: the time heard / one pass of the song or of the block playing
     if (polarR2 && ! mr.clock.isEmpty())
         md::paint::text (g, clockShown, mr.clock, t.label (md::polar::css (14)), t.text, juce::Justification::centredRight);
@@ -451,13 +417,13 @@ void PaulaEditor::paintModernFront (juce::Graphics& g)
     {
         const int c = cpuPercent();
         const auto col = c >= 90 ? t.hot : c >= 70 ? t.amber : t.muted;
-        md::paint::text (g, t.caps (c < 0 ? juce::String ("CPU --") : "CPU " + juce::String (c) + "%"), mr.cpu, t.polar() ? t.label (md::polar::css (11)) : t.labelLight (16), t.polar() && c < 70 ? md::polar::col::of (0xaeb9c5) : col,
+        md::paint::text (g, t.caps (c < 0 ? juce::String ("CPU --") : "CPU " + juce::String (c) + "%"), mr.cpu, t.label (md::polar::css (11)), c < 70 ? md::polar::col::of (0xaeb9c5) : col,
                          juce::Justification::centredRight);
     }
     // SEP / VOL: names and values
     if (! polarR2)
     {
-        const auto lf = t.label (t.polar() ? 23 : 16.5f);
+        const auto lf = t.label (23.0f);
         md::paint::text (g, "SEP", mr.sepText, lf, t.fieldLabel, juce::Justification::centredLeft);
         md::paint::text (g, "VOL", mr.volText, lf, t.fieldLabel, juce::Justification::centredLeft);
         md::paint::text (g, sepSlider.format (sepSlider.value), mr.sepVal, t.mono (22), t.text, juce::Justification::centredRight);
@@ -470,7 +436,7 @@ void PaulaEditor::paintModernPlate (juce::Graphics& g)
     const auto& t = md::live();
     auto S = [&] (float v) { return t.s (v); };
     // the pattern's plate (with the spectrum at its foot) and the bezel round the screen
-    if (! mr.patternPlate.isEmpty() && t.polar())
+    if (! mr.patternPlate.isEmpty())
     {
         md::polar::panel (g, mr.patternPlate, t);
         g.setColour (md::polar::col::of (0x101820));
@@ -487,7 +453,7 @@ void PaulaEditor::paintModernPlate (juce::Graphics& g)
             g.setColour (t.bezel);
             g.fillRoundedRectangle (pattern.getBounds().toFloat().expanded (S (3)), S (6));
         }
-        if (t.polar() && pattern.isVisible())
+        if (pattern.isVisible())
         {
             // POLAR's signature: the lit edge down the pattern's left, with its notches
             const float bottom = spectrum.isVisible() ? (float) spectrum.getBottom() : (float) pattern.getBottom();
