@@ -1,0 +1,40 @@
+##[endgroup]
+PASSED    pw15Pages                             5 checks   21.2 s   335 MB
+PASSED    pw15Projects                          3 checks   12.4 s   352 MB
+PASSED    pw14Breaks                            1 checks    7.0 s   318 MB
+PASSED    pw14Choices                           1 checks    5.5 s   184 MB
+PASSED    wp3Journeys                          27 checks   30.2 s   793 MB
+PASSED    pw13Lab                               1 checks   11.7 s   354 MB
+PASSED    pw13Help                              2 checks    8.3 s   231 MB
+
+40 checks, 0 failed, in 7 processes
+outcomes: 7 passed
+SECTIONS 7 / 7 PASSED
+Test project /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/build
+    Start  5: engine.drumlab
+1/6 Test  #5: engine.drumlab ...................   Passed  126.48 sec
+    Start  7: engine.pw14
+2/6 Test  #7: engine.pw14 ......................   Passed   37.71 sec
+    Start  8: engine.pw15
+3/6 Test  #8: engine.pw15 ......................   Passed    8.75 sec
+    Start 10: engine.mp3
+4/6 Test #10: engine.mp3 .......................   Passed    1.06 sec
+    Start 40: engine.firstuse
+5/6 Test #40: engine.firstuse ..................   Passed    6.47 sec
+    Start 44: engine.notetiming
+6/6 Test #44: engine.notetiming ................   Passed    1.02 sec
+
+100% tests passed out of 6
+
+Label Time Summary:
+engine    = 181.50 sec*proc (6 tests)
+quick     =   1.02 sec*proc (1 test)
+
+Total Test time (real) = 181.52 sec
+Changed functions tested on this Mac: 7 of 7 sections passed. Engine tests of NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+﻿2026-12-31T03:00:21.1967830Z ##[group]Run actions/cache/save@v4
+with:
+  path: .ccache
+32094cedf7667def623aaf35e0278a92dab443b0b9647c6f1f5e360f7549070f  TwistedTracker-macOS.dmg
+342c1675e137217a82717e91f3d1b13133c00046eb85e4fbcf8dc3d84c76ded8  TwistedTracker-macOS.zip
+-rw-r--r--@ 1 runner  staff  43828170 Dec 31 03:01 TwistedTracker-macOS.dmg

@@ -63,13 +63,13 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 
 _The table above is PW.14's count; PW.15 added seven entries, all implemented (185 in the register)._
 
-**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008 and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 only by their own sections, PW.15 not yet** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
+**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008 and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 and PW.15 only by their own sections** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
 The 104 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
 
 | Real release blockers | Whose | Effort |
 |---|---|---|
 | The whole native test hasn't run since PW.9; Intel is not in the studio builds | Jamie's authorisation | One release-route Mac run, about 1.5-2 h, plus what it finds |
-| PW.15 reviewed, in a studio build and used, with what PW.13 and PW.14 left untested | ChatGPT, then Jamie | One studio run, about 30 min |
+| PW.15 reviewed and used, with what PW.13 and PW.14 left untested (its studio build: 52887198344) | ChatGPT and Jamie | A studio session |
 | PB-008 anti-click: offered per song, off. Approved for new songs, or left off for 1.0 | Jamie's ears, at studio acceptance | minutes |
 | His largest real project on his Mac with DIAGNOSTIC open | Jamie | 1 h |
 | Freeze, then last pictures and the manual | Claude | 3-4 h |

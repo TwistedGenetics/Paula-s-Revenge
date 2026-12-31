@@ -1,5 +1,5 @@
 # PW.15: owner corrections, on the way to a release candidate
-30 December 2026 · `pw/pw15` from `pw/pw14` (`ad295ac`) · 1.01.0-beta.3.1-pw.15 · Brief: docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md. **Checked on Linux only. No Mac build has been made or asked for.**
+30 December 2026 · `pw/pw15` from `pw/pw14` (`ad295ac`) · 1.01.0-beta.3.1-pw.15 · Brief: docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md. Checked on Linux; one Mac studio build (s7), authorised by Jamie before ChatGPT's review.
 
 ## 0. PW.14 in the studio (`cd074f5`, M2 Max, POLAR)
 1 PASS, 0 FAIL, 8 UNTESTED. Test 09, 8CH GRIT with a muted group: **owner accepted** (NEW-065). Tests 01 to 08 are untested and stay on the list. Test 08 brought the bass clicks (s1). PB-008: no time chosen, not approved; off everywhere, CLEAN only.
@@ -34,7 +34,7 @@
 ## 2. The rest
 | | What was wrong | Now |
 |---|---|---|
-| **Logo** (PB-050, NEW-111) | macOS colours text letter by letter through a mask. The space between the words has no shape, so no mask, and the colour filled the box | The letters are one shape. Only a Mac can confirm it |
+| **Logo** (PB-050, NEW-111) | macOS colours text letter by letter through a mask. The space between the words has no shape, so no mask, and the colour filled the box | The letters are one shape. Checked on the Mac in the studio build (s7) |
 | **Save question** (PB-051, NEW-112) | After a restart the app knew the file's name but not what it had saved, so the first save took its own file for another computer's | The open project never asks. If something else did change the file, that version is kept aside first and the status line says so. A taken name: OVERWRITE, RENAME / SAVE AS, CANCEL |
 | **LOAD** (PF-086) | | Jamie's approved picture (31 Dec, docs/design/approved-load-screen-2026-12-31): NEW SONG, BROWSE FILES, RECENT SONGS with when each was last opened, CANCEL, OPEN SONG. Missing ones said. Also: opening a project never asked about unsaved changes, only NEW did. Now every way does; NEW still asks when everything is saved, too |
 | **PHRASES** (PG-047), **navigation** (PG-048) | | As the brief says, the same on every page at three window sizes |
@@ -70,9 +70,15 @@ CHOPPAGE's own code wasn't changed. The question came from Paula's save, also wi
 The first whole run failed one check: `Cmd+N` no longer asked when everything was saved. That was mine, and it asks again.
 
 ## 6. Where things stand
-185 entries in the feedback register. Of 180 wanted, 178 implemented, 74 accepted by Jamie, 104 waiting for his word. Left: PB-008 (his ears), PF-023 (DSP-Lab). By a whole Mac test: everything up to PW.9. PW.10 to 14 by their own sections only. **PW.15 by nothing yet.**
+185 entries in the feedback register. Of 180 wanted, 178 implemented, 74 accepted by Jamie, 104 waiting for his word. Left: PB-008 (his ears), PF-023 (DSP-Lab). By a whole Mac test: everything up to PW.9. PW.10 to 14 by their own sections only. **PW.15 by its own sections too.**
 
 **The four PW.8 lines, separately** (they unlock removing the old skins' code; they don't hold this up): mixer strips line up (PG-044) · DRAW's grid, SNAP and bends (PF-069) · Help > Keyboard Shortcuts (PF-070) · double-click an empty insert (PG-045).
 
-## 7. Recommendation
-After ChatGPT's review: **one Apple Silicon studio build by PW.14's short route**, about 30 minutes, with `engine.pw15`, `pw15Pages` and `pw15Projects` among its checks. Before it, only the usual version and section lines in the delivery workflow. Then PW15_OWNER_CHECKLIST.md.
+## 7. The studio build
+Authorised by Jamie, 31 December 2026, 01:46 (docs/tasks/PW15_STUDIO_BUILD_2026-12-31.md), **before ChatGPT's review: an owner-testing build, not a reviewed one.** One run, delivered. PW.14's short route: Apple Silicon, no preflight, no whole native test. Never merged; not a validated release.
+- **Run 52887198344**, 28 minutes, commit `e017146` (source `pw/pw15` `cb141f8`). [The disk image](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/52887198344/artifacts/18299181951); GitHub keeps it until 31 March 2027. `TwistedTracker-macOS.dmg`, 43,828,170 bytes, SHA-256 `32094cedf7667def623aaf35e0278a92dab443b0b9647c6f1f5e360f7549070f`.
+- **Passed on the Mac:** 7 of 7 interface sections (`pw15Pages` with the logo, `pw15Projects`, PW.14's two, projects and saving, the Drum Lab, HELP); 6 of 6 engine suites, `engine.pw15` among them; project files; signature; start-up from the disk image; its MP3 encoder. NEW-109's check, which failed in PW.14's build, passes.
+- **NOT RUN on a Mac:** the whole interface test and the rest of the engine tests. The disk image wasn't opened by Claude: it can't be downloaded from here.
+- The workflow's changes for this build: names, the PW.15 sections and suite, and two more faults that stop it (saving; songs of earlier builds). Rehearsed on Linux with a planted fault.
+
+**Next:** Jamie's PW15_OWNER_CHECKLIST.md, and ChatGPT's review of s3. Evidence: evidence/pw15/native_run_52887198344.txt.

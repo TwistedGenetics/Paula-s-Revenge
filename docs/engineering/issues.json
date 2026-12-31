@@ -2617,7 +2617,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux; native pending: the next build."
+   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux, and natively in run 52887198344 (31 Dec 2026)."
   },
   {
    "id": "NEW-110",
@@ -2631,7 +2631,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-111",
@@ -2645,7 +2645,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Pages (Linux can only show the shapes are right; the Mac has to confirm). Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Pages. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-112",
@@ -2659,7 +2659,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Projects, wp3. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Projects, wp3. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-113",
@@ -2673,7 +2673,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-114",
@@ -2687,7 +2687,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-104",

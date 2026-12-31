@@ -7,7 +7,7 @@ def accepted(x): return x['owner_confirmation'].lower().startswith(('passed', 'c
 OUT = {'Rejected with justification', 'Deferred', 'Blocked', 'Not reproducible', 'Triaged', 'Reproduced', 'Closed'}
 WAIT = [k for k, x in D.items() if not accepted(x) and x['status'] not in OUT]
 # where it was last proved on a Mac: the whole native test (PW.8's 2370 / 2370, or PW.9's), or only its own sections in a studio build, or not yet
-PART = {'PB-046', 'PF-083', 'PB-047', 'PF-020', 'PF-024', 'PF-085'}; NONE = {'PB-043', 'PB-044', 'PB-045', 'PF-084', 'PB-048', 'PB-049', 'PB-050', 'PB-051', 'PF-086', 'PG-047', 'PG-048'}
+PART = {'PB-046', 'PF-083', 'PB-047', 'PF-020', 'PF-024', 'PF-085', 'PB-048', 'PB-049', 'PB-050', 'PB-051', 'PF-086', 'PG-047', 'PG-048'}; NONE = {'PB-043', 'PB-044', 'PB-045', 'PF-084'}
 PAGES = [
  ('First: these four open the way to removing the old skins (PW.8)', [
   ('Mixer strips line up, whatever is loaded in them', 'PG-044'), ('DRAW in the modulation dock has a grid, SNAP and a bend for each slope', 'PF-069'), ('Help > Keyboard Shortcuts opens a list you can search', 'PF-070'), ('Double-click an empty insert: the effects to load', 'PG-045')]),
