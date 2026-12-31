@@ -901,6 +901,7 @@ private:
     uint32_t quickBusy = 0;
     int tailNext[kVoices] = {};
     BlepChannel* blepBank = nullptr;      // (while a tail renders: its own band-limited-step channel)
+    void repeatTail (Voice& v);   // (NEW-117) E9x and R: what the repeat cuts fades under it, with ANTI-CLICK on
     void startTail (Voice& v, int ch, double ms = -1.0, bool written = false);   // v is about to be replaced or cut: its sound carries on in a tail (ms >= 0: the STOP study's release)
     // (PF-007) FADE OUT, written on a step: E3x over x ticks (E30: the rest of the step), EFx over a time. How long, in samples (-1: no fade on it)
     double fadeSamples (const Cell& c, double lateBy) const;

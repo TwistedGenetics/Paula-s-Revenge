@@ -1294,6 +1294,18 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
     }
 }
 
+// (NEW-117, ANTI-CLICK) E9x and the R roll start the sample again inside a line, without a new note: what they cut fades out under the repeat, over the song's own length, as under a new note.
+// Only with ANTI-CLICK on, in CLEAN; the repeat itself, its place, level and envelopes are as they were. Never twice at one place: what has not sounded since the last repeat leaves nothing
+void Player::repeatTail (Voice& v)
+{
+    if (! tailsOn() || ! v.active || ! v.sounded || &v < voices || &v >= voices + kVoices) return;
+    v.prevInstr = -1;                                   // (what sounds is the instrument it has now; the one from before the line is long gone)
+    const bool fading = v.fadeOut > 0;                  // (an E3x / EFx under way: what is cut keeps its own fade and ends within the same length)
+    startTail (v, (int) (&v - voices), fading ? tailStudyMs : -1.0, fading);
+    v.sounded = false;
+    v.svf = {}; megaVoice[(size_t) (&v - voices)].reset();   // (the filter's memory goes with the old sound: it would sound twice. A new note starts so as well)
+}
+
 // (PF-007, docs/engineering/PF_007_FADE_COMMAND_SPEC.md) The lengths of EF1-EFF; the shorter wins where both columns hold a fade
 double Player::fadeSamples (const Cell& c, double lateBy) const
 {
@@ -2445,7 +2457,7 @@ void Player::tickCommand (Voice& v, uint8_t cmd, uint8_t param, double& vib, int
         case 0xA: volSlide(); break;
         case 0xE:
             if (x == 0x9 && y > 0 && tick % y == 0 && v.synthNote >= 0) synthRetrigger (v, 0);
-            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
+            if (x == 0x9 && y > 0 && tick % y == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData()) { repeatTail (v); v.pos = v.regionStart > 0 ? v.regionStart : 0; v.active = true; v.endGuardGain = 1.0f; }
             if (x == 0xC && tick == y) { v.volume = 0; synthRelease (v); }
             break;
         default: break;
@@ -2489,6 +2501,7 @@ void Player::tickEffects (int ch)
         synthRetrigger (v, v.rollVolStep * 2);
     if (v.rollEvery > 0 && tick > 0 && tick % v.rollEvery == 0 && v.instr >= 0 && ! faded (v) && song->instruments[(size_t) v.instr].hasData())
     {
+        repeatTail (v);
         const auto& ri = song->instruments[(size_t) v.instr];
         v.pos = v.reverse ? (v.regionEnd > 0 ? v.regionEnd : (double) ri.rangeEnd()) - 1.0 : (v.regionStart > 0 ? v.regionStart : (double) ri.rangeStart());
         v.volume = std::clamp (v.volume + v.rollVolStep, 0, 64);

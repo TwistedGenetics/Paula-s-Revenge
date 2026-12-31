@@ -6,6 +6,7 @@
 #include "../Source/SongFile.h"
 #include "../Source/engine/Bounce.h"
 #include "../Source/engine/DrumLab.h"
+#include "../Source/engine/Commands.h"
 namespace
 {
 int bad = 0, count = 0; juce::StringArray wrong;
@@ -107,6 +108,36 @@ int main()
         for (int on = 0; on < 2; ++on) { q->antiClick = (uint8_t) on; auto pl = player (*q, clean(), 48000); t2[on] = top (take (*pl, 48000 * 4, 64, [&] (Player& z, int) { g[on] = std::min (g[on], (double) z.limiterGain()); })); }
         std::printf ("     loud: peak %.2f dB before, %.2f with it; the safety limiter's most %.2f dB before, %.2f with it\n", db (t2[0]), db (t2[1]), db (g[0]), db (g[1])); if (t2[1] > 1.0) wrong.add ("over full scale"); if (db (g[0]) - db (g[1]) > 3.0) wrong.add ("the limiter works more than 3 dB harder");
         check ("no fade is ever cut dead at 16 notes a tick and keys besides; never over full scale");
+    }
+    // ---------------------------------------------------------------- 2b. NEW-117: the repeats inside a line (E9x, the R roll)
+    {
+        const uint8_t R = (uint8_t) cmdLetter ('R'); const double tick = 48000 * 2.5 / 170;
+        struct Case { const char* name; int instr, note; uint8_t cmd, param, cmd2, param2; int every; int lines; };
+        const Case cases[] = { { "E93", 1, 37, 0xE, 0x93, 0, 0, 3, 2 }, { "E91", 2, 37, 0xE, 0x91, 0, 0, 1, 2 }, { "R, every 2 ticks", 1, 37, R, 0x20, 0, 0, 2, 2 }, { "R, getting quieter", 1, 37, R, 0x23, 0, 0, 2, 2 }, { "E92 and R on one line", 1, 37, 0xE, 0x92, R, 0x20, 2, 2 } };
+        for (const auto& c : cases) for (int ms : { 1, 2 })
+        {
+            auto s = simple(); for (int l = 0; l < 32; l += c.lines) s->blocks[0].at (l, 0) = { (uint8_t) c.note, (uint8_t) c.instr, c.cmd, c.param, c.cmd2, c.param2 };
+            const auto off = run (*s, clean(), 48000, 2, 64); s->antiClick = (uint8_t) ms; const auto on = run (*s, clean(), 48000, 2, 64);
+            // the repeats come first in the line, and nothing else does: off is the new sound alone, so on - off is what is left of the old one. It starts at a tick, lasts the setting's length and the output filter's ring, and is nowhere else
+            double in = 0, out = 0, sharp = 0, was = 0; for (size_t i = 0; i < std::min (on.size(), off.size()) / 2; ++i)
+            {
+                const double t = std::fmod ((double) i + 1.0, tick), d = std::abs ((double) on[2 * i] - off[2 * i]); (t < 48.0 * ms + 60 ? in : out) = std::max (t < 48.0 * ms + 60 ? in : out, d);
+            }
+            for (int l = 0; l < 6; l += c.lines) for (int k = c.every; k < 6; k += c.every) { const auto at = (size_t) std::lround (tick * (l * 6 + k)) * 2; sharp = std::max (sharp, bend (on, at - 100, at + 300)); was = std::max (was, bend (off, at - 100, at + 300)); }
+            std::printf ("     %-24s %d ms: sharpest bend %.1f dB, was %.1f; what it adds %.3f at the repeats, %.6f anywhere else\n", c.name, ms, db (sharp), db (was), in, out);
+            if (in < 0.05 || out > 1e-6) wrong.add (juce::String (c.name) + ": not the old sound alone, or not at its place"); if (c.instr == 1 && db (sharp) > db (was) - 8) wrong.add (juce::String (c.name) + ": it still clicks");
+            for (auto m : { PaulaOptions::Model::A500, PaulaOptions::Model::A1200, PaulaOptions::Model::S950, PaulaOptions::Model::S1000 }) { PaulaOptions o; o.model = m; s->antiClick = 0; const auto x = run (*s, o, 48000, 0.6, 64); s->antiClick = (uint8_t) ms; if (x != run (*s, o, 48000, 0.6, 64)) wrong.add ("a heritage machine changed"); }
+        }
+        // both repeats at one tick leave one old sound, not two: the old sound under the pair is the R roll's alone
+        { Buf added[2]; for (int two = 0; two < 2; ++two) { auto a = simple(); for (int l = 0; l < 32; l += 2) a->blocks[0].at (l, 0) = { 37, 1, (uint8_t) (two ? 0xE : 0), (uint8_t) (two ? 0x92 : 0), R, 0x20 }; const auto x = run (*a, clean(), 48000, 2, 64); a->antiClick = 1; added[two] = run (*a, clean(), 48000, 2, 64); for (size_t i = 0; i < x.size(); ++i) added[two][i] -= x[i]; }
+          if (const double d = apart (added[0], added[1]); d > 1e-6 || top (added[0]) < 0.1) wrong.add ("two old sounds at one tick: " + juce::String (d, 6)); }
+        // a fade under way: it ends when it did, and nothing comes back
+        { auto s = simple(); s->blocks[0].at (0, 0) = { 37, 1, 0, 0 }; s->blocks[0].at (2, 0) = { 0, 0, 0xE, 0x33, 0xE, 0x92 }; const auto off = run (*s, clean(), 48000, 1, 64); s->antiClick = 1; const auto on = run (*s, clean(), 48000, 1, 64); const auto end = (size_t) std::lround (tick * 15 + 100) * 2;
+          if (top (off, end) > 1e-6 || top (on, end) > 1e-6) wrong.add ("a fade doesn't end where it did"); }
+        // 16 tracks, every tick: nothing cut dead, nothing allocated
+        { auto s = simple(); s->numTracks = 16; s->antiClick = 2; for (int l = 0; l < 64; ++l) for (int t = 0; t < 16; ++t) s->blocks[0].at (l, t) = { (uint8_t) (37 + t % 5), (uint8_t) (1 + t % 4), 0xE, 0x91 }; s->tempo = 255; auto p = player (*s, clean(), 48000); Buf l (256), r = l; allocs = 0; counting = true; for (int i = 0; i < 600; ++i) p->render (l.data(), r.data(), 256); counting = false;
+          const auto st = p->tailStats(); if (allocs != 0 || st.cut != 0) wrong.add ("allocations " + juce::String ((int) allocs.load()) + ", fades cut dead " + juce::String ((int) st.cut)); }
+        check ("NEW-117: with ANTI-CLICK on, what E9x and R cut fades under the repeat; the repeat, its place and level as they were; once at a tick; not on the heritage machines");
     }
     {
         // nothing allocated on the audio thread, its switching on and off included
