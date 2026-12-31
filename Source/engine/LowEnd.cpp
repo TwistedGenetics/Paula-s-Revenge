@@ -71,7 +71,8 @@ void LowEndCheck::process (const float* L, const float* R, int n)
     const double secs = n / sr;
     clipAge += secs; peakAge += secs;
     if (clipAge > 3.0) clipCount = 0;
-    if (peakAge > 3.0) peak *= 0.9f;   // (the old peak slips away)
+    // (the old peak slips away: by the time gone, not by the block (PR-DSP-021). 0.9 for each 512 samples at 48 kHz, as it was there)
+    if (peakAge > 3.0) peak *= (float) std::pow (0.9, std::min (secs, peakAge - 3.0) * 48000.0 / 512.0);
     // (flush the filters' denormals when it's silent)
     if (all < 1e-14) reset();
     const double lowE = std::sqrt (ll * rr);

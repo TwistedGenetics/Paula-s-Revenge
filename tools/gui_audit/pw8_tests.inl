@@ -256,6 +256,7 @@
                     else if (where == "EQ PAGES") { ed.setView (V::Mixer); ed.getMixer().openChannel (0); took = ed.getMixer().keyPressed (k); }
                     else if (where == "AUTOMATION") { ed.setView (V::Pattern); if (what.startsWith ("Remove")) { prv::AutoLane l; l.target = prv::kModStripBase; l.param = 0; l.points = { { 0, 0.1f }, { 8, 0.5f } }; pr.withLock ([&] { pr.song.blocks[(size_t) st.block].lanes.push_back (l); }); ed.automateControl (prv::kModStripBase, 0); pump (2); ed.automation.selPoint = 1; } took = ed.automation.keyPressed (k); }
                     else if (where == "MODULATION") { ed.openMatrix(); took = ed.matrix.keyPressed (k); }
+                    else if (where == "LOAD WINDOW") { ed.openLoadPanel(); took = ed.loadPanel.keyPressed (k); ed.loadPanel.close(); }
                     else if (where == "FILE BROWSER") { ed.openLoad (0); took = ed.browser.keyPressed (way == "RETURN" ? K (K::downKey) : k); }
                     else if (where == "PAGES") { ed.setView (V::Params); took = ed.keyPressed (k); }
                     else if (where == "HELP") on (V::Help, ed.help);

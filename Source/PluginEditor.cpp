@@ -3710,25 +3710,24 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         r.extras = extras;
         r.level = prv::songLevel (*copy);
         // (PW-WP3, R01) is the file still the one this app read or wrote? By its SHA-256; when what it held isn't known, by its date
-        auto isKnown = [&] { return ! file.exists() || (known.isNotEmpty() ? prv::sha256Of (file) == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2)); };
+        // (PW.16, NEW-115) what it holds is taken once, before anything else, and looked at again by what it holds just before the new one takes its place: a change in between is never missed,
+        // whatever its size and date say
+        const juce::String first = changed == Changed::Look && file.existsAsFile() ? prv::sha256Of (file) : juce::String();
+        const bool isKnown = ! file.exists() || (known.isNotEmpty() ? first == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2));
         bool go = true;
-        juce::String held;       // what the file held when it was looked at here
-        if (changed == Changed::Look && ! isKnown())
+        juce::String held = first;   // what the file held when it was looked at here, or when it was kept
+        if (changed == Changed::Look && ! isKnown)
         {
-const auto aside = keptAsideFolder(); aside.createDirectory(); const auto keep = aside.getNonexistentChildFile (file.getFileNameWithoutExtension() + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M"), ".prv", false);
+            const auto aside = keptAsideFolder(); aside.createDirectory(); const auto keep = aside.getNonexistentChildFile (file.getFileNameWithoutExtension() + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M"), ".prv", false);
             if (prv::filesafe::copyNew (file, keep, r.why, {}, &held)) { if (known.isNotEmpty() || knownTime != juce::Time()) r.keptOther = keep.getFileName(); }   // (never read or written by this app that it knows of: kept all the same, but not called changed)
             else { r.why = "ITS FILE WAS CHANGED OUTSIDE, AND THAT VERSION COULDN'T BE KEPT FIRST (" + r.why + "): NOTHING WAS SAVED. USE SAVE AS"; go = false; }
         }
         if (go)
         {
             prv::beforeSongSave (*extras);
-            // looked at once more just before it is put in place: packing and checking a large song takes a while
-            const auto size = file.getSize(); const auto time = file.getLastModificationTime(); const bool was = file.existsAsFile();
             auto lastLook = [&]() -> juce::String
             {
-                if (changed == Changed::Ignore) return {};
-                if (file.existsAsFile() == was && file.getSize() == size && file.getLastModificationTime() == time) return {};
-                if (held.isNotEmpty() ? prv::sha256Of (file) == held : isKnown()) return {};
+                if (changed == Changed::Ignore || (file.existsAsFile() ? prv::sha256Of (file) : juce::String()) == held) return {};
                 r.changed = true;
                 return "IT WAS CHANGED WHILE IT WAS BEING SAVED";
             };

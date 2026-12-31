@@ -364,7 +364,7 @@ target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
 # branch, empty on main) and the commit it was built from (read when CMake configures; CI configures every build)
-set(PRV_BUILD_LABEL "beta.3.1-pw.15" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
+set(PRV_BUILD_LABEL "beta.3.1-pw.16" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
 execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE PRV_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT PRV_GIT_COMMIT)
@@ -478,6 +478,17 @@ if(NOT WIN32)
         VERBATIM)
 endif()
 
+# (PW.16) whose work is in the app: the notices its libraries and typefaces ask for (tools/make_notices.py)
+if(APPLE)
+    set(_notices "$<TARGET_BUNDLE_CONTENT_DIR:PaulasRevenge_Standalone>/Resources")
+else()
+    set(_notices "$<TARGET_FILE_DIR:PaulasRevenge_Standalone>")
+endif()
+add_custom_command(TARGET PaulasRevenge_Standalone POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_notices}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/Resources/THIRD_PARTY_NOTICES.txt" "${_notices}/THIRD_PARTY_NOTICES.txt"
+    VERBATIM)
+
 # the manual, built in (PF-024; tools/make_docs.sh makes all of it from docs/manual-src): HELP's pages and pictures, and the PDFs
 juce_add_binary_data(PaulasRevengeDocs
     NAMESPACE PrvDocs
@@ -579,6 +590,14 @@ if(PRV_BUILD_TESTS)
     target_link_libraries(prv_pw15_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
     add_test(NAME engine.pw15 COMMAND prv_pw15_test)
     set_tests_properties(engine.pw15 PROPERTIES LABELS "engine" TIMEOUT 900)
+    juce_add_console_app(prv_pw16_test PRODUCT_NAME "prv_pw16_test")   # (PW.16: songs of formats 1-36; the LOW-END CHECK)
+    juce_generate_juce_header(prv_pw16_test)
+    target_sources(prv_pw16_test PRIVATE Tests/Pw16Test.cpp Source/SongFile.cpp)
+    target_include_directories(prv_pw16_test PRIVATE Source)
+    target_compile_definitions(prv_pw16_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(prv_pw16_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+    add_test(NAME engine.pw16 COMMAND prv_pw16_test)
+    set_tests_properties(engine.pw16 PROPERTIES LABELS "engine" TIMEOUT 900)
     # (PW-WP3) projects, Song Notes.md, assets, archives, installers, storage places: made, moved, damaged and interrupted on purpose
     juce_add_console_app(prv_project_test PRODUCT_NAME "prv_project_test")
     juce_generate_juce_header(prv_project_test)
