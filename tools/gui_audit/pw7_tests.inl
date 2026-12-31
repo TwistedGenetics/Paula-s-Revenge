@@ -424,6 +424,7 @@
                 if (! only.isEmpty() && ! only.contains (name)) return;
                 prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced; for (const char* k : { "mixerWidth", "mixerCompactView", "mixerFadersView" }) prv::prefs().removeValue (k);
                 Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
+                if (const char* sc = std::getenv ("PW7_SCHEME")) { prv::ui::scheme::Scheme q; juce::String e; const juce::File f (sc); if (prv::ui::schemefile::read (f.loadFileAsString(), q, e)) ed.applyScheme (q); else line ("   NO SCHEME: " + e); }   // (the retired skins' removal: the same pages in a palette)
                 const bool manual = juce::String (name).startsWith ("m_");   // (PF-024: the manual's figures, on its own song)
                 pr.replaceSong (std::move (*(manual ? manualSong() : pw7Song()))); pr.updateMixerEffects();
                 const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);

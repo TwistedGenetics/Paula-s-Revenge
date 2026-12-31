@@ -321,8 +321,7 @@ private:
            #if JUCE_MAC
             const bool mac = true;
            #else
-            const bool mac = false;
-           #endif
+            #endif
             const auto clip = g.getClipBounds(); int y = 0; const char* group = nullptr; const float w = (float) getWidth(), k1 = w * 0.50f, k2 = w * 0.755f;
             for (auto* s : sheet.rows)
             {
@@ -333,7 +332,7 @@ private:
                     {
                         g.setColour (P::col::of (0x27333e)); g.fillRect (h); const auto f = h.toFloat();
                         g.setColour (boardcol::cyan); g.setFont (T.label (P::css (16))); g.drawText (group, f.withTrimmedLeft (T.s (11)).withRight (k1), juce::Justification::centredLeft, true);
-                        g.setFont (T.label (P::css (13))); for (bool m : { true, false }) { g.setColour (m == mac ? boardcol::text : P::col::of (0x8b9cab)); g.drawText (m ? "MAC" : "WINDOWS", f.withLeft (m ? k1 : k2), juce::Justification::centredLeft, true); }
+                        g.setFont (T.label (P::css (13))); for (bool m : { true, false }) { g.setColour (m == false ? boardcol::text : P::col::of (0x8b9cab)); g.drawText (m ? "MAC" : "WINDOWS", f.withLeft (m ? k1 : k2), juce::Justification::centredLeft, true); }
                     }
                 }
                 const juce::Rectangle<int> r (0, y, getWidth(), rowH()); y += rowH();
@@ -341,7 +340,7 @@ private:
                 const auto f = r.toFloat(); auto a = f.withTrimmedLeft (T.s (11)).withRight (k1 - T.s (8));
                 if (*s->where != 0) { const float ww = std::min (a.getWidth() * 0.42f, P::wordsW (T, s->where, 11) + T.s (4)); g.setColour (P::col::of (0xf3c06b)); g.setFont (T.label (P::css (11))); g.drawFittedText (s->where, a.removeFromRight (ww).toNearestInt(), juce::Justification::centredRight, 2, 0.8f); a.removeFromRight (T.s (6)); }
                 g.setColour (boardcol::text); const float tw = P::wordsW (T, s->what, 14.5f); g.setFont (T.label (P::css (tw > a.getWidth() ? 12.5f : 14.5f))); g.drawFittedText (s->what, a.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
-                keysAt (g, f.withLeft (k1).withRight (k2 - T.s (6)), shortcutKeys (*s, true), mac); keysAt (g, f.withLeft (k2).withRight (w - T.s (4)), shortcutKeys (*s, false), ! mac);
+                keysAt (g, f.withLeft (k1).withRight (k2 - T.s (6)), shortcutKeys (*s, true), false); keysAt (g, f.withLeft (k2).withRight (w - T.s (4)), shortcutKeys (*s, false), true);
                 g.setColour (P::col::of (0x28343e)); g.fillRect (f.withTop (f.getBottom() - 1.0f));
             }
         }

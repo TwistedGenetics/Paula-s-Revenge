@@ -1374,9 +1374,7 @@ void PaulaProcessor::setStateInformation (const void* data, int sizeInBytes)
     { const int v = st.getProperty ("blockView", 0); e.blockView = (v == 1 || v == 2 || v == 4 || v == 8) ? v : 0; }
     e.fourTrackView = st.getProperty ("fourTrack", false);   // (PF-008: a new set-up starts in the normal 8-track view; a saved choice is kept)
     e.darkSkin = st.getProperty ("dark", true);
-    e.skin = juce::jlimit (0, prv::ui::Theme::kSkins - 1, (int) st.getProperty ("skin", e.darkSkin ? 1 : 0));
-    if (e.darkSkin != prv::ui::Theme::skinIsDark (e.skin)) e.skin = e.darkSkin ? 1 : 0;   // (an older DARK setting wins)
-    e.skin = prv::ui::Theme::allowedSkin (e.skin); e.darkSkin = prv::ui::Theme::skinIsDark (e.skin);   // (POLAR only: whatever was saved)
+    e.skin = prv::ui::Theme::kPolar; e.darkSkin = true;   // (whatever look it was saved in, by number or as DARK: POLAR)
     e.crt = st.getProperty ("crt", false);
     e.scopes = st.getProperty ("scopes", true);
     e.modernScopes = st.getProperty ("modernScopes", false);

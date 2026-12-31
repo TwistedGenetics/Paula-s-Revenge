@@ -24,7 +24,6 @@ public:
     void tick();                       // ~30 a second: the meter, the clock, the take when it's done
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;            // (PW.7) the approved POLAR page
     void layoutPolar();
     void paintPolar (juce::Graphics&);
     juce::Rectangle<float> polarBox[4], polarSub[2], scaleArea;
@@ -92,7 +91,6 @@ private:
     void loadPrefs();
     void savePrefs();
     void status (const juce::String& m) { if (onStatus) onStatus (m); }
-    void drawMeter (juce::Graphics&, juce::Rectangle<float>);
     void drawWave (juce::Graphics&, juce::Rectangle<float>);
 };
 } // namespace prv::ui

@@ -31,7 +31,7 @@ int main (int argc, char** argv)
     proc->replaceSong (std::move (s));
     auto ed = std::unique_ptr<PaulaEditor> (dynamic_cast<PaulaEditor*> (proc->createEditor()));
     ed->setSize (W, H);
-    prv::ui::Theme::retiredSkins = skin != 22; ed->setSkin (skin);   // (POLAR only: the others for the archive and their own checks)
+    
     pump (200);
     if (std::getenv ("UI4_NO_PANELS"))   // (the PANELS key off: the side panels folded away, the page gets the window's width)
         for (auto* c : ed->getChildren())
@@ -142,8 +142,8 @@ int main (int argc, char** argv)
         for (int i = 0; i < (int) ps.size(); ++i)
             if (auto* c = page.controlFor (i))
                 if (! c->getProperties()["prvTip"].toString().startsWith (juce::String (ps[(size_t) i].name).trim())) ++untipped;
-        check (untipped == 0 && prv::ui::TipWindow::active() == (skin >= 21),
-               tag + ": every control has its tooltip (" + juce::String (untipped) + " without), tooltips " + (prv::ui::TipWindow::active() ? "on" : "off") + " in this skin");
+        check (untipped == 0,
+               tag + ": every control has its tooltip (" + juce::String (untipped) + " without)");
         if (std::getenv ("UI4_TIP") != nullptr)   // (evidence: the first control's tooltip, drawn as the tooltip window draws it)
             if (auto* c = page.controlFor (0))
             {

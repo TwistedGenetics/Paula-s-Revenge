@@ -164,7 +164,6 @@ private:
 
     template <typename Fn> void edit (Fn&& fn);
     Instrument& inst();
-    void drawEnvelope (juce::Graphics&, juce::Rectangle<float>, const Envelope&, bool active);
 
     // (Mac feedback MF-006 R2; POLAR) the page laid out and drawn as the owner's approved concept (docs/design/mac-tb6-feedback/
     // 02_POLAR_PARAMS_concept.png): modules with a header (title left, their keys right), large rotaries with the name and value
@@ -177,12 +176,10 @@ private:
     // The same controls doing the same things - ranges, defaults, units, undo and keys - only laid out and drawn anew; nothing
     // added (the concept's EQ, LFOs and MOD row stay on their own pages / out). Other skins: the page as before
     // (INTERFACE_ALIGNMENT_REGISTER.md)
-    bool polar() const;
     void layoutPolar (juce::Rectangle<int> middle);
     void paintPolar (juce::Graphics&);
     juce::Rectangle<float> tuneBoxP, scopeBox;   // (POLAR: PITCH AND TIME; the filter display band, empty when not shown)
     juce::Rectangle<float> typeLabelP, bottomBarP;   // (POLAR: FILTER's TYPE label; the plate behind the bottom keys)
-    std::vector<PixSlider*> pageSliders();
     // (PW.6 corrections, R01) the knobs its instrument's bank moves, each with its place on the instrument's strip (ModInstShape)
     std::vector<std::pair<PixSlider*, int>> shapeKnobs()
     {

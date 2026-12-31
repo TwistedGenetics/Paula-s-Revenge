@@ -77,7 +77,7 @@ private:
     PixButton* tabButton (int k) { return k >= 0 && k < (int) genTabs.size() ? genTabs[(size_t) k].get() : nullptr; }
   private:
     std::vector<Box> boxes;
-    juce::String boxHead (const Box&, const Theme::PanelSkin*, const std::function<float (const juce::String&)>& measure);
+    juce::String boxHead (const Box&, const std::function<float (const juce::String&)>& measure);
     void paintModern (juce::Graphics&);                  // (UI-4) the page under MUTATOR / POLAR
     PixButton playBtn { juce::String::charToString ((juce::juce_wchar) 1) + " HOLD TO PLAY" }, optionsBtn { "OUTPUT & KNOBS..." }, closeBtn { "CLOSE" };
   public:
@@ -167,7 +167,6 @@ private:
   public:
     void showPage (int);
     void resizedInner();
-    int builtPresentation = -1;   // (Beta 2: the skin's instrument presentation the page was built for)
     bool fitsPage() const { return lastFit; }   // (UI-4: did the last layout fit - the editor widens the page if not)
     std::function<void()> onFitChanged;          // (UI-4: a tab or a synth that fits differently - the editor lays out again)
     int  pageNow() const { return pageShown; }
@@ -182,7 +181,6 @@ private:
     bool playingHeld = false;
 
     // (v1.01) VINTAGE PANELS: each built-in synth drawn as a piece of 80s / 90s gear (its own colours, knobs)
-    Theme::PanelLook look = Theme::PanelLook::None;
     juce::Rectangle<int> faceArea;     // the panel between its cheeks / rack ears
     float knobDial = 28.0f;            // the knobs' size (in font pixels): smaller when they don't all fit
     bool shrinking = false;
@@ -191,14 +189,12 @@ private:
     bool searching = false, lastFit = true;   // (v1.01 II: the layout tried with bigger and smaller knobs, more columns)
     void layoutPolar();                // (PW.7) the approved POLAR page: its heading line, modules in rows that fill the page
     int polarHost = -1; juce::Rectangle<float> polarGraph;   // (the module its display is in, and where)
-    void layoutOnce();                 // (a column more than the heights alone ask for: boxes never pack perfectly)
     // (v1.01 II) the panel's own name and line under it; its display (what it plays, drawn from its settings)
     juce::String model, tagline;
     void paintDisplay (juce::Graphics&, juce::Rectangle<float> area);
     float vnorm (const char* name, int nth = 0) const;   // a control's setting, 0..1 (by name; nth: the nth of that name)
     float vraw (const char* name, int nth = 0) const;
     std::vector<float> shownValues;
-    static juce::Image woodGrain (int w, int h);
     // the drum machines: every voice in a column, a pad each to play it
     bool drumLayout() const { return shownKey == kDrum808Key || shownKey == kDrum909Key; }
     std::vector<std::unique_ptr<PixButton>> drumPads;
@@ -206,10 +202,7 @@ private:
     PixButton drumHalf[3] { PixButton ("VOICES 1-4", true), PixButton ("VOICES 5-8", true), PixButton ("VOICES 9-12", true) };   // (a narrow page: four at a time)
     int drumHalfShown = 0;
     juce::Rectangle<float> padsArea, drumDispArea;
-    void layoutDrums (juce::Rectangle<int> r);
   public:
-    static Theme::PanelLook lookFor (const std::string& key);
-    Theme::PanelLook panelLook() const { return look; }   // (tests)
   private:
     Instrument& inst();
     void build();

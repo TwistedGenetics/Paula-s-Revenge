@@ -13,10 +13,8 @@ public:
     static constexpr int kCellW = 6;
     static constexpr int kCellH = 8;
 
-    static float textWidth (const juce::String& text, float px) { return polar ? polarWidth (text, px) : (float) forScreen (text).length() * kCellW * px; }
-    // (PW.7) under POLAR every word is the approved typeface at the approved sizes: `px` (3 at 1440 x 940) is its usual 13 px text, and a width is
-    // the words' own
-    static inline bool polar = false;
+    static float textWidth (const juce::String& text, float px) { return polarWidth (text, px); }
+    // (PW.7) every word is the approved typeface at the approved sizes: `px` (3 at 1440 x 940) is its usual 13 px text, and a width is the words' own
     static float polarWidth (const juce::String& text, float px);
     static float polarHeight (float px);      // the font's height for a pixel size
 
@@ -28,26 +26,15 @@ public:
     // screen pixels per unit (2 on Retina): text starts on a whole screen pixel, so it stays crisp
     static inline float snapScale = 1.0f;
 
-    // SMOOTH TYPE (the STUDIO skin): the same cells, drawn with real typefaces - numbers and
-    // anything placed by position in a monospaced face, labels (centred / left in an area) in a sans.
-    // Every layout stays as it is: a character never takes more room than its pixel cell.
-    static inline bool smooth = false;
-    enum Sans { Inter = 0, SpaceGrotesk, BarlowCondensed, Nunito, Montserrat };   // (Montserrat: v1.01, the MUTATOR skin)
-    static inline int sans = Inter;   // the labels' typeface
-
-    // Adds the text's pixels to a rectangle list (fast for big blocks of text)
-    static void addText (juce::RectangleList<float>& list, const juce::String& text, float x, float y, float px);
-    // a block of text in one colour, filled at once: the pixels, or (smooth type) the glyph outlines
+    // a block of text in one colour, filled at once: numbers and anything placed by position, in a monospaced face, a character to a cell
     struct TextList
     {
-        juce::RectangleList<float> rects;
-        juce::GlyphArrangement glyphs;   // (smooth type)
-        juce::Path path;                 // (smooth type: the symbols only the pixel font has)
-        bool isEmpty() const { return rects.isEmpty() && glyphs.getNumGlyphs() == 0 && path.isEmpty(); }
-        void clear() { rects.clear(); glyphs.clear(); path.clear(); }
+        juce::GlyphArrangement glyphs;
+        juce::Path path;                 // (the symbols only the pixel font has)
+        bool isEmpty() const { return glyphs.getNumGlyphs() == 0 && path.isEmpty(); }
+        void clear() { glyphs.clear(); path.clear(); }
         void fill (juce::Graphics& g) const
         {
-            if (! rects.isEmpty()) g.fillRectList (rects);
             if (glyphs.getNumGlyphs() > 0) glyphs.draw (g);
             if (! path.isEmpty()) g.fillPath (path);
         }
@@ -58,18 +45,9 @@ public:
     static void drawCentred (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c);
     static void drawLeft (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float px, juce::Colour c);
 
-    // (v1.01) the vintage panels: their words in smooth type (BARLOW CONDENSED), whatever the skin - for as long as this lives
-    struct PanelType
-    {
-        bool s; int k; bool p;
-        PanelType() : s (smooth), k (sans), p (polar) { smooth = true; sans = BarlowCondensed; polar = false; }
-        ~PanelType() { smooth = s; sans = k; polar = p; }
-    };
-    // how wide words really are as they're drawn now: their pixel cells, or (smooth type) the typeface's own width,
-    // never more than the cells (the panels measure their names with it, in BARLOW CONDENSED)
+    // how wide a label is, with the space after it
     static float labelWidth (const juce::String& text, float px);
-    // a real font for panel artwork (names on the panel, the numbers round a knob): one of Sans, any height
-    static juce::Font face (int which, float height);
+    static float keyWidth (const juce::String& text, float px);     // as set in a key at that size, never more than 6 a character (HELIX's TABLE keys)
 
     // Largest whole-ish pixel size that fits `chars` characters into `width`
     static float fitPx (int chars, float width, float maxPx);

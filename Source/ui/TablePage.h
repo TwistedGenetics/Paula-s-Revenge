@@ -29,7 +29,6 @@ public:
     void tick();
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;            // (PW.7) the approved POLAR page
     void layoutPolar();
     void paintPolar (juce::Graphics&);
     void mouseDown (const juce::MouseEvent&) override;

@@ -234,7 +234,7 @@ void ArrangePage::mouseMove (const juce::MouseEvent& e) { mousePos = e.position;
 
 juce::String ArrangePage::laneTip (juce::Point<float> p) const
 {
-    if (! modern::live().polar()) return {};
+    ;
     const int nt = std::max (1, proc.song.numTracks);
     for (const auto& [blk, r] : previewRects)
         if (r.contains (p))
@@ -285,7 +285,7 @@ void ArrangePage::paint (juce::Graphics& g)
         const float tagW = PixelFont::textWidth ("WWWWWWWWWWWW", px) + px * 4;   // room for 12 characters
         auto prev = rr.withTrimmedLeft (textW).withTrimmedRight (tagW);
         // (Production Workflow item 43, POLAR) a block played more than once: a chain link and its count before the preview
-        if (const int uses = (int) std::count (proc.song.sequence.begin(), proc.song.sequence.end(), blk); uses > 1 && modern::live().polar())
+        if (const int uses = (int) std::count (proc.song.sequence.begin(), proc.song.sequence.end(), blk); uses > 1)
         {
             auto badge = prev.removeFromLeft (PixelFont::textWidth ("x99", px) + px * 10);
             const float lh = px * 3.2f, lw = px * 5.0f, cy = rr.getCentreY(), bx = badge.getX() + px;

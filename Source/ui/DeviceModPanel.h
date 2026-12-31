@@ -32,14 +32,12 @@ public:
     bool collapsed() const { return folded; }
     void setCollapsed (bool);
     int  preferredHeight() const;            // the header alone when folded, else the header and the body
-    int  preferredWidth() const;             // (PG-028) the narrowest it can be with every header key whole (tabs, BYPASS, MOD, fold)
     static int bodyUnits();                  // the body's height in UI units (Theme::px) at the reference 12-unit dial: the least it asks for
     // (Production Workflow D1, item 1) the section adapts to the room the page gives it: its knobs between these sizes, the graph
     // taking the rest - beside the knobs (as before) or, with the height for it, over them (concept A)
     static constexpr float kModDialMin = 10.0f, kModDialMax = 16.0f, kGraphMinW = 48.0f, kGraphMinH = 22.0f, kGraphTopMinH = 36.0f, kGraphMaxH = 72.0f,
                            kGraphRowW = 40.0f;   // (the one-row section's graph: at least this wide)
     int  heightFor (int width) const;        // the height it uses at this width: its controls with all the room they want
-    int  rowHeight() const;                  // the least for one row of its smallest knobs (the short section's MORE... row)
     void setDialCap (float units) { dialCap = juce::jlimit (kModDialMin, kModDialMax, units); }   // its knobs never larger than the effect's
     float dialNow() const { return dialUnits; }   // (tests) the knobs' dial now, in UI units
     bool graphAbove() const { return graphOnTop; }

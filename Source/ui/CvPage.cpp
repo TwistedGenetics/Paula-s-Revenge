@@ -47,7 +47,6 @@ CvOutPage::CvOutPage (PaulaProcessor& p) : proc (p)
 {
     setWantsKeyboardFocus (true);
     setOpaque (true);
-    Theme::markDarkPage (*this);
 
     for (auto* b : { &pitchBox, &gateBox, &velBox, &modBox })
     {
@@ -485,7 +484,6 @@ CvSourcesPage::CvSourcesPage (PaulaProcessor& p) : proc (p)
 {
     setWantsKeyboardFocus (true);
     setOpaque (true);
-    Theme::markDarkPage (*this);
     scaleBox.labelChars = 11; scaleBox.valueChars = 5;
     scaleBox.format = [] (int v) { return tenths (v); };
     scaleBox.onChange = [this] (int v)

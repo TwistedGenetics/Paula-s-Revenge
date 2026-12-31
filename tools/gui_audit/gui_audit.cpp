@@ -14,8 +14,6 @@
 #include "ui/DeviceModPanel.h"
 #include "engine/DeviceMods.h"
 #include "engine/Modulation.h"
-#include "ui/modern/ModernGallery.h"
-#include "ui/modern/ModernMainPreview.h"
 #include <cstdio>
 #include <cmath>
 
@@ -62,13 +60,6 @@ int main (int argc, char** argv)
     if (argc < 3) { std::printf ("usage: gui_audit <out> <skin> [sizes]\n"); return 2; }
     juce::ScopedJuceInitialiser_GUI init;
     outDir = juce::File (argv[1]); outDir.createDirectory();
-    // (UI-1) the component gallery and the proposed main layout, drawn by the real components
-    if (juce::String (argv[2]) == "gallery")
-    {
-        prv::ui::modern::GallerySheet sheet; sheet.setSize (1440, 940); pump (100); shot (sheet, "gallery_sheet.png");
-        prv::ui::modern::GalleryStates states; states.setSize (1440, 1370); pump (100); shot (states, "gallery_states.png");
-        return 0;
-    }
     // (Production Workflow PW08, CP13 review priority 1) the bounce modes' POLAR proof of concept, before the final integration
     if (juce::String (argv[2]) == "pw08poc")
     {
@@ -85,22 +76,6 @@ int main (int argc, char** argv)
             }
         return 0;
     }
-    if (juce::String (argv[2]) == "layout")
-    {
-        for (auto look : { prv::ui::modern::Look::Mutator, prv::ui::modern::Look::Polar })
-        {
-            const juce::String n = look == prv::ui::modern::Look::Polar ? "polar" : "mutator";
-            prv::ui::modern::MainPreview mp (look);
-            const int dims[][2] = { { 1440, 940 }, { 1280, 800 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
-            for (auto& d : dims)
-            {
-                mp.setSize (d[0], d[1]); pump (50);
-                shot (mp, "layout_" + n + "_" + juce::String (d[0]) + "x" + juce::String (d[1]) + ".png", d[0] == 1440 ? 2.0f : 1.0f);
-            }
-        }
-        return 0;
-    }
-    const int skin = std::atoi (argv[2]);
     const bool sizes = argc > 3;
     const bool still = argc > 4 || std::getenv ("GA_STILL") != nullptr;   // (no playback: a still window, for pixel comparisons between builds)
     auto proc = std::make_unique<PaulaProcessor>();
@@ -111,7 +86,6 @@ int main (int argc, char** argv)
     ed->setSize (1440, 940);
     // (Beta 3.1) GA_SIZE=WxH: the window at another size, for looking at the new controls at more than one
     if (const char* sz = std::getenv ("GA_SIZE")) { const auto t = juce::StringArray::fromTokens (sz, "x", ""); if (t.size() == 2) ed->setSize (t[0].getIntValue(), t[1].getIntValue()); }
-    prv::ui::Theme::retiredSkins = skin != 22; ed->setSkin (skin);   // (POLAR only: the others for the archive and their own checks)
     auto& st = proc->editorState;
     st.instrument = 0; st.line = 19; st.track = 1;
     st.fourTrackView = false;   // (BIG VIEW off, as in the accepted UI-1 renders: as many tracks as the width holds)
@@ -1117,7 +1091,6 @@ int main (int argc, char** argv)
         using F = PaulaProcessor::FocusSection;
         using V = PaulaProcessor::EditorState::View;
         const bool before = juce::String (std::getenv ("GA_POLAR")) == "before";
-        PaulaEditor::polarR2Enabled = ! before;
         proc->withLock ([&] { proc->song.sections = { { 0, "INTRO" }, { 2, "VERSE" }, { 4, "DROP" } }; });
         auto measure = [&] (const char* what)
         {

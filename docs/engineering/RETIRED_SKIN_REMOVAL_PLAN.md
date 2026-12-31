@@ -1,6 +1,21 @@
 # Removing the retired skins' code: a task of its own
-**State: prepared, not started.** Owner's rule (27 and 31 Dec 2026): it waits for four of his own checks - mixer strips line up (PG-044), DRAW's grid, SNAP and bends (PF-069), Help > Keyboard Shortcuts (PF-070),
-double-click an empty insert (PG-045). It isn't needed for 1.0: `Theme::retiredSkins` is off, nothing in the app turns it on, and a saved old skin opens in POLAR.
+**State: done, 31 Dec 2026, on `pw/skins`,** authorised by Jamie the same day with PG-044, PF-069, PF-070 and PG-045 accepted. For ChatGPT's review. Linux only: nothing here has run on a Mac.
+
+## What was done
+- **Gone:** the 24 other looks, their colours and drawing, the skin key and menus, the heritage panels, MUTATOR's look, the two preview sheets, the window layouts only they used, five typefaces, and their tests. About 10,000 lines.
+- **How:** a small tool read the source as the compiler does and folded out every test whose answer is always POLAR's; what nothing called any more was then found the same way and removed. No page was rewritten by hand.
+- **Kept:** Original POLAR and every colour scheme (TG CHROMA's 89 roles and palettes), CRT, every synth, effect, preset and format. The old designs stay as documents (docs/design/legacy-instruments, docs/gui). A project from any old look, light or dark, or with a
+  number no version had, opens in POLAR and is saved so the earlier versions open it in POLAR too (`polarOnly`, 27 cases).
+- **Two tests changed their yardstick, not their limit.** The keyboard test compared four looks: it now has their common result written down. The paint-time limit was three times WORKBENCH's and DARK's time plus 10 ms: a fixed drawing set to cost what those two did
+  takes their place (17 and 50-53 ms here; it was 19-20 and 51-59).
+
+## Proof (Linux)
+- **The same pictures, pixel for pixel:** 850 of the app's pages, menus and states (POLAR at 1280 x 800, 1440 x 940 and 1920 x 1080; two colour schemes; all 13 synths) before and after. 838 are identical but for the meters, clock and CPU figure, which move by themselves. The
+  other 12 (5 states: playing, recording, a table still loading) differ from one run of the *old* app to the next as well; taken again three times, each has its identical twin in the old app.
+- **Interface test:** 1865 of 1865 in 110 sections. It was 2384: what went are the same checks repeated in the old looks.
+- **No engine file is touched.** The program is 2.3 MB smaller here (47.0 to 44.7).
+
+The plan as it was, for the record:
 
 ## What goes
 | Part | Where | Size |
