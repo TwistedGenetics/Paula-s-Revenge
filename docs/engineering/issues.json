@@ -2603,7 +2603,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."
+   "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending. Owner: PASS, PW.15 studio test 15 (31 Dec 2026)."
   },
   {
    "id": "NEW-109",
@@ -2631,7 +2631,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 4 (31 Dec 2026)."
   },
   {
    "id": "NEW-111",
@@ -2673,7 +2673,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."
   },
   {
    "id": "NEW-114",
@@ -2687,7 +2687,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."
   },
   {
    "id": "NEW-115",
@@ -3079,7 +3079,7 @@
    "status": "OPEN",
    "fix": "pw/wp3-storage (projects and archives)",
    "class": "CORRECTED",
-   "class_note": "PW.14 (30 Dec 2026): in an ordinary song CHOPPAGE's page names a break that isn't there and offers FIND IT, and USE THE ONE FOUND for one of the same name beside the song; its chops go with it. Another file playing in its place is named. Measured again: a song just opened plays silence for a missing break; the other file came in only through a preset or CHOPPAGE's UNDO. Playback of saved songs unchanged. Its files were changed a little (Session.cpp), so ChatGPT's review is asked for. ui2_test pw14Breaks. Linux; native and owner confirmation pending."
+   "class_note": "PW.14 (30 Dec 2026): in an ordinary song CHOPPAGE's page names a break that isn't there and offers FIND IT, and USE THE ONE FOUND for one of the same name beside the song; its chops go with it. Another file playing in its place is named. Measured again: a song just opened plays silence for a missing break; the other file came in only through a preset or CHOPPAGE's UNDO. Playback of saved songs unchanged. Its files were changed a little (Session.cpp), so ChatGPT's review is asked for. ui2_test pw14Breaks. Linux; native and owner confirmation pending. Owner: PASS, PW.15 studio test 12 to 14 (31 Dec 2026)."
   },
   {
    "id": "NEW-078",

@@ -63,12 +63,24 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 
 **[RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md)** has the readiness, the blockers, the steps and Jamie's decisions. The feedback register has 185 entries.
 
-**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008's default and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.15 only by their own sections, PW.16 not at all** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
-The 104 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
+**Reconciled again on 31 Dec 2026, with PW.15's 23 PASS, Jamie's four PW.8 approvals and every earlier studio result.** 185 entries: 2 withdrawn (PF-075, PG-007), 4 replaced by a later decision of his (PF-018, PG-025, PG-026, PG-027), 2 kept for later
+(PF-053, PB-009), 1 a project of its own (PF-009). That leaves:
+
+| State | Count | |
+|---|---|---|
+| Wanted | 176 | |
+| Implemented | 174 (99 %) | All but PB-008 (the fade's length and default, under study) and PF-023 (OctaMED, waits for DSP-Lab) |
+| Accepted by the owner | 102 | 74 before; 18 today by name or test number; 10 already covered by a recorded PASS or decision of his, each named in its entry |
+| Engineering checks only | 4 | PB-001, PB-043, PB-044, PB-045: a full disk, wording, a layout, a start-up time. Not counted as accepted |
+| Waiting for his word | 68, in 34 lines | [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md). Five lines are worth listening to on purpose; the rest are ticked as he uses the app |
+| Outstanding defects he reported | 1 | PB-008, "still some clicking on some samples" |
+
+**Proof is kept apart from acceptance:** all 174 pass on Linux; a whole Mac test has covered everything up to PW.9, PW.10 to PW.15 only their own sections, PW.16 and later nothing yet. The numbered lists behind the PW.4 and PW.5 results (36 and 30 PASS) aren't in the
+repository, so nothing more was credited to them than PW.13 already had. Of the 52 Production Workflow requirements, 23 now have a recorded result (1, 17, 53 and 55 are new).
 
 | Work left before 1.0 | Whose | Effort |
 |---|---|---|
-| PW.15's studio results, then what they ask for | Jamie, then Claude | A studio session; 2-6 h, a guess until they are in |
+| PW.15's studio results | - | **In: 23 PASS, 0 FAIL.** What they left: the click study (PB-008) |
 | ChatGPT's review of PW.15 and PW.16 | ChatGPT | 1-2 h of answers |
 | Freeze, version, last pictures and manual, Linux checks | Claude | 2-3 h, mostly the machine's |
 | The release-route Mac run | Jamie's authorisation | 1.5-2 h, plus what it finds (2-4 h allowed) |

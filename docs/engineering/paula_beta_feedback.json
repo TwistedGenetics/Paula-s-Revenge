@@ -93,7 +93,7 @@
       "corrective_commit": "8a6829e (reliability/beta-2; in integration/beta-2 from f8381a6)",
       "regression_test": "ctest files.robustness - FileTest NEW-025 (every step forced to fail for render, stems and sample export; the real full disk with PRV_FULL_DIR)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Engineering check, not an owner test: a failed write (full disk) is made to fail by the tests; nothing to hear or see in normal use",
       "notes": "Present in Private Beta 1 and Beta 1.1 (not corrected there: both are frozen). Workaround in those builds: check a render's length after exporting to a nearly full or removable disk, and render to a new file name.",
       "history": [
         {
@@ -120,6 +120,11 @@
           "date": "2026-12-02",
           "status": "Awaiting independent verification",
           "note": "Submitted with Beta 2 checkpoint 2."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Awaiting independent verification",
+          "note": "PW.16 reconciliation: a failed write (full disk) is made to fail by the tests; nothing to hear or see in normal use. Not counted as accepted"
         }
       ]
     },
@@ -1723,7 +1728,7 @@
       "corrective_commit": "integration/beta-3, release-candidate commit (see PRIVATE_BETA_3.md)",
       "regression_test": "prv_file_test (message text); CI package steps; CHOPPAGE comparison 25/25",
       "independent_verification": "Pending",
-      "owner_confirmation": "unknown",
+      "owner_confirmation": "Passed, by an earlier result: his permanent naming policy of 10 Dec 2026: the app is Twisted Tracker",
       "notes": "Work package F. The user's Documents and application-data folders (Songs, Instruments, Autosave, settings, logs, stem models) are named \"Paula's Revenge\": they must keep working. The Amiga-era skins' own title art needs a decision.",
       "history": [
         {
@@ -1760,6 +1765,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Awaiting independent verification",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by his permanent naming policy of 10 Dec 2026: the app is Twisted Tracker"
         }
       ]
     },
@@ -2383,7 +2393,7 @@
       "corrective_commit": "none",
       "regression_test": "none (measurement tools, not tests: prv_voice_replace_study, prv_trigger_study). heritage.baseline shows the study switch changes nothing when off.",
       "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "owner_confirmation": "Listened, PW.15 test 16, 31 Dec 2026: 2 ms is his preferred time so far, but not good for drums; \"There still some clicking on some samples\". On in new songs: NOT DECIDED",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2425,6 +2435,11 @@
           "date": "2026-12-30",
           "status": "Reproduced",
           "note": "Owner, PW.14 studio feedback: no time chosen, not approved for new songs. Stays off everywhere, CLEAN only; he listens again with the sampled bass corrected (PB-048)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Reproduced",
+          "note": "Owner, PW.15 test 16 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s4): \"There still some clicking on some samples, it goes with 2ms but this isnt good for drums so we are looking into it.\" Investigation of 0.2 to 2 ms ordered; no default and no new setting until it is reviewed"
         }
       ]
     },
@@ -2493,7 +2508,7 @@
       "corrective_commit": "none",
       "regression_test": "none (drawing only); screenshots in evidence/beta3_1_2026-12-09/screens",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2530,6 +2545,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 4: dividers kept in POLAR revision 2. Not verified; not confirmed by the owner."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Awaiting independent verification",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026"
         }
       ]
     },
@@ -2553,7 +2573,7 @@
       "corrective_commit": "b3.1/checkpoint-4",
       "regression_test": "ui2_test 'POLAR Design A revision 2' (57 checks); gui_audit GA_POLAR=before|after (screenshots and measurements)",
       "independent_verification": "Visual review positive; deviations provisionally accepted, subject to native testing (Checkpoint 4 Review)",
-      "owner_confirmation": "Pending (owner review of POLAR required before any wider rollout)",
+      "owner_confirmation": "Passed, by an earlier result: \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026 (PF-068 is its successor)",
       "notes": "Beta 3.1. POLAR first; MUTATOR and PG-007 only as approved.",
       "history": [
         {
@@ -2575,6 +2595,11 @@
           "date": "2026-12-09",
           "status": "Awaiting independent verification",
           "note": "Checkpoint 5: reviewer's visual review positive; eight deviations provisionally accepted by the reviewer subject to native testing and the owner's approval. In owner-testing build 1."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Awaiting independent verification",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026 (PF-068 is its successor)"
         }
       ]
     },
@@ -2598,7 +2623,7 @@
       "corrective_commit": "none",
       "regression_test": "none possible here for hosted plug-ins | checkpoint 3: ui2_test PF-018 (BACK on the plug-in page returns to the mixer / the sample page it was opened from, also after visiting PARAMS; BACK on the EQ / FX page returns to the plug-in page / PARAMS it was opened from), every skin.",
       "independent_verification": "Not started",
-      "owner_confirmation": "Not started",
+      "owner_confirmation": "Superseded by the owner: the owner's floating-window policy (23 Dec 2026): nothing is fitted into the page any more; BACK is PB-033, accepted",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2635,6 +2660,11 @@
           "date": "2026-12-29",
           "status": "Awaiting owner confirmation",
           "note": "PW.13 reconciliation: superseded by the owner's floating-window policy (23 Dec 2026). Hosted editors open in their own windows; nothing is left to fit"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Awaiting owner confirmation",
+          "note": "PW.16 reconciliation: no acceptance to ask for. Superseded by the owner's floating-window policy (23 Dec 2026): nothing is fitted into the page any more; BACK is PB-033, accepted"
         }
       ]
     },
@@ -2713,7 +2743,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "engine.mp3 (22 checks), ui2_test pw13Mp3",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 22), 31 Dec 2026",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2765,6 +2795,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; the Mac studio build and owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 22 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -3238,7 +3273,7 @@
       "corrective_commit": "pw/pw13, 29 Dec 2026",
       "regression_test": "ui2_test pw13Help; tools/make_manual.py's own checks",
       "independent_verification": "Not yet",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 23), 31 Dec 2026",
       "notes": "Registered (review s24). Only the documentation-automation specification is authorised now (s25); no resource-intensive manual rewrite before POLAR is substantially final. Possible reuse across Twisted Genetics products through TG-Development.",
       "history": [
         {
@@ -3260,6 +3295,11 @@
           "date": "2026-12-29",
           "status": "Correction implemented",
           "note": "PW.13: one source (docs/manual-src) makes HELP (offline, searchable, 26 illustrated chapters), the PDF manual, the keyboard guide and the FX command reference; the app's own command table and shortcuts are read, not copied. Linux; the owner's reading pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 23 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -3418,7 +3458,7 @@
       "corrective_commit": "63124f8",
       "regression_test": "ui2_test TB2 (POLAR 1024 x 700, 1440 x 940, 2560 x 1440; skins 21 and 0): key order and fit, EQ full width with SEQUENCE / BLOCK / INSTRUMENTS in place, FX slots / first occupied picked, knobs inside and apart, MACROs, SIGNAL PATH folding, knob drag + UNDO, empty slot chooser, EQ from FX; other skins keep EQ/FX",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending (Test Build 4)",
+      "owner_confirmation": "Passed, by an earlier result: \"Integrated EQ layout\", \"Integrated FX layout\", Test Build 3, and \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026",
       "notes": "Test Build 4 WP3 / WP4 / WP5. POLAR-first; other skins keep working; CHOPPAGE unchanged; no DSP, heritage or default change. TB4 owner feedback (12 Dec 2026): NEW-037, NEW-038 corrected; PG-025 extends the embedded editor to plug-in instruments (same shared mechanism).",
       "history": [
         {
@@ -3445,6 +3485,11 @@
           "date": "2026-12-12",
           "status": "Automated validation complete",
           "note": "Checkpoint 13 independent review (12 Dec 2026, docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md): provisional engineering acceptance of NEW-037, NEW-038 and PG-025 and of the shared editor host, subject to native validation and owner confirmation; KNOBS AND AUTO, EDIT opening the instrument page, the shared host, the real VST3 / AU tests and in-front windows retained. Checkpoint 14: the expanded editor view (PG-026), NEW-039, window behaviour checks; for Test Build 5."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by \"Integrated EQ layout\", \"Integrated FX layout\", Test Build 3, and \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026"
         }
       ]
     },
@@ -3553,7 +3598,7 @@
       "corrective_commit": "f504a65",
       "regression_test": "ui2_test TB3 (state sheet read back: selected cyan outline and halo, hover lighter and weaker, focus ice ring, REC red, DETACH outline no face, pressed darker, disabled no glow; label contrast; EQ / FX keys lit by page; hit areas unchanged; screenshots); the whole ui2_test and ctest unchanged in what they check",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending (Test Build 4)",
+      "owner_confirmation": "Passed, by an earlier result: \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026",
       "notes": "Test Build 4 addendum (no separate build). POLAR-first; IA-014. Linking the addendum from issue #6 needs a GitHub write, which this environment refuses: for Jamie / ChatGPT.",
       "history": [
         {
@@ -3580,6 +3625,11 @@
           "date": "2026-12-20",
           "status": "Automated validation complete",
           "note": "Extended by owner PDF item 3: LOAD / EDIT / PARAMS lit like EQ / FX (pw/programme bea79a3; IA-036; ui2_test PW item 3)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by \"POLAR appearance and navigation: PASS\", PW.7, 27 Dec 2026"
         }
       ]
     },
@@ -3603,7 +3653,7 @@
       "corrective_commit": "97deb8b",
       "regression_test": "ui2_test TB6 (in-process test instruments: editor at once, switching instruments, DETACH / ATTACH x10 with the same processor and settings, notes embedded and detached, KNOBS AND AUTO with LEARN, FX and instrument editors together, window sizes, a song loaded while detached, shutdown); TB7 natively (Apple DLSMusicDevice AU and the VST3 test instrument: native view in the page, detached window in front)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending (next consolidated build)",
+      "owner_confirmation": "Superseded by the owner: the owner's floating-window policy (23 Dec 2026); the windows themselves are accepted (PB-024, PB-031, PB-032)",
       "notes": "Owner-approved feature (TB4 owner feedback brief s3 and s9). POLAR-first: IA-015. The KNOBS AND AUTO fold is a layout decision made to give the editor room at every window size (the page's rows scale with the window, so with all rows shown there is no room for an editor); for review.",
       "history": [
         {
@@ -3625,6 +3675,11 @@
           "date": "2026-12-12",
           "status": "Automated validation complete",
           "note": "Checkpoint 13 independent review (12 Dec 2026, docs/tasks/BETA_3_1_CP13_INDEPENDENT_REVIEW.md): provisional engineering acceptance of NEW-037, NEW-038 and PG-025 and of the shared editor host, subject to native validation and owner confirmation; KNOBS AND AUTO, EDIT opening the instrument page, the shared host, the real VST3 / AU tests and in-front windows retained. Checkpoint 14: the expanded editor view (PG-026), NEW-039, window behaviour checks; for Test Build 5."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation: no acceptance to ask for. Superseded by the owner's floating-window policy (23 Dec 2026); the windows themselves are accepted (PB-024, PB-031, PB-032)"
         }
       ]
     },
@@ -3648,7 +3703,7 @@
       "corrective_commit": "ccc9ed8",
       "regression_test": "ui2_test TB9 (10 checks): EXPAND present and off; FX and instrument areas grow (457 / 526 high); kept controls inside, none over the editor; folded controls hidden; an editor too big for the normal page fits expanded at its own size; BYPASS and ON work from their new places; the view stays across slots and leaving the page; EXPAND off restores every control's place and visibility exactly; EXPAND does not take room from CHANGE PLUG-IN / KNOBS AND AUTO / DETACH",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending (Test Build 5)",
+      "owner_confirmation": "Superseded by the owner: the owner's floating-window policy (23 Dec 2026): EXPAND is gone",
       "notes": "POLAR-first: IA-016. Screenshots evidence/tb5_2026-12-12/shots/tb9_*.",
       "history": [
         {
@@ -3665,6 +3720,11 @@
           "date": "2026-12-12",
           "status": "Automated validation complete",
           "note": "Linux, ccc9ed8: ui2_test TB9 10 / 10."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation: no acceptance to ask for. Superseded by the owner's floating-window policy (23 Dec 2026): EXPAND is gone"
         }
       ]
     },
@@ -3688,7 +3748,7 @@
       "corrective_commit": "5a0b43c, d48253f",
       "regression_test": "ui2_test TB11 (every effect 12 units, 36 px at 1440 x 940, rows, no overlap, accents) at 3 sizes; screenshots evidence/tb6_2026-12-12/shots/wp4_final_*",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Superseded by the owner: decision D1 (20 Dec 2026): the controls adapt to the page, PG-028, accepted",
       "notes": "BETA_3_1_TB6_PHASE1_SPECIFICATIONS.md s5, s9 D4 / D5.",
       "history": [
         {
@@ -3710,6 +3770,11 @@
           "date": "2026-12-13",
           "status": "Correction implemented",
           "note": "D4 option B (owner): 12 units, d48253f; D5 accents approved; Linux only, owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "PW.16 reconciliation: no acceptance to ask for. Superseded by decision D1 (20 Dec 2026): the controls adapt to the page, PG-028, accepted"
         }
       ]
     },
@@ -3788,7 +3853,7 @@
       "corrective_commit": "bea79a3",
       "regression_test": "ui2_test TB11 (D1 rule)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: his approval of the design (20 Dec) and \"POLAR appearance and navigation: PASS\", PW.7 (test 6 names INSTR FX and MIXER FX), 27 Dec 2026",
       "notes": "Production Workflow Programme; PDF item 1.",
       "history": [
         {
@@ -3815,6 +3880,11 @@
           "date": "2026-12-20",
           "status": "Automated validation complete",
           "note": "PW checkpoint 3: option B (approved by the PW CP2 review, relayed by the owner) implemented - EXPAND / < EFFECT CONTROLS; validation repeated in place and expanded over every built-in effect x tab x 5 sizes (Linux 5 / 5, planted control fails). Native and owner pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by his approval of the design (20 Dec) and \"POLAR appearance and navigation: PASS\", PW.7 (test 6 names INSTR FX and MIXER FX), 27 Dec 2026"
         }
       ]
     },
@@ -4563,7 +4633,7 @@
       "corrective_commit": "fd403fa",
       "regression_test": "ui2_test PW item 17",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: PB-020, the same behaviour, whose failed test 14 passed as \"Instrument replacement\", PW.11, 29 Dec 2026",
       "notes": "Production Workflow Programme; PDF item 17.",
       "history": [
         {
@@ -4585,6 +4655,11 @@
           "date": "2026-12-20",
           "status": "Automated validation complete",
           "note": "PW checkpoint 2: CP1 review verification list covered by ui2_test; engine test replacing samples while they play: ASan / UBSan clean, planted use-after-free reported (evidence/pw_2026-12-20/sanitizers_item17.txt)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by PB-020, the same behaviour, whose failed test 14 passed as \"Instrument replacement\", PW.11, 29 Dec 2026"
         }
       ]
     },
@@ -6048,7 +6123,7 @@
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: PW.15 test 11 (the navigation row, HOME first), 31 Dec 2026",
       "notes": "Production Workflow Programme; PDF item 53.",
       "history": [
         {
@@ -6065,6 +6140,11 @@
           "date": "2026-12-21",
           "status": "Automated validation complete",
           "note": "PW checkpoint 5: HOME beside MIXER (POLAR); ui2_test (Linux)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by PW.15 test 11 (the navigation row, HOME first), 31 Dec 2026"
         }
       ]
     },
@@ -6088,7 +6168,7 @@
       "corrective_commit": "unknown",
       "regression_test": "unknown",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: PW.15 test 4 (\"the play line is with the sound\") and test 18 (the Drum Lab in time with the tracks, the marker on the drum heard), 31 Dec 2026",
       "notes": "Production Workflow Programme; PDF item 55.",
       "history": [
         {
@@ -6130,6 +6210,11 @@
           "date": "2026-12-29",
           "status": "Automated validation complete",
           "note": "PW.13 reconciliation: the work was finished in later packages (PRODUCTION_WORKFLOW_REGISTER.md, \"Reconciliation, PW.8\": implemented, native automated tests passed in run 51993812106); this status had not followed"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Automated validation complete",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by PW.15 test 4 (\"the play line is with the sound\") and test 18 (the Drum Lab in time with the tracks, the marker on the drum heard), 31 Dec 2026"
         }
       ]
     },
@@ -7223,7 +7308,7 @@
       "corrective_commit": "d4c211a",
       "regression_test": "ui2_test pw7Faults; pw10Block",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, by an earlier result: PB-021, the same report (Up / Down on the BLOCK page), passed in PW.12, 29 Dec 2026",
       "notes": "unknown",
       "history": [
         {
@@ -7250,6 +7335,11 @@
           "date": "2026-12-28",
           "status": "Correction implemented",
           "note": "PW.10 review s4C: 21 ways into the page and back (click, GRID and view menus, LINES typed, CLONE, another program, a plug-in's window; stopped and playing) step the block on Linux: no failing path found, nothing changed. Owner's report on PW.9 decides"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "PW.16 reconciliation of the owner's recorded results: covered by PB-021, the same report (Up / Down on the BLOCK page), passed in PW.12, 29 Dec 2026"
         }
       ]
     },
@@ -7403,7 +7493,7 @@
       "corrective_commit": "fe7f15b, 71c6e3a (pw/pw8-polar)",
       "regression_test": "ui2_test pw8Mixer (planted fault: 5 of 6 fail)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed: accepted by name by the owner, 31 Dec 2026",
       "notes": "Supersedes the varying fader lengths of IA-094",
       "history": [
         {
@@ -7425,6 +7515,11 @@
           "date": "2026-12-27",
           "status": "Correction implemented",
           "note": "PW.8 review R03: every kind of strip with 0 to 8 effects, 30 views, 5 sizes: nothing moves, every control within reach (pw8rMixer)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner accepts it by name (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s2). With the other three of PW.8 it meets the condition for removing the retired skins"
         }
       ]
     },
@@ -7448,7 +7543,7 @@
       "corrective_commit": "fe7f15b (pw/pw8-polar)",
       "regression_test": "ui2_test pw8Draw",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed: accepted by name by the owner, 31 Dec 2026",
       "notes": "Uses the bend the engine already had: no engine or song format change",
       "history": [
         {
@@ -7470,6 +7565,11 @@
           "date": "2026-12-27",
           "status": "Correction implemented",
           "note": "PW.8 review R01: with SNAP off FREE DRAW still used 63 hidden steps; now the hand's own places. R04: CYCLE GRID, SNAP and Y SNAP kept in the app's settings, never the song (pw8rDraw)"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner accepts it by name (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s2). With the other three of PW.8 it meets the condition for removing the retired skins"
         }
       ]
     },
@@ -7493,7 +7593,7 @@
       "corrective_commit": "fe7f15b (pw/pw8-polar)",
       "regression_test": "ui2_test pw8Keys",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed: accepted by name by the owner, 31 Dec 2026",
       "notes": "-",
       "history": [
         {
@@ -7510,6 +7610,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner accepts it by name (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s2). With the other three of PW.8 it meets the condition for removing the retired skins"
         }
       ]
     },
@@ -7533,7 +7638,7 @@
       "corrective_commit": "fe7f15b, 71c6e3a (pw/pw8-polar)",
       "regression_test": "ui2_test pw8Inserts",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed: accepted by name by the owner, 31 Dec 2026",
       "notes": "The mixer strips keep their agreed single click on an empty slot (PW6-C03)",
       "history": [
         {
@@ -7550,6 +7655,11 @@
           "date": "2026-12-26",
           "status": "Correction implemented",
           "note": "docs/engineering/PW8_REPORT.md; Linux only, native NOT RUN; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner accepts it by name (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s2). With the other three of PW.8 it meets the condition for removing the retired skins"
         }
       ]
     },
@@ -8583,7 +8693,7 @@
       "corrective_commit": "pw/pw13, 29 Dec 2026",
       "regression_test": "ui2_test pw13Help",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Engineering check, not an owner test: found by Claude; a layout fault checked by the picture tests",
       "notes": "none",
       "history": [
         {
@@ -8600,6 +8710,11 @@
           "date": "2026-12-29",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "PW.16 reconciliation: found by Claude; a layout fault checked by the picture tests. Not counted as accepted"
         }
       ]
     },
@@ -8623,7 +8738,7 @@
       "corrective_commit": "pw/pw13, 29 Dec 2026",
       "regression_test": "tools/make_manual.py, ui2_test pw13Help",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Engineering check, not an owner test: found by Claude; wording of help examples only",
       "notes": "none",
       "history": [
         {
@@ -8640,6 +8755,11 @@
           "date": "2026-12-29",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "PW.16 reconciliation: found by Claude; wording of help examples only. Not counted as accepted"
         }
       ]
     },
@@ -8663,7 +8783,7 @@
       "corrective_commit": "pw/pw13, 29 Dec 2026",
       "regression_test": "engine.firstuse (no memory asked for on any first note)",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Engineering check, not an owner test: found by Claude; a start-up time, measured",
       "notes": "none",
       "history": [
         {
@@ -8680,6 +8800,11 @@
           "date": "2026-12-29",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "PW.16 reconciliation: found by Claude; a start-up time, measured. Not counted as accepted"
         }
       ]
     },
@@ -8703,7 +8828,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "engine.drumlab 11 (8 places for the effect x 5 ways of playing x DIRECT on and off); ui2_test pw13Lab",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 17, 18), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -8720,6 +8845,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 17, 18 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8743,7 +8873,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "engine.drumlab 12 (120 combinations), engine.drumlabfile, ui2_test pw13Lab",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 19), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -8760,6 +8890,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 19 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8783,7 +8918,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "ui2_test pw13Lab",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 21), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -8800,6 +8935,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 21 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8823,7 +8963,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "ui2_test pw13Lab, pw10Logo",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 5), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -8840,6 +8980,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 5 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8863,7 +9008,7 @@
       "corrective_commit": "pw/pw13, 30 Dec 2026",
       "regression_test": "engine.drumlab 13, engine.drumlabfile, ui2_test pw13Lab",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 20), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -8880,6 +9025,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 20 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8903,7 +9053,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "engine.pw15 1-8, ui2_test pw15Pages",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 1, 2, 3), 31 Dec 2026",
       "notes": "On in new projects; a project saved before plays as it did until NOTE RELEASE is turned on (right-click SONG, or POLY / MONO)",
       "history": [
         {
@@ -8920,6 +9070,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 1, 2, 3 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8943,7 +9098,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "engine.pw15 7, ui2_test pw15Projects",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 4), 31 Dec 2026",
       "notes": "If a delay can still be heard, DIAGNOSTIC: TIMING AND LATENCY says where",
       "history": [
         {
@@ -8960,6 +9115,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 4 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -8983,7 +9143,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "ui2_test pw15Pages",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 5), 31 Dec 2026",
       "notes": "Linux draws text another way, so it was never seen there",
       "history": [
         {
@@ -9000,6 +9160,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 5 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -9023,7 +9188,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "ui2_test pw15Projects, wp3",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 6, 7), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -9040,6 +9205,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 6, 7 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -9063,7 +9233,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "ui2_test pw15Projects",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 8, 9), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -9080,6 +9250,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 8, 9 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -9103,7 +9278,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "ui2_test pw15Pages",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 10), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -9120,6 +9295,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 10 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     },
@@ -9143,7 +9323,7 @@
       "corrective_commit": "pw/pw15, 30 Dec 2026",
       "regression_test": "ui2_test pw15Pages",
       "independent_verification": "Pending",
-      "owner_confirmation": "Pending",
+      "owner_confirmation": "Passed, PW.15 studio test (23 of 23; test 11), 31 Dec 2026",
       "notes": "none",
       "history": [
         {
@@ -9160,6 +9340,11 @@
           "date": "2026-12-30",
           "status": "Correction implemented",
           "note": "Linux; owner confirmation pending"
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Correction implemented",
+          "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 11 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
     }
