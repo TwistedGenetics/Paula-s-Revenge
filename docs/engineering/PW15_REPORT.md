@@ -58,7 +58,16 @@ CHOPPAGE's own code wasn't changed. The question came from Paula's save, also wi
 - A sound with a long release, on a track with more than six notes inside it: the quietest release ends early, over 5 ms.
 
 ## 5. Tests (Linux)
-@@TESTS@@
+| | |
+|---|---|
+| Whole interface test, on the final code | 2384 of 2384 |
+| Engine, format, hosting, project and export suites (GCC) | 52 of 52, the 152 heritage renders among them |
+| Clang with FMA, as Apple's compiler does | 28 of 28 |
+| 300 random old songs, engine before and after | The same bits |
+| Changed and layout-heavy sections on displays 681 and 743 high | 105 of 105 at each |
+| `engine.pw15`, new | 10 of 10. Against PW.14's mixer and player its delay check fails, as it should |
+
+The first whole run failed one check: `Cmd+N` no longer asked when everything was saved. That was mine, and it asks again.
 
 ## 6. Where things stand
 185 entries in the feedback register. Of 180 wanted, 178 implemented, 74 accepted by Jamie, 104 waiting for his word. Left: PB-008 (his ears), PF-023 (DSP-Lab). By a whole Mac test: everything up to PW.9. PW.10 to 14 by their own sections only. **PW.15 by nothing yet.**
