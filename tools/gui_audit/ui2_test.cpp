@@ -6473,9 +6473,8 @@ struct Ui2Test
         prv::ui::menuHook() = [&] (const juce::String& t, const juce::StringArray&, std::function<void (int)>) { menuTitle = t; };
         // K1 NEW asks first
         press ('n', cmd);
-        auto* alert = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
-        const bool k1 = alert != nullptr && alert->getName() == "New song";
-        if (alert != nullptr) { alert->exitModalState (0); pump (5); }
+        const bool k1 = ed.projects.sheet.isVisible() && (ed.projects.sheet.title() == "START A NEW PROJECT?" || ed.projects.sheet.title().startsWith ("THIS PROJECT HAS CHANGES"));   // (PW.15: the app's own question)
+        ed.projects.sheet.close(); pump (5);
         // K2 LOOP on / off: with nothing marked it says so (as the button does); with lines 0-15 marked, on and off
         st.loopBlock = -1; st.loopOn = false; ed.refreshAll(); pump (2);
         press ('l', cmd); const bool refusedSaid = ! st.loopOn && ed.statusText.startsWith ("MARK A LOOP FIRST");

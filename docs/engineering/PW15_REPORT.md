@@ -36,7 +36,7 @@
 |---|---|---|
 | **Logo** (PB-050, NEW-111) | macOS colours text letter by letter through a mask. The space between the words has no shape, so no mask, and the colour filled the box | The letters are one shape. Only a Mac can confirm it |
 | **Save question** (PB-051, NEW-112) | After a restart the app knew the file's name but not what it had saved, so the first save took its own file for another computer's | The open project never asks. If something else did change the file, that version is kept aside first and the status line says so. A taken name: OVERWRITE, RENAME / SAVE AS, CANCEL |
-| **LOAD** (PF-086) | | The ten latest, missing ones said, NEW PROJECT, BROWSE FILES, CANCEL. Also: opening a project never asked about unsaved changes, only NEW did. Now every way does |
+| **LOAD** (PF-086) | | The ten latest, missing ones said, NEW PROJECT, BROWSE FILES, CANCEL. Also: opening a project never asked about unsaved changes, only NEW did. Now every way does; NEW still asks when everything is saved, too |
 | **PHRASES** (PG-047), **navigation** (PG-048) | | As the brief says, the same on every page at three window sizes |
 | **NEW-014** | No song files from earlier builds to test against | Files written by PW.8, 9, 11, 12, 13 and 14 themselves, read and written again to the byte. v1 to v36 are left |
 | Anti-click with a written fade (E3x, EFx) | The old sound went into two tails, twice as loud for a moment | One |

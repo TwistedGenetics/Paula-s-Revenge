@@ -72,7 +72,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     newBtn.onClick  = [this] { newSong(); };
     loadBtn.onClick = [this] { openLoadPanel(); };
     loadPanel.onOpen = [this] (const juce::File& f) { guardUnsaved ("OPENING " + f.getFileNameWithoutExtension().toUpperCase(), [this, f] { openSong (f); }); };
-    loadPanel.onNew = [this] { newSong(); };
+    loadPanel.onNew = [this] { guardUnsaved ("A NEW PROJECT", [this] { clearToNewSong(); }); };
     loadPanel.onBrowse = [this] { loadSong(); };
     saveBtn.onClick = [this] { saveSong(); };
     saveAsBtn.onClick = [this] { saveSongAs(); };
@@ -3295,7 +3295,18 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
 }
 
 // ---------------------------------------------------------------------------
-void PaulaEditor::newSong() { guardUnsaved ("A NEW PROJECT", [this] { clearToNewSong(); }); }
+// NEW (its key, the menu) always asks, as it always has: a key pressed by mistake closes nothing
+void PaulaEditor::newSong()
+{
+    waitForSave(); finishPendingSave();
+    if (proc.history.isDirty()) { guardUnsaved ("A NEW PROJECT", [this] { clearToNewSong(); }); return; }
+    juce::Component::SafePointer<PaulaEditor> safe (this);
+    prv::ui::Sheet::Content c; c.title = "START A NEW PROJECT?";
+    c.lines.push_back ({ "Everything in this one is saved.", 20 });
+    c.keys.push_back ({ "NEW PROJECT", [safe] { if (safe != nullptr) { safe->projects.sheet.close(); safe->clearToNewSong(); } }, true });
+    c.keys.push_back ({ "CANCEL", [safe] { if (safe != nullptr) safe->projects.sheet.close(); }, false, true });
+    projects.sheet.show (*this, std::move (c));
+}
 
 // (PW.15) every way of opening or making a project comes through here: with changes not saved, they are saved first, left behind, or nothing happens
 void PaulaEditor::guardUnsaved (const juce::String& doing, std::function<void()> go)
