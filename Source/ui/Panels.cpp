@@ -1120,22 +1120,6 @@ void SequencePanel::setLoopSelection (bool on)
                                : juce::String ("LOOP SELECTION OFF"));
 }
 
-
-// (UI-2) MUTATOR / POLAR: the panels laid out as approved in UI-1 (docs/gui/accepted/ui1). Geometry in the modern
-// tokens' scale; the plate's content box as the painter draws it.
-static juce::Rectangle<float> modernContent (const juce::Component& c, bool polar)
-{
-    const auto& t = modern::live();
-    auto r = c.getLocalBounds().toFloat().reduced (t.s (2)).reduced (t.s (16), t.s (6));
-    r.removeFromTop (t.s (polar ? 30 : 24) + t.s (8));
-    return r;
-}
-// a list's row: 33 at the approved size; when the room holds a whole number of rows only by closing up, down to 28
-static float modernRowFit (float h, const modern::Tokens& t)
-{
-    const int rows = std::max (2, (int) std::floor (h / t.s (33) + 0.0001f));
-    return std::floor (juce::jlimit (t.s (28), t.s (33), (h - 1.0f) / (float) rows) * 8.0f) / 8.0f;   // (whole rows, never a hair short)
-}
 // a row whose keys share its width by their words (the reference's flex: 1 1 auto)
 static void shareRow (juce::Rectangle<float> r, std::initializer_list<PixButton*> keys, float px = 12.0f, float gap = 3.0f)
 {
@@ -1146,13 +1130,6 @@ static void shareRow (juce::Rectangle<float> r, std::initializer_list<PixButton*
     const float extra = (r.getWidth() - all) / (float) keys.size();
     size_t i = 0;
     for (auto* b : keys) { b->getProperties().remove ("prvTextH"); b->setVisible (true); b->setBounds (r.removeFromLeft (w[i++] + extra).toNearestInt()); r.removeFromLeft (t.s (gap)); }
-}
-static void modernKey (PixButton& b, juce::Rectangle<float> r, const juce::String& text = {})
-{
-    b.getProperties().set ("prvModern", true);
-    if (text.isNotEmpty()) b.setButtonText (text);
-    b.setVisible (true);
-    b.setBounds (r.toNearestInt());
 }
 static void popupOf (juce::Component& target, std::vector<std::pair<juce::String, std::function<void()>>> items)
 {

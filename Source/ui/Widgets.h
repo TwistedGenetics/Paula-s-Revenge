@@ -27,127 +27,41 @@ struct Theme
     static inline float deviceScale = 1.0f;
     static float snap (float v) { return std::round (v * deviceScale) / deviceScale; }
 
-    // SKINS: WORKBENCH (light), DARK, KICKSTART 1.3 (blue, white, orange), HIGH CONTRAST,
-    // GLASS (deep blue, glossy), MODERN (light and flat), STUDIO (flat greys and orange, smooth type),
-    // NEON (navy, rounded, glowing cyan), HARDWARE (matte black, LED buttons, amber pattern), PRISM (slate, colour, note bars),
-    // BLUEWAVE (a wavetable synth's charcoal and blue), PAPER (light and clean), VIOLET (dark purple, glowing lilac),
-    // EMBER (warm charcoal and orange), FOREST (deep green and lime), PRISM II (PRISM without the bars: coloured notes and effects),
-    // AURORA (near black washed purple to navy, smoky rounded panes, pill buttons, pastel mint / yellow / coral),
-    // BOOMBOX, DARK II, GLASS II, DARK III, MUTATOR (v1.01: MUTATOR X's matte black, navy screens, colour A green to
-    // colour B cyan, Montserrat) and POLAR (v1.01: gunmetal plates, embossed keys, sunken wells, a cyan glow, Barlow caps)
-    enum class SkinId { Workbench = 0, Dark, Kickstart, HighContrast, Glass, Modern, Studio, Neon, Hardware, Prism,
-                        BlueWave, Paper, Violet, Ember, Forest, Prism2, Aurora, Boombox, DarkII, GlassII, DarkIII,
-                        Mutator, Polar,
-                        MutatorHeritage, PolarHeritage,   // (Beta 2: MUTATOR's / POLAR's window with each synth's own hardware panel)
-                        Count };   // (append only: the number is saved)
-    static constexpr int kSkins = (int) SkinId::Count;
-    // (Owner, 27 Dec 2026: POLAR only) the app has one look, POLAR. The others can't be chosen, and a saved one opens in POLAR. Their code stays until the
-    // clean-up after PW.8 (docs/design/legacy-instruments/). Only the tests turn this on, to go on checking that code
-    static inline bool retiredSkins = false;
-    static int allowedSkin (int id) { return (int) SkinId::Polar; }
-    static juce::String skinName (SkinId);
-    // (Beta 2) a skin is two choices: the HOST (the window, panels, pattern, mixer, editors) and the INSTRUMENT PRESENTATION
-    // (how a built-in synth's page is drawn). MUTATOR HERITAGE = MUTATOR's host + HERITAGE instruments; POLAR HERITAGE likewise.
-    enum class Presentation { Vintage = 0, Modern, Heritage };   // VINTAGE: the retro skins' synth panels, as they always were
-    static SkinId hostOf (SkinId id) { return id == SkinId::MutatorHeritage ? SkinId::Mutator : id == SkinId::PolarHeritage ? SkinId::Polar : id; }
-    static Presentation presentationOf (SkinId id)
-    {
-        return (id == SkinId::MutatorHeritage || id == SkinId::PolarHeritage) ? Presentation::Heritage
-             : (id == SkinId::Mutator || id == SkinId::Polar) ? Presentation::Modern : Presentation::Vintage;
-    }
-    static bool skinIsDark (int id) { return id != (int) SkinId::Workbench && id != (int) SkinId::Modern && id != (int) SkinId::Paper; }
-    // how raised and sunken things are drawn: Amiga bevels, glass (a gloss on top, a soft inner shadow), or flat (thin borders)
-    enum class Style { Bevel, Glass, Flat };
+    // One look: POLAR (owner, 27 and 31 Dec 2026), in its own colours or a colour scheme's. The others are gone from the code; their designs are kept as documents
+    // (docs/design/legacy-instruments, docs/gui). A project remembers the look it was saved in by number: it is read, and opens in POLAR
+    static constexpr int kPolar = 22;        // (POLAR's number in a project, as the earlier versions know it)
     // Colours for the pattern area and spectrum strip (and the accents everywhere):
     // SELECTED, MODULATED (orange), RECORDING (red), one colour per track.
     struct Skin
     {
-        SkinId id = SkinId::Workbench;
-        Style style = Style::Bevel;
-        bool dark = false;
-        bool smoothType = false;   // real typefaces instead of the pixel font (STUDIO, NEON, HARDWARE, PRISM)
-        int sans = 0;              // the labels' typeface (PixelFont::Sans)
-        float round = 0.6f;        // corner radius, in font pixels
-        bool gradient = false;     // faces lit from above (NEON)
-        bool glow = false;         // on = glowing (NEON)
-        bool leds = false;         // on = an LED lit along the top, the face stays (HARDWARE)
-        bool noteBars = false;     // the pattern: notes as bars in their track's colour, held until the next (PRISM)
-        bool colourNotes = false;  // the pattern: notes in their track's colour, effects a lighter shade of it (PRISM II)
-        bool gloss = false;   // (GLASS II: a glassy shine over buttons and panes)
-        bool wash = false;         // the window behind everything: a soft wash from washA (top left) to washB (AURORA)
         juce::Colour washA, washB;
         juce::Colour bg, text, dim, stripe, band, cursor, cursorEdge, rule, hot, specBar;
         juce::Colour accentSel, accentMod, accentRec;
         juce::Colour track[16];   // (9-16 the same as 1-8)
-        // (v1.01) MUTATOR and POLAR: their own materials (every other skin leaves these off)
-        int knobStyle = 0;         // 0 today's, 1 MUTATOR's lit encoder, 2 POLAR's dome
-        bool ledTitles = false;    // MUTATOR: plates titled with a lit LED, a lit line along the top
-        bool emboss = false;       // POLAR: plates and keys lit from above with hard edges, sunken wells
-        bool angledRail = false;   // POLAR: the bottom view bar's keys are angled tabs
-        bool edgeGlow = false;     // POLAR: a glowing cyan line down the pattern's left edge
         juce::Colour amber, slot, bezel, accentB, disabledInk, well, wellTop;
-        bool custom() const { return knobStyle != 0; }   // (MUTATOR or POLAR host: also the two HERITAGE skins)
-        SkinId host = SkinId::Workbench;                  // (Beta 2) the host this skin's window is drawn as
-        Presentation presentation = Presentation::Vintage;
-        bool heritage() const { return presentation == Presentation::Heritage; }
     };
     static Skin skin;
-    static void setSkin (bool dark);         // WORKBENCH or DARK
-    static void setSkinId (SkinId);
+    static void wear();                      // the colours made again: at the start, and when a colour scheme is chosen
     static inline bool crt = false;          // CRT: scanlines over the window
 
     static void bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, float t);
-    // the window's background: the paper colour, or (a skin with a wash) the wash - drawn once per size and kept
+    // the window's background: a soft wash, drawn once per size and kept
     static void paintBackground (juce::Graphics&, juce::Rectangle<int> area);
     static void panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title);
 
-    // The page colours. The chrome palette is the window's; a page marked dark (the instrument,
-    // MIDI-out and mixer / effect pages) uses the page palette (dark in the dark skin; the
-    // same as the chrome in the others). Widgets look theirs up from the page they're on.
+    // The colours pages and widgets draw with: one set, the scheme's
     struct Palette { juce::Colour paper, panel, light, shadow, ink, pressed, faint, hover, edge, pressedInk; };
-    static const Palette& lightPalette();    // the chrome
-    static const Palette& darkPalette();     // a marked page's
+    static const Palette& lightPalette();
+    static const Palette& darkPalette();     // (the same: a page asks by either name)
     static const Palette& palFor (const juce::Component& c);
-    static void markDarkPage (juce::Component& c) { c.getProperties().set ("prvDarkPage", true); }
     static void bevel (juce::Graphics& g, juce::Rectangle<float> r, bool raised, float t, const Palette&);
     static void panelBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette&);
-    // (v1.01) OUTLINED sections: on the skins with a dark window (DARK II, HARDWARE, NEON, VIOLET, EMBER...) every
-    // section gets a clear rim, a touch lighter inside, so they stand apart; the bars at the top and bottom get a rule
+    // a dark colour scheme: the bars at the top and bottom get a rule
     static bool outlined();
-    // (v1.01) MUTATOR / POLAR: a soft glow round a rounded rectangle (rings fading out: cheap, no blur), a plate,
-    // a sunken screen / well, and a key face
+    // a soft glow round a rounded rectangle (rings fading out: cheap, no blur), a sunken screen / well, and a key face
     static void softGlow (juce::Graphics&, juce::Rectangle<float> r, float radius, juce::Colour, float size, float alpha);
-    static void customPlate (juce::Graphics&, juce::Rectangle<float> r, const juce::String& title);
     static void customWell (juce::Graphics&, juce::Rectangle<float> r, float radius);
     static void customKey (juce::Graphics&, juce::Rectangle<float> r, bool on, bool down, bool over, juce::Colour accent, bool angled = false);
-    static void outlineBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, const Palette&);
-
-    // (v1.01) VINTAGE PANELS: a built-in synth's page drawn as a piece of 80s / 90s gear - its own colours (whatever the
-    // skin), wood cheeks or rack ears, an LCD for the title, knobs for its controls. Our own designs, no maker's.
-    enum class PanelLook { None = 0, Cream, Walnut, Membrane, Sampler, Rack, DrumWood, DrumCream, DrumBlack, Count };
-    struct PanelSkin
-    {
-        Palette pal;                       // what the controls on it draw with
-        juce::Colour face, face2;          // the panel itself, top to bottom
-        int sides = 0;                     // 0 none, 1 wood (or black) cheeks, 2 rack ears with screws
-        juce::Colour side, side2;          // the cheeks' / ears' colours
-        bool brushed = false;              // fine lines across the face (brushed metal)
-        juce::Colour lcdBg, lcdInk;        // the title's display
-        juce::Colour knob, knobHi, knobPtr, knobArc;
-        juce::Colour stripe[5];            // each section's colour band
-        // (v1.01 II) the hardware look: how sections are drawn, the knobs' printed scale, the display's colours
-        int titleStyle = 0;                // 0 a coloured bar across the top (and a strip at the foot), 1 a printed outline with the name set into it
-        juce::Colour scale;                // the numbers and ticks round a knob, the scale beside a fader
-        juce::Colour barInk;               // the words on a section's bar
-        int display = 0;                   // the display: 0 green scope, 1 amber scope, 2 green LCD, 3 blue-green VFD
-    };
-    static const PanelSkin* panelSkin (PanelLook);
-    static const PanelSkin* panelSkinFor (const juce::Component&);
-    static void markPanelLook (juce::Component& c, PanelLook l)
-    {
-        if (l == PanelLook::None) c.getProperties().remove ("prvPanel");
-        else c.getProperties().set ("prvPanel", (int) l);
-    }
 };
 
 // (mixer stage 6) a short mark on a key's top-right corner (an insert's A / M), readable and high-contrast
@@ -237,14 +151,11 @@ class PixSlider : public juce::Component
 {
 public:
     explicit PixSlider (const juce::String& label);
-    // (v1.01 II) on a hardware panel: the cap's own colour (else the panel's), and a fader in place of the knob
-    juce::Colour capFace, capHi, pointer;
+    // a fader in place of the knob
     bool fader = false;
-    static int faderHeight (float px, int labelLines, float dial = 28.0f) { return (int) (px * (dial * 1.6f + 9.5f * (float) labelLines)); }
     bool wheelScrollsPage = false;         // (PW.12: on a page that scrolls) the wheel over it scrolls the page, and never turns it
     int steps = 0;                         // a whole-number control: this many places (its dial snaps)
     bool showValue = true;                 // (the drum machines' columns: just the name; the value as it's turned)
-    static int knobHeightNoValue (float px, float dial) { return (int) (px * (dial + 2 + 9.5f)); }
     float value = 0.5f;
     std::function<void (float)> onChange;
     std::function<juce::String (float)> format = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
@@ -277,7 +188,6 @@ public:
     juce::Colour arcColour { 0xff2fd3ff };
     float nameTextH = 0;   // (nameBelow) its name's and value's size, design units (0: from the dial) - a module's knobs share one
     static float moduleTextH (float dialPx);   // (nameBelow) the name's and value's text size, design units, for a dial of that many pixels
-    static int knobHeight (float px, int labelLines, float dial = 19.0f) { return (int) (px * (dial + 2 + 9 + 9.5f * (float) labelLines)); }
     static juce::StringArray knobLines (const juce::String& label, float width, float px);
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set
     std::function<void()> onDragStart;     // e.g. to mark an undo step
@@ -332,8 +242,6 @@ public:
     std::function<void()> onRightClick;
     void setSelected (int k) { if (k != selected) { selected = k; repaint(); } }
     const juce::String& getName2() const { return name; }
-    int preferredWidth (float px) const;
-    int preferredHeight (float px) const;
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -341,7 +249,6 @@ public:
 private:
     juce::String name;
     int pickAt (float y) const;
-    float lineH() const;
     juce::Rectangle<float> polarKey (int k) const;   // (PW.7) a setting's key in POLAR, in whatever room the control has
 };
 

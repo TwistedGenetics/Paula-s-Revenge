@@ -87,7 +87,6 @@ public:
     void setFavouritesOnly (bool on) { favouritesOnly = on; onlyBtn.setToggleState (on, juce::dontSendNotification); if (onChanged) onChanged(); }
 
     // (PW.7, POLAR) the search on a line of its own, its two keys under it; a list's row in columns
-    static bool pol() { return PixelFont::polar && modern::live().polar(); }
     static int polarHeight() { const auto& T = modern::live(); return T.si (35) + T.si (7) + T.si (30); }
     static void polarRow (juce::Graphics& g, juce::Rectangle<float> rr, const juce::PluginDescription& d, bool on)
     {

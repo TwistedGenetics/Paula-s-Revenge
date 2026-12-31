@@ -10,7 +10,6 @@ namespace { const char* kKnobLetters[kInstrumentKnobs] = { "L", "Q", "H", "W" };
 
 MidiOutPage::MidiOutPage (PaulaProcessor& p) : proc (p)
 {
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 

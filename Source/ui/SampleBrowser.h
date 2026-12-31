@@ -31,7 +31,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;            // (PW.7) the approved POLAR page: under LOAD INTO INSTRUMENT's heading and tabs, which the window draws
     void layoutPolar();
     void paintPolar (juce::Graphics&);
     void setFilter (const juce::String&);   // SEARCH SAMPLES: the folder's names that hold these words

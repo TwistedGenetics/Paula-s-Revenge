@@ -238,7 +238,6 @@ juce::Rectangle<float> FaderMeter::troughArea() const
     const float cap = std::min (T.s (18), r.getHeight() * 0.12f);
     return r.withTrimmedLeft (sw).withTrimmedRight (mw).withSizeKeepingCentre (std::min (T.s (28) + 2.0f, r.getWidth() - sw - mw), r.getHeight() - cap * 2 - T.s (4));
 }
-bool FaderMeter::polarFader() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
 void FaderMeter::paint (juce::Graphics& g)
 {
@@ -1090,8 +1089,6 @@ public:
     }
     // right-click on an insert slot: COPY / PASTE / CLEAR / BYPASS / OPEN
     void slotMenu (int slot) { page.slotMenu (slot); }   // (Production Workflow items 5 + 36: the shared FX-slot menu)
-
-    bool pol() const { return modern::appliesTo (page) && modern::live().polar(); }
     juce::Colour inkOf() const { const auto& T = modern::live(); return kind == Kind::Track || kind == Kind::Group ? T.trackColour[index % 16] : kind == Kind::Return ? scheme::as (index == 0 ? scheme::SendA : scheme::SendB, index == 0 ? 0xff78d7b8 : 0xffe5a0c7) : scheme::as (scheme::Master, 0xffb391fa); }
     juce::String overLine() const { return kind == Kind::Track ? "TRK " + juce::String (index + 1).paddedLeft ('0', 2) : kind == Kind::Group ? "GROUP " + juce::String (index + 1) : kind == Kind::Return ? juce::String ("RETURN") : juce::String ("MASTER"); }
     void paintName (juce::Graphics& g)
@@ -1287,7 +1284,6 @@ struct MixerPage::StripDeck : juce::Component, juce::ScrollBar::Listener
 // ---------------------------------------------------------------------------
 MixerPage::MixerPage (PaulaProcessor& p) : proc (p), eqGraph (p)
 {
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     getProperties().set ("prvModern", true);   // (Beta 2: the mixer in the MUTATOR / POLAR design system; the retro skins as before)
     setWantsKeyboardFocus (true);
     setOpaque (true);
@@ -2584,43 +2580,6 @@ void MixerPage::refreshFxChrome()
     detachBtn.setButtonText (detachText());
     expandBtn.setVisible (detachBtn.isVisible() && ! PluginEditorArea::floatingOnly);   // (M-9: no EXPAND - the editor is never in the page)
     hideForExpanded();
-}
-
-void MixerPage::layoutFxChrome (juce::Rectangle<int>& r)
-{
-    // the FX page: its three slots across the top; DETACH under them on the right (a plug-in); the four MACROs and the
-    // SIGNAL PATH (folded to its key, or open) along the bottom
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11), gap = (int) std::max (2.0f, px * 1.5f);
-    auto tabs = r.removeFromTop (rowH + (int) (px * 3));
-    const int tw = (tabs.getWidth() - gap * 2 * (kInstInserts - 1)) / kInstInserts;
-    for (int k = 0; k < kInstInserts; ++k) { fxTabBtn[k].setBounds (tabs.removeFromLeft (tw)); tabs.removeFromLeft (gap * 2); }
-    r.removeFromTop (gap * 2);
-    if (detachBtn.isVisible())
-    {
-        auto row = r.removeFromTop (rowH);
-        detachBtn.setBounds (row.removeFromRight ((int) (px * 6 * (PluginEditorArea::floatingOnly ? 16 : 9) + px * 4))); row.removeFromRight (gap);   // (M-9: OPEN PLUG-IN WINDOW / ...: IN FRONT whole)
-        expandBtn.setBounds (row.removeFromRight ((int) (px * 6 * 8 + px * 4)));   // (Checkpoint 13 review: in the row's free room)
-        if (expandedNow()) bypassBtn.setBounds (row.removeFromLeft ((int) (px * 6 * 8 + px * 4)));   // (expanded: BYPASS up here)
-        r.removeFromTop (gap * 2);
-    }
-    auto sig = r.removeFromBottom (sigOpen && ! dockBelow ? rowH * 2 + gap : rowH);   // (PW.6: the dock under the page - one row, the knobs have the rest)
-    sigPathBtn.setBounds (sig.removeFromLeft ((int) (px * 6 * 13 + px * 4)).withHeight (rowH));
-    sigPathBtn.setButtonText (juce::String::fromUTF8 (sigOpen ? "SIGNAL PATH \xe2\x96\xbe" : "SIGNAL PATH \xe2\x96\xb8"));
-    sigPathArea = sigOpen ? sig.toFloat().withTrimmedLeft ((float) gap * 2) : juce::Rectangle<float>();
-    r.removeFromBottom (gap * 2);
-    chMacroBox = r.removeFromBottom (rowH + gap * 2).toFloat();
-    {
-        auto in = chMacroBox.toNearestInt();
-        const int w = (in.getWidth() - gap * 3 * (kInstMacros - 1)) / kInstMacros;
-        for (int k = 0; k < kInstMacros; ++k)
-        {
-            auto cell = in.removeFromLeft (w).withSizeKeepingCentre (w, rowH); in.removeFromLeft (gap * 3);
-            macroBtn[k]->setBounds (cell.removeFromLeft (std::min (cell.getWidth() * 2 / 5, (int) (px * 6 * 9 + px * 4)))); cell.removeFromLeft (gap);
-            macroBar[k]->setBounds (cell);   // (its name, MACRO n, and value on the bar where they fit)
-        }
-    }
-    r.removeFromBottom (gap * 2);
 }
 
 void MixerPage::paintSignalPath (juce::Graphics& g)
@@ -4151,8 +4110,6 @@ void MixerPage::stripNameMenu (int i) { if (i >= 0 && i < (int) strips.size()) s
 juce::Rectangle<int> MixerPage::stripPanBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->pan.getBounds() : juce::Rectangle<int>(); }
 juce::Rectangle<int> MixerPage::stripFaderBounds (int i) const { return i >= 0 && i < (int) strips.size() ? strips[(size_t) i]->fader.getBounds() : juce::Rectangle<int>(); }
 
-bool MixerPage::polarStripTabs() const { return modern::appliesTo (*this) && modern::live().polar(); }
-
 void MixerPage::setStripView (int v)
 {
     v = juce::jlimit (0, kGroupsView, v);
@@ -4586,39 +4543,7 @@ void MixerPage::setFxModsExpanded (bool on)
                           : on ? juce::String ("THE MODULATION FITS BESIDE THE EFFECT'S KNOBS HERE") : juce::String ("THE EFFECT'S KNOBS AND ITS MODULATION"));
 }
 
-void MixerPage::layoutModsExpanded (juce::Rectangle<int> page)
-{
-    // (Production Workflow item 1, owner option B, PW CP2 review) where the modulation section can't show all of the modulator's controls
-    // beside / under the effect's knobs, EXPAND (or a click on a tab / ADD there) gives it the whole FX workspace: the effect's knobs
-    // step aside - their values untouched - and "< <EFFECT> CONTROLS" in the description row brings them back. Where both fit, both
-    // are shown and nothing expands. The tab and the effect stay as they were.
-    fxModsExpandedNow = false;
-    fxBackBtn.setVisible (false);
-    if (! fxModsExpanded || ! devMods->isVisible()) return;
-    if (devMods->collapsed()) { fxModsExpanded = false; return; }   // (folding the section is a way back too)
-    devMods->resized();
-    if (devMods->fullyShown()) return;                               // (everything fits together: no need)
-    for (int i = 0; i < kFxParams; ++i) { param[i]->setBounds ({}); paramToggle[i]->setBounds ({}); }
-    lfoShape->setBounds ({});
-    grMeterArea = {}; fxKnobGrid = {};
-    devMods->setDialCap (DeviceModPanel::kModDialMax);
-    devMods->setBounds (page.withHeight (std::min (page.getHeight(), std::max (devMods->preferredHeight(), devMods->heightFor (page.getWidth())))));
-    fxModsExpandedNow = true;
-    // the way back, in the description row: "< FILTER CONTROLS"
-    const float px = Theme::px;
-    const juce::String name = juce::String (fxName (proc.song.mixer.slot (fxSlot).type));
-    fxBackBtn.setButtonText ("< " + name + " CONTROLS");
-    const int w = std::min ((int) fxInfoArea.getWidth() * 2 / 3, (int) (px * 5.2f * (float) (name.length() + 11) + px * 8));
-    auto info = fxInfoArea.toNearestInt();
-    fxBackBtn.setBounds (info.removeFromRight (w));
-    fxInfoArea = info.withTrimmedRight ((int) std::max (2.0f, px * 1.5f) * 2).toFloat();
-    fxBackBtn.setVisible (true);
-    fxBackBtn.toFront (false);
-}
-
 bool MixerPage::fxDialFixed = false;    // (before / after shots only: true lays effects out as D4-B did - never set by the app)
-
-bool MixerPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
 juce::String MixerPage::polarTitle (juce::String& after) const
 {

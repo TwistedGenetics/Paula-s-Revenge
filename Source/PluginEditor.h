@@ -63,7 +63,6 @@ public:
     ~PaulaEditor() override;
 
     void paint (juce::Graphics&) override;
-    void paintTitle (juce::Graphics&, juce::Rectangle<float> title);
     void paintCustomTitle (juce::Graphics&, juce::Rectangle<float> title);   // MUTATOR / POLAR
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -319,7 +318,7 @@ private:
     PixButton viewBtn { "BIG VIEW", true };
     PixButton mixerBtn { "MIXER", true };
     int syncedBlock = -1, syncedPos = -1;   // (PF-003) the block and song position as last shown
-    PixButton skinBtn { "DARK", true }, specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
+    PixButton specBtn { "SPECTRUM", true }, fx2Btn { "FX2", true }, recAutoBtn { "REC AUTO", true }, grooveBtn { "GROOVE", true }, radioBtn { "RADIO", true }, autoBtn { "AUTOMATION", true }, liveBtn { "LIVE", true };
     PixButton phrasesNavBtn { "PHRASES", true };   // (PW.15, the owner) beside TABLE: the selected instrument's phrases; again goes back
     void openPhrases();
     prv::ui::LoadPanel loadPanel;
@@ -346,9 +345,7 @@ private:
         float dragStart = 0, wheelAccum = 0;
     } masterDial { *this };
     PixButton audioBtn { "AUDIO  A500" };
-    bool polarR2 = false;                                 // (the last layout was POLAR's revision 2)
     void layoutPolarR2 (juce::Rectangle<int>& main);
-    void leavePolarR2();                                  // (another skin: what revision 2 hid or changed, back)
     void showAudioModelMenu (juce::Component* drawInside = nullptr);
     PixButton* audioMenuKey (int id);                     // (PG-020) the key an AUDIO entry presses: 1-6 models, 101-104 options
     void updateAudioKeyText();                            // AUDIO shows the model in use
@@ -366,12 +363,9 @@ public:
     static juce::StringArray recentSongs();                   // most recent first; only files that still exist
     void showAbout();
     void showAudioModelMenuForTest (juce::Component* drawInside) { showAudioModelMenu (drawInside); }
-    bool isPolarR2() const { return polarR2; }
     // (Mac feedback MF-003; POLAR) SONG / BLOCK lit as LOOP is, while their playback mode runs: from the player's published mode
-    // (a click, a key, MIDI, a song that ended), never from the last click, and never both. Other skins: never lit, as before
+    // (a click, a key, MIDI, a song that ended), never from the last click, and never both
     void syncPlayKeys();
-    // (tools and tests only) false: POLAR keeps the checkpoint 3 layout - for before / after screenshots and measurements
-    inline static bool polarR2Enabled = true;
     float patternRowHeightForTest() const { return pattern.rowHeightForTest(); }
     float patternRowsAreaForTest() const { return pattern.rowsAreaForTest(); }
     juce::Rectangle<int> patternBoundsForTest() const { return pattern.getBounds(); }
@@ -381,7 +375,6 @@ private:
     bool engineWide = false, inEngineWideCheck = false;
     juce::uint32 lastSongPress = 0;   // (PG-012: SONG twice quickly = from the beginning)   // (UI-4: a synth page that needs the window's width)
     prv::ui::TipWindow tips { this };   // (Beta 2: tooltips under the modern / heritage skins only)
-    bool modernUi = false;                                // (the last layout was the modern one)
     int cpuShown = -1;                                    // (the CPU figure as drawn: repaint when it changes)
     // (Production Workflow item 56, D15) POLAR's playback clock beside CPU: the time heard / one pass of the song (or the block played)
     juce::String clockText() const;
@@ -438,7 +431,6 @@ private:
 public:
     static float modernScaleFor (int w, int h, int uiZoom);   // (tests) the modern layout's scale at a window size
     int cpuPercent() const;                                   // (tests) the CPU read-out: the audio callback's share of its time
-    bool isModernLayout() const { return modernUi; }
 private:
 
     prv::ui::PatternEditor pattern;
@@ -516,7 +508,6 @@ public:
 private:
     unsigned frame = 0;                 // (60 frames a second: the meters, scopes and play line every one, the rest every other)
 public:
-    void setSkin (int skinId);          // SKIN: 0 WORKBENCH, 1 DARK, 2 KICKSTART 1.3, 3 HIGH CONTRAST
     void setCrt (bool on);
     void setScopes (bool on);
     // SMARTER LAYOUT: fold a sidebar panel to its title (1 SEQUENCE, 2 BLOCK, 4 INSTRUMENTS); TABS: one open at a time
@@ -540,9 +531,7 @@ public:
     std::vector<prv::ui::PaletteItem> paletteItems();
     std::function<void (std::vector<prv::ui::PaletteItem>&)> addAppCommands;   // the app's menu commands (the standalone app sets it)
     bool scopesOn() const { return pattern.scopesShown(); }
-    int  skinId() const { return proc.editorState.skin; }
     bool crtOn() const { return proc.editorState.crt; }
-    void showSkinMenu();
 private:
     prv::ui::SampleEditor sampleEditor;
     prv::ui::SampleBrowser browser;

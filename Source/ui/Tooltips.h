@@ -53,10 +53,9 @@ class TipWindow : public juce::TooltipWindow
 public:
     explicit TipWindow (juce::Component* parent) : juce::TooltipWindow (parent, 600) { setLookAndFeel (&look); setInterceptsMouseClicks (false, false); }   // (NEW-085: a tip never takes the press or the drop meant for the control under it)
     ~TipWindow() override { setLookAndFeel (nullptr); }
-    static bool active() { return Theme::presentationOf (Theme::skin.id) != Theme::Presentation::Vintage; }
     juce::String getTipFor (juce::Component& c) override
     {
-        if (! active() || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return {};
+        if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return {};
         for (auto* p = &c; p != nullptr; p = p->getParentComponent())   // (a control's own parts carry their control's words)
         {
             if (p->getProperties().contains ("prvTip")) return p->getProperties()["prvTip"].toString();

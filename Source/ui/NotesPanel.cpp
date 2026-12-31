@@ -172,7 +172,7 @@ feedback::Session NotesPanel::sessionNow() const
     s.when = juce::Time::getCurrentTime().formatted ("%d %b %Y %H:%M");
     s.build = juce::String ("Twisted Tracker ") + JucePlugin_VersionString + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel());
     s.platform = juce::SystemStats::getOperatingSystemName();
-    s.skin = Theme::skinName (Theme::skin.id);
+    s.skin = "POLAR";
     s.song = juce::String (proc.song.name);
     return s;
 }

@@ -23,7 +23,6 @@ ArrangeLane::ArrangeLane (PaulaProcessor& p) : proc (p)
     ops.onDone = [this] (const juce::String& m) { keepVisible (proc.editorState.seqPos); changed (m); };
 }
 
-bool ArrangeLane::polar() const { return modern::live().polar() && Theme::skin.custom() && ! Theme::skin.ledTitles; }
 float ArrangeLane::x0() const { return modern::live().s (7); }
 float ArrangeLane::markerRowTop() const { return modern::live().s (34); }
 void ArrangeLane::resized()
@@ -109,17 +108,6 @@ juce::String ArrangeLane::sectionNameAt (int pos) const
 {
     for (auto& s : proc.song.sections) if (s.pos == pos) return juce::String (s.name);
     return {};
-}
-
-juce::Colour ArrangeLane::sectionColour (int pos, int track) const
-{
-    // the colour of the section this position is in (by the section's number), or the track's own before any section
-    const auto& sk = Theme::skin;
-    int idx = -1;
-    for (int i = 0; i < (int) proc.song.sections.size(); ++i)
-        if (proc.song.sections[(size_t) i].pos <= pos) idx = i;
-    if (idx >= 0 && scheme::active) return scheme::section (juce::String (proc.song.sections[(size_t) idx].name), idx, sk.track[idx % 8].getARGB());   // (PW.9)
-    return idx < 0 ? sk.track[track % 16] : sk.track[idx % 8];
 }
 
 void ArrangeLane::tick()
@@ -662,7 +650,7 @@ void PadPanel::paint (juce::Graphics& g)
         const bool used = exists && (! in.data.empty() || in.isPlugin());
         const float lit = std::max (flash[i], held == i ? 1.0f : 0.0f);
         const auto col = sk.track[i % 8];
-        const float rad = std::max (1.0f, px * std::max (0.6f, sk.round));
+        const float rad = std::max (1.0f, px * 0.8f);
         auto face = used ? P.light : P.panel.darker (0.1f);
         if (! exists) face = P.panel;
         face = face.interpolatedWith (col, lit * 0.85f);

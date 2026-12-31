@@ -11,7 +11,6 @@
 #include "BankEdit.h"   // (MOD-V4 B: MAP MODULATION on a synth's controls)
 #include "SynthPresets.h"
 #include "modern/ModernTheme.h"
-#include "heritage/Heritage.h"
 
 namespace prv::ui
 {
@@ -39,7 +38,6 @@ namespace
 
 EnginePage::EnginePage (PaulaProcessor& p) : proc (p)
 {
-    Theme::markDarkPage (*this);
     setWantsKeyboardFocus (true);
     setOpaque (true);
     playBtn.onStateChange = [this]
@@ -330,10 +328,8 @@ void EnginePage::updateHelixButtons()
         const auto name = helixtables::nameOf (id);
         const bool own = ! id.startsWith ("builtin:");
         // (as much as fits, measured in the type the button is drawn in)
-        std::optional<PixelFont::PanelType> type;
-        if (Theme::panelSkin (look) != nullptr) type.emplace();
         const float room = (float) helixTableBtn[o].getWidth() - px * 6;
-        auto fits = [&] (const juce::String& x) { return (type ? PixelFont::labelWidth (x, px) : PixelFont::textWidth (x, px)) <= room; };
+        auto fits = [&] (const juce::String& x) { return PixelFont::keyWidth (x, px) <= room; };
         juce::String t = "TABLE: " + name + "...";
         if (! fits (t)) t = name + "...";
         for (int n = name.length() - 1; ! fits (t) && n > 3; --n) t = name.substring (0, n) + "...";
@@ -746,20 +742,12 @@ void EnginePage::build()
     genTabs.clear(); genTabNames.clear();
     const auto oldKey = shownKey;
     shownKey = inst().pluginKey;
-    look = lookFor (shownKey);
-    // (Beta 2) HERITAGE: the 808 is its original dark machine (the charcoal panel's palette: light legends)
-    builtPresentation = (int) Theme::skin.presentation;
-    Theme::markPanelLook (*this, look);
-    heritage::markInstrument (*this, shownKey);
-    getProperties().set ("prvModern", true);   // (UI-4: drawn the modern way when the skin is MUTATOR or POLAR, else as before)
-    getProperties().set ("prvInstrument", true);   // (Beta 2: under MUTATOR / POLAR HERITAGE the synth's own hardware panel)
     const auto& ps = builtinParams (shownKey);
     for (int i = 0; i < (int) ps.size(); ++i)
     {
         const auto& q = ps[(size_t) i];
         Row r; r.param = i;
-        const bool panel = look != Theme::PanelLook::None;
-        if (q.kind == 3 && panel && choiceList (q).size() >= 2 && choiceList (q).size() <= 3)
+        if (q.kind == 3 && choiceList (q).size() >= 2 && choiceList (q).size() <= 3)
         {
             // (v1.01 II) a hardware panel: a lever, its settings beside it
             juce::StringArray opts;
@@ -769,7 +757,7 @@ void EnginePage::build()
             r.lever->onRightClick = [this, i] { knobMenu (i); };
             addAndMakeVisible (*r.lever);
         }
-        else if (q.kind == 3 && panel && choiceList (q).size() <= 12)
+        else if (q.kind == 3 && choiceList (q).size() <= 12)
         {
             // (four to twelve settings: a rotary switch - it clicks round them, the one chosen written under it)
             const auto names = choiceList (q);
@@ -795,7 +783,7 @@ void EnginePage::build()
             setModTarget (*r.slider, [this, i] (juce::Point<float>) { return modTargetOf (i); });   // (PW.6: a dock tab dropped on it)
             addAndMakeVisible (*r.slider);
         }
-        else if (q.kind == 2 && panel)
+        else if (q.kind == 2)
         {
             // (a whole number on a hardware panel: a knob that clicks round in steps)
             r.slider = std::make_unique<PixSlider> (q.name);
@@ -856,8 +844,8 @@ void EnginePage::build()
             r.slider->onRightClick = [this, i] { knobMenu (i); };
             r.slider->onRingDrag = [this, i] (float total, bool first) { return ringDrag (i, total, first); };   // (MOD-V4 B: the ring)
             setModTarget (*r.slider, [this, i] (juce::Point<float>) { return modTargetOf (i); });   // (PW.6: a dock tab dropped on it)
-            r.slider->knob = look != Theme::PanelLook::None;
-            r.slider->fader = r.slider->knob && faderFor (shownKey, q.section, q.name);
+            r.slider->knob = true;
+            r.slider->fader = faderFor (shownKey, q.section, q.name);
             addAndMakeVisible (*r.slider);
         }
         const juce::String sec (q.section);
@@ -925,7 +913,6 @@ void EnginePage::build()
     }
     // (v1.01 II) the hardware panel: its name, its display (first, on every page), the knobs' caps, the drum pads
     model = tagline = {};
-    if (look != Theme::PanelLook::None)
     {
         struct Name { const char* key; const char* model; const char* line; };
         static const Name names[] = {
@@ -940,21 +927,6 @@ void EnginePage::build()
             Box d; d.title = "DISPLAY"; d.key = "~DISPLAY"; d.page = -1; d.display = true;
             boxes.insert (boxes.begin(), d);
         }
-        // the caps: the panel's, or a synth's own (MORPH blue; ACID's filter red; HELIX's wavetable tan; CRAFTY red pointers)
-        for (const auto& b : boxes)
-            for (int ri : b.rowIndex)
-                if (auto& s = rows[(size_t) ri].slider)
-                {
-                    const juce::String nm (ps[(size_t) rows[(size_t) ri].param].name);
-                    auto cap = [&] (juce::uint32 face, juce::uint32 hi) { s->capFace = juce::Colour (face); s->capHi = juce::Colour (hi); };
-                    if (shownKey == kMorphKey) { cap (0xff2a74c4, 0xff9fd0ff); s->pointer = juce::Colours::white; }
-                    if (shownKey == kAcidKey && b.title == "FILTER") cap (0xffc8281c, 0xffff8a7a);
-                    if (shownKey == kHelixKey && nm == "WT POS") cap (0xffc39a5c, 0xfff5dcae);
-                    if (shownKey == kCraftyKey) s->pointer = juce::Colour (0xffc8281c);
-                    if (shownKey == kReeseKey && nm == "DETUNE") cap (0xffc8281c, 0xffff8a7a);
-                    if (shownKey == kPadKey && nm == "DETUNE") cap (0xffc39a5c, 0xfff5dcae);
-                    if (look == Theme::PanelLook::DrumBlack && nm == "ACCENT") cap (0xffc8281c, 0xffff8a7a);
-                }
         if (drumLayout())
         {
             // a pad for each voice (its box), playing its note
@@ -1062,7 +1034,7 @@ void EnginePage::sync()
 void EnginePage::refresh()
 {
     if (browsingTone >= 0 && (shownInstrument != proc.editorState.instrument || inst().pluginKey != shownKey)) { browsingTone = -1; browseBefore = nullptr; closeRomBrowser (true); }
-    if (inst().pluginKey != shownKey || rows.empty() || builtPresentation != (int) Theme::skin.presentation) { build(); shownInstrument = proc.editorState.instrument; sync(); resized(); }
+    if (inst().pluginKey != shownKey || rows.empty()) { build(); shownInstrument = proc.editorState.instrument; sync(); resized(); }
     shownInstrument = proc.editorState.instrument;
     sync();
 }
@@ -1202,560 +1174,6 @@ static int padSampleBox (const juce::String& key)
     return -1;
 }
 
-Theme::PanelLook EnginePage::lookFor (const std::string& key)
-{
-    using L = Theme::PanelLook;
-    if (key == kSubKey)     return L::Cream;      // (Jamie's picks, v1.01)
-    if (key == kReeseKey)   return L::Walnut;
-    if (key == kRaveKey)    return L::Membrane;
-    if (key == kRomKey)     return L::Sampler;
-    if (key == kMorphKey)   return L::Sampler;
-    if (key == kAcidKey)    return L::Cream;
-    if (key == kTg101Key)   return L::Walnut;
-    if (key == kHelixKey)   return L::Rack;
-    if (key == kCraftyKey)  return L::Sampler;
-    if (key == kGrainKey)   return L::Sampler;
-    if (key == kDrum808Key) return L::DrumBlack;   // (808 B; L::DrumWood is 808 A, charcoal and wood)
-    if (key == kDrum909Key) return L::DrumCream;
-    if (key == kPadKey)     return L::Walnut;   // (PAD: look A)
-    return L::None;
-}
-
-void EnginePage::layoutOnce()
-{
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px);
-    const int title = (int) (px * 11);
-    if (! relayout) subPages = false;
-    for (auto& rw : rows) if (rw.slider) rw.slider->dialPx = knobDial;
-    lastFit = true;
-    for (auto& pb : padLoadBtn) pb.setVisible (false);
-    for (auto& tb : toneBtn) tb.setVisible (false);
-    for (auto& sb : sampleBtn) sb.setVisible (false);
-    romFolderBtn.setVisible (false);
-    for (auto& hb : helixTableBtn) hb.setVisible (false);
-    helixFolderBtn.setVisible (false);
-    updateToneButtons();
-    updateHelixButtons();
-    // (a vintage panel: its cheeks or rack ears take the edges)
-    const auto* ps = Theme::panelSkin (look);
-    faceArea = getLocalBounds();
-    if (ps != nullptr && ps->sides != 0) faceArea.reduce ((int) (px * (ps->sides == 1 ? 9 : 11)), 0);
-    auto r = faceArea.reduced (gap);
-    const bool knobs = ps != nullptr;
-    auto top = r.removeFromTop (rowH);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-    // the title row: as much as fits on one line - the title goes first, then PRESETS... gets shorter; only when even
-    // that won't fit do HOLD TO PLAY and OUTPUT & KNOBS go on a line of their own
-    const int arrowW = charsW (1);   // (Beta 3.1, PF-011: < and > each side of the preset's name)
-    const int buttons = charsW (5) + charsW (17) + charsW (14) + gap * 6 + arrowW * 2;
-    const int title0 = charsW (12);
-    const bool full = top.getWidth() >= buttons + charsW (10) + title0, noTitle = top.getWidth() >= buttons + charsW (10),
-               shortPresets = top.getWidth() >= buttons + charsW (7);
-    {
-        // the preset's name: as much room as the row has to spare, up to 20 characters (checkpoint 2 gave it a fixed 10 and
-        // cut names such as CLASSIC REESE); 7 when the row is tight. The whole name is in the tip.
-        const int perChar = std::max (1, (int) (px * 6));
-        int room = 10;
-        if (full) room = 10 + std::max (0, (top.getWidth() - (buttons + charsW (10) + title0)) / perChar);
-        else if (! noTitle && shortPresets) room = 7;
-        else if (! noTitle && ! shortPresets) room = (top.getWidth() - charsW (5) - arrowW * 2 - gap * 4 - title0) / perChar - 1;   // (the other keys are on their own line)
-        room = std::clamp (room, 7, 20);
-        const auto label = presetLabel();
-        presetsBtn.setButtonText (label == "PRESETS..." ? (room >= 10 ? label : juce::String ("PRESETS")) : label.substring (0, room));
-        setTip (&presetsBtn, "Preset: " + label + ". Click for the list (the synth's own, yours, save, files). < and > step through them. A preset is the synth's patch; SAVE INSTRUMENT (the instrument's MORE) keeps the whole instrument.");
-        closeBtn.setBounds (top.removeFromRight (charsW (5))); top.removeFromRight (gap);
-        nextPresetBtn.setBounds (top.removeFromRight (arrowW)); top.removeFromRight (gap);
-        presetsBtn.setBounds (top.removeFromRight (charsW (room))); top.removeFromRight (gap);
-        prevPresetBtn.setBounds (top.removeFromRight (arrowW)); top.removeFromRight (gap);
-    }
-    if (full || noTitle || shortPresets)
-    {
-        optionsBtn.setBounds (top.removeFromRight (charsW (17))); top.removeFromRight (gap);
-        playBtn.setBounds (top.removeFromRight (charsW (14))); top.removeFromRight (gap * 2);
-        titleArea = full ? top.toFloat() : juce::Rectangle<float>();
-    }
-    else
-    {
-        titleArea = top.toFloat();
-        r.removeFromTop (gap);
-        auto second = r.removeFromTop (rowH);
-        playBtn.setBounds (second.removeFromLeft (charsW (14))); second.removeFromLeft (gap);
-        optionsBtn.setBounds (second.removeFromLeft (std::min (second.getWidth(), charsW (17))));
-    }
-    r.removeFromTop (gap * 2);
-
-    // a row of choice buttons too narrow for its words takes more lines (fewer buttons on each): no word is ever cut
-    auto choiceLines = [&] (const Row& rw, int width)
-    {
-        if (rw.choices.empty()) return 1;
-        const int n = (int) rw.choices.size();
-        int widest = 0;
-        for (const auto& c : rw.choices) widest = std::max (widest, charsW (c->getButtonText().length()));
-        for (int lines = 1; lines < n; ++lines)
-        {
-            const int per = (n + lines - 1) / lines;
-            if (widest * per + gap * (per - 1) <= width) return lines;
-            if (lines == 1)
-            {
-                // (one line still, if each button is as wide as its own label: "OFF" needn't be as wide as "BEAT HZ")
-                int sum = gap * (n - 1);
-                for (const auto& c : rw.choices) sum += charsW (c->getButtonText().length());
-                if (sum <= width) return 1;
-            }
-        }
-        return n;
-    };
-    // (SUB's BEAT: only what's in use - RATE for BEAT HZ, ST for BEAT ST, nothing more when it's OFF)
-    std::vector<float> vals;
-    if (inst().pluginKey == kSubKey || inst().pluginKey == kGrainKey || inst().pluginKey == kPadKey) vals = readBuiltinState (inst());
-    auto hidden = [&] (const Row& rw)
-    {
-        // (PAD, v0.85: a layer's SAMPLE controls only while its WAVE is SAMPLE - LOAD SAMPLE... is always there)
-        if (shownKey == kPadKey && vals.size() >= (size_t) pad::Count)
-        {
-            if (rw.param < pad::SampleBase) return false;
-            const int l = (rw.param - pad::SampleBase) / pad::PerSample;
-            return std::lround (vals[(size_t) pad::p (l, pad::Wave)]) != pad::Sample;
-        }
-        // (HELIX, v1.01: TABLE - the built-in tables - only while the oscillator isn't playing one of yours)
-        if (shownKey == kHelixKey)
-        {
-            const auto& hp = builtinParams (kHelixKey);
-            if (rw.param > 0 && rw.param < (int) hp.size() && juce::String (hp[(size_t) rw.param].name) == "TABLE")
-                return ! helixTableId (juce::String (hp[(size_t) rw.param].section).startsWith ("1:") ? 1 : 0).startsWith ("builtin:");
-            return false;
-        }
-        // (GRANULAR, v0.75: TABLE only for a table, SAMPLE only for a sample - room for PRESETS' line)
-        if (shownKey == kGrainKey && vals.size() > (size_t) grain::SampleSlot)
-        {
-            const int source = (int) std::lround (vals[(size_t) grain::Source]);
-            if (rw.param == grain::Table) return source != 0;
-            if (rw.param == grain::SampleSlot) return source != 1;
-            return false;
-        }
-        if (shownKey != kSubKey || vals.size() <= (size_t) sub::BeatSemis) return false;
-        const int beat = (int) std::lround (vals[(size_t) sub::BeatOn]);
-        switch (rw.param)
-        {
-            case sub::BeatRate:  return beat != 1;
-            case sub::BeatSemis: return beat != 2;
-            case sub::BeatDepth: return beat == 0;
-            case sub::BeatDelay: return beat == 0;
-            default: return false;
-        }
-    };
-    // (a vintage panel: the box's sliders are knobs, flowing in rows under its buttons - each as wide as its own longest
-    // word or value, the room left in a row shared out; the row's height its tallest name)
-    // (v1.01 II: knobs, faders and levers flow together, each its own size; a row as tall as its tallest)
-    struct KnobGrid { int count = 0, rowsN = 0, height = 0; std::vector<int> rowOf, xOf, wOf, yOf, hOf; };
-    auto inGrid = [&] (const Row& rw) { return knobs && (rw.slider || rw.lever) && ! hidden (rw); };
-    auto knobGrid = [&] (const Box& b, int width)
-    {
-        KnobGrid k;
-        if (! knobs) return k;
-        PixelFont::PanelType type;   // (measured as they're drawn: in BARLOW CONDENSED)
-        const int inner = width - gap * 4;
-        std::vector<int> want, tall;
-        for (int ri : b.rowIndex)
-        {
-            const auto& rw = rows[(size_t) ri];
-            if (! inGrid (rw)) continue;
-            if (rw.lever)
-            {
-                want.push_back (std::min (inner, rw.lever->preferredWidth (px)));
-                tall.push_back (rw.lever->preferredHeight (px));
-                continue;
-            }
-            float w = rw.slider->fader ? px * 20 : px * (knobDial + 1);
-            for (const auto& wd : juce::StringArray::fromTokens (rw.slider->getLabel(), " ", "")) w = std::max (w, PixelFont::labelWidth (wd, px));
-            if (! rw.slider->fader) w = std::max (w, PixelFont::labelWidth (rw.slider->format (rw.slider->value), px));
-            if (rw.slider->steps > 1 && rw.slider->steps <= 12)   // (a rotary switch: room for its longest setting)
-                for (int st = 0; st < rw.slider->steps; ++st) w = std::max (w, PixelFont::labelWidth (rw.slider->format ((float) st / (float) (rw.slider->steps - 1)), px));
-            const int cw = std::min (inner, (int) std::ceil (w + px * 3));
-            const int lines = PixSlider::knobLines (rw.slider->getLabel(), (float) cw, px).size();
-            want.push_back (cw);
-            tall.push_back (rw.slider->fader ? PixSlider::faderHeight (px, lines, knobDial) : PixSlider::knobHeight (px, lines, knobDial));
-        }
-        k.count = (int) want.size();
-        if (k.count == 0) return k;
-        // flow into rows, then share each row's spare room among its controls
-        size_t i = 0;
-        int y = 0;
-        while (i < want.size())
-        {
-            size_t j = i; int used = 0, rowH2 = 0;
-            while (j < want.size() && (j == i || used + gap + want[j] <= inner)) { used += (j == i ? 0 : gap) + want[j]; rowH2 = std::max (rowH2, tall[j]); ++j; }
-            const int spare = (inner - used) / (int) (j - i);
-            int x = 0;
-            for (size_t q = i; q < j; ++q)
-            {
-                k.rowOf.push_back (k.rowsN); k.xOf.push_back (x); k.wOf.push_back (want[q] + spare);
-                k.yOf.push_back (y + (rowH2 - tall[q]) / 2); k.hOf.push_back (tall[q]);
-                x += want[q] + spare + gap;
-            }
-            ++k.rowsN; i = j;
-            y += rowH2 + gap;
-        }
-        k.height = y;
-        return k;
-    };
-    const int foot = knobs && ps->titleStyle == 0 ? (int) (px * 2.5f) : 0;   // (a bar's strip at the foot)
-    auto boxHeight = [&] (const Box& b, int width)
-    {
-        if (b.display) return (int) (px * 50);
-        int lines = 0;
-        const auto kg = knobGrid (b, width);
-        for (int ri : b.rowIndex) if (! hidden (rows[(size_t) ri]) && ! inGrid (rows[(size_t) ri])) lines += choiceLines (rows[(size_t) ri], width - gap * 4);
-        if (kg.count > 0)
-        {
-            if (shownKey == kRomKey && b.title.startsWith ("TONE ")) ++lines;
-            if (shownKey == kPadKey && padSampleBox (b.key) >= 0) ++lines;
-            if (helixOscBox (b) >= 0) ++lines;
-            return gap * 4 + title + foot + lines * (rowH + gap) + kg.height;
-        }
-        if (shownKey == kRomKey && b.title.startsWith ("TONE ")) ++lines;   // (its samples' button)
-        if (shownKey == kPadKey && padSampleBox (b.key) >= 0) ++lines;      // (LOAD SAMPLE...)
-        if (helixOscBox (b) >= 0) ++lines;                                 // (HELIX: TABLE...)
-        return gap * 4 + title + lines * (rowH + gap);
-    };
-    auto place = [&] (Box& b, juce::Rectangle<int> area)
-    {
-        b.area = area.toFloat();
-        auto in = area.reduced (gap * 2).withTrimmedTop (title);
-        if (shownKey == kRomKey && b.title.startsWith ("TONE "))
-        {
-            const int t = juce::jlimit (0, kRomTones - 1, b.title.getTrailingIntValue() - 1);
-            // (v0.79) two ways to fill it: ROM... (the folder's sounds) and SAMPLE... (WAV files), side by side
-            auto head = in.removeFromTop (rowH); in.removeFromTop (gap);
-            const int half = (head.getWidth() - gap) / 2;
-            sampleBtn[t].setButtonText (half >= charsW (9) ? "SAMPLE..." : "WAV...");
-            toneBtn[t].setBounds (head.removeFromLeft (half)); head.removeFromLeft (gap);
-            sampleBtn[t].setBounds (head);
-            toneBtn[t].setVisible (true);
-            sampleBtn[t].setVisible (true);
-        }
-        if (shownKey == kPadKey && padSampleBox (b.key) >= 0)
-        {
-            const int l = padSampleBox (b.key);
-            padLoadBtn[l].setBounds (in.removeFromTop (rowH)); in.removeFromTop (gap);
-            padLoadBtn[l].setVisible (true);
-        }
-        if (const int o = helixOscBox (b); o >= 0)
-        {
-            helixTableBtn[o].setBounds (in.removeFromTop (rowH)); in.removeFromTop (gap);
-            helixTableBtn[o].setVisible (true);
-            updateHelixButtons();
-        }
-        for (int ri : b.rowIndex)
-        {
-            auto& rw = rows[(size_t) ri];
-            if (hidden (rw))
-            {
-                for (juce::Component* c : { (juce::Component*) rw.slider.get(), (juce::Component*) rw.number.get(), (juce::Component*) rw.cycle.get(), (juce::Component*) rw.lever.get() }) if (c) c->setVisible (false);
-                for (auto& c : rw.choices) c->setVisible (false);
-                continue;
-            }
-            if (inGrid (rw)) continue;   // (the knobs, faders and levers go in their grid, below)
-            const int lines = choiceLines (rw, in.getWidth());
-            auto row = in.removeFromTop (rowH); in.removeFromTop (gap);
-            if (rw.slider) rw.slider->setBounds (row);
-            if (rw.number) rw.number->setBounds (row.removeFromLeft (std::min (row.getWidth(), rw.number->preferredWidth (px))));
-            if (rw.cycle) rw.cycle->setBounds (row);
-            if (! rw.choices.empty())
-            {
-                const int n = (int) rw.choices.size();
-                const int perLine = (n + lines - 1) / lines;
-                int widest = 0, sum = gap * (n - 1);
-                for (const auto& c : rw.choices) { widest = std::max (widest, charsW (c->getButtonText().length())); sum += charsW (c->getButtonText().length()); }
-                if (lines == 1 && n > 1 && widest * n + gap * (n - 1) > row.getWidth())
-                {
-                    // (each as wide as its label, the room left shared out)
-                    const int spare = std::max (0, row.getWidth() - sum) / n;
-                    for (int j = 0; j < n; ++j)
-                    {
-                        const int w = j < n - 1 ? charsW (rw.choices[(size_t) j]->getButtonText().length()) + spare : row.getWidth();
-                        rw.choices[(size_t) j]->setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap);
-                    }
-                    continue;
-                }
-                int k = 0;
-                for (int line = 0; line < lines; ++line)
-                {
-                    if (line > 0) { row = in.removeFromTop (rowH); in.removeFromTop (gap); }
-                    const int m = std::min (perLine, n - k);
-                    const int w = (row.getWidth() - gap * (perLine - 1)) / perLine;
-                    for (int j = 0; j < m; ++j, ++k) { rw.choices[(size_t) k]->setBounds (row.removeFromLeft (j < perLine - 1 ? w : row.getWidth())); row.removeFromLeft (gap); }
-                }
-            }
-        }
-        // the knobs: a grid, spread across the box
-        const auto kg = knobGrid (b, area.getWidth());
-        if (kg.count > 0)
-        {
-            int k = 0;
-            for (int ri : b.rowIndex)
-            {
-                auto& rw = rows[(size_t) ri];
-                if (! inGrid (rw)) continue;
-                const juce::Rectangle<int> cell (in.getX() + kg.xOf[(size_t) k], in.getY() + kg.yOf[(size_t) k], kg.wOf[(size_t) k], kg.hOf[(size_t) k]);
-                if (rw.lever) rw.lever->setBounds (cell); else rw.slider->setBounds (cell);
-                ++k;
-            }
-        }
-    };
-
-    // (v1.01 II) the drum machines: every voice in a column of its own, the pads under them
-    padsArea = drumDispArea = {};
-    for (auto& d : drumPads) d->setVisible (false);
-    for (auto& h : drumHalf) h.setVisible (false);
-    if (drumLayout() && knobs) { layoutDrums (r); return; }
-    // GRANULAR: the sound it reads (with its SOURCE box beside it) across the top, then its controls on two pages
-    waveArea = {};
-    const bool generic = ! genTabNames.empty();
-    const bool paged = generic || shownKey == kGrainKey || shownKey == kReeseKey || shownKey == kRomKey || shownKey == kMorphKey || shownKey == kAcidKey || (shownKey == kSubKey && subPages);
-    for (auto& b : pageBtn) b.setVisible (paged && ! generic);
-    pageBtn[2].setVisible (paged && ! generic && (shownKey == kRomKey || shownKey == kGrainKey));
-    if (generic)
-    {
-        // (v0.81) the synth's own tabs: their names if they fit on a line, else the short ones; a second line if need be
-        int longW = 0, shortW = 0;
-        for (const auto& t : genTabNames) { longW += charsW (t.first.length()) + gap; shortW += charsW (t.second.length()) + gap; }
-        auto line = r.removeFromTop (rowH);
-        if (shownKey == kHelixKey)
-        {
-            // (v1.01) HELIX: where your wavetables are, at the right of its tabs
-            const bool roomy = line.getWidth() >= shortW + charsW (13) + gap * 3;
-            helixFolderBtn.setButtonText (roomy ? "WAVETABLES..." : "FOLDER...");
-            helixFolderBtn.setBounds (line.removeFromRight (charsW (helixFolderBtn.getButtonText().length()))); line.removeFromRight (gap * 3);
-            helixFolderBtn.setVisible (true);
-        }
-        const bool useLong = longW <= line.getWidth() + gap;
-        for (size_t k = 0; k < genTabs.size(); ++k)
-        {
-            const auto& nm = useLong ? genTabNames[k].first : genTabNames[k].second;
-            const int w = charsW (nm.length());
-            if (w > line.getWidth()) { r.removeFromTop (gap); line = r.removeFromTop (rowH); }
-            genTabs[k]->setButtonText (nm);
-            genTabs[k]->setBounds (line.removeFromLeft (w)); line.removeFromLeft (gap);
-            genTabs[k]->setToggleState (pageShown == 10 + (int) k, juce::dontSendNotification);
-            genTabs[k]->setVisible (true);
-        }
-        juce::ignoreUnused (shortW);
-        r.removeFromTop (gap * 2);
-    }
-    loadSampleBtn.setVisible (shownKey == kGrainKey);
-    if (generic) {}
-    else if (shownKey == kReeseKey || shownKey == kRomKey || shownKey == kMorphKey || shownKey == kAcidKey || (shownKey == kSubKey && subPages))
-    {
-        // REESE, ROM (and SUB when it needs them): the two pages' tabs on a line of their own
-        const bool sub = shownKey == kSubKey, romP = shownKey == kRomKey, mp = shownKey == kMorphKey, ac = shownKey == kAcidKey;
-        pageBtn[0].setButtonText (romP ? "TONES" : mp ? "MORPH" : ac ? "303" : "SOUND");
-        pageBtn[1].setButtonText (sub ? "OSC 2 + DRIVE" : romP ? "SOUND + FILTER" : mp ? "AMP + SPACE" : ac ? "DEVIL FISH" : "HOOVER + FILTER");
-        auto tabs = r.removeFromTop (rowH); r.removeFromTop (gap * 2);
-        if (romP)
-        {
-            // (v0.79) ROM: TONES, SOUND + FILTER, MORPH - and where its sounds are, ROM FOLDER..., at the right
-            const bool roomy = tabs.getWidth() >= charsW (8) + charsW (17) + charsW (7) + charsW (13) + gap * 6;
-            romFolderBtn.setButtonText (roomy ? "ROM FOLDER..." : "FOLDER...");
-            romFolderBtn.setBounds (tabs.removeFromRight (charsW (romFolderBtn.getButtonText().length()))); tabs.removeFromRight (gap * 3);
-            romFolderBtn.setVisible (true);
-            const bool shortTabs = ! roomy && tabs.getWidth() < charsW (8) + charsW (17) + charsW (7) + gap * 2;
-            pageBtn[1].setButtonText (shortTabs ? "SOUND" : "SOUND + FILTER");
-            pageBtn[2].setButtonText ("MORPH");
-            pageBtn[0].setBounds (tabs.removeFromLeft (charsW (5 + (shortTabs ? 0 : 3)))); tabs.removeFromLeft (gap);
-            pageBtn[1].setBounds (tabs.removeFromLeft (charsW (pageBtn[1].getButtonText().length()))); tabs.removeFromLeft (gap);
-            pageBtn[2].setBounds (tabs.removeFromLeft (charsW (5)));
-            for (int k = 0; k < 3; ++k) pageBtn[k].setToggleState (browsingTone < 0 && pageShown == (k == 2 ? 3 : k), juce::dontSendNotification);
-        }
-        else
-        {
-            pageBtn[0].setBounds (tabs.removeFromLeft (charsW (8))); tabs.removeFromLeft (gap);
-            pageBtn[1].setBounds (tabs.removeFromLeft (charsW (sub ? 15 : 17)));
-            for (int k = 0; k < 2; ++k) pageBtn[k].setToggleState (pageShown == k, juce::dontSendNotification);
-        }
-    }
-    else if (paged)
-    {
-        pageBtn[0].setButtonText ("GRAINS"); pageBtn[1].setButtonText ("LFOS + FILTER"); pageBtn[2].setButtonText ("AMP + FX");
-        Box* src = nullptr;
-        for (auto& b : boxes) if (b.page == 2) src = &b;
-        const int srcW = juce::jlimit (charsW (14), std::max (charsW (14), r.getWidth() / 2), charsW (22));
-        // (the SOURCE box ends with LOAD SAMPLE...: a sample straight into GRANULAR, as into any instrument)
-        // (beside SAMPLE's number when there's room, else a line of its own)
-        const Row* slotRow = nullptr;
-        for (const auto& rw : rows) if (rw.param == grain::SampleSlot) slotRow = &rw;
-        const int numW = slotRow != nullptr && slotRow->number ? slotRow->number->preferredWidth (px) : 0;
-        const bool beside = slotRow != nullptr && ! hidden (*slotRow) && numW + gap * 2 + charsW (14) <= srcW - gap * 4;
-        auto band = r.removeFromTop (std::max (title + rowH * 4 + gap * 5, src != nullptr ? boxHeight (*src, srcW) + (beside ? 0 : rowH + gap) : 0));
-        r.removeFromTop (gap * 2);
-        if (src != nullptr)
-        {
-            auto sa = band.removeFromRight (srcW);
-            place (*src, sa);
-            if (beside && slotRow != nullptr && slotRow->number)
-            {
-                auto nb = slotRow->number->getBounds();
-                loadSampleBtn.setBounds (nb.getRight() + gap * 2, nb.getY(), sa.reduced (gap * 2).getRight() - nb.getRight() - gap * 2, rowH);
-            }
-            else loadSampleBtn.setBounds (sa.reduced (gap * 2).removeFromBottom (rowH));
-            band.removeFromRight (gap * 3);
-        }
-        // the page tabs under the sound, beside the SOURCE box (no line of their own)
-        auto tabs = band.removeFromBottom (rowH); band.removeFromBottom (gap * 2);
-        waveArea = band.toFloat();
-        // (v0.84: three - GRAINS, LFOS + FILTER (MOD when narrow), AMP + FX)
-        const int w0 = charsW (6), w2 = charsW (8);
-        const int rest = tabs.getWidth() - w0 - w2 - gap * 2;
-        pageBtn[1].setButtonText (rest >= charsW (13) ? "LFOS + FILTER" : "MOD");
-        pageBtn[0].setBounds (tabs.removeFromLeft (w0)); tabs.removeFromLeft (gap);
-        pageBtn[2].setBounds (tabs.removeFromRight (w2)); tabs.removeFromRight (gap);
-        pageBtn[1].setBounds (tabs);
-        for (int k = 0; k < 3; ++k) pageBtn[k].setToggleState (pageShown == (k == 2 ? 3 : k), juce::dontSendNotification);
-    }
-    // (v0.79) the ROM browser: in place of the boxes
-    if (browsingTone >= 0)
-    {
-        for (auto& b : boxes)
-        {
-            b.area = {};
-            for (int ri : b.rowIndex)
-            {
-                auto& rw = rows[(size_t) ri];
-                for (juce::Component* c : { (juce::Component*) rw.slider.get(), (juce::Component*) rw.number.get(), (juce::Component*) rw.cycle.get(), (juce::Component*) rw.lever.get() }) if (c) c->setVisible (false);
-                for (auto& c : rw.choices) c->setVisible (false);
-            }
-        }
-        for (auto& tb : toneBtn) tb.setVisible (false);
-        for (auto& sb : sampleBtn) sb.setVisible (false);
-        romHeadArea = r.removeFromTop (rowH).toFloat(); r.removeFromTop (gap);
-        auto btns = r.removeFromBottom (rowH); r.removeFromBottom (gap * 2);
-        const int bw = (btns.getWidth() - gap * 3) / 4;
-        for (auto* b : { &romKeepBtn, &romCancelBtn, &romEmptyBtn, &romAgainBtn }) { b->setBounds (btns.removeFromLeft (bw)); btns.removeFromLeft (gap); b->setVisible (true); }
-        const int catW = juce::jlimit (charsW (10), std::max (charsW (10), r.getWidth() / 2), std::max (charsW (16), r.getWidth() * 2 / 5));
-        romCats->setBounds (r.removeFromLeft (catW)); r.removeFromLeft (gap * 3);
-        romSounds->setBounds (r);
-        romCats->setVisible (true); romSounds->setVisible (true);
-        return;
-    }
-    // the boxes not on the page shown: hidden
-    std::vector<Box*> shownBoxes;
-    for (auto& b : boxes)
-    {
-        const bool on = (! paged || b.page == pageShown || b.page == 2 || b.page == -1) && ! (b.display && dropDisplay);
-        if (on && b.page != 2) shownBoxes.push_back (&b);
-        if (! on) b.area = {};
-        for (int ri : b.rowIndex)
-        {
-            auto& rw = rows[(size_t) ri];
-            const bool show = on && ! hidden (rw);
-            for (juce::Component* c : { (juce::Component*) rw.slider.get(), (juce::Component*) rw.number.get(), (juce::Component*) rw.cycle.get(), (juce::Component*) rw.lever.get() }) if (c) c->setVisible (show);
-            for (auto& c : rw.choices) c->setVisible (show);
-        }
-    }
-    // the boxes in columns: as few as fit (but never so narrow that a slider has no room), each filled top to bottom
-    // (knobs: a column needs room for two of them at least - so up to four columns)
-    const int minColW = knobs ? (int) (px * 54) : charsW (16) + (int) (px * 24);
-    const int maxCols = juce::jlimit (1, knobs ? 4 : 3, (r.getWidth() + gap * 3) / (minColW + gap * 3));
-    int cols = 1, colW = r.getWidth();
-    for (int pass = 0; pass < 2; ++pass)
-    {
-        int total = 0;
-        for (const auto* b : shownBoxes) total += boxHeight (*b, colW) + gap * 2;
-        cols = juce::jlimit (1, maxCols, (int) std::ceil ((double) total / std::max (1, r.getHeight())) + (pass == 1 ? extraCols : 0));
-        colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
-    }
-    const int n = (int) shownBoxes.size();
-    std::vector<int> hs ((size_t) n);
-    std::vector<int> colOf ((size_t) n, 0), bestOf ((size_t) n, 0);
-    int best = std::numeric_limits<int>::max();
-    auto assignColumns = [&]
-    {
-        best = std::numeric_limits<int>::max();
-        // which column each box goes in: whatever makes the tallest column shortest (each column keeps the boxes' order;
-        // a few boxes, so every way is tried - first the boxes in order, so a tie keeps the natural reading order)
-        for (int k = 0; k < n; ++k) hs[(size_t) k] = boxHeight (*shownBoxes[(size_t) k], colW) + gap * 2;
-        auto score = [&]
-        {
-            int h[4] {};
-            for (int k = 0; k < n; ++k) h[colOf[(size_t) k]] += hs[(size_t) k];
-            return std::max ({ h[0], h[1], h[2], h[3] });
-        };
-        {
-            // in order first: a run per column, cut where the columns come out most even
-            int total = 0;
-            for (int x : hs) total += x;
-            int c = 0, acc = 0;
-            for (int k = 0; k < n; ++k)
-            {
-                if (c < cols - 1 && acc > 0 && acc + hs[(size_t) k] / 2 > total * (c + 1) / cols) ++c;
-                colOf[(size_t) k] = c; acc += hs[(size_t) k];
-            }
-            best = score(); bestOf = colOf;
-        }
-        if (cols > 1 && n <= (cols > 3 ? 9 : 12))
-        {
-            long combos = 1;
-            for (int k = 0; k < n; ++k) combos *= cols;
-            for (long m = 0; m < combos; ++m)
-            {
-                long q = m;
-                for (int k = 0; k < n; ++k) { colOf[(size_t) k] = (int) (q % cols); q /= cols; }
-                const int sc = score();
-                if (sc > best) continue;
-                // (as short: the one nearest the reading order - fewest boxes in an earlier column than one before them)
-                auto disorder = [&] (const std::vector<int>& co) { int d = 0; for (int x = 0; x < n; ++x) for (int y = x + 1; y < n; ++y) d += co[(size_t) x] > co[(size_t) y] ? 1 : 0; return d; };
-                if (sc < best || disorder (colOf) < disorder (bestOf)) { best = sc; bestOf = colOf; }
-            }
-        }
-
-    };
-    assignColumns();
-    // (UI-4, MUTATOR / POLAR) the column count that makes the tallest column shortest - fewer columns can win, because a box
-    // can't span columns and a narrow column makes its knob grid taller (MORPH's and GRAIN's pages were cut off with four
-    // narrow columns when two or three fitted). The retro skins keep their own rule, unchanged.
-    if (n > 0)
-    {
-        int bestCols = cols, bestScore = best;
-        std::vector<int> keepOf = bestOf;
-        for (int c = 1; c <= std::min (maxCols, n); ++c)
-        {
-            if (c == bestCols) continue;
-            cols = c; colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
-            assignColumns();
-            if (best < bestScore) { bestScore = best; bestCols = c; keepOf = bestOf; }
-        }
-        cols = bestCols; colW = (r.getWidth() - gap * 3 * (cols - 1)) / std::max (1, cols);
-        for (int k = 0; k < n; ++k) hs[(size_t) k] = boxHeight (*shownBoxes[(size_t) k], colW) + gap * 2;
-        best = bestScore; bestOf = keepOf;
-    }
-    std::vector<int> colY ((size_t) cols, r.getY());
-    for (int k = 0; k < n; ++k)
-    {
-        const int c = bestOf[(size_t) k];
-        const int h = hs[(size_t) k] - gap * 2;
-        place (*shownBoxes[(size_t) k], { r.getX() + c * (colW + gap * 3), colY[(size_t) c], colW, h });
-        colY[(size_t) c] += h + gap * 2;
-    }
-    // SUB that doesn't all fit (BEAT's rows on, a small window): OSC 2, 808 DROP and DRIVE go to a second page
-    if (shownKey == kSubKey && genTabNames.empty() && ! subPages && best - gap * 2 > r.getHeight())
-    {
-        subPages = relayout = true;
-        layoutOnce();
-        relayout = false;
-        return;
-    }
-    if (std::getenv ("PRV_LAYOUT_DEBUG") != nullptr)
-        std::fprintf (stderr, "layout %s dial %.0f cols %d best %d height %d colW %d boxes %d\n", shownKey.c_str(), knobDial, cols, best, r.getHeight(), colW, n);
-    // (a hardware panel: did it all fit? resized() tries the next size if not)
-    if (knobs && best - gap * 2 > r.getHeight()) lastFit = false;
-    juce::ignoreUnused (shrinking);
-}
-
-// (PW.7) POLAR's approved synth page: one heading line (the synth's name, its tabs, its preset and keys), then its sections as modules in rows
-// that fill the page, every dial one size. The display is in the first module, over its knobs or beside them. Every control, tab and key the
-// page has is still here.
 void EnginePage::layoutPolar()
 {
     namespace P = modern::polar;
@@ -1988,149 +1406,53 @@ void EnginePage::resized()
 
 void EnginePage::resizedInner()
 {
-    // a hardware panel: the biggest knobs that fit (with the display; then without it; then smaller), a column more
-    // when the boxes need it - the words always their size
-    const auto* ps = Theme::panelSkin (look);
-    if (! relayout) subPages = false; layoutPolar(); return;
-}
-
-void EnginePage::layoutDrums (juce::Rectangle<int> r)
-{
-    const float px = Theme::px;
-    const int gap = (int) std::max (2.0f, px), rowH = (int) (px * 11), title = (int) (px * 11);
-    for (auto& t : genTabs) t->setVisible (false);
-    for (auto& b : pageBtn) b.setVisible (false);
-    Box* out = nullptr;
-    std::vector<Box*> voices;
-    for (auto& b : boxes) { if (b.title == "OUTPUT") out = &b; else voices.push_back (&b); }
-    const int n = std::max (1, (int) voices.size());
-    // the bottom: a pad for every voice, the voice's display at the right
-    auto bottom = r.removeFromBottom ((int) (px * 30)); r.removeFromBottom (gap * 3);
-    // every voice in a column (OUTPUT the last) when there's room for the names; else four at a time (VOICES 1-4,
-    // 5-8, 9-12), each column two knobs wide
-    const bool halves = (r.getWidth() - gap * n) / (n + 1) < (int) (px * 30);
-    for (auto& h : drumHalf) h.setVisible (halves);
-    if (halves)
-    {
-        auto line = r.removeFromTop (rowH); r.removeFromTop (gap * 2);
-        for (int h = 0; h < 3; ++h)
-        {
-            drumHalf[h].setBounds (line.removeFromLeft ((int) (px * 6 * 11 + px * 4))); line.removeFromLeft (gap);
-            drumHalf[h].setToggleState (drumHalfShown == h, juce::dontSendNotification);
-        }
-    }
-    const int first = halves ? drumHalfShown * 4 : 0, count = halves ? std::max (0, std::min (4, n - first)) : n;
-    const int perRow = (halves ? 4 : n) + (out != nullptr ? 1 : 0);
-    const int colW = (r.getWidth() - gap * (perRow - 1)) / perRow;
-    const int across = halves ? 2 : 1, down = halves ? 3 : 5;
-    const int cellW = (colW - gap * (across - 1)) / across;
-    const bool values = halves;   // (six at a time: room for the values too)
-    auto cellH = [&] (float d) { return values ? PixSlider::knobHeight (px, 1, d) : PixSlider::knobHeightNoValue (px, d); };
-    // the dials as big as the columns and the height let them (the words stay their size)
-    float dial = 24.0f;
-    for (const float d : { 26.0f, 24.0f, 20.0f, 16.0f, 13.0f })
-    {
-        dial = d;
-        if (d * px <= (float) cellW - px * 2 && title + gap * 2 + down * (cellH (d) + gap) <= r.getHeight()) break;
-    }
-    auto column = [&] (Box& b, int colI, int acrossHere, int downHere)
-    {
-        const int x0 = r.getX() + colI * (colW + gap);
-        const juce::Rectangle<int> col (x0, r.getY(), colI == perRow - 1 ? r.getRight() - x0 : colW, r.getHeight());
-        b.area = col.toFloat();
-        const int y0 = col.getY() + title + gap * 2;
-        const int kh = cellH (dial);
-        const int cw = (col.getWidth() - gap * (acrossHere - 1)) / acrossHere;
-        const int spare = std::max (0, (col.getBottom() - y0) - downHere * (kh + gap)) / downHere;
-        int k = 0;
-        const int nk = (int) b.rowIndex.size();
-        for (int ri : b.rowIndex)
-        {
-            auto& rw = rows[(size_t) ri];
-            if (! rw.slider) continue;
-            rw.slider->dialPx = dial;
-            rw.slider->showValue = values;
-            const int cx = k % acrossHere, cy = k / acrossHere;
-            const bool lastOdd = acrossHere == 2 && k == nk - 1 && k % 2 == 0;   // (an odd last one: centred)
-            const int w = lastOdd ? col.getWidth() : cw;
-            const int x = lastOdd ? col.getX() : col.getX() + cx * (cw + gap);
-            rw.slider->setBounds (x, y0 + cy * (kh + gap + spare) + spare / 2, w, kh);
-            rw.slider->setVisible (true);
-            ++k;
-        }
-    };
-    for (int v = 0; v < (int) voices.size(); ++v)
-    {
-        auto& b = *voices[(size_t) v];
-        if (v < first || v >= first + count)
-        {
-            b.area = {};
-            for (int ri : b.rowIndex) if (auto& sl = rows[(size_t) ri].slider) sl->setVisible (false);
-            continue;
-        }
-        column (b, v - first, across, down);
-    }
-    if (out != nullptr) column (*out, perRow - 1, 1, (int) out->rowIndex.size());
-    // the pads, the display
-    drumDispArea = bottom.removeFromRight ((int) (px * 70)).toFloat();
-    bottom.removeFromRight (gap * 3);
-    padsArea = bottom.toFloat();
-    const int pn = std::max (1, (int) drumPads.size());
-    auto pr = bottom.reduced (gap * 2);
-    const int pw = (pr.getWidth() - gap * (pn - 1)) / pn;
-    for (int k = 0; k < pn && k < (int) drumPads.size(); ++k)
-    {
-        drumPads[(size_t) k]->setBounds (pr.getX() + k * (pw + gap), pr.getY(), k == pn - 1 ? pr.getRight() - (pr.getX() + k * (pw + gap)) : pw, pr.getHeight());
-        drumPads[(size_t) k]->setVisible (true);
-    }
+    if (! relayout) subPages = false;
+    layoutPolar();
 }
 
 // a box's title: its name, or what's in it (ROM's tones, PAD's sample layers), as much as fits the room the box has
 // (titleWidth measures in the type the title is drawn in)
-juce::String EnginePage::boxHead (const Box& b, const Theme::PanelSkin* ps, const std::function<float (const juce::String&)>& measure)
+juce::String EnginePage::boxHead (const Box& b, const std::function<float (const juce::String&)>& measure)
 {
     const float px = Theme::px;
-    std::optional<PixelFont::PanelType> panelType;   // (on a panel: measure the titles in the type they're drawn in)
-    if (ps != nullptr) panelType.emplace();
-        const auto titleWidth = [&] (const juce::String& c) { return measure ? measure (c) : ps != nullptr ? PixelFont::labelWidth (c, px) : PixelFont::textWidth (c, px); };
-        juce::String head = b.title;
-        // (ROM: a TONE's box says what's in it - "TONE 1: WND ACORD (3)", as much as fits)
-        if (shownKey == kRomKey && b.title.startsWith ("TONE "))
-        {
-            const int t = juce::jlimit (0, kRomTones - 1, b.title.getTrailingIntValue() - 1);
-            const auto& rb = inst().rom;
-            const int n = rb != nullptr ? rb->zonesOf (t) : 0;
-            const juce::String nm = n == 0 ? juce::String ("EMPTY") : juce::String (rb->toneName[(size_t) t]).toUpperCase();
-            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
-            for (const auto& c : { b.title + ": " + nm + (n > 0 ? " (" + juce::String (n) + ")" : juce::String()), b.title + ": " + nm, nm })
-                if (titleWidth (c) <= room) { head = c; break; }
-        }
-        // (PAD: a layer playing a sample says which - "SOURCE: BREATH", on SAMPLES "LAYER A: BREATH", "LAYER B: 05 STRINGS")
-        const int padL = shownKey == kPadKey ? padSampleBox (b.key) : -1;
-        const auto padV = padL >= 0 ? readBuiltinState (inst()) : std::vector<float>();
-        if (padL >= 0 && padV.size() >= (size_t) pad::Count && std::lround (padV[(size_t) pad::p (padL, pad::Wave)]) == pad::Sample)
-        {
-            const int l = padL;
-            const auto& v = padV;
-            const int slot = (int) std::lround (v[(size_t) pad::s (l, pad::SmpSlot)]);
-            const int from = slot == 0 ? proc.editorState.instrument : slot - 1;
-            juce::String nm = "NO SAMPLE";
-            if (from >= 0 && from < kMaxInstruments && ! proc.song.instruments[(size_t) from].data.empty())
-                nm = (slot == 0 ? juce::String() : hex2 (slot) + " ") + juce::String (proc.song.instruments[(size_t) from].name).toUpperCase();
-            const juce::String t = b.title;
-            const float room = b.area.getWidth() - px * (ps != nullptr ? 12 : 30);
-            const juce::String letter = t.startsWith ("LAYER ") ? t.getLastCharacters (1) + ": " + nm : nm;   // ("A: BREATH" - which layer, still)
-            for (const auto& c : { t + ": " + nm, letter, nm, t })
-                if (titleWidth (c) <= room) { head = c; break; }
-        }
-        else if (padL >= 0 && b.key.startsWith ("7:"))   // (its WAVE isn't SAMPLE: LOAD SAMPLE... makes it one)
-        {
-            for (const auto& c : { b.title + ": NOT A SAMPLE", b.title.getLastCharacters (1) + ": NOT A SAMPLE", b.title })
-                if (titleWidth (c) <= b.area.getWidth() - px * (ps != nullptr ? 12 : 30)) { head = c; break; }
-        }
-        return head;
+    const auto titleWidth = [&] (const juce::String& c) { return measure ? measure (c) : PixelFont::textWidth (c, px); };
+    juce::String head = b.title;
+    // (ROM: a TONE's box says what's in it - "TONE 1: WND ACORD (3)", as much as fits)
+    if (shownKey == kRomKey && b.title.startsWith ("TONE "))
+    {
+        const int t = juce::jlimit (0, kRomTones - 1, b.title.getTrailingIntValue() - 1);
+        const auto& rb = inst().rom;
+        const int n = rb != nullptr ? rb->zonesOf (t) : 0;
+        const juce::String nm = n == 0 ? juce::String ("EMPTY") : juce::String (rb->toneName[(size_t) t]).toUpperCase();
+        const float room = b.area.getWidth() - px * 30;
+        for (const auto& c : { b.title + ": " + nm + (n > 0 ? " (" + juce::String (n) + ")" : juce::String()), b.title + ": " + nm, nm })
+            if (titleWidth (c) <= room) { head = c; break; }
+    }
+    // (PAD: a layer playing a sample says which - "SOURCE: BREATH", on SAMPLES "LAYER A: BREATH", "LAYER B: 05 STRINGS")
+    const int padL = shownKey == kPadKey ? padSampleBox (b.key) : -1;
+    const auto padV = padL >= 0 ? readBuiltinState (inst()) : std::vector<float>();
+    if (padL >= 0 && padV.size() >= (size_t) pad::Count && std::lround (padV[(size_t) pad::p (padL, pad::Wave)]) == pad::Sample)
+    {
+        const int l = padL;
+        const auto& v = padV;
+        const int slot = (int) std::lround (v[(size_t) pad::s (l, pad::SmpSlot)]);
+        const int from = slot == 0 ? proc.editorState.instrument : slot - 1;
+        juce::String nm = "NO SAMPLE";
+        if (from >= 0 && from < kMaxInstruments && ! proc.song.instruments[(size_t) from].data.empty())
+            nm = (slot == 0 ? juce::String() : hex2 (slot) + " ") + juce::String (proc.song.instruments[(size_t) from].name).toUpperCase();
+        const juce::String t = b.title;
+        const float room = b.area.getWidth() - px * 30;
+        const juce::String letter = t.startsWith ("LAYER ") ? t.getLastCharacters (1) + ": " + nm : nm;   // ("A: BREATH" - which layer, still)
+        for (const auto& c : { t + ": " + nm, letter, nm, t })
+            if (titleWidth (c) <= room) { head = c; break; }
+    }
+    else if (padL >= 0 && b.key.startsWith ("7:"))   // (its WAVE isn't SAMPLE: LOAD SAMPLE... makes it one)
+    {
+        for (const auto& c : { b.title + ": NOT A SAMPLE", b.title.getLastCharacters (1) + ": NOT A SAMPLE", b.title })
+            if (titleWidth (c) <= b.area.getWidth() - px * 30) { head = c; break; }
+    }
+    return head;
 }
-
 
 // (UI-4) the page under MUTATOR / POLAR: the design system's window, plates, section titles, screens and keys, in the same
 // boxes the vintage panel uses (so every control keeps its place, its parameter and its behaviour). No wood, cream, membrane,
@@ -2172,7 +1494,7 @@ void EnginePage::paintModern (juce::Graphics& g)
         if (tagline.isNotEmpty() && juce::GlyphArrangement::getStringWidth (small, tagline) + px * 4 < ta.getWidth())
             M::paint::text (g, T.caps (tagline), ta, small, T.muted, juce::Justification::centredLeft, T.letterSpacing);
     }
-    for (const auto& b : boxes) if (! b.area.isEmpty() && ! b.display) { M::polar::module (g, b.area, T); M::polar::moduleHeading (g, b.area.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, boxHead (b, nullptr, [&] (const juce::String& c) { return juce::GlyphArrangement::getStringWidth (T.label (M::polar::css (14)), c.toUpperCase()); }).toUpperCase()); }
+    for (const auto& b : boxes) if (! b.area.isEmpty() && ! b.display) { M::polar::module (g, b.area, T); M::polar::moduleHeading (g, b.area.withHeight (T.s (33)).reduced (T.s (9), 0).translated (0, T.s (2)), T, boxHead (b, [&] (const juce::String& c) { return juce::GlyphArrangement::getStringWidth (T.label (M::polar::css (14)), c.toUpperCase()); }).toUpperCase()); }
     for (const auto& b : boxes) if (! b.area.isEmpty() && b.display) paintDisplay (g, b.area);
     const auto titleFont = T.label (px * 7.0f);
     const auto measure = [&] (const juce::String& c) { return juce::GlyphArrangement::getStringWidth (titleFont, T.caps (c)) * (1.0f + T.letterSpacing * 0.1f); };
@@ -2239,7 +1561,6 @@ void EnginePage::paint (juce::Graphics& g)
     paintModern (g); return;
 }
 
-
 // (v1.01 II) a control's setting, by name (the nth of that name: ROM's TONE 2 LEVEL is LEVEL, 1)
 float EnginePage::vraw (const char* name, int nth) const
 {
@@ -2259,40 +1580,9 @@ float EnginePage::vnorm (const char* name, int nth) const
     return 0.0f;
 }
 
-juce::Image EnginePage::woodGrain (int w, int h)
-{
-    // walnut: dark and light streaks running down the cheek, a few knots of darker grain (made once per size)
-    static juce::Image img;
-    if (img.isValid() && img.getWidth() == w && img.getHeight() == h) return img;
-    img = juce::Image (juce::Image::RGB, std::max (1, w), std::max (1, h), false);
-    juce::Random rnd (1984);
-    std::vector<float> streak ((size_t) std::max (1, w));
-    float acc = 0;
-    for (auto& v : streak) { acc = acc * 0.82f + (rnd.nextFloat() - 0.5f); v = acc; }
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
-        {
-            const float wave = std::sin ((float) y * 0.018f + streak[(size_t) x] * 2.2f + (float) x * 0.35f);
-            const float fine = std::sin ((float) y * 0.11f + (float) x * 1.7f + streak[(size_t) x] * 6.0f) * 0.25f;
-            const float t = juce::jlimit (0.0f, 1.0f, 0.5f + 0.32f * wave + 0.18f * fine + 0.12f * streak[(size_t) x]);
-            const float edge = 1.0f - 0.35f * std::pow (std::abs ((float) x / std::max (1, w - 1) - 0.5f) * 2.0f, 3.0f);
-            const auto c = juce::Colour (0xff3e2210).interpolatedWith (juce::Colour (0xff8a5530), t);
-            img.setPixelAt (x, y, c.withMultipliedBrightness (edge));
-        }
-    return img;
-}
-
 void EnginePage::paintDisplay (juce::Graphics& g, juce::Rectangle<float> area)
 {
     const float px = Theme::px;
-    const auto* ps = Theme::panelSkin (look);
-    int kind = ps != nullptr ? ps->display : 0;
-    if (shownKey == kMorphKey || shownKey == kCraftyKey) kind = 3;
-    struct Look { juce::uint32 bg, fg, grid; };
-    static const Look looks[] = { { 0xff04140a, 0xff5cff8a, 0xff0f3a1e }, { 0xff140b02, 0xffffb43a, 0xff3a2408 },
-                                  { 0xffa8c27c, 0xff1b2a10, 0xff90a866 }, { 0xff041218, 0xff4fe8ff, 0xff0d3442 } };
-    const auto L = looks[juce::jlimit (0, 3, kind)];
-    const auto* her = heritage::materialOn (*this);                // (Beta 2: the synth's own display, in its glass)
     const auto& T = prv::ui::modern::live();
     const juce::Colour bg (T.screen),
                        fg (T.accent),

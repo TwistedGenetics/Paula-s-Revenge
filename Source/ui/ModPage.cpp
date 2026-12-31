@@ -140,7 +140,6 @@ ModPage::~ModPage() = default;
 
 Modulator& ModPage::cur() { return proc.song.mixer.mods.mod[juce::jlimit (0, kMods - 1, sel)]; }
 
-bool ModPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
 bool ModPage::amountIsKnob (int k) const { return k >= 0 && k < kModRoutes && rows[k]->knob.isVisible() && ! rows[k]->amount.isVisible() && rows[k]->knob.rotary; }
 bool ModPage::paramIsKnob (int i) const { return i >= 0 && i < kModParams && param[i]->isVisible() && param[i]->rotary && param[i]->dialPx == MixerPage::fxDialUnits; }
 

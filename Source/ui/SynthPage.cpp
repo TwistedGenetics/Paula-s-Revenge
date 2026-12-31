@@ -90,7 +90,6 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     utility.onChanged = [this] { if (onChanged) onChanged(); };
     utility.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     addChildComponent (utility);
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 

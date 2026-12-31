@@ -991,7 +991,6 @@ juce::String TablePage::helpFor() const
     }
 }
 
-bool TablePage::pol() const { return modern::live().polar() && modern::appliesTo (*this); }
 
 // (PW.7) the approved TABLE: the instrument's table as wide as the page, or TABLE BANK - the bank at the left, its table at the right
 void TablePage::layoutPolar()

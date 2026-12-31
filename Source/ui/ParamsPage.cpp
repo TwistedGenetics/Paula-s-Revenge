@@ -131,7 +131,6 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     utility.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     addAndMakeVisible (utility);
     addChildComponent (fxRow);   // (not shown: the instrument's EQ and effects have their own EQ/FX button on the instruments panel)
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -633,26 +632,6 @@ void ParamsPage::resized()
     layoutPolar (getLocalBounds()); return;
 }
 
-void ParamsPage::drawEnvelope (juce::Graphics& g, juce::Rectangle<float> area, const Envelope& e, bool active)
-{
-    if (area.getHeight() < 20) return;
-    const auto& sk = Theme::skin;
-    g.setColour (sk.bg);
-    g.fillRect (area);
-    const float total = e.attack + e.decay + 0.4f + e.release;
-    auto x = [&] (float t) { return area.getX() + area.getWidth() * t / total; };
-    auto y = [&] (float lv) { return area.getBottom() - 3.0f - (area.getHeight() - 6.0f) * lv; };
-    juce::Path p;
-    p.startNewSubPath (x (0), y (0));
-    p.lineTo (x (e.attack), y (1));
-    p.lineTo (x (e.attack + e.decay), y (e.sustain));
-    p.lineTo (x (e.attack + e.decay + 0.4f), y (e.sustain));
-    p.lineTo (x (total), y (0));
-    g.setColour (active ? sk.track[2] : sk.dim);
-    g.strokePath (p, juce::PathStrokeType (std::max (2.0f, Theme::px * 0.75f)));
-    Theme::bevel (g, area, false, 1.0f, Theme::palFor (*this));
-}
-
 void ParamsPage::paint (juce::Graphics& g)
 {
     const float px = Theme::px;
@@ -719,12 +698,6 @@ void ParamsPage::fitModelText()
 }
 
 // ---- (Mac feedback MF-006; POLAR) the page in POLAR's built-in FX design
-bool ParamsPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
-
-std::vector<PixSlider*> ParamsPage::pageSliders()
-{
-    return { &atk, &dec, &sus, &rel, &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar, &fAtk, &fDec, &fSus, &fRel, &pan };
-}
 
 std::vector<juce::Component*> ParamsPage::polarControls()
 {

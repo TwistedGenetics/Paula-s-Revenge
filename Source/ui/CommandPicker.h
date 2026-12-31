@@ -53,7 +53,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;             // (PW.7) the approved window: over the whole app, the page behind it darkened
     void paintPolar (juce::Graphics&);
     juce::Rectangle<float> window() const;   // the window itself, in this component
     juce::String place;           // "TRK 01 / ROW 11 / FX": where it goes, at the right of its heading
@@ -79,6 +78,5 @@ private:
     bool opening = false;
     void nudge (int part, int by);
     void typeDigit (int hex);
-    static juce::StringArray wrap (const juce::String& text, int chars);
 };
 } // namespace prv::ui

@@ -501,7 +501,6 @@ void SampleBrowser::resized()
     layoutPolar(); return;
 }
 
-bool SampleBrowser::pol() const { return PixelFont::polar && modern::live().polar(); }
 juce::String SampleBrowser::sizeText (const juce::File& f)
 { const auto kb = f.getSize() / 1024; return kb >= 1024 ? juce::String (kb / 1024.0, 1) + " MB" : juce::String (kb) + " KB"; }
 void SampleBrowser::setFilter (const juce::String& t)

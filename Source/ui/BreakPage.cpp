@@ -24,7 +24,6 @@ namespace
 
 BreakPage::BreakPage (PaulaProcessor& p) : proc (p)
 {
-    Theme::markDarkPage (*this);
     setWantsKeyboardFocus (true);
     setOpaque (true);
     for (auto* b : { &closeBtn, &insDown, &insUp, &autoBtn, &evenBtn, &sensDown, &sensUp, &barsDown, &barsUp, &trackDown, &trackUp,

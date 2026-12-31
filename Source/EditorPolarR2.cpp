@@ -18,7 +18,7 @@
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
 #include "ui/modern/PolarPaint.h"
-#include "ui/modern/ModernMainPreview.h"
+#include "ui/modern/RowFit.h"
 #include "ChordPrefs.h"
 
 namespace md = prv::ui::modern;
@@ -448,7 +448,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         audioBtn.getProperties().set ("prvPlain", true);
         const float aw = textW ("AUDIO  A1200", 14) + S (20);
         put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
-        skinBtn.setVisible (false);   // (POLAR only, owner, 27 Dec 2026: nothing to choose; CRT is in the menu)
         rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
         viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
         const float fw = keyW (fullBtn, 11, 7);
@@ -464,7 +463,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     mr.patternBar = mr.patternFoot = {};
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);
-    polarR2 = true;
     syncPlayKeys();   // (MF-003)
     main = juce::Rectangle<float> (S (9), mainTop, W - S (18), H - S (44) - mainTop).toNearestInt();
 }

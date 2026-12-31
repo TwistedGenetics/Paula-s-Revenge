@@ -78,7 +78,6 @@ void ChordPicker::pick (int row)
     else if (row == (int) slotRows.size() + 1) { if (onCommands) onCommands(); }
 }
 
-bool ChordPicker::pol() const { return PixelFont::polar && modern::live().polar(); }
 juce::Rectangle<float> ChordPicker::window() const { return modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box; }
 
 void ChordPicker::paint (juce::Graphics& g)

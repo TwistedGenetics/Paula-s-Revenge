@@ -179,34 +179,12 @@ int DeviceModPanel::heightFor (int width) const
     return std::max (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + body);
 }
 
-int DeviceModPanel::rowHeight() const
-{
-    const float px = Theme::px;
-    if (shownTabs.empty() || folded) return preferredHeight();
-    return std::min (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + (int) cellH (px, kModDialMin));
-}
-
 int DeviceModPanel::minimumHeight() const
 {
     const float px = Theme::px;
     if (shownTabs.empty() || folded) return preferredHeight();
     const int gap = (int) std::max (2.0f, px * 1.5f);
     return std::min (preferredHeight(), (int) (px * 4) + (int) (px * 11) + (int) (px * 3) + 2 * (int) cellH (px, kModDialMin) + gap);
-}
-
-int DeviceModPanel::preferredWidth() const
-{
-    // the header's keys as resized() sizes them, with its gaps and the border's inset
-    const float px = Theme::px;
-    const int gap = (int) std::max (2.0f, px * 1.5f);
-    auto charsW = [px] (int chars, float scale) { return (int) (px * 5.2f * chars * scale + px * 4); };
-    int w = (int) (px * 6) + charsW (1, 1.0f) + gap;
-    if (modBtn.isVisible()) w += charsW (6, 0.8f) + gap;
-    if (bypassBtn.isVisible()) w += charsW (6, 0.8f) + gap * 2;
-    if (gateShown) w += charsW (10, 0.8f) + gap * 2;
-    for (auto t : shownTabs) w += charsW (tabBtn[(int) t]->getButtonText().length(), 0.8f) + gap;
-    if (otherBtn.isVisible()) w += charsW (6, 0.8f) + gap;   // (item 33: MORE n)
-    return w;
 }
 
 void DeviceModPanel::setCollapsed (bool f)

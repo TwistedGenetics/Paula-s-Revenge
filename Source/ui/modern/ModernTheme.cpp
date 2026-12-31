@@ -13,8 +13,6 @@ namespace
     {
         return juce::Typeface::createSystemTypefaceFor (data, size);
     }
-    juce::Typeface::Ptr montserratBold()   { static auto t = typeface (PrvFonts::MontserratBold_ttf, PrvFonts::MontserratBold_ttfSize); return t; }
-    juce::Typeface::Ptr montserratMedium() { static auto t = typeface (PrvFonts::MontserratMedium_ttf, PrvFonts::MontserratMedium_ttfSize); return t; }
     juce::Typeface::Ptr barlow()           { static auto t = typeface (PrvFonts::BarlowCondensedSemiBold_ttf, PrvFonts::BarlowCondensedSemiBold_ttfSize); return t; }
     juce::Typeface::Ptr jetbrains()        { static auto t = typeface (PrvFonts::JetBrainsMonoBold_ttf, PrvFonts::JetBrainsMonoBold_ttfSize); return t; }
     juce::Font fontOf (juce::Typeface::Ptr t, float h) { return juce::Font (juce::FontOptions (t).withHeight (h)); }
@@ -34,81 +32,41 @@ juce::Font Tokens::labelLight (float h) const
 }
 juce::Font Tokens::mono (float h) const { return fontOf (jetbrains(), s (h)); }
 
-Tokens Tokens::make (Look look, float scale)
+Tokens Tokens::make (float scale)
 {
     Tokens t;
-    t.look = look; t.scale = scale;
-    if (look == Look::Mutator)
-    {
-        t.window = c (0xff0d0d0d); t.windowLift = c (0xff0d0d0d);
-        t.plate = c (0xff151515); t.plateTop = c (0xff1b1b1b); t.plateFoot = c (0xff111111); t.plateRim = c (0xff262626); t.edge = c (0xff3a3a3a);
-        t.keyTop = c (0xff2a2a2a); t.keyMid = c (0xff1c1c1c); t.keyFoot = c (0xff161616); t.keyEdge = c (0xff3a3a3a);
-        t.text = c (0xfff2f4f3); t.muted = c (0xff9fb0c0); t.dim = c (0xff5d6b7c); t.disabledText = c (0xff5a6470); t.fieldLabel = c (0xff9fb0c0);
-        t.screen = c (0xff081120); t.screenTop = c (0xff0e1a2c); t.well = c (0xff081120); t.wellEdge = c (0xff2b2b2b);
-        t.dropdown = c (0xff0e1a2c); t.grid = c (0xff16243a); t.track = c (0xff1d2c40); t.bezel = c (0xff0b0b0b);
-        t.accent = c (0xff7ee08a); t.accentDeep = c (0xff1f5a2a); t.second = c (0xff3fd0d8); t.mod = c (0xff3fd0d8);
-        t.hot = c (0xffff6f61); t.amber = c (0xffffb23f); t.rim = c (0xff7ee08a); t.ice = c (0xffd8ffe0);
-        t.onTop = c (0xff24482d); t.onFoot = c (0xff11261a); t.onRim = c (0xff7ee08a);
-        t.onBTop = c (0xff17393d); t.onBFoot = c (0xff102a2e); t.onBRim = c (0xff3fd0d8);
-        t.recTop = c (0xff4a1d1a); t.recFoot = c (0xff2a1210); t.recRim = c (0xffff6f61);
-        t.sliderFrom = c (0xff7ee08a); t.sliderTo = c (0xff3fd0d8);
-        t.specFrom = c (0xff7ee08a); t.specTo = c (0xff3fd0d8);
-        const juce::uint32 tc[8] = { 0xff7ee08a, 0xff3fd0d8, 0xffff8a3d, 0xffff5faa, 0xffffcd3c, 0xffad7bff, 0xffff4fe0, 0xff5b8cff };
-        for (int i = 0; i < 16; ++i) t.trackColour[i] = c (tc[i & 7]);
-        t.plateRadius = 7; t.keyRadius = 6; t.wellRadius = 5;
-        t.letterSpacing = 0; t.uppercaseLabels = false;
-    }
-    else
-    {
-        // (PW.7) the approved reference's own colours (docs/design/approved-polar-v3-2026-12-25)
-        t.window = pc (0xff151a22); t.windowLift = pc (0xff151a22);
-        t.plate = pc (0xff202630); t.plateTop = pc (0xff252d38); t.plateFoot = pc (0xff1b222b); t.plateRim = pc (0xff394b58); t.edge = pc (0xff394b58);
-        t.keyTop = pc (0xff34434e); t.keyMid = pc (0xff27333e); t.keyFoot = pc (0xff202832); t.keyEdge = pc (0xff465866);
-        t.text = pc (0xffdce6ee); t.muted = pc (0xffa3b0bc); t.dim = pc (0xff657783); t.disabledText = pc (0xff6d7986); t.fieldLabel = pc (0xffb5c5cf);
-        t.screen = pc (0xff121922); t.screenTop = pc (0xff121922); t.well = pc (0xff121922); t.wellEdge = pc (0xff445364);
-        t.dropdown = pc (0xff121922); t.grid = pc (0xff263442); t.track = pc (0xff10161f); t.bezel = pc (0xff121820);
-        t.accent = pc (0xff39c5f0); t.accentDeep = pc (0xff173b4d); t.second = pc (0xff31d3f7); t.mod = pc (0xffb391fa);
-        t.hot = pc (0xffff5971); t.amber = pc (0xfff2c14e); t.rim = pc (0xff32d0f1); t.ice = pc (0xffd3f6ff);
-        t.onTop = pc (0xff173b4d); t.onFoot = pc (0xff15313e); t.onRim = pc (0xff32d0f1);
-        t.onBTop = pc (0xff173b4d); t.onBFoot = pc (0xff15313e); t.onBRim = pc (0xff32d0f1);
-        t.recTop = pc (0xff612b3c); t.recFoot = pc (0xff35222d); t.recRim = pc (0xffff5971);
-        t.sliderFrom = pc (0xff27b8ee); t.sliderTo = pc (0xff3dc6f2);
-        t.specFrom = pc (0xff27b8ee); t.specTo = pc (0xff5ecded);
-        const juce::uint32 tc[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
-        for (int i = 0; i < 16; ++i) t.trackColour[i] = scheme::track (i, tc[i & 7]);
-        t.plateRadius = 5; t.keyRadius = 4; t.wellRadius = 3;
-        t.letterSpacing = 0.025f; t.uppercaseLabels = true;
-    }
+    t.scale = scale;
+    // (PW.7) the approved reference's own colours (docs/design/approved-polar-v3-2026-12-25)
+    t.window = pc (0xff151a22); t.windowLift = pc (0xff151a22);
+    t.plate = pc (0xff202630); t.plateTop = pc (0xff252d38); t.plateFoot = pc (0xff1b222b); t.plateRim = pc (0xff394b58); t.edge = pc (0xff394b58);
+    t.keyTop = pc (0xff34434e); t.keyMid = pc (0xff27333e); t.keyFoot = pc (0xff202832); t.keyEdge = pc (0xff465866);
+    t.text = pc (0xffdce6ee); t.muted = pc (0xffa3b0bc); t.dim = pc (0xff657783); t.disabledText = pc (0xff6d7986); t.fieldLabel = pc (0xffb5c5cf);
+    t.screen = pc (0xff121922); t.screenTop = pc (0xff121922); t.well = pc (0xff121922); t.wellEdge = pc (0xff445364);
+    t.dropdown = pc (0xff121922); t.grid = pc (0xff263442); t.track = pc (0xff10161f); t.bezel = pc (0xff121820);
+    t.accent = pc (0xff39c5f0); t.accentDeep = pc (0xff173b4d); t.second = pc (0xff31d3f7); t.mod = pc (0xffb391fa);
+    t.hot = pc (0xffff5971); t.amber = pc (0xfff2c14e); t.rim = pc (0xff32d0f1); t.ice = pc (0xffd3f6ff);
+    t.onTop = pc (0xff173b4d); t.onFoot = pc (0xff15313e); t.onRim = pc (0xff32d0f1);
+    t.onBTop = pc (0xff173b4d); t.onBFoot = pc (0xff15313e); t.onBRim = pc (0xff32d0f1);
+    t.recTop = pc (0xff612b3c); t.recFoot = pc (0xff35222d); t.recRim = pc (0xffff5971);
+    t.sliderFrom = pc (0xff27b8ee); t.sliderTo = pc (0xff3dc6f2);
+    t.specFrom = pc (0xff27b8ee); t.specTo = pc (0xff5ecded);
+    const juce::uint32 tc[8] = { 0xff55c8e8, 0xffa7a5f3, 0xffaf9fed, 0xff7bd6bd, 0xffefa3cc, 0xfff0c375, 0xff72cdd0, 0xffe89bb9 };
+    for (int i = 0; i < 16; ++i) t.trackColour[i] = scheme::track (i, tc[i & 7]);
+    t.plateRadius = 5; t.keyRadius = 4; t.wellRadius = 3;
+    t.letterSpacing = 0.025f; t.uppercaseLabels = true;
     return t;
 }
 
-const Tokens& Tokens::get (Look look)
+const Tokens& Tokens::get()
 {
-    static const Tokens m = make (Look::Mutator, 1.0f);
-    static Tokens p = make (Look::Polar, 1.0f); static scheme::Scheme of = scheme::current();
-    if (! (of == scheme::current())) { p = make (Look::Polar, 1.0f); of = scheme::current(); }   // (PW.9: another colour scheme)
-    return look == Look::Polar ? p : m;
+    static Tokens p = make (1.0f); static scheme::Scheme of = scheme::current();
+    if (! (of == scheme::current())) { p = make (1.0f); of = scheme::current(); }   // (PW.9: another colour scheme)
+    return p;
 }
 
-Tokens& live() { static Tokens t = Tokens::make (Look::Mutator, 1.0f); return t; }
-void setLive (Look l, float scale) { if (live().look != l || live().scale != scale) live() = Tokens::make (l, scale); }
-void remakeLive() { live() = Tokens::make (live().look, live().scale); }
-bool appliesTo (const juce::Component& c)
-{
-    if (! Theme::skin.custom()) return false;
-    // (NEW-092: asked thousands of times a paint; each name was looked up afresh every time - a fifth of the pattern page's painting)
-    static const juce::Identifier host ("prvHost"), instrument ("prvInstrument"), modernId ("prvModern");
-    const bool heritage = Theme::skin.heritage();
-    for (auto* p = &c; p != nullptr; p = p->getParentComponent())
-    {
-        // (Beta 2) HERITAGE: a built-in synth's own panel is drawn as its hardware (heritage::), not the modern way - except
-        // the page's host keys along the top (marked prvHost), which stay the host's
-        if (heritage && p->getProperties().contains (host)) return true;
-        if (heritage && p->getProperties().contains (instrument)) return false;
-        if (const auto* v = p->getProperties().getVarPointer (modernId)) return (bool) *v;
-    }
-    return live().polar();   // (PW.7: every page of POLAR is the approved design; MUTATOR keeps its marked ones)
-}
+Tokens& live() { static Tokens t = Tokens::make (1.0f); return t; }
+void setLive (float scale) { if (live().scale != scale) live() = Tokens::make (scale); }
+void remakeLive() { live() = Tokens::make (live().scale); }
 juce::String symbols (const juce::String& s)
 {
     juce::String o;
@@ -160,15 +118,6 @@ void window (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t)
     g.fillAll (t.window); juce::ignoreUnused (r); return;
 }
 
-static void shadowUnder (juce::Graphics& g, juce::Rectangle<float> r, float radius, float depth, float alpha)
-{
-    for (int k = 3; k >= 1; --k)
-    {
-        g.setColour (juce::Colours::black.withAlpha (alpha / (float) (k + 1)));
-        g.fillRoundedRectangle (r.translated (0, depth * 0.5f).expanded (depth * (float) k * 0.5f), radius + depth * (float) k * 0.5f);
-    }
-}
-
 void sectionTitle (juce::Graphics& g, juce::Rectangle<float> row, const Tokens& t, const juce::String& title)
 {
     polar::moduleHeading (g, row, t, title); return;
@@ -185,18 +134,6 @@ juce::Rectangle<float> plate (juce::Graphics& g, juce::Rectangle<float> r, const
 void well (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, bool screen, bool focus)
 {
     polar::field (g, r, t, focus); juce::ignoreUnused (screen); return;
-}
-
-static juce::Path keyShape (juce::Rectangle<float> r, float rad, bool angled, float slant)
-{
-    juce::Path p;
-    if (! angled) { p.addRoundedRectangle (r, rad); return p; }
-    p.startNewSubPath (r.getX() + slant, r.getY());
-    p.lineTo (r.getRight(), r.getY());
-    p.lineTo (r.getRight() - slant, r.getBottom());
-    p.lineTo (r.getX(), r.getBottom());
-    p.closeSubPath();
-    return p.createPathWithRoundedCorners (rad);
 }
 
 void key (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, const juce::String& label, bool on, KeyKind kind, State st,
@@ -252,29 +189,6 @@ void hslider (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, floa
     g.setColour (juce::Colours::black.withAlpha (0.4f * a0)); g.fillEllipse (th.translated (0, 1).expanded (0.5f));
     g.setColour (t.accent.interpolatedWith (pc (0xffffffff), st.hover || st.pressed ? 0.35f : 0.12f).withMultipliedAlpha (a0)); g.fillEllipse (th);
     return;
-}
-
-// (Mac feedback MF-002) where a fader's cap and scale sit at a fit: the same sums as fader() below
-void faderGeometry (juce::Rectangle<float> r, const Tokens& t, bool showScale, float f, float& scaleRight, float& capL, float& capR)
-{
-    const float scaleW = showScale ? std::max (r.getWidth() * 0.42f, t.s (34.0f * f)) : 0.0f;
-    scaleRight = r.getX() + scaleW;
-    const float cx = (scaleRight + r.getRight()) * 0.5f, half = t.s (15.0f * f);
-    capL = cx - half; capR = cx + half;
-}
-
-float faderFit (juce::Rectangle<float>& r, const Tokens& t, float plateLeft, bool showScale)
-{
-    float sr = 0, l = 0, rr = 0;
-    faderGeometry (r, t, showScale, 1.0f, sr, l, rr);
-    // (cleared the meter as drawn at full size - within the 1.5 units 1-8 and 9-16 have always touched it by - and its marks:
-    // nothing changes)
-    if (rr <= plateLeft + t.s (1.5f) && (! showScale || l >= sr - t.s (0.5f))) return 1.0f;
-    // too narrow (POLAR's ALL 16): the fader's room ends 3 units before the meter's plate, and the cap, channel and scale shrink
-    // together until the cap has a gap to the marks and the room's end - the scale's width plus the cap and its two gaps: 68 units
-    // at full size
-    r = r.withRight (std::min (r.getRight(), plateLeft - t.s (3)));
-    return juce::jlimit (0.3f, 1.0f, r.getWidth() / t.s (showScale ? 68.0f : 34.0f));
 }
 
 void fader (juce::Graphics& g, juce::Rectangle<float> r, const Tokens& t, float value01, float unity01, State st, bool showScale, float fit)

@@ -25,7 +25,6 @@ SamplePage::SamplePage (PaulaProcessor& p) : proc (p)
     getProperties().set ("prvModern", true);   // (Beta 2: drawn in the MUTATOR / POLAR design system under those skins)
     setWantsKeyboardFocus (true);
     setOpaque (true);
-    Theme::markDarkPage (*this);
 
     closeBtn.onClick = [this] { if (onClose) onClose(); };
     settingsBtn.onClick = [this] { if (onAudioSettings) onAudioSettings(); else status ("AUDIO/MIDI SETTINGS: IN THE APP MENU"); };
@@ -406,7 +405,6 @@ juce::String SamplePage::stateText() const
 }
 
 // ---------------------------------------------------------------- drawing
-bool SamplePage::pol() const { return PixelFont::polar && modern::live().polar(); }
 
 // (PW.7) the approved RECORD SAMPLE: SOURCE, SAMPLER and CHANNELS side by side, then the level, the take and what is done with it
 void SamplePage::layoutPolar()
@@ -490,43 +488,6 @@ void SamplePage::paintPolar (juce::Graphics& g)
 void SamplePage::paint (juce::Graphics& g)
 {
     paintPolar (g); return;
-}
-
-void SamplePage::drawMeter (juce::Graphics& g, juce::Rectangle<float> area)
-{
-    const auto& pal = Theme::palFor (*this);
-    const float px = Theme::px;
-    const float labelW = px * PixelFont::kCellW * 2;
-    const float clipW = px * PixelFont::kCellW * 5;
-    const float barH = (area.getHeight() - px * 2) / 2.0f;
-    const auto c = Theme::skin.track[3];
-    int i = 0;
-    for (auto [lvl, hold, nm] : { std::tuple<float, float, const char*> { meterL, holdL, "L" }, { meterR, holdR, "R" } })
-    {
-        auto row = juce::Rectangle<float> (area.getX(), area.getY() + (float) i++ * (barH + px * 2), area.getWidth(), barH);
-        PixelFont::drawLeft (g, nm, row.removeFromLeft (labelW), px, pal.ink);
-        auto clip = row.removeFromRight (clipW);
-        row.removeFromRight (px * 2);
-        g.setColour (Theme::skin.bg);
-        g.fillRect (row);
-        const float f = toFrac (lvl);
-        g.setColour (f > 0.985f ? Theme::skin.hot : c);
-        g.fillRect (row.withWidth (row.getWidth() * f));
-        g.setColour (pal.ink);
-        g.fillRect (row.getX() + row.getWidth() * toFrac (hold) - 1.0f, row.getY(), 2.0f, row.getHeight());
-        // THRESHOLD: its level as a line
-        if (trigger == RecTrigger::Threshold)
-        {
-            g.setColour (Theme::skin.hot);
-            const float tx = row.getX() + row.getWidth() * ((thresholdDb + 60.0f) / 60.0f);
-            g.fillRect (tx - px * 0.5f, row.getY() - px, px, row.getHeight() + px * 2);
-        }
-        Theme::bevel (g, row, false, std::max (1.0f, px * 0.5f), pal);
-        // the clip light
-        g.setColour (clipCount > 0 ? Theme::skin.hot : Theme::skin.bg);
-        g.fillRect (clip);
-        PixelFont::drawCentred (g, "CLIP", clip, px, clipCount > 0 ? juce::Colours::white : pal.faint);
-    }
 }
 
 void SamplePage::drawWave (juce::Graphics& g, juce::Rectangle<float> area)

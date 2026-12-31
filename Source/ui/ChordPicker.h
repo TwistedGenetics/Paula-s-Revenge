@@ -30,7 +30,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;             // (PW.7) the approved window, as EFFECT COMMANDS'
     juce::Rectangle<float> window() const;
     juce::String place;
     void mouseDown (const juce::MouseEvent& e) override { if (! window().contains (e.position) && onCancel) onCancel(); }

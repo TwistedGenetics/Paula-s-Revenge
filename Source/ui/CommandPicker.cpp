@@ -6,8 +6,6 @@ namespace prv::ui
 {
 namespace
 {
-    // the digits' colour: yellow on a dark panel, a deep amber on a light one (always readable)
-    juce::Colour digitColour() { return Theme::panel.getPerceivedBrightness() < 0.5f ? pc (0xfff2c14e) : pc (0xff7a4a00); }
     juce::String afterDash (const std::string& label)
     {
         const juce::String l (label);
@@ -190,21 +188,6 @@ juce::String CommandPicker::readout() const
     return code + " " + hex.substring (0, 1) + " " + hex.substring (1) + " = " + d;
 }
 
-juce::StringArray CommandPicker::wrap (const juce::String& text, int chars)
-{
-    juce::StringArray out;
-    juce::String line;
-    for (auto& w : juce::StringArray::fromTokens (text, " ", ""))
-    {
-        if (w.isEmpty()) continue;
-        if (line.isNotEmpty() && line.length() + 1 + w.length() > chars) { out.add (line); line.clear(); }
-        line = line.isEmpty() ? w : line + " " + w;
-    }
-    if (line.isNotEmpty()) out.add (line);
-    return out;
-}
-
-bool CommandPicker::pol() const { return PixelFont::polar && modern::live().polar(); }
 juce::Rectangle<float> CommandPicker::window() const { return modern::polar::dialog (getLocalBounds().toFloat(), modern::live()).box; }
 void CommandPicker::paintPolar (juce::Graphics& g)
 {

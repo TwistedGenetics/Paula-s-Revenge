@@ -856,7 +856,6 @@ void AutomationPanel::paint (juce::Graphics& g)
     return;
 }
 
-bool AutomationPanel::pol() const { return PixelFont::polar && modern::live().polar(); }
 
 // (PW.7) the approved AUTOMATION strip: its heading and tools on one line; the control and the shape at the left, the envelope beside them
 void AutomationPanel::layoutPolar()

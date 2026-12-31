@@ -282,8 +282,8 @@ public:
         bool editMode = false;
         bool follow = true;
         bool fourTrackView = false; // "BIG VIEW": 4 tracks at a time with large text (PF-008: off to start with - 8 tracks a page)
-        bool darkSkin = true;         // (kept in step with skin: anything but WORKBENCH)
-        int  skin = 22;               // POLAR, the app's one look (owner, 27 Dec 2026; Theme::allowedSkin)
+        bool darkSkin = true;         // (written for the earlier versions)
+        int  skin = 22;               // POLAR, the app's one look (Theme::kPolar): written so the earlier versions open the song in it too
         bool crt = false;             // CRT: scanlines over the window
         bool scopes = true;           // the tracks' scopes in the pattern's header
         bool modernScopes = false;    // (UI-2, D4) the same in the MUTATOR / POLAR layout: off until turned on

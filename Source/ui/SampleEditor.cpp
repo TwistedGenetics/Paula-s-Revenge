@@ -704,7 +704,6 @@ void SampleEditor::showSlicer (bool show)
     repaint();
 }
 
-bool SampleEditor::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
 
 // (PW.7) the approved SAMPLE EDIT: its name and the page's own keys on one line; the waveform across the page; under it every editing key (or the
 // stretch's or the slicer's, while one is open) beside UTILITY and FILTER & AMPLITUDE - and the instrument's modulation under the page

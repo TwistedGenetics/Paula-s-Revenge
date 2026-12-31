@@ -10,11 +10,6 @@ namespace prv::ui
 namespace
 {
     juce::String hex2 (int v) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', 2); }
-    juce::String fit (juce::String t, float w, float px)
-    {
-        const int n = std::max (3, (int) (w / (px * PixelFont::kCellW)));
-        return t.length() > n ? t.substring (0, n - 2) + ".." : t;
-    }
     std::vector<RadioStation> loadList (const char* key)
     {
         std::vector<RadioStation> out;
@@ -52,7 +47,6 @@ const juce::StringArray& RadioPage::genreTags()
 
 RadioPage::RadioPage (PaulaProcessor& p) : proc (p)
 {
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -467,11 +461,6 @@ juce::String RadioPage::nowText() const
     return lines.joinIntoString ("\n");
 }
 
-juce::String RadioPage::bufferText() const
-{
-    return "BUFFER " + juce::String (proc.radio.grabSeconds()) + " SEC - " + juce::String (proc.radio.grabHeldSeconds(), 1) + " HELD";
-}
-
 // ---------------------------------------------------------------- keys
 bool RadioPage::keyPressed (const juce::KeyPress& k)
 {
@@ -518,7 +507,6 @@ bool RadioPage::keyPressed (const juce::KeyPress& k)
 }
 
 // ---------------------------------------------------------------- drawing
-bool RadioPage::pol() const { return PixelFont::polar && modern::live().polar(); }
 
 // (PW.7) the approved INTERNET RADIO: the search, the stations (with Paula's own genre / country list beside them), NOW PLAYING and GRAB LAST
 void RadioPage::layoutPolar()

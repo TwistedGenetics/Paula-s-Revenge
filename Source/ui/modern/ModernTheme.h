@@ -11,8 +11,6 @@
 
 namespace prv::ui::modern
 {
-enum class Look { Mutator = 0, Polar };
-
 // the interaction state every control is drawn in
 struct State
 {
@@ -26,9 +24,6 @@ enum class KeyKind { Normal = 0, Secondary, Record, Outline };
 
 struct Tokens
 {
-    Look look = Look::Mutator;
-    bool polar() const { return look == Look::Polar; }
-
     // --- palette (docs/gui/reference/paulas-revenge-skin-components.png; hex values win over rendered pixels)
     juce::Colour window, windowLift;                 // the window, and its lift near the top centre (POLAR)
     juce::Colour plate, plateTop, plateFoot, plateRim, edge;
@@ -61,20 +56,16 @@ struct Tokens
 
     int si (float v) const { return (int) std::round (s (v)); }   // (whole pixels)
     float s (float v) const { return v * scale; }
-    static const Tokens& get (Look);
-    static Tokens make (Look, float scale);
+    static const Tokens& get();
+    static Tokens make (float scale);
 };
 
 // ------------------------------------------------------------------ the app's live state (UI-2)
 // the tokens the app's own widgets draw with while MUTATOR or POLAR is the skin: the editor's modern layout sets the
 // look and the scale on every resize
 Tokens& live();
-void setLive (Look, float scale);
+void setLive (float scale);
 void remakeLive();   // (PW.9: the live tokens again, in the colours the scheme has now)
-// a widget draws the modern way when the skin is MUTATOR or POLAR and it, or a component it sits in, carries the
-// "prvModern" property (the editor marks the main window's controls, panels and pattern; pages not yet redesigned keep
-// their current drawing until UI-3..UI-5)
-bool appliesTo (const juce::Component&);
 // the pixel font's control characters (1 play, 2 stop, 3 up, 4 down, 5 record dot) as real symbols
 juce::String symbols (const juce::String&);
 
@@ -103,12 +94,6 @@ namespace paint
     // cap, channel and scale drawn smaller together (the cap keeps its proportions) - 1: as always
     void fader (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float value01, float unity01, State, bool showScale = true,
                 float fit = 1.0f);
-    // (MF-002) the fit a fader needs beside a meter whose plate starts at plateLeft: 1 (r unchanged) when, at full size, its cap
-    // clears the scale's marks and the plate (the 1-8 / 9-16 strips); else r is ended 3 units before the plate and the largest fit
-    // that clears both is returned
-    float faderFit (juce::Rectangle<float>& r, const Tokens&, float plateLeft, bool showScale = true);
-    // (MF-002; tests) where the cap's edges and the scale's end are for a fader drawn in r at that fit
-    void faderGeometry (juce::Rectangle<float> r, const Tokens&, bool showScale, float fit, float& scaleRight, float& capLeft, float& capRight);
     void led (juce::Graphics&, juce::Point<float> centre, float diameter, const Tokens&, bool on, juce::Colour colour = {}, float glow = 1.0f);
     // a segmented meter (vertical when taller than wide): level and peak 0..1, the colour of its lit segments
     void meter (juce::Graphics&, juce::Rectangle<float>, const Tokens&, float level, float peak, juce::Colour colour,
