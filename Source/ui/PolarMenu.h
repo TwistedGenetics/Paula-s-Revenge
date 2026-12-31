@@ -41,6 +41,6 @@ struct PolarMenuLook final : juce::LookAndFeel_V4
 inline void styleMenu (juce::PopupMenu& m)
 {
     juce::SharedResourcePointer<PolarMenuLook> look;   // (the window holds one for as long as it is there)
-    if (PixelFont::polar && modern::live().polar()) m.setLookAndFeel (&look.get());
+    m.setLookAndFeel (&look.get());
 }
 } // namespace prv::ui

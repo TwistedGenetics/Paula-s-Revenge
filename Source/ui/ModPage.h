@@ -39,7 +39,6 @@ public:
     bool modButtonShown (int m) const { return modBtn[m]->isVisible(); }   // (tests)
     juce::String capacityText() const;          // (tests) "ALL 32 IN USE: CLEAR ONE" when full, else empty
     static constexpr int kModsShown = 16;       // (D8) the list shows 16 at a time
-    bool polar() const;                         // (owner, 13 Dec 2026) POLAR: the FX device's knobs, no sliders
     bool amountIsKnob (int k) const;            // (tests) route k's AMOUNT shown as a knob
     bool paramIsKnob (int i) const;             // (tests) control i shown as the FX device's knob
     static constexpr int kModBanks = (kMods + kModsShown - 1) / kModsShown;

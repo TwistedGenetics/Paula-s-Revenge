@@ -390,7 +390,7 @@ void EqGraph::showColourMenu()
 
 void EqGraph::feedSpectrum (const float* s, int n) { source.push (s, n); analyse (source.data(), source.size()); repaint(); }   // (MF-007: into the history, as the tap's samples)
 
-bool EqGraph::fineShown() const { return modern::appliesTo (*this) && modern::live().polar(); }
+bool EqGraph::fineShown() const { return true; }
 
 void EqGraph::analyse (const float* s, int n)
 {
@@ -462,15 +462,13 @@ void EqGraph::paint (juce::Graphics& g)
     const auto& sk = Theme::skin;
     const float px = Theme::px;
     const auto r = getLocalBounds().toFloat();
-    const bool pol = PixelFont::polar;   // (PW.7: the approved graph)
-    if (pol) { const auto& T = modern::live(); modern::polar::graph (g, r, T, 1, 1); } else { g.setColour (sk.bg);
-    g.fillRect (r); }
+    { const auto& T = modern::live(); modern::polar::graph (g, r, T, 1, 1); }
     const auto in = plot;
-    const auto tc = pol ? modern::polar::col::of (0x3dc6f2) : sk.track[track % 8];
+    const auto tc = modern::polar::col::of (0x3dc6f2);
 
     // grid: decades and the steps between them faint, the main ones a little stronger, labelled
     {
-        const auto minor = pol ? modern::polar::col::of (0x1a2531) : sk.rule.withAlpha (sk.dark ? 0.45f : 0.22f), major = pol ? modern::polar::col::of (0x263442) : sk.rule.withAlpha (sk.dark ? 1.0f : 0.6f);
+        const auto minor = modern::polar::col::of (0x1a2531), major = modern::polar::col::of (0x263442);
         for (double dec : { 10.0, 100.0, 1000.0, 10000.0 })
             for (int k = 2; k <= 9; ++k)
             {
@@ -493,12 +491,12 @@ void EqGraph::paint (juce::Graphics& g)
     if (showSpectrum && ! cols.empty() && fineShown())
     {
         // (MF-007: the shared painter - the instruments' filter spectrum draws with it too)
-        paintSpectrumTrace (g, in, cols, peaks, kSpecLow, kSpecHigh, spectrumColourFor (spectrumColour(), sk.dark), sk.dark, px);
+        paintSpectrumTrace (g, in, cols, peaks, kSpecLow, kSpecHigh, spectrumColourFor (spectrumColour(), true), true, px);
     }
     // the spectrum, behind the curve: the analyser look (a smooth line, the fill fading under it, the peak hold above)
     else if (showSpectrum && ! cols.empty())
     {
-        const auto sc = spectrumColourFor (spectrumColour(), sk.dark);
+        const auto sc = spectrumColourFor (spectrumColour(), true);
         auto norm = [] (float dbv) { return (float) juce::jlimit (0.0, 1.0, (dbv - kSpecLow) / (kSpecHigh - kSpecLow)); };
         const size_t step = (size_t) std::max (2, (int) (px * 1.5f));   // (a point every few pixels: the curve does the rest)
         std::vector<float> lv, pk;
@@ -642,6 +640,5 @@ void EqGraph::paint (juce::Graphics& g)
         if (q.bypass) { g.setColour (sk.bg.withAlpha (0.45f)); g.fillRect (in); }
         PixelFont::draw (g, ab, in.getX() + px * 4, in.getY() + px * 3, px, q.bypass ? pc (0xffe0a030) : sk.dim);
     }
-    if (! pol) Theme::bevel (g, r, false, std::max (1.0f, px * 0.5f), Theme::palFor (*this));
-}
+    }
 } // namespace prv::ui

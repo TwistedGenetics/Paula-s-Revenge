@@ -90,7 +90,6 @@ SynthPage::SynthPage (PaulaProcessor& p) : proc (p)
     utility.onChanged = [this] { if (onChanged) onChanged(); };
     utility.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     addChildComponent (utility);
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -710,7 +709,7 @@ void SynthPage::paint (juce::Graphics& g)
         say ("TRACK " + juce::String (tr + 1) + ":  A = " + (a.valid() ? juce::String (a.name) : juce::String ("-")) + "   B = " + (b.valid() ? juce::String (b.name) : juce::String ("-")), trackArea, T.text);
         return;
     }
-    if (embedEditor && modern::appliesTo (*this) && modern::live().polar())
+    if (embedEditor)
     {
         // (TB4 owner feedback, PG-025) POLAR: the page a module of its own and the plug-in's editor in a recessed panel,
         // as on the FX page
@@ -795,7 +794,7 @@ void SynthPage::paint (juce::Graphics& g)
     PixelFont::drawLeft (g, fit (ta, trackArea.getWidth()), trackArea, px, Theme::palFor (*this).ink);
 }
 
-bool SynthPage::polarPage() const { return modern::appliesTo (*this) && modern::live().polar() && PluginEditorArea::floatingOnly; }
+bool SynthPage::polarPage() const { return PluginEditorArea::floatingOnly; }
 
 void SynthPage::layoutPolar()
 {
