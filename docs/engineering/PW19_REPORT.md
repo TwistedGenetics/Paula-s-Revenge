@@ -89,5 +89,22 @@ His report was read by ChatGPT; **Claude has not seen the file**, only his two p
 
 **Changed (NEW-123):** the log now says whether the audio started again or it was a notice only, and names the input when it is another device. Dropouts within 2 s of a change are shown apart **and stay in the total**. Those right after a restart, which RC1 missed, are counted. JUCE and the engine are as they were. Ordinary use of the next build will answer the rest.
 
-## 10. Next
-One Mac studio build of PW.19 (1.01.0-pw.19, Apple Silicon), with Jamie's word. Its recipe is ready on `integration/pw9-mac`, not pushed: as PW.15's, with PW.19's sections. His checklist: PW19_OWNER_CHECKLIST.md. Then PW.20 on its own branch: PW20_LIVE_LAYERS_PLAN.md, for ChatGPT's review first.
+## 10. Second review: what finishes later goes where it was asked for
+ChatGPT was right (brief: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md, s2). A render on its own thread looked up the instrument, block, track and position only when it finished.
+
+**Now** each operation keeps what it was asked for: the project, the instrument and its break, the block, track, place in the sequence and the preview's pattern. When it finishes, all of that is checked before the first change.
+
+| Meanwhile | What happens |
+|---|---|
+| Another instrument, block or track picked | CHOP HERE, MAKE BLOCK, TO PHRASE, 4 VARIATIONS and SAVE NEW finish where they were asked for. The cursor and the page stay where he is |
+| The same while a preview is being made | It isn't heard |
+| Another project opened | Dropped. Nothing is written |
+| The break, its sample, the track, the sequence or the number of blocks changed | Nothing is written, not even the new instrument. The page says why |
+| A question or menu still open | Checked the same way when it is answered |
+
+MAKE BLOCK, TO PHRASE and 4 VARIATIONS also held a reference to a variable that was gone by then. It is now shared and lives as long as it is needed.
+
+**Check:** one more in `pw19Lab` (13): 2 previews, 4 exports with the cursor moved, 5 changes underneath, compared with the whole song file. The code before the correction fails it in all but two of those places; the corrected code passes. Only the page's own two files changed: the engine, the sound and the file format are as they were in s5, so those suites weren't run again. Whole interface test: **1902 of 1902, 114 of 114 sections**; the four PW.19 sections also at the Mac runners' three display sizes; Clang clean.
+
+## 11. Delivery
+One Mac studio build of PW.19 (1.01.0-pw.19, Apple Silicon), authorised by Jamie, 1 Jan 2027, 19:55. His checklist: PW19_OWNER_CHECKLIST.md. RC1 stays the fallback. PW.20 goes on by itself on `pw/pw20`: PW20_LIVE_LAYERS_PLAN.md.

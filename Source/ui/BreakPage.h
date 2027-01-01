@@ -88,7 +88,7 @@ public:
 private:
     PaulaProcessor& proc;
     BreakLabState cur; std::vector<HitKind> curKinds; Instrument unstretched; bool stretched = false;
-    int curIns = -1; const void* curLab = nullptr; std::vector<int> curSlices; size_t curLength = 0; const void* curData = nullptr; juce::String shownAs;
+    int curIns = -1; uint64_t curSong = 0; const void* curLab = nullptr; std::vector<int> curSlices; size_t curLength = 0; const void* curData = nullptr; juce::String shownAs;
     std::array<Cell, 16> barClip {}; bool haveBar = false;
     juce::Rectangle<float> title, pSource, pPattern, pTools, wave, steps, info, graph, legend, hintArea, sourceHead, patternHead, toolsHead, zoomAt, about; float barW = 43;
     struct Word { juce::String text; juce::Rectangle<float> at; juce::Colour colour; float px; juce::Justification just { juce::Justification::centredLeft }; }; std::vector<Word> words; std::vector<juce::Rectangle<float>> tiles, rules;
@@ -110,11 +110,12 @@ private:
     struct Hear; struct Build; std::unique_ptr<Hear> hear; std::unique_ptr<Build> build;
     std::unique_ptr<Hear> hearJob (Hearing, int slice); void startHear (Hearing, int slice); void takeHear(); void dropBuild(); int takeBuild(); double workFor (int slice);
     juce::String tooLongText(); juce::String lengthText (int slice, int length);   // empty: it can be reached
-    int  saveAs (bool quiet, std::function<void (int)> then = {});   // the new instrument, when it is made at once; -1: later, or not
-    void commit (int ins);
+    struct Ask; using AskRef = std::shared_ptr<Ask>; AskRef asking (bool place, int more = 0, bool phrase = false); juce::String gone (const Ask&) const; bool still (int ins, uint64_t song) const;
+    int  saveAs (bool quiet, std::function<void (int)> then = {}, AskRef = {});   // the new instrument, when it is made at once; -1: later, or not
+    void commit (const Ask&);
     bool anyNotes (const BreakLabState&) const;
     juce::String stepText (int line); juce::String placedText;
-    void questions (const juce::String& what, bool ask, std::function<void (int ins)> then);   // processing that notes can't play, and slices the song plays already: asked first
+    void questions (const juce::String& what, bool ask, AskRef, std::function<void (int ins)> then);   // processing that notes can't play, and slices the song plays already: asked first
     std::vector<std::pair<juce::String, LabGroove>> savedGrooves() const; void saveGroove();
     void paintWave (juce::Graphics&); void paintSteps (juce::Graphics&); void paintGroove (juce::Graphics&);
     int previewLength() const { return hearLength; } int hearLength = 0;
