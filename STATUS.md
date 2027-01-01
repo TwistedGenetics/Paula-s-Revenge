@@ -2,7 +2,8 @@
 _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge; app branding Twisted Tracker (unchanged); not the Twisted-PolyEnd-Tracker firmware. The docs are the record; this only indexes them._
 
 ## Now
-- **PW.19, `pw/pw19`: docs/engineering/PW19_REPORT.md (latest documented checkpoint).** After RC1: BREAK LAB to the approved design, VIEW's list and pages, the FX columns, ANTI-CLICK per instrument. Linux only; no Mac build, none asked for. Waits for ChatGPT's review. Brief: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md.
+- **PW.19, `pw/pw19`: docs/engineering/PW19_REPORT.md (latest documented checkpoint).** BREAK LAB, VIEW, FX columns, ANTI-CLICK per instrument; ChatGPT's review findings and LENGTH done (s8). All Linux checks pass. **Waits for Jamie's word for one Mac studio build.** Briefs: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md, PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md.
+- **PW.20, live drum layers:** planned, not started (PW20_LIVE_LAYERS_PLAN.md, for ChatGPT's review); its own branch after PW.19's delivery.
 - **PW.18, `pw/pw18`: docs/engineering/RC1_READINESS.md.** Preparing 1.01.0 RC1; scope frozen (brief s7: speed, JUCE, Windows, OctaMED and exact timing wait until after 1.0). No Mac build, none asked for. Brief: docs/tasks/PW18_FINAL_ANTICLICK_AND_RC1_2026-12-31.md.
 - **ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02):** NEW-117 is in the candidate; ANTI-CLICK stays OFF by default; no more general anti-click studies: only his own sample and project. Brief: docs/tasks/PW18_REVIEW_AND_RC1_2026-12-31.md. Report: PB_008_FINAL_ANTICLICK.md.
 - **PW.17, `pw/pw17`: docs/engineering/PW17_REPORT.md.** Accepted in direction by ChatGPT, 31 Dec. PW.15 accepted, 23 PASS; acceptance reconciled (68 wait, in 34 lines); the retired skins' code removed; anti-click studied, nothing changed. No Mac build. Briefs: docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md, PW16_ANTICLICK_INVESTIGATION_2026-12-31.md.
@@ -20,7 +21,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - Registers (search, don't read whole): PAULA_BETA_FEEDBACK_REGISTER.md (from paula_beta_feedback.json), ISSUE_REGISTER.md (from register_data.py), PRODUCTION_WORKFLOW_REGISTER.md.
 
 ## Waiting on
-- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. **Jamie's eight checks: all passed, 1 Jan (RC1_OWNER_RESULTS_2027-01-01.md).** Left: his largest song ran about 4 hours with 2 missed deadlines, but the driver counted 63 dropouts, not explained (PW19_REPORT.md s7; his diagnostics report asked for); ChatGPT's review; PW.15 (52887198344) is the way back.
+- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. **Jamie's eight checks: all passed, 1 Jan (RC1_OWNER_RESULTS_2027-01-01.md).** His largest song: done, over 4 hours (PW19_REPORT.md s9); why the audio device kept changing is open. Left: ChatGPT's word on RC1; PW.15 (52887198344) is the way back.
 - **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 

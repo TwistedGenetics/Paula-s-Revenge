@@ -44,10 +44,11 @@ Pictures: evidence/pw19_2027-01-01/.
 ## 5. Tests (Linux)
 | | Result |
 |---|---|
-| Whole interface test, 114 sections | **1898 of 1898**. Checks Linux can't run say NOT RUN and aren't counted |
+| Whole interface test, 114 sections | **1901 of 1901**. Checks Linux can't run say NOT RUN and aren't counted |
 | Engine suites, GCC | **30 of 30**, engine.pw19 (Break Lab) among them |
 | Engine suites, Clang with fused multiply-add, as on the Mac | **30 of 30** |
 | 300 random old songs against RC1's engine | The same, 300 of 300 |
+| The stretch, old against new | The same samples, 260 of 260 random cases |
 | Damaged Break Lab data in a song file | 400 of 400 songs still open |
 | Another colour scheme | pw9Scheme passes with the new page |
 
@@ -89,4 +90,4 @@ His report was read by ChatGPT; **Claude has not seen the file**, only his two p
 **Changed (NEW-123):** the log now says whether the audio started again or it was a notice only, and names the input when it is another device. Dropouts within 2 s of a change are shown apart **and stay in the total**. Those right after a restart, which RC1 missed, are counted. JUCE and the engine are as they were. Ordinary use of the next build will answer the rest.
 
 ## 10. Next
-One Mac studio build of PW.19, with Jamie's word. Then PW.20 on its own branch: PW20_LIVE_LAYERS_PLAN.md, for ChatGPT's review first.
+One Mac studio build of PW.19 (1.01.0-pw.19, Apple Silicon), with Jamie's word. Its recipe is ready on `integration/pw9-mac`, not pushed: as PW.15's, with PW.19's sections. His checklist: PW19_OWNER_CHECKLIST.md. Then PW.20 on its own branch: PW20_LIVE_LAYERS_PLAN.md, for ChatGPT's review first.
