@@ -76,7 +76,7 @@
             int seen = 0; for (int slot = 0; slot < std::min (4, pat.visibleTracks()); ++slot) for (int c = 1; c < (two ? 9 : 6); ++c)
             {
                 const float x = pat.colX (slot, c); const auto digit = ink (2, x), dot = ink (3, x); if (digit[2] <= 0 || dot[2] <= 0) { bad.addIfNotAlreadyThere ("nothing drawn in a place"); continue; }
-                ++seen; worst = std::max (worst, std::abs (digit[0] - dot[0])); worstY = std::max (worstY, std::abs (digit[1] - dot[1]));
+                ++seen; worst = std::max (worst, std::abs (digit[0] - dot[0])); worstY = std::max (worstY, std::abs (digit[1] - dot[1])); if (std::abs (digit[1] - dot[1]) > 0.8 && bad.size() < 3) bad.add ("slot " + juce::String (slot) + " column " + juce::String (c) + ": digit down to " + juce::String (digit[1], 2) + ", dot " + juce::String (dot[1], 2) + " of " + juce::String (rh, 1));
                 int ln = -1, tr = -1, col = -1; for (float u : { 0.1f, 0.5f, 0.9f }) if (! pat.cellAt ({ x + cw * u, rowAt (3) + rh * 0.5f }, ln, tr, col) || ln != 3 || tr != slot + pat.firstTrack() || col != c) bad.addIfNotAlreadyThere ("the mouse picks another place");
             }
             // the cursor's box round the character under it: as much room on its left as on its right

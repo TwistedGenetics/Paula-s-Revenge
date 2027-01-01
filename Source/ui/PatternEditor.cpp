@@ -817,7 +817,7 @@ void PatternEditor::stepPage (int d)
 {
     // (following the play line, the view would be back on its page at once: a page picked by hand lets go of it. With LOOP PAGE the loop goes there, and the play line with it)
     if (pageCount() > 1) { if (! st.pageLoop) letGoOfFollow(); gotoPage (pageOf (st.line) + d); }
-    else { letGoOfFollow(); moveLine (16 * d); }
+    else if (! pagedView()) { letGoOfFollow(); moveLine (16 * d); }   // (FULL, all of it shown: there is no other page)
 }
 
 void PatternEditor::gotoPage (int page)

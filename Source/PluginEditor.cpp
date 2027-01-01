@@ -3252,6 +3252,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
             keepAs = fades ? " (before fades)" : " (before reverb throws)";
         }
         else if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
+        else if (proc.song.usesBreakLab() && proc.song.fxIdsLegacy() && ! proc.song.gritShut && ! proc.song.noteRelease) { why = " - IT KEEPS BREAK LAB'S WORK: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before break lab)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
         else if (proc.song.usesModLinkTargets()) { why = " - ITS MODULATORS MOVE EACH OTHER (OR A KNOB / LANE MOVES ONE): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before modulator links)"; }

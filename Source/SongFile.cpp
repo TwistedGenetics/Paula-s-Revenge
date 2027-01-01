@@ -13,6 +13,7 @@
 #include "engine/ModuleIO.h"
 #include "engine/SongOps.h"
 #include "engine/DrumLab.h"
+#include "engine/BreakLab.h"
 #include "engine/DrumLabOps.h"
 #include "engine/CvOut.h"
 #include "engine/Groove.h"
@@ -409,6 +410,49 @@ namespace
             prev = i;
         }
         return true;
+    }
+
+    // ---- (PW.19) BREAK LAB's state: every value is held to what it can be when it is read, so nothing in a file can lead outside the sample or the preview
+    void writeLab (juce::OutputStream& o, const BreakLabState& s)
+    {
+        o.writeInt (s.length); o.writeByte ((char) s.cut); o.writeByte ((char) s.sens); o.writeByte ((char) s.bars); o.writeDouble (s.bpm); o.writeBool (s.fit); o.writeBool (s.keepTime); o.writeFloat (s.crossfade);
+        o.writeByte ((char) s.slices.size()); for (const auto& h : s.slices) { o.writeInt (h.at); o.writeFloat (h.gain); o.writeByte ((char) h.pitch); o.writeFloat (h.stretch); o.writeByte ((char) h.filter); o.writeByte ((char) h.bits); o.writeFloat (h.attack); o.writeFloat (h.decay); o.writeFloat (h.cycle); o.writeByte ((char) h.length); o.writeByte ((char) ((h.reverse ? 1 : 0) | (h.lock ? 2 : 0))); o.writeByte ((char) h.kind); }
+        o.writeShort ((short) s.kept.size()); for (int p : s.kept) o.writeInt (p);
+        for (auto v : s.groove.late) o.writeByte ((char) v); for (auto v : s.groove.accent) o.writeByte ((char) v); o.writeShort ((short) s.groove.heard); o.writeByte ((char) ((s.grooveTaken ? 1 : 0) | (s.grooveTiming ? 2 : 0) | (s.grooveVolume ? 4 : 0) | (s.grooveAll ? 8 : 0))); o.writeByte ((char) s.grooveAmount);
+        o.writeByte ((char) s.layer); o.writeFloat (s.layerLevel); for (bool k : s.layerKinds) o.writeBool (k);
+        o.writeByte ((char) s.patternBars); o.writeByte ((char) s.style); o.writeByte ((char) s.wild); o.writeByte ((char) ((s.exact ? 1 : 0) | (s.patternMade ? 2 : 0) | (s.canRevert ? 4 : 0)));
+        for (const auto* p : { &s.pattern, &s.before }) for (const auto& c : *p) { o.writeByte ((char) c.note); o.writeByte ((char) c.instr); o.writeByte ((char) c.cmd); o.writeByte ((char) c.param); o.writeByte ((char) c.cmd2); o.writeByte ((char) c.param2); }
+        o.writeByte ((char) s.tool); o.writeByte ((char) kLabTools); for (const auto& t : s.ask) for (int v : t) o.writeShort ((short) v);
+    }
+    bool readLab (juce::InputStream& i, BreakLabState& s)
+    {
+        auto b = [&] { return (int) (uint8_t) i.readByte(); }; auto sb = [&] { return (int) (int8_t) i.readByte(); }; auto f = [&] (float lo, float hi, float other) { const float v = i.readFloat(); return std::isfinite (v) ? std::clamp (v, lo, hi) : other; };
+        s.length = i.readInt(); s.cut = std::clamp (b(), 0, kLabSlices); s.sens = std::clamp (b(), 1, 100); s.bars = std::clamp (b(), 1, 4); if (s.bars == 3) s.bars = 2; const double bpm = i.readDouble(); s.bpm = std::isfinite (bpm) && bpm >= 20 && bpm <= 400 ? bpm : 0; s.fit = i.readBool(); s.keepTime = i.readBool(); s.crossfade = f (0, 20, 1);
+        const int n = b(); if (n < 1 || n > kLabSlices || s.length < 1) return false; int last = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            LabSlice h; h.at = i.readInt(); if (h.at <= last || h.at >= s.length || (k == 0 && h.at != 0)) return false; last = h.at;
+            h.gain = f (-24, 12, 0); h.pitch = std::clamp (sb(), -24, 24); h.stretch = f (25, 2000, 100); h.filter = std::clamp (sb(), -100, 100); h.bits = std::clamp (b(), 4, 16); h.attack = f (0, 20, 0); h.decay = f (0, 100, 100); h.cycle = f (1, 100, 35); h.length = std::clamp (b(), 0, kLabLengths - 1); const int w = b(); h.reverse = (w & 1) != 0; h.lock = (w & 2) != 0; h.kind = std::clamp (sb(), -1, 3); s.slices.push_back (h);
+        }
+        const int kept = i.readShort(); if (kept < 0 || kept > 4096 || i.getNumBytesRemaining() < (juce::int64) kept * 4) return false; for (int k = 0; k < kept; ++k) s.kept.push_back (i.readInt());
+        for (auto& v : s.groove.late) v = (uint8_t) std::min (b(), 99); for (auto& v : s.groove.accent) v = (uint8_t) std::clamp (b(), 1, 200); s.groove.heard = (uint16_t) i.readShort(); const int g = b(); s.grooveTaken = (g & 1) != 0; s.grooveTiming = (g & 2) != 0; s.grooveVolume = (g & 4) != 0; s.grooveAll = (g & 8) != 0; s.grooveAmount = std::min (b(), 100);
+        s.layer = sb(); if (s.layer < -1 || s.layer >= kMaxInstruments) s.layer = -1; s.layerLevel = f (-24, 12, -8); for (auto& k : s.layerKinds) k = i.readBool();
+        s.patternBars = b(); if (s.patternBars != 1 && s.patternBars != 2 && s.patternBars != 4) return false; s.style = std::min (b(), kBeatStyles - 1); s.wild = std::min (b(), 100); const int w = b(); s.exact = (w & 1) != 0; s.patternMade = (w & 2) != 0; s.canRevert = (w & 4) != 0;
+        for (auto* p : { &s.pattern, &s.before }) for (auto& c : *p) { c.note = (uint8_t) b(); c.instr = (uint8_t) std::min (b(), 1); c.cmd = (uint8_t) b(); c.param = (uint8_t) b(); c.cmd2 = (uint8_t) b(); c.param2 = (uint8_t) b(); if (c.note > kNoteMax && c.note != kNoteOff) c.note = 0; if (! commandKnown (c.cmd)) c.cmd = c.param = 0; if (! commandKnown (c.cmd2)) c.cmd2 = c.param2 = 0; }
+        s.tool = std::min (b(), kLabTools - 1); const int tools = b(); if (tools != kLabTools || i.getNumBytesRemaining() != kLabTools * 8) return false;
+        for (int t = 0; t < kLabTools; ++t) for (int k = 0; k < 4; ++k) { const auto& a = labToolAsk (t); const int v = i.readShort(); s.ask[(size_t) t][(size_t) k] = k < 2 ? std::clamp (v, a.lo[k], a.hi[k]) : std::clamp (v, 0, std::max (0, (int) a.choice[k - 2].size() - 1)); }
+        return true;
+    }
+    bool applyLabs (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream i (body, false); if (i.readByte() != 1) return false; const int n = (uint8_t) i.readByte(); bool all = true;
+        for (int k = 0; k < n; ++k)
+        {
+            const int at = (uint8_t) i.readByte(), size = i.readInt(); if (at >= kMaxInstruments || size < 1 || size > i.getNumBytesRemaining()) return false;
+            juce::MemoryBlock one; i.readIntoMemoryBlock (one, size); juce::MemoryInputStream r (one, false); auto lab = std::make_shared<BreakLabState>(); auto& in = s.instruments[(size_t) at];
+            if (readLab (r, *lab) && lab->length == (int) in.data.size()) in.lab = lab; else all = false;
+        }
+        return all && i.isExhausted();
     }
 
     // (one instrument's ANTI-CLICK) IACK: layout 1, how many, then for each its number (0 .. 62, rising) and its choice: 1 OFF, 2 1 ms, 3 2 ms. Anything else is damaged
@@ -1640,6 +1684,16 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (int i = 0; i < kMaxInstruments; ++i) if (const int v = song.instruments[(size_t) i].antiClick; v != 0) { c.writeByte ((char) i); c.writeByte ((char) std::min (v, 3)); }
             chunks.push_back ({ "IACK", true, c.getMemoryBlock() });
         }
+        // "BLAB" (optional; PW.19): what BREAK LAB keeps beside each instrument's sample. Nothing in it is heard until it is made into notes or a new instrument, so an earlier build passes it over
+        {
+            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.lab != nullptr && in.hasData() ? 1 : 0;
+            if (n > 0)
+            {
+                c.writeByte (1); c.writeByte ((char) n);
+                for (int i = 0; i < kMaxInstruments; ++i) if (const auto& in = song.instruments[(size_t) i]; in.lab != nullptr && in.hasData()) { juce::MemoryOutputStream b; writeLab (b, *in.lab); c.writeByte ((char) i); c.writeInt ((int) b.getDataSize()); c.write (b.getData(), b.getDataSize()); }
+                chunks.push_back ({ "BLAB", false, c.getMemoryBlock() });
+            }
+        }
         // "IMNO" (REQUIRED; Production Workflow item 28): the MONO instruments - only when there are any. An earlier build would play
         // their notes overlapping (POLY): it refuses the song
         if (song.usesMonoInstruments())
@@ -2015,6 +2069,7 @@ juce::MemoryBlock writeInstrument (const Song& song, int index)
     t.name = "INSTRUMENT";
     t.instruments[0] = song.instruments[(size_t) index];
     moveOwnSampleSlot (t.instruments[0], index, 0);
+    if (const auto& l = t.instruments[0].lab; l != nullptr && l->layer >= 0) { auto own = std::make_shared<BreakLabState> (*l); own->layer = -1; t.instruments[0].lab = own; }   // (its layer is another instrument of this song)
     if (index < kMixInstruments)
     {
         for (int k = 0; k < kInstInserts; ++k) t.mixer.inst[0][k] = song.mixer.inst[index][k];
@@ -2922,7 +2977,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOwnClick = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "BLAB", "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
@@ -2940,6 +2995,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         for (const auto& ch : res.chunks)
         {
             if (ch.tag == "SRCP" && ! applySourcePaths (ch.data, s)) note = "WHERE ITS SAMPLES CAME FROM COULDN'T BE READ (LEFT OUT - THE SAMPLES ARE IN THE SONG)";
+            if (ch.tag == "BLAB" && ! applyLabs (ch.data, s)) note = "WHAT BREAK LAB KEPT FOR AN INSTRUMENT COULDN'T BE READ (LEFT OUT - THE SAMPLES, THEIR SLICES AND THE SONG ARE AS THEY WERE)";
             if (ch.tag == "LPID" && ! applyLaneParamIds (ch.data, s)) note = "ITS LANES' PLUG-IN PARAMETER IDS COULDN'T BE READ (LEFT OUT - THOSE LANES PLAY BY THEIR PARAMETER'S POSITION)";
             if (ch.tag == "MODM")
             {
