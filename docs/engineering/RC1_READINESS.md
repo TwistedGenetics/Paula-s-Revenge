@@ -2,7 +2,7 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Delivered, 1 January 2027
-**1.01.0 RC1 is built: run 53132941175, `integration/rc1` `8b18a55`, source `57fa279`, build identity `db3afaf01fdd5ad5fa0d022bd98ce1da889bf231`.** For Jamie's private use; not accepted by him yet, not merged, not public.
+**1.01.0 RC1 is built: run 53132941175, `integration/rc1` `8b18a55`, source `57fa279`, build identity `db3afaf01fdd5ad5fa0d022bd98ce1da889bf231`.** For Jamie's private use; not merged, not public. **His eight checks: all PASSED, 1 January 2027, 14:28** ([results](RC1_OWNER_RESULTS_2027-01-01.md)).
 | | |
 |---|---|
 | Disk image | artifact TwistedTracker-macOS-DMG (18400843987; GitHub keeps it until 1 April 2027), 63,004,707 bytes |
@@ -18,7 +18,7 @@ The way there: preflight 53064382339 failed (NEW-119, NEW-120); preflight 531142
 ## 2. What is left
 | | What | Whose |
 |---|---|---|
-| 1 | The eight checks (s6), with comments, in his checklist page | Jamie |
+| 1 | ~~The eight checks (s6)~~ **Done: 8 passed, 0 problems** | |
 | 2 | His largest song for an hour, DIAGNOSTIC open (PR-AUD-001) | Jamie |
 | 3 | Review of RC1's results and of NEW-119 to NEW-121 | ChatGPT |
 | 4 | Then 1.01.0 Stable: the same source with the label changed, and a build of its own | Jamie's word |

@@ -769,7 +769,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.16 (31 Dec 2026, Linux): LOW-END CHECK's old peak slips away by the time gone, at the speed it had with 512-sample blocks at 48 kHz; the same for blocks of 32 to 2048 at 48 and 96 kHz (engine.pw16). Display only, no audio."
+   "class_note": "PW.16 (31 Dec 2026, Linux): LOW-END CHECK's old peak slips away by the time gone, at the speed it had with 512-sample blocks at 48 kHz; the same for blocks of 32 to 2048 at 48 and 96 kHz (engine.pw16). Display only, no audio. Natively in run 53132941175. Owner: PASS, RC1 check 6 (1 Jan 2027)."
   },
   {
    "id": "PR-DSP-022",
@@ -2729,7 +2729,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Native run and owner confirmation pending."
+   "class_note": "PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Natively in run 53132941175 (1 Jan 2027). Owner: PASS, RC1 check 8 (1 Jan 2027): 'Really clicks with off, and gets better at 1ms'."
   },
   {
    "id": "NEW-121",

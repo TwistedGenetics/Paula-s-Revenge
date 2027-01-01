@@ -19,7 +19,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - Registers (search, don't read whole): PAULA_BETA_FEEDBACK_REGISTER.md (from paula_beta_feedback.json), ISSUE_REGISTER.md (from register_data.py), PRODUCTION_WORKFLOW_REGISTER.md.
 
 ## Waiting on
-- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. Waiting for Jamie's eight checks; PW.15 (52887198344) is the way back.
+- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. **Jamie's eight checks: all passed, 1 Jan (RC1_OWNER_RESULTS_2027-01-01.md).** Left: his largest song, ChatGPT's review; PW.15 (52887198344) is the way back.
 - **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 
@@ -34,4 +34,4 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - **PW.15, accepted (run 52887198344)** · PW.14 (52833317472) · PW.13 (52682556235) · PW.12 (52587576742) · PW.11 (52502560001) · PW.6 (51800112596).
 
 ## Next
-1. Jamie's eight checks and ChatGPT's review. 2. Any fault he finds. 3. 1.01.0 Stable, with his word. Roadmap after RC1: ROADMAP.md, last section.
+1. ChatGPT's review of RC1. 2. His largest song for an hour (PR-AUD-001). 3. 1.01.0 Stable, with his word. Roadmap after RC1: ROADMAP.md, last section.
