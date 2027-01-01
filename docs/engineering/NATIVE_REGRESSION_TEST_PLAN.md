@@ -42,7 +42,7 @@ A stops B. A failure anywhere is explained with evidence before anything runs ag
 | | State |
 |---|---|
 | Whole interface test at 1440 x 940 | passed, PW.17, without the old looks: 1865 of 1865 |
-| Whole interface test at the Mac's display heights, 681 and 743 | passed at PW.17's start: 2384 of 2384 at each. After the clean-up the 36 sections about pages and window sizes passed at each |
+| Whole interface test at the Mac's display heights, 681 and 743 | passed at PW.17's start: 2384 of 2384 at each. On the frozen RC1 source: 1865 of 1865 at each |
 | Engine suites, GCC and Clang with FMA | passed, PW.16: 53 of 53, 29 of 29 |
 | `tools/ci/test_ci_gates.sh`; the runner's self-test | passed today |
 | Source frozen, label RC1, BUILD_RELIABILITY.md part 2 filled in | at the freeze |

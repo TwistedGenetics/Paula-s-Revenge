@@ -1,5 +1,5 @@
 # Clicks: starts, repeats and endings - final report (PW.18)
-31 December 2026. Brief: docs/tasks/PW18_FINAL_ANTICLICK_AND_RC1_2026-12-31.md. Follows [PB_008_LENGTH_STUDY.md](PB_008_LENGTH_STUDY.md) (notes that replace each other). **Nothing in the release candidate has changed.**
+31 December 2026. Brief: docs/tasks/PW18_FINAL_ANTICLICK_AND_RC1_2026-12-31.md. Follows [PB_008_LENGTH_STUDY.md](PB_008_LENGTH_STUDY.md) (notes that replace each other). **Outcome (review sent by Jamie, 31 Dec 2026, 23:02):** NEW-117 went into RC1; ANTI-CLICK stays OFF by default with 1 and 2 ms to choose; no start fades or new controls; general study ends here. The text below is as it was reviewed.
 Every figure: [results.txt](evidence/pw18_anticlick_2026-12-31/results.txt). **These are measurements. Nobody has approved anything by ear yet.**
 
 ## The answer

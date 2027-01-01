@@ -2393,7 +2393,7 @@
       "corrective_commit": "none",
       "regression_test": "none (measurement tools, not tests: prv_voice_replace_study, prv_trigger_study). heritage.baseline shows the study switch changes nothing when off.",
       "independent_verification": "Not started",
-      "owner_confirmation": "Listened, PW.15 test 16, 31 Dec 2026: 2 ms is his preferred time so far, but not good for drums; \"There still some clicking on some samples\". On in new songs: NOT DECIDED",
+      "owner_confirmation": "Listened, PW.15 test 16, 31 Dec 2026: 2 ms is his preferred time so far, but not good for drums; \"There still some clicking on some samples\". New songs: OFF for now (review sent by Jamie, 31 Dec 2026, 23:02); OFF, 1 and 2 ms stay to choose from",
       "notes": "Beta 3.1.",
       "history": [
         {
@@ -2450,6 +2450,11 @@
           "date": "2026-12-31",
           "status": "Reproduced",
           "note": "PW.18 (PB_008_FINAL_ANTICLICK.md): starts and endings measured too. No start fade and no new controls recommended for 1.0; 1 ms the working choice, 2 ms at a sample's abrupt end as now; E9x and R corrected on pw/new-117 for review. Nothing changed in the app. New listening files sent to Jamie; his decision on new songs is open."
+        },
+        {
+          "date": "2026-12-31",
+          "status": "Reproduced",
+          "note": "General research stopped (review sent by Jamie, 23:02). OFF by default for 1.0; 1 and 2 ms per song; E9x and R corrected in RC1 (NEW-117). Further clicking: his own sample and project, not another study."
         }
       ]
     },

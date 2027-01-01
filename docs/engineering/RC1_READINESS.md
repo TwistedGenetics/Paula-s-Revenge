@@ -2,38 +2,37 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Verdict
-**The source, the manual and the build are ready but for one decision about sound.** Nothing known loses work or stops the music. **Nothing of PW.16 to PW.18 has run on a Mac yet:** that is what the RC1 run is for.
+**Ready for its Mac run.** ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02): NEW-117 goes in, ANTI-CLICK stays OFF by default, no more general anti-click research. The source is frozen: only a fix for a fault goes in from here.
+**Nothing of PW.16 to PW.18 has run on a Mac yet:** that is what this run is for.
 
-## 2. What still blocks it
+## 2. What is left
 | | What | Whose | Takes |
 |---|---|---|---|
-| 1 | ANTI-CLICK in new songs: OFF, 1 or 2 ms (PB-008) | Jamie, by ear | Listening |
-| 2 | NEW-117, repeats without clicks (`pw/new-117`): in or out | ChatGPT's review, then Jamie | Claude: 1 h to bring in, tests about 1 h of machine time |
-| 3 | Review of PW.17 (accepted in direction) and PW.18 | ChatGPT | - |
-| 4 | **The RC1 Mac run** | **Jamie's explicit word** | 1.5 to 2 h of machine time |
-| 5 | His largest song on his Mac, DIAGNOSTIC open (PR-AUD-001) | Jamie | 1 h; PW.15's build will do |
-
-OFF for 1 and "out" for 2 are both valid: then the source can be frozen as it is.
+| 1 | **The word for the RC1 Mac run** (s4) | **Jamie** | about 2 h of machine time; GitHub has shown 0 billable minutes for this repository so far, as it is public |
+| 2 | RC1's short list (s6) | Jamie | 20 to 30 minutes |
+| 3 | His largest song on his Mac, DIAGNOSTIC open (PR-AUD-001) | Jamie | 1 h; RC1 or PW.15's build |
 
 ## 3. What is in RC1 that PW.15 didn't have
 | | |
 |---|---|
 | SAVE | A file something else changes during a save is kept first (NEW-115). **A file that is there but can't be read is never replaced** (NEW-118, from ChatGPT's review: it could be) |
+| ANTI-CLICK, when it's on | E9x and R repeats no longer click (NEW-117). OFF, 1 and 2 ms as before, OFF to start with |
 | LOW-END CHECK | Its peak falls at one speed whatever the sound card's buffer |
 | The old looks' code | Gone. POLAR, its colour schemes and TG CHROMA stay; pictures compared before and after |
 | Manual, HELP, shortcuts | Checked against the app; "in POLAR" gone where it is the only look |
 | Notices | The typefaces' and libraries' licences are inside the app |
 | Name | 1.01.0-RC1 in DIAGNOSTICS, in saved archives and installers |
 
-Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, any new anti-click control.
+Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, start fades, any new anti-click control.
+**Known limits, in the manual:** with ANTI-CLICK on, RET in a TABLE, the end of a slice (Sxx) with nothing after it, and ECx (on purpose) still cut hard. If something of Jamie's still clicks: that sample and its song, not another study.
 
 ## 4. The build's own checklist (BUILD_RELIABILITY.md part 2)
 | | Before the run | State |
 |---|---|---|
-| 1 | Compile risks | Built and tested with GCC; `pw/new-117` with Clang as well, which holds the same engine but for its own correction. The Mac-only files are unchanged since PW.15, which compiled there |
+| 1 | Compile risks | Engine and its tests built and passed with GCC and with Clang and FMA. The Mac-only files are unchanged since PW.15, which compiled there |
 | 2 | Native windows | No window code changed but what the clean-up took out; the eight window sections still exist by name |
 | 3 | Keyboard and mouse | Whole interface test, s5 |
-| 4 | Small displays | 681 and 743 high: 36 of 36 sections at each, after the clean-up |
+| 4 | Small displays | 681 and 743 high: the whole test, 1865 of 1865 at each |
 | 5 | Test isolation | Every section in a process of its own |
 | 6 | Settings and windows | As before; the new SAVE check puts its hook back |
 | 7 | Dependencies | JUCE 8.0.4 and ONNX Runtime 1.20.1, unchanged. Five typefaces fewer |
@@ -43,15 +42,15 @@ Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, 
 | 11 | Delivery-only steps | Intel half, engine suites, launch from the image: last whole at PW.9 |
 | 12-14 | Causes, what Linux lacks, late window states | No Mac cause is being guessed; the new check waits with `settle()` |
 
-**The run:** a new integration branch from the frozen source: first the preflight, then, only if it passes, the universal build. One approval can cover both. No retry by itself. **The way back:** PW.15, run 52887198344, stays available.
+**The run, one word for both parts:** a new branch, `integration/rc1`, from the frozen source. (1) The preflight, 35 to 50 minutes: compiled once on Apple Silicon, the whole interface test on five machines. (2) Only if it passes, the universal build, about 65 to 75 minutes: engine suites, the interface test again, signature, disk image, started from it. **If anything fails it stops there,** with the cause explained before anything is asked for again. No retry by itself. **The way back:** PW.15, run 52887198344, stays available.
 
 ## 5. Tests on Linux
 | | |
 |---|---|
-| Whole interface test | 1865 of 1865 in 110 sections, with the new SAVE check and the new manual built in |
+| Whole interface test | 1865 of 1865 in 110 sections, at the normal size and at both Mac display heights, 681 and 743: all on the frozen source |
 | Engine, format, hosting, project, export (GCC) | 53 of 53, the 152 heritage renders among them |
-| 300 old songs | The same bits as PW.15's engine; no engine file has changed since |
-| `pw/new-117`, apart | 53 of 53 with GCC, 300 old songs the same; 29 of 29 engine suites with Clang and FMA |
+| 300 old songs | The same bits as before NEW-117 |
+| Engine suites with Clang and FMA, as Apple's compiler does | 29 of 29, on exactly this engine |
 
 ## 6. Jamie's checklist for RC1: only what is new or changed
 | | Do | Expect |
@@ -63,7 +62,6 @@ Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, 
 | 5 | Change a song, save it over itself, open it again | As before, no new question |
 | 6 | LOW-END CHECK while a song plays | The peak falls at one steady speed |
 | 7 | HELP: open it, look one thing up | The text and pictures match the app |
-| *8* | *Only if NEW-117 goes in:* ANTI-CLICK 1 MS in CLEAN, a bass with E93 and a roll with R | *The repeats don't click; they are as tight as before* |
-| *9* | *Only if you choose it:* a new song | *ANTI-CLICK is on at the time you chose; an old song keeps its own* |
+| 8 | CLEAN, right-click SONG, ANTI-CLICK 1 MS: a bass with E93, then a roll with R | The repeats don't click, and are as tight as before. In a new song it starts OFF |
 
 Nothing you have accepted is on this list.
