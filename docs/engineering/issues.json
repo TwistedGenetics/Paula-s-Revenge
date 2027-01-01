@@ -13,7 +13,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-5 (S950/S1000 receive, an instrument replaced in place, STRETCH off / kept) corrected 29 Dec 2026 (PW.11, Linux): made outside the lock, changed over inside, the old freed after it. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration."
+   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-5 (S950/S1000 receive, an instrument replaced in place, STRETCH off / kept) corrected 29 Dec 2026 (PW.11, Linux): made outside the lock, changed over inside, the old freed after it. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration. Owner's long session, RC1 (8b18a55b2de7), 1 Jan 2027, over 4 hours, 16 tracks, 11 plug-in instruments, 12 plug-in effects, 512 samples at 44.1 kHz: 1,302,005 blocks, load 25% on average and 118% at most, 2 blocks late (project loading, 11.65 of 11.61 ms; later, 13.69), 0 waits for the song's lock, 15 window stalls. The driver counted 63 dropouts; ChatGPT, from his report: 60 in the same second as a device change event, 2 within two seconds of one, 1 with the 118% block; 38 events. So this item's own subject, the lock, cost nothing in that session. What the events were isn't known (PW19_REPORT.md s7). No further long session is asked for."
   },
   {
    "id": "PR-AUD-002",
@@ -2730,6 +2730,34 @@
    "fix": "",
    "class": "CORRECTED",
    "class_note": "PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Natively in run 53132941175 (1 Jan 2027). Owner: PASS, RC1 check 8 (1 Jan 2027): 'Really clicks with off, and gets better at 1ms'."
+  },
+  {
+   "id": "NEW-122",
+   "title": "KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory",
+   "priority": "M",
+   "location": "Source/ui/BreakPage.cpp keepSlices, soundReady; Source/engine/BreakLab.cpp labRender",
+   "disposition": "CONFIRMED",
+   "evidence": "ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.",
+   "plan": "It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 1 Jan 2027; not on a Mac yet."
+  },
+  {
+   "id": "NEW-123",
+   "title": "The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one",
+   "priority": "L",
+   "location": "Source/StandaloneApp.cpp changeListenerCallback, Source/Diagnostics.cpp",
+   "disposition": "CONFIRMED",
+   "evidence": "His RC1 report, 1 Jan 2027: 38 lines AUDIO DEVICE CHANGED, 63 driver dropouts. That line was written for every notice, MIDI devices' included, and never named the input. After a restart JUCE counts from 0 and the app left those dropouts out.",
+   "plan": "The log says AUDIO STARTED AGAIN or NOTICE, and names the input when it is another device. DIAGNOSTIC and the report give the dropouts within 2 s of a change apart, still in the total. Those after a restart count now.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 1 Jan 2027; not on a Mac yet. What the events were stays open (PR-AUD-001)."
   },
   {
    "id": "NEW-121",

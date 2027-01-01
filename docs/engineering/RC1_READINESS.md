@@ -19,7 +19,7 @@ The way there: preflight 53064382339 failed (NEW-119, NEW-120); preflight 531142
 | | What | Whose |
 |---|---|---|
 | 1 | ~~The eight checks (s6)~~ **Done: 8 passed, 0 problems** | |
-| 2 | His largest song for an hour, DIAGNOSTIC open (PR-AUD-001) | Jamie |
+| 2 | ~~His largest song for an hour, DIAGNOSTIC open (PR-AUD-001)~~ **Done, 1 Jan 2027: over 4 hours.** 2 of 1,302,005 blocks late, no waits for the song's lock. Of the driver's 63 dropouts 62 came within two seconds of a device change; why the device changed isn't known. Not asked for again (PW19_REPORT.md s7) | |
 | 3 | Review of RC1's results and of NEW-119 to NEW-121 | ChatGPT |
 | 4 | Then 1.01.0 Stable: the same source with the label changed, and a build of its own | Jamie's word |
 

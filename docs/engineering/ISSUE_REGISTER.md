@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **121**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **123**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 158 |
+| CONFIRMED | 160 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **121**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 54 |
+| CORRECTED | 56 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -224,6 +224,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-115](#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | G2 | OPEN |
 | [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-122](#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-123](#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-121](#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-119](#new-119) | The whole manual was laid out again at every size the window took, with HELP shut | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-120](#new-120) | RC1's first Mac preflight failed in three parts: the encoder left behind, a wait too short, and one program holding every closed window's leavings | H | CONFIRMED | G1 | CORRECTED |
@@ -1920,6 +1922,22 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)`
 - **Evidence:** PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.
 - **Plan:** Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Merged from its own branch, pw/new-117 (3fa5a54): Player::repeatTail. In the release candidate since ChatGPT's review, sent by Jamie on 31 Dec 2026, 23:02. KNOWN LIMITS, left as they are for 1.0: RET in a TABLE starts a sample again and isn't faded; a slice (Sxx) that ends with nothing after it isn't faded at its end (a bass slice -16 dBFS above 2 kHz; in a break it can't be told apart); ECx is a hard cut on purpose. The manual says all three.
+
+## NEW-122
+
+**KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/BreakPage.cpp keepSlices, soundReady; Source/engine/BreakLab.cpp labRender`
+- **Evidence:** ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.
+- **Plan:** It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.
+
+## NEW-123
+
+**The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/StandaloneApp.cpp changeListenerCallback, Source/Diagnostics.cpp`
+- **Evidence:** His RC1 report, 1 Jan 2027: 38 lines AUDIO DEVICE CHANGED, 63 driver dropouts. That line was written for every notice, MIDI devices' included, and never named the input. After a restart JUCE counts from 0 and the app left those dropouts out.
+- **Plan:** The log says AUDIO STARTED AGAIN or NOTICE, and names the input when it is another device. DIAGNOSTIC and the report give the dropouts within 2 s of a change apart, still in the total. Those after a restart count now.
 
 ## NEW-121
 

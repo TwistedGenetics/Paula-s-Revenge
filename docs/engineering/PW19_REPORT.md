@@ -1,6 +1,6 @@
 # PW.19: Break Lab, VIEW, the FX columns, anti-click per instrument
 1 January 2027 · `pw/pw19` from `pw/pw18` (`d375ef8`) · Brief: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md. Linux only. **No Mac build, none asked for.** RC1 (run 53132941175, `57fa279`) is untouched and is the way back.
-For ChatGPT's review. The brief asks for this before a Mac build is proposed.
+Reviewed by ChatGPT, 1 Jan 2027 (docs/tasks/PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md): kept, with two findings and LENGTH to complete. **Done: s8.**
 
 ## 1. What is there
 | Brief | Now | Where |
@@ -28,7 +28,7 @@ Pictures: evidence/pw19_2027-01-01/.
 | Polyend | Paula |
 |---|---|
 | 48 slices; lock, move, cut by 4 to 64, sensitivity, zoom, crossfade | 64 slices; all of it |
-| Gain, reverse, pitch, filter, bits, attack, decay, stretch, length, cycle, keep time, to all, reset | All. CYCLE is each slice's own. **LENGTH has no triplets or dotted values: the brief lists eight** |
+| Gain, reverse, pitch, filter, bits, attack, decay, stretch, length, cycle, keep time, to all, reset | All. CYCLE is each slice's own. LENGTH has triplets and dotted values (s8) |
 | To Pattern (exact or 1/16), Keep Slices, Save New | All, and MAKE BLOCK, TO PHRASE, 4 VARIATIONS |
 | Groove: timing, 0 to 100%, track or all; can't be saved | Also volume, saving, a graph. Paula can play notes early as well as late |
 | Kick, snare, hat by ear; write beat; layer by kind | The same. Seven more styles. The layer is kept with the song |
@@ -61,9 +61,32 @@ New: engine.pw19; ui2_test pw19Lab (its tabs at four window sizes, every style a
 - Nobody has listened yet. Drum names were 16 of 16 right on a made-up break; his own breaks are the real test.
 
 ## 7. Also
-- **His largest song (RC1, B3, PR-AUD-001), his pictures of 1 Jan, 16:31 and 17:38:** 1,253,762 blocks of 512 at 44.1 kHz, about 4 hours of audio. Load 24% on average, 118% at most; **2 blocks missed their deadline**, 2 more came close; no changes waited, no gaps from delay changes. **The driver counted 63 dropouts, not explained.** An input is open (input latency 2772 samples, output 1192). One possibility, not shown: input and output are two devices, which JUCE joins and restarts when they drift apart, counting each. The log in his diagnostics report has the devices and the times; asked for. **B3 stays open until this is explained**
+- **His largest song (RC1, B3, PR-AUD-001): done, over 4 hours, not asked for again.** s9
 - DIAGNOSTIC now says when there is more below, and rounds LOAD
 - Waiting: his new suggestions for the roadmap.
 
-## 8. Next
-ChatGPT's review. Then one Mac studio build, with Jamie's word.
+## 8. ChatGPT's review: corrected
+| | Was | Now |
+|---|---|---|
+| **A. KEEP SLICES** | Didn't ask when the instrument wasn't in slice-key mode, though its notes would then play slices | Asks whenever notes of the song would change, also those that take the instrument from a note above, or that LAYER plays. It can make a new instrument instead. CANCEL and UNDO leave everything as it was, to the byte |
+| **B. Big renders** | 30 s at 2000% stopped the window for 3.1 s, 2 minutes for 12.9 s. 10 minutes would have asked for over 3 hours of sound in memory | With KEEP TIME, 0.1 s and 0.4 s: only what is kept is made. A result can be 10 minutes, or as long as the sample; more is refused, and said. What takes over about 50 ms runs on its own thread from copies, with STOP and ESC. The song plays on. Nothing changes until it is finished; if the break was changed meanwhile, it isn't saved |
+| **LENGTH** | Eight | Eighteen: 1/32 to 1/2, each straight, T and D; SOURCE, 1 BAR, 2 BARS. The old eight keep their numbers. One that the stretch (25% to 2000%) can't reach is marked in the list and can't be chosen. If the tempo puts one out of reach later, the page says so and what is heard instead |
+
+The stretch itself is the same: old and new give the same samples in 260 of 260 random cases, backwards, stereo and pitched included.
+Also found: UNDO of SAVE NEW left him on the empty slot. It goes back to the break.
+
+## 9. The long session: what is known and what isn't
+His report was read by ChatGPT; **Claude has not seen the file**, only his two pictures. Figures: PR-AUD-001.
+
+**Established, from the source:**
+- The app's own code opens the device again in two cases only: the Mac's own output changed (FOLLOW SYSTEM OUTPUT), or AUDIO SETTINGS. It doesn't on a timer. At the start it may set the channels once. JUCE also does when the device in use goes away.
+- When macOS reports that a device has changed, JUCE stops the audio, waits 0.1 s and starts it again. That is a real gap, and it isn't the engine being late.
+- When input and output are two devices, JUCE joins them, and counts one dropout for each side whose clock jumps. One restart can therefore count twice. 38 events and 60 dropouts fit that, but don't prove it.
+- RC1 wrote "AUDIO DEVICE CHANGED" for every notice, also when a MIDI device came or went and nothing stopped.
+
+**Not known:** which of the 38 were real restarts, what macOS was reporting, and whether his input and output are two devices.
+
+**Changed (NEW-123):** the log now says whether the audio started again or it was a notice only, and names the input when it is another device. Dropouts within 2 s of a change are shown apart **and stay in the total**. Those right after a restart, which RC1 missed, are counted. JUCE and the engine are as they were. Ordinary use of the next build will answer the rest.
+
+## 10. Next
+One Mac studio build of PW.19, with Jamie's word. Then PW.20 on its own branch: PW20_LIVE_LAYERS_PLAN.md, for ChatGPT's review first.
