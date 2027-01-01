@@ -156,7 +156,8 @@ jobs:
         run: |
           [ "$(shasum -a 256 guibuild/ui2_test | cut -d' ' -f1)" = "$(cat evidence/ui2_test.sha256)" ]
           vst="$(find guibuild -type d -name '*.vst3' | grep -c .)"; [ "$vst" -ge 2 ] || { echo "::error::the VST3 test plug-ins were not built"; exit 1; }
-          find guibuild -type d -name '*.vst3' -prune > programs.txt; printf '%s\n' guibuild/ui2_test evidence/ui2_test.sha256 >> programs.txt
+          lame="$(find guibuild -type f -name lame -perm +111 | head -1)"; [ -n "$lame" ] || { echo "::error::the MP3 encoder was not built"; exit 1; }   # (EXPORT MP3's checks run it; RC1's first preflight left it behind)
+          find guibuild -type d -name '*.vst3' -prune > programs.txt; printf '%s\n' guibuild/ui2_test "$lame" evidence/ui2_test.sha256 >> programs.txt
           tar czf programs.tgz -T programs.txt; ls -l programs.tgz
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.pack.outcome == 'success' }}

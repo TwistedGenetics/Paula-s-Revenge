@@ -1,0 +1,131 @@
+NOT PASSED together                           1614 checks  1186.3 s  3001 MB  - TOO MUCH TAKEN: it took 3001 MB of memory (limit 3000); no summary (it stopped early); 55 of 110 sections complete; the plan was not finished
+    NOT RUN  another display: only one display here (the owner's checklist)
+    [WINDOW] the system answered for the whole window after 10 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 36 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 49 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 2 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 44 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 41 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 38 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 7 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 9 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 39 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 44 ms: 0 0 1280 800 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 640 428] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 51 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    [WINDOW] the system answered for the whole window after 62 ms: 0 0 1280 744 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 640 400] (this program: pid 1390)
+    | se: without the correction 0 of 10 mapped (none expected), with it 10 of 10; the tip up in 10 and 10
+    |   PASS  NEW-085 (1280 x 800): assigned yes; the ring sets the depth, the dial's value kept yes; the matrix shows the same depth yes, its change is on the dial yes; REMOVE there clears both yes; UNDO brings both back yes
+    |         [WINDOW] the system answered for the whole window after 51 ms: 0 0 1440 940 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 720 498] (this program: pid 1390)
+    |   PASS  NEW-085 (1440 x 940): a tip that came up by itself (425 350 315 77) over a dial, the source dragged there with the mouse: without the correction 0 of 10 mapped (none expected), with it 10 of 10; the tip up in 10 and 10
+    |   PASS  NEW-085 (1440 x 940): assigned yes; the ring sets the depth, the dial's value kept yes; the matrix shows the same depth yes, its change is on the dial yes; REMOVE there clears both yes; UNDO brings both back yes
+    | SECTION pw7Drag: COMPLETE, 4 checks, 0 failed
+    |         [run guard] pw8Mixer: peak resident 2317.6 MB
+    | PW.8 A: THE ALIGNED MIXER
+    |   PASS  PW.8 mixer (1024 x 700): 30 views (tracks and groups, 4 / 8 / 16 wide, COMPACT / FULL / FADERS, MODULATION open and shut; 25 scroll): every fader, scale, meter, G row and label level, the grey areas bare, and nothing moves when an e
+    |   PASS  PW.8 mixer (1280 x 800): 30 views (tracks and groups, 4 / 8 / 16 wide, COMPACT / FULL / FADERS, MODULATION open and shut; 20 scroll): every fader, scale, meter, G row and label level, the grey areas bare, and nothing moves when an e
+    |   PASS  PW.8 mixer (1440 x 940): 30 views (tracks and groups, 4 / 8 / 16 wide, COMPACT / FULL / FADERS, MODULATION open and shut; 15 scroll): every fader, scale, meter, G row and label level, the grey areas bare, and nothing moves when an e
+    |   PASS  PW.8 mixer (1920 x 1080): 30 views (tracks and groups, 4 / 8 / 16 wide, COMPACT / FULL / FADERS, MODULATION open and shut; 10 scroll): every fader, scale, meter, G row and label level, the grey areas bare, and nothing moves when an 
+    |   PASS  PW.8 mixer (2056 x 1224): 30 views (tracks and groups, 4 / 8 / 16 wide, COMPACT / FULL / FADERS, MODULATION open and shut; 5 scroll): every fader, scale, meter, G row and label level, the grey areas bare, and nothing moves when an e
+    |   PASS  PW.8 mixer: COMPACT's key says "SLOTS 4–8 · 2 FX", marks what is automated and modulated (AM), and opens the channel's eight slots: REMOVE is one undo step yes, Esc shuts it yes, a slot opens its effect
+    | SECTION pw8Mixer: COMPLETE, 6 checks, 0 failed
+    |         [run guard] pw8Draw: peak resident 2317.6 MB
+    | PW.8 B: DRAW 1-4 - THE GRID, SNAP AND A BEND FOR EVERY SLOPE
+    |         [WINDOW] the system answered for the whole window after 62 ms: 0 0 1280 744 [the system: Dock, pid 314, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1390, layer 0, 0 25 640 400] (this program: pid 1390)
+    |   PASS  DRAW opens with 16 divisions, SNAP on, Y SNAP off, POINTS, its slope's panel shown; nothing cut or overlapping (1024 x 700)
+    |   PASS  DRAW points (1024 x 700): double-click adds on the grid yes, one a place yes; a drag is one undo step yes, keeps the order yes, the ends' times fixed yes
+    |   PASS  DRAW grid and SNAP (1024 x 700): the keys leave the song as it was yes; SNAP OFF goes anywhere yes, Y SNAP to eighths yes, 32 to its own lines yes
+    | 
+    what it was doing when it was stopped (sample):
+    | 
+    |     1279 Thread_6907: Main Thread   DispatchQueue_<multiple>
+    |     + 1279 start  (in dyld) + 6076  [0x18051eb98]
+    |     +   1279 main  (in ui2_test) + 11344  [0x1048fdd34]
+    |     +     563 Ui2Test::pw8Draw()  (in ui2_test) + 1192  [0x104a6863c]
+    |     +     ! 253 Ui2Test::RealWindow::RealWindow(Rig&)  (in ui2_test) + 540  [0x104925338]
+    |     +     ! : 253 juce::Component::sendMovedResizedMessages(bool, bool)  (in ui2_test) + 144  [0x1053f7df4]
+    |     +     ! :   253 PaulaEditor::resized()  (in ui2_test) + 512  [0x104c743f8]
+    |     +     ! :     168 PaulaEditor::resized()  (in ui2_test) + 1852  [0x104c74934]
+    |     +     ! :     | 168 juce::Component::sendMovedResizedMessages(bool, bool)  (in ui2_test) + 144  [0x1053f7df4]
+    |     +     ! :     |   168 prv::ui::HelpPage::resized()  (in ui2_test) + 680  [0x10520bc60]
+    |     +     ! :     |     82 prv::ui::HelpPage::layout()  (in ui2_test) + 2972  [0x10520c828]
+    |     +     ! :     |     + 27 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 660  [0x10
+    |     +     ! :     |     + ! 26 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 204,188,
+    |     +     ! :     |     + ! 1 _nanov2_free  (in libsystem_malloc.dylib) + 612  [0x1806e3e7c]
+    |     +     ! :     |     + 15 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 252  [0x10
+    |     +     ! :     |     + ! 15 juce::String::operator[](int) const  (in ui2_test) + 24,40  [0x1055f7150,0x1055f7160]
+    |     +     ! :     |     + 14 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 632  [0x10
+    |     +     ! :     |     + ! 11 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 188,204,
+    |     +     ! :     |     + ! 3 juce::String::operator+=(juce::String const&)  (in ui2_test) + 68  [0x1055d0e70]
+    |     +     ! :     |     + !   2 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 120  [0x1055d0fb4]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 144  [0x1055d0fcc]
+    |     +     ! :     |     + !     1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x1808793e0]
+    |     +     ! :     |     + !       1 nanov2_malloc_type  (in libsystem_malloc.dylib) + 192  [0x1806e3a94]
+    |     +     ! :     |     + 7 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 580  [0x105
+    |     +     ! :     |     + ! 6 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 204,188,.
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const::'lambda'()::operator()() 
+    |     +     ! :     |     + 4 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 2828  [0x10
+    |     +     ! :     |     + ! 4 juce::String::operator+=(juce::String const&)  (in ui2_test) + 68  [0x1055d0e70]
+    |     +     ! :     |     + !   1 _nanov2_free  (in libsystem_malloc.dylib) + 852  [0x1806e3f6c]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 56  [0x1055d0f74]
+    |     +     ! :     |     + !   : 1 _platform_strlen  (in libsystem_platform.dylib) + 64  [0x1808f6a80]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 144  [0x1055d0fcc]
+    |     +     ! :     |     + !   : 1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x1808793e0]
+    |     +     ! :     |     + !   :   1 nanov2_malloc_type  (in libsystem_malloc.dylib) + 272  [0x1806e3ae4]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 192  [0x1055d0ffc]
+    |     +     ! :     |     + !     1 _nanov2_free  (in libsystem_malloc.dylib) + 524  [0x1806e3e24]
+    |     +     ! :     |     + !       1 DYLD-STUB$$_platform_bzero  (in libsystem_malloc.dylib) + 8  [0x1806f9948]
+    |     +     ! :     |     + 3 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1044  [0x10
+    |     +     ! :     |     + ! 3 std::__hash_table<std::__hash_value_type<std::basic_string<char>, float>>::find<std::basic_string<char>>(std::basic_string<char> const&)  (in ui2_test) + 284,220  [0x1052
+    |     +     ! :     |     + 2 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1608  [0x10
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::widthOf(prv::ui::HelpPage::Style, juce::String const&, float)  (in ui2_test) + 56  [0x105210ce0]
+    |     +     ! :     |     + ! : 1 _platform_strlen  (in libsystem_platform.dylib) + 56  [0x1808f6a78]
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::widthOf(prv::ui::HelpPage::Style, juce::String const&, float)  (in ui2_test) + 12  [0x105210cb4]
+    |     +     ! :     |     + 2 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1756  [0x10
+    |     +     ! :     |     + ! 1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 56  [0x1055d0f74]
+    |     +     ! :     |     + ! : 1 _platform_strlen  (in libsystem_platform.dylib) + 64  [0x1808f6a80]
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1780  [0x
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 368  [0x105
+    |     +     ! :     |     + ! 1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x1808793e0]
+    |     +     ! :     |     + !   1 malloc_type_malloc  (in libsystem_malloc.dylib) + 72  [0x1806db370]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1016  [0x10
+    |     +     ! :     |     + ! 1 _platform_memmove  (in libsystem_platform.dylib) + 444  [0x1808f947c]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1548  [0x10
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::widthOf(prv::ui::HelpPage::Style, juce::String const&, float)  (in ui2_test) + 172  [0x105210d54]
+    |     +     ! :     |     + !   1 std::__hash_table<std::__hash_value_type<std::basic_string<char>, float>>::find<std::basic_string<char>>(std::basic_string<char> const&)  (in ui2_test) + 136  [0x10520f
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1560  [0x10
+    |     +     ! :     |     + ! 1 DYLD-STUB$$operator new[](unsigned long)  (in ui2_test) + 8  [0x105716af8]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1628  [0x10
+    |     +     ! :     |     + ! 1 _nanov2_free  (in libsystem_malloc.dylib) + 576  [0x1806e3e58]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1800  [0x10
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1800  [0x
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1924  [0x10
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 2048  [0x
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const::'lambda'()::operator()() co
+    |     +     ! :     |     71 prv::ui::HelpPage::layout()  (in ui2_test) + 1820  [0x10520c3a8]
+    |     +     ! :     |     + 31 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 660  [0x10
+    |     +     ! :     |     + ! 30 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 204,188,
+    |     +     ! :     |     + ! 1 _nanov2_free  (in libsystem_malloc.dylib) + 56  [0x1806e3c50]
+    |     +     ! :     |     + 11 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 252  [0x10
+    |     +     ! :     |     + ! 11 juce::String::operator[](int) const  (in ui2_test) + 24,40,...  [0x1055f7150,0x1055f7160,...]
+    |     +     ! :     |     + 10 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 632  [0x10
+    |     +     ! :     |     + ! 10 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 204,188 
+    |     +     ! :     |     + 7 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 580  [0x105
+    |     +     ! :     |     + ! 7 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 204,188,.
+    |     +     ! :     |     + 2 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1560  [0x10
+    |     +     ! :     |     + ! 1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x1808793e0]
+    |     +     ! :     |     + ! : 1 nanov2_malloc_type  (in libsystem_malloc.dylib) + 192  [0x1806e3a94]
+    |     +     ! :     |     + ! 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1560  [0x
+    |     +     ! :     |     + 2 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 1608  [0x10
+    |     +     ! :     |     + ! 2 prv::ui::HelpPage::widthOf(prv::ui::HelpPage::Style, juce::String const&, float)  (in ui2_test) + 12,16  [0x105210cb4,0x105210cb8]
+    |     +     ! :     |     + 2 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 2828  [0x10
+    |     +     ! :     |     + ! 2 juce::String::operator+=(juce::String const&)  (in ui2_test) + 68  [0x1055d0e70]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 260  [0x1055d1040]
+    |     +     ! :     |     + !   : 1 _platform_memmove  (in libsystem_platform.dylib) + 460  [0x1808f948c]
+    |     +     ! :     |     + !   1 juce::String::appendCharPointer(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in ui2_test) + 120  [0x1055d0fb4]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 368  [0x105
+    |     +     ! :     |     + ! 1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x1808793e0]
+    |     +     ! :     |     + !   1 nanov2_malloc_type  (in libsystem_malloc.dylib) + 292  [0x1806e3af8]
+    |     +     ! :     |     + 1 prv::ui::HelpPage::layout()::$_0::operator()(juce::String const&, char, float, float, float, float, float, prv::ui::HelpPage::Style, int) const  (in ui2_test) + 548  [0x105
+
+1614 checks, 0 failed, in 1 processes
+NOT PASSED: together: it took 3001 MB of memory (limit 3000); no summary (it stopped early); 55 of 110 sections complete; the plan was not finished

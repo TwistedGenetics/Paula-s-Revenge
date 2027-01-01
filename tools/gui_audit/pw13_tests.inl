@@ -2,7 +2,7 @@
     static void pw13Help (const juce::File& out)
     {
         using V = PaulaProcessor::EditorState::View; using K = juce::KeyPress; line ("PW.13. THE MANUAL IN HELP");
-        Rig r (22, 1440, 940); RealWindow w (r); auto& ed = *r.ed; auto& h = ed.getHelp(); juce::StringArray bad; h.launchPdf = false;
+        Rig r (22, 1440, 940); RealWindow w (r); auto& ed = *r.ed; auto& h = ed.getHelp(); juce::StringArray bad; h.launchPdf = false; if (h.rowCount() != 0) bad.add ("the manual is laid out with HELP shut (NEW-119)");
         const auto keep = std::pair { prv::prefs().getDoubleValue ("helpTextSize", 1.0), prv::prefs().getBoolValue ("helpLightPage", true) }; h.setTextSize (1.0f); h.setLightPage (true);
         w.key (K::F1Key); settle(); if (r.proc->editorState.view != V::Help || ! h.isVisible()) bad.add ("F1 doesn't open it");
         // every chapter the owner asked for, the pictures all in the app, nothing named that isn't
