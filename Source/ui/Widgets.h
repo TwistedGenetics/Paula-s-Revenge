@@ -180,6 +180,7 @@ public:
     // wheel, double-click, modulation arcs); off: the approved FX-page knob (name over a magenta arc, value in a well)
     bool nameBelow = false;
     juce::Colour arcColour { 0xff2fd3ff };
+    juce::Colour ownColour { 0x00000000 };   // (PW.20, BREAK LAB's live layers: the approved look) a POLAR dial's arc and value in what it belongs to's colour. None: the accent, as every other
     float nameTextH = 0;   // (nameBelow) its name's and value's size, design units (0: from the dial) - a module's knobs share one
     static juce::StringArray knobLines (const juce::String& label, float width, float px);
     std::function<void()> onDoubleClick;   // replaces the reset-to-default when set

@@ -14,8 +14,7 @@ namespace prv::ui::modern
 // the interaction state every control is drawn in
 struct State
 {
-    bool enabled = true, hover = false, focus = false, pressed = false;
-};
+    bool enabled = true, hover = false, focus = false, pressed = false; juce::Colour colour { 0x00000000 }; /* (PW.20: a dial's own) */ };
 
 // what a key means when it is on (its colour family)
 // (Test Build 4, Feature Update 5 / PG-022b) Outline: a secondary action drawn as a thin cyan outline (DETACH / ATTACH) - never a

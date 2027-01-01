@@ -367,6 +367,9 @@ public:
     std::unique_ptr<PreviewAudio> startPreview (std::unique_ptr<PreviewAudio> audio, int start = 0, int end = -1, bool loop = false,
                                                 double pitch = 1.0, bool playNow = true);
     std::unique_ptr<PreviewAudio> stopPreview();
+    // (PW.20) BREAK LAB's MIX: its preview through the destination track (Player::Feed). What it takes the place of is freed after the lock, here. goOn: from where the last one is
+    void startFeed (std::unique_ptr<prv::Player::Feed> f, bool goOn) { withLock ([&] { std::swap (feed, f); player.setFeed (feed.get(), goOn); }); }
+    void stopFeed() { std::unique_ptr<prv::Player::Feed> none; withLock ([&] { player.setFeed (nullptr); std::swap (feed, none); }); }
     void restartPreview (int start, double pitch);   // replay what's loaded (no-op if nothing is)
     void pausePreview();                              // stop but keep it loaded
     bool hasPreview() const { return preview != nullptr; }
@@ -421,6 +424,7 @@ public:
         }
     }
     std::atomic<float> previewGain { 0.8f };
+    std::unique_ptr<prv::Player::Feed> feed;              // (message thread: changed under the lock only)
     // (PB-008 audition study, checkpoint 6) TEST-ONLY: 0 = off, the default and what the app runs (the audition stops dead,
     // as it always has). Above 0, the outgoing sound fades over this many ms on stop, pause, switching sample, restarting
     // and moving the position, while the new one starts at once. Set only by the study tool.

@@ -7009,6 +7009,7 @@ struct Ui2Test
     #include "pw14_tests.inl"
     #include "pw15_tests.inl"
     #include "pw19_tests.inl"
+#include "pw20_tests.inl"
     static void pw6Interface (const juce::File& out, int W, int H)
     {
         using V = PaulaProcessor::EditorState::View; using N = prv::ui::PolarNav; using Pg = prv::ui::MixerPage::Page;
@@ -12252,7 +12253,7 @@ int main (int argc, char** argv)
         { "audioThread", true, [&] { Ui2Test::audioThread(); } },
         { "mf007Spectra", false, [&] { Ui2Test::mf007Spectra (out); } },   // (Mac feedback MF-007)
         { "pw7Shots", false, [&] { auto env = [] (const char* n, const char* d) { const char* v = std::getenv (n); return juce::StringArray::fromTokens (v != nullptr ? v : d, " ,", ""); }; auto o = env ("PW7_ONLY", ""); o.removeEmptyStrings(); Ui2Test::pw7Shots (out, o, env ("PW7_SIZES", "1280x800 1440x940 1920x1080 2056x1224")); } },   // (evidence: on its own)
-        { "pw13Help", true, [&] { Ui2Test::pw13Help (out); } }, { "pw13Lab", true, [&] { Ui2Test::pw13Lab (out); } }, { "pw13Mp3", true, [&] { Ui2Test::pw13Mp3 (out); } }, { "pw14Breaks", true, [&] { Ui2Test::pw14Breaks (out); } }, { "pw14Choices", true, [&] { Ui2Test::pw14Choices (out); } }, { "pw15Pages", true, [&] { Ui2Test::pw15Pages (out); } }, { "pw15Projects", true, [&] { Ui2Test::pw15Projects (out); } }, { "pw19Clicks", true, [&] { Ui2Test::pw19Clicks (out); } }, { "pw19Views", true, [&] { Ui2Test::pw19Views (out); } }, { "pw19Cells", true, [&] { Ui2Test::pw19Cells (out); } }, { "pw19Lab", true, [&] { Ui2Test::pw19Lab (out); } },   // (PF-024: the manual in HELP)
+        { "pw13Help", true, [&] { Ui2Test::pw13Help (out); } }, { "pw13Lab", true, [&] { Ui2Test::pw13Lab (out); } }, { "pw13Mp3", true, [&] { Ui2Test::pw13Mp3 (out); } }, { "pw14Breaks", true, [&] { Ui2Test::pw14Breaks (out); } }, { "pw14Choices", true, [&] { Ui2Test::pw14Choices (out); } }, { "pw15Pages", true, [&] { Ui2Test::pw15Pages (out); } }, { "pw15Projects", true, [&] { Ui2Test::pw15Projects (out); } }, { "pw19Clicks", true, [&] { Ui2Test::pw19Clicks (out); } }, { "pw19Views", true, [&] { Ui2Test::pw19Views (out); } }, { "pw19Cells", true, [&] { Ui2Test::pw19Cells (out); } }, { "pw19Lab", true, [&] { Ui2Test::pw19Lab (out); } }, { "pw20Layers", true, [&] { Ui2Test::pw20Layers (out); } },   // (PF-024: the manual in HELP)
         { "manualData", false, [&] { Ui2Test::manualData (out); } },   // (PF-024: the commands and shortcuts for tools/make_manual.py)
         { "wp3Audio", false, [&] { Ui2Test::wp3Audio (out); } },   // (R05: a timing study, on its own; never part of the acceptance run)
         { "shortcutInventory", false, [&] { Ui2Test::shortcutInventory (out); } },   // (PW-WP1, item 21: the audit's dump; not in the acceptance run)

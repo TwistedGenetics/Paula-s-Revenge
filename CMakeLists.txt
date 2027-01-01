@@ -327,6 +327,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/StoragePage.cpp
     Source/ui/BreakPage.cpp
     Source/ui/BreakPagePaint.cpp
+    Source/ui/BreakPageLayers.cpp
     Source/ui/TablePage.cpp
     Source/ui/SamplePage.cpp
     Source/ui/CvPage.cpp

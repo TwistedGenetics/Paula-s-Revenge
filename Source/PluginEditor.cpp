@@ -292,6 +292,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (breakPage);
     breakPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     breakPage.onChanged = [this] { refreshAll(); };
+    breakPage.onBrowseLayer = [this] (int slot)   // (PW.20: the sample browser there is, with its favourites; back here when it is done)
+    {
+        openLoad (0); browser.breakLayer = slot; browser.breakIns = breakPage.instrument(); browser.opened();
+        setStatus ("PICK A SAMPLE FOR " + juce::String (prv::layerSlotName (slot)) + " - CLICK TO HEAR IT, DOUBLE-CLICK OR LOAD INTO LOADS IT");
+    };
+    browser.onBreakLayer = [this] (int slot, int ins, const prv::Instrument& made, const juce::File& f) { return breakPage.loadLayer (slot, ins, made, f); };
     breakPage.onClose = [this] { setView (breakReturn == View::Break ? View::Pattern : breakReturn); };
     addChildComponent (tablePage);
     tablePage.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -741,7 +747,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     sampleEditor.onStems = [this] { splitStems(); };
     addChildComponent (stemsPanel);
     browser.onLoaded = [this] { refreshAll(); setView (returnView); };
-    browser.onClose = [this] { browser.padLayer = browser.drumLane = -1; setView (returnView); };
+    browser.onClose = [this] { browser.padLayer = browser.drumLane = browser.breakLayer = -1; setView (returnView); };
     browser.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (sampleEditor);
     addChildComponent (browser);
@@ -1229,12 +1235,23 @@ void PaulaEditor::setStatus (const juce::String& s)
     statusTimer = 30 * 12;
 }
 
+// (PW.20) a break with live layers whose sample or slices were changed anywhere (the sample editor, CHOPPAGE, a load): what its hits are is looked at again. Not an undo step: it follows from them
+void PaulaEditor::lookAtLayers()
+{
+    for (int i = 0; i < prv::kMaxInstruments; ++i)
+    {
+        auto& in = proc.song.instruments[(size_t) i]; if (in.layers == nullptr) continue; auto next = prv::layersLookedAtAgain (in);
+        if (next != nullptr) { proc.withLock ([&] { std::swap (in.layers, next); }); if (breakPage.isVisible()) breakPage.repaint(); }
+    }
+}
+
 void PaulaEditor::timerCallback()
 {
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
     if ((frame & 3) == 2 && blockPanel.isShowing()) blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);   // (PW.19: the page goes with the play line)
+    if ((frame & 7) == 3) lookAtLayers();   // (PW.20)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 3) == 1) tickLogo();   // (PW.10, item 25: 15 times a second, nothing at all while it is off)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
