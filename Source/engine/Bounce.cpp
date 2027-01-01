@@ -324,7 +324,7 @@ bool applyBounce (Song& song, BounceApply how, int instrument, const BounceRange
         const auto& old = song.instruments[(size_t) instrument];
         Instrument made = instrumentFromBounce (res, rate, old.name);
         made.eq = old.eq; made.utilWidth = old.utilWidth; made.utilMonoHz = old.utilMonoHz; made.utilSteep = old.utilSteep;
-        made.outDb = old.outDb; made.mono = old.mono;   // (items 28 / 29: its OUT and MONO stay with it, as its EQ does)
+        made.outDb = old.outDb; made.mono = old.mono; made.antiClick = old.antiClick;   // (items 28 / 29: its OUT and MONO stay with it, as its EQ does)
         song.instruments[(size_t) instrument] = std::move (made);   // (its inserts, MACROs, modulators and automation are the slot's: kept)
         replaceScopeWithOneNote (song, instrument, instrument, scope);
         slot = instrument;

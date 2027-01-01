@@ -280,6 +280,15 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
             { juce::String (m == 0 ? "> " : "") + "OFF (BEAT SYNC REPITCHES)", [safe] { if (safe) safe->setKeepPitch (0); } },
         });
     };
+    antiClickBtn.getProperties().set ("prvDropdown", true);
+    setTip (&antiClickBtn, "ANTI-CLICK, THIS INSTRUMENT\nWhat its sound does when something cuts it: as the song says, or its own choice. 1 or 2 MS: it fades out under what comes next. OFF: it stops dead, which keeps drums hard\nIt goes by the sound that is cut, not the one that cuts it. Heard with CLEAN only");
+    antiClickBtn.onClick = [this]
+    {
+        juce::Component::SafePointer<ParamsPage> safe (this); const int now = inst().antiClick, song = proc.song.antiClick;
+        auto row = [&] (int v, const juce::String& t) { return MenuItem { juce::String (now == v ? "> " : "") + t, [safe, v] { if (safe) safe->setAntiClick (v); } }; };
+        showMenu ("ANTI-CLICK, FOR THIS INSTRUMENT: WHAT ITS SOUND DOES WHEN IT IS CUT. CLEAN ONLY", {
+            row (0, "AS THE SONG (" + (song == 0 ? juce::String ("OFF") : juce::String (song) + " MS") + " NOW)"), row (1, "OFF: IT STOPS DEAD"), row (2, "1 MS"), row (3, "2 MS: SOFTER") });
+    };
     semiBox.compact = true; semiBox.valueChars = 3; semiBox.labelChars = 4;
     semiBox.format = [] (int v) { return v > 0 ? "+" + juce::String (v) : juce::String (v); };
     semiBox.onChange = [this] (int v) { setStretchSemis (v); };
@@ -302,7 +311,7 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
 
     for (auto* c : std::initializer_list<juce::Component*> { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk,
                                                              &fAtk, &fDec, &fSus, &fRel, &amigaBtn, &monoBtn, &pan, &playBtn, &resetBtn, &closeBtn, &pluginBtn,
-                                                             &onBtn, &learnA, &learnB, &trackBox, &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox })
+                                                             &onBtn, &learnA, &learnB, &trackBox, &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &antiClickBtn })
         addAndMakeVisible (c);
     refresh();
 }
@@ -333,6 +342,16 @@ void ParamsPage::setMono (bool on)
     refresh();
     if (onStatus) onStatus (on ? "MONO: ONE NOTE AT A TIME - A NEW NOTE (ANY TRACK, OR THE KEYS) TAKES OVER FROM THE ONE BEFORE, SO TAILS DON'T OVERLAP"
                                : proc.song.noteRelease ? "POLY: NOTES OVERLAP AND RING ON" : "POLY: NOTES OVERLAP FROM THE KEYS AND ACROSS TRACKS. ON ONE TRACK THIS SONG CUTS THE OLD NOTE: RIGHT-CLICK FOR NOTE RELEASE");
+}
+
+bool ParamsPage::hasAntiClick() { return ! pluginMode() || inst().isDrumLab(); }
+void ParamsPage::setAntiClick (int choice)
+{
+    choice = juce::jlimit (0, 3, choice); if (! hasAntiClick() || inst().antiClick == choice) return;
+    edit ([choice] (Instrument& in) { in.antiClick = (uint8_t) choice; });
+    refresh();
+    if (onStatus) onStatus (juce::String (choice == 0 ? "ANTI-CLICK: THIS INSTRUMENT GOES BY THE SONG'S AGAIN" : choice == 1 ? "ANTI-CLICK OFF FOR THIS INSTRUMENT: ITS SOUND STOPS DEAD" : choice == 2 ? "ANTI-CLICK 1 MS FOR THIS INSTRUMENT: ITS SOUND FADES OUT UNDER WHAT CUTS IT" : "ANTI-CLICK 2 MS FOR THIS INSTRUMENT: ITS SOUND FADES OUT UNDER WHAT CUTS IT")
+                            + (choice > 1 && proc.player.options.model != PaulaOptions::Model::Clean ? " - HEARD WITH CLEAN ONLY" : "") + (choice != 0 ? " - SAVED, THE SONG NEEDS THIS VERSION OR LATER" : ""));
 }
 
 void ParamsPage::setPitch (int v)
@@ -509,7 +528,7 @@ void ParamsPage::showMoreTypes()
 std::vector<juce::Component*> ParamsPage::soundControls()
 {
     return { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk, &fAtk, &fDec, &fSus, &fRel,
-             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &monoBtn, &pan, &utility };
+             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &antiClickBtn, &amigaBtn, &monoBtn, &pan, &utility };
 }
 
 void ParamsPage::showPhrases (bool on)
@@ -536,6 +555,7 @@ void ParamsPage::refresh()
         if (! showingPhrases)
             for (auto* c : std::initializer_list<juce::Component*> { &fineBox, &tuneBtn, &syncBtn, &linesBox, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &pan })
                 c->setVisible (! pm);
+        if (! showingPhrases) antiClickBtn.setVisible (hasAntiClick());
         phrases.setVisible (showingPhrases);
         filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
         pluginBtn.setButtonText (pm ? "BACK TO THE PLUG-IN" : "PLUG-IN / MIDI OUT...");
@@ -595,14 +615,24 @@ void ParamsPage::refresh()
     linesBox.setAlpha (in.syncLines > 0 ? 1.0f : 0.6f);
     amigaBtn.setToggleState (in.amigaPan, juce::dontSendNotification);
     monoBtn.setToggleState (in.mono, juce::dontSendNotification);
+    dressAntiClick();
     monoBtn.setButtonText (in.mono ? "MONO" : "POLY");
     pan.setValue (in.pan / 255.0f);
     pan.setAlpha (in.amigaPan ? 0.45f : 1.0f);
     repaint();
 }
 
+// (again on each tick: the song's own, and the machine, are changed elsewhere)
+void ParamsPage::dressAntiClick()
+{
+    const int own = inst().antiClick, song = proc.song.antiClick; auto ms = [] (int v) { return v == 0 ? juce::String ("OFF") : juce::String (v) + " MS"; };
+    antiClickBtn.setButtonText ("ANTI-CLICK: " + (own == 0 ? "SONG (" + ms (song) + ")" : ms (own - 1)));
+    antiClickBtn.setAlpha (proc.player.options.model == PaulaOptions::Model::Clean ? 1.0f : 0.6f);   // (as what does nothing just now)
+}
+
 void ParamsPage::tick()
 {
+    if (antiClickBtn.isVisible()) dressAntiClick();
     if (showingPhrases) phrases.tick();
     else if (filterScope.isVisible()) filterScope.tick (proc.editorState.instrument);
     if (shownInstrument != proc.editorState.instrument) refresh();
@@ -785,8 +815,8 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         utility.setBounds (ub); utility.resized(); utility.toBack(); utility.setInterceptsMouseClicks (false, true);   // (under PAN and AMIGA L/R, which share its module)
         if (! pm) dials ({ &pan }, { {}, {}, {}, { at[2].cells[4] } });
     }
-    // ---- AMPLITUDE ENVELOPE: its ON key and POLY / MONO over it
-    envBox = at[3].box; envGraph = at[3].graph; share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 2.0f }, { &monoBtn, 1.0f } }); dials (kEnv, at[3]);
+    // ---- AMPLITUDE ENVELOPE: its ON key, POLY / MONO and ANTI-CLICK over it (here, not in PITCH AND TIME: a fifth row there can't be read in a small window)
+    envBox = at[3].box; envGraph = at[3].graph; if (hasAntiClick()) share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 1.55f }, { &monoBtn, 0.8f }, { &antiClickBtn, 2.25f } }); else { share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 2.0f }, { &monoBtn, 1.0f } }); antiClickBtn.setBounds ({}); } dials (kEnv, at[3]);
     // ---- PITCH AND TIME
     tuneBoxP = at[4].box;
     const auto pe = at[4].extra.getHeight() < at[4].box.getHeight() ? at[4].extra : at[4].extra;

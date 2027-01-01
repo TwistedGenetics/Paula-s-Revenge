@@ -818,7 +818,8 @@ public:
         tailStudyCleanOnly = on; tailStudyOffMs = on ? 5.0 : -1.0;
     }
     // the song asks for it, and this rate can have it: above 96 kHz it is left out (not validated there), and the song's setting stays as it is
-    int  antiClickWanted() const { return sampleRate > kAntiClickMaxRate + 0.5 ? 0 : inner ? kitAntiClick : song != nullptr ? song->antiClick : 0; }   // (ms under a new note; 0: off)
+    int  antiClickWanted() const { return sampleRate > kAntiClickMaxRate + 0.5 ? 0 : inner ? kitAntiClick : song != nullptr ? song->antiClickMost() : 0; }   // (ms under a new note, the most any instrument has; 0: off for all)
+    bool antiClickSong() const { return sampleRate <= kAntiClickMaxRate + 0.5 && ! inner && song != nullptr && song->antiClick != 0; }   // (the song's own: the sample browser, which has no instrument, goes by it)
     bool antiClickInUse() const { return antiClickOn != 0 && options.model == PaulaOptions::Model::Clean; }   // (audio thread, or under the lock)
     // (PW.14, NEW-065 study) for the tools; in the app Song::gritShut: a track that can't be heard anywhere (its fader or its group shut, no sends) isn't on its Paula channel, so its partner's 8CH GRIT has none of it.
     // Every song in which both are heard, or neither, plays the same bits
@@ -869,10 +870,13 @@ public:
     bool noteReleaseOn() const { return ! inner && song != nullptr && song->noteRelease; }
     int  releasesTakenOver = 0;  // (a track's oldest release faded early: more than kReleasesPerTrack at once, or no voice left)
 private:
-    bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0);
+    bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0, bool offOnly = false);
     int8_t tailCh[kTailPool] {};
     double tailStudyMs = 0.0; bool tailStudyCos = false, tailStudyOff = true;
     bool tailStudyCleanOnly = false; double tailStudyOffMs = -1.0; bool gritClosedStudy = false; int antiClickOn = 0; uint32_t gritShutNow = 0; bool gritRoutes = true;
+    // (one instrument's ANTI-CLICK) what instrument i's sound has when it is cut, in ms: its own choice or the song's. The study tools' settings (antiClickOn 0) go for all
+    double cutMs (int i) const { return antiClickOn == 0 || inner || song == nullptr ? tailStudyMs : (double) song->antiClickOf (i); }
+    bool cutOn (int i) const { return antiClickOn == 0 || inner || song == nullptr || song->antiClickOf (i) > 0; }   // (false: it stops dead, as in a song with ANTI-CLICK off, whatever the others have)
     bool tailsOn() const { return tailStudyMs > 0.0 && (! tailStudyCleanOnly || options.model == PaulaOptions::Model::Clean); }
     bool shutInMixer (int t) const;   // (the NEW-065 study: nothing of track t gets out)
     bool tailStudySkipUnsounded = false, tailStudyOnset = false;
@@ -887,7 +891,7 @@ private:
                    "the published study counters must be lock-free atomics (no lock on the audio thread)");
     void publishTailStats();
     bool stopReleaseApplies() const { return stopReleaseMs > 0.0 && (options.model == PaulaOptions::Model::Clean || stopReleaseHeritage); }
-    void releaseSounding (int count);     // (STOP study) the first count track voices end over stopReleaseMs
+    void releaseSounding (int count, bool written = false);     // (STOP study) the first count track voices end over stopReleaseMs
     void forgetLines();
     void dropTails();                     // every tail and take-over fade gone (a new song: they would read its data)
     float endGuardGain (Voice& v, const Instrument& in, double p0, double inc, double begin, double end, bool looped);

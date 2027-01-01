@@ -917,6 +917,8 @@ For breaks, load the break, put `C-3` on line 0 and use `9xx` sample offsets to 
 
 **ANTI-CLICK** (each song's own; **CLEAN** only): right-click **SONG** → **ANTI-CLICK** → **ON, 1 MS** or **ON, 2 MS**. A sound that the next note, `E9x` or an `R` roll cuts fades out under it over that time instead of stopping dead, and `OFF`, STOP, a sample that ends abruptly, the sample browser and the change to another song end softly too. The new note itself isn't touched. Where a loud note lands on another, the two sound together for that moment, so the peak can be a little higher: least with 1 MS. The Amiga and Akai machines never change. Above 96 kHz it isn't available; the song keeps the setting. Three things still cut hard: `ECx`, on purpose; RET in a **TABLE**; and the end of a slice (`Sxx`) with nothing after it. It starts OFF. A song saved with it on needs this version or later.
 
+**One instrument's own ANTI-CLICK:** on the instrument's PARAMS page, beside POLY / MONO (a DRUM LAB has it too). **SONG** follows the song, as every instrument does to begin with; **OFF**, **1 MS** or **2 MS** is its own choice, whatever the song says. It goes by the sound that is *cut*, not by the one that cuts it: with the song OFF and a bass on 2 MS, the bass fades out under the next note and the drums still stop dead. A song that uses it needs this version or later, and the choice is kept in a saved instrument.
+
 ### How the Paula modes work
 
 Based on Henryk Richter's measurements in *Amiga Paula vs. System Theory*, with the band-limited step method of OpenMPT and Antti S. Lankila:

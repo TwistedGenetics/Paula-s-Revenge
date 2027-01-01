@@ -411,6 +411,22 @@ namespace
         return true;
     }
 
+    // (one instrument's ANTI-CLICK) IACK: layout 1, how many, then for each its number (0 .. 62, rising) and its choice: 1 OFF, 2 1 ms, 3 2 ms. Anything else is damaged
+    bool applyInstrumentAntiClick (const juce::MemoryBlock& body, Song& s)
+    {
+        if (body.getSize() < 2) return false;
+        const auto* b = static_cast<const uint8_t*> (body.getData()); const int n = b[1];
+        if (b[0] != 1 || n < 1 || body.getSize() != 2 + 2 * (size_t) n) return false;
+        int prev = -1;
+        for (int k = 0; k < n; ++k)
+        {
+            const int i = b[2 + 2 * k], v = b[3 + 2 * k];
+            if (i <= prev || i >= kMaxInstruments || v < 1 || v > 3) return false;
+            s.instruments[(size_t) i].antiClick = (uint8_t) v; prev = i;
+        }
+        return true;
+    }
+
     // (Production Workflow item 28) IMNO: layout 1, how many, then the MONO instruments' numbers (0 .. 62), rising, each once, at least one
     // (a writer never writes it otherwise): anything else is damaged
     bool applyMonoInstruments (const juce::MemoryBlock& body, Song& s)
@@ -1616,6 +1632,14 @@ juce::MemoryBlock writeSong (const Song& songIn)
                 chunks.push_back ({ "IREC", true, c.getMemoryBlock() });
             }
         }
+        // "IACK" (REQUIRED): the instruments with an ANTI-CLICK of their own - only when there are any. RC1 and earlier would play them by the song's: they refuse the song
+        if (song.usesInstrumentAntiClick())
+        {
+            juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.antiClick != 0 ? 1 : 0;
+            c.writeByte (1); c.writeByte ((char) n);
+            for (int i = 0; i < kMaxInstruments; ++i) if (const int v = song.instruments[(size_t) i].antiClick; v != 0) { c.writeByte ((char) i); c.writeByte ((char) std::min (v, 3)); }
+            chunks.push_back ({ "IACK", true, c.getMemoryBlock() });
+        }
         // "IMNO" (REQUIRED; Production Workflow item 28): the MONO instruments - only when there are any. An earlier build would play
         // their notes overlapping (POLY): it refuses the song
         if (song.usesMonoInstruments())
@@ -2115,7 +2139,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.usesInstrumentAntiClick() ? kSongLevelPw19 : s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -2896,15 +2920,15 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         // (v43, hardened - CP7 review s2A) every outcome named: refused (required data unknown, damaged, cut off or missing), cut off
         // after the required data (opened as incomplete), optional data left out (said)
         bool haveTrackChannels = false;
-        bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
+        bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOwnClick = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "IACK" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -3044,6 +3068,11 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveNotesIn || ! applyModNotesByInstrument (ch.data, s)) { error = "This song's file is damaged: its modulators triggered by an instrument's notes " + juce::String (haveNotesIn ? "are in it twice" : "don't read") + "."; return false; }
                 haveNotesIn = true;
+            }
+            if (ch.tag == "IACK")
+            {
+                if (haveOwnClick || ! applyInstrumentAntiClick (ch.data, s)) { error = "This song's file is damaged: its instruments' ANTI-CLICK " + juce::String (haveOwnClick ? "is in it twice" : "doesn't read") + "."; return false; }
+                haveOwnClick = true;
             }
             if (ch.tag == "IMNO")
             {

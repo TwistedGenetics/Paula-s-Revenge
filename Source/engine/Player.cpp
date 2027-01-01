@@ -744,7 +744,7 @@ void Player::stop()
 {
     // (DSP-Lab round 15 STOP study; off: nothing happens) first, while each track's band-limited channel still holds the
     // level it is at: resetSwitches below starts the channels again from silence
-    if (stopReleaseApplies()) releaseSounding (kMaxTracks);
+    if (stopReleaseApplies()) releaseSounding (kMaxTracks, true);
     if (mode != Mode::Stopped && ! clockStartPending) sendClock (2, chunkPos);
     clockStartPending = false;
     synthAllOff();
@@ -768,28 +768,30 @@ void Player::stop()
 }
 
 // what goes on under the notes ends with them: the releases (PW.15), and with `written` a written fade under way
-void Player::endTails (bool written, int from)
+void Player::endTails (bool written, int from, bool offOnly)
 {
-    const auto goes = [&] (const Voice& t, int ch) { return ch >= from && (t.released || (written && t.fadeCmd)); };
+    const auto goes = [&] (const Voice& t, int ch) { return ch >= from && ! (offOnly && cutOn (t.instr)) && (t.released || (written && t.fadeCmd)); };
     for (uint64_t m = tailBusy; m != 0; m &= m - 1) if (const int k = std::countr_zero (m); goes (tails[k], tailCh[k])) { tails[k].active = false; tailBlep[k].reset(); tailBusy &= ~((uint64_t) 1 << k); }
     for (uint32_t m = quickBusy; m != 0; m &= m - 1) if (const int q = std::countr_zero (m); goes (quick[q], quickCh[q])) { quick[q].active = false; quickBlep[q].reset(); quickBusy &= ~(1u << q); }
 }
 
 // (DSP-Lab round 15, PB-008 STOP study) Each sounding track voice carries on in a tail and ends over stopReleaseMs. Only a
 // voice that has rendered sound: a delayed note that has not started never starts.
-void Player::releaseSounding (int count)
+void Player::releaseSounding (int count, bool written)
 {
+    endTails (written, 0, true);   // (an instrument whose own ANTI-CLICK is OFF: its sounds end here as they do in a song without it)
     // a tail already running (an anti-click release, or a long creative fade) finishes within the release too, from the
     // gain it has: the fade keeps its position x = fadeOut / fadeLen and covers the rest in n samples (no step)
     const int n = std::max (1, (int) std::lround (sampleRate * stopReleaseMs / 1000.0));
     for (uint64_t m = tailBusy; m != 0; m &= m - 1)
     {
         Voice& t = tails[std::countr_zero (m)];
+        if (! cutOn (t.instr)) continue;
         if (t.active && t.released && t.fadeOut == 0) { t.fadeLen = t.fadeOut = n; t.fadeShape = 1; }   // (PW.15)
         else if (t.active) shortenFade (t, n);
     }
     for (int i = 0; i < count && i < kVoices; ++i)
-        if (voices[i].active && voices[i].sounded) startTail (voices[i], i, stopReleaseMs);
+        if (voices[i].active && voices[i].sounded && cutOn (voices[i].prevInstr >= 0 ? voices[i].prevInstr : voices[i].instr)) startTail (voices[i], i, stopReleaseMs);
 }
 
 // A new song: tails and take-over fades index its instruments, so they would play the next song's data. They go at once
@@ -1256,7 +1258,7 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
     const int old = v.prevInstr >= 0 ? v.prevInstr : v.instr;
     v.prevInstr = -1;
     const bool stopping = ms >= 0.0;        // (DSP-Lab round 15 STOP study: the release length is given)
-    const double relMs = stopping ? ms : tailsOn() ? tailStudyMs : 0.0;
+    const double relMs = stopping ? ms : tailsOn() ? cutMs (old) : 0.0;
     if (relMs <= 0.0 || ! v.active || (v.fadeOut > 0 && ! stopping) || song == nullptr || old < 0 || ch < 0 || ch >= kVoices) return;
     if ((tailStudySkipUnsounded || stopping) && ! v.sounded) return;   // (checkpoint 6 option: never heard, nothing to release)
     const auto& in = song->instruments[(size_t) old];
@@ -1275,7 +1277,7 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
     if (! fading)
     {
         t.fadeLen = t.fadeOut = relLen;
-        if (tailStudyOnset)
+        if (tailStudyOnset && cutOn (old))
             if (const int n = onsetLimitedFade (t, t.fadeLen); n < t.fadeLen) { t.fadeLen = t.fadeOut = n; ++tailsShortened; }
         t.fadeShape = stopping ? 1 : (tailStudyCos ? 1 : 0);
     }
@@ -1298,10 +1300,10 @@ void Player::startTail (Voice& v, int ch, double ms, bool written)
 // Only with ANTI-CLICK on, in CLEAN; the repeat itself, its place, level and envelopes are as they were. Never twice at one place: what has not sounded since the last repeat leaves nothing
 void Player::repeatTail (Voice& v)
 {
-    if (! tailsOn() || ! v.active || ! v.sounded || &v < voices || &v >= voices + kVoices) return;
+    if (! tailsOn() || ! cutOn (v.instr) || ! v.active || ! v.sounded || &v < voices || &v >= voices + kVoices) return;
     v.prevInstr = -1;                                   // (what sounds is the instrument it has now; the one from before the line is long gone)
     const bool fading = v.fadeOut > 0;                  // (an E3x / EFx under way: what is cut keeps its own fade and ends within the same length)
-    startTail (v, (int) (&v - voices), fading ? tailStudyMs : -1.0, fading);
+    startTail (v, (int) (&v - voices), fading ? cutMs (v.instr) : -1.0, fading);
     v.sounded = false;
     v.svf = {}; megaVoice[(size_t) (&v - voices)].reset();   // (the filter's memory goes with the old sound: it would sound twice. A new note starts so as well)
 }
@@ -1930,7 +1932,7 @@ void Player::releaseVoice (Voice& v)
     {
         // classic tracker: OFF cuts. (PB-008 study only: the cut fades in a tail instead)
         if (v.fadeCmd && v.fadeOut > 0) return;   // (PF-007: a fade under way finishes instead of the cut)
-        if (tailsOn() && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices), tailStudyOffMs); }
+        if (tailsOn() && cutOn (v.instr) && tailStudyOff && &v >= voices && &v < voices + kVoices) { v.prevInstr = -1; startTail (v, (int) (&v - voices), tailStudyOffMs); }
         v.active = false; return;
     }
     startRelease (v);
@@ -2738,7 +2740,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     const bool ping = looped && in.pingPong && v.regionStart < 0 && loopLen >= 2.0;
     // (PB-008 natural-termination guard study: with endGuardMs 0, the default and what the app runs, guardG stays 1 and
     // is never applied)
-    const float guardG = endGuardMs > 0.0 ? endGuardGain (v, in, v.pos, inc, begin, end, looped) : 1.0f;
+    const float guardG = endGuardMs > 0.0 && cutOn (v.instr) ? endGuardGain (v, in, v.pos, inc, begin, end, looped) : 1.0f;
     v.sounded = true;
 
     auto conv = [drop] (int s) -> float

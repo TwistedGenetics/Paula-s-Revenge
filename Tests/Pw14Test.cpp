@@ -181,6 +181,35 @@ int main()
         { auto s = simple(); for (int l = 0; l < 64; l += 4) put (*s, l, 37, 4, 0); s->mixer.ch[3].volumeDb = -1; auto p = player (*s, o, 48000); p->mute[0] = true; const auto x = take (*p, 48000, 256); s->gritShut = true; auto q = player (*s, o, 48000); q->mute[0] = true; if (x != take (*q, 48000, 256)) wrong.add ("a MUTEd track isn't as it was"); }
         check ("automation opening and shutting it while it plays; a track's own MUTE as always");
     }
+    // ---------------------------------------------------------------- 3b. one instrument's own ANTI-CLICK: it goes by the sound that is cut
+    {
+        // a bass (1), a drum (2) and a second bass (4), each cut by every other, by itself, by OFF, by its repeats and by STOP
+        auto make = [&] { auto s = simple(); const int seq[] = { 1, 2, 1, 4, 2, 2, 4, 1 }; for (int l = 0; l < 32; l += 2) put (*s, l, 37 + l % 5, seq[(l / 2) % 8]); put (*s, 13, kNoteOff, 0); put (*s, 21, kNoteOff, 0); s->blocks[0].at (8, 0).cmd = 0xE; s->blocks[0].at (8, 0).param = 0x92; s->blocks[0].at (12, 0).cmd = 0xE; s->blocks[0].at (12, 0).param = 0x92; return s; };
+        auto play = [&] (Song& s, int b = 64) { return run (s, clean(), 48000, 2, b); };
+        for (int songMs = 0; songMs < 3; ++songMs) for (int own = 1; own < 4; ++own)
+        {
+            // every instrument with the same choice is the song with that choice, to the bit, whatever the song itself says
+            auto a = make(), b = make(); a->antiClick = (uint8_t) songMs; for (auto& in : a->instruments) in.antiClick = (uint8_t) own; b->antiClick = (uint8_t) (own - 1);
+            if (play (*a) != play (*b)) wrong.add ("song " + juce::String (songMs) + ", all with choice " + juce::String (own) + ": not as a song set so");
+        }
+        // one alone: the song without it, plus only what that instrument's cuts add; the two parts make the whole
+        auto with = [&] (int songMs, std::vector<std::pair<int, int>> own) { auto s = make(); s->antiClick = (uint8_t) songMs; for (const auto& [i, v] : own) s->instruments[(size_t) i].antiClick = (uint8_t) v; return play (*s); };
+        const auto off = with (0, {}), all = with (2, {}), bass = with (0, { { 0, 3 }, { 3, 3 } }), drum = with (0, { { 1, 3 } }), noDrum = with (2, { { 1, 1 } });
+        if (off == bass || off == drum || all == bass || all == noDrum) wrong.add ("a choice does nothing"); if (bass != noDrum) wrong.add ("a bass at 2 ms in a song that is off isn't a song at 2 ms with the drum off");
+        double d = 0; for (size_t i = 0; i < off.size(); ++i) d = std::max (d, std::abs ((double) all[i] - off[i] - (bass[i] - off[i]) - (drum[i] - off[i]))); if (d > 1e-6) wrong.add ("the parts aren't the whole: " + juce::String (d, 7));
+        // the drum's own cuts are to the bit what they are in a song without it: where only the drum is cut, nothing differs
+        { const double tick = 48000 * 2.5 / 170; const auto at = (size_t) std::lround (tick * 6 * 10) * 2;   // (line 10: the drum, cut by itself)
+          if (apart (off, bass, at - 200, at + 800) > 0) wrong.add ("the drum's cut changed"); if (apart (off, drum, at - 200, at + 800) < 1e-3) wrong.add ("the check can't see a drum's cut change"); }
+        // other buffers, heritage machines, a written fade, STOP, nothing allocated
+        { auto s = make(); s->instruments[0].antiClick = 3; const auto x = play (*s); for (int b : { 32, 480, 1024 }) if (apart (play (*s, b), x, 0, 2 * 48000 - 2048) > 1e-6) wrong.add ("buffers of " + juce::String (b));
+          for (auto m : { PaulaOptions::Model::A500, PaulaOptions::Model::A1200, PaulaOptions::Model::S950, PaulaOptions::Model::S1000 }) { PaulaOptions o; o.model = m; auto t = make(); if (run (*t, o, 48000, 1, 64) != run (*s, o, 48000, 1, 64)) wrong.add ("a heritage machine changed"); } }
+        { auto fades = [&] (int own, int songMs, bool other) { auto s = simple(); s->antiClick = (uint8_t) songMs; s->instruments[1].antiClick = (uint8_t) own; if (other) s->instruments[2].antiClick = 3; put (*s, 0, 37, 2); s->blocks[0].at (1, 0) = { 37, 2, 0xE, 0xF6 }; auto p = player (*s, clean(), 48000); return take (*p, 24000, 64, [] (Player& q, int at) { if (at == 5760) q.stop(); }); };
+          if (fades (0, 0, false) != fades (1, 2, true) || fades (0, 0, false) != fades (0, 0, true)) wrong.add ("an OFF instrument's written fade or STOP isn't as in a song without ANTI-CLICK"); if (fades (0, 0, false) == fades (3, 0, false)) wrong.add ("STOP: the check sees nothing"); }
+        { auto s = make(); s->instruments[0].antiClick = 2; auto p = player (*s, clean(), 48000); Buf l (256), r = l; allocs = 0; counting = true; for (int k = 0; k < 800; ++k) { s->instruments[1].antiClick = (uint8_t) (k / 50 % 4); if (k == 500) p->stop(); if (k == 560) p->playSong(); p->render (l.data(), r.data(), 256); } counting = false; if (allocs != 0) wrong.add (juce::String ((int) allocs.load()) + " allocations"); }
+        check ("one instrument's own ANTI-CLICK: all set the same is the song set so, to the bit; one alone changes only its own cuts; an OFF one stops dead in every way; heritage machines untouched; nothing allocated");
+        auto lab = [&] (int songMs, int own) { auto a = std::make_unique<Song>(); a->numTracks = 8; a->tempo = 170; a->antiClick = (uint8_t) songMs; makeDrumLab (a->instruments[20]); a->instruments[20].antiClick = (uint8_t) own; auto& kit = *a->instruments[20].kit.get(); auto sub = tone (54.9, 0.9, 40000, 0); sub.antiClick = 3; kit.setLane (0, sub, "SUB"); for (int st = 0; st < 32; st += 4) kit.pattern[0].at (0, st).vel = 100; kit.compileAll(); put (*a, 0, 37, 21); return run (*a, clean(), 48000, 2, 64); };
+        if (lab (0, 0) != lab (2, 1) || lab (2, 0) != lab (0, 3) || lab (0, 0) == lab (2, 0)) wrong.add ("the Drum Lab"); check ("a Drum Lab's own ANTI-CLICK goes before its song's; a lane keeps none");
+    }
     // ---------------------------------------------------------------- 4. the file
     {
         auto s = simple(); put (*s, 0, 37, 1); const auto plain = writeSong (*s); if (songLevel (*s) > 43) wrong.add ("a song with neither asks for a newer build");
@@ -205,6 +234,14 @@ int main()
               v->gritShut = false; if (songLevel (*v) >= kSongLevelPw14) wrong.add (juce::String (h.name) + ": a song without the correction asks for this version"); auto w = std::make_unique<Song> (*n); aim (h.at (*w), target, 1); if (songLevel (*w) >= kSongLevelPw14) wrong.add (juce::String (h.name) + ": a send's route asks for it");
           } }
         check ("the song file: PLAY only when one is on (PW.14's level, 48); every other song's file as it was, and opens with both off");
+    }
+    {
+        auto s = simple(); put (*s, 0, 37, 1); s->noteRelease = true; s->antiClick = 1; const auto plain = writeSong (*s); auto has = [] (const juce::MemoryBlock& f) { juce::MemoryInputStream in (f, false); juce::GZIPDecompressorInputStream gz (in); juce::MemoryBlock raw; gz.readIntoMemoryBlock (raw); const std::string_view v (static_cast<const char*> (raw.getData()), raw.getSize()); return v.find ("IACK") != std::string_view::npos; };
+        if (has (plain) || songLevel (*s) >= kSongLevelPw19) wrong.add ("a song without one asks for a newer build"); s->instruments[0].antiClick = 3; s->instruments[1].antiClick = 1; s->instruments[62].antiClick = 2; const auto f = writeSong (*s); auto t = std::make_unique<Song>(); juce::String e;
+        if (! has (f) || songLevel (*s) != kSongLevelPw19 || songFileVersion (f.getData(), f.getSize()) != 43 || ! readSong (f.getData(), f.getSize(), *t, e) || t->instruments[0].antiClick != 3 || t->instruments[1].antiClick != 1 || t->instruments[2].antiClick != 0 || t->instruments[62].antiClick != 2 || t->antiClick != 1 || writeSong (*t) != f) wrong.add ("written and read: " + e);
+        InstrumentFile i; const auto one = writeInstrument (*s, 1); if (! readInstrument (one.getData(), one.getSize(), i, e) || i.instrument.antiClick != 1) wrong.add ("a saved instrument doesn't keep it: " + e);
+        for (auto& in : s->instruments) in.antiClick = 0; if (writeSong (*s) != plain) wrong.add ("back to the song's, the file isn't as it was"); if (! readSong (plain.getData(), plain.getSize(), *t, e) || t->usesInstrumentAntiClick()) wrong.add ("a song without one opens with one");
+        check ("the song file: IACK only when an instrument has its own (level 50); read back; saved instruments keep it; every other song's file as it was");
     }
     dir.deleteRecursively(); std::printf ("%d of %d passed\n", count - bad, count); return bad ? 1 : 0;
 }

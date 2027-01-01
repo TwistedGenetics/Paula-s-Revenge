@@ -115,6 +115,11 @@ private:
 public:
     PixButton keepBtn { "KEEP PITCH", true }, keepModeBtn { "CLASSIC" };
     NumberBox semiBox { "SEMI", -24, 24, 0 };
+    // ANTI-CLICK for this instrument alone: as the song, OFF, 1 MS, 2 MS (sample instruments and the DRUM LAB)
+    PixButton antiClickBtn { "ANTI-CLICK: SONG" };
+    void setAntiClick (int choice);   // (0 as the song, 1 OFF, 2 1 ms, 3 2 ms; tests too)
+    bool hasAntiClick();
+    void dressAntiClick();
     void setKeepPitch (int mode);   // 0 off, 1 CLASSIC, 2 AKAIZER
     void setMono (bool on);         // (item 28) MONO: a new note takes over from the instrument's others; POLY: they overlap (tests too)
     void setStretchSemis (int s);
