@@ -139,6 +139,8 @@ public:
     bool pagedView() const;                 // a paged view whose page fits on the screen (else it scrolls, as the usual view)
     void gotoPage (int page);               // the cursor to the same place on that page (LOOP PAGE: the loop goes there)
     static juce::String blockViewName (int divisions);
+    juce::String pageText() const;          // (PW.19) "2 / 4 Â· 10-1F": the page shown and its lines, in hex as the line numbers are
+    void stepPage (int d);                  // (PW.19) the page before / after: the BLOCK panel's keys, Page Up / Down, Alt+Shift+Left / Right
     // (PF-005) LOOP PAGE: block play loops the page shown; another page picked, the loop goes with it
     void setPageLoop (bool on);
     juce::Rectangle<float> scrollBarRect() const;   // (PF-004) at the right of the rows: where the view is in the block
@@ -450,6 +452,7 @@ private:
     float trackW() const;
     float lineNumW() const;
     float colX (int trackSlot, int column) const;
+    float charX (int trackSlot, int group, int character) const;   // (PW.19) the left of a character's place: dots, letters, digits, cursor and mouse alike
     // (PW.7) POLAR's approved tracker: each track's note, instrument, FX and FX2 in a column of its own, spread over the track's width
     bool  polarCells() const;
     int   cellGroups() const { return allTracksShown() ? (noteOnly() ? 1 : 2) : st.showFx2 ? 4 : 3; }

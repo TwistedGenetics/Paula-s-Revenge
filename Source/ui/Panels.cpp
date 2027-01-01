@@ -1384,13 +1384,16 @@ BlockPanel::BlockPanel (PaulaProcessor& p, std::function<void()> c)
     numDownBtn.onClick = [swapWith] { swapWith (-1); };
     numUpBtn.onClick = [swapWith] { swapWith (1); };
     doubleBtn.onClick = [this] { if (onDouble) onDouble(); };
-    gridBtn.onClick = [this] { if (onGrid) onGrid(); };
+    gridBtn.onClick = [this] { if (onGridMenu) onGridMenu(); };
     gridBtn.onRightClick = [this] { if (onGridMenu) onGridMenu(); };
-    pageViewBtn.onClick = [this] { if (onPageView) onPageView(); };
+    pageViewBtn.onClick = [this] { if (onPageViewMenu) onPageViewMenu(); };
+    pagePrevBtn.onClick = [this] { if (onPageStep) onPageStep (-1); };
+    pageNextBtn.onClick = [this] { if (onPageStep) onPageStep (1); };
+    pagePrevBtn.getProperties().set ("prvTip", "The part of the block before (Alt+Shift+Left, Page Up)"); pageNextBtn.getProperties().set ("prvTip", "The part of the block after (Alt+Shift+Right, Page Down)");
     pageViewBtn.onRightClick = [this] { if (onPageViewMenu) onPageViewMenu(); };
-    pageViewBtn.getProperties().set ("prvTip", "How much of the block the pattern shows: SCROLL (its usual size), FULL, 1/2, 1/4 or 1/8 of the block to a page. Right-click to pick, and for LOOP PAGE");
+    pageViewBtn.getProperties().set ("prvTip", "How much of the block the pattern shows: all of it (FULL), 1/2, 1/4 or 1/8 of it to a page, or SCROLL: its usual size. Cmd+Alt+1 to 4. LOOP PAGE is in the list too");
     halveBtn.onClick = [this] { if (onHalve) onHalve(); };
-    for (auto* c2 : std::initializer_list<juce::Component*> { &doubleBtn, &halveBtn, &gridBtn, &pageViewBtn, &current, &lines, &newBtn, &cloneBtn, &delBtn, &countLabel, &numDownBtn, &numUpBtn })
+    for (auto* c2 : std::initializer_list<juce::Component*> { &doubleBtn, &halveBtn, &gridBtn, &pageViewBtn, &pagePrevBtn, &pageNextBtn, &current, &lines, &newBtn, &cloneBtn, &delBtn, &countLabel, &numDownBtn, &numUpBtn })
         addAndMakeVisible (c2);
 }
 
@@ -1627,6 +1630,11 @@ void BlockPanel::paint (juce::Graphics& g)
     const auto& t = modern::live();
     paintPolarPanel (g, *this, juce::String::fromUTF8 ("BLOCK \xc2\xb7 ") + bars, 36, (float) pageViewBtn.getX());
     modern::paint::text (g, "OF " + juce::String ((int) proc.song.blocks.size()).paddedLeft ('0', 3), modernCountArea, t.label (modern::polar::css (11)), t.fieldLabel, juce::Justification::centredRight);
+    if (! pagerArea.isEmpty())
+    {
+        g.setColour (modern::polar::col::input); g.fillRoundedRectangle (pagerArea, t.s (3)); g.setColour (modern::polar::col::inputEdge); g.drawRoundedRectangle (pagerArea.reduced (0.5f), t.s (3), 1.0f);
+        modern::paint::text (g, pagerText, pagerArea, t.label (modern::polar::css (14)), pagePrevBtn.isEnabled() ? t.text : t.muted, juce::Justification::centred);
+    }
     return;
 }
 
@@ -1640,6 +1648,8 @@ void BlockPanel::resized()
     const float right = (float) getWidth() - S (9);
     gridBtn.setBounds (juce::Rectangle<float> (right - S (76), S (7.5f), S (76), S (30)).toNearestInt());
     pageViewBtn.setBounds (juce::Rectangle<float> (right - S (76 + 4 + 88), S (7.5f), S (88), S (30)).toNearestInt());
+    pagerArea = c.removeFromTop (S (29)); c.removeFromTop (S (5));
+    { auto in = pagerArea.reduced (S (2)); pagePrevBtn.setBounds (in.removeFromLeft (S (40)).toNearestInt()); pageNextBtn.setBounds (in.removeFromRight (S (40)).toNearestInt()); }
     auto row1 = c.removeFromTop (S (29)); c.removeFromTop (S (5));
     modernCountArea = row1.removeFromRight (S (34)); row1.removeFromRight (S (3));
     current.modernLabelW = S (28); current.setBounds (row1.toNearestInt()); current.resized();

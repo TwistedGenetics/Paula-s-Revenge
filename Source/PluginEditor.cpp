@@ -437,28 +437,17 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     loopBtn.onClick      = [this] { pattern.setLoopOn (loopBtn.getToggleState()); pattern.grabKeyboardFocus(); refreshAll(); };
     followBtn.onClick    = [this, &st] { st.follow = followBtn.getToggleState(); refreshAll(); };
-    // GRID: click steps 2 > 4 > 8 > 16; right-click picks one
-    blockPanel.onGrid = [this]
-    {
-        const int g = prv::ui::PatternEditor::gridLines();
-        setGridLines (g >= 16 ? 2 : g * 2);
-        pattern.grabKeyboardFocus();
-    };
+    // GRID and VIEW are drawn as lists and open as lists (PW.19)
     blockPanel.onGridMenu = [this] { chooseGrid(); };
     pattern.onClearBlock = [this] { blockPanel.clearBlockAsk(); };   // (Production Workflow item 20)
-    // (PF-004 / PF-005) VIEW: click steps SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click picks one, and LOOP PAGE
-    blockPanel.onPageView = [this]
-    {
-        const int v = pattern.blockView();
-        pattern.setBlockView (v == 0 ? 1 : v >= 8 ? 0 : v * 2);
-        pattern.grabKeyboardFocus();
-    };
+    // (PF-004 / PF-005) VIEW: how much of the block is shown, and LOOP PAGE
+    blockPanel.onPageStep = [this] (int d) { pattern.stepPage (d); pattern.grabKeyboardFocus(); };
     blockPanel.onPageViewMenu = [this]
     {
         juce::Component::SafePointer<PaulaEditor> safe (this);
         std::vector<prv::ui::MenuItem> items;
-        const std::pair<int, const char*> views[] = { { 0, "SCROLL: THE BLOCK AT ITS USUAL SIZE" }, { 1, "FULL: THE WHOLE BLOCK AT ONCE" }, { 2, "1/2: HALF THE BLOCK TO A PAGE" },
-                                                      { 4, "1/4: A QUARTER TO A PAGE" }, { 8, "1/8: AN EIGHTH TO A PAGE" } };
+        const std::pair<int, const char*> views[] = { { 1, "FULL: THE WHOLE BLOCK (CMD+ALT+1)" }, { 2, "VIEW 1/2: HALF THE BLOCK TO A PAGE (CMD+ALT+2)" }, { 4, "VIEW 1/4: A QUARTER TO A PAGE (CMD+ALT+3)" },
+                                                      { 8, "VIEW 1/8: AN EIGHTH TO A PAGE (CMD+ALT+4)" }, { 0, "SCROLL: THE BLOCK AT ITS USUAL SIZE, NO PAGES" } };
         for (auto& [d, name] : views)
             items.push_back ({ (pattern.blockView() == d ? "> " : "  ") + juce::String (name), [safe, d = d] { if (safe) { safe->pattern.setBlockView (d); safe->pattern.grabKeyboardFocus(); } } });
         items.push_back ({ proc.editorState.pageLoop ? "LOOP PAGE: OFF" : "LOOP PAGE: BLOCK PLAY LOOPS THE PAGE SHOWN", [safe] { if (safe) { safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); safe->pattern.grabKeyboardFocus(); } } });
@@ -1210,7 +1199,7 @@ void PaulaEditor::refreshAll()
     stepBox.setValue (st.step);
 
     viewBtn.setToggleState (st.fourTrackView, juce::dontSendNotification);
-    blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView()));
+    blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView())); blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);
     if (sequence.wholeBtn.getToggleState() && seqSpread != (sequence.visibleListRows() < (int) proc.song.sequence.size() || seqSpread))
         resized();   // (SHOW ALL: the song grew past the sidebar)
     specBtn.setToggleState (st.showSpectrum, juce::dontSendNotification);
@@ -1244,6 +1233,7 @@ void PaulaEditor::timerCallback()
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
+    if ((frame & 3) == 2 && blockPanel.isShowing()) blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);   // (PW.19: the page goes with the play line)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 3) == 1) tickLogo();   // (PW.10, item 25: 15 times a second, nothing at all while it is off)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
@@ -2696,6 +2686,14 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         && (k.getKeyCode() == 'A' || k.getKeyCode() == 'a'))
     {
         showTouchedAutomationMenu();
+        return true;
+    }
+    // (PW.19, owner) Cmd+Alt+1 to 4: FULL, VIEW 1/2, 1/4, 1/8 of the pattern - where the pattern is, and the keys are its own or the BLOCK panel's. Nowhere else, and never Cmd+1 to 4's pages by mistake
+    if (const int d = k.getKeyCode() - '0'; d >= 1 && d <= 4 && k.getModifiers().isCommandDown() && k.getModifiers().isAltDown() && ! k.getModifiers().isShiftDown())
+    {
+        const auto at = proc.editorState.focus; using F = PaulaProcessor::FocusSection;
+        if (proc.editorState.view == View::Pattern && (at == F::Page || at == F::Block)) pattern.setBlockView (1 << (d - 1));
+        else setStatus ("CMD+ALT+1 TO 4 ARE THE PATTERN'S VIEWS: CLICK THE PATTERN FIRST");
         return true;
     }
     // F2: FILL (held - the timer watches it); Shift+F2 latches it
@@ -4212,6 +4210,10 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         { KP ('7', c, 0), "PAGE: LIVE MODE", "PAGE", false, &liveBtn, {} },
         { KP ('8', c, 0), "PAGE: VISUALS", "PAGE", false, nullptr, {} },
         { KP ('9', c, 0), "PAGE: TABLE (THE INSTRUMENT'S)", "PAGE", false, &tableNavBtn, {} },
+        { KP ('1', c | al, 0), "BLOCK VIEW: FULL", "VIEW", false, nullptr, { "BLOCK VIEW: FULL (THE WHOLE BLOCK)" } },
+        { KP ('2', c | al, 0), "BLOCK VIEW: 1/2", "VIEW", false, nullptr, { "BLOCK VIEW: HALF (1/2)" } },
+        { KP ('3', c | al, 0), "BLOCK VIEW: 1/4", "VIEW", false, nullptr, { "BLOCK VIEW: QUARTER (1/4)" } },
+        { KP ('4', c | al, 0), "BLOCK VIEW: 1/8", "VIEW", false, nullptr, { "BLOCK VIEW: EIGHTH (1/8)" } },
         { KP ('0', c, 0), "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", "VIEW", false, &sequence.arrangerBtn, { "ARRANGER" } },
         { KP (KP::F1Key), "PAGE: HELP", "PAGE", false, &helpBtn, {} },
         { KP ('f', c, 0), "FOLLOW PLAYBACK ON / OFF", "VIEW", false, &followBtn, {} },

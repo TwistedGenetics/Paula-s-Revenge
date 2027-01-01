@@ -147,7 +147,8 @@ void PaulaEditor::layoutModernPanels (juce::Rectangle<int>& main, int fold)
     // (PW.7) the approved column: SEQUENCE, BLOCK and INSTRUMENTS, 24 % of the room (26 % below 1440); BLOCK has its rows, the lists share the rest
     auto col = mainF.removeFromLeft (std::max (S (260), mainF.getWidth() * (getWidth() < 1440 ? 0.26f : 0.24f)));
     mainF.removeFromLeft (S (9));
-    const float gap7 = S (7), foldH7 = S (34), blk = (fold & 2) == 0 ? S (116) : foldH7;
+    const float gap7 = S (7), foldH7 = S (34), blk = (fold & 2) == 0 ? S (150) : foldH7;   // (PW.19: its pages' row with it)
+    
     const bool s7 = (fold & 1) == 0, i7 = (fold & 4) == 0;
     const float room = col.getHeight() - blk - 2 * gap7, fixedSeq = S (113), fixedInst = S (152);
     const float lists = std::max (0.0f, room - fixedSeq - fixedInst);

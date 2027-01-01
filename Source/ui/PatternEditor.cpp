@@ -802,15 +802,27 @@ void PatternEditor::setBlockView (int d)
     {
         if (d == 0) onStatus ("VIEW: SCROLL - THE BLOCK AT ITS USUAL SIZE, SCROLLING");
         else if (pagedView()) onStatus ("VIEW: " + juce::String (d == 1 ? "FULL - THE WHOLE BLOCK" : d == 2 ? "HALF THE BLOCK" : d == 4 ? "A QUARTER OF THE BLOCK" : "AN EIGHTH OF THE BLOCK")
-                                        + " (" + juce::String (pageLines()) + " LINES) AT ONCE" + (pageCount() > 1 ? " - PAGE UP / PAGE DOWN, " + juce::String::charToString ((juce::juce_wchar) 3) + " " + juce::String::charToString ((juce::juce_wchar) 4) + " OR THE BAR AT THE RIGHT FOR THE OTHERS; LOOP LOOPS THE PAGE" : juce::String()));
+                                        + " (" + juce::String (pageLines()) + " LINES) AT ONCE" + (pageCount() > 1 ? " - PAGE UP / PAGE DOWN, THE BLOCK PANEL'S ARROWS OR THE BAR AT THE RIGHT FOR THE OTHERS; LOOP LOOPS THE PAGE" : juce::String()));
         else onStatus ("VIEW: " + blockViewName (d) + " - " + juce::String (pageLines()) + " LINES DON'T FIT THIS WINDOW AT A SIZE THAT CAN BE READ: IT SCROLLS (A TALLER WINDOW, OR A SMALLER PART OF THE BLOCK, FITS)");
     }
     changed();
 }
 
+juce::String PatternEditor::pageText() const
+{
+    const int pl = pageLines() > 0 ? pageLines() : blockLines(), page = pageOf (st.line); auto hex = [] (int v) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', 2); };
+    return juce::String (page + 1) + " / " + juce::String (pageCount()) + juce::String::fromUTF8 (" \xc2\xb7 ") + hex (page * pl) + juce::String::fromUTF8 ("\xe2\x80\x93") + hex (std::min (blockLines() - 1, page * pl + pl - 1));
+}
+void PatternEditor::stepPage (int d)
+{
+    // (following the play line, the view would be back on its page at once: a page picked by hand lets go of it. With LOOP PAGE the loop goes there, and the play line with it)
+    if (pageCount() > 1) { if (! st.pageLoop) letGoOfFollow(); gotoPage (pageOf (st.line) + d); }
+    else { letGoOfFollow(); moveLine (16 * d); }
+}
+
 void PatternEditor::gotoPage (int page)
 {
-    if (! pagedView()) return;
+    if (pageCount() <= 1) return;   // (PW.19: pages turn whether or not one fits the window whole - one that doesn't scrolls inside itself)
     const int pl = pageLines(), n = pageCount();
     page = ((page % n) + n) % n;   // (round, as the cursor goes round the block)
     const int line = std::min (blockLines() - 1, page * pl + st.line % pl);
@@ -1017,6 +1029,10 @@ float PatternEditor::trackW() const
 }
 float PatternEditor::lineNumW() const { return polarCells() ? rowHeadW() + gutter() : isModern() ? modern::live().s (96) : fontPx() * (PixelFont::kCellW * kLineNumChars + 3); }
 int   PatternEditor::colChars (int column) const { return column == 0 ? 3 : 1; }
+
+// (PW.19) ONE place for every character of a POLAR cell: the letters and digits, the dots of an empty one, the cursor and the mouse all go by it. First column of each group, and how many characters it has
+static constexpr int kGroupCol[4] = { 0, 1, 3, 6 }, kGroupChars[4] = { 3, 2, 3, 3 };
+float PatternEditor::charX (int slot, int group, int character) const { return colX (slot, kGroupCol[juce::jlimit (0, 3, group)]) + (float) character * fontPx() * PixelFont::kCellW; }
 
 float PatternEditor::colX (int slot, int column) const
 {
@@ -1463,9 +1479,10 @@ void PatternEditor::paint (juce::Graphics& g)
     const auto cellFont = tk.label (juce::jlimit (7.0f, modern::polar::css (14), modern::polar::css (14) * cw / tk.s (7.4f)));
     struct Shaped { float w = 0; juce::GlyphArrangement at0; };   // (NEW-092: each character shaped once a paint, then placed; it was shaped again for every cell)
     std::map<juce::juce_wchar, Shaped> charW;
+    auto cellBase = [&] (float y) { return y + (rh + cellFont.getAscent() - cellFont.getDescent()) * 0.5f - tk.s (0.5f); };   // (the line the characters and the dots stand on)
     auto cellWord = [&] (juce::GlyphArrangement& ga, const juce::String& w, float x, float y)
     {
-        const float base = y + (rh + cellFont.getAscent() - cellFont.getDescent()) * 0.5f - tk.s (0.5f);
+        const float base = cellBase (y);
         int k = 0;
         for (auto ch : w)
         {
@@ -1476,8 +1493,9 @@ void PatternEditor::paint (juce::Graphics& g)
     };
     auto cellDots = [&] (int slot, int group, float y)
     {
-        const auto a = cellArea (slot, group); const int n = group == 1 ? 2 : 3; const float d = std::max (1.2f, tk.s (1.6f)), gap = tk.s (3.8f), cxm = a.getCentreX();
-        for (int k = 0; k < n; ++k) dots[juce::jmin (group, 2)].addWithoutMerging ({ cxm + ((float) k - (float) (n - 1) * 0.5f) * gap - d * 0.5f, y + rh * 0.5f - d * 0.5f, d, d });
+        // (PW.19) each dot is a character: in the middle of the place its letter or digit will have, standing on the same baseline
+        const float d = std::max (1.4f, tk.s (1.7f)), base = cellBase (y);
+        for (int k = 0; k < kGroupChars[group]; ++k) dots[juce::jmin (group, 2)].addWithoutMerging ({ charX (slot, group, k) + (cw - d) * 0.5f, base - d, d, d });
     };
     for (int r = 0; r < visRows; ++r)
     {
@@ -1646,7 +1664,7 @@ void PatternEditor::paint (juce::Graphics& g)
         if (cursorRow && st.track >= first && st.track < first + nVis)
         {
             const float cx = colX (st.track - first, st.column) - px * 0.5f;
-            auto cr = juce::Rectangle<float> (cx, y + px * 0.5f, colChars (st.column) * cw, rh - px);
+            auto cr = pol ? juce::Rectangle<float> (colX (st.track - first, st.column), y + px * 0.5f, colChars (st.column) * cw, rh - px) : juce::Rectangle<float> (cx, y + px * 0.5f, colChars (st.column) * cw, rh - px);
             if (mod)
             {
                 // a rounded, lit outline (heavier while editing); the cell's text stays readable through it
@@ -2577,8 +2595,7 @@ bool PatternEditor::cellAt (juce::Point<float> p, int& line, int& track, int& co
         for (int k = cellGroups() - 1; k >= 0; --k)
             if (const auto a = cellArea (slot, k); p.x >= a.getX() || k == 0)
             {
-                static const int firstCol[4] = { 0, 1, 3, 6 }, digits[4] = { 1, 2, 3, 3 };
-                column = std::min (numColumns() - 1, firstCol[k] + (k == 0 ? 0 : juce::jlimit (0, digits[k] - 1, (int) std::floor ((p.x - colX (slot, firstCol[k])) / cw))));
+                column = std::min (numColumns() - 1, kGroupCol[k] + (k == 0 ? 0 : juce::jlimit (0, kGroupChars[k] - 1, (int) std::floor ((p.x - charX (slot, k, 0)) / cw))));
                 break;
             }
         return true;
@@ -3664,8 +3681,7 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
     {
         const int d = code == juce::KeyPress::leftKey ? -1 : 1;
         if (! shift) stepTracks (d);
-        else if (pagedView()) gotoPage (pageOf (st.line) + d);
-        else { letGoOfFollow(); moveLine (16 * d); }
+        else stepPage (d);
         return true;
     }
 
@@ -3718,13 +3734,13 @@ bool PatternEditor::keyPressed (const juce::KeyPress& k)
         moveLine ((code == juce::KeyPress::upKey ? -1 : 1) * (shift ? 4 : 1));
         return true;
     }
-    if (((code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey) && ! pagedView()) || code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey) letGoOfFollow();   // (pages: they turn while it follows, as before)
+    if (code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey) letGoOfFollow();
     if (code == juce::KeyPress::leftKey)  { if (shift) moveTrack (-1); else moveColumn (-1); return true; }
     if (code == juce::KeyPress::rightKey) { if (shift) moveTrack (1);  else moveColumn (1);  return true; }
     if (code == juce::KeyPress::tabKey)   { st.column = 0; moveTrack (shift ? -1 : 1); return true; }
     // (PF-004) a paged view: the page before / after; else 16 lines, as before
-    if (code == juce::KeyPress::pageUpKey)   { if (pagedView()) gotoPage (pageOf (st.line) - 1); else moveLine (-16); return true; }
-    if (code == juce::KeyPress::pageDownKey) { if (pagedView()) gotoPage (pageOf (st.line) + 1); else moveLine (16); return true; }
+    if (code == juce::KeyPress::pageUpKey)   { stepPage (-1); return true; }
+    if (code == juce::KeyPress::pageDownKey) { stepPage (1); return true; }
     if (code == juce::KeyPress::homeKey) { st.line = 0; changed(); return true; }
     if (code == juce::KeyPress::endKey)  { st.line = blockLines() - 1; changed(); return true; }
 
