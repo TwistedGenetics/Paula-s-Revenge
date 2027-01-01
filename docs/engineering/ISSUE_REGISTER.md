@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **120**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **121**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 157 |
+| CONFIRMED | 158 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **120**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 53 |
+| CORRECTED | 54 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -224,6 +224,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-115](#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | G2 | OPEN |
 | [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-121](#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-119](#new-119) | The whole manual was laid out again at every size the window took, with HELP shut | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-120](#new-120) | RC1's first Mac preflight failed in three parts: the encoder left behind, a wait too short, and one program holding every closed window's leavings | H | CONFIRMED | G1 | CORRECTED |
 | [NEW-118](#new-118) | SAVE could put a song over a file that is there but can't be read | M | CONFIRMED | G1 | CORRECTED |
@@ -1919,6 +1920,14 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)`
 - **Evidence:** PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.
 - **Plan:** Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Merged from its own branch, pw/new-117 (3fa5a54): Player::repeatTail. In the release candidate since ChatGPT's review, sent by Jamie on 31 Dec 2026, 23:02. KNOWN LIMITS, left as they are for 1.0: RET in a TABLE starts a sample again and isn't faded; a slice (Sxx) that ends with nothing after it isn't faded at its end (a bass slice -16 dBFS above 2 kHz; in a break it can't be told apart); ECx is a hard cut on purpose. The manual says all three.
+
+## NEW-121
+
+**The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp performance, paintAndRulerMs`
+- **Evidence:** Delivery build 53117320416 (1 Jan 2027): 22.3 ms, limit 22.2, single paints 16.8 to 39.6; the same program passed the check alone minutes later, and the same source passed twice in preflight 53114254613. Linux: the app is not slower than before the skin clean-up (10.7 against 11.8 ms). With bursts of load on purpose the check failed 20 of 72 times with nothing wrong in the app. What the Mac was busy with is not known.
+- **Plan:** Paint and measure are timed together, about equally long. The rule is unchanged (three times the measure, and 10 ms); idle on Linux the limit is 18.9 to 20.1, where the check before the clean-up had 20.9 to 22.0. Under the same load 0 of 24 failed; an app that takes twice as long fails every time.
 
 ## NEW-119
 
