@@ -2743,7 +2743,35 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "Linux, 1 Jan 2027; not on a Mac yet."
+   "class_note": "Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19)."
+  },
+  {
+   "id": "NEW-124",
+   "title": "On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45",
+   "priority": "L",
+   "location": "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
+   "plan": "Nothing changed, the limit neither. Jamie's check 10 looks at it. If he sees it: the dot drawn in the middle of the character's own ink.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OPEN",
+   "class_note": "Mac, run 53194174420, 1 Jan 2027: 16 of 18 places."
+  },
+  {
+   "id": "NEW-125",
+   "title": "In the delivered PW.19, a Break Lab preview that can't be made says nothing",
+   "priority": "L",
+   "location": "Source/ui/BreakPage.cpp takeHear",
+   "disposition": "CONFIRMED",
+   "evidence": "Found by Claude while the Mac build ran, 1 Jan 2027. The correction of the same day (f2be825) put a comment in the middle of a line and so switched off what followed it. Example: one slice stretched past 10 minutes. Nothing plays and nothing is written, as it should be, but TOO LONG isn't shown.",
+   "plan": "The line is back, and pw19Lab now asks for the message. In the next build; not worth a run of its own.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 1 Jan 2027, after the Mac build: in the delivered PW.19 the fault is still there."
   },
   {
    "id": "NEW-123",
@@ -2757,7 +2785,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "Linux, 1 Jan 2027; not on a Mac yet. What the events were stays open (PR-AUD-001)."
+   "class_note": "Linux, 1 Jan 2027; on a Mac only started, not seen at a device change. What the events were stays open (PR-AUD-001)."
   },
   {
    "id": "NEW-121",
