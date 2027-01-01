@@ -112,6 +112,8 @@ public:
     Player();
 
     void setSampleRate (double sr);
+    int  layersSounding() const { int n = 0; for (auto w : layerBusy) n += std::popcount (w); return n; }   // (tests, diagnostics)
+    int  layersCut = 0, layersPeak = 0;   // (a layer stopped for want of a voice; the most at once)
     void setSong (const Song* s) { song = s; dropTails(); forgetLines(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
@@ -511,7 +513,31 @@ private:
         int     tblDelayTicks = 0, tblDelayRow = -1;
         int    tblHops[kTableRows] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         int    synthShift = 0;   // a synth's note played this many semitones from the note (a TABLE's NOTE past its BEND)
+        uint32_t layerHit = 0;   // (PW.20) the hit whose drum layers go with it (0: none)
     };
+
+    // (PW.20, DrumLayers.h) LIVE DRUM LAYERS: a hit of a break with layers starts its kicks or snares in voices of their own, at the same sample, and they go where the break goes: its side and
+    // pan, the instrument's VOL, effects and OUT, the same track. Only an instrument with a layer comes here: every other song runs the code it always did. A fixed number, nothing allocated
+    struct LayerVoice
+    {
+        Voice v; const Instrument* smp = nullptr; int owner = 0, ins = -1, slot = 0; uint32_t hit = 0; int wait = 0, letIn = -1, late = 0; float gain = 0.0f, level = 0.0f, follow = 1.0f;   // (wait: samples until it starts; letIn: until it lets go)
+        bool letting = false, begun = false; double inc = 1.0; int look = 0;
+    };
+    static constexpr int kLayerVoices = 96;
+    LayerVoice layerVoices[kLayerVoices]; BlepChannel layerBlep[kLayerVoices];
+    std::array<uint64_t, (kLayerVoices + 63) / 64> layerBusy {};
+    static constexpr int kLayerLateMost = 1920; static constexpr double kLayerStopMs = 5.0;   // (10 ms at 192 kHz)
+    bool layersSound = false, layersWait = false; int lateFor (const BreakLayers*) const; uint32_t layerSerial = 0; int layerLate[kMaxInstruments] {};   // (layerLate: samples the rest of an instrument waits for a layer that comes before its hit)
+    XLine breakAlign[kMaxInstruments]; float layL[kMaxInstruments][MixerEngine::kMaxBlock] {}, layR[kMaxInstruments][MixerEngine::kMaxBlock] {};
+    const Instrument* layerIn = nullptr;      // (while a layer renders: its sample)
+    template <typename F> void eachLayer (F&& f) { for (size_t w = 0; w < layerBusy.size(); ++w) for (uint64_t m = layerBusy[w]; m != 0; m &= m - 1) f (layerVoices[w * 64 + (size_t) std::countr_zero (m)]); }
+    void startLayers (Voice& v);              // v has just (re)started a note: its layers, if it has any
+    void letGo (LayerVoice&, double ms = -1.0);   // (ms: at most; its own RELEASE otherwise)
+    void dropLayer (LayerVoice&);
+    void releaseLayers (int from, int to, int ins, double ms, const Voice* keep = nullptr);
+    bool renderLayer (LayerVoice&, float& l, float& r);   // false: it has ended
+    double layerRelease (const LayerVoice&) const;
+    void prepareLayers();                     // (each chunk)
 
     // PHRASE: a track playing an instrument's phrase (a block's track, from its note)
     struct PhraseRun { int instr = -1, root = 37, line = 0; double until = 0; int index = 0; };   // (index: which of its phrases)
