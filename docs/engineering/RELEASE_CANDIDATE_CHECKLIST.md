@@ -21,7 +21,7 @@
 | | Whose | What it takes |
 |---|---|---|
 | ~~B1~~ | **Cleared, 31 Dec:** PW.15's studio test, 23 PASS, 0 FAIL | - |
-| B2 | The whole native test: not run since PW.9 | Jamie's word for one release-route run, 1.5-2 h of machine time |
+| ~~B2~~ | **Cleared, 1 Jan 2027:** the whole native test, 1896 of 1896 (run 53132941175) | - |
 | B3 | His largest real project on his Mac with DIAGNOSTIC open, 1 h (PR-AUD-001) | Jamie |
 | ~~B4~~ | **Settled, 31 Dec:** PB-008 anti-click is OFF by default for 1.0, 1 or 2 ms per song | - |
 | - | Not for private use: licences (NEW-116) and signing with Apple | Jamie, s4 |
