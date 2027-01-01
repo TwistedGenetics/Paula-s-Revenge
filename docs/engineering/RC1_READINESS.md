@@ -2,14 +2,20 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Verdict
-**Ready for its Mac run.** ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02): NEW-117 goes in, ANTI-CLICK stays OFF by default, no more general anti-click research. The source is frozen at `62306a8` (build identity `2d7588e8bf7bf955a6f2d39de1cf3922d126ab5e 1052 files`): only a fix for a fault goes in from here.
-(This page first named `46c11af`, which GitHub doesn't know. It was the same commit on Claude's machine before `git pull --rebase` wrote the last commits again with new names. Checked on 1 January 2027: `46c11af`, `62306a8` and the branch's head give the same identity, file for file.)
-**Nothing of PW.16 to PW.18 has run on a Mac yet:** that is what this run is for.
+**The first preflight failed; nothing was built. The causes are found and corrected, and the source is frozen again: `c3efb89`, build identity `b5296c20d9de18d88a2c84fc822ff53590e8ac16`.** Jamie authorised one preflight, so a second needs his word.
+**Run 53064382339, 1 January 2027:** it compiled, project files passed, and 108 of 110 sections passed on their own, the plug-in windows among them. Three parts failed:
+| | Cause | Corrected | Sure? |
+|---|---|---|---|
+| EXPORT MP3, and one line of CHOPPAGE's breaks | The MP3 encoder wasn't handed to the test machines. No preflight had run since EXPORT MP3 was added | It goes with them, or the run stops at once | Yes: taken away on Linux, the same words |
+| Three more lines of CHOPPAGE's breaks | The test read the page 60 ms after loading; a slow Mac wasn't there yet | It waits by the clock | Yes for two (shown on Linux), the third by the same reading |
+| The whole test in one program: 3,001 MB, stopped halfway | **In the app (NEW-119):** the whole manual was laid out at every window size, with HELP shut; windows cost 2 to 5 times as much since PW.13. **In the test:** it never let macOS clear up after closed windows | HELP is laid out when opened. Each section ends with a clear-up | The time: yes, 939 to 533 s on Linux. **The memory: likely, not proven.** Only a Mac can show it |
+
+(The first preflight's source was `62306a8`, identity `2d7588e8`. The `46c11af` named before is the same source under the name it had on Claude's machine; `git pull --rebase` renamed it.)
 
 ## 2. What is left
 | | What | Whose | Takes |
 |---|---|---|---|
-| 1 | **The word for the RC1 Mac run** (s4) | **Jamie** | about 2 h of machine time; GitHub has shown 0 billable minutes for this repository so far, as it is public |
+| 1 | **The word for a second preflight and, if it passes, the one delivery build** (s4) | **Jamie** | about 2 h of machine time; 0 billable minutes so far |
 | 2 | RC1's short list (s6) | Jamie | 20 to 30 minutes |
 | 3 | His largest song on his Mac, DIAGNOSTIC open (PR-AUD-001) | Jamie | 1 h; RC1 or PW.15's build |
 
@@ -18,6 +24,7 @@
 |---|---|
 | SAVE | A file something else changes during a save is kept first (NEW-115). **A file that is there but can't be read is never replaced** (NEW-118, from ChatGPT's review: it could be) |
 | ANTI-CLICK, when it's on | E9x and R repeats no longer click (NEW-117). OFF, 1 and 2 ms as before, OFF to start with |
+| Window sizes | The manual is no longer laid out behind every page: opening and resizing the window costs less (NEW-119) |
 | LOW-END CHECK | Its peak falls at one speed whatever the sound card's buffer |
 | The old looks' code | Gone. POLAR, its colour schemes and TG CHROMA stay; pictures compared before and after |
 | Manual, HELP, shortcuts | Checked against the app; "in POLAR" gone where it is the only look |
@@ -48,7 +55,8 @@ Not in it: `pw/perf-1`, JUCE 8.0.18, Windows, OctaMED, exact modulation timing, 
 ## 5. Tests on Linux
 | | |
 |---|---|
-| Whole interface test | 1865 of 1865 in 110 sections, at the normal size and at both Mac display heights, 681 and 743: all on the frozen source |
+| Whole interface test after the corrections | 1865 of 1865 one section at a time, 1865 of 1865 in one program (750 MB), 1865 of 1865 at height 743. At 681, 1864: an older test fault, 1 run in 13, found and corrected, 60 of 60 since (NEW-120) |
+| Whole interface test, before them | 1865 of 1865 in 110 sections, at the normal size and at both Mac display heights, 681 and 743: all on the frozen source |
 | Engine, format, hosting, project, export (GCC) | 53 of 53, the 152 heritage renders among them |
 | 300 old songs | The same bits as before NEW-117 |
 | Engine suites with Clang and FMA, as Apple's compiler does | 29 of 29, on exactly this engine |

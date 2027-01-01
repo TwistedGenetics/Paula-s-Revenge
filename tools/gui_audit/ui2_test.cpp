@@ -12277,7 +12277,13 @@ int main (int argc, char** argv)
         prv_test::runGuardSection (x->name);
         const int before = checks, failedBefore = failures, raisedBefore = prv_native::exceptionsRaised();
         if (const char* p = std::getenv ("UI2_PLANT_THROW"); p != nullptr && juce::String (p) == x->name) throw std::runtime_error ("planted (UI2_PLANT_THROW)");
-        if (const char* p = std::getenv ("UI2_PLANT_EMPTY"); p == nullptr || juce::String (p) != x->name) x->run();
+        if (const char* p = std::getenv ("UI2_PLANT_EMPTY"); p == nullptr || juce::String (p) != x->name)
+        {
+           #if JUCE_MAC
+            const juce::ScopedAutoReleasePool pool;   // (RC1's preflight) what the system keeps until an event is over - the app's own loop ends one all the time, this program never did: every closed window's leavings stayed to the end
+           #endif
+            x->run();
+        }
         // (the Mac) raised and then swallowed by the system or by JUCE's message loop: still a fault until it has been looked at
         if (const int n = prv_native::exceptionsRaised() - raisedBefore; n > 0) check (false, juce::String (x->name) + ": " + juce::String (n) + " macOS exception(s) raised in this section and swallowed - see EXCEPTION RAISED above");
         if (checks == before && x->accept) check (false, juce::String (x->name) + ": the section made no checks at all");

@@ -277,6 +277,12 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/image" || hdiutil detach -force "$RUNNER_TEMP/image"
           diff -r "dist/Twisted Tracker.app" "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
           bash tools/gui_audit/launch_check.sh "$RUNNER_TEMP/fromdmg/Twisted Tracker.app"
+          # (EXPORT MP3; as in the studio builds since PW.13, and in NATIVE_REGRESSION_TEST_PLAN.md stage F) LAME out of the disk image: signed with the app, for both kinds of Mac, makes an MP3; its licence and whole source beside it; the app's notices too
+          C="$RUNNER_TEMP/fromdmg/Twisted Tracker.app/Contents"
+          codesign --verify --strict --verbose=2 "$C/Helpers/lame"; file "$C/Helpers/lame" | grep arm64; file "$C/Helpers/lame" | grep x86_64
+          afconvert -f WAVE -d LEI24@48000 /System/Library/Sounds/Glass.aiff "$RUNNER_TEMP/glass.wav" && "$C/Helpers/lame" --cbr -b 320 -q 2 --noreplaygain --nohist "$RUNNER_TEMP/glass.wav" "$RUNNER_TEMP/glass.mp3" && afinfo "$RUNNER_TEMP/glass.mp3" | grep -E "ormat|bit rate|duration"
+          test -s "$C/Resources/LAME/LAME LICENCE (COPYING).txt"; test -s "$C/Resources/LAME/SOURCE.md"; test -s "$C/Resources/LAME/config.h"; test -s "$C/Resources/LAME/CMakeLists.txt"; test -s "$C/Resources/THIRD_PARTY_NOTICES.txt"
+          echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  $C/Resources/LAME/lame-4.1.tar.gz" | shasum -a 256 -c -
           shasum -a 256 TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
           ls -l TwistedTracker-macOS.dmg TwistedTracker-macOS.zip
 
