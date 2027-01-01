@@ -234,7 +234,7 @@ PARAMS in the instrument panel opens a page for the current instrument. Everythi
 * **PLUG-IN / MIDI OUT...** plays this instrument with a VST3 / AU instrument, with your hardware over MIDI, or with a modular over CV (see below).
 * **PITCH** (±48 semitones, the same as TRNS in the instrument panel) and **FINE** (±100 cents) tune the sample. **TUNE TO C** finds the sample's pitch and sets them so `C-3` plays a C (the nearest one, so it moves 6 semitones at most); the status line says what it heard. Drums with no clear pitch are left alone.
 * **BEAT SYNC** (like Renoise's): the sample (START to END) lasts **LINES** lines at `C-3`, at whatever the tempo and speed are — it's sped up or slowed down (repitched) to fit, live, so it follows BPM / SPD changes and `Fxx`. Other notes play it higher or lower as usual. Switching it on suggests a sensible number of lines for the sample's length. **STRETCH...** opens the sample editor's time stretch set to the same number of lines, to make it fit at its own pitch instead (PREVIEW, then APPLY; BEAT SYNC can stay on).
-* **KEEP PITCH** (under LINES): BEAT SYNC stretches the sample instead of repitching it, with the old-sampler stretch (see Time stretch) — the break stays at its own pitch and keeps that grainy, metallic 90s sound. It's made again whenever the BPM, SPD or LINES change, and **the original sample is kept**: switch KEEP PITCH off and it's back exactly as it was, and songs save the original (the stretch is made again when they load). **Right-click KEEP PITCH** for **CLASSIC** (the Akai S-series sound, the default) or **AKAIZER** (smoother grains). **SEMI** (−24 to +24) moves the pitch without changing the length — pitch a break up and keep it in time, without the chipmunk. Changes in the song's tempo while it plays (`Fxx`) are followed by repitching a little until the next stretch. Editing the stretched sample in the sample editor keeps the stretch as the sample (KEEP PITCH goes off). On the BREAK page, **KEEP PITCH** next to FIT TO TEMPO does the same when it chops.
+* **KEEP PITCH** (under LINES): BEAT SYNC stretches the sample instead of repitching it, with the old-sampler stretch (see Time stretch) — the break stays at its own pitch and keeps that grainy, metallic 90s sound. It's made again whenever the BPM, SPD or LINES change, and **the original sample is kept**: switch KEEP PITCH off and it's back exactly as it was, and songs save the original (the stretch is made again when they load). **Right-click KEEP PITCH** for **CLASSIC** (the Akai S-series sound, the default) or **AKAIZER** (smoother grains). **SEMI** (−24 to +24) moves the pitch without changing the length — pitch a break up and keep it in time, without the chipmunk. Changes in the song's tempo while it plays (`Fxx`) are followed by repitching a little until the next stretch. Editing the stretched sample in the sample editor keeps the stretch as the sample (KEEP PITCH goes off). On BREAK LAB, **KEEP PITCH** next to FIT TO TEMPO does the same when it chops.
 * **EQ** and **FX** (the row across the page, above PAN): the instrument's own EQ and its own effects (see Instrument EQ and effects). **EQ** is lit when the instrument has EQ points switched on.
 
 Envelopes and filters run per note on top of the Paula sound. On a VST3 / AU instrument they work on what the plug-in plays (see Plug-in instruments). They're saved in `.prv` songs and Live sets. A MOD can't hold them (SAVE MOD says so).
@@ -353,7 +353,7 @@ are never loaded, so they can't stop it. A render whose audio a plug-in broke, o
 
 Straight after a bounce it asks what to do with the new sample (each choice is one undo step; **KEEP IT AS IT IS** leaves it alone):
 
-* **SLICE IT ON THE BREAK PAGE** — opens the BREAK page with it chopped at its hits, ready to play from the pads or rearrange.
+* **SLICE IT IN BREAK LAB** — opens BREAK LAB with it chopped at its hits, ready to play from the pads or rearrange.
 * **MAKE IT A GRANULAR** — the instrument becomes a GRANULAR synth whose grains come from the bounce (SOURCE: SAMPLE, the same slot), and the ENGINE page opens: play it, scan it with POSITION, freeze it.
 * **CRUNCH: AMIGA 8-BIT / SP-1200 (GRITTY) / MPC60 (WARM)** — re-samples it through that old sampler's converter: Amiga 8-bit at 16.7 kHz, SP-1200 12-bit at 26 kHz with a little drive, MPC60 12-bit at 40 kHz. The pitch and timing stay the same (its slices and loop move with it); the grit and the dull top end are in the sample itself.
 * **REVERSE IT** — backwards.
@@ -615,7 +615,7 @@ EDIT in the instrument panel (or double-click the little waveform) opens a full-
   * **PUSHED HATS** — the off 16ths on tracks 2, 4, 6, 8 a touch late.
   * **HUMANISE** — a small drift per line and track (the same every time, so it doesn't wander).
   * A note with its own `Mxx`, `EDx` or a slide keeps its timing. Saved in the song; undo takes it back.
-* **CHOP TO PHRASE...** (right-click an instrument): the break cut up — **BY ITS HITS (AUTO)**, **ITS OWN SLICES**, or **4 / 8 / 16 / 32 / 64 EQUAL SLICES** — and written into a **new phrase** of the instrument, every hit a note of it (`C-3` = hit 1, SLICE TO KEYS on), each on the line where it falls, at enough lines a beat (LPB) that every hit has a line. TRANSPOSE is off, so any note on the instrument plays the chopped break (with other phrases already there, `@xx` picks it). The PHRASES page opens on it, to re-order the hits. The BREAK page's **TO PHRASE** does the same with its slices. One undo step.
+* **CHOP TO PHRASE...** (right-click an instrument): the break cut up — **BY ITS HITS (AUTO)**, **ITS OWN SLICES**, or **4 / 8 / 16 / 32 / 64 EQUAL SLICES** — and written into a **new phrase** of the instrument, every hit a note of it (`C-3` = hit 1, SLICE TO KEYS on), each on the line where it falls, at enough lines a beat (LPB) that every hit has a line. TRANSPOSE is off, so any note on the instrument plays the chopped break (with other phrases already there, `@xx` picks it). The PHRASES page opens on it, to re-order the hits. BREAK LAB's **TO PHRASE** does the same with its slices. One undo step.
 * **CHOP TO PATTERN** (right-click an instrument): a break, sliced — by its hits, when it has no slices yet — and laid out as notes on the cursor's track of the current block, each slice on the line where it falls in the break (over the block's lines, or BEAT SYNC's LINES when that's set). SLICE TO KEYS goes on, so `C-3` is slice 1, `C#3` slice 2… Two undo steps: the notes, then the slicing.
 * **Right-click a highlight** for the break tools (as well as BOUNCE and the effect commands):
   * **REVERSE THE LINES** — the highlighted lines last first.
@@ -635,32 +635,61 @@ A short block can play differently each time round, like the conditional steps o
 
 * **`?xy`** in an effect column: the step plays only on pass **x** of every **y** — `?12` the 1st time of every 2, `?22` the 2nd, `?14`…`?44` one time in four, `?48` the 4th of every 8. A block's passes count from when play starts: each time it starts again (looping, the song coming back to it, another position playing it) is the next pass.
 * **`?01`** plays only in a **FILL**, **`?02`** only when not in one, **`?03`** only the first time the block plays, **`?04`** every time but the first.
-* **FILL**: hold **F2** while it plays (the corner of the pattern turns red), or **Shift+F2** to latch it on and off; the BREAK page has a **FILL** button too. Put a snare roll on `?01` and the kick it replaces on `?02`, and F2 drops the fill in.
+* **FILL**: hold **F2** while it plays (the corner of the pattern turns red), or **Shift+F2** to latch it on and off. Put a snare roll on `?01` and the kick it replaces on `?02`, and F2 drops the fill in.
 * **Highlight notes and right-click → CONDITION (WHICH PASSES PLAY)...** for the usual ones (1st / 2nd of 2, 1st–4th of 4, 4th / 8th of 8, FILL, NOT FILL, FIRST, NOT FIRST, NONE). It goes in a free effect column, or replaces a condition already there. Type `?` (Shift+/) in an effect column to write one by hand.
 * `Kxx` (chance) works with it: a step with both plays on its pass, xx/FF of the time.
 
 **FILL... on an effect column** (right-click highlighted notes, or `Cmd+Shift+F`): **FADE** from its first value to its last, **ALTERNATE** its first two, or **RANDOM BETWEEN TWO VALUES** - put one limit in FX1 (or FX2) on the first line and the other, the same command, on the last; it goes on the notes or on every line between them. The result is shown in the pattern in amber first, and the song plays unchanged: **APPLY** (Enter) writes it as one undo step, **ROLL AGAIN** (`R`) tries other values, **CANCEL** (Esc) leaves everything as it was. Once applied the values are ordinary ones and don't change by themselves. A line that holds another command is left alone, and a command that moves the song (a jump, a pattern loop), a condition, or one that names a chord or a table can't be randomised.
 
-## The BREAK page
+## BREAK LAB
 
-**Cmd+6** (or right-click an instrument → **BREAK PAGE...**, or Cmd+K → PAGE: BREAK) opens a page for a break, start to finish. Again (or **CLOSE**, or Esc) goes back.
+**Cmd+6**, the **BREAK LAB** key (beside MODULATION, and in the bottom row), right-click an instrument → **BREAK LAB...**, or Cmd+K → PAGE: BREAK LAB. Again (or **CLOSE**, or Esc) goes back. A break from start to finish: its waveform and slices, four tabs beside it, and a pattern preview under it.
 
-* **The instrument** (− / +): the break. The waveform shows its slices, each tinted and tagged with what it is: **K** kick (red), **S** snare (orange), **H** hat (blue), **O** anything else - worked out from each hit's first 60 ms (how much low end, how noisy, how loud). Click a slice to hear it; **right-click it to say what it really is** when it guessed wrong.
-* **AUTO** finds the hits (**SENS** − / + for quieter ones); **EVEN 16** cuts it into 16ths (per bar). **BARS** (1, 2 or 4): how long the break is.
-* **The markers** (where each slice starts) are yours to fix: **drag** one left or right to move it (it can't pass its neighbours; the arrow keys nudge the picked one, Shift for more). **Double-click** the wave to **add** one there - it lands on the nearest zero crossing so the slice starts without a click. **Double-click** a marker, **Alt-click** it, or pick it and press **Delete** to take it away. **Right-click** has ADD A MARKER HERE / DELETE MARKER too. The first marker always stays at the start; the kinds are worked out again for the new slices, and every change is an undo step. (Slices are numbered left to right, so adding or deleting one changes which slice the notes after it play.)
-* **MAKE BLOCK**: a new block after the current position, the break chopped onto **TRACK** (each slice where it falls, the break repeated to the block's end). **CHOP HERE** does it on the current block instead. **FIT TO TEMPO** (on to start with) sets BEAT SYNC so the break plays in time at any BPM; with **KEEP PITCH** too, it's stretched to fit instead of repitched (see BEAT SYNC). **PLAY** / **STOP** (or Space) play the block.
-* **RE-EDIT** the chopped break: **SHUFFLE** (the rhythm stays, which slice plays changes; again for another), **GHOST ROLL** (the last quarter becomes a snare roll, quiet to loud), **HALF-TIME**, **DOUBLE-TIME**. **TO PHRASE**: the break's slices into a new phrase of the instrument, each hit a note (see CHOP TO PHRASE).
-* **REBUILD** it from its own kicks, snares and hats, 16 steps a bar: **CLASSIC '94** (the cut-up amen: the kick pushed, a ghost snare before the second half, a snare on the last 16th), **ROLLER**, **TWO-STEP**, **HALF-STEP**. Ghost snares go in quiet (`C14`).
-* **4 VARIATIONS**: four new blocks after the current one, each a different rebuild with different hits, the last ending in a ghost roll - the makings of an arrangement in one click.
-* **BREAK LAB** (the **LAB** row): jungle edits written for you, on the track the break is on.
-  * **STYLE** (click it for the next one): **'94 ROLLERS** (busy and rolling, lots of ghost snares, hats pushed a touch late), **'96 TECHSTEP** (tight and sparse, the kick skipping, hats cut short), **AMEN CHOPS** (the amen cut up: reversed snares, pitched-down hits, stutters), **DRILL'N'BASS** (chaos: buzzing rolls, stutters, pitch everywhere), **'93 HARDCORE** (busy breakbeats under the stabs: snare rolls into every drop, hits pitched UP), **RAGGA** (the amen doubled up under the MC: double kicks, lots of ghosts, snare rolls, swung hats), **LIQUID** (a smooth two-step: few edits, the hats flowing and swung, nothing to jar).
-  * **WILD** `-` / `+`: how many edits (0 = just the groove, 100 = everything).
-  * **EDIT ME**: a whole new edit of the break - a groove from the STYLE, then ghost snares, rolls (`Rxy`), reversed hits (`U01`), pitch drops (`Ixx`), stutters (the hit again, cut short with `ECx`), hats cut short, a gap before the drop, now and then a half-time bar. Every 2nd bar (and the last) is a fill, so it gets busier going into the next phrase. Press it again for another; each is different.
-  * **MUTATE**: changes a few things about what's there (more the wilder) - a ghost added, a roll, a reverse, a hit swapped for another of its kind, moved a step, or taken out - and keeps the rest. Press it a few times to let the edit evolve.
-  * **RE-ROLL BAR**: writes just one bar again - a new groove from the STYLE and its own edits - and leaves the other bars exactly as they are. **Click a row of the grid** (a row is a bar) to pick the bar; it's outlined (the last bar until you pick one). Keep pressing until that bar's right; each press is one undo step.
-  * In the grid at the bottom, an edited hit shows its edits after it: **R** a roll, **<** reversed, **P** pitched, **X** cut short.
-  * It's all ordinary notes and commands in the pattern, so every hit can be changed afterwards, and each press is one undo step.
-* The grid at the bottom is the block's track, 16 lines a row (a bar), each note tinted by kind with its slice number. Everything is one undo step.
+**Nothing here changes your sample or your song** until you press **KEEP SLICES**, **SAVE NEW**, **CHOP HERE**, **MAKE BLOCK**, **TO PHRASE** or **4 VARIATIONS** (or put a groove on ALL TRACKS). What you do is kept with the instrument and saved with the song. Every change is an undo step. **START AGAIN** forgets it and goes back to the instrument's own slices.
+
+**SOURCE - the break**
+
+* The waveform is cut into slices, each in its drum's colour: **K** kick, **S** snare, **H** hat, **O** something else. Click one to pick it and hear it.
+* **CUT**: **AUTO** finds the hits; 4, 8, 16, 32 or 64 **EQUAL** cuts equal parts. **DETECT** cuts again; **SENS** up finds quieter hits. A **locked** slice never moves, whatever is cut again.
+* **Markers**: drag one; Left / Right nudges the picked one (Shift: further); double-click the wave (or **ADD**) for a new one, on the nearest zero crossing; double-click a marker, Alt-click it or press Delete to take it away. Right-click for what the drum is, LOCK and the rest. The preview's notes go on playing what they played. Up to 64 slices.
+* **- / +** zoom (or Cmd+wheel over the wave); the wheel moves along.
+* **SOURCE BARS** gives the break's tempo; **BPM** sets it by hand. **FIT TO TEMPO** (BEAT SYNC) makes it last as many lines as it has beats at any song tempo; with **KEEP PITCH** it is stretched instead of repitched.
+* **PLAY BREAK** plays all of it once, as it is set.
+
+**SLICE - each slice's own sound**
+
+* **GAIN**, **PITCH** (a sampler's: higher is shorter), **STRETCH** (the Akai kind, 25% to 2000%; **GRAIN CYCLE** sets its grains), **FILTER** (left low-pass, right high-pass), **BITS**, **ATTACK**, **DECAY**, **REVERSE**, and **LENGTH** (a note value at the break's tempo). **CROSSFADE** is the whole break's.
+* **KEEP TIME** on: every slice starts where it did, whatever is done to them. Off: a longer one pushes the rest along.
+* **TO ALL**, **RESET SLICE**, **RESET ALL**. A dot on a slice: it has settings of its own. A bar over it: it is locked.
+* **KEEP SLICES** puts the markers on the instrument: C-3 plays slice 1, C#3 slice 2, and so on. The sound stays as recorded. If the song already has notes of this instrument, it asks first.
+* **SAVE NEW** makes a new instrument of the break as you hear it, settings and layer included. The one you started from stays as it is.
+
+**GROOVE - the break's feel**
+
+* **GET GROOVE** measures how late each 1/16 of a bar is played, and how loud. The graph shows it. **GROOVE** also has ready ones (SWING, 2-STEP, LAZY SNARE, ROLLER, DRAG, BOUNCE) and the four you can keep with **SAVE GROOVE**, for any song.
+* **AMOUNT**, **TIMING** (`Mxx` commands) and **VOLUME** (`Cxx`) say how much of it is used. **APPLY TO PREVIEW** puts it on the preview. If notes have timing of their own, it says how many and asks.
+* **TARGET: ALL TRACKS** puts it on every track of the block you are on instead. That changes the song, so it always asks. The block's length and its lines stay as they are.
+
+**LAYER - a drum under it**
+
+* Pick another sample instrument and its **LEVEL**, and which hits it goes under. One sample goes under every chosen hit. A sliced break goes hit by hit, kick under kick, snare under snare. **SLICE + LAYER** plays the picked slice with it; **SAVE NEW** makes the two one instrument.
+
+**PATTERN PREVIEW**
+
+* One row is a bar of 16 steps: which drum, and which slice. Click a step to pick and hear it, **double-click** to put the picked slice there, **right-click** to clear it. A mark at a step's foot: it is off its line by that much. An amber dot: it has another command.
+* **PREVIEW** (or Space) plays it round and round at the song's tempo; **STOP** (or Space). It plays on while you change things.
+* **BARS** 1, 2 or 4. **STYLE** has twelve: '94 ROLLERS, '96 TECHSTEP, AMEN CHOPS, DRILL'N'BASS, '93 HARDCORE, RAGGA, LIQUID, CLASSIC '94, ROLLER, TWO-STEP, HALF-STEP, GARAGE - and **AS RECORDED**, which puts the break's own pattern back. **WRITE BEAT** writes one from the break's own drums; **MUTATE** changes a few things; **RE-ROLL BAR** writes only the picked bar again (click BAR 1, BAR 2...). **COPY BAR** / **PASTE BAR**.
+* **TIMING**: **EXACT** puts each hit where the break has it (`Mxx`); **1/16 GRID** puts them on the lines. Hits too close together for a line each are counted under the steps, never dropped silently.
+
+**PATTERN - tools for the preview**
+
+* **CUT UP**, **GHOST NOTES**, **RANDOM SLICES**, **RATCHETS**, **SHUFFLE**, **GHOST ROLL**, **HALF-TIME**, **DOUBLE-TIME**, **ROTATE**, **HUMANISE**, **MORPH** and **SHIFT TIME**, each with its own amounts and choices. **APPLY / EDIT ME** does it (again for another go); **REVERT** or UNDO goes back. **WILD** is for WRITE BEAT, MUTATE and RE-ROLL BAR.
+
+**Into the song**
+
+* **TRACK**, then **CHOP HERE** (onto this block), **MAKE BLOCK** (a new block after this position), **TO PHRASE** (one note plays it) or **4 VARIATIONS** (four new blocks: two changed a little, a new beat, and a new beat that ends in a ghost roll; the other tracks are copied).
+* They are ordinary notes: edit them as any others. A track with something on it is asked about first: replace it, or write only where it is empty.
+* Notes can't play a slice's settings or the layer. So with those, it offers to save the break as a new instrument and use that.
 
 ## Slicing
 
@@ -755,7 +784,7 @@ Tracks are shown a page at a time: **BIG VIEW** (on by default, large text) show
 | `Cmd+3` | CHORDS: the chord table (again to go back) |
 | `Cmd+4` | SAMPLE: record audio into the instrument (again to go back) |
 | `Cmd+5` | INTERNET RADIO (again to go back) |
-| `Cmd+6` | The BREAK page (again to go back) |
+| `Cmd+6` | BREAK LAB (again to go back) |
 | `Cmd+7` | LIVE MODE (again to go back) |
 | `Cmd+8` | VISUALS, the whole window (again, or `Esc`, to go back) |
 | `Cmd+9` | The instrument's TABLE (again to go back) |

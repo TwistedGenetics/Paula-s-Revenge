@@ -150,7 +150,10 @@ public:
         for (int n = firstLine; n < (int) lines.size(); ++n)
         {
             const auto& l = lines[(size_t) n];
-            if (y > (float) getHeight() - lineH) break;
+            if (y > (float) getHeight() - lineH * 2 - t.s (6))   // (Jamie, 1 Jan 2027: nothing said that LOAD and MISSED DEADLINES were further down)
+            {
+                g.setColour (t.accent); g.setFont (t.label (19)); g.drawText ("SCROLL DOWN: " + juce::String ((int) lines.size() - n) + " MORE LINES (PROCESSING, DELAY COMPENSATION)", juce::Rectangle<float> (t.s (16), (float) getHeight() - lineH - t.s (6), (float) getWidth() - t.s (32), lineH), juce::Justification::centredLeft); break;
+            }
             if (l.section != section)
             {
                 section = l.section;

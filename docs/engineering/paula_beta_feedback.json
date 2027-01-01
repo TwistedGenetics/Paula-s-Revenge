@@ -9362,6 +9362,166 @@
           "note": "Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 11 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1)"
         }
       ]
+    },
+    {
+      "id": "PG-049",
+      "date_reported": "2027-01-01",
+      "owner_description": "VIEW opens as a list, and the pages of 1/2, 1/4 and 1/8 can be turned in the BLOCK panel",
+      "technical_description": "BLOCK panel: lists for VIEW and GRID, a page row, Cmd+Alt+1 to 4; PatternEditor::stepPage, pageText",
+      "category": "GUI",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PatternEditor, Panels",
+      "reproduction": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s1",
+      "expected": "A list; pages by key and by mouse",
+      "actual": "A key that went round the sizes; pages only by keyboard",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.19 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw19, 1 Jan 2027",
+      "regression_test": "ui2_test pw19Views, pw9Pages",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PG-050",
+      "date_reported": "2027-01-01",
+      "owner_description": "The FX columns: the dots, the characters and the cursor do not line up",
+      "technical_description": "One place for every character of a cell (charX); the dots were 3.8 apart, the characters 7.4",
+      "category": "GUI",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "PatternEditor",
+      "reproduction": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s2",
+      "expected": "Dots, characters, cursor and mouse in one place",
+      "actual": "Dots beside the characters",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.19 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw19, 1 Jan 2027",
+      "regression_test": "ui2_test pw19Cells",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-087",
+      "date_reported": "2027-01-01",
+      "owner_description": "ANTI-CLICK can be set per instrument: drums are affected by 2 ms",
+      "technical_description": "Instrument::antiClick (SONG, OFF, 1 ms, 2 ms), by the sound that is cut; file chunk IACK, level 50 only when used",
+      "category": "Feature",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "Player, ParamsPage",
+      "reproduction": "His message of 1 Jan 2027, 14:38",
+      "expected": "Each instrument its own",
+      "actual": "The song has one for all",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.19 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw19, 1 Jan 2027",
+      "regression_test": "engine.pw14; ui2_test pw19Clicks",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "His message of 1 Jan 2027, 14:38"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-088",
+      "date_reported": "2027-01-01",
+      "owner_description": "BREAK LAB to the approved design, with the Polyend Break Lab's slices, groove, layers and pattern tools",
+      "technical_description": "engine/BreakLab, ui/BreakPage, file chunk BLAB (optional)",
+      "category": "Feature",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "BreakLab, BreakPage",
+      "reproduction": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s3 to s8",
+      "expected": "The approved prototype, working",
+      "actual": "The old BREAK page",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.19 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw19, 1 Jan 2027",
+      "regression_test": "engine.pw19; ui2_test pw19Lab",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "none",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Approved for implementation",
+          "note": "The same brief"
+        },
+        {
+          "date": "2027-01-01",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
     }
   ]
 }

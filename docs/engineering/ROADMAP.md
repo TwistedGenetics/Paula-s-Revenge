@@ -177,7 +177,9 @@ its text is in this file's history and in docs/design/deferred-appearance/.
 
 ## After RC1 (Jamie, 1 January 2027; docs/tasks/RC1_BUILD_AUTHORISATION_2027-01-01.md)
 Not before RC1 has been delivered.
-- **Anti-click for one instrument:** SONG / OFF / 1 MS / 2 MS (mock-up: PB_008_FINAL_ANTICLICK.md s4).
+- **Anti-click for one instrument:** SONG / OFF / 1 MS / 2 MS. Done on `pw/pw19` (Linux), 1 Jan 2027; waits for his ears (PF-087).
 - **Synthesiser envelope retrigger modes.**
 - **Synthesiser oscillator phase:** reset or continuity.
 - Waiting until RC1 is accepted: speed (`pw/perf-1`), JUCE, Windows, OctaMED, further roadmap work.
+- **BREAK LAB, VIEW's list and pages, the FX columns** (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md): built on `pw/pw19` (Linux), PF-088, PG-049, PG-050; PW19_REPORT.md. Waits for ChatGPT's review, then his word for a Mac build.
+- **Jamie's new suggestions** (he said on 1 Jan 2027 that he has some): not received yet; they come onto this list without stopping the work.

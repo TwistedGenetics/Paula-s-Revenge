@@ -33,7 +33,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 2 |
 | PF | Blocked | 1 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 35 |
+| PF | Correction implemented | 37 |
 | PF | Deferred | 1 |
 | PF | Rejected with justification | 1 |
 | PF | Triaged | 1 |
@@ -41,9 +41,9 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Awaiting independent verification | 13 |
 | PG | Awaiting owner confirmation | 1 |
 | PG | Closed | 7 |
-| PG | Correction implemented | 8 |
+| PG | Correction implemented | 10 |
 | PG | Rejected with justification | 1 |
-| **All** | | **185** |
+| **All** | | **189** |
 
 ## Bugs (PB)
 
@@ -599,6 +599,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-084 | 2026-12-29 | The animated logo's colour through TWISTED TRACKER too | LogoMark draws the name while it runs; at rest and off, the header is pixel for pixel as before | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | LogoMark | Normal | P2 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | ui2_test pw13Lab, pw10Logo | Pending | Passed, PW.15 studio test (23 of 23; test 5), 31 Dec 2026 |
 | PF-085 | 2026-12-30 | FOLLOW SONG GROOVE in the Drum Lab: off, straight as now; on, the project's tracker groove; off in existing projects; saved per song; never applied twice | Song::drumLabGroove; Player::stepGroove moves each step by the groove of the line it falls on; a step with its own DELAY keeps that; chunk DLGR, level 47, only when on. TO TRACKER writes plain notes and the song's groove moves them; a roll on a moved line is refused with the reason | 1.01.0-beta.3.1-pw.12 (2b935ed, run 52587576742) / macOS, M2 Max (owner) | Player::stepRow, DrumLab, DrumLabOps, SongFile, DrumLabBody | Normal | P1 | none | Beta 4 (PW.13) | Correction implemented | pw/pw13, 30 Dec 2026 | engine.drumlab 13, engine.drumlabfile, ui2_test pw13Lab | Pending | Passed, PW.15 studio test (23 of 23; test 20), 31 Dec 2026 |
 | PF-086 | 2026-12-30 | LOAD: the ten latest projects, NEW PROJECT, BROWSE FILES | LoadPanel, the owner's approved picture (docs/design/approved-load-screen-2026-12-31), over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not) | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | LoadPanel, PaulaEditor::guardUnsaved | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Projects | Pending | Passed, PW.15 studio test (23 of 23; test 8, 9), 31 Dec 2026 |
+| PF-087 | 2027-01-01 | ANTI-CLICK can be set per instrument: drums are affected by 2 ms | Instrument::antiClick (SONG, OFF, 1 ms, 2 ms), by the sound that is cut; file chunk IACK, level 50 only when used | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | Player, ParamsPage | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | engine.pw14; ui2_test pw19Clicks | Pending | Pending |
+| PF-088 | 2027-01-01 | BREAK LAB to the approved design, with the Polyend Break Lab's slices, groove, layers and pattern tools | engine/BreakLab, ui/BreakPage, file chunk BLAB (optional) | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | BreakLab, BreakPage | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | engine.pw19; ui2_test pw19Lab | Pending | Pending |
 
 ### PF-001
 
@@ -1288,6 +1290,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Notes:** none
 - **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending); 2026-12-31 Correction implemented (Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 8, 9 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1))
 
+### PF-087
+
+- **Reproduction:** His message of 1 Jan 2027, 14:38
+- **Expected:** Each instrument its own
+- **Actual:** The song has one for all
+- **Notes:** none
+- **History:** 2027-01-01 Reported (His message of 1 Jan 2027, 14:38); 2027-01-01 Approved for implementation (The same brief); 2027-01-01 Correction implemented (Linux; owner confirmation pending)
+
+### PF-088
+
+- **Reproduction:** docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s3 to s8
+- **Expected:** The approved prototype, working
+- **Actual:** The old BREAK page
+- **Notes:** none
+- **History:** 2027-01-01 Reported (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md); 2027-01-01 Approved for implementation (The same brief); 2027-01-01 Correction implemented (Linux; owner confirmation pending)
+
 ## GUI and usability (PG)
 
 | ID | Reported | Owner's words | Technical description | Version / OS | Component | Sev | Priority | Related finding | Target | Status | Commit | Test | Verified | Owner |
@@ -1340,6 +1358,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG-046 | 2026-12-27 | The transport where it was: right after REDO, above the sequence and block | SONG BLOCK STOP EDIT LOOP FOLLOW follow REDO from the left; BPM / SPD / OCT / STEP stay at the right; SAVE keeps the room of its *, so nothing beside it moves | 1.01.0-beta.3.1-pw.7 (a364082, run 51993812106) / macOS (owner) | Command row (POLAR) | Normal | P2 | none | Beta 4 (PW.8) | Correction implemented | pw/pw8-polar, 27 Dec 2026 | ui2_test pw8rTransport | Pending | Pending |
 | PG-047 | 2026-12-30 | PHRASES beside TABLE in the bottom row, not in PITCH AND TIME | PaulaEditor::openPhrases: the selected instrument; again goes back | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | EditorPolarR2, ParamsPage | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Pages | Pending | Passed, PW.15 studio test (23 of 23; test 10), 31 Dec 2026 |
 | PG-048 | 2026-12-30 | PARAMS, EDIT and INSTR FX beside HOME | PolarNav: HOME PARAMS EDIT INSTR FX, the instrument \| MIXER GROUPS MODULATION MIXER FX | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | PolarNav::layoutFor | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Pages | Pending | Passed, PW.15 studio test (23 of 23; test 11), 31 Dec 2026 |
+| PG-049 | 2027-01-01 | VIEW opens as a list, and the pages of 1/2, 1/4 and 1/8 can be turned in the BLOCK panel | BLOCK panel: lists for VIEW and GRID, a page row, Cmd+Alt+1 to 4; PatternEditor::stepPage, pageText | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | PatternEditor, Panels | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | ui2_test pw19Views, pw9Pages | Pending | Pending |
+| PG-050 | 2027-01-01 | The FX columns: the dots, the characters and the cursor do not line up | One place for every character of a cell (charX); the dots were 3.8 apart, the characters 7.4 | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | PatternEditor | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | ui2_test pw19Cells | Pending | Pending |
 
 ### PG-001
 
@@ -1724,6 +1744,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** They were after MODULATION
 - **Notes:** none
 - **History:** 2026-12-30 Reported (PW.14 studio feedback, docs/tasks/PW15_OWNER_CORRECTIONS_2026-12-30.md); 2026-12-30 Approved for implementation (The same brief); 2026-12-30 Correction implemented (Linux; owner confirmation pending); 2026-12-31 Correction implemented (Owner: PW.15 studio test, 23 PASS, 0 FAIL; test 11 (docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md s1))
+
+### PG-049
+
+- **Reproduction:** docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s1
+- **Expected:** A list; pages by key and by mouse
+- **Actual:** A key that went round the sizes; pages only by keyboard
+- **Notes:** none
+- **History:** 2027-01-01 Reported (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md); 2027-01-01 Approved for implementation (The same brief); 2027-01-01 Correction implemented (Linux; owner confirmation pending)
+
+### PG-050
+
+- **Reproduction:** docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md s2
+- **Expected:** Dots, characters, cursor and mouse in one place
+- **Actual:** Dots beside the characters
+- **Notes:** none
+- **History:** 2027-01-01 Reported (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md); 2027-01-01 Approved for implementation (The same brief); 2027-01-01 Correction implemented (Linux; owner confirmation pending)
 
 ## Performance (PP)
 
