@@ -485,16 +485,24 @@ struct Ui2Test
         return ms[ms.size() / 2];
     }
     // a drawing that never changes: the whole area filled, then half as much over it, 28 short words (the performance limit's measure of the machine)
-    static double rulerMs (int w, int h, int n)
+    // (RC1's delivery run 53117320416) four of it after each paint of the app, about as long as the paint: a busy moment of a shared machine meets the two alike. Timed one after the other, it could meet the app's paint alone.
+    // UI2_PLANT_SLOW: the app's paint at twice its cost, which must fail
+    static std::pair<double, double> paintAndRulerMs (PaulaEditor& ed, int w, int h, int n)
+    {
+        std::vector<double> ms, rl; juce::String each; rulerMs (w, h, 1);
+        for (int i = 0; i < n; ++i) { double p = paintMs (ed, 1), q = 0; if (std::getenv ("UI2_PLANT_SLOW") != nullptr) p += paintMs (ed, 1); const double t0 = juce::Time::getMillisecondCounterHiRes(); for (int k = 0; k < 4; ++k) rulerMs (w, h, 1, 0); q = (juce::Time::getMillisecondCounterHiRes() - t0) / 4.0; ms.push_back (p); rl.push_back (q); each << (each.isEmpty() ? "" : " ") << juce::String (p, 1) << "/" << juce::String (q, 1); }
+        lastPaints = each; std::sort (ms.begin(), ms.end()); std::sort (rl.begin(), rl.end()); return { ms[ms.size() / 2], rl[rl.size() / 2] };
+    }
+    static double rulerMs (int w, int h, int n, int warm = 2)
     {
         juce::Image img (juce::Image::ARGB, w, h, true); std::vector<double> ms;
-        for (int i = 0; i < n + 2; ++i)
+        for (int i = 0; i < n + warm; ++i)
         {
             const double t0 = juce::Time::getMillisecondCounterHiRes(); juce::Graphics g (img);
             for (int k = 0; k < kRulerFills; ++k) { g.setColour (juce::Colour (0xff202830).withAlpha (k == 0 ? 1.0f : 0.5f)); g.fillRect (0, 0, w, h); }
             g.setFont (juce::FontOptions (14.0f)); g.setColour (juce::Colours::white);
             for (int k = 0; k < 28; ++k) g.drawText ("C-2 01 A0F", (k % 14) * 100, (k / 14) * 18, 98, 16, juce::Justification::centredLeft, false);
-            if (i > 1) ms.push_back (juce::Time::getMillisecondCounterHiRes() - t0);
+            if (i >= warm) ms.push_back (juce::Time::getMillisecondCounterHiRes() - t0);
         }
         std::sort (ms.begin(), ms.end()); return ms[ms.size() / 2];
     }
@@ -11984,17 +11992,17 @@ struct Ui2Test
         {
             const int n = d.first > 2000 ? 6 : 15;
             Rig r (22, d.first, d.second); r.play (100); r.ed->refreshMeters();
-            paintMs (*r.ed, 2); const double ms = paintMs (*r.ed, n); const juce::String each = lastPaints;
+            paintMs (*r.ed, 2); const auto [ms, ruler] = paintAndRulerMs (*r.ed, d.first, d.second, n); const juce::String each = lastPaints;
             // the 60 Hz tick with the song playing (meters, pattern, spectrum analysis), no painting
             r.ed->playSongBtn.triggerClick();
             const double t0 = juce::Time::getMillisecondCounterHiRes();
             for (int i = 0; i < 240; ++i) { r.play (2); r.ed->timerCallback(); }
-            const double tick = (juce::Time::getMillisecondCounterHiRes() - t0) / 240.0, ruler = rulerMs (d.first, d.second, n);
+            const double tick = (juce::Time::getMillisecondCounterHiRes() - t0) / 240.0;
             // (NEW-094) the limit was three times the paint of WORKBENCH and DARK, and 10 ms. Those looks are gone: a fixed drawing takes their place, set to cost
             // what they did on the machine that measured both (31 Dec 2026), so the limit is the same and still goes with the machine's own speed
             const double limit = 3.0 * ruler + 10.0; const bool within = ms < limit;
             check (within && ruler > 0.05, juce::String (d.first) + " x " + juce::String (d.second) + ": the whole paint within its limit: " + juce::String (ms, 1) + " ms, limit " + juce::String (limit, 1)
-                   + " (three times a fixed drawing's " + juce::String (ruler, 1) + " ms, and 10); tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms" + (within ? juce::String() : " - each paint: " + each));
+                   + " (three times a fixed drawing's " + juce::String (ruler, 1) + " ms, and 10); tick (incl. 2 audio blocks) " + juce::String (tick, 3) + " ms" + (within ? juce::String() : " - each paint / the drawing after it: " + each));
         }
     }
 

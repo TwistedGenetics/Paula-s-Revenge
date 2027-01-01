@@ -2732,6 +2732,20 @@
    "class_note": "PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Native run and owner confirmation pending."
   },
   {
+   "id": "NEW-121",
+   "title": "The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms",
+   "priority": "M",
+   "location": "tools/gui_audit/ui2_test.cpp performance, paintAndRulerMs",
+   "disposition": "CONFIRMED",
+   "evidence": "Delivery build 53117320416 (1 Jan 2027): 22.3 ms, limit 22.2, single paints 16.8 to 39.6; the same program passed the check alone minutes later, and the same source passed twice in preflight 53114254613. Linux: the app is not slower than before the skin clean-up (10.7 against 11.8 ms). With bursts of load on purpose the check failed 20 of 72 times with nothing wrong in the app. What the Mac was busy with is not known.",
+   "plan": "Paint and measure are timed together, about equally long. The rule is unchanged (three times the measure, and 10 ms); idle on Linux the limit is 18.9 to 20.1, where the check before the clean-up had 20.9 to 22.0. Under the same load 0 of 24 failed; an app that takes twice as long fails every time.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "1 Jan 2027, Linux; to be seen on the Mac."
+  },
+  {
    "id": "NEW-119",
    "title": "The whole manual was laid out again at every size the window took, with HELP shut",
    "priority": "M",
@@ -2743,7 +2757,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "1 Jan 2027, Linux; to be seen on the Mac."
+   "class_note": "Seen on the Mac, preflight 53114254613, 1 Jan 2027."
   },
   {
    "id": "NEW-120",
@@ -2757,7 +2771,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "1 Jan 2027, Linux; to be seen on the Mac. The memory part is a likely cause, not a proven one."
+   "class_note": "Seen on the Mac, preflight 53114254613, 1 Jan 2027: 1896 of 1896, the whole test in one program at 1398 MB (it was over 3000)."
   },
   {
    "id": "NEW-118",
