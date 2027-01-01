@@ -15,7 +15,7 @@ Your sample and your song stay as they are until you press one of the keys that 
 @ KEEP SLICES | The markers onto the instrument: `C-3` plays slice 1.
 @ SAVE NEW | A new instrument of the break as you hear it.
 
-A dial only changes what you hear here. To use it in the song, press **SAVE NEW**. The instrument you started from stays as it is.
+A slice's dial only changes what you hear here. To use it in the song, press **SAVE NEW**. The instrument you started from stays as it is.
 
 - **PITCH** alone works as on an old sampler: higher is shorter. With **STRETCH** the length stays.
 - **KEEP TIME** keeps every slice starting where it did, however long you make one.
@@ -44,16 +44,31 @@ A dial only changes what you hear here. To use it in the song, press **SAVE NEW*
 
 **TARGET: ALL TRACKS** puts the groove on every track of the block instead. It tells you how many notes first.
 
-## Layer
+## Live drum layers
 
-Put your own kick under the break's kick.
+Put your own kicks and snares under the break's. They are live: nothing is rendered, and you can change them at any time, also while the song plays.
 
-1. Load the kick into another instrument.
-2. On the **LAYER** tab, pick it.
-3. Set **LEVEL**, and switch on the hits it goes under.
-4. Press **SAVE NEW**. The two become one instrument.
+![The LAYER tab: four one-shots](m_lab_layers)
+@ 975,328 | The four slots. Kicks go under kicks, snares under snares.
+@ BROWSE | Loads a sample into a slot.
+@ 1120,545 | The picked slot's sample. The line is its envelope.
+@ 874,665 | Its dials. You hear every change in the song at once.
+@ SOURCE | What you hear in here: the break alone, both, or the picked slot.
+@ MIX | The preview through the instrument's effects, the track and the mixer.
 
-Pick a sliced break instead, and its kicks go under these kicks and its snares under these snares.
+1. Press **BROWSE** on **KICK 1** and load a kick.
+2. Press **PREVIEW** and turn **VOLUME** and **COARSE** until it sits.
+3. Two kicks thinner together than alone? Try **POLARITY**, or a little **ALIGN**.
+4. Press **CHOP HERE**. The notes are ordinary notes. Move one, and its layers move with it.
+
+- **M** switches a slot off. **S** lets you hear it alone, only in here.
+- **ONE SHOT** rings through. **GATED** stops when its hit does.
+- **FOLLOW HIT** makes a quiet hit's layers quiet too. **FIXED** keeps them as they are.
+- A slice called by the wrong name? Right-click it in the wave and say what it is.
+
+## A matched break
+
+**MATCHED BREAK**, beside 4 ONE-SHOTS, puts one sample or a second break under this one: its kicks under these kicks, its snares under these snares. Pick it, set **LEVEL**, then press **SAVE NEW**. The two become one instrument.
 
 ## Into the song
 
@@ -64,6 +79,7 @@ Pick a sliced break instead, and its kicks go under these kicks and its snares u
 They become ordinary notes. Edit them like any others.
 
 :::limits Good to know
-- The preview plays the break with its own sound settings, but without the instrument's effects, the track's effects or the sends.
+- While the song plays, **MIX** puts the preview on the track you are on, in place of its notes. They come back when you stop it. **DRY** leaves the song alone.
+- A song with live layers doesn't open in PW.19, RC1 or earlier.
 - A pattern has 16 steps to a bar. Hits closer together than that can't all have a line. The page tells you how many.
 :::

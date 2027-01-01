@@ -687,7 +687,7 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <p>Your sample and your song stay as they are until you press one of the keys that says otherwise: <b>KEEP SLICES</b>, <b>SAVE NEW</b>, <b>CHOP HERE</b>, <b>MAKE BLOCK</b>, <b>TO PHRASE</b> or <b>4 VARIATIONS</b>.</p>
 <h2 id="18a-break-lab-1">The slices</h2>
 <figure><img src="img/18a-break-lab-1.png" width="1560" height="1018" style="width:100%" alt="BREAK LAB, the SLICE tab" loading="lazy"><figcaption>BREAK LAB, the SLICE tab</figcaption><ol class="marks"><li><b>CUT</b> and <b>DETECT</b> find the hits, or cut equal parts.</li><li>How long the break is. That gives its tempo.</li><li>Click a slice to hear it. Drag its left edge to move it. Double-click for a new one.</li><li>A locked slice never moves, whatever you cut again.</li><li>This slice's own sound.</li><li>The markers onto the instrument: <code>C-3</code> plays slice 1.</li><li>A new instrument of the break as you hear it.</li></ol></figure>
-<p>A dial only changes what you hear here. To use it in the song, press <b>SAVE NEW</b>. The instrument you started from stays as it is.</p>
+<p>A slice's dial only changes what you hear here. To use it in the song, press <b>SAVE NEW</b>. The instrument you started from stays as it is.</p>
 <ul>
 <li><b>PITCH</b> alone works as on an old sampler: higher is shorter. With <b>STRETCH</b> the length stays.</li>
 <li><b>KEEP TIME</b> keeps every slice starting where it did, however long you make one.</li>
@@ -705,16 +705,24 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 <h2 id="18a-break-lab-3">Groove</h2>
 <figure><img src="img/18a-break-lab-3.png" width="1560" height="1018" style="width:100%" alt="The GROOVE tab" loading="lazy"><figcaption>The GROOVE tab</figcaption><ol class="marks"><li>How late each 1/16 of the bar is played.</li><li>The same feel on the preview.</li><li>Keep it, for any song. There are four places.</li></ol></figure>
 <p><b>TARGET: ALL TRACKS</b> puts the groove on every track of the block instead. It tells you how many notes first.</p>
-<h2 id="18a-break-lab-4">Layer</h2>
-<p>Put your own kick under the break's kick.</p>
+<h2 id="18a-break-lab-4">Live drum layers</h2>
+<p>Put your own kicks and snares under the break's. They are live: nothing is rendered, and you can change them at any time, also while the song plays.</p>
+<figure><img src="img/18a-break-lab-4.png" width="1560" height="1018" style="width:100%" alt="The LAYER tab: four one-shots" loading="lazy"><figcaption>The LAYER tab: four one-shots</figcaption><ol class="marks"><li>The four slots. Kicks go under kicks, snares under snares.</li><li>Loads a sample into a slot.</li><li>The picked slot's sample. The line is its envelope.</li><li>Its dials. You hear every change in the song at once.</li><li>What you hear in here: the break alone, both, or the picked slot.</li><li>The preview through the instrument's effects, the track and the mixer.</li></ol></figure>
 <ol start="1">
-<li>Load the kick into another instrument.</li>
-<li>On the <b>LAYER</b> tab, pick it.</li>
-<li>Set <b>LEVEL</b>, and switch on the hits it goes under.</li>
-<li>Press <b>SAVE NEW</b>. The two become one instrument.</li>
+<li>Press <b>BROWSE</b> on <b>KICK 1</b> and load a kick.</li>
+<li>Press <b>PREVIEW</b> and turn <b>VOLUME</b> and <b>COARSE</b> until it sits.</li>
+<li>Two kicks thinner together than alone? Try <b>POLARITY</b>, or a little <b>ALIGN</b>.</li>
+<li>Press <b>CHOP HERE</b>. The notes are ordinary notes. Move one, and its layers move with it.</li>
 </ol>
-<p>Pick a sliced break instead, and its kicks go under these kicks and its snares under these snares.</p>
-<h2 id="18a-break-lab-5">Into the song</h2>
+<ul>
+<li><b>M</b> switches a slot off. <b>S</b> lets you hear it alone, only in here.</li>
+<li><b>ONE SHOT</b> rings through. <b>GATED</b> stops when its hit does.</li>
+<li><b>FOLLOW HIT</b> makes a quiet hit's layers quiet too. <b>FIXED</b> keeps them as they are.</li>
+<li>A slice called by the wrong name? Right-click it in the wave and say what it is.</li>
+</ul>
+<h2 id="18a-break-lab-5">A matched break</h2>
+<p><b>MATCHED BREAK</b>, beside 4 ONE-SHOTS, puts one sample or a second break under this one: its kicks under these kicks, its snares under these snares. Pick it, set <b>LEVEL</b>, then press <b>SAVE NEW</b>. The two become one instrument.</p>
+<h2 id="18a-break-lab-6">Into the song</h2>
 <ul>
 <li><b>CHOP HERE</b> writes on the <b>TRACK</b> you choose, in this block. If something is there, it asks: replace it, or fill only the empty lines.</li>
 <li><b>MAKE BLOCK</b> makes a new block after this one. <b>4 VARIATIONS</b> makes four.</li>
@@ -722,7 +730,8 @@ main{margin-left:320px;padding:36px 48px 90px;max-width:1240px} section{margin-b
 </ul>
 <p>They become ordinary notes. Edit them like any others.</p>
 <div class="box limits"><b class="t">Good to know</b><ul>
-<li>The preview plays the break with its own sound settings, but without the instrument's effects, the track's effects or the sends.</li>
+<li>While the song plays, <b>MIX</b> puts the preview on the track you are on, in place of its notes. They come back when you stop it. <b>DRY</b> leaves the song alone.</li>
+<li>A song with live layers doesn't open in PW.19, RC1 or earlier.</li>
 <li>A pattern has 16 steps to a bar. Hits closer together than that can't all have a line. The page tells you how many.</li>
 </ul></div></section><section><h1 id="19-radio">Internet radio</h1>
 <p>Press <b>RADIO</b> on the bottom row, or <code>Cmd+5</code>. It plays stations from around the world, and lets you grab what you just heard.</p>
