@@ -1540,7 +1540,7 @@ void Player::startLayers (Voice& v)
 {
     v.layerHit = 0;
     if (song == nullptr || ! v.active || v.instr < 0 || &v < voices || &v >= voices + kVoices) return;
-    const auto& in = song->instruments[(size_t) v.instr]; const auto* l = in.layers.get(); if (l == nullptr || l->hits.empty()) return;
+    const auto& in = song->instruments[(size_t) v.instr]; const auto* l = in.layers.get(); if (l == nullptr || l->hits.empty() || l->frames != (int) (in.stretchSrc.empty() ? in.data.size() : in.stretchSrc.data.size())) return;
     const double len = std::max (1.0, (double) in.data.size()), at = v.regionStart >= 0 ? v.regionStart : v.reverse ? (double) in.rangeStart() : v.pos;
     const auto* hit = l->hitAt (at / len, 0.01 * (in.natRate > 0 ? in.natRate : in.rate) / len); if (hit == nullptr) return;
     v.layerHit = ++layerSerial == 0 ? ++layerSerial : layerSerial;

@@ -7,6 +7,7 @@
 #include "SongFile.h"
 #include "engine/HelixSynth.h"
 #include "engine/SongOps.h"
+#include "engine/DrumLayers.h"
 #include "ui/BankEdit.h"
 #include "ui/MixerPage.h"
 #include "ui/ModPage.h"
@@ -616,8 +617,7 @@ void ProjectControl::lookAtNeeds (std::function<void()> done)
         g->a = findAssets (*song, p.folder, p.assets);
         g->i = storedInstaller();
         g->song = cur.existsAsFile() ? cur.getSize() : (juce::int64) writeSong (*song).getSize();
-        std::set<std::string> seen;
-        for (const auto& in : song->instruments) if (! in.sourcePath.empty() && seen.insert (in.sourcePath).second) if (const auto s = juce::String::fromUTF8 (in.sourcePath.c_str()); juce::File::isAbsolutePath (s)) g->orig += juce::File (s).getSize();
+        for (const auto& path : samplePaths (*song)) if (const auto s = juce::String::fromUTF8 (path.c_str()); juce::File::isAbsolutePath (s)) g->orig += juce::File (s).getSize();
         if (p.valid()) for (const char* d : { "Images", "References" }) for (const auto& f : p.folder.getChildFile (d).findChildFiles (juce::File::findFiles | juce::File::ignoreHiddenFiles, true, "*", juce::File::FollowSymlinks::no)) g->img += f.getSize();
     }, [this, g, n, done] { if (n != openNumber) return; assets = g->a; installer = g->i; songBytes = g->song; originalsBytes = g->orig; imagesBytes = g->img; looked = true; if (done) done(); });
 }

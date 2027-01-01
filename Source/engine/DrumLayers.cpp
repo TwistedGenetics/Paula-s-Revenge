@@ -1,4 +1,5 @@
 #include "DrumLayers.h"
+#include "BreakLab.h"
 #include <algorithm>
 #include <cmath>
 
@@ -39,9 +40,26 @@ std::vector<BreakLayers::Hit> layerHits (const Instrument& in, const std::vector
     std::stable_sort (h.begin(), h.end(), [] (const auto& a, const auto& b) { return a.at < b.at; }); return h;
 }
 
+int layerFrames (const Instrument& in) { return (int) (in.stretchSrc.empty() ? in.data.size() : in.stretchSrc.data.size()); }
+
+std::shared_ptr<const BreakLayers> layersLookedAtAgain (const Instrument& in)
+{
+    if (in.layers == nullptr || ! in.hasData()) return nullptr;
+    const auto& own = in.stretchSrc.empty() ? in.slices : in.stretchSrc.slices; const double n = std::max (1, layerFrames (in)); const auto& h = in.layers->hits;
+    bool same = in.layers->frames == layerFrames (in) && (own.empty() || own.size() == h.size()); for (size_t i = 0; same && i < own.size(); ++i) same = std::abs (h[i].at * n - own[i]) < 0.5;
+    if (same) return nullptr;
+    const auto lab = labFor (in); auto l = std::make_shared<BreakLayers> (*in.layers); l->hits = layerHits (in, lab.points(), labKinds (in, lab)); l->frames = layerFrames (in); return l;
+}
+
+std::vector<std::string> samplePaths (const Song& s)
+{
+    std::vector<std::string> v; auto add = [&v] (const std::string& p) { if (! p.empty() && std::find (v.begin(), v.end(), p) == v.end()) v.push_back (p); };
+    for (const auto& in : s.instruments) { add (in.sourcePath); if (in.layers != nullptr) for (const auto& l : in.layers->slot) if (l.sample != nullptr) add (l.sample->sourcePath); } return v;
+}
+
 void setLayers (Instrument& in, const BreakLayers& l)
 {
     if (! l.any()) { in.layers.reset(); return; }
-    auto n = std::make_shared<BreakLayers> (l); for (auto& s : n->slot) s.keepInRange(); in.layers = std::move (n);
+    auto n = std::make_shared<BreakLayers> (l); n->frames = layerFrames (in); for (auto& s : n->slot) s.keepInRange(); in.layers = std::move (n);
 }
 } // namespace prv

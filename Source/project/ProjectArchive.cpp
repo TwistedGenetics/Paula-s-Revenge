@@ -3,6 +3,7 @@
 #include "ZipStream.h"
 #include "../AutosaveFile.h"
 #include "../SongFile.h"
+#include "../engine/DrumLayers.h"
 
 namespace prv
 {
@@ -44,7 +45,7 @@ juce::int64 archiveEstimate (const ArchiveJob& j, const std::vector<AssetReport>
     if (j.with.instruments) n += songBytes;   // (roughly: the same samples again)
     if (j.with.images && j.project.valid())
         for (const char* d : { "Images", "References" }) for (const auto& f : j.project.folder.getChildFile (d).findChildFiles (juce::File::findFiles | juce::File::ignoreHiddenFiles, true, "*", juce::File::FollowSymlinks::no)) n += f.getSize();
-    if (j.with.originals && j.song != nullptr) for (const auto& in : j.song->instruments) if (! in.sourcePath.empty()) n += juce::File::isAbsolutePath (juce::String (in.sourcePath)) ? juce::File (juce::String::fromUTF8 (in.sourcePath.c_str())).getSize() : 0;
+    if (j.with.originals && j.song != nullptr) for (const auto& path : samplePaths (*j.song)) n += juce::File::isAbsolutePath (juce::String (path)) ? juce::File (juce::String::fromUTF8 (path.c_str())).getSize() : 0;
     return n;
 }
 
@@ -154,10 +155,9 @@ ArchiveResult makeArchive (const ArchiveJob& j)
     if (j.with.originals)
     {
         std::map<juce::String, juce::String> done;
-        for (const auto& in : j.song->instruments)
+        for (const auto& path : samplePaths (*j.song))
         {
-            if (in.sourcePath.empty()) continue;
-            const auto s = juce::String::fromUTF8 (in.sourcePath.c_str());
+            const auto s = juce::String::fromUTF8 (path.c_str());
             if (! done.emplace (s, "").second) continue;
             const juce::File f (juce::File::isAbsolutePath (s) ? s : juce::String());
             if (filesafe::look (f) != filesafe::Seen::File) { r.notes.add ("ORIGINAL SAMPLE NOT FOUND: " + s.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false) + " (the song holds the sound it plays)"); continue; }

@@ -13,6 +13,7 @@
 #include "engine/ModuleIO.h"
 #include "engine/SongOps.h"
 #include "engine/DrumLab.h"
+#include "engine/DrumLayers.h"
 #include "engine/BreakLab.h"
 #include "engine/DrumLabOps.h"
 #include "engine/CvOut.h"
@@ -413,6 +414,53 @@ namespace
     }
 
     // ---- (PW.19) BREAK LAB's state: every value is held to what it can be when it is read, so nothing in a file can lead outside the sample or the preview
+    // (PW.20) BLYR: layout 1; the samples, each once however many slots use it (rate, how many frames, one side or two, its name and where it came from, the frames); then each instrument
+    // with layers: its number, the sample length its hits were found in, the hits, the four slots. A value out of range, a slot without its sample or anything left over: damaged
+    void writeLayers (juce::OutputStream& o, const Song& s)
+    {
+        std::vector<const Instrument*> smp; int n = 0;
+        for (const auto& in : s.instruments) if (in.layers != nullptr && in.hasData()) { ++n; for (const auto& l : in.layers->slot) if (l.sample != nullptr && std::find (smp.begin(), smp.end(), l.sample.get()) == smp.end()) smp.push_back (l.sample.get()); }
+        auto text = [&o] (const std::string& t) { const int k = (int) std::min<size_t> (t.size(), kMaxSourcePath); o.writeShort ((short) k); o.write (t.data(), (size_t) k); };
+        o.writeByte (1); o.writeShort ((short) smp.size());
+        for (const auto* x : smp) { o.writeDouble (x->rate); o.writeInt ((int) x->data.size()); o.writeBool (x->isStereo()); text (x->name); text (x->sourcePath); for (const auto* d : { &x->data, &x->dataR }) for (auto v : *d) o.writeShort (v); }
+        o.writeByte ((char) n);
+        for (int i = 0; i < kMaxInstruments; ++i)
+        {
+            const auto& in = s.instruments[(size_t) i]; if (in.layers == nullptr || ! in.hasData()) continue; const auto& l = *in.layers;
+            o.writeByte ((char) i); o.writeInt (l.frames); o.writeShort ((short) std::min<size_t> (l.hits.size(), 4096)); for (size_t k = 0; k < std::min<size_t> (l.hits.size(), 4096); ++k) { o.writeDouble (l.hits[k].at); o.writeByte ((char) l.hits[k].kind); }
+            for (const auto& t : l.slot)
+            {
+                o.writeShort (t.sample == nullptr ? (short) -1 : (short) (std::find (smp.begin(), smp.end(), t.sample.get()) - smp.begin())); o.writeByte ((char) ((t.on ? 1 : 0) | (t.invert ? 2 : 0) | (t.gated ? 4 : 0) | (t.follow ? 8 : 0))); o.writeByte ((char) t.coarse); o.writeByte ((char) t.filter);
+                for (float v : { t.volume, t.pan, t.fine, t.start, t.end, t.attack, t.decay, t.sustain, t.release, t.cutoff, t.resonance, t.align }) o.writeFloat (v);
+            }
+        }
+    }
+    bool applyLayers (const juce::MemoryBlock& body, Song& s)
+    {
+        juce::MemoryInputStream r (body, false); auto left = [&r] { return r.getNumBytesRemaining(); }; if (left() < 4 || r.readByte() != 1) return false; const int ns = (uint16_t) r.readShort(); if (ns < 1 || ns > kMaxInstruments * kLayerSlots) return false;
+        auto text = [&] (std::string& v) { if (left() < 2) return false; const int n = (uint16_t) r.readShort(); if (n > (int) kMaxSourcePath || n > left()) return false; v.assign ((size_t) n, ' '); return n == 0 || r.read (v.data(), n) == n; };
+        std::vector<std::shared_ptr<const Instrument>> smp; std::vector<bool> used ((size_t) ns);
+        for (int k = 0; k < ns; ++k)
+        {
+            auto x = std::make_shared<Instrument>(); if (left() < 13) return false; const double rate = r.readDouble(); const int n = r.readInt(); const int sides = r.readByte(); if (! std::isfinite (rate) || rate < 100.0 || rate > 1.0e6 || n < 1 || sides < 0 || sides > 1) return false;
+            if (! text (x->name) || ! text (x->sourcePath) || left() < (juce::int64) n * 2 * (1 + sides)) return false; x->rate = x->natRate = rate;
+            for (int c = 0; c <= sides; ++c) { auto& d = c == 0 ? x->data : x->dataR; d.resize ((size_t) n); for (auto& v : d) v = r.readShort(); } smp.push_back (std::move (x));
+        }
+        if (left() < 1) return false; const int n = (uint8_t) r.readByte(); int prev = -1; if (n < 1 || n > kMaxInstruments) return false;
+        for (int q = 0; q < n; ++q)
+        {
+            if (left() < 7) return false; const int i = (uint8_t) r.readByte(); auto l = std::make_shared<BreakLayers>(); l->frames = r.readInt(); const int nh = (uint16_t) r.readShort(); if (i <= prev || i >= kMaxInstruments || ! s.instruments[(size_t) i].hasData() || l->frames < 1 || nh > 4096 || left() < nh * 9 + kLayerSlots * 53) return false; prev = i; double was = 0.0;
+            for (int k = 0; k < nh; ++k) { BreakLayers::Hit h; h.at = r.readDouble(); const int kind = (uint8_t) r.readByte(); if (! (h.at >= was && h.at <= 1.0) || kind > (int) HitKind::Other) return false; h.kind = (HitKind) kind; was = h.at; l->hits.push_back (h); }
+            for (auto& t : l->slot)
+            {
+                const int at = r.readShort(), f = (uint8_t) r.readByte(); if (at < -1 || at >= ns || f > 15) return false; if (at >= 0) { t.sample = smp[(size_t) at]; used[(size_t) at] = true; } t.on = (f & 1) != 0; t.invert = (f & 2) != 0; t.gated = (f & 4) != 0; t.follow = (f & 8) != 0;
+                t.coarse = (int8_t) r.readByte(); t.filter = (FilterType) (uint8_t) r.readByte(); for (float* v : { &t.volume, &t.pan, &t.fine, &t.start, &t.end, &t.attack, &t.decay, &t.sustain, &t.release, &t.cutoff, &t.resonance, &t.align }) *v = r.readFloat();
+                auto held = t; held.keepInRange(); if (! (held == t)) return false;
+            }
+            if (! l->any()) return false; s.instruments[(size_t) i].layers = std::move (l);
+        }
+        return r.isExhausted() && std::find (used.begin(), used.end(), false) == used.end();
+    }
     void writeLab (juce::OutputStream& o, const BreakLabState& s)
     {
         o.writeInt (s.length); o.writeByte ((char) s.cut); o.writeByte ((char) s.sens); o.writeByte ((char) s.bars); o.writeDouble (s.bpm); o.writeByte ((char) ((s.fit ? 1 : 0) | (s.keepPitch ? 2 : 0))); o.writeBool (s.keepTime); o.writeFloat (s.crossfade);
@@ -1684,6 +1732,8 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (int i = 0; i < kMaxInstruments; ++i) if (const int v = song.instruments[(size_t) i].antiClick; v != 0) { c.writeByte ((char) i); c.writeByte ((char) std::min (v, 3)); }
             chunks.push_back ({ "IACK", true, c.getMemoryBlock() });
         }
+        // "BLYR" (REQUIRED; PW.20): the instruments' live drum layers, their samples with them - only when there are any
+        if (song.usesLayers()) { juce::MemoryOutputStream c; writeLayers (c, song); chunks.push_back ({ "BLYR", true, c.getMemoryBlock() }); }
         // "BLAB" (optional; PW.19): what BREAK LAB keeps beside each instrument's sample. Nothing in it is heard until it is made into notes or a new instrument, so an earlier build passes it over
         {
             juce::MemoryOutputStream c; int n = 0; for (const auto& in : song.instruments) n += in.lab != nullptr && in.hasData() ? 1 : 0;
@@ -2194,7 +2244,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.usesInstrumentAntiClick() ? kSongLevelPw19 : s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.usesLayers() ? kSongLevelPw20 : s.usesInstrumentAntiClick() ? kSongLevelPw19 : s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -2977,13 +3027,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOwnClick = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "BLAB", "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "BLYR", "BLAB", "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "IACK" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "BLYR" || ch.tag == "IACK" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -3124,6 +3174,10 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (haveNotesIn || ! applyModNotesByInstrument (ch.data, s)) { error = "This song's file is damaged: its modulators triggered by an instrument's notes " + juce::String (haveNotesIn ? "are in it twice" : "don't read") + "."; return false; }
                 haveNotesIn = true;
+            }
+            if (ch.tag == "BLYR")
+            {
+                if (s.usesLayers() || ! applyLayers (ch.data, s)) { error = "This song's file is damaged: its drum layers don't read."; return false; }
             }
             if (ch.tag == "IACK")
             {

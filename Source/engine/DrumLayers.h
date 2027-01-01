@@ -39,6 +39,7 @@ struct BreakLayers
     struct Hit { double at = 0.0; HitKind kind = HitKind::Other; bool operator== (const Hit&) const = default; };
     std::array<LayerSlot, kLayerSlots> slot { LayerSlot::fresh (0), LayerSlot::fresh (1), LayerSlot::fresh (2), LayerSlot::fresh (3) };
     std::vector<Hit> hits;
+    int frames = 0;                                       // the sample they were found in, by its length (before any stretch to the tempo): another one, and no hit is known until they are looked at again
     bool any() const { for (const auto& s : slot) if (s.sample != nullptr) return true; return false; }
     bool sound() const { for (const auto& s : slot) if (s.sounds()) return true; return false; }
     float earliest() const { float e = 0.0f; for (const auto& s : slot) if (s.sounds()) e = std::min (e, s.align); return -e; }   // (ms: how much later everything else of the instrument is)
@@ -51,4 +52,8 @@ std::shared_ptr<const Instrument> layerSample (const Instrument&);
 std::vector<BreakLayers::Hit> layerHits (const Instrument&, const std::vector<int>& points, const std::vector<HitKind>&);
 // the instrument with these layers (none with nothing in any slot). Call it where the instrument may be written
 void setLayers (Instrument&, const BreakLayers&);
+int  layerFrames (const Instrument&);                     // its sample's length, as BreakLayers::frames means it
+// the sample or its slices changed since: the hits are found again, those chosen by hand in BREAK LAB kept. null: nothing to do (cheap to ask)
+std::shared_ptr<const BreakLayers> layersLookedAtAgain (const Instrument&);
+std::vector<std::string> samplePaths (const Song&);       // every file the song's samples came from, each once: the instruments' and their layers'
 } // namespace prv

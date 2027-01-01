@@ -16,6 +16,7 @@ juce::MemoryBlock writeSong (const Song& song);
 int songFileVersion (const juce::File& file);
 // (PW.9, review E01) what a song needs of the app that opens it: its file's version, or - v43 is written since the Production Workflow, and its required
 // chunks grew - a step above it for what only a later build reads. A new required chunk that the last build delivered refuses gets the next step here
+constexpr int kSongLevelPw20 = 51;                 // BLYR: a song with live drum layers: after PW.19
 constexpr int kSongLevelPw19 = 50;                 // IACK: a song with an instrument whose ANTI-CLICK is its own: after 1.01.0 RC1
 constexpr int kSongLevelPw15 = 49;                 // RELS: a song whose notes release under the next one (NOTE RELEASE): PW.15 on
 constexpr int kSongLevelPw14 = 48;                 // PLAY: a song with ANTI-CLICK or 8CH GRIT's shut tracks on: PW.14 on
