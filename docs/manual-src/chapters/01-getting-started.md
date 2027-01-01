@@ -32,18 +32,17 @@ You need one drum break: a WAV of a one-bar loop. The app comes with no breaks o
 1. Click instrument **01** in the INSTRUMENTS list, then press **LOAD** beside its title.
 2. Choose **SAMPLE**. Find your break in the browser. Each file plays as you highlight it. Press `Return` to load it.
 3. Set **BPM** to 172 (double-click the number and type).
-4. Press `Cmd+6` for the **BREAK** page. Set the length to **1 BAR** and press **AUTO**. The app finds each hit and marks it.
-5. Press **MAKE BLOCK**. A new block appears with your break chopped onto track 1.
-6. Press `Space`. Your break plays, in time.
-7. Under REBUILD, press **CLASSIC '94**. That is a cut-up jungle edit of your own break.
+4. Press `Cmd+6` for **BREAK LAB**. The app has already found each hit and marked it. Set **SOURCE BARS** to 1.
+5. Press **MAKE BLOCK**. A new block appears with your break chopped onto the track.
+6. Press `Space`. The preview plays, in time. `Space` again stops it.
+7. Under STYLE pick **CLASSIC '94** and press **WRITE BEAT**. That is a cut-up jungle edit of your own break. **MAKE BLOCK** again puts it in the song.
 
-![The BREAK page: a break, its hits, and the block it makes](m_break)
-@ AUTO | **AUTO** finds the hits. K is a kick, S a snare, H a hat.
+![BREAK LAB: a break, its hits, and the pattern they make](m_break)
+@ DETECT | **DETECT** finds the hits. K is a kick, S a snare, H a hat.
 @ FIT TO TEMPO | **FIT TO TEMPO** makes the break play at the song's speed.
-@ MAKE BLOCK | **MAKE BLOCK** writes the chopped break into a new block.
-@ CLASSIC 94 | **REBUILD** writes a new pattern from the break's own hits.
-@ EDIT ME | **LAB** writes a whole jungle edit. Press it again for another.
-@ 760,755 | The block, 16 lines to a row. One row is one bar.
+@ WRITE BEAT | **WRITE BEAT** writes a new pattern from the break's own hits.
+@ MAKE BLOCK | **MAKE BLOCK** writes the pattern into a new block.
+@ 600,745 | The preview. One row is one bar.
 
 :::tip Every press can be undone
 `Cmd+Z` takes back anything: a note, an edit, a fader, a whole new block. Try things.

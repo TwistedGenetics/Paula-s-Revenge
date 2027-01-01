@@ -131,7 +131,8 @@ void DrumKit::setLane (int lane, const Instrument& from, const std::string& name
     if (lane < 0 || lane >= kDrumLanes) return;
     auto& in = song.instruments[(size_t) lane]; in = from;
     in.name = name; in.plugin = false; in.pluginKey.clear(); in.pluginName.clear(); in.pluginState.clear(); in.midiOut = in.cvOut = false; in.kit.reset (nullptr); in.rom.reset();
-    in.phrases.clear(); in.layerFrom = in.layerTrack = -1; in.switchedOff = false; in.mono = false;
+    in.phrases.clear(); in.layerFrom = in.layerTrack = -1; in.switchedOff = false; in.mono = false; in.antiClick = 0;   // (the kit goes by the Drum Lab's own)
+   
     if (in.amigaPan) { in.amigaPan = false; in.pan = 128; }   // (a lane has no Amiga side: it is placed by its own PAN)
 }
 void makeDrumLab (Instrument& in)
@@ -304,7 +305,7 @@ struct DrumLabSynth::Impl
     SongTick last; int64_t lastAt = -1, shift = 0;
     int64_t songClock = 0; bool armedJoins = false;
     bool running = false, now = false; int cur = -1, queued = -1, armed = -1, note = -1;
-    float gain = 1, gainTo = 1, gainNext = 1; double selfLeft = 0; int songTempo = 125, songSpeed = 6;
+    float gain = 1, gainTo = 1, gainNext = 1; double selfLeft = 0; int songTempo = 125, songSpeed = 6, ownAntiClick = 0;
     void push (Kind k, int offset, int a = 0, int b = 0, int c = 0, const SongTick* t = nullptr) { if (n < kMaxEv) { ev[n++] = { k, std::max (0, offset), a, b, c, t != nullptr ? *t : SongTick {} }; } }
 };
 
@@ -351,11 +352,11 @@ void DrumLabSynth::allNotesOff (int offset) { d->push (Impl::AllOff, offset); }
 void DrumLabSynth::songTick (const SongTick& t) { d->push (Impl::Tick, t.offset, 0, 0, 0, &t); }
 void DrumLabSynth::hearLane (int lane, int velocity, int pitch) { d->push (Impl::Hear, 0, lane, velocity, pitch); }
 void DrumLabSynth::playerOptions (const PaulaOptions& o) { d->player.options = o; }
-void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; d->player.kitAntiClick = s.antiClick; }
+void DrumLabSynth::updateSong (const Song& s) { d->songTempo = std::clamp (s.tempo, 32, 255); d->songSpeed = std::clamp (s.speed, 1, 31); d->player.stepGroove = s.drumLabGroove ? s.grooveKind : 0; d->player.stepGrooveAmount = s.grooveAmount; d->player.kitLateLegacy = s.lateLevelLegacy; d->player.kitAntiClick = d->ownAntiClick == 0 ? (int) s.antiClick : std::min (d->ownAntiClick - 1, 2); }
 int  DrumLabSynth::latency() const { return d->player.mixer().totalLatency(); }
 void DrumLabSynth::update (const Instrument& in)
 {
-    auto& p = d->player; const auto* k = in.kit.get();
+    auto& p = d->player; const auto* k = in.kit.get(); d->ownAntiClick = in.antiClick;   // (updateSong comes next)
     if (k != d->kit) { d->kit = k; p.setSong (k != nullptr ? &k->song : nullptr); p.steps = k; }
     if (k != nullptr) for (int l = 0; l < kDrumLanes; ++l) p.mute[l].store (! k->heard (l), std::memory_order_relaxed);
 }

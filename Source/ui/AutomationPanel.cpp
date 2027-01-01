@@ -811,131 +811,51 @@ void AutomationPanel::paint (juce::Graphics& g)
     const float px = Theme::px;
     const auto& P = Theme::palFor (*this);
     const juce::Colour accent = Theme::skin.accentMod;
-    const bool modernPage = modern::appliesTo (*this);   // (Beta 2: MUTATOR / POLAR - the design system's type, never cut)
     const auto& T = modern::live();
     auto words = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, juce::Justification j, bool mono = false)
     {
-        if (modernPage) modern::paint::textFit (g, t, a, T, mono, c, j, px * 8.0f);
-        else if (j == juce::Justification::centred) PixelFont::drawCentred (g, t, a, px, c);
-        else PixelFont::drawLeft (g, t, a, px, c);
+        modern::paint::textFit (g, t, a, T, mono, c, j, px * 8.0f);
     };
-    if (modernPage) modern::paint::window (g, getLocalBounds().toFloat(), T); else
-    g.fillAll (P.panel);
-    if (pol())
+    modern::paint::window (g, getLocalBounds().toFloat(), T);
+    // (PW.7) the approved strip: a rule, its heading, the search box, the graph and a round handle on each point
+    namespace Q = modern::polar; const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "); const int b = block(), n = std::max (1, lines());
+    g.fillAll (Q::col::of (0x1c232c)); g.setColour (Q::col::of (0x3c6879)); g.fillRect (0, 0, getWidth(), 1); g.setColour (Q::col::of (0x4f7f92)); g.fillRoundedRectangle ((float) getWidth() * 0.5f - T.s (17), 1.0f, T.s (34), T.s (3), T.s (1.5f));
+    const auto track = juce::String (proc.song.trackNames[(size_t) juce::jlimit (0, kMaxTracks - 1, proc.editorState.track)]).toUpperCase();
+    Q::pageTitle (g, header, T, "AUTOMATION" + dot + "BLOCK " + juce::String (b).paddedLeft ('0', 3), "TRACK " + juce::String (proc.editorState.track + 1) + (track.isEmpty() ? juce::String() : dot + track));
+    Q::field (g, searchArea, T, hasKeyboardFocus (false)); g.setFont (T.label (Q::css (13)));
+    auto small = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, juce::Justification j) { g.setFont (T.label (Q::css (13))); g.setColour (c); g.drawText (t, a, j, true); };
+    small (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : query + (hasKeyboardFocus (false) ? "_" : ""), searchArea.reduced (T.s (8), 0), query.isEmpty() ? Q::col::of (0x8296a6) : T.text, juce::Justification::centredLeft);
+    g.setColour (Q::col::graph); g.fillRoundedRectangle (graph, T.s (3));
+    if (b < 0) return;
+    const auto in = graph.reduced (px * 3); const int gl = PatternEditor::gridLines();
+    for (int i = 0; i <= n; ++i)
     {
-        // (PW.7) the approved strip: a rule, its heading, the search box, the graph and a round handle on each point
-        namespace Q = modern::polar; const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "); const int b = block(), n = std::max (1, lines());
-        g.fillAll (Q::col::of (0x1c232c)); g.setColour (Q::col::of (0x3c6879)); g.fillRect (0, 0, getWidth(), 1); g.setColour (Q::col::of (0x4f7f92)); g.fillRoundedRectangle ((float) getWidth() * 0.5f - T.s (17), 1.0f, T.s (34), T.s (3), T.s (1.5f));
-        const auto track = juce::String (proc.song.trackNames[(size_t) juce::jlimit (0, kMaxTracks - 1, proc.editorState.track)]).toUpperCase();
-        Q::pageTitle (g, header, T, "AUTOMATION" + dot + "BLOCK " + juce::String (b).paddedLeft ('0', 3), "TRACK " + juce::String (proc.editorState.track + 1) + (track.isEmpty() ? juce::String() : dot + track));
-        Q::field (g, searchArea, T, hasKeyboardFocus (false)); g.setFont (T.label (Q::css (13)));
-        auto small = [&] (const juce::String& t, juce::Rectangle<float> a, juce::Colour c, juce::Justification j) { g.setFont (T.label (Q::css (13))); g.setColour (c); g.drawText (t, a, j, true); };
-        small (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : query + (hasKeyboardFocus (false) ? "_" : ""), searchArea.reduced (T.s (8), 0), query.isEmpty() ? Q::col::of (0x8296a6) : T.text, juce::Justification::centredLeft);
-        g.setColour (Q::col::graph); g.fillRoundedRectangle (graph, T.s (3));
-        if (b < 0) return;
-        const auto in = graph.reduced (px * 3); const int gl = PatternEditor::gridLines();
-        for (int i = 0; i <= n; ++i)
-        {
-            const float x = std::round (toScreen (i, 0).x); const bool bar = i % std::max (16, gl) == 0, beat = i % gl == 0; if (! beat && in.getWidth() / (float) n < T.s (6)) continue;
-            g.setColour (Q::col::of (bar ? 0x33475a : beat ? 0x263442 : 0x1a2530)); g.fillRect (x, graph.getY() + 1, 1.0f, graph.getHeight() - 2);
-            if (bar && i < n) { g.setFont (T.mono (Q::css (11))); g.setColour (Q::col::of (0x8296a6)); g.drawText (juce::String::toHexString (i).toUpperCase().paddedLeft ('0', 2), juce::Rectangle<float> (x + T.s (4), graph.getY() + T.s (2), T.s (40), T.s (16)), juce::Justification::centredLeft); }
-        }
-        g.setColour (Q::col::of (0x263442)); g.fillRect (graph.getX() + 1, std::round (toScreen (0, 0.5f).y), graph.getWidth() - 2, 1.0f);
-        g.setColour (Q::col::graphEdge); g.drawRoundedRectangle (graph.reduced (0.5f), T.s (3), 1.0f);
-        const auto* la = lane(); const auto line = la != nullptr && la->bypass ? bypassedStar() : Q::col::of (0x5fcdf0);
-        if (la == nullptr || la->points.empty()) small (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in, Q::col::soft, juce::Justification::centred);
-        else
-        {
-            juce::Path path; const int steps = std::max (2, (int) in.getWidth() / 2);
-            for (int i = 0; i <= steps; ++i) { const double pos = (double) i / steps * n; const auto pt = toScreen (pos, la->valueAt (pos)); if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt); }
-            g.setColour (line); g.strokePath (path, juce::PathStrokeType (std::max (1.5f, T.s (2)), juce::PathStrokeType::curved));
-            for (int i = 0; i < (int) la->points.size(); ++i) { const auto pt = toScreen (la->points[(size_t) i].pos, la->points[(size_t) i].value); const float s = T.s (i == selPoint ? 11.0f : 8.0f); g.setColour (line); g.fillEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s); if (i == selPoint) { g.setColour (juce::Colours::white); g.drawEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s, std::max (1.0f, T.s (1.5f))); } }
-            if (la->bypass) small ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.withHeight (T.s (20)), bypassedStar(), juce::Justification::centred);
-        }
-        if (drag == Drag::Line) { g.setColour (line.withAlpha (0.8f)); g.drawLine (juce::Line<float> (toScreen (lineFromPos, lineFromValue), lineTo), T.s (2)); }
-        if (playPos >= 0) { g.setColour (juce::Colours::white); g.fillRect (toScreen (playPos, 0).x - 1.0f, graph.getY() + 1, 2.0f, graph.getHeight() - 2); }
-        if (readoutText.isNotEmpty())
-        {
-            auto a = juce::Rectangle<float> (readoutAt.x + T.s (10), readoutAt.y - T.s (30), Q::wordsW (T, readoutText, 13) + T.s (18), T.s (25)).constrainedWithin (graph);
-            Q::field (g, a, T, true); g.setFont (T.label (Q::css (13))); g.setColour (T.text); g.drawText (readoutText, a, juce::Justification::centred);
-        }
-        return;
+        const float x = std::round (toScreen (i, 0).x); const bool bar = i % std::max (16, gl) == 0, beat = i % gl == 0; if (! beat && in.getWidth() / (float) n < T.s (6)) continue;
+        g.setColour (Q::col::of (bar ? 0x33475a : beat ? 0x263442 : 0x1a2530)); g.fillRect (x, graph.getY() + 1, 1.0f, graph.getHeight() - 2);
+        if (bar && i < n) { g.setFont (T.mono (Q::css (11))); g.setColour (Q::col::of (0x8296a6)); g.drawText (juce::String::toHexString (i).toUpperCase().paddedLeft ('0', 2), juce::Rectangle<float> (x + T.s (4), graph.getY() + T.s (2), T.s (40), T.s (16)), juce::Justification::centredLeft); }
     }
-    // the grab strip along the top
-    g.setColour (P.ink.withAlpha (0.35f));
-    for (int i = 0; i < 3; ++i) g.fillRect ((float) getWidth() * 0.5f - px * 12, px * (1.5f + i * 1.5f), px * 24, px * 0.6f);
-    const int blk = block();
-    words ("TRACK " + juce::String (proc.editorState.track + 1) + "  BLOCK " + juce::String (blk).paddedLeft ('0', 3), header, modernPage ? T.accent : P.ink, juce::Justification::centredLeft);
-    // search
-    if (modernPage) modern::paint::well (g, searchArea, T, false, hasKeyboardFocus (false));
-    else { g.setColour (P.paper); g.fillRect (searchArea); Theme::bevel (g, searchArea, false, std::max (1.0f, px * 0.5f), P); }
-    words (query.isEmpty() ? juce::String ("TYPE TO SEARCH") : "SEARCH: " + query + (hasKeyboardFocus (false) ? "_" : ""),
-           searchArea.reduced (px * 2, 0), query.isEmpty() ? (modernPage ? T.muted : P.ink.withAlpha (0.5f)) : (modernPage ? T.text : P.ink), juce::Justification::centredLeft);
-    // the graph
-    if (modernPage) modern::paint::well (g, graph, T, true);
-    else { g.setColour (P.paper); g.fillRect (graph); Theme::bevel (g, graph, false, std::max (1.0f, px * 0.5f), P); }
-    if (blk < 0) return;
-    const int n = lines();
-    const auto in = graph.reduced (px * 3);
-    for (int l = 0; l <= n; ++l)
+    g.setColour (Q::col::of (0x263442)); g.fillRect (graph.getX() + 1, std::round (toScreen (0, 0.5f).y), graph.getWidth() - 2, 1.0f);
+    g.setColour (Q::col::graphEdge); g.drawRoundedRectangle (graph.reduced (0.5f), T.s (3), 1.0f);
+    const auto* la = lane(); const auto line = la != nullptr && la->bypass ? bypassedStar() : Q::col::of (0x5fcdf0);
+    if (la == nullptr || la->points.empty()) small (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in, Q::col::soft, juce::Justification::centred);
+    else
     {
-        const float x = toScreen (l, 0).x;
-        const int gl = PatternEditor::gridLines();
-        const bool bar = l % std::max (16, gl) == 0, beat = l % gl == 0;   // (the pattern's GRID)
-        if (! beat && in.getWidth() / n < px * 3) continue;
-        g.setColour (P.ink.withAlpha (bar ? 0.45f : beat ? 0.25f : 0.1f));
-        g.fillRect (x - (bar ? px * 0.5f : px * 0.25f), in.getY(), bar ? px : px * 0.5f, in.getHeight());
-        if (bar && l < n) words (juce::String (l).paddedLeft ('0', 2), juce::Rectangle<float> (x + px * 2, in.getY(), px * 20, px * 9), modernPage ? T.muted : P.ink.withAlpha (0.6f), juce::Justification::centredLeft, true);
+        juce::Path path; const int steps = std::max (2, (int) in.getWidth() / 2);
+        for (int i = 0; i <= steps; ++i) { const double pos = (double) i / steps * n; const auto pt = toScreen (pos, la->valueAt (pos)); if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt); }
+        g.setColour (line); g.strokePath (path, juce::PathStrokeType (std::max (1.5f, T.s (2)), juce::PathStrokeType::curved));
+        for (int i = 0; i < (int) la->points.size(); ++i) { const auto pt = toScreen (la->points[(size_t) i].pos, la->points[(size_t) i].value); const float s = T.s (i == selPoint ? 11.0f : 8.0f); g.setColour (line); g.fillEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s); if (i == selPoint) { g.setColour (juce::Colours::white); g.drawEllipse (pt.x - s * 0.5f, pt.y - s * 0.5f, s, s, std::max (1.0f, T.s (1.5f))); } }
+        if (la->bypass) small ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.withHeight (T.s (20)), bypassedStar(), juce::Justification::centred);
     }
-    g.setColour (P.ink.withAlpha (0.2f));
-    g.fillRect (in.getX(), toScreen (0, 0.5f).y, in.getWidth(), px * 0.5f);
-    const auto* l = lane();
-    if (l == nullptr || l->points.empty())
-        words (selRow < 0 ? juce::String ("NOTHING TO AUTOMATE ON THIS TRACK") : juce::String ("DOUBLE-CLICK TO ADD A POINT, OR DRAW"), in.reduced (px * 4, 0), modernPage ? T.muted : P.ink.withAlpha (0.6f), juce::Justification::centred);
-    if (l != nullptr && ! l->points.empty())
-    {
-        // the envelope, then its points
-        juce::Path path;
-        const int steps = (int) in.getWidth() / 2;
-        for (int i = 0; i <= steps; ++i)
-        {
-            const double pos = (double) i / steps * n;
-            const auto pt = toScreen (pos, l->valueAt (pos));
-            if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt);
-        }
-        g.setColour (l->bypass ? bypassedStar() : accent);
-        g.strokePath (path, juce::PathStrokeType (px * 1.5f));
-        if (l->bypass)
-            words ("BYPASSED - KEPT, NOT PLAYED (RIGHT-CLICK ITS NAME > ENABLE)", in.reduced (px * 4, px * 2).withHeight (px * 10), bypassedStar(), juce::Justification::centredLeft);
-        for (int i = 0; i < (int) l->points.size(); ++i)
-        {
-            const auto pt = toScreen (l->points[(size_t) i].pos, l->points[(size_t) i].value);
-            const float s = px * (i == selPoint ? 5.0f : 3.5f);
-            g.setColour (P.ink); g.fillRect (pt.x - s * 0.5f - px * 0.5f, pt.y - s * 0.5f - px * 0.5f, s + px, s + px);
-            g.setColour (i == selPoint ? accent : P.paper); g.fillRect (pt.x - s * 0.5f + px * 0.5f, pt.y - s * 0.5f + px * 0.5f, s - px, s - px);
-        }
-    }
-    if (drag == Drag::Line)
-    {
-        g.setColour (accent.withAlpha (0.8f));
-        g.drawLine (juce::Line<float> (toScreen (lineFromPos, lineFromValue), lineTo), px * 1.5f);
-    }
-    // where the song is
-    if (playPos >= 0)
-    {
-        const float x = toScreen (playPos, 0).x;
-        g.setColour (P.ink); g.fillRect (x - px, in.getY(), px * 2, in.getHeight());
-    }
+    if (drag == Drag::Line) { g.setColour (line.withAlpha (0.8f)); g.drawLine (juce::Line<float> (toScreen (lineFromPos, lineFromValue), lineTo), T.s (2)); }
+    if (playPos >= 0) { g.setColour (juce::Colours::white); g.fillRect (toScreen (playPos, 0).x - 1.0f, graph.getY() + 1, 2.0f, graph.getHeight() - 2); }
     if (readoutText.isNotEmpty())
     {
-        auto r = juce::Rectangle<float> (readoutAt.x + px * 6, readoutAt.y - px * 14, PixelFont::textWidth (readoutText, px) + px * 6, px * 11);
-        r = r.constrainedWithin (graph);
-        g.setColour (P.ink); g.fillRect (r);
-        PixelFont::drawCentred (g, readoutText, r, px, P.paper);
+        auto a = juce::Rectangle<float> (readoutAt.x + T.s (10), readoutAt.y - T.s (30), Q::wordsW (T, readoutText, 13) + T.s (18), T.s (25)).constrainedWithin (graph);
+        Q::field (g, a, T, true); g.setFont (T.label (Q::css (13))); g.setColour (T.text); g.drawText (readoutText, a, juce::Justification::centred);
     }
+    return;
 }
 
-bool AutomationPanel::pol() const { return PixelFont::polar && modern::live().polar(); }
 
 // (PW.7) the approved AUTOMATION strip: its heading and tools on one line; the control and the shape at the left, the envelope beside them
 void AutomationPanel::layoutPolar()
@@ -954,43 +874,7 @@ void AutomationPanel::layoutPolar()
 
 void AutomationPanel::resized()
 {
-    hideBtn.setVisible (pol());
-    if (pol()) { layoutPolar(); return; }
-    const float px = Theme::px;
-    const int rowH = (int) (px * 11);
-    const int gap = (int) std::max (2.0f, px * 1.5f);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-    auto r = getLocalBounds();
-    r.removeFromTop ((int) (kGrab * px));
-    // left: what it is, the search, the controls, AUTOMATED ONLY
-    auto left = r.removeFromLeft (std::min (charsW (30), (int) (r.getWidth() * 0.46f)));   // (v0.86: a little wider - names whole)
-    r.removeFromLeft (gap * 2);
-    header = left.removeFromTop (rowH).toFloat();
-    left.removeFromTop (gap);
-    searchArea = left.removeFromTop (rowH).toFloat();
-    left.removeFromTop (gap);
-    onlyBtn.setBounds (left.removeFromBottom (rowH));
-    left.removeFromBottom (gap);
-    targetList.setBounds (left);
-    // right: the tools (in as many rows as they need), then the graph
-    struct Item { juce::Component* c; int chars; int gapAfter; };
-    const Item items[] = { { &shapeBtn[0], 6, 1 }, { &shapeBtn[1], 5, 1 }, { &shapeBtn[2], 6, 3 }, { &drawBtn, 4, 1 }, { &lineBtn, 4, 3 },
-                           { &snapBtn, 11, 3 }, { &copyBtn, 4, 1 }, { &pasteBtn, 5, 1 }, { &clearBtn, 5, 0 } };
-    auto row = r.removeFromTop (rowH);
-    int x = row.getX();
-    for (const auto& it : items)
-    {
-        const int w = charsW (it.chars);
-        if (x + w > row.getRight() && x > row.getX())
-        {
-            r.removeFromTop (gap);
-            row = r.removeFromTop (rowH);
-            x = row.getX();
-        }
-        it.c->setBounds (x, row.getY(), w, rowH);
-        x += w + gap * it.gapAfter;
-    }
-    r.removeFromTop (gap);
-    graph = r.toFloat();
+    hideBtn.setVisible (true);
+    layoutPolar(); return;
 }
 } // namespace prv::ui

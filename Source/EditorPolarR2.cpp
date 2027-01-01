@@ -18,7 +18,6 @@
 #include "Diagnostics.h"
 #include "ui/modern/ModernTheme.h"
 #include "ui/modern/PolarPaint.h"
-#include "ui/modern/ModernMainPreview.h"
 #include "ChordPrefs.h"
 
 namespace md = prv::ui::modern;
@@ -257,13 +256,6 @@ juce::PopupMenu PaulaEditor::buildAppMenu()
     m.addSectionHeader ("DISPLAY & APPEARANCE");
     item (m, "Colour Scheme...", [safe] { if (safe) safe->showColours(); });
     { const auto why = logoRestsBecause(); item (m, "Animated Logo" + (why.isEmpty() ? juce::String() : " (" + why + ")"), [safe] { if (safe) safe->setAnimatedLogo (! safe->logoWanted); }, logoWanted); }
-    if (prv::ui::Theme::retiredSkins)   // (POLAR only: nothing to choose)
-    {
-        juce::PopupMenu skins;
-        for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
-            item (skins, prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), [safe, i] { if (safe) safe->setSkin (i); }, st.skin == i);
-        m.addSubMenu ("Skin   (" + juce::String (prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin)) + ")", skins);
-    }
     {
         juce::PopupMenu size;
         const int pct = 100 + 6 * st.uiZoom;
@@ -333,31 +325,6 @@ void PaulaEditor::showAppMenu (juce::Component* drawInside)
 }
 
 // ------------------------------------------------------------------------------------------------ the layout
-namespace
-{
-    struct Item { prv::ui::PixButton* key; float width; int priority; };
-    // alwaysMore: MORE is part of the row whether or not anything went into it (the bottom row: GROOVE and LIVE live there)
-    void placeKeys (const std::vector<Item>& items, juce::Rectangle<float> area, float scale, float gap, float moreW,
-                    prv::ui::PixButton& more, std::vector<prv::ui::PixButton*>& overflow, bool alwaysMore)
-    {
-        std::vector<md::RowItem> ri;
-        for (auto& it : items) ri.push_back ({ it.key != nullptr ? juce::String ("k") : juce::String(), it.width, it.key != nullptr ? it.priority : 100 });
-        // (MORE is always in the row here, so its room is taken off first)
-        const auto fit = alwaysMore ? md::fitRow (ri, area.getWidth() - (moreW * scale + gap), scale, gap, 0) : md::fitRow (ri, area.getWidth(), scale, gap, moreW);
-        overflow.clear();
-        float x = area.getX();
-        for (int i : fit.shown)
-        {
-            const float w = items[(size_t) i].width * scale;
-            if (auto* k = items[(size_t) i].key) { k->setVisible (true); k->setBounds (juce::Rectangle<float> (x, area.getY(), w, area.getHeight()).toNearestInt()); }
-            x += w + gap;
-        }
-        for (int i : fit.overflow) if (auto* k = items[(size_t) i].key) { k->setVisible (false); overflow.push_back (k); }
-        more.setVisible (alwaysMore || ! overflow.empty());
-        more.setBounds (juce::Rectangle<float> (x, area.getY(), moreW * scale, area.getHeight()).toNearestInt());
-    }
-}
-
 // (PW.7) the approved design's rows (docs/design/approved-polar-v3-2026-12-25): the title bar, the commands with the transport in the middle and
 // the tempo at the right, one navigation bar, HOME's tools row, the page, the footer. Sizes are the reference's own pixels at scale 1
 void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
@@ -455,8 +422,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         audioBtn.getProperties().set ("prvPlain", true);
         const float aw = textW ("AUDIO  A1200", 14) + S (20);
         put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
-        skinBtn.setVisible (false);   // (POLAR only, owner, 27 Dec 2026: nothing to choose; CRT is in the menu)
-        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
+        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &breakNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
         viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
         const float fw = keyW (fullBtn, 11, 7);
         put (fullBtn, { W - S (12) - fw, r.getY(), fw, r.getHeight() });
@@ -471,7 +437,6 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
     mr.patternBar = mr.patternFoot = {};
     for (auto* c : std::initializer_list<juce::Component*> { &posLabel, &ledLabel, &volBox }) c->setVisible (false);
     setModernKeysBuffered (true);
-    polarR2 = true;
     syncPlayKeys();   // (MF-003)
     main = juce::Rectangle<float> (S (9), mainTop, W - S (18), H - S (44) - mainTop).toNearestInt();
 }

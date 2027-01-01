@@ -59,27 +59,37 @@ Every entry of the feedback register, the 52 Production Workflow requirements (5
 
 **Completion:** of the 173 entries still wanted (178 less 2 withdrawn, less 2 later, less PF-009, a project of its own), **171 are implemented (99 %)**; 74 (43 %) are formally accepted.
 
-## The way to a release candidate (PW.15, 30 Dec 2026)
+## The way to a release candidate (PW.16, 31 Dec 2026)
 
-_The table above is PW.14's count; PW.15 added seven entries, all implemented (185 in the register)._
+**[RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md)** has the readiness, the blockers, the steps and Jamie's decisions. The feedback register has 185 entries.
 
-**Seven states, never mixed.** Implemented 178 of 180 wanted (all but PB-008 and PF-023) · automatically verified on Linux 178 · natively verified by a whole Mac test: everything up to PW.9; **PW.10 to PW.14 only by their own sections, PW.15 not yet** · owner accepted 74 · outstanding 1 (PB-008) · externally blocked 2 (PF-009, PF-023) · withdrawn 2.
-The 104 waiting for Jamie's word aren't work: [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md), by page, ticked by using the app.
+**Reconciled again on 31 Dec 2026, with PW.15's 23 PASS, Jamie's four PW.8 approvals and every earlier studio result.** 185 entries: 2 withdrawn (PF-075, PG-007), 4 replaced by a later decision of his (PF-018, PG-025, PG-026, PG-027), 2 kept for later
+(PF-053, PB-009), 1 a project of its own (PF-009). That leaves:
 
-| Real release blockers | Whose | Effort |
+| State | Count | |
 |---|---|---|
-| The whole native test hasn't run since PW.9; Intel is not in the studio builds | Jamie's authorisation | One release-route Mac run, about 1.5-2 h, plus what it finds |
-| PW.15 reviewed, in a studio build and used, with what PW.13 and PW.14 left untested | ChatGPT, then Jamie | One studio run, about 30 min |
-| PB-008 anti-click: offered per song, off. Approved for new songs, or left off for 1.0 | Jamie's ears, at studio acceptance | minutes |
-| His largest real project on his Mac with DIAGNOSTIC open | Jamie | 1 h |
-| Freeze, then last pictures and the manual | Claude | 3-4 h |
+| Wanted | 176 | |
+| Implemented | 174 (99 %) | All but PB-008 (the fade's length and default, under study) and PF-023 (OctaMED, waits for DSP-Lab) |
+| Accepted by the owner | 102 | 74 before; 18 today by name or test number; 10 already covered by a recorded PASS or decision of his, each named in its entry |
+| Engineering checks only | 4 | PB-001, PB-043, PB-044, PB-045: a full disk, wording, a layout, a start-up time. Not counted as accepted |
+| Waiting for his word | 68, in 34 lines | [ACCEPTANCE_REGISTER.md](ACCEPTANCE_REGISTER.md). Five lines are worth listening to on purpose; the rest are ticked as he uses the app |
+| Outstanding defects he reported | 1 | PB-008, "still some clicking on some samples" |
+
+**Proof is kept apart from acceptance:** all 174 pass on Linux; a whole Mac test has covered everything up to PW.9, PW.10 to PW.15 only their own sections, PW.16 and later nothing yet. The numbered lists behind the PW.4 and PW.5 results (36 and 30 PASS) aren't in the
+repository, so nothing more was credited to them than PW.13 already had. Of the 52 Production Workflow requirements, 23 now have a recorded result (1, 17, 53 and 55 are new).
+
+| Work left before 1.0 | Whose | Effort |
+|---|---|---|
+| PW.15's studio results | - | **In: 23 PASS, 0 FAIL.** What they left: the click study (PB-008) |
+| ChatGPT's review of PW.15 and PW.16 | ChatGPT | 1-2 h of answers |
+| Freeze, version, last pictures and manual, Linux checks | Claude | 2-3 h, mostly the machine's |
+| The release-route Mac run | Jamie's authorisation | 1.5-2 h, plus what it finds (2-4 h allowed) |
+| His largest project on his Mac | Jamie | 1 h |
 
 | Not blockers | |
 |---|---|
-| Retired skins' code | Ready to remove; waits for PW.8's four lines (first in the acceptance register). 4-6 h. The release can go without it: nothing of it can be reached |
-| NEW-065, 8CH GRIT through a closed group | **Accepted by Jamie**, PW.14 studio test 09 |
-| NEW-108, exports against live | Corrected (30 Dec); the exact timing stays research |
-| NEW-014, song files frozen from older versions | Every delivered build from PW.8 done (PW.15); v1 to v36, from before the beta, 2-3 h |
+| Retired skins' code | **Removed**, 31 Dec 2026 ([RETIRED_SKIN_REMOVAL_PLAN.md](RETIRED_SKIN_REMOVAL_PLAN.md)): 850 pictures compared, nothing looks different. Not yet run on a Mac |
+| NEW-014, song files frozen from older versions | **Complete, PW.16**: every format from 1 to 49 |
 | MP3 on Windows; Windows itself | With a Windows release |
 | Exact modulation timing, OctaMED playback, shared MUTATOR core | Research, after 1.0 unless Jamie says otherwise (PW14_REPORT.md s7) |
 
@@ -131,7 +141,7 @@ without a new request of his. Selected-note TRIPLETS, micro-timing (Mxx, EDx) an
 its text is in this file's history and in docs/design/deferred-appearance/.
 
 - **Done in PW.8:** no other skin can be chosen; saved ones open in POLAR; the original instrument panels archived ([legacy-instruments](../design/legacy-instruments/README.md)).
-- **After PW.8's studio acceptance, its own task:** remove the retired skins' code. Not before the archive is checked; no instrument, effect, DSP or format goes with it.
+- **Done, 31 Dec 2026** (accepted by Jamie, authorised in the 11:56 brief): the retired skins' code removed. No instrument, effect, DSP or format went with it; the archive of the original panels stays.
 - **Possible later, not authorised:** POLAR / HERITAGE inside a built-in instrument's page. The app around it stays POLAR.
 - The interface alignment register keeps its entries; targets for retired skins are superseded, never marked Done.
 
@@ -164,3 +174,13 @@ its text is in this file's history and in docs/design/deferred-appearance/.
 | — | **PW.7 studio correction — direct FX slot loading** (owner approved 26 Dec 2026 after trying the interactive proof of concept): remove redundant EFFECT and PLUG-IN loader buttons; single-click selects populated slot, double-click empty slot opens existing unified built-in/AU/VST loader, Enter accessible alternative; right-click occupied slot for existing replace/manage actions. Retain presets, bypass, defaults, floating native editor, established mixer click/shift-click workflow, parameter mapping and all effects. Apply to instrument, track, group, return and master FX pages. Binding [approved prototype and acceptance brief](../design/approved-polar-direct-insert-loading-2026-12-26/README.md). **Open, not implemented**; consolidate with other PW.7 studio corrections, no separate paid build. **PW.8: implemented on Linux (26 Dec 2026, `pw/pw8-polar`, PW8_REPORT.md); native NOT RUN; owner confirmation pending.** | Beta 4 |
 | — | **Build reliability** (owner, 26 Dec 2026; not a feature stage): the Mac preflight, the section runner, the native GUI gate before packaging, the compiler cache, crash evidence - implemented, first native run waiting on the owner's approval. Then the PW.7 preflight, ChatGPT's readiness review and one delivery build. PW.7's interface is frozen; NEW-079 and NEW-087 stay deferred (PW7_REPORT.md s11) |
 | PW01-PW12 | Production Workflow Programme (owner PDF items 1-57): every item in PRODUCTION_WORKFLOW_REGISTER.md | Beta 3.1 to Beta 6, as above |
+
+## After RC1 (Jamie, 1 January 2027; docs/tasks/RC1_BUILD_AUTHORISATION_2027-01-01.md)
+Not before RC1 has been delivered.
+- **Anti-click for one instrument:** SONG / OFF / 1 MS / 2 MS. Done on `pw/pw19` (Linux), 1 Jan 2027; waits for his ears (PF-087).
+- **Synthesiser envelope retrigger modes.**
+- **Synthesiser oscillator phase:** reset or continuity.
+- Waiting until RC1 is accepted: speed (`pw/perf-1`), JUCE, Windows, OctaMED, further roadmap work.
+- **BREAK LAB, VIEW's list and pages, the FX columns** (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md): built on `pw/pw19` (Linux), PF-088, PG-049, PG-050; PW19_REPORT.md. Waits for ChatGPT's review, then his word for a Mac build.
+- **Jamie's new suggestions** (he said on 1 Jan 2027 that he has some): not received yet; they come onto this list without stopping the work.
+- **PW.20, live drum layers in BREAK LAB** (KICK 1, KICK 2, SNARE 1, SNARE 2; DRY and MIX preview): approved by Jamie, 1 Jan 2027. PW20_LIVE_LAYERS_PLAN.md. After PW.19 is delivered.

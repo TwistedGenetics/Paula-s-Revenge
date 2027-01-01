@@ -63,7 +63,7 @@ std::vector<HitKind> classifySlices (const Instrument& in)
 int sliceOfKind (const std::vector<HitKind>& kinds, HitKind k, int pick)
 {
     std::vector<int> found;
-    for (int i = 0; i < (int) kinds.size(); ++i) if (kinds[(size_t) i] == k) found.push_back (i);
+    for (int i = 0; i < std::min ((int) kinds.size(), (int) kNoteMax - kSliceC3 + 1); ++i) if (kinds[(size_t) i] == k) found.push_back (i);   // (those with a note of their own upwards of C-3)
     if (found.empty()) return -1;
     return found[(size_t) (((pick % (int) found.size()) + (int) found.size()) % (int) found.size())];
 }

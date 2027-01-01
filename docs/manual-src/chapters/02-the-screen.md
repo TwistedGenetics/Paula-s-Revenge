@@ -18,7 +18,7 @@
 
 The strip under **BLOCK 001** has **TRK** (the cursor's track), the track pages, **FX2** (a second effect column), **ARRANGER** and **PATTERN FOCUS**, which hides the side panels.
 
-The bottom row holds things you switch on when you need them: **BIG VIEW** (four wide tracks with large text), **PANELS**, **SPECTRUM**, **AUTOMATION**, **REC AUTO**, **TABLE**, **PHRASES**, **RADIO** and **MORE**.
+The bottom row holds things you switch on when you need them: **BIG VIEW** (four wide tracks with large text), **PANELS**, **SPECTRUM**, **AUTOMATION**, **REC AUTO**, **TABLE**, **BREAK LAB**, **PHRASES**, **RADIO** and **MORE**.
 
 ## Bigger text
 

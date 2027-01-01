@@ -1,6 +1,6 @@
 # PW.15 - studio walkthrough (1.01.0-beta.3.1-pw.15)
 
-**For the next studio build; it isn't made yet.** Only what is new, corrected or never tested. Everything you passed stays passed, 8CH GRIT (PW.14's test 09) included. Work on **copies**. Write PASS, FAIL or what you heard beside each line.
+**Studio build 52887198344, 31 December 2026.** Only what is new, corrected or never tested. Everything you passed stays passed, 8CH GRIT (PW.14's test 09) included. Work on **copies**. Write PASS, FAIL or what you heard beside each line.
 
 ## A. New in PW.15
 | | Do | Expect | Result |

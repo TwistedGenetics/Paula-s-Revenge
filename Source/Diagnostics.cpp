@@ -90,7 +90,7 @@ Diagnostics::Counts Diagnostics::counts() const
 {
     Counts c;
     c.blocks = blocks.load(); c.overruns = overruns.load(); c.close = close.load(); c.lockWaits = lockWaits.load();
-    c.stalls = stalls; c.xruns = xrunsTotal;
+    c.stalls = stalls; c.xruns = drops.total; c.xrunsNear = drops.near; c.deviceChanges = drops.changes; c.deviceRestarts = drops.restarts;
     c.maxLoad = maxLoad.load(); c.avgLoad = avgLoad.load(); c.maxLockMs = maxLock.load();
     return c;
 }
@@ -99,7 +99,7 @@ void Diagnostics::resetCounts()
 {
     blocks = 0; overruns = 0; close = 0; lockWaits = 0; lost = 0;
     maxLoad = 0; avgLoad = 0; maxLock = 0;
-    stalls = 0; xrunsTotal = 0;
+    stalls = 0; drops.reset();
 }
 
 void Diagnostics::write (const juce::String& line)
@@ -163,16 +163,7 @@ void Diagnostics::tick()
     // the driver's own count
     if (xruns)
     {
-        const int n = xruns();
-        if (n >= 0)
-        {
-            if (xrunsSeen >= 0 && n > xrunsSeen)
-            {
-                xrunsTotal += n - xrunsSeen;
-                write ("THE AUDIO DRIVER REPORTED " + juce::String (n - xrunsSeen) + " DROPOUT(S)" + (doing.isNotEmpty() ? " (WHILE: " + doing + ")" : juce::String()));
-            }
-            xrunsSeen = n;
-        }
+        if (const int n = drops.count (xruns(), now); n > 0) write ("THE AUDIO DRIVER REPORTED " + juce::String (n) + " DROPOUT(S)" + (doing.isNotEmpty() ? " (WHILE: " + doing + ")" : juce::String()));
     }
 
     // a summary a minute while something went wrong in it (and one every 10 minutes anyway)
@@ -183,10 +174,16 @@ void Diagnostics::tick()
     {
         write ("AUDIO SO FAR: " + juce::String (c.blocks) + " BLOCKS, LOAD AVERAGE " + juce::String (juce::roundToInt (c.avgLoad * 100)) + "% (HIGHEST "
                + juce::String (juce::roundToInt (c.maxLoad * 100)) + "%), " + juce::String (c.overruns) + " TOO SLOW, " + juce::String (c.close) + " NEARLY, "
-               + juce::String (c.xruns) + " FROM THE DRIVER, " + juce::String (c.stalls) + " WINDOW STALLS");
+               + juce::String (c.xruns) + " FROM THE DRIVER (" + juce::String (c.xrunsNear) + " ROUND A DEVICE CHANGE), " + juce::String (c.stalls) + " WINDOW STALLS");
         lastSummary = now;
         summaryOverruns = c.overruns;
     }
+}
+
+void Diagnostics::deviceChanged()
+{
+    const int s = audioStarts.load(); const bool again = s != startsSeen; startsSeen = s; drops.device (again, juce::Time::getMillisecondCounterHiRes());
+    write (juce::String (again ? "AUDIO DEVICE CHANGED, THE AUDIO STARTED AGAIN: " : "DEVICE NOTICE, THE AUDIO DID NOT STOP: ") + (describeAudio ? describeAudio() : juce::String()));
 }
 
 juce::String Diagnostics::report()
@@ -212,6 +209,8 @@ juce::String Diagnostics::report()
       << "  Waits by length (ms):    " << [this] { juce::String t; for (int b = 0; b < kWaitBuckets; ++b) t << (b == 0 ? "<" : (b == kWaitBuckets - 1 ? ">=" : "<")) << (b < kWaitBuckets - 1 ? juce::String (kWaitEdges[b]) : juce::String (kWaitEdges[kWaitBuckets - 2])) << ": " << waitHist[b].load() << "  "; return t; }() << "\n"
       << "  Long holds of the song (where, times, longest ms):\n" << [this] { juce::String t; for (const auto& h : holders()) t << "    " << juce::File (h.file).getFileName() << ":" << h.line << "  " << h.count << "x  " << juce::String (h.maxMs, 2) << "\n"; return t.isEmpty() ? juce::String ("    none\n") : t; }()
       << "  Dropouts from the driver:" << c.xruns << (xruns && xruns() < 0 ? "   (this driver doesn't report them)" : "") << "\n"
+      << "    round a device change: " << c.xrunsNear << "   (within 2 s of one: the device stopping and starting, counted above too)\n"
+      << "  Device changes:          " << c.deviceChanges << " (the audio stopped and started in " << c.deviceRestarts << " of them; the others were notices only, MIDI devices' too)\n"
       << "  Window stalls:           " << c.stalls << "\n\n"
       << "THE LOG (newest last)\n";
     auto lines = juce::StringArray::fromLines (logFile().loadFileAsString());

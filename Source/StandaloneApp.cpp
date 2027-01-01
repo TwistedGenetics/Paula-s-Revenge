@@ -651,7 +651,7 @@ private:
         const int block = dev->getCurrentBufferSizeSamples();
         return dev->getTypeName() + ": " + dev->getName() + ", " + juce::String (rate, 0) + " Hz, buffer " + juce::String (block)
                + " samples (" + juce::String (rate > 0 ? block * 1000.0 / rate : 0.0, 1) + " ms), output latency " + juce::String (dev->getOutputLatencyInSamples())
-               + ", " + juce::String (dev->getActiveOutputChannels().countNumberOfSetBits()) + " outputs, " + juce::String (dev->getActiveInputChannels().countNumberOfSetBits()) + " inputs";
+               + ", " + juce::String (dev->getActiveOutputChannels().countNumberOfSetBits()) + " outputs, " + juce::String (dev->getActiveInputChannels().countNumberOfSetBits()) + " inputs" + [&dm, dev] { const auto s = dm.getAudioDeviceSetup(); return dev->getActiveInputChannels().isZero() || s.inputDeviceName.isEmpty() ? juce::String() : s.inputDeviceName == s.outputDeviceName ? juce::String (" of the same device") : " of " + s.inputDeviceName + " (input and output are two devices)"; }();   // (two devices: two clocks, which JUCE joins)
     }
 
     // (Production Workflow item 55, VDC) the device's own delay for the play line: its output latency + one buffer (the block rendered
@@ -671,7 +671,7 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override
     {
         publishDeviceLatency();
-        prv::Diagnostics::get().log ("AUDIO DEVICE CHANGED: " + describeAudio());
+        prv::Diagnostics::get().deviceChanged();
         if (follower == nullptr) return;
         follower->deviceChanged();
         juce::MessageManager::callAsync ([this] { if (follower != nullptr) follower->check(); });

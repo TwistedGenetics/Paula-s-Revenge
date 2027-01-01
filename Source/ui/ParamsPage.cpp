@@ -131,7 +131,6 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
     utility.onStatus = [this] (const juce::String& m) { if (onStatus) onStatus (m); };
     addAndMakeVisible (utility);
     addChildComponent (fxRow);   // (not shown: the instrument's EQ and effects have their own EQ/FX button on the instruments panel)
-    Theme::markDarkPage (*this);   // (dark with light text in the dark skin)
     setWantsKeyboardFocus (true);
     setOpaque (true);
 
@@ -281,6 +280,15 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
             { juce::String (m == 0 ? "> " : "") + "OFF (BEAT SYNC REPITCHES)", [safe] { if (safe) safe->setKeepPitch (0); } },
         });
     };
+    antiClickBtn.getProperties().set ("prvDropdown", true);
+    setTip (&antiClickBtn, "ANTI-CLICK, THIS INSTRUMENT\nWhat its sound does when something cuts it: as the song says, or its own choice. 1 or 2 MS: it fades out under what comes next. OFF: it stops dead, which keeps drums hard\nIt goes by the sound that is cut, not the one that cuts it. Heard with CLEAN only");
+    antiClickBtn.onClick = [this]
+    {
+        juce::Component::SafePointer<ParamsPage> safe (this); const int now = inst().antiClick, song = proc.song.antiClick;
+        auto row = [&] (int v, const juce::String& t) { return MenuItem { juce::String (now == v ? "> " : "") + t, [safe, v] { if (safe) safe->setAntiClick (v); } }; };
+        showMenu ("ANTI-CLICK, FOR THIS INSTRUMENT: WHAT ITS SOUND DOES WHEN IT IS CUT. CLEAN ONLY", {
+            row (0, "AS THE SONG (" + (song == 0 ? juce::String ("OFF") : juce::String (song) + " MS") + " NOW)"), row (1, "OFF: IT STOPS DEAD"), row (2, "1 MS"), row (3, "2 MS: SOFTER") });
+    };
     semiBox.compact = true; semiBox.valueChars = 3; semiBox.labelChars = 4;
     semiBox.format = [] (int v) { return v > 0 ? "+" + juce::String (v) : juce::String (v); };
     semiBox.onChange = [this] (int v) { setStretchSemis (v); };
@@ -303,7 +311,7 @@ ParamsPage::ParamsPage (PaulaProcessor& p) : proc (p)
 
     for (auto* c : std::initializer_list<juce::Component*> { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk,
                                                              &fAtk, &fDec, &fSus, &fRel, &amigaBtn, &monoBtn, &pan, &playBtn, &resetBtn, &closeBtn, &pluginBtn,
-                                                             &onBtn, &learnA, &learnB, &trackBox, &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox })
+                                                             &onBtn, &learnA, &learnB, &trackBox, &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &antiClickBtn })
         addAndMakeVisible (c);
     refresh();
 }
@@ -334,6 +342,16 @@ void ParamsPage::setMono (bool on)
     refresh();
     if (onStatus) onStatus (on ? "MONO: ONE NOTE AT A TIME - A NEW NOTE (ANY TRACK, OR THE KEYS) TAKES OVER FROM THE ONE BEFORE, SO TAILS DON'T OVERLAP"
                                : proc.song.noteRelease ? "POLY: NOTES OVERLAP AND RING ON" : "POLY: NOTES OVERLAP FROM THE KEYS AND ACROSS TRACKS. ON ONE TRACK THIS SONG CUTS THE OLD NOTE: RIGHT-CLICK FOR NOTE RELEASE");
+}
+
+bool ParamsPage::hasAntiClick() { return ! pluginMode() || inst().isDrumLab(); }
+void ParamsPage::setAntiClick (int choice)
+{
+    choice = juce::jlimit (0, 3, choice); if (! hasAntiClick() || inst().antiClick == choice) return;
+    edit ([choice] (Instrument& in) { in.antiClick = (uint8_t) choice; });
+    refresh();
+    if (onStatus) onStatus (juce::String (choice == 0 ? "ANTI-CLICK: THIS INSTRUMENT GOES BY THE SONG'S AGAIN" : choice == 1 ? "ANTI-CLICK OFF FOR THIS INSTRUMENT: ITS SOUND STOPS DEAD" : choice == 2 ? "ANTI-CLICK 1 MS FOR THIS INSTRUMENT: ITS SOUND FADES OUT UNDER WHAT CUTS IT" : "ANTI-CLICK 2 MS FOR THIS INSTRUMENT: ITS SOUND FADES OUT UNDER WHAT CUTS IT")
+                            + (choice > 1 && proc.player.options.model != PaulaOptions::Model::Clean ? " - HEARD WITH CLEAN ONLY" : "") + (choice != 0 ? " - SAVED, THE SONG NEEDS THIS VERSION OR LATER" : ""));
 }
 
 void ParamsPage::setPitch (int v)
@@ -510,7 +528,7 @@ void ParamsPage::showMoreTypes()
 std::vector<juce::Component*> ParamsPage::soundControls()
 {
     return { &envOnBtn, &atk, &dec, &sus, &rel, &fOff, &fLp, &fHp, &fBp, &fMore, &modelBtn, &slopeBtn, &fDrive, &fMix, &fChar, &cutoff, &reso, &envAmt, &keyTrk, &fAtk, &fDec, &fSus, &fRel,
-             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &monoBtn, &pan, &utility };
+             &pitchBox, &fineBox, &linesBox, &tuneBtn, &syncBtn, &fitBtn, &keepBtn, &semiBox, &antiClickBtn, &amigaBtn, &monoBtn, &pan, &utility };
 }
 
 void ParamsPage::showPhrases (bool on)
@@ -537,6 +555,7 @@ void ParamsPage::refresh()
         if (! showingPhrases)
             for (auto* c : std::initializer_list<juce::Component*> { &fineBox, &tuneBtn, &syncBtn, &linesBox, &fitBtn, &keepBtn, &semiBox, &amigaBtn, &pan })
                 c->setVisible (! pm);
+        if (! showingPhrases) antiClickBtn.setVisible (hasAntiClick());
         phrases.setVisible (showingPhrases);
         filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
         pluginBtn.setButtonText (pm ? "BACK TO THE PLUG-IN" : "PLUG-IN / MIDI OUT...");
@@ -596,14 +615,24 @@ void ParamsPage::refresh()
     linesBox.setAlpha (in.syncLines > 0 ? 1.0f : 0.6f);
     amigaBtn.setToggleState (in.amigaPan, juce::dontSendNotification);
     monoBtn.setToggleState (in.mono, juce::dontSendNotification);
+    dressAntiClick();
     monoBtn.setButtonText (in.mono ? "MONO" : "POLY");
     pan.setValue (in.pan / 255.0f);
     pan.setAlpha (in.amigaPan ? 0.45f : 1.0f);
     repaint();
 }
 
+// (again on each tick: the song's own, and the machine, are changed elsewhere)
+void ParamsPage::dressAntiClick()
+{
+    const int own = inst().antiClick, song = proc.song.antiClick; auto ms = [] (int v) { return v == 0 ? juce::String ("OFF") : juce::String (v) + " MS"; };
+    antiClickBtn.setButtonText ("ANTI-CLICK: " + (own == 0 ? "SONG (" + ms (song) + ")" : ms (own - 1)));
+    antiClickBtn.setAlpha (proc.player.options.model == PaulaOptions::Model::Clean ? 1.0f : 0.6f);   // (as what does nothing just now)
+}
+
 void ParamsPage::tick()
 {
+    if (antiClickBtn.isVisible()) dressAntiClick();
     if (showingPhrases) phrases.tick();
     else if (filterScope.isVisible()) filterScope.tick (proc.editorState.instrument);
     if (shownInstrument != proc.editorState.instrument) refresh();
@@ -630,188 +659,7 @@ void ParamsPage::resized()
     const int gap = (int) std::max (2.0f, px);
     auto r = getLocalBounds().reduced (gap);
 
-    if (polar()) { layoutPolar (getLocalBounds()); return; }   // (PW.7: the approved page)
-    for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) nb->getProperties().remove ("prvTextH");
-    titleArea = r.removeFromTop (rowH).toFloat();
-    r.removeFromTop (gap);
-    auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
-    // (PW.6) the modulation dock under the page: it is wide and short - its keys in one row, all of them, so the knobs keep their size
-    wideShort = polar() && (float) getWidth() > (float) getHeight() * 2.3f;
-    PixButton* const pageKeys[] = { &playBtn, &resetBtn, &pluginBtn, &onBtn, &learnA, &learnB, &closeBtn };
-    for (auto* b : pageKeys) b->getProperties().remove ("prvTextH");
-    if (wideShort)
-    {
-        auto row = r.removeFromBottom (rowH);
-        const float share[] = { 14, 9, 15, 5, 12, 12, 6 };
-        const int track = trackBox.preferredWidth (px);
-        float total = 0; for (float w : share) total += w;
-        const float unit = std::min (px * 6.4f, (float) (row.getWidth() - track - gap * 7) / total);
-        closeBtn.setBounds (row.removeFromRight ((int) (unit * share[6]))); row.removeFromRight (gap);
-        for (int k = 0; k < 6; ++k)
-        {
-            pageKeys[k]->setBounds (row.removeFromLeft ((int) (unit * share[k]))); row.removeFromLeft (gap);
-            if (k == 3) { trackBox.setBounds (row.removeFromLeft (track)); row.removeFromLeft (gap); }
-        }
-        for (auto* b : pageKeys) fitKeyText (*b);
-        r.removeFromBottom (gap);
-        phrases.setBounds (r);
-        polarShown = true;
-        layoutPolar (r);
-        return;
-    }
-    // bottom: ON, the track and LEARN A / B for switching it, CLOSE
-    auto bottom = r.removeFromBottom (rowH);
-    {
-        closeBtn.setBounds (bottom.removeFromRight (charsW (5))); bottom.removeFromRight (gap * 2);
-        onBtn.setBounds (bottom.removeFromLeft (charsW (4))); bottom.removeFromLeft (gap);
-        trackBox.setBounds (bottom.removeFromLeft (trackBox.preferredWidth (px))); bottom.removeFromLeft (gap);
-        learnA.setBounds (bottom.removeFromLeft (charsW (11))); bottom.removeFromLeft (gap);
-        learnB.setBounds (bottom.removeFromLeft (std::min (bottom.getWidth(), charsW (11))));
-    }
-    r.removeFromBottom (gap);
-    // play, reset, and a plug-in or MIDI out instead of the sample
-    auto row2 = r.removeFromBottom (rowH);
-    {
-        playBtn.setBounds (row2.removeFromLeft (charsW (14))); row2.removeFromLeft (gap);
-        resetBtn.setBounds (row2.removeFromLeft (charsW (9))); row2.removeFromLeft (gap);
-        pluginBtn.setBounds (row2);
-    }
-    r.removeFromBottom (gap * 2);
-    phrases.setBounds (r);   // (PHRASES: all of the middle)
-    // (Mac feedback MF-006) POLAR: the modules and rotaries; other skins: the page as before
-    polarShown = polar();
-    if (polarShown) { layoutPolar (r); return; }
-    for (auto* sl : pageSliders()) { sl->rotary = false; sl->knob = false; sl->nameBelow = false; }
-    utility.knobs = false; utility.placed = false;
-    for (auto* nb : { &pitchBox, &fineBox, &linesBox, &semiBox }) if (nb->noSteppers) { nb->noSteppers = false; nb->resized(); }   // (MF-006: as before)
-
-    // pan and the UTILITY: two rows in a box without a title (the filter envelope above keeps its room)
-    auto panRow = r.removeFromBottom (rowH * 2 + gap * 6);
-    panBox = panRow.toFloat();
-    {
-        auto inner = panRow.reduced (gap * 2);
-        auto top = inner.removeFromTop (rowH); inner.removeFromTop (gap * 2);
-        amigaBtn.setBounds (top.removeFromLeft (top.getWidth() / 3)); top.removeFromLeft (gap * 3);
-        monoBtn.setBounds (top.removeFromLeft (top.getWidth() / 4)); top.removeFromLeft (gap * 3);   // (item 28)
-        pan.setBounds (top);
-        utility.setBounds (inner.removeFromTop (rowH));
-    }
-    r.removeFromBottom (gap * 2);
-    fxRow.setBounds ({});   // (the instrument's EQ and effects: the EQ/FX button on the instruments panel)
-
-    const int colGap = gap * 3;
-    auto left = r.removeFromLeft ((r.getWidth() - colGap) / 2);
-    r.removeFromLeft (colGap);
-    auto right = r;
-
-    auto title = (int) (px * 11);
-    auto stack = [&] (juce::Rectangle<int> area, std::initializer_list<juce::Component*> comps)
-    {
-        for (auto* c : comps) { c->setBounds (area.removeFromTop (rowH)); area.removeFromTop (gap); }
-        return area;
-    };
-
-    // the instrument's own effects, tuning and BEAT SYNC: under the volume envelope (its graph has the room)
-    {
-        auto row = left.removeFromBottom (rowH); left.removeFromBottom (gap);
-        // KEEP PITCH  SEMI -0+   (CLASSIC / AKAIZER: right-click KEEP PITCH)
-        semiBox.setBounds (row.removeFromRight (std::min (row.getWidth() / 2, semiBox.preferredWidth (px)))); row.removeFromRight (gap);
-        keepBtn.setBounds (row);
-        keepModeBtn.setBounds ({});
-        row = left.removeFromBottom (rowH); left.removeFromBottom (gap);
-        linesBox.setBounds (row.removeFromLeft (linesBox.preferredWidth (px))); row.removeFromLeft (gap);
-        fitBtn.setBounds (row);
-        row = left.removeFromBottom (rowH); left.removeFromBottom (gap);
-        const int hw = (row.getWidth() - gap) / 2;
-        tuneBtn.setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap);
-        syncBtn.setBounds (row);
-        row = left.removeFromBottom (rowH); left.removeFromBottom (gap * 2);
-        pitchBox.setBounds (row.removeFromLeft (pitchBox.preferredWidth (px))); row.removeFromLeft (gap * 2);
-        fineBox.setBounds (row.removeFromLeft (std::min (row.getWidth(), fineBox.preferredWidth (px))));
-    }
-    // volume envelope (left)
-    envBox = left.toFloat();
-    {
-        auto in = left.reduced (gap * 2).withTrimmedTop (title);
-        envOnBtn.setBounds (in.removeFromTop (rowH)); in.removeFromTop (gap * 2);
-        in = stack (in, { &atk, &dec, &sus, &rel });
-        envGraph = in.toFloat().reduced (0, (float) gap);
-    }
-
-    // filter + filter envelope (right), sized to their contents
-    const int boxPad = gap * 4 + title;
-    auto fTop = right.removeFromTop (boxPad + rowH * 7 + gap * 9);
-    right.removeFromTop (gap * 2);
-    filterBox = fTop.toFloat();
-    {
-        auto in = fTop.reduced (gap * 2).withTrimmedTop (title);
-        auto types = in.removeFromTop (rowH); in.removeFromTop (gap);
-        const int w = (types.getWidth() - gap * 4) / 5;
-        for (auto* b : { &fOff, &fLp, &fHp, &fBp, &fMore }) { b->setBounds (types.removeFromLeft (w)); types.removeFromLeft (gap); }
-        // MODEL (from Mega Synth) and its SLOPE
-        auto mrow = in.removeFromTop (rowH); in.removeFromTop (gap * 2);
-        slopeBtn.setBounds (mrow.removeFromRight (std::max (w, (int) (PixelFont::textWidth ("24 DB", px) + px * 6)))); mrow.removeFromRight (gap);
-        modelBtn.setBounds (mrow);
-        fitModelText();
-        in = stack (in, { &cutoff, &reso });
-        auto half = [&] (PixSlider& a, PixSlider& b)
-        {
-            auto row = in.removeFromTop (rowH); in.removeFromTop (gap);
-            const int hw = (row.getWidth() - gap * 2) / 2;
-            a.setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap * 2);
-            b.setBounds (row);
-        };
-        half (envAmt, keyTrk);
-        half (fDrive, fMix);
-        fChar.setBounds (in.removeFromTop (rowH));
-    }
-    // the filter's picture (the instrument's spectrum, the curve over it) with the room the right side has spare
-    const int fenvH = std::min (right.getHeight(), boxPad + rowH * 2 + gap * 3);   // (v0.96: two to a row - the filter box has grown)
-    {
-        // (only when there's room for a proper picture: otherwise the spectrum strip under the page shows the curve)
-        const int spare = right.getHeight() - fenvH - gap * 2;
-        if (spare >= rowH * 2)
-        {
-            auto graph = right.removeFromTop (std::min (spare, rowH * 4));
-            right.removeFromTop (gap * 2);
-            filterScope.setBounds (graph);
-        }
-        else filterScope.setBounds ({});
-    }
-    filterScope.setVisible (! showingPhrases && ! filterScope.getBounds().isEmpty());
-    auto fBottom = right.removeFromTop (fenvH);
-    fenvBox = fBottom.toFloat();
-    {
-        auto in = fBottom.reduced (gap * 2).withTrimmedTop (title);
-        for (auto pr : { std::make_pair (&fAtk, &fDec), std::make_pair (&fSus, &fRel) })
-        {
-            auto row = in.removeFromTop (rowH); in.removeFromTop (gap);
-            const int hw = (row.getWidth() - gap * 2) / 2;
-            pr.first->setBounds (row.removeFromLeft (hw)); row.removeFromLeft (gap * 2);
-            pr.second->setBounds (row);
-        }
-        fenvGraph = {};
-    }
-}
-
-void ParamsPage::drawEnvelope (juce::Graphics& g, juce::Rectangle<float> area, const Envelope& e, bool active)
-{
-    if (area.getHeight() < 20) return;
-    const auto& sk = Theme::skin;
-    g.setColour (sk.bg);
-    g.fillRect (area);
-    const float total = e.attack + e.decay + 0.4f + e.release;
-    auto x = [&] (float t) { return area.getX() + area.getWidth() * t / total; };
-    auto y = [&] (float lv) { return area.getBottom() - 3.0f - (area.getHeight() - 6.0f) * lv; };
-    juce::Path p;
-    p.startNewSubPath (x (0), y (0));
-    p.lineTo (x (e.attack), y (1));
-    p.lineTo (x (e.attack + e.decay), y (e.sustain));
-    p.lineTo (x (e.attack + e.decay + 0.4f), y (e.sustain));
-    p.lineTo (x (total), y (0));
-    g.setColour (active ? sk.track[2] : sk.dim);
-    g.strokePath (p, juce::PathStrokeType (std::max (2.0f, Theme::px * 0.75f)));
-    Theme::bevel (g, area, false, 1.0f, Theme::palFor (*this));
+    layoutPolar (getLocalBounds()); return;
 }
 
 void ParamsPage::paint (juce::Graphics& g)
@@ -822,46 +670,13 @@ void ParamsPage::paint (juce::Graphics& g)
     const juce::String idx = juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2);
     juce::String t = "INSTRUMENT " + idx + "  " + (in.name.empty() ? juce::String (in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name));
     if (pluginMode()) t = "INSTRUMENT " + idx + "  " + juce::String (in.name.empty() ? in.pluginName : in.name) + " - FILTER AND ENVELOPES";
-    if (polar())
-    {
-        // (PW.7) the approved heading
-        const auto& T = modern::live();
-        g.fillAll (modern::live().window);
-        const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "), dash = juce::String::fromUTF8 (" \xe2\x80\x94 ");
-        modern::polar::pageTitle (g, titleArea, T, "INSTRUMENT " + idx + dot + (in.name.empty() ? juce::String (pluginMode() ? in.pluginName : in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name)).toUpperCase() + dash + (showingPhrases ? "PHRASES" : "PARAMS"));
-        if (! showingPhrases) paintPolar (g);
-        return;
-    }
-    float tp = px;
-    while (tp > 1.5f && PixelFont::textWidth (t, tp) > titleArea.getWidth()) tp -= 0.5f;
-    PixelFont::drawLeft (g, t, titleArea, tp, Theme::palFor (*this).ink);
-
-    if (showingPhrases)
-    {
-        if (hasKeyboardFocus (true)) { g.setColour (Theme::palFor (*this).ink); g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f)); }
-        return;
-    }
-    if (polarShown) { paintPolar (g); return; }   // (MF-006)
-    Theme::panelBox (g, envBox, "VOLUME", Theme::palFor (*this));
-    Theme::panelBox (g, filterBox, "FILTER", Theme::palFor (*this));
-    Theme::panelBox (g, fenvBox, "FILTER ENVELOPE", Theme::palFor (*this));
-    Theme::panelBox (g, panBox, {}, Theme::palFor (*this));
-    if (pluginMode())
-    {
-        // (where PAN goes for a sample: what these do to a plug-in)
-        auto r = amigaBtn.getBounds().getUnion (pan.getBounds()).toFloat();
-        juce::String h = "ON THE PLUG-IN'S SOUND: THEY START WITH EACH NOTE";
-        const int n = (int) (r.getWidth() / (px * PixelFont::kCellW));
-        if (h.length() > n) h = "THEY START WITH EACH NOTE";
-        PixelFont::drawLeft (g, h, r, px, Theme::palFor (*this).ink);
-    }
-    drawEnvelope (g, envGraph, in.volEnv, in.volEnv.on);
-
-    if (hasKeyboardFocus (true))
-    {
-        g.setColour (Theme::palFor (*this).ink);
-        g.drawRect (getLocalBounds().toFloat(), std::max (2.0f, px * 0.5f));
-    }
+    // (PW.7) the approved heading
+    const auto& T = modern::live();
+    g.fillAll (modern::live().window);
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 "), dash = juce::String::fromUTF8 (" \xe2\x80\x94 ");
+    modern::polar::pageTitle (g, titleArea, T, "INSTRUMENT " + idx + dot + (in.name.empty() ? juce::String (pluginMode() ? in.pluginName : in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name)).toUpperCase() + dash + (showingPhrases ? "PHRASES" : "PARAMS"));
+    if (! showingPhrases) paintPolar (g);
+    return;
 }
 
 // play the instrument from the computer keyboard (same layout as the pattern)
@@ -913,12 +728,6 @@ void ParamsPage::fitModelText()
 }
 
 // ---- (Mac feedback MF-006; POLAR) the page in POLAR's built-in FX design
-bool ParamsPage::polar() const { return modern::appliesTo (*this) && modern::live().polar(); }
-
-std::vector<PixSlider*> ParamsPage::pageSliders()
-{
-    return { &atk, &dec, &sus, &rel, &cutoff, &reso, &envAmt, &keyTrk, &fDrive, &fMix, &fChar, &fAtk, &fDec, &fSus, &fRel, &pan };
-}
 
 std::vector<juce::Component*> ParamsPage::polarControls()
 {
@@ -1006,8 +815,8 @@ void ParamsPage::layoutPolar (juce::Rectangle<int> r)
         utility.setBounds (ub); utility.resized(); utility.toBack(); utility.setInterceptsMouseClicks (false, true);   // (under PAN and AMIGA L/R, which share its module)
         if (! pm) dials ({ &pan }, { {}, {}, {}, { at[2].cells[4] } });
     }
-    // ---- AMPLITUDE ENVELOPE: its ON key and POLY / MONO over it
-    envBox = at[3].box; envGraph = at[3].graph; share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 2.0f }, { &monoBtn, 1.0f } }); dials (kEnv, at[3]);
+    // ---- AMPLITUDE ENVELOPE: its ON key, POLY / MONO and ANTI-CLICK over it (here, not in PITCH AND TIME: a fifth row there can't be read in a small window)
+    envBox = at[3].box; envGraph = at[3].graph; if (hasAntiClick()) share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 1.55f }, { &monoBtn, 0.8f }, { &antiClickBtn, 2.25f } }); else { share (rowOf (at[3].extra, 0, 1), { { &envOnBtn, 2.0f }, { &monoBtn, 1.0f } }); antiClickBtn.setBounds ({}); } dials (kEnv, at[3]);
     // ---- PITCH AND TIME
     tuneBoxP = at[4].box;
     const auto pe = at[4].extra.getHeight() < at[4].box.getHeight() ? at[4].extra : at[4].extra;

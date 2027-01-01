@@ -60,7 +60,7 @@ public:
     {
         using namespace prv::ui::modern;
         const float sc = std::min ((float) getWidth() / 1440.0f, (float) getHeight() / 940.0f);
-        setLive (Look::Polar, sc);
+        setLive (sc);
         const auto& t = live();
         auto song = bounceDemoSong (variant);
         BounceRange br; br.block = 0; br.line0 = 0; br.line1 = 15; br.track0 = 0; br.track1 = 2;

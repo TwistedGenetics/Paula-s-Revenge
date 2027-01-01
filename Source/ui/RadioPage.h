@@ -59,11 +59,9 @@ public:
     PixList& stationList() { return list; }
     PixList& leftList() { return left; }
     juce::String nowText() const;                    // the NOW PLAYING box's lines, joined
-    juce::String bufferText() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool pol() const;            // (PW.7) the approved POLAR page
     void layoutPolar();
     void paintPolar (juce::Graphics&);
     bool keyPressed (const juce::KeyPress&) override;

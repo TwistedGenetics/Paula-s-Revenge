@@ -37,15 +37,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
       spectrum (p), sampleEditor (p), browser (p), params (p), synthPage (p), midiPage (p), arrange (p), mixer (p), chords (p), samplePage (p), cvPage (p), cvSources (p), outMeter (p)
 {
     auto& st = proc.editorState;
-    st.skin = Theme::allowedSkin (st.skin); st.darkSkin = Theme::skinIsDark (st.skin);
+    st.skin = Theme::kPolar; st.darkSkin = true;
     { juce::String said; prv::ui::scheme::use (prv::ui::schemefile::atStart (said)); schemeSaid = said; }   // (PW.9: the colour scheme picked)
-    Theme::setSkinId ((Theme::SkinId) st.skin);
+    Theme::wear();
     prv::ui::modern::remakeLive(); prv::ui::modern::polar::col::remake(); prv::ui::boardcol::remake();
     Theme::crt = st.crt;
     // DARK: click flips WORKBENCH / DARK; right-click (or the View menu) has every SKIN and CRT
-    skinBtn.setClickingTogglesState (false);
-    skinBtn.onClick = [this, &st] { if (prv::ui::Theme::skin.custom()) showSkinMenu(); else setSkin (st.skin == 0 ? 1 : 0); };   // (MUTATOR / POLAR: the menu - a click never drops back to WORKBENCH)
-    skinBtn.onRightClick = [this] { showSkinMenu(); };
     specBtn.onClick = [this, &st] { st.showSpectrum = specBtn.getToggleState(); resized(); };
     automation.onClose = [this] { autoBtn.triggerClick(); };
     autoBtn.onClick = [this, &st]
@@ -122,7 +119,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     // CV out to a modular (ES-9)
     cvPage.onClose = [this] { setView (View::Pattern); };
     enginePage.onClose = [this] { setView (View::Pattern); };
-    enginePage.onFitChanged = [this] { if (! inEngineWideCheck && modernUi && proc.editorState.view == View::Engine) resized(); };
+    enginePage.onFitChanged = [this] { if (! inEngineWideCheck && proc.editorState.view == View::Engine) resized(); };
     enginePage.onChanged = [this] { instruments.refresh(); };
     enginePage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     enginePage.onLoadSample = [this] { openLoad (0); setStatus ("PICK A SAMPLE FOR GRANULAR - DOUBLE-CLICK OR LOAD INTO LOADS IT"); };
@@ -256,7 +253,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onInstrumentPageChanged = [this]
     {
         mixerBtn.setToggleState (proc.editorState.view == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
-        if (polarR2 && proc.editorState.view == View::Mixer) { resized(); repaint(); }
+        if (proc.editorState.view == View::Mixer) { resized(); repaint(); }
     };
     instruments.openSample = [this] { openSample(); };
     pattern.onEditChords = [this] (int slot) { openChords (slot); };
@@ -280,6 +277,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     phrasesNavBtn.setDescription ("Opens the selected instrument's phrases; press again to go back");
     phrasesNavBtn.getProperties().set ("prvViewBar", true);
     addChildComponent (phrasesNavBtn);
+    breakNavBtn.setClickingTogglesState (false); breakNavBtn.onClick = [this] { openBreak(); }; breakNavBtn.setTitle ("BREAK LAB"); breakNavBtn.setDescription ("Opens BREAK LAB on the selected instrument (CMD+6); press again to go back"); breakNavBtn.getProperties().set ("prvViewBar", true); addChildComponent (breakNavBtn);
     tableNavBtn.setClickingTogglesState (false);
     tableNavBtn.onClick = [this] { openTable(); };
     tableNavBtn.setTitle ("TABLE");
@@ -440,28 +438,17 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     };
     loopBtn.onClick      = [this] { pattern.setLoopOn (loopBtn.getToggleState()); pattern.grabKeyboardFocus(); refreshAll(); };
     followBtn.onClick    = [this, &st] { st.follow = followBtn.getToggleState(); refreshAll(); };
-    // GRID: click steps 2 > 4 > 8 > 16; right-click picks one
-    blockPanel.onGrid = [this]
-    {
-        const int g = prv::ui::PatternEditor::gridLines();
-        setGridLines (g >= 16 ? 2 : g * 2);
-        pattern.grabKeyboardFocus();
-    };
+    // GRID and VIEW are drawn as lists and open as lists (PW.19)
     blockPanel.onGridMenu = [this] { chooseGrid(); };
     pattern.onClearBlock = [this] { blockPanel.clearBlockAsk(); };   // (Production Workflow item 20)
-    // (PF-004 / PF-005) VIEW: click steps SCROLL > FULL > 1/2 > 1/4 > 1/8; right-click picks one, and LOOP PAGE
-    blockPanel.onPageView = [this]
-    {
-        const int v = pattern.blockView();
-        pattern.setBlockView (v == 0 ? 1 : v >= 8 ? 0 : v * 2);
-        pattern.grabKeyboardFocus();
-    };
+    // (PF-004 / PF-005) VIEW: how much of the block is shown, and LOOP PAGE
+    blockPanel.onPageStep = [this] (int d) { pattern.stepPage (d); pattern.grabKeyboardFocus(); };
     blockPanel.onPageViewMenu = [this]
     {
         juce::Component::SafePointer<PaulaEditor> safe (this);
         std::vector<prv::ui::MenuItem> items;
-        const std::pair<int, const char*> views[] = { { 0, "SCROLL: THE BLOCK AT ITS USUAL SIZE" }, { 1, "FULL: THE WHOLE BLOCK AT ONCE" }, { 2, "1/2: HALF THE BLOCK TO A PAGE" },
-                                                      { 4, "1/4: A QUARTER TO A PAGE" }, { 8, "1/8: AN EIGHTH TO A PAGE" } };
+        const std::pair<int, const char*> views[] = { { 1, "FULL: THE WHOLE BLOCK (CMD+ALT+1)" }, { 2, "VIEW 1/2: HALF THE BLOCK TO A PAGE (CMD+ALT+2)" }, { 4, "VIEW 1/4: A QUARTER TO A PAGE (CMD+ALT+3)" },
+                                                      { 8, "VIEW 1/8: AN EIGHTH TO A PAGE (CMD+ALT+4)" }, { 0, "SCROLL: THE BLOCK AT ITS USUAL SIZE, NO PAGES" } };
         for (auto& [d, name] : views)
             items.push_back ({ (pattern.blockView() == d ? "> " : "  ") + juce::String (name), [safe, d = d] { if (safe) { safe->pattern.setBlockView (d); safe->pattern.grabKeyboardFocus(); } } });
         items.push_back ({ proc.editorState.pageLoop ? "LOOP PAGE: OFF" : "LOOP PAGE: BLOCK PLAY LOOPS THE PAGE SHOWN", [safe] { if (safe) { safe->pattern.setPageLoop (! safe->proc.editorState.pageLoop); safe->pattern.grabKeyboardFocus(); } } });
@@ -649,7 +636,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     mixer.onOpenGroups = [this] { openGroups(); };   // (mixer stage 5)
     mixer.onTrackNamesChanged = [this] { pattern.repaint(); repaint(); };   // (Production Workflow item 11: one name, both places)
     mixer.onPlayStop = [this] (bool song) { pattern.togglePlayStop (song, true); refreshAll(); };
-    mixer.onPageShown = [this] { if (polarR2 && modulationDockBank() != (bankDock.isVisible() ? bankDock.bank() : -1)) resized(); };   // (PW.6: the page's bank docked at once, not at the next tick)
+    mixer.onPageShown = [this] { if (modulationDockBank() != (bankDock.isVisible() ? bankDock.bank() : -1)) resized(); };   // (PW.6: the page's bank docked at once, not at the next tick)
     mixer.onModulation = [this] (bool open) { setMixerModulation (open); };
     mixer.onOctave = [this] { refreshAll(); mixer.repaint(); };
     addChildComponent (mixer);
@@ -657,7 +644,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     {
         // (PG-021) on an instrument's own EQ / FX page in the page area, MIXER opens the MIXER itself
         if (proc.editorState.view == View::Mixer && mixer.insetInWindow()) { mixer.showStrips(); return; }
-        if (polarR2 && modernUi && proc.editorState.view == View::Mixer && mixer.groupsViewShown()) { mixer.showStrips(); mixer.showGroupsView (false); refreshAll(); return; }   // (PW.7: GROUPS is its own place in the row)
+        if (proc.editorState.view == View::Mixer && mixer.groupsViewShown()) { mixer.showStrips(); mixer.showGroupsView (false); refreshAll(); return; }   // (PW.7: GROUPS is its own place in the row)
         setView (proc.editorState.view == View::Mixer ? View::Pattern : View::Mixer);
     };
     // (PG-009) ARRANGER: straight from the main window. From another page it comes back to the pattern with the arranger open.
@@ -752,7 +739,6 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     sampleEditor.onLoadSample = [this] { setView (View::Browser); };   // (it comes back here)
     sampleEditor.onStatus = [this] (const juce::String& m) { setStatus (m); };
     sampleEditor.onStems = [this] { splitStems(); };
-    prv::ui::Theme::markDarkPage (stemsPanel);
     addChildComponent (stemsPanel);
     browser.onLoaded = [this] { refreshAll(); setView (returnView); };
     browser.onClose = [this] { browser.padLayer = browser.drumLane = -1; setView (returnView); };
@@ -775,7 +761,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     instruments.addMouseListener (&titleClicks, false);
     // PICTURES: icons beside the labels (when there's room for both at full size)
     using Icon = prv::ui::PixButton::Icon;
-    for (auto* b : { &viewBtn, &panelsBtn, &skinBtn, &specBtn, &fx2Btn, &recAutoBtn, &grooveBtn, &radioBtn, &autoBtn, &liveBtn })
+    for (auto* b : { &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &recAutoBtn, &grooveBtn, &radioBtn, &autoBtn, &liveBtn })
         b->getProperties().set ("prvViewBar", true);   // (POLAR draws these as angled tabs)
     helpBtn.icon = Icon::Help; newBtn.icon = Icon::Page; loadBtn.icon = Icon::Folder; saveBtn.icon = Icon::Disk; saveAsBtn.icon = Icon::Disk;
     undoBtn.icon = Icon::Undo; redoBtn.icon = Icon::Redo; mixerBtn.icon = Icon::Mixer; specBtn.icon = Icon::Spectrum;
@@ -789,7 +775,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
             &playSongBtn, &playBlockBtn, &stopBtn, &editBtn, &captureBtn, &loopBtn, &followBtn, &panelsBtn, &tempoBox, &speedBox, &octBox, &stepBox, &posLabel,
             &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn, &ledLabel, &volBox,
             &viewBtn, &mixerBtn, &statusLabel,
-            &skinBtn, &specBtn, &fx2Btn, &recAutoBtn, &grooveBtn, &radioBtn, &autoBtn, &liveBtn, &spectrum,
+            &specBtn, &fx2Btn, &recAutoBtn, &grooveBtn, &radioBtn, &autoBtn, &liveBtn, &spectrum,
             &pattern, &sequence, &blockPanel, &instruments })
         addAndMakeVisible (c);
 
@@ -799,8 +785,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
 
     setResizable (true, true);
     // (the transport row at full size; MUTATOR / POLAR: 1280 x 800, D7)
-    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
-    else setResizeLimits (1000, 640, 8000, 5000);
+    setResizeLimits (1280, 800, 8000, 5000);
     setSize (1440, 900);
     refreshAll();
     setView (st.view == View::Browser ? View::Pattern : st.view);
@@ -1016,9 +1001,8 @@ void PaulaEditor::paintOverChildren (juce::Graphics& g)
             if (const auto menu = choice.panelInParent(); ! menu.isEmpty()) g.excludeClipRegion (menu);
             if (tips.isVisible() && tips.getParentComponent() == this) g.excludeClipRegion (tips.getBounds());   // (PW.12, brief s3) nor across a tooltip's words
             const float t = 2.0f;
-            g.setColour (polarR2 ? prv::ui::modern::polar::col::focus : prv::ui::Theme::skin.hot);   // (PW.7: the approved cyan)
-            if (polarR2) g.drawRoundedRectangle (sec->getBounds().toFloat().reduced (1.0f), prv::ui::modern::live().s (sec == &lane ? 2.0f : 4.0f), t);
-            else g.drawRect (sec->getBounds().toFloat(), t);
+            g.setColour (prv::ui::modern::polar::col::focus);   // (PW.7: the approved cyan)
+            g.drawRoundedRectangle (sec->getBounds().toFloat().reduced (1.0f), prv::ui::modern::live().s (sec == &lane ? 2.0f : 4.0f), t);
         }
 }
 
@@ -1049,7 +1033,7 @@ void PaulaEditor::setView (View v)
     auto wide = [] (View w) { return w == View::Storage || w == View::Matrix || w == View::Params || w == View::Synth || w == View::Mixer || w == View::Help || w == View::Chords || w == View::CvSources || w == View::Radio || w == View::Break || w == View::Live || w == View::Table; };
     if (st.view == View::Visuals && v != View::Visuals) visualsPage.closed();
     const bool layoutChange = tilesClosed || wide (st.view) != wide (v)
-                           || (modernUi && (st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
+                           || ((st.view == View::Engine) != (v == View::Engine))   // (UI-4: the spectrum's room)
                            || (st.view == View::Mixer) != (v == View::Mixer);   // (NEW-047: the mixer is laid out only while it is the view)
     st.view = v;
     if (st.focus != PaulaProcessor::FocusSection::Page) { st.focus = PaulaProcessor::FocusSection::Page; repaint(); }   // (a page opened: the keyboard is the page's)
@@ -1078,7 +1062,7 @@ void PaulaEditor::setView (View v)
     modBtn.setToggleState (v == View::Matrix, juce::dontSendNotification);
     if (v == View::Visuals) visualsPage.toFront (false);
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
-    tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification);
+    tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification); breakNavBtn.setToggleState (v == View::Break, juce::dontSendNotification);
     radioBtn.setToggleState (v == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
     helpBtn.setToggleState (v == View::Help, juce::dontSendNotification);
     mixerBtn.setToggleState (v == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
@@ -1131,7 +1115,7 @@ juce::String PaulaEditor::monitorStatus (int percent)
 void PaulaEditor::syncPlayKeys()
 {
     using M = prv::Player::Mode;
-    const int m = polarR2 ? proc.player.uiMode.load (std::memory_order_relaxed) : (int) M::Stopped;
+    const int m = proc.player.uiMode.load (std::memory_order_relaxed);
     const bool songOn = m == (int) M::Song, blockOn = m == (int) M::Block;
     if (playSongBtn.getToggleState() != songOn) playSongBtn.setToggleState (songOn, juce::dontSendNotification);
     if (playBlockBtn.getToggleState() != blockOn) playBlockBtn.setToggleState (blockOn, juce::dontSendNotification);
@@ -1216,16 +1200,9 @@ void PaulaEditor::refreshAll()
     stepBox.setValue (st.step);
 
     viewBtn.setToggleState (st.fourTrackView, juce::dontSendNotification);
-    blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView()));
-    if (st.darkSkin != prv::ui::Theme::skinIsDark (st.skin)) st.skin = prv::ui::Theme::allowedSkin (st.darkSkin ? 1 : 0);   // (something set DARK directly)
-    skinBtn.setToggleState (st.skin != 0, juce::dontSendNotification);
+    blockPanel.setPageViewName (prv::ui::PatternEditor::blockViewName (pattern.blockView())); blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);
     if (sequence.wholeBtn.getToggleState() && seqSpread != (sequence.visibleListRows() < (int) proc.song.sequence.size() || seqSpread))
         resized();   // (SHOW ALL: the song grew past the sidebar)
-    // (WORKBENCH and DARK: the button says DARK, off or on; the long names short; the rest by name)
-    skinBtn.setButtonText (st.skin == 2 ? "KS 1.3" : st.skin == 3 ? "HI CON" : st.skin <= 1 ? "DARK"
-                           : st.skin == (int) prv::ui::Theme::SkinId::MutatorHeritage ? juce::String ("M HERITAGE")
-                           : st.skin == (int) prv::ui::Theme::SkinId::PolarHeritage ? juce::String ("P HERITAGE")
-                           : prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) juce::jlimit (0, prv::ui::Theme::kSkins - 1, st.skin)));
     specBtn.setToggleState (st.showSpectrum, juce::dontSendNotification);
     autoBtn.setToggleState (st.showAutomation, juce::dontSendNotification);
     automation.refresh();
@@ -1242,7 +1219,7 @@ void PaulaEditor::refreshAll()
     instruments.refresh();
     pattern.repaint();
     if (arrange.isVisible()) arrange.repaint();
-    repaint (getLocalBounds().removeFromTop (modernUi ? (int) std::ceil (mr.title.getBottom()) : (int) (prv::ui::Theme::px * 14)));
+    repaint (getLocalBounds().removeFromTop ((int) std::ceil (mr.title.getBottom())));
 }
 
 void PaulaEditor::setStatus (const juce::String& s)
@@ -1257,6 +1234,7 @@ void PaulaEditor::timerCallback()
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
+    if ((frame & 3) == 2 && blockPanel.isShowing()) blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);   // (PW.19: the page goes with the play line)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 3) == 1) tickLogo();   // (PW.10, item 25: 15 times a second, nothing at all while it is off)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
@@ -1286,10 +1264,10 @@ void PaulaEditor::timerCallback()
     }
     if ((frame & 7) == 4 && sequence.notesBtn.isVisible())   // (item 46: NOTES lit while the song's notes are open, however they were opened)
         sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification);
-    // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
+    // FILL: while F2 is held (or latched with Shift+F2)
     {
         const bool held = hasKeyboardFocus (true) && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F2Key);
-        const bool want = fillLatched || held || breakPage.fillBtn.getToggleState();
+        const bool want = fillLatched || held;
         if (proc.player.fill.load() != want)
         {
             proc.player.fill.store (want);
@@ -1446,7 +1424,6 @@ void PaulaEditor::timerCallback()
         ledBtn.setToggleState (proc.player.uiLed.load(), juce::dontSendNotification);
     }
 
-
     const bool dirty = proc.history.isDirty();
     if (dirty != lastDirty)
     {
@@ -1466,186 +1443,7 @@ void PaulaEditor::paint (juce::Graphics& g)
 {
     using prv::ui::Theme;
     using prv::ui::PixelFont;
-    if (modernUi) { paintModern (g); return; }
-    Theme::paintBackground (g, getLocalBounds());
-    const float px = Theme::px;
-    auto r = getLocalBounds().toFloat();
-
-    // title bar: horizontal rules with the name knocked out (drawn in black on white; on a wash, straight on it)
-    auto title = r.removeFromTop (px * 14);
-    if (Theme::skin.custom())
-    {
-        paintCustomTitle (g, title);
-    }
-    else paintTitle (g, title);
-    if (Theme::skin.edgeGlow && pattern.isVisible() && pattern.getX() >= 3)
-    {
-        // POLAR: a lit cyan edge down the pattern's left, broken by small notches
-        auto pr = pattern.getBounds().toFloat();
-        auto edge = juce::Rectangle<float> (pr.getX() - std::min (3.0f, px), pr.getY(), std::min (3.0f, px), pr.getHeight());
-        Theme::softGlow (g, edge, 1.0f, Theme::skin.accentSel, px * 1.5f, 0.8f);
-        g.setColour (Theme::skin.accentSel);
-        g.fillRect (edge);
-        g.setColour (pc (0xff12161d));
-        for (float y = edge.getY() + px * 12; y < edge.getBottom() - px * 6; y += px * 24)
-            g.fillRect (edge.getX(), y, edge.getWidth(), px * 2);
-    }
-    if (Theme::outlined())
-    {
-        // (v1.01) the bars at the top and bottom set apart from the page between them
-        const float y1 = (float) playSongBtn.getBottom() + px * 0.8f, y2 = (float) a500Btn.getY() - px * 0.8f;
-        const float line = std::max (1.0f, Theme::snap (px * 0.5f));
-        g.setColour (Theme::ink.withAlpha (0.55f));
-        for (float y : { y1, y2 }) g.fillRect (0.0f, y - line, (float) getWidth(), line * 2);
-    }
-}
-
-// the classic title bar: horizontal rules with the name knocked out (drawn in black on white; on a wash, straight on it)
-void PaulaEditor::paintTitle (juce::Graphics& g, juce::Rectangle<float> title)
-{
-    using prv::ui::Theme;
-    using prv::ui::PixelFont;
-    const float px = Theme::px;
-    if (! Theme::skin.wash)
-    {
-        g.setColour (Theme::panel);
-        g.fillRect (title);
-        Theme::bevel (g, title.reduced (1.0f), true, std::max (1.0f, px * 0.5f));
-    }
-    const float tpx = px * 1.5f;
-    const juce::String name = "TWISTED TRACKER";   // (PF-010: was PAULA'S REVENGE)
-    const float nameW = PixelFont::textWidth (name, tpx);
-    auto nameArea = title.withTrimmedLeft (px * 4).withWidth (nameW + px * 2);
-    if (nameArea.getRight() + px * 2 < helpBtn.getX())   // only when it fits (the window title has it anyway)
-        PixelFont::drawLeft (g, name, nameArea, tpx, Theme::ink);
-    else nameArea = nameArea.withWidth (0);
-    auto rules = title.withLeft (nameArea.getRight() + px * 3).withRight (helpBtn.getX() - px * 4.0f).reduced (0, px * 4);
-    g.setColour (Theme::ink);
-    for (float y = rules.getY(); y < rules.getBottom(); y += px * 2)
-        g.fillRect (rules.getX(), y, std::max (0.0f, rules.getWidth()), std::max (1.0f, px * 0.5f));
-    const juce::String songName = "\"" + juce::String (proc.song.name) + "\"" + (proc.history.isDirty() ? " *" : "") + (autosaveOn() ? "" : "  AUTOSAVE OFF");   // (PF-019: said for as long as it is off)
-    const float snW = PixelFont::textWidth (songName, px) + px * 4;
-    if (rules.getWidth() > snW + px * 8)
-    {
-        auto sn = rules.withSizeKeepingCentre (snW, rules.getHeight() + px * 2);
-        songNameRect = sn;
-        g.setColour (Theme::panel);
-        g.fillRect (sn);
-        PixelFont::drawCentred (g, songName, sn, px, Theme::ink);
-    }
-}
-
-// the MUTATOR / POLAR title bar: a helix mark, the name in its two-colour gradient with a soft glow, the song in a key box
-void PaulaEditor::paintCustomTitle (juce::Graphics& g, juce::Rectangle<float> title)
-{
-    using prv::ui::Theme;
-    using prv::ui::PixelFont;
-    const auto& K = Theme::skin;
-    const float px = Theme::px;
-    const float hair = 1.0f / Theme::deviceScale;
-    const bool mut = K.ledTitles;
-    if (mut)
-    {
-        g.setColour (pc (0xff151515));
-        g.fillRect (title);
-        g.setColour (pc (0xff3a3a3a));
-        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
-    }
-    else
-    {
-        g.setGradientFill (juce::ColourGradient (pc (0xff222833), 0, title.getY(), pc (0xff161a22), 0, title.getBottom(), false));
-        g.fillRect (title);
-        g.setColour (pc (0xff0b0e13));
-        g.fillRect (title.getX(), title.getBottom() - hair, title.getWidth(), hair);
-        g.setColour (pc (0xff2fc8ff).withAlpha (0.25f));
-        g.fillRect (title.getX(), title.getBottom() - hair * 2, title.getWidth(), hair);
-    }
-    const auto colA = mut ? pc (0xff7ee08a) : pc (0xff7fe2ff);
-    const auto colB = mut ? pc (0xff3fd0d8) : pc (0xff1d9be0);
-    const float right = (float) helpBtn.getX() - px * 3;
-
-    // the helix: two strands crossing, joined by rungs
-    auto logo = title.withTrimmedLeft (px * 3).withWidth (px * 9).reduced (0, px * 2.5f);
-    if (logo.getRight() < right)
-    {
-        const float sw = std::max (1.5f, px * 0.6f);
-        for (int strand = 0; strand < 2; ++strand)
-        {
-            juce::Path p;
-            for (int i = 0; i <= 24; ++i)
-            {
-                const float t = (float) i / 24.0f;
-                const float x = logo.getCentreX() + std::sin (t * juce::MathConstants<float>::twoPi + strand * juce::MathConstants<float>::pi) * logo.getWidth() * 0.38f;
-                const float y = logo.getY() + t * logo.getHeight();
-                if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
-            }
-            g.setColour ((strand == 0 ? colA : colB).withAlpha (0.25f));
-            g.strokePath (p, juce::PathStrokeType (sw * 3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (strand == 0 ? colA : colB);
-            g.strokePath (p, juce::PathStrokeType (sw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-        g.setColour (K.text.withAlpha (0.55f));
-        for (int i = 1; i < 6; ++i)
-        {
-            const float t = (float) i / 6.0f;
-            const float w = std::abs (std::sin (t * juce::MathConstants<float>::twoPi)) * logo.getWidth() * 0.38f;
-            if (w > px) g.fillRect (logo.getCentreX() - w, logo.getY() + t * logo.getHeight() - hair, w * 2, hair * 2);
-        }
-    }
-
-    // the name: TWISTED GENETICS small above (MUTATOR), PAULA'S REVENGE in the gradient with a glow
-    float x = logo.getRight() + px * 3;
-    auto nameFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * (mut ? 0.46f : 0.72f));
-    if (! mut) nameFont = nameFont.withExtraKerningFactor (0.04f);
-    const juce::String name = "TWISTED TRACKER";
-    const float nameW = juce::GlyphArrangement::getStringWidth (nameFont, name);
-    float nameRight = x;
-    if (x + nameW < right)
-    {
-        auto nameArea = juce::Rectangle<float> (x, title.getY(), nameW + px, title.getHeight());
-        if (mut)
-        {
-            auto small = PixelFont::face (PixelFont::Montserrat, title.getHeight() * 0.22f).withExtraKerningFactor (0.18f);
-            g.setFont (small);
-            g.setColour (pc (0xff9fb0c0));
-            g.drawText ("TWISTED GENETICS", nameArea.withHeight (title.getHeight() * 0.42f).withTrimmedTop (title.getHeight() * 0.1f), juce::Justification::bottomLeft, false);
-            nameArea = nameArea.withTrimmedTop (title.getHeight() * 0.40f).withTrimmedBottom (title.getHeight() * 0.06f);
-        }
-        g.setFont (nameFont);
-        for (int k = 3; k >= 1; --k)   // the glow: the name again, wider and fainter
-            for (auto d : { juce::Point<float> (-1, 0), { 1, 0 }, { 0, -1 }, { 0, 1 } })
-            {
-                g.setColour ((k & 1 ? colA : colB).withAlpha (0.07f));
-                g.drawText (name, nameArea.translated (d.x * k * px * 0.5f, d.y * k * px * 0.5f), juce::Justification::centredLeft, false);
-            }
-        juce::ColourGradient grad (colA, nameArea.getX(), 0, colB, nameArea.getX() + nameW, 0, false);
-        if (! mut) grad.addColour (0.5, pc (0xff2fc8ff));
-        g.setGradientFill (grad);
-        g.drawText (name, nameArea, juce::Justification::centredLeft, false);
-        nameRight = x + nameW;
-    }
-
-    // the song: its name in a key box, an amber dot while it has unsaved changes
-    const juce::String song = proc.song.name.empty() ? juce::String ("UNTITLED") : juce::String (proc.song.name);
-    auto songFont = PixelFont::face (mut ? PixelFont::Montserrat : PixelFont::BarlowCondensed, title.getHeight() * 0.46f);
-    const float dot = px * 2.0f;
-    const float sw = juce::GlyphArrangement::getStringWidth (songFont, song) + px * 6 + dot * 2;
-    const float room = right - nameRight - px * 6;
-    if (room > sw)
-    {
-        auto box = juce::Rectangle<float> (nameRight + px * 6 + (room - sw) * 0.5f, title.getY(), sw, title.getHeight()).reduced (0, px * 2.5f);
-        Theme::customWell (g, box, px * 1.2f);
-        g.setFont (songFont);
-        g.setColour (K.text);
-        g.drawText (song, box.withTrimmedLeft (px * 3).withTrimmedRight (px * 3 + dot * 2), juce::Justification::centred, false);
-        if (proc.history.isDirty())
-        {
-            auto d = juce::Rectangle<float> (dot, dot).withCentre ({ box.getRight() - px * 2.5f - dot * 0.5f, box.getCentreY() });
-            Theme::softGlow (g, d, dot * 0.5f, K.amber, px * 1.5f, 1.0f);
-            g.setColour (K.amber);
-            g.fillEllipse (d);
-        }
-    }
+    paintModern (g); return;
 }
 
 void PaulaEditor::setMixerModulation (bool on)
@@ -1669,7 +1467,6 @@ void PaulaEditor::followChannel (int bank)
 
 void PaulaEditor::openMatrix (int bank)
 {
-    if (! modernUi || ! polarR2) { setView (View::Mixer); mixer.showMods(); mixer.refresh(); resized(); return; }   // (POLAR's; the other skins keep MODULATION)
     setView (View::Matrix);
     if (bank >= 0) matrix.showBank (bank);
     setStatus ("PROJECT MODULATION: EVERY ROUTE IN THE SONG - CHANGE IT HERE, OR OPEN THE PAGE IT IS ON");
@@ -1772,6 +1569,7 @@ void PaulaEditor::goNav (int where)
         case N::SendAFx:  insertIn (2, prv::SlotOwner::Return, 0); break;
         case N::SendBFx:  insertIn (2, prv::SlotOwner::Return, 1); break;
         case N::MasterFx: insertIn (3, prv::SlotOwner::Master, 0); break;
+        case N::BreakLab: if (st.view != View::Break) openBreak(); break;
         default: return;
     }
     resized();
@@ -1791,6 +1589,7 @@ void PaulaEditor::refreshNav()
     else if (st.view == View::Params) where = N::Params;
     else if (st.view == View::Engine || st.view == View::SampleEdit) where = N::Builtin;
     else if (st.view == View::Synth) where = N::Hosted;
+    else if (st.view == View::Break) where = N::BreakLab;
     else if (st.view == View::Mixer)
     {
         if (mixer.page() == prv::ui::MixerPage::Page::Effect)
@@ -1831,7 +1630,6 @@ void PaulaEditor::setModDock (bool on)
 
 int PaulaEditor::modulationDockBank() const
 {
-    if (! polarR2 || ! modernUi) return -1;   // (POLAR only: the other skins keep what they have)
     const bool v4 = prv::ui::modV4Default();  // (M-5, owner 24 Dec 2026: the V4 interface is POLAR's default)
     if (! v4 && ! modDockWanted) return -1;   // (the earlier layout: opened by the user)
     const auto& st = proc.editorState;
@@ -1874,7 +1672,7 @@ void PaulaEditor::resized()
         inEngineWideCheck = true;
         engineWide = false;
         resized();
-        if (modernUi && proc.editorState.view == View::Engine && ! enginePage.fitsPage())
+        if (proc.editorState.view == View::Engine && ! enginePage.fitsPage())
         {
             engineWide = true;
             resized();
@@ -1903,127 +1701,15 @@ void PaulaEditor::resized()
     auto charsW = [px] (int chars) { return (int) (px * 6 * chars + px * 4); };
 
     auto r = getLocalBounds();
-    modernUi = Theme::skin.custom();
     juce::Rectangle<int> main;
-    if (modernUi)
-    {
-        // (UI-2) MUTATOR / POLAR: the approved layout (EditorModern.cpp); the main area below is shared
-        layoutModernChrome (main);
-        gap = (int) std::round (prv::ui::modern::live().s (polarR2 ? 7.0f : 12.0f));
-    }
-    else
-    {
-    // (the modern layout's own keys away; what it may have put into MORE back)
-    leavePolarR2();
-    for (auto* c : std::initializer_list<juce::Component*> { &menuBtn, &saveModBtn, &renderWavBtn, &exportSamplesBtn, &fileMoreBtn, &viewMoreBtn, &trkBox, &sepSlider, &volSlider, &audioBtn })
-        c->setVisible (false);
-    for (auto* b : { &newBtn, &loadBtn, &saveBtn, &saveAsBtn, &undoBtn, &redoBtn, &fullVelBtn, &noteOffsBtn, &captureBtn, &followBtn, &viewBtn, &panelsBtn,
-                     &skinBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &grooveBtn, &radioBtn, &liveBtn,
-                     &a500Btn, &a1200Btn, &a4000Btn, &cleanBtn, &s950Btn, &s1000Btn, &steppedBtn, &eightBitBtn, &crunchBtn, &ledBtn })   // (PG-020: AUDIO's list under MUTATOR / POLAR)
-        b->setVisible (true);
-    volBox.setVisible (true);
-    mr.patternPlate = {};
-    if (modernBack.isValid()) { setModernKeysBuffered (false); modernBack = {}; modernBackKey.clear(); }
-
-    // title bar buttons (right side)
-    auto title = r.removeFromTop ((int) (px * 14)).reduced (gap, (int) (px * 1.5f));
-    // the wide gaps between the groups close up when the window is narrow, so every label stays full size
-    const int buttonsW = 2 * (charsW (2) + gap) + charsW (7) + charsW (9) + charsW (8) + 2 * charsW (4) + charsW (7)
-                       + charsW (5) + charsW (4) + charsW (3) + charsW (4) + gap * 7;
-    const int wide = buttonsW + gap * 3 * 4 <= title.getWidth() ? gap * 3 : gap;
-    // PICTURES: the spare room left of the buttons buys icons, most useful first (labels never shrink for them)
-    std::map<prv::ui::PixButton*, int> plus;
-    {
-        int spare = title.getWidth() - buttonsW - wide * 4 - charsW (4);   // (keep some of the title's rules)
-        const int iconW = (int) std::ceil (px * 9);
-        for (auto* b : { &helpBtn, &loadBtn, &saveBtn, &newBtn, &undoBtn, &redoBtn, &saveAsBtn })
-            if (spare >= iconW) { plus[b] = iconW; spare -= iconW; }
-    }
-    auto withIcon = [&plus] (prv::ui::PixButton& b, int w) { auto it = plus.find (&b); return w + (it != plus.end() ? it->second : 0); };
-    zoomIn.setBounds (title.removeFromRight (charsW (2) + gap)); title.removeFromRight (gap);
-    zoomOut.setBounds (title.removeFromRight (charsW (2) + gap)); title.removeFromRight (wide);
-    captureBtn.setBounds (title.removeFromRight (charsW (7))); title.removeFromRight (gap);
-    noteOffsBtn.setBounds (title.removeFromRight (charsW (9))); title.removeFromRight (gap);
-    fullVelBtn.setBounds (title.removeFromRight (charsW (8))); title.removeFromRight (wide);
-    redoBtn.setBounds (title.removeFromRight (withIcon (redoBtn, charsW (4)))); title.removeFromRight (gap);
-    undoBtn.setBounds (title.removeFromRight (withIcon (undoBtn, charsW (4)))); title.removeFromRight (wide);
-    saveAsBtn.setBounds (title.removeFromRight (withIcon (saveAsBtn, charsW (7)))); title.removeFromRight (gap);
-    saveBtn.setBounds (title.removeFromRight (withIcon (saveBtn, charsW (5)))); title.removeFromRight (gap);
-    loadBtn.setBounds (title.removeFromRight (withIcon (loadBtn, charsW (4)))); title.removeFromRight (gap);
-    newBtn.setBounds (title.removeFromRight (withIcon (newBtn, charsW (3)))); title.removeFromRight (wide);
-    helpBtn.setBounds (title.removeFromRight (withIcon (helpBtn, charsW (4))));
-
-    r.removeFromTop (gap);
-
-    // transport row
-    // (FOLLOW and MIXER after STEP; the wider gaps close up when the window is narrow, labels stay full size)
-    auto tr = r.removeFromTop (rowH).reduced (std::max (1, gap / 2), 0);
-    auto tW = [px] (int chars) { return (int) std::ceil (px * 6 * chars - px + 7.0f); };   // (the text at full size, a little room)
-    const int fixedW = tW (6) + tW (7) + tW (6) + tW (6) + tW (4) + tW (6) + tW (5)
-                     + tempoBox.preferredWidth (px) + speedBox.preferredWidth (px) + octBox.preferredWidth (px) + stepBox.preferredWidth (px);
-    const int tg = std::max (2, (int) px);   // between the buttons
-    const int spare = tr.getWidth() - fixedW - tg * 6;
-    const int bigGap = juce::jlimit (tg, gap * 3, spare / 5);
-    playSongBtn.setBounds (tr.removeFromLeft (tW (6))); tr.removeFromLeft (tg);
-    playBlockBtn.setBounds (tr.removeFromLeft (tW (7))); tr.removeFromLeft (tg);
-    stopBtn.setBounds (tr.removeFromLeft (tW (6))); tr.removeFromLeft (tg);
-    editBtn.setBounds (tr.removeFromLeft (tW (6))); tr.removeFromLeft (tg);
-    loopBtn.setBounds (tr.removeFromLeft (tW (4))); tr.removeFromLeft (bigGap);
-    tempoBox.setBounds (tr.removeFromLeft (tempoBox.preferredWidth (px))); tr.removeFromLeft (bigGap);
-    speedBox.setBounds (tr.removeFromLeft (speedBox.preferredWidth (px))); tr.removeFromLeft (bigGap);
-    octBox.setBounds (tr.removeFromLeft (octBox.preferredWidth (px))); tr.removeFromLeft (bigGap);
-    stepBox.setBounds (tr.removeFromLeft (stepBox.preferredWidth (px))); tr.removeFromLeft (bigGap);
-    followBtn.setBounds (tr.removeFromLeft (tW (6))); tr.removeFromLeft (tg);
-    mixerBtn.setBounds (tr.removeFromLeft (tW (5)));
-    posLabel.setVisible (false);
-
-    r.removeFromTop (gap);
-
-    // bottom strips
-    auto status = r.removeFromBottom (rowH).reduced (gap, 0);
-    r.removeFromBottom (gap);
-    auto paula = r.removeFromBottom (rowH).reduced (gap, 0);    // models, options, meter
-    r.removeFromBottom (gap);
-
-    viewBtn.setBounds (status.removeFromLeft (charsW (8))); status.removeFromLeft (gap);
-    panelsBtn.setBounds (status.removeFromLeft (charsW (6))); status.removeFromLeft (gap);
-    skinBtn.setBounds (status.removeFromLeft (charsW (8))); status.removeFromLeft (gap);
-    specBtn.setBounds (status.removeFromLeft (charsW (8))); status.removeFromLeft (gap);
-    fx2Btn.setBounds (status.removeFromLeft (charsW (3))); status.removeFromLeft (gap);
-    recAutoBtn.setBounds (status.removeFromLeft (charsW (8))); status.removeFromLeft (gap);
-    grooveBtn.setBounds (status.removeFromLeft (charsW (6))); status.removeFromLeft (gap);
-    radioBtn.setBounds (status.removeFromLeft (charsW (5))); status.removeFromLeft (gap);
-    autoBtn.setBounds (status.removeFromLeft (charsW (10))); status.removeFromLeft (gap);
-    liveBtn.setBounds (status.removeFromLeft (charsW (4))); status.removeFromLeft (gap);
-    status.removeFromLeft (gap * 2);
-    ledLabel.setVisible (false);
-    statusLabel.setBounds (status);
-
-    a500Btn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap);
-    a1200Btn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap);
-    a4000Btn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap);
-    cleanBtn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap);
-    s950Btn.setBounds (paula.removeFromLeft (charsW (4))); paula.removeFromLeft (gap);
-    s1000Btn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap * 3);
-    steppedBtn.setBounds (paula.removeFromLeft (charsW (7))); paula.removeFromLeft (gap);
-    eightBitBtn.setBounds (paula.removeFromLeft (charsW (5))); paula.removeFromLeft (gap);
-    crunchBtn.setBounds (paula.removeFromLeft (charsW (8))); paula.removeFromLeft (gap);
-    ledBtn.setBounds (paula.removeFromLeft (charsW (4))); paula.removeFromLeft (gap * 3);
-    // the master VOL beside the L / R meter (SEP: right-click a machine button)
-    {
-        auto meterArea = paula.withTrimmedLeft (std::max (0, paula.getWidth() - charsW (34)));
-        volBox.setBounds (meterArea.removeFromLeft (std::min (volBox.preferredWidth (px), meterArea.getWidth() - charsW (6)))); meterArea.removeFromLeft (gap * 2);
-        outMeter.setBounds (meterArea);
-    }
-
-    // main area
-    main = r.reduced (gap, 0);
-    }
+    // (UI-2) MUTATOR / POLAR: the approved layout (EditorModern.cpp); the main area below is shared
+    layoutModernChrome (main);
+    gap = (int) std::round (prv::ui::modern::live().s (7.0f));
     // the mixer uses the whole width
     // the mixer and HELP use the whole width
     // (PG-021, POLAR) an instrument's own EQ / FX page goes in the page area beside the panels, as PARAMS does (below)
-    mixer.setIntegratedInstrumentPages (polarR2);
-    synthPage.setEmbeddedEditor (polarR2);   // (TB4 owner feedback, PG-025: POLAR - a plug-in instrument's editor in its page)
+    mixer.setIntegratedInstrumentPages (true);
+    synthPage.setEmbeddedEditor (true);   // (TB4 owner feedback, PG-025: POLAR - a plug-in instrument's editor in its page)
     const bool mixerInset = st.view == View::Mixer && mixer.insetInWindow();
     // (MOD-V4 B) MIXER MODULATION: the mixer bank's dock under the mixer (the mixer's whole view; an instrument's page has its own bank)
     const int dockBank = modulationDockBank();
@@ -2058,12 +1744,12 @@ void PaulaEditor::resized()
     visualsPage.setBounds (getLocalBounds());   // (VISUALS: the whole window)
     const bool wideView = (st.view == View::Mixer && ! mixerInset) || st.view == View::Storage || st.view == View::Matrix || st.view == View::Help || st.view == View::Chords || st.view == View::CvSources || st.view == View::Radio || st.view == View::Break || st.view == View::Live || st.view == View::Table
                        || (engineWide && st.view == View::Engine)    // (UI-4: a synth page that doesn't fit beside the panels)
-                       || (polarR2 && st.view != View::Pattern && ! mixerInset)      // (PW.7: the approved POLAR - the panels belong to HOME; every page has the window)
+                       || (st.view != View::Pattern && ! mixerInset)      // (PW.7: the approved POLAR - the panels belong to HOME; every page has the window)
                        || (st.view == View::Pattern && pattern.fullTracksShown());   // (POLAR: the sequencer's FULL - all tracks at the window's width)   // (POLAR proof of concept: ALL 16 has the window's width, as the mixer's ALL 16)
     // (MOD-V4 B, M-1: a page with the dock is focused - the panels give it their room)
     // (PW.6: nor beside the TB6 section opened from SONG MODULATORS - it takes the dock's place, and needs its width)
-    const bool sectionPage = prv::ui::modV4Default() && polarR2 && st.view == View::Mixer && mixer.insetInWindow() && mixer.songModulatorSectionOpen();
-    const bool panels = showPanels && ! wideView && ! (st.view == View::Mixer && polarR2 && (mixer.pickingEffect || mixer.fxPresetsShowing() || mixer.isBrowsingPlugins())) && dockBank < 0 && ! sectionPage;
+    const bool sectionPage = prv::ui::modV4Default() && st.view == View::Mixer && mixer.insetInWindow() && mixer.songModulatorSectionOpen();
+    const bool panels = showPanels && ! wideView && ! (st.view == View::Mixer && (mixer.pickingEffect || mixer.fxPresetsShowing() || mixer.isBrowsingPlugins())) && dockBank < 0 && ! sectionPage;
     // SMARTER LAYOUT: a folded panel is just its title bar; the open ones share the room
     const int fold = st.sidebarFold;
     sequence.wholeBtn.setToggleState ((fold & 7) == 6, juce::dontSendNotification);
@@ -2078,28 +1764,7 @@ void PaulaEditor::resized()
     const bool padsShown = st.showPads && st.view == View::Pattern;
     pads.setVisible (padsShown);
     padsBeside = padsShown && ! panels;
-    if (panels && modernUi) layoutModernPanels (main, fold);
-    if (panels && ! modernUi)
-    {
-        auto left = main.removeFromLeft (std::min (charsW (32), main.getWidth() / 2));
-        main.removeFromLeft (gap * 2);
-        const int foldH = (int) (prv::ui::PixelFont::textHeight (px) + px * 3);
-        const int blockH = (int) (px * 14) + rowH * 3 + gap * 3;
-        const bool seqOpen = (fold & 1) == 0, blockOpen = (fold & 2) == 0, instOpen = (fold & 4) == 0;
-        // what's left for the two lists once the block panel and the folded titles have theirs
-        int room = left.getHeight() - gap * 2 - (blockOpen ? blockH : foldH) - (seqOpen ? 0 : foldH) - (instOpen ? 0 : foldH);
-        // (a fourth row of sequence buttons: LOOP SELECTION / LOOP SECTION, taken from the instrument list)
-        const int seqH = ! seqOpen ? foldH
-                       : ! instOpen ? room
-                       : std::max (rowH * 9, (int) ((left.getHeight() - rowH - gap) * 0.40f) + rowH + gap);
-        (seqOpen ? (juce::Component&) sequence : (juce::Component&) seqFold).setBounds (left.removeFromTop (seqH));
-        left.removeFromTop (gap);
-        (blockOpen ? (juce::Component&) blockPanel : (juce::Component&) blockFold).setBounds (left.removeFromTop (blockOpen ? blockH : foldH));
-        left.removeFromTop (gap);
-        if (instOpen) instruments.setBounds (left);
-        else instFold.setBounds (left.removeFromTop (foldH));
-        juce::ignoreUnused (room);
-    }
+    if (panels) layoutModernPanels (main, fold);
     if (panels)
     {
         // SHOW ALL: when the song is longer than the sidebar shows, the sequence spreads across the main area
@@ -2119,22 +1784,14 @@ void PaulaEditor::resized()
         }
         else seqSpread = false;
     }
-    if (modernUi && st.view == View::Pattern && ! seqSpread)
+    if (st.view == View::Pattern && ! seqSpread)
     {
         // (UI-2) the pattern's plate: the pattern, the spectrum (or AUTOMATION, PADS) inside it
-        if (polarR2)
-        {
-            mr.patternPlate = main.toFloat();
-            main = main.reduced (1);
-            mr.patternFoot = main.removeFromBottom ((int) std::round (prv::ui::modern::live().s (27))).toFloat();
-        }
-        else
-        {
-        mr.patternPlate = main.toFloat().reduced (prv::ui::modern::live().s (2));
-        main = main.reduced ((int) std::round (prv::ui::modern::live().s (10)));
-        }
+        mr.patternPlate = main.toFloat();
+        main = main.reduced (1);
+        mr.patternFoot = main.removeFromBottom ((int) std::round (prv::ui::modern::live().s (27))).toFloat();
     }
-    else if (modernUi) mr.patternPlate = {};
+    else mr.patternPlate = {};
     if (padsShown && ! padsBeside)
     {
         pads.setBounds (main.removeFromBottom (std::min (pads.preferredHeightFor (main.getWidth()), (int) (main.getHeight() * 0.3f))));
@@ -2145,7 +1802,7 @@ void PaulaEditor::resized()
     automation.setVisible (autoShown);
     // (UI-4) under MUTATOR / POLAR a built-in synth's page takes the spectrum strip's room too: 13 synth panels need the height
     // (PG-021) an instrument's EQ / FX page beside the panels has its own analyser (the EQ's SPECTRUM, the insert's INSTRUMENT ONLY)
-    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (modernUi && st.view == View::Engine) && ! mixerInset && dockBank < 0);
+    spectrum.setVisible (st.showSpectrum && ! wideView && ! autoShown && ! (padsShown && ! padsBeside) && ! (st.view == View::Engine) && ! mixerInset && dockBank < 0);
     if (autoShown)
     {
         const int h = juce::jlimit ((int) (px * 60), std::max ((int) (px * 60), main.getHeight() - (int) (px * 80)), st.autoHeight > 0 ? st.autoHeight : (int) (main.getHeight() * 0.42f));
@@ -2154,7 +1811,7 @@ void PaulaEditor::resized()
     }
     else if (spectrum.isVisible())
     {
-        spectrum.setBounds (main.removeFromBottom (modernUi ? (int) std::round (prv::ui::modern::live().s (96)) : (int) (px * 22)));
+        spectrum.setBounds (main.removeFromBottom ((int) std::round (prv::ui::modern::live().s (96))));
         main.removeFromBottom (gap);
     }
     // THE ARRANGER over the pattern, the PADS beside it (the pattern page only)
@@ -2168,19 +1825,13 @@ void PaulaEditor::resized()
     }
     if (laneShown)
     {
-        lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * (polarR2 ? 0.45f : 0.35f)))));
-        if (! polarR2) main.removeFromTop (gap);
-    }
-    if (polarR2 && st.view == View::Pattern && ! seqSpread) layoutPatternBar (main.removeFromTop ((int) std::round (prv::ui::modern::live().s (42))));
+        lane.setBounds (main.removeFromTop (std::min (lane.preferredHeight(), (int) (main.getHeight() * 0.45f))));
+        }
+    if (st.view == View::Pattern && ! seqSpread) layoutPatternBar (main.removeFromTop ((int) std::round (prv::ui::modern::live().s (42))));
     // (Beta 3.1) the track banks, when the song has more tracks than a page
     if (notes.isOpen()) if (auto* page = pageComponent()) notes.setBounds (notesArea (*page));
     if (timing.isOpen()) if (auto* page = pageComponent()) timing.setBounds (page->getBounds());   // (D16 DIAGNOSTIC)
     if (groups.isOpen()) if (auto* page = pageComponent()) groups.setBounds (page->getBounds());   // (mixer stage 5)
-    if (! polarR2)   // (POLAR revision 2: the banks are keys in the transport row - no row here)
-    {
-        bankBar.setVisible (st.view == View::Pattern && bankBar.wanted());
-        if (bankBar.isVisible()) bankBar.setBounds (main.removeFromTop (bankBar.preferredHeight()));
-    }
     pattern.setBounds (main);
     // (PF-004, checkpoint 3 response) VIEW FULL: when the whole block doesn't fit the rows at a size that can be read, the
     // pattern takes the spectrum's room too (the spectrum comes back with any other view, or a taller window)
@@ -2209,7 +1860,7 @@ void PaulaEditor::resized()
         const int lit = loadTabShown();
         tabsLaidOut = lit >= 0;
         auto tabbed = main;
-        const bool ph = tabsLaidOut && modernUi && prv::ui::modern::live().polar();
+        const bool ph = tabsLaidOut;
         const auto& PT = prv::ui::modern::live();
         loadTitleArea = {};
         if (ph)
@@ -2247,7 +1898,7 @@ void PaulaEditor::resized()
 
 juce::Rectangle<int> PaulaEditor::notesArea (const juce::Component& page) const
 {
-    if (modernUi && prv::ui::modern::live().polar() && proc.editorState.view == View::Pattern && ! mr.patternPlate.isEmpty()) return mr.patternPlate.getSmallestIntegerContainer();
+    if (proc.editorState.view == View::Pattern && ! mr.patternPlate.isEmpty()) return mr.patternPlate.getSmallestIntegerContainer();
     return page.getBounds();
 }
 
@@ -2543,7 +2194,6 @@ void PaulaEditor::replaceKeepSettings (int i)
 // (PW.7) the approved SAVED INSTRUMENTS: the folder's instruments as a list, with a search; LOAD (or a double-click) takes one
 bool PaulaEditor::showSavedInstruments (int i)
 {
-    if (! modernUi || ! prv::ui::modern::live().polar()) return false;
     auto files = prv::instrumentFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + prv::kInstrumentExt);
     std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
     const auto hex = juce::String::toHexString (i + 1).toUpperCase().paddedLeft ('0', 2);
@@ -2574,84 +2224,36 @@ void PaulaEditor::openLoad (int kind)
         juce::Component::SafePointer<PaulaEditor> safe (this);
         const auto& in = proc.song.instruments[(size_t) i];
         const bool has = in.hasData() || in.isPlugin();
-        if (modernUi && prv::ui::modern::live().polar())
+        // (PW.7) the approved SYNTHS page: large keys; one is picked, LOAD (or a second press) turns the instrument into it
+        struct S { const char* name; const char* detail; const char* key; };
+        static const S all[] = { { "SUB", "A CLICK-FREE SUB BASS: MONO, GLIDE, 808 DROP, DRIVE", prv::kSubKey }, { "REESE", "DETUNED SAWS THAT PHASE, OR A HOOVER: FILTER, WOBBLE", prv::kReeseKey },
+            { "RAVE", "JUNGLE KEYS: STAB, PAD, ORGAN, BLEEP, BELL, HOOVER, MENTASM, PIANO", prv::kRaveKey }, { "ROM", "A ROMPLER: FOUR TONES OF YOUR OWN LOOPED MULTISAMPLES", prv::kRomKey },
+            { "MORPH", "A MORPHING-FILTER SYNTH: VOWELS, PHASES, COMBS ON EVERY NOTE", prv::kMorphKey }, { "ACID", "A BASS LINE WITH ACCENT, SLIDE AND SQUELCH", prv::kAcidKey },
+            { "TG 101", "A CLASSIC MONOSYNTH: SAW, PULSE, SUB, SQUELCHY FILTER, PORTAMENTO, ARPEGGIO", prv::kTg101Key }, { "HELIX", "WAVETABLE SYNTH: TWO TABLES, TWO FILTERS, MACROS, 54 PRESETS", prv::kHelixKey },
+            { "CRAFTY", "A WAVETABLE MONOSYNTH WITH ARP, 64 PRESETS", prv::kCraftyKey }, { "PAD", "FOUR LAYERS: UNISON, SPLITS, VELOCITY LAYERS, LFOS, REVERB", prv::kPadKey },
+            { "GRANULAR", "GRAINS OF WAVETABLES, A SAMPLE OR THE INPUT: FREEZE, LFOS", prv::kGrainKey }, { "808", "DRUM MACHINE: BOOM KICK, SNARE, CLAP, HATS, COWBELL (C = KICK, D = SNARE...)", prv::kDrum808Key },
+            { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "DRUM LAB", "SIXTEEN SAMPLE LANES, EIGHT STEP PATTERNS, ALL ON ONE TRACK", prv::kDrumLabKey }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
+        std::vector<prv::ui::TilePage::Tile> tiles; int now = -1;
+        for (int k = 0; k < (int) std::size (all); ++k) { tiles.push_back ({ all[k].name, all[k].detail, k }); if (all[k].key != nullptr && in.pluginKey == all[k].key) now = k; }
+        synthTiles.showCancel = false; synthTiles.asRows = false;
+        synthTiles.onChoose = [this, hex] (int k)
         {
-            // (PW.7) the approved SYNTHS page: large keys; one is picked, LOAD (or a second press) turns the instrument into it
-            struct S { const char* name; const char* detail; const char* key; };
-            static const S all[] = { { "SUB", "A CLICK-FREE SUB BASS: MONO, GLIDE, 808 DROP, DRIVE", prv::kSubKey }, { "REESE", "DETUNED SAWS THAT PHASE, OR A HOOVER: FILTER, WOBBLE", prv::kReeseKey },
-                { "RAVE", "JUNGLE KEYS: STAB, PAD, ORGAN, BLEEP, BELL, HOOVER, MENTASM, PIANO", prv::kRaveKey }, { "ROM", "A ROMPLER: FOUR TONES OF YOUR OWN LOOPED MULTISAMPLES", prv::kRomKey },
-                { "MORPH", "A MORPHING-FILTER SYNTH: VOWELS, PHASES, COMBS ON EVERY NOTE", prv::kMorphKey }, { "ACID", "A BASS LINE WITH ACCENT, SLIDE AND SQUELCH", prv::kAcidKey },
-                { "TG 101", "A CLASSIC MONOSYNTH: SAW, PULSE, SUB, SQUELCHY FILTER, PORTAMENTO, ARPEGGIO", prv::kTg101Key }, { "HELIX", "WAVETABLE SYNTH: TWO TABLES, TWO FILTERS, MACROS, 54 PRESETS", prv::kHelixKey },
-                { "CRAFTY", "A WAVETABLE MONOSYNTH WITH ARP, 64 PRESETS", prv::kCraftyKey }, { "PAD", "FOUR LAYERS: UNISON, SPLITS, VELOCITY LAYERS, LFOS, REVERB", prv::kPadKey },
-                { "GRANULAR", "GRAINS OF WAVETABLES, A SAMPLE OR THE INPUT: FREEZE, LFOS", prv::kGrainKey }, { "808", "DRUM MACHINE: BOOM KICK, SNARE, CLAP, HATS, COWBELL (C = KICK, D = SNARE...)", prv::kDrum808Key },
-                { "909", "DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)", prv::kDrum909Key }, { "DRUM LAB", "SIXTEEN SAMPLE LANES, EIGHT STEP PATTERNS, ALL ON ONE TRACK", prv::kDrumLabKey }, { "CHOPPAGE", "BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)", nullptr } };
-            std::vector<prv::ui::TilePage::Tile> tiles; int now = -1;
-            for (int k = 0; k < (int) std::size (all); ++k) { tiles.push_back ({ all[k].name, all[k].detail, k }); if (all[k].key != nullptr && in.pluginKey == all[k].key) now = k; }
-            synthTiles.showCancel = false; synthTiles.asRows = false;
-            synthTiles.onChoose = [this, hex] (int k)
-            {
-                if (k < 0 || k >= (int) std::size (all)) return;
-                const auto back = returnView; synthTilesOpen = false; synthTiles.setVisible (false);
-                if (all[k].key == nullptr) { setView (back); makeChoppage(); return; }
-                if (juce::String (all[k].name) != "RAVE") { setView (back); makeBuiltinSynth (all[k].key); return; }
-                juce::Component::SafePointer<PaulaEditor> s2 (this); setView (back);
-                choice.show (*this, "INSTRUMENT " + hex + ": WHICH RAVE SOUND? (EVERY CONTROL CAN BE CHANGED AFTER)",
-                             { "STAB: THE RAVE CHORD STAB (ONE KEY PLAYS A MINOR CHORD)", "PAD: WIDE, SLOW, DRIFTING - THE ROLLING-JUNGLE ATMOSPHERE", "ORGAN: THE HOUSE / HARDCORE ORGAN (DRAWBARS AND A CLICK)",
-                               "BLEEP: BLEEP-AND-BASS TONES (A SINE WITH ECHO)", "BELL: FM ELECTRIC PIANO / BELL, BRIGHT THEN MELLOW", "HOOVER: THE HOOVER STAB - CHORUSED PULSE-SAWS SWOOPING UP",
-                               "MENTASM: THE SCREAM - FALLING INTO EACH NOTE, RACING PULSE WIDTH", "PIANO: THE RAVE / HOUSE PIANO STAB", "BELGIAN: THE BELGIAN TECHNO STAB - DRIVEN, ONE KEY PLAYS A 5TH" },
-                             [s2] (int t) { if (s2 != nullptr && t >= 0 && t < prv::rave::Types) s2->makeBuiltinSynth (prv::kRaveKey, t); });
-            };
-            if (proc.editorState.view != View::Browser) setView (View::Browser);
-            synthTilesOpen = true;
-            synthTiles.open (std::move (tiles), now, "BUILT-IN SYNTHS", "LOAD INTO " + hex, "SEARCH SYNTHS");
-            resized(); synthTiles.grabKeyboardFocus();
-            setStatus ("INSTRUMENT " + hex + (has ? ": PICK A SYNTH, THEN LOAD (IT REPLACES WHAT IS THERE; UNDO BRINGS IT BACK)" : ": PICK A SYNTH, THEN LOAD"));
-            return;
-        }
-        choice.show (*this, "INSTRUMENT " + hex + (has ? ": PLAY A BUILT-IN SYNTH INSTEAD? (UNDO BRINGS IT BACK)" : ": A BUILT-IN SYNTH"),
-                     { "SUB - A CLICK-FREE SUB BASS (MONO, GLIDE, 808 DROP, DRIVE)",
-                       "REESE - DETUNED SAWS THAT PHASE, OR A HOOVER (FILTER, WOBBLE)",
-                       "GRANULAR - GRAINS OF WAVETABLES, A SAMPLE OR THE INPUT (FREEZE, LFOS)",
-                       "RAVE - JUNGLE KEYS: STAB, PAD, ORGAN, BLEEP, BELL, HOOVER, MENTASM, PIANO...",
-                       "ROM - A ROMPLER: FOUR TONES OF YOUR OWN LOOPED MULTISAMPLES (JV / M1 STYLE)",
-                       "MORPH - A MORPHING-FILTER SYNTH: VOWELS, PHASES, COMBS ON EVERY NOTE (MORPHEUS STYLE)",
-                       "ACID - A 303 BASS LINE WITH THE DEVIL FISH MODS (ACCENT, SLIDE, SQUELCH)",
-                       "PAD - FOUR LAYERS OF SOUND: UNISON, SPLITS, VELOCITY LAYERS, LFOS, REVERB",
-                       "808 - THE TR-808 DRUM MACHINE: BOOM KICK, SNARE, CLAP, HATS, COWBELL (C = KICK, D = SNARE...)",
-                       "909 - THE TR-909 DRUM MACHINE: PUNCHY KICK, SNARE, CLAP, HATS, CRASH, RIDE (C = KICK...)",
-                       "TG 101 - A CLASSIC MONOSYNTH: SAW + PULSE + SUB, SQUELCHY FILTER, PORTAMENTO, ARPEGGIO",
-                       "HELIX - TWISTED GENETICS' WAVETABLE SYNTH: TWO TABLES, TWO FILTERS, MACROS, 54 PRESETS",
-                       "CRAFTY - TWISTED GENETICS' CRAFTY SYNTH: A WAVETABLE MONOSYNTH WITH ARP, 64 PRESETS",
-                       "CHOPPAGE - TWISTED GENETICS' BREAK CHOPPER: EIGHT BREAKS, SLICES, PATTERNS (ITS OWN PANEL)" }, [safe, hex] (int a)
-        {
-            if (safe != nullptr && a == 0) safe->makeBuiltinSynth (prv::kSubKey);
-            if (safe != nullptr && a == 1) safe->makeBuiltinSynth (prv::kReeseKey);
-            if (safe != nullptr && a == 2) safe->makeBuiltinSynth (prv::kGrainKey);
-            if (safe != nullptr && a == 4) safe->makeBuiltinSynth (prv::kRomKey);
-            if (safe != nullptr && a == 5) safe->makeBuiltinSynth (prv::kMorphKey);
-            if (safe != nullptr && a == 6) safe->makeBuiltinSynth (prv::kAcidKey);
-            if (safe != nullptr && a == 7) safe->makeBuiltinSynth (prv::kPadKey);
-            if (safe != nullptr && a == 8) safe->makeBuiltinSynth (prv::kDrum808Key);
-            if (safe != nullptr && a == 9) safe->makeBuiltinSynth (prv::kDrum909Key);
-            if (safe != nullptr && a == 10) safe->makeBuiltinSynth (prv::kTg101Key);
-            if (safe != nullptr && a == 11) safe->makeBuiltinSynth (prv::kHelixKey);
-            if (safe != nullptr && a == 12) safe->makeBuiltinSynth (prv::kCraftyKey);
-            if (safe != nullptr && a == 13) safe->makeChoppage();
-            if (safe != nullptr && a == 3)
-                safe->choice.show (*safe, "INSTRUMENT " + hex + ": WHICH RAVE SOUND? (EVERY CONTROL CAN BE CHANGED AFTER)",
-                                   { "STAB - THE RAVE CHORD STAB (ONE KEY PLAYS A MINOR CHORD)",
-                                     "PAD - WIDE, SLOW, DRIFTING: THE ROLLING-JUNGLE ATMOSPHERE",
-                                     "ORGAN - THE HOUSE / HARDCORE ORGAN (DRAWBARS AND A CLICK)",
-                                     "BLEEP - BLEEP-AND-BASS TONES (A SINE WITH ECHO)",
-                                     "BELL - FM ELECTRIC PIANO / BELL, BRIGHT THEN MELLOW",
-                                     "HOOVER - THE HOOVER STAB: CHORUSED PULSE-SAWS SWOOPING UP",
-                                     "MENTASM - THE SCREAM: FALLING INTO EACH NOTE, RACING PULSE WIDTH",
-                                     "PIANO - THE RAVE / HOUSE PIANO STAB",
-                                     "BELGIAN - THE BELGIAN TECHNO STAB: DRIVEN, ONE KEY PLAYS A 5TH" }, [safe] (int t)
-                {
-                    if (safe != nullptr && t >= 0 && t < prv::rave::Types) safe->makeBuiltinSynth (prv::kRaveKey, t);
-                });
-        });
+            if (k < 0 || k >= (int) std::size (all)) return;
+            const auto back = returnView; synthTilesOpen = false; synthTiles.setVisible (false);
+            if (all[k].key == nullptr) { setView (back); makeChoppage(); return; }
+            if (juce::String (all[k].name) != "RAVE") { setView (back); makeBuiltinSynth (all[k].key); return; }
+            juce::Component::SafePointer<PaulaEditor> s2 (this); setView (back);
+            choice.show (*this, "INSTRUMENT " + hex + ": WHICH RAVE SOUND? (EVERY CONTROL CAN BE CHANGED AFTER)",
+                         { "STAB: THE RAVE CHORD STAB (ONE KEY PLAYS A MINOR CHORD)", "PAD: WIDE, SLOW, DRIFTING - THE ROLLING-JUNGLE ATMOSPHERE", "ORGAN: THE HOUSE / HARDCORE ORGAN (DRAWBARS AND A CLICK)",
+                           "BLEEP: BLEEP-AND-BASS TONES (A SINE WITH ECHO)", "BELL: FM ELECTRIC PIANO / BELL, BRIGHT THEN MELLOW", "HOOVER: THE HOOVER STAB - CHORUSED PULSE-SAWS SWOOPING UP",
+                           "MENTASM: THE SCREAM - FALLING INTO EACH NOTE, RACING PULSE WIDTH", "PIANO: THE RAVE / HOUSE PIANO STAB", "BELGIAN: THE BELGIAN TECHNO STAB - DRIVEN, ONE KEY PLAYS A 5TH" },
+                         [s2] (int t) { if (s2 != nullptr && t >= 0 && t < prv::rave::Types) s2->makeBuiltinSynth (prv::kRaveKey, t); });
+        };
+        if (proc.editorState.view != View::Browser) setView (View::Browser);
+        synthTilesOpen = true;
+        synthTiles.open (std::move (tiles), now, "BUILT-IN SYNTHS", "LOAD INTO " + hex, "SEARCH SYNTHS");
+        resized(); synthTiles.grabKeyboardFocus();
+        setStatus ("INSTRUMENT " + hex + (has ? ": PICK A SYNTH, THEN LOAD (IT REPLACES WHAT IS THERE; UNDO BRINGS IT BACK)" : ": PICK A SYNTH, THEN LOAD"));
         return;
     }
     if (kind == 0) setView (View::Browser);
@@ -3089,6 +2691,14 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         showTouchedAutomationMenu();
         return true;
     }
+    // (PW.19, owner) Cmd+Alt+1 to 4: FULL, VIEW 1/2, 1/4, 1/8 of the pattern - where the pattern is, and the keys are its own or the BLOCK panel's. Nowhere else, and never Cmd+1 to 4's pages by mistake
+    if (const int d = k.getKeyCode() - '0'; d >= 1 && d <= 4 && k.getModifiers().isCommandDown() && k.getModifiers().isAltDown() && ! k.getModifiers().isShiftDown())
+    {
+        const auto at = proc.editorState.focus; using F = PaulaProcessor::FocusSection;
+        if (proc.editorState.view == View::Pattern && (at == F::Page || at == F::Block)) pattern.setBlockView (1 << (d - 1));
+        else setStatus ("CMD+ALT+1 TO 4 ARE THE PATTERN'S VIEWS: CLICK THE PATTERN FIRST");
+        return true;
+    }
     // F2: FILL (held - the timer watches it); Shift+F2 latches it
     if (k.getKeyCode() == juce::KeyPress::F2Key)
     {
@@ -3166,9 +2776,8 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
        #if JUCE_MAC
         const bool ctrlToo = m.isCtrlDown();   // (Ctrl+Cmd keys stay the system's / full screen's)
        #else
-        const bool ctrlToo = false;            // (on a PC Cmd is Ctrl)
-       #endif
-        if (! m.isAltDown() && ! ctrlToo)
+        #endif
+        if (! m.isAltDown())
         {
             const bool shift = m.isShiftDown();
             const bool onPattern = proc.editorState.view == View::Pattern;
@@ -3220,9 +2829,8 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
        #if JUCE_MAC
         const bool fullScreenKeys = m.isCtrlDown();   // (Ctrl+Cmd+F stays full screen)
        #else
-        const bool fullScreenKeys = false;
-       #endif
-        if (ch == 'f' && ! fullScreenKeys)
+        #endif
+        if (ch == 'f')
         {
             auto& st = proc.editorState;
             st.follow = ! st.follow;
@@ -3248,7 +2856,7 @@ bool PaulaEditor::keyPressed (const juce::KeyPress& k)
         if (! m.isCommandDown() && ! m.isCtrlDown() && ! m.isAltDown() && proc.editorState.view == View::Pattern && code == juce::KeyPress::spaceKey)
         { pattern.togglePlayStop (m.isShiftDown(), false); refreshAll(); return true; }
         if (code == juce::KeyPress::escapeKey) { setFocusSection (PaulaProcessor::FocusSection::Page); return true; }
-        if (! sec->hasKeyboardFocus (true)) return sec->keyPressed (k) || true;   // (the key landed on the window: it is the section's)
+        if (! sec->hasKeyboardFocus (true)) return sec->keyPressed (k);   // (the key landed on the window: it is the section's)
         if (! m.isCommandDown() && k.getTextCharacter() > 32)
             setStatus ("THE KEYBOARD IS IN THE " + juce::String (proc.editorState.focus == PaulaProcessor::FocusSection::Block ? "BLOCK SECTION" : proc.editorState.focus == PaulaProcessor::FocusSection::Arranger ? "ARRANGER" : "SEQUENCE LIST")
                        + " - CLICK THE PATTERN (OR PRESS RETURN / ESC) TO TYPE NOTES");
@@ -3634,7 +3242,8 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesNoteRelease()) { now = prv::kSongLevelPw15; why = " - NOTE RELEASE IS ON IN IT: THIS FILE WON'T OPEN IN PW.14 OR EARLIER"; keepAs = " (before note release)"; }
+        if (proc.song.usesInstrumentAntiClick()) { now = prv::kSongLevelPw19; why = " - AN INSTRUMENT HAS ITS OWN ANTI-CLICK: THIS FILE WON'T OPEN IN 1.01.0 RC1 OR EARLIER"; keepAs = " (before instrument anti-click)"; }
+        else if (proc.song.usesNoteRelease()) { now = prv::kSongLevelPw15; why = " - NOTE RELEASE IS ON IN IT: THIS FILE WON'T OPEN IN PW.14 OR EARLIER"; keepAs = " (before note release)"; }
         else if (proc.song.usesPlayChoices()) { now = prv::kSongLevelPw14; why = juce::String (" - ") + (proc.song.antiClick != 0 ? "ANTI-CLICK" : "8CH GRIT'S SHUT TRACKS CORRECTED") + " IS ON IN IT: THIS FILE WON'T OPEN IN PW.13 OR EARLIER"; keepAs = " (before how it is played)"; }
         else if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = prv::songLevel (proc.song) == prv::kSongLevelPw13 && ! proc.song.usesDrumLabPw13() ? " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw13() ? " - ITS DRUM LAB FOLLOWS THE GROOVE, OR HAS A ROLL OF MORE THAN 6 HITS, OF A NEW LENGTH, OR THAT FADES: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
         else if (! proc.song.lateLevelLegacy && proc.song.usesLateLevel()) { now = prv::kSongLevelPw13; why = " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER"; keepAs = " (before late notes' volume)"; }
@@ -3646,6 +3255,7 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
             keepAs = fades ? " (before fades)" : " (before reverb throws)";
         }
         else if (sources) { why = " - IT REMEMBERS WHERE ITS SAMPLES CAME FROM: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before sample folders)"; }
+        else if (proc.song.usesBreakLab() && proc.song.fxIdsLegacy() && ! proc.song.gritShut && ! proc.song.noteRelease) { why = " - IT KEEPS BREAK LAB'S WORK: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before break lab)"; }
         else if (proc.song.mixer.routingUsed()) { why = " - IT USES MIXER GROUPS: THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before groups)"; }
         else if (proc.song.mixer.usesNewInserts()) { why = " - IT USES MORE INSERTS (4-8 ON A CHANNEL, A GROUP'S, AN INSTRUMENT'S 4TH): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before more inserts)"; }
         else if (proc.song.usesModLinkTargets()) { why = " - ITS MODULATORS MOVE EACH OTHER (OR A KNOB / LANE MOVES ONE): THIS FILE WON'T OPEN IN TEST BUILD 6 OR EARLIER"; keepAs = " (before modulator links)"; }
@@ -3710,25 +3320,29 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         r.extras = extras;
         r.level = prv::songLevel (*copy);
         // (PW-WP3, R01) is the file still the one this app read or wrote? By its SHA-256; when what it held isn't known, by its date
-        auto isKnown = [&] { return ! file.exists() || (known.isNotEmpty() ? prv::sha256Of (file) == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2)); };
+        // (PW.16, NEW-115) what it holds is taken once, before anything else, and looked at again by what it holds just before the new one takes its place: a change in between is never missed,
+        // whatever its size and date say
+        const juce::String first = changed == Changed::Look && file.existsAsFile() ? prv::sha256Of (file) : juce::String();
+        const bool isKnown = ! file.exists() || (known.isNotEmpty() ? first == known : knownTime != juce::Time() && file.getLastModificationTime() <= knownTime + juce::RelativeTime::seconds (2));
         bool go = true;
-        juce::String held;       // what the file held when it was looked at here
-        if (changed == Changed::Look && ! isKnown())
+        juce::String held = first;   // what the file held when it was looked at here, or when it was kept
+        // (PW.18, ChatGPT's review of PW.17) it is there, but what it holds can't be read: nobody can say whose it is, so nothing is put over it
+        if (changed == Changed::Look && file.exists() && first.isEmpty()) { r.why = "ITS FILE IS THERE BUT CAN'T BE READ, SO IT WASN'T REPLACED: NOTHING WAS SAVED. USE SAVE AS"; go = false; }
+        else if (changed == Changed::Look && ! isKnown)
         {
-const auto aside = keptAsideFolder(); aside.createDirectory(); const auto keep = aside.getNonexistentChildFile (file.getFileNameWithoutExtension() + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M"), ".prv", false);
+            const auto aside = keptAsideFolder(); aside.createDirectory(); const auto keep = aside.getNonexistentChildFile (file.getFileNameWithoutExtension() + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M"), ".prv", false);
             if (prv::filesafe::copyNew (file, keep, r.why, {}, &held)) { if (known.isNotEmpty() || knownTime != juce::Time()) r.keptOther = keep.getFileName(); }   // (never read or written by this app that it knows of: kept all the same, but not called changed)
             else { r.why = "ITS FILE WAS CHANGED OUTSIDE, AND THAT VERSION COULDN'T BE KEPT FIRST (" + r.why + "): NOTHING WAS SAVED. USE SAVE AS"; go = false; }
         }
         if (go)
         {
             prv::beforeSongSave (*extras);
-            // looked at once more just before it is put in place: packing and checking a large song takes a while
-            const auto size = file.getSize(); const auto time = file.getLastModificationTime(); const bool was = file.existsAsFile();
             auto lastLook = [&]() -> juce::String
             {
                 if (changed == Changed::Ignore) return {};
-                if (file.existsAsFile() == was && file.getSize() == size && file.getLastModificationTime() == time) return {};
-                if (held.isNotEmpty() ? prv::sha256Of (file) == held : isKnown()) return {};
+                const bool there = file.exists(); const auto now = there ? prv::sha256Of (file) : juce::String();
+                if (there && now.isEmpty()) return "ITS FILE CAN'T BE READ ANY MORE, SO IT WASN'T REPLACED: NOTHING WAS SAVED. USE SAVE AS";
+                if (now == held) return {};
                 r.changed = true;
                 return "IT WAS CHANGED WHILE IT WAS BEING SAVED";
             };
@@ -4111,7 +3725,7 @@ void PaulaEditor::saveDiagnostics()
 // file stays where it is - nothing is renamed or deleted on disk without being asked).
 void PaulaEditor::renameSongInPlace()
 {
-    const auto box = modernUi ? mr.songBox.reduced (prv::ui::modern::live().s (6), prv::ui::modern::live().s (3)) : songNameRect.expanded (Theme::px * 12, Theme::px);
+    const auto box = mr.songBox.reduced (prv::ui::modern::live().s (6), prv::ui::modern::live().s (3));
     if (box.isEmpty()) return;
     juce::Component::SafePointer<PaulaEditor> safe (this);
     prv::ui::openInlineEdit (songNameEdit, *this, box.toNearestInt(), juce::String (proc.song.name), 24, [safe] (const juce::String& typed)
@@ -4141,7 +3755,7 @@ void PaulaEditor::renameSong (const juce::String& name)
 
 void PaulaEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if ((modernUi ? mr.songBox : songNameRect.expanded (Theme::px * 4, Theme::px * 2)).contains (e.position)) renameSongInPlace();
+    if (mr.songBox.contains (e.position)) renameSongInPlace();
 }
 
 void PaulaEditor::saveSongAs (const juce::String& newName, const juce::File& suggested)
@@ -4161,9 +3775,8 @@ void PaulaEditor::saveSongAs (const juce::String& newName, const juce::File& sug
        #if JUCE_MAC
         const bool windowAsks = true;
        #else
-        const bool windowAsks = false;
-       #endif
-        if (safe != nullptr) safe->saveAsChosen (fc.getResult(), windowAsks);
+        #endif
+        if (safe != nullptr) safe->saveAsChosen (fc.getResult(), false);
     });
 }
 
@@ -4331,7 +3944,7 @@ void PaulaEditor::askAfterBounce (int slot)
 {
     juce::Component::SafePointer<PaulaEditor> safe (this);
     choice.show (*this, "BOUNCED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2) + " - AND THEN?",
-                 { "KEEP IT AS IT IS", "SLICE IT ON THE BREAK PAGE (IT FINDS THE HITS)", "MAKE IT A GRANULAR (ITS GRAINS COME FROM IT)",
+                 { "KEEP IT AS IT IS", "SLICE IT IN BREAK LAB (IT FINDS THE HITS)", "MAKE IT A GRANULAR (ITS GRAINS COME FROM IT)",
                    "CRUNCH: AMIGA 8-BIT", "CRUNCH: SP-1200 (GRITTY)", "CRUNCH: MPC60 (WARM)", "REVERSE IT", "STRETCH IT TO FIT A NUMBER OF LINES" }, [safe, slot] (int a)
     {
         if (safe != nullptr && a > 0) safe->afterBounce (slot, a);
@@ -4436,21 +4049,6 @@ void PaulaEditor::showBouncePanel()
     bouncePanel.toFront (true);
 }
 
-void PaulaEditor::setSkin (int id)
-{
-    auto& st = proc.editorState;
-    st.skin = prv::ui::Theme::allowedSkin (id);
-    st.darkSkin = prv::ui::Theme::skinIsDark (st.skin);
-    prv::ui::Theme::setSkinId ((prv::ui::Theme::SkinId) st.skin);
-    // (MUTATOR / POLAR: the modern layout's minimum, D7; the window grows to it if it was smaller)
-    if (prv::ui::Theme::skin.custom()) setResizeLimits (1280, 800, 8000, 5000);
-    else setResizeLimits (1000, 640, 8000, 5000);
-    refreshAll();
-    resized();
-    repaint();
-    if (prv::ui::Theme::retiredSkins) setStatus ("SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) st.skin) + " - RIGHT-CLICK FOR MORE");
-}
-
 // ---- SMARTER LAYOUT: the sidebar's panels fold to their titles
 void PaulaEditor::TitleClicks::mouseDown (const juce::MouseEvent& e)
 {
@@ -4458,13 +4056,7 @@ void PaulaEditor::TitleClicks::mouseDown (const juce::MouseEvent& e)
     // (PW.7, the owner's test A2: "the block steps every time" after a click anywhere in BLOCK) in POLAR a click on a section's title gives it the
     // keyboard like a click anywhere else in it. It used to fold the section away, and the arrows then moved the pattern. Folding is in the menu:
     // DISPLAY & APPEARANCE > Side Panels
-    if (ed->polarR2) return;
-    const float titleH = prv::ui::PixelFont::textHeight (prv::ui::Theme::px) + prv::ui::Theme::px * 2;
-    if (e.position.y > titleH) return;
-    const int bit = e.eventComponent == &ed->sequence ? 1 : e.eventComponent == &ed->blockPanel ? 2 : e.eventComponent == &ed->instruments ? 4 : 0;
-    if (bit == 0) return;
-    juce::Component::SafePointer<PaulaEditor> safe (ed);
-    juce::MessageManager::callAsync ([safe, bit] { if (safe != nullptr && ! safe->sidebarTabs()) safe->foldPanel (bit, true); });   // (after this click is done with the panel)
+    return;
 }
 
 void PaulaEditor::foldPanel (int bit, bool folded)
@@ -4478,7 +4070,7 @@ void PaulaEditor::foldPanel (int bit, bool folded)
     resized();
     repaint();
     const juce::String name = bit == 1 ? "SEQUENCE" : bit == 2 ? "BLOCK" : "INSTRUMENTS";
-    setStatus (name + (folded ? " FOLDED - CLICK ITS TITLE TO OPEN IT (RIGHT-CLICK: TABS)" : polarR2 ? " OPEN (MENU > SIDE PANELS FOLDS IT)" : " OPEN - CLICK ITS TITLE TO FOLD IT"));
+    setStatus (name + (folded ? " FOLDED - CLICK ITS TITLE TO OPEN IT (RIGHT-CLICK: TABS)" : " OPEN (MENU > SIDE PANELS FOLDS IT)"));
 }
 
 void PaulaEditor::setSequenceShowAll (bool on)
@@ -4571,8 +4163,6 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
                                                 { "PAGE: SAMPLE EDITOR", V::SampleEdit } };
     for (auto& [n, v] : pages) { const auto vv = v; out.push_back ({ n, {}, "PAGE", [safe, vv] { if (safe) safe->setView (vv); } }); }
     // the look and the layout
-    if (prv::ui::Theme::retiredSkins) for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
-        out.push_back ({ "SKIN: " + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), {}, "VIEW", [safe, i] { if (safe) safe->setSkin (i); } });
     out.push_back ({ "CRT SCANLINES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setCrt (! safe->crtOn()); } });
     out.push_back ({ "TRACK SCOPES ON / OFF", {}, "VIEW", [safe] { if (safe) safe->setScopes (! safe->scopesOn()); } });
     for (auto& [d, name] : { std::pair<int, const char*> { 0, "BLOCK VIEW: SCROLL (USUAL SIZE)" }, { 1, "BLOCK VIEW: FULL (THE WHOLE BLOCK)" }, { 2, "BLOCK VIEW: HALF (1/2)" }, { 4, "BLOCK VIEW: QUARTER (1/4)" }, { 8, "BLOCK VIEW: EIGHTH (1/8)" } })
@@ -4620,10 +4210,14 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         { KP ('3', c, 0), "PAGE: CHORDS", "PAGE", false, nullptr, {} },
         { KP ('4', c, 0), "PAGE: SAMPLE (RECORD)", "PAGE", false, nullptr, { "SAMPLE AUDIO..." } },
         { KP ('5', c, 0), "PAGE: RADIO", "PAGE", false, &radioBtn, {} },
-        { KP ('6', c, 0), "PAGE: BREAK", "PAGE", false, nullptr, {} },
+        { KP ('6', c, 0), "PAGE: BREAK LAB", "PAGE", false, &breakNavBtn, {} },
         { KP ('7', c, 0), "PAGE: LIVE MODE", "PAGE", false, &liveBtn, {} },
         { KP ('8', c, 0), "PAGE: VISUALS", "PAGE", false, nullptr, {} },
         { KP ('9', c, 0), "PAGE: TABLE (THE INSTRUMENT'S)", "PAGE", false, &tableNavBtn, {} },
+        { KP ('1', c | al, 0), "BLOCK VIEW: FULL", "VIEW", false, nullptr, { "BLOCK VIEW: FULL (THE WHOLE BLOCK)" } },
+        { KP ('2', c | al, 0), "BLOCK VIEW: 1/2", "VIEW", false, nullptr, { "BLOCK VIEW: HALF (1/2)" } },
+        { KP ('3', c | al, 0), "BLOCK VIEW: 1/4", "VIEW", false, nullptr, { "BLOCK VIEW: QUARTER (1/4)" } },
+        { KP ('4', c | al, 0), "BLOCK VIEW: 1/8", "VIEW", false, nullptr, { "BLOCK VIEW: EIGHTH (1/8)" } },
         { KP ('0', c, 0), "ARRANGER (SONG CLIPS OVER THE PATTERN) ON / OFF", "VIEW", false, &sequence.arrangerBtn, { "ARRANGER" } },
         { KP (KP::F1Key), "PAGE: HELP", "PAGE", false, &helpBtn, {} },
         { KP ('f', c, 0), "FOLLOW PLAYBACK ON / OFF", "VIEW", false, &followBtn, {} },
@@ -4701,7 +4295,7 @@ void PaulaEditor::showShortcuts() { shortcuts.open (*this); }
 static void takeSchemeColours()
 {
     using namespace prv::ui;
-    Theme::setSkinId ((Theme::SkinId) Theme::skin.id); modern::remakeLive(); modern::polar::col::remake(); boardcol::remake();
+    Theme::wear(); modern::remakeLive(); modern::polar::col::remake(); boardcol::remake();
 }
 void PaulaEditor::applyScheme (const prv::ui::scheme::Scheme& s)
 {
@@ -4806,16 +4400,6 @@ void PaulaEditor::setCrt (bool on)
     crtOverlay.toFront (false);
     repaint();
     setStatus (on ? "CRT: SCANLINES ON" : "CRT OFF");
-}
-
-void PaulaEditor::showSkinMenu()
-{
-    juce::Component::SafePointer<PaulaEditor> safe (this);
-    std::vector<prv::ui::MenuItem> items;
-    for (int i = 0; i < prv::ui::Theme::kSkins; ++i)
-        items.push_back ({ (proc.editorState.skin == i ? "> " : "  ") + prv::ui::Theme::skinName ((prv::ui::Theme::SkinId) i), [safe, i] { if (safe) safe->setSkin (i); } });
-    items.push_back ({ juce::String ("  CRT: ") + (proc.editorState.crt ? "ON (TURN OFF)" : "OFF (TURN ON)"), [safe] { if (safe) safe->setCrt (! safe->proc.editorState.crt); } });
-    prv::ui::showMenu ("SKIN", std::move (items));
 }
 
 void PaulaEditor::setFollowClock (bool on)

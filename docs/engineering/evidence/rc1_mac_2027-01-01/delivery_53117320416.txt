@@ -1,0 +1,8 @@
+Mac delivery build 53117320416, integration/rc1 a7b00d2 (source c3efb89, identity b5296c20), 1 Jan 2027. FAILED at the native GUI gate: nothing signed, packaged or published.
+Universal compile: success. Engine suites: 29 of 29. Installer checks: success. Lock profile: 15 of 15.
+Whole interface test in one program: 1896 checks, 1 failed, 918.6 s, 1632 MB. Each section alone, straight after, the same program: 1896 of 1896, 110 of 110 sections.
+FAIL  1440 x 940: the whole paint within its limit: 22.3 ms, limit 22.2 (three times a fixed drawing's 4.1 ms, and 10); tick (incl. 2 audio blocks) 0.832 ms - each paint: 19.0 23.5 35.5 39.6 16.8 27.1 19.3 22.3 21.4 21.5 29.5 23.5 25.6 20.6 20.3
+Linux, looked into afterwards:
+ the app's paint, idle: 10.5 to 10.9 ms now, 11.3 to 12.8 before the skin clean-up (not slower); the limit the same check had then: 20.9 to 22.0
+ under bursts of load made on purpose: the check as it was, 20 of 72 failed; paint and measure timed together, four measures to a paint: 0 of 24; idle limit 18.9 to 20.1
+ the app's paint at twice its cost (UI2_PLANT_SLOW): failed, 5 of 5

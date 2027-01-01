@@ -1,0 +1,142 @@
+Mac preflight 53114254613, integration/rc1 f711a0e (source c3efb89), 1 Jan 2027: PASSED
+alone-1	PASSED    controls                             29 checks    1.4 s   115 MB
+alone-1	PASSED    keyboard                             25 checks    3.0 s   127 MB
+alone-1	PASSED    arranger                             90 checks    2.7 s   119 MB
+alone-1	PASSED    audioDevices                          3 checks    0.9 s    15 MB
+alone-1	PASSED    liveCommands                         11 checks    1.0 s   116 MB
+alone-1	PASSED    polarRevision2                       51 checks    3.3 s   250 MB
+alone-1	PASSED    tableBank                           103 checks    3.3 s   202 MB
+alone-1	PASSED    tremoloGate                           7 checks    0.7 s   113 MB
+alone-1	PASSED    wp7Fx                                24 checks    4.0 s   197 MB
+alone-1	PASSED    eqFxPages                            27 checks    3.1 s   138 MB
+alone-1	PASSED    productionWorkflow                  154 checks   85.0 s   757 MB
+alone-1	PASSED    c11Focus                              4 checks    2.3 s   209 MB
+alone-1	PASSED    modv4Map                             11 checks    8.9 s   180 MB
+alone-1	PASSED    pw6Keys                               2 checks   43.8 s   517 MB
+alone-1	PASSED    pw6Corrections                       10 checks   11.8 s   242 MB
+alone-1	PASSED    pw7Drag                               4 checks   25.6 s   212 MB
+alone-1	PASSED    pw8Keys                               5 checks   12.2 s   545 MB
+alone-1	PASSED    pw8rMeters                            2 checks    6.9 s   115 MB
+alone-1	PASSED    pw8rWindow                            2 checks   25.8 s   193 MB
+alone-1	PASSED    wp3Pages                             66 checks   27.2 s   376 MB
+alone-1	PASSED    wp3Fill                               6 checks    1.6 s   167 MB
+alone-1	PASSED    triplets27                            2 checks    0.9 s   131 MB
+alone-1	PASSED    cloneRange                            4 checks    1.1 s   134 MB
+alone-1	PASSED    fxLayoutValidation                   11 checks  122.0 s   406 MB
+alone-1	PASSED    pw9Copy                               1 checks    1.0 s   127 MB
+alone-1	PASSED    pw9Fx                                 1 checks    0.8 s   133 MB
+alone-1	PASSED    pw9CopyFx                             1 checks    1.5 s   160 MB
+alone-1	PASSED    pw10Block                             1 checks   16.9 s   389 MB
+alone-1	PASSED    pw10PresetSteps                       1 checks   15.9 s   129 MB
+alone-1	PASSED    drumLab                               1 checks   10.7 s   557 MB
+alone-1	PASSED    pw12Lab                               1 checks   10.0 s   330 MB
+alone-1	PASSED    performance                           2 checks    2.1 s   257 MB
+alone-1	PASSED    pw13Lab                               1 checks    5.5 s   326 MB
+alone-1	PASSED    pw14Choices                           1 checks    3.0 s   168 MB
+alone-1	664 checks, 0 failed, in 34 processes
+alone-1	outcomes: 34 passed
+alone-1	SECTIONS 34 / 34 PASSED
+whole	PASSED    together                           1896 checks  939.5 s  1398 MB
+whole	    NOT RUN  another display: only one display here (the owner's checklist)
+whole	    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.07 ms): 41 controls reported together in 82 reports, worked through in 0.01 ms
+whole	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" came after 103 ms; at its middle, front first: (a state of the test's own)
+whole	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" never came; at its middle, front first: (a state of the test's own)
+whole	1896 checks, 0 failed, in 1 processes
+whole	outcomes: 1 passed
+whole	SECTIONS 1 / 1 PASSED
+alone-2	PASSED    resizing                             14 checks    2.2 s   118 MB
+alone-2	PASSED    dialogKeys                            9 checks    0.5 s   112 MB
+alone-2	PASSED    scrolling                            10 checks    2.7 s   116 MB
+alone-2	PASSED    integratedEqFx                       23 checks    6.0 s   244 MB
+alone-2	PASSED    instrumentsAndPurge                  61 checks    2.8 s   195 MB
+alone-2	PASSED    focusAudit                           10 checks    1.0 s   166 MB
+alone-2	PASSED    tableCommandEntry                    24 checks    1.5 s   180 MB
+alone-2	PASSED    modCapacity                          66 checks    2.4 s   183 MB
+alone-2	PASSED    presetBrowsers                       44 checks    3.7 s   208 MB
+alone-2	PASSED    polarGlow                            12 checks    2.2 s   152 MB
+alone-2	PASSED    instrumentWorkflow                   10 checks    4.4 s   227 MB
+alone-2	PASSED    c06LoadAsk                            5 checks    0.8 s   113 MB
+alone-2	PASSED    m5Shots                               1 checks   12.3 s   275 MB
+alone-2	PASSED    pw6Interface                         30 checks   48.2 s   322 MB
+alone-2	PASSED    pw6Shots                              1 checks   13.4 s   413 MB
+alone-2	PASSED    pw8Mixer                              6 checks   12.2 s   285 MB
+alone-2	PASSED    pw8Inserts                           13 checks   25.6 s   360 MB
+alone-2	PASSED    pw8rDraw                              8 checks    3.2 s   165 MB
+alone-2	PASSED    pw8rCovered                           1 checks    1.4 s   113 MB
+alone-2	PASSED    wp3Journeys                          27 checks   32.7 s   608 MB
+alone-2	PASSED    item45                                4 checks    1.3 s   152 MB
+alone-2	PASSED    mute24                                2 checks    0.7 s   112 MB
+alone-2	PASSED    fillCommands                          8 checks    1.2 s   135 MB
+alone-2	PASSED    pw9Nav                                4 checks    4.8 s   350 MB
+alone-2	PASSED    pw9Scheme                             5 checks   15.6 s   223 MB
+alone-2	PASSED    pw9Read                               4 checks    1.3 s   128 MB
+alone-2	PASSED    pw9Storm                              2 checks    0.8 s   112 MB
+alone-2	    EXTENDED  PB-034 (measured, no gate): AUNBandEQ, an Audio Unit with 41 controls, given its settings (0.07 ms): 41 controls reported together in 82 reports, worked through in 0.00 ms
+alone-2	PASSED    pw10Meters                            1 checks    1.8 s   115 MB
+alone-2	PASSED    pw10Schemes                           1 checks    7.5 s   214 MB
+alone-2	PASSED    pw12Keys                              1 checks   10.6 s   319 MB
+alone-2	PASSED    windowFacts                           1 checks    2.1 s    11 MB
+alone-2	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" came after 114 ms; at its middle, front first: (a state of the test's own)
+alone-2	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" never came; at its middle, front first: (a state of the test's own)
+alone-2	PASSED    audioThread                           2 checks    3.1 s   160 MB
+alone-2	PASSED    pw13Mp3                               1 checks    2.1 s   274 MB
+alone-2	PASSED    pw15Pages                             5 checks   10.7 s   311 MB
+alone-2	416 checks, 0 failed, in 34 processes
+alone-2	outcomes: 34 passed
+alone-2	SECTIONS 34 / 34 PASSED
+alone-3	PASSED    dpi                                   4 checks    1.4 s   154 MB
+alone-3	PASSED    sequencer                             9 checks    1.1 s   115 MB
+alone-3	PASSED    audioDropdown                         7 checks    1.1 s   116 MB
+alone-3	PASSED    pagedViews                           28 checks    1.4 s   115 MB
+alone-3	PASSED    editorTips                            2 checks    0.9 s   116 MB
+alone-3	PASSED    tableNav                             12 checks    2.3 s   137 MB
+alone-3	PASSED    fxDeviceStandard                     20 checks    4.9 s   243 MB
+alone-3	PASSED    deviceMods                           68 checks    4.0 s   223 MB
+alone-3	PASSED    automationManagement                 13 checks    0.5 s   112 MB
+alone-3	PASSED    macFeedback                         389 checks   29.4 s   353 MB
+alone-3	PASSED    focusSweep                           19 checks   14.1 s   282 MB
+alone-3	PASSED    c07to10                               4 checks    0.9 s   112 MB
+alone-3	PASSED    modv4D                                2 checks    1.1 s   134 MB
+alone-3	PASSED    pw6Threads                            1 checks    9.2 s   157 MB
+alone-3	PASSED    pw7Look                              24 checks   18.0 s   415 MB
+alone-3	PASSED    pw8Draw                              22 checks    9.4 s   257 MB
+alone-3	PASSED    pw8rBlock                             1 checks    8.1 s   301 MB
+alone-3	PASSED    pw8rMixer                             5 checks   16.6 s   256 MB
+alone-3	PASSED    pw8rTransport                         1 checks    5.1 s   248 MB
+alone-3	PASSED    wp3Keys                               4 checks   10.3 s   183 MB
+alone-3	PASSED    keys21                                2 checks    1.6 s   129 MB
+alone-3	PASSED    patternLanes                         19 checks    1.7 s   149 MB
+alone-3	PASSED    songJumps                             8 checks    1.1 s   131 MB
+alone-3	PASSED    pw9Pages                              2 checks   23.3 s   290 MB
+alone-3	PASSED    pw9Files                              6 checks    1.6 s   254 MB
+alone-3	PASSED    pw9Keep                               1 checks    3.0 s   256 MB
+alone-3	PASSED    pw10Logo                              1 checks    4.5 s   171 MB
+alone-3	PASSED    pw10Instruments                       1 checks    1.3 s   117 MB
+alone-3	PASSED    pw11NoteTiming                        1 checks    0.5 s   112 MB
+alone-3	PASSED    pw12Seen                              1 checks    8.0 s   271 MB
+alone-3	PASSED    polarOnly                             5 checks   15.7 s   672 MB
+alone-3	PASSED    pw13Help                              2 checks    7.6 s   233 MB
+alone-3	PASSED    pw14Breaks                            1 checks    7.7 s   297 MB
+alone-3	PASSED    pw15Projects                          3 checks    7.0 s   245 MB
+alone-3	688 checks, 0 failed, in 34 processes
+alone-3	outcomes: 34 passed
+alone-3	SECTIONS 34 / 34 PASSED
+windows	PASSED    editorReproduction                    7 checks    2.7 s   160 MB
+windows	PASSED    editorPresentation                   37 checks   14.6 s   285 MB
+windows	PASSED    nativeEditors                        22 checks   16.0 s   248 MB
+windows	    NOT RUN  another display: only one display here (the owner's checklist)
+windows	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" came after 248 ms; at its middle, front first: [the system: Dock, pid 318, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1469, layer 0, 410 311 460 228] [the system: ui2_test, pid 1469, layer 0, 0 25 1280 800] (this program: pid 1469)
+windows	PASSED    nativeFloating                       16 checks    8.1 s   242 MB
+windows	    EXTENDED  (diagnostic, no gate) a plug-in's window: "unobscured" came after 314 ms; at its middle, front first: [the system: Dock, pid 318, layer 20, 0 0 1024 768] [the system: ui2_test, pid 1835, layer 0, 410 311 460 228] [the system: ui2_test, pid 1835, layer 0, 0 25 1280 800] (this program: pid 1835)
+windows	PASSED    instrumentBackgroundLoad              7 checks    3.2 s   208 MB
+windows	PASSED    expandedEditorView                   12 checks    2.3 s   187 MB
+windows	PASSED    modv4Floating                         6 checks    3.2 s   176 MB
+windows	PASSED    pw7Faults                            21 checks   37.4 s   355 MB
+windows	128 checks, 0 failed, in 8 processes
+windows	outcomes: 8 passed
+windows	SECTIONS 8 / 8 PASSED
+windows	PASSED    together                            128 checks  100.7 s   455 MB
+windows	    NOT RUN  another display: only one display here (the owner's checklist)
+windows	128 checks, 0 failed, in 1 processes
+windows	outcomes: 1 passed
+windows	SECTIONS 1 / 1 PASSED

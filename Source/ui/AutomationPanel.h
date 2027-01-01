@@ -89,7 +89,6 @@ private:
     PixButton hideBtn { "X" };   // (PW.7, POLAR) the panel's own close key
 public:
     std::function<void()> onClose;
-    bool pol() const;
     void layoutPolar();
 private:
     PixList targetList;

@@ -9,6 +9,7 @@
 // to a text file on the desktop.
 #pragma once
 
+#include "DropoutLedger.h"
 #include <JuceHeader.h>
 #include <atomic>
 #include <mutex>
@@ -29,6 +30,8 @@ public:
     void log (const juce::String& line);                     // a line in the log (time-stamped)
     void activity (const juce::String& what) { doing = what; doingSince = juce::Time::getMillisecondCounterHiRes(); }
     void tick();                                              // the window's timer: drains, summarises, watches stalls
+    std::atomic<int> audioStarts { 0 };                       // (any thread) how often the audio was started: PaulaProcessor::prepareToPlay
+    void deviceChanged();                                     // the system or the app said so: logged, with whether the audio really stopped and started
     std::function<int()> xruns;                               // the driver's dropout count (-1 = it doesn't say)
     std::function<juce::String()> describeAudio;              // the device, its rate and buffer
     std::function<juce::String()> describeSong;               // what the song holds (samples, plug-ins)
@@ -51,7 +54,7 @@ public:
     struct Holder { const char* file = nullptr; int line = 0; int64_t count = 0; double maxMs = 0, totalMs = 0; };
     std::vector<Holder> holders() const;                     // the long holders, longest first
 
-    struct Counts { int64_t blocks = 0, overruns = 0, close = 0, lockWaits = 0, stalls = 0, xruns = 0; double maxLoad = 0, avgLoad = 0, maxLockMs = 0; };
+    struct Counts { int64_t blocks = 0, overruns = 0, close = 0, lockWaits = 0, stalls = 0, xruns = 0, xrunsNear = 0, deviceChanges = 0, deviceRestarts = 0; double maxLoad = 0, avgLoad = 0, maxLockMs = 0; };
     Counts counts() const;
     void resetCounts();
 
@@ -67,7 +70,7 @@ private:
     static constexpr int kHolders = 64;
     Holder holderTable[kHolders];
     mutable std::mutex holderLock;
-    int64_t stalls = 0, xrunsSeen = -1, xrunsTotal = 0;
+    int64_t stalls = 0; DropoutLedger drops; int startsSeen = 0;
     double lastTick = 0, lastSummary = 0, doingSince = 0;
     juce::String doing, latencyShown;
     juce::StringArray recent;                                 // the last lines (for the report)

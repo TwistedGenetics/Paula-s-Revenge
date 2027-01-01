@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **114**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **123**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 151 |
+| CONFIRMED | 160 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,11 +17,11 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **114**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 49 |
+| CORRECTED | 56 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
-| OPEN | 114 |
+| OPEN | 116 |
 
 Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held for evaluation after DSP-Lab M2 / M3 (owner decision 2026-11-30); the reference implementation is on this branch. Dispositions: CONFIRMED (true of the code, fix planned) · CONFIRMED-MEASURE (pattern present; the DSP lab decides whether it's a defect) · PARTIAL · NOT-REPRODUCED (no current caller can trigger it; hardened only) · NEEDS-RUNTIME (sanitizer / soak) · BY-DESIGN (intended character).
 
@@ -221,6 +221,15 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-112](#new-112) | The first save after a restart asks whether the file was changed on another computer | M | CONFIRMED | G2 | OPEN |
 | [NEW-113](#new-113) | A new note on a track cuts the one before it dead, whatever its amp release | M | CONFIRMED | G2 | OPEN |
 | [NEW-114](#new-114) | In stepped playback the end of a release clicks | M | CONFIRMED | G2 | OPEN |
+| [NEW-115](#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | G2 | OPEN |
+| [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
+| [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-122](#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-123](#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-121](#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | G1 | CORRECTED |
+| [NEW-119](#new-119) | The whole manual was laid out again at every size the window took, with HELP shut | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-120](#new-120) | RC1's first Mac preflight failed in three parts: the encoder left behind, a wait too short, and one program holding every closed window's leavings | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-118](#new-118) | SAVE could put a song over a file that is there but can't be read | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-104](#new-104) | The animated logo between two passages isn't, on the Mac, pixel for pixel the still logo | L | CONFIRMED | G2 | OPEN |
 | [NEW-103](#new-103) | A note with a delay (EDx) and a volume (Cxx) plays at full volume: the Cxx is lost | L | CONFIRMED | G2 | OPEN |
 | [NEW-102](#new-102) | A late note (Mxx 01-7F, or GROOVE) followed by an early one (M81-FF) on the next line of its track never sounds | M | CONFIRMED | G2 | OPEN |
@@ -1889,6 +1898,78 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/engine/Player.cpp renderVoice, shapeVoice`
 - **Evidence:** PW.15, found with NEW-113: the band-limited steps are made before the VOL ENVELOPE. When a release reached nothing, the last step, at full level, came out after it. Every Amiga model and CLEAN with stepped playback on, keys and tracks alike: -20 dB, now -48. The Akai models don't step this way.
 - **Plan:** What is left of the step has the envelope's level. With NOTE RELEASE only, so saved songs stay bit for bit; the vintage stepping itself is untouched.
+
+## NEW-115
+
+**A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost** · priority M · CONFIRMED · gate G2 · **OPEN**
+
+- **Location (verified):** `Source/PluginEditor.cpp startSaving`
+- **Evidence:** PW.16, asked for by the PW.15 review. The last look before the new file takes its place compared size and date first and the contents only if those differed. Planted at each step of the save (packing, writing, checking): with another size or date the other version was kept; with the same ones it was lost, three times of three.
+- **Plan:** What the file holds (SHA-256) is taken once before anything else and compared again just before the new file takes its place. Changed: that version is kept, then the song is saved; changed again and again: nothing is saved and it says so. Between that last look and the rename there is still an instant no program can close.
+
+## NEW-116
+
+**Licences to settle before the app is given to anyone else** · priority M · CONFIRMED · gate G1 · **OPEN**
+
+- **Location (verified):** `third_party/helix-core/third_party/dnfx/dn_dsp.h; third_party/choppage/include/choppage/Akaizer.h; JUCE 8.0.4; the package`
+- **Evidence:** PW.16, found preparing the release. (1) HELIX's dn_dsp.h says its soft clip, polyBLEP saw and filter follow GPL-3.0 code by another author; only the soft clip runs in this app. (2) CHOPPAGE's Akaizer engine says it is a line-for-line port of Ben Burchett's Akaizer 1.2, recovered from its machine code. (3) JUCE in a closed app needs a JUCE licence; which one depends on what the owner earns with it. (4) The app didn't carry the notices its typefaces and libraries ask for.
+- **Plan:** (4) done: Resources/THIRD_PARTY_NOTICES.txt, put into the app. (1) to (3) are the owner's, with legal advice if he wants it: nothing is accepted or signed for him. No sound is changed for it without his word.
+
+## NEW-117
+
+**With ANTI-CLICK on, a note repeated inside its line still clicks** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)`
+- **Evidence:** PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.
+- **Plan:** Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Merged from its own branch, pw/new-117 (3fa5a54): Player::repeatTail. In the release candidate since ChatGPT's review, sent by Jamie on 31 Dec 2026, 23:02. KNOWN LIMITS, left as they are for 1.0: RET in a TABLE starts a sample again and isn't faded; a slice (Sxx) that ends with nothing after it isn't faded at its end (a bass slice -16 dBFS above 2 kHz; in a break it can't be told apart); ECx is a hard cut on purpose. The manual says all three.
+
+## NEW-122
+
+**KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/BreakPage.cpp keepSlices, soundReady; Source/engine/BreakLab.cpp labRender`
+- **Evidence:** ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.
+- **Plan:** It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.
+
+## NEW-123
+
+**The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/StandaloneApp.cpp changeListenerCallback, Source/Diagnostics.cpp`
+- **Evidence:** His RC1 report, 1 Jan 2027: 38 lines AUDIO DEVICE CHANGED, 63 driver dropouts. That line was written for every notice, MIDI devices' included, and never named the input. After a restart JUCE counts from 0 and the app left those dropouts out.
+- **Plan:** The log says AUDIO STARTED AGAIN or NOTICE, and names the input when it is another device. DIAGNOSTIC and the report give the dropouts within 2 s of a change apart, still in the total. Those after a restart count now.
+
+## NEW-121
+
+**The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `tools/gui_audit/ui2_test.cpp performance, paintAndRulerMs`
+- **Evidence:** Delivery build 53117320416 (1 Jan 2027): 22.3 ms, limit 22.2, single paints 16.8 to 39.6; the same program passed the check alone minutes later, and the same source passed twice in preflight 53114254613. Linux: the app is not slower than before the skin clean-up (10.7 against 11.8 ms). With bursts of load on purpose the check failed 20 of 72 times with nothing wrong in the app. What the Mac was busy with is not known.
+- **Plan:** Paint and measure are timed together, about equally long. The rule is unchanged (three times the measure, and 10 ms); idle on Linux the limit is 18.9 to 20.1, where the check before the clean-up had 20.9 to 22.0. Under the same load 0 of 24 failed; an app that takes twice as long fails every time.
+
+## NEW-119
+
+**The whole manual was laid out again at every size the window took, with HELP shut** · priority M · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/HelpPage.cpp resized`
+- **Evidence:** RC1's Mac preflight 53064382339 (1 Jan 2027): its sections that open or resize windows took 2 to 5 times as long as at PW.9; the program, stopped and sampled, was in HelpPage::layout under PaulaEditor::resized with HELP shut. In the app since PW.13. Linux, the whole interface test: 939 s before, 533 s with the correction alone.
+- **Plan:** HELP is laid out when it is opened, and at a new size only while it is open. ui2_test pw13Help checks that it isn't before.
+
+## NEW-120
+
+**RC1's first Mac preflight failed in three parts: the encoder left behind, a wait too short, and one program holding every closed window's leavings** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `.github/workflows/mac-preflight.yml (Hand over the programs); tools/gui_audit/pw14_tests.inl idle; tools/gui_audit/ui2_test.cpp main`
+- **Evidence:** pw13Mp3: LAME wasn't handed to the test machines; taken away on Linux, the same failure word for word. pw14Breaks: one complaint from the same cause, three because the test read the page after a fixed 60 ms; with a shorter wait Linux shows two of them, the third by the same reading. Whole test in one process: 3001 MB at 55 of 110 sections, stopped by the 3000 MB guard; every section alone at most 1018 MB; on Linux the same run stays under about 720. That the Mac's share is what the system keeps until an event ends is the likely cause, NOT SHOWN: only a Mac can show it.
+- **Plan:** The encoder goes with the programs; the test waits by the clock and then lets the page look; each section ends with the system's pool emptied. The guard's limit is unchanged. Found beside it, on Linux: pw7Drag failed about once in 13 runs, before these corrections too; its tip was the spot before's (always at another place than in a good run). It looks twice now, and brings the tip up again if a round hasn't one: 60 of 60; every round must still have the tip and pass.
+
+## NEW-118
+
+**SAVE could put a song over a file that is there but can't be read** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/PluginEditor.cpp startSaving; Source/project/FileSafe.cpp sha256Of`
+- **Evidence:** ChatGPT's review of PW.17, 31 Dec 2026: checked. With the file's contents not known from before and its date as expected, a file that couldn't be read counted as unchanged, both at the start and at the last look, and was replaced.
+- **Plan:** It isn't replaced: nothing is saved, it says so, and SAVE AS is the way on. The same when it can't be read any more just before the new one takes its place.
 
 ## NEW-104
 

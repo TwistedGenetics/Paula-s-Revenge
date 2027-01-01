@@ -235,13 +235,20 @@ private:
     PixButton numDownBtn { "NUM -" }, numUpBtn { "NUM +" };
     PixLabel  countLabel;
     PixButton gridBtn { "GRID 4" };   // (v0.92) in the title bar: the pattern's highlighted lines
+    PixButton pagePrevBtn { juce::String::fromUTF8 ("\xe2\x97\x80") }, pageNextBtn { juce::String::fromUTF8 ("\xe2\x96\xb6") };   // (PW.19) the part of the block before / after, with its number and its lines between them
+    juce::Rectangle<float> pagerArea; juce::String pagerText;
     PixButton pageViewBtn { "SCROLL" };   // (PF-004) in the title bar: how much of the block the pattern shows (FULL, 1/2, 1/4, 1/8)
     PixButton moreBtn { "MORE" };     // (UI-2, MUTATOR / POLAR) DEL, NUM -, NUM +
     juce::Rectangle<float> modernCountArea;   // (UI-2) where OF and the block count are drawn
 public:
-    std::function<void()> onGrid, onGridMenu;   // GRID: click (the next), right-click (pick)
+    std::function<void()> onGridMenu;   // GRID: its list, on a click
     void setGridLines (int g) { gridBtn.setButtonText ("GRID " + juce::String (g)); }
-    std::function<void()> onPageView, onPageViewMenu;   // VIEW: click (the next), right-click (pick; LOOP PAGE)
+    std::function<void()> onPageViewMenu;   // VIEW: its list (PW.19: a click opens it, as the arrow on it says; it stepped through them before)
+    std::function<void (int)> onPageStep;   // (PW.19) -1 / +1
+    void setPageText (const juce::String& t, bool pages) { if (t != pagerText) { pagerText = t; repaint (pagerArea.getSmallestIntegerContainer()); } pagePrevBtn.setEnabled (pages); pageNextBtn.setEnabled (pages); }
+    const juce::String& getPageText() const { return pagerText; }   // (tests, and the next two)
+    PixButton& getPagePrev() { return pagePrevBtn; }
+    PixButton& getPageNext() { return pageNextBtn; }
     void setPageViewName (const juce::String& n) { const auto t = n == "SCROLL" ? n : "VIEW " + n; if (pageViewBtn.getButtonText() != t) { pageViewBtn.setButtonText (t); resized(); repaint(); } }
     PixButton& getPageViewButton() { return pageViewBtn; }
     PixButton& getGridButton() { return gridBtn; }   // (tests)
@@ -382,7 +389,6 @@ public:
     // play it in the song (bright: in this block), a lamp lit while it sounds as heard, a ring when a note of it starts. The editor
     // feeds it (POLAR only); off, the list is as it was
     void setActivity (bool on, const prv::InstrumentUsage& usage, uint64_t sounding, uint64_t triggered);
-    bool activityShown() const { return actOn; }
     juce::String activityTooltip (int instrument) const;
 private:
     bool actOn = false;

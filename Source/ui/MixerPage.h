@@ -85,7 +85,6 @@ public:
     bool modHandle = false;
     std::function<juce::String (float total, bool first)> onModDrag;
     float yOfDb (float d) const { const auto t = troughArea(); return t.getBottom() - t.getHeight() * dbToPos (d); }   // (tests: where that level is on it)
-    bool polarFader() const;   // (PW.7) the approved strip's scale, channel and meters
     juce::Rectangle<float> modHandleArea() const;   // (tests too)
     void setMod (float lo, float hi, bool handle, float now = -1.0f)
     {
@@ -234,7 +233,6 @@ public:
     int  channelInstrument() const { return chInstrument; }   // (-1: a mixer track)
     void openEffect (int slot);
     // (mixer stage 6) the strips' inserts: all 8 shown in every strip ("+n") or as many as fit with a useful fader (LESS)
-    bool insertsOpen() const { return insOpen; }
     void setInsertsOpen (bool open);
     const prv::Player::Meters& heardMeters() const { return heard; }   // (stages 10 / 11: this frame's shared meters)
     void tickStripsWith (const prv::Player::Meters& m) { heard = m; auto live = std::exchange (outputMeter, nullptr); tickStripsNow(); outputMeter = std::move (live); }   // (tests, item 39: the strips' meters from these, the MASTER's too)
@@ -248,9 +246,8 @@ public:
     // (1-8, 9-16, ALL 16, GROUPS, the returns and the master), one app preference - never song data, never the sound
     bool fadersMode() const { return stripFaders; }
     // (PW.7, POLAR's approved mixer) 4 WIDE / 8 CHANNELS / ALL 16 with < > through the banks, COMPACT / FULL / FADERS, the picked channel's row
-    bool polar() const;
     static bool& approvedDefaults() { static bool on = true; return on; }   // (COMPACT, and 4 WIDE below 1800 pixels, until the user picks; false: FULL and 8, as PW.6 - its own tests)
-    bool compactMode() const { return polar() && ! stripFaders && stripCompact; }
+    bool compactMode() const { return ! stripFaders && stripCompact; }
     int  stripWidthNow() const;                                 // 0: 4 wide, 1: 8 channels, 2: all
     void setStripWidth (int w);                                 // (this computer's preference)
     void stepStripBank (int by);
@@ -359,7 +356,7 @@ public:
     static constexpr int kGroupsView = 3;
     static constexpr int kFirstGroupStrip = kMixTracks + kReturns + 1;   // (strips: 16 tracks, 2 returns, the master, then the 8 groups)
     bool groupsViewShown() const { return stripPage == kGroupsView; }
-    bool groupsViewAvailable() const { return polarStripTabs(); }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
+    bool groupsViewAvailable() const { return true; }   // (POLAR: GROUPS shows the groups' strips here; another skin: its GROUPS page)
     void showGroupsView (bool on);
     bool toggleGroupDest (int g, int target);      // (GROUPS view) a group's G key: to group `target`, or back to the master when it's there
     bool toggleReturnDest (int r, int target);   // (CP15 review s5) a return's G key: into that group, or back to the master
@@ -371,7 +368,6 @@ private:
     // every track's strip at once, the returns and the master the same width beside them (routing, sends and strips as before).
     // Other skins keep their TRACKS key and its two views
     PixButton stripTab[3] { PixButton ("1-8", true), PixButton ("9-16", true), PixButton ("ALL 16", true) };
-    bool polarStripTabs() const;
 public:
     void setStripView (int v);                   // 0: 1-8, 1: 9-16, 2: ALL (POLAR; another skin: 0 or 1)
     int  stripView() const { return stripPage; }
@@ -454,7 +450,6 @@ private:
     void layoutEqPolar (juce::Rectangle<int>);
     void updateEditorArea();   // shown or not (a plug-in slot of the FX page, not while picking one), its DETACH key; looks again
     void refreshFxChrome();    // the slots' names and DETACH / ATTACH
-    void layoutFxChrome (juce::Rectangle<int>& r);
     void paintSignalPath (juce::Graphics&);
 
     // strips page
@@ -603,7 +598,6 @@ private:
     void layoutStrips (juce::Rectangle<int>);
     void layoutChannel (juce::Rectangle<int>);
     void layoutEffect (juce::Rectangle<int>);
-    void layoutModsExpanded (juce::Rectangle<int> page);   // (item 1, option B)
     bool fxModsExpanded = false, fxModsExpandedNow = false;
     PixButton fxBackBtn { "< CONTROLS" };
     void updateVisibility();

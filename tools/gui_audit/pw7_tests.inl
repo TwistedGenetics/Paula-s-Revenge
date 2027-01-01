@@ -339,7 +339,8 @@
             auto rest0 = [&] (juce::Point<float> p) { juce::Desktop::getInstance().setMousePosition (ed.localPointToGlobal (p.toInt())); };   // (the real pointer: tips follow it)
             std::vector<juce::Point<float>> rests; for (float y : { 0.35f, 0.95f, 0.08f }) for (float x : { 0.5f, 0.95f, 0.05f }) for (auto& q : dials) rests.push_back (w.at (*q.k, x, y));
             auto hover = [&] (int i) { rest0 ({ 3.0f, 3.0f }); for (int k = 0; k < 4 || (k < 60 && ed.tips.isVisible()); ++k) pump (50); rest0 (rests[(size_t) i]); for (int k = 0; k < 40 && ! ed.tips.isVisible(); ++k) pump (50); };
-            for (int i = 0; i < (int) rests.size() && target < 0 && (i < 4 || tipsUp > 0); ++i) { hover (i); tipsUp += ed.tips.isVisible() ? 1 : 0; if (ed.tips.isVisible()) for (int j = 0; j < (int) dials.size(); ++j) if (ed.tips.getBounds().toFloat().contains (dials[(size_t) j].at)) { target = j; rest = i; tipWas = ed.tips.getBounds().toString(); break; } }
+            auto over = [&] (int j) { return ed.tips.isVisible() && ed.tips.getBounds().toFloat().contains (dials[(size_t) j].at); };   // (RC1's checks: looked at twice. Once in about 13 runs the tip seen first was the spot before's, late, and never came again)
+            for (int i = 0; i < (int) rests.size() && target < 0 && (i < 4 || tipsUp > 0); ++i) { hover (i); tipsUp += ed.tips.isVisible() ? 1 : 0; if (ed.tips.isVisible()) for (int j = 0; j < (int) dials.size(); ++j) if (over (j)) { hover (i); if (over (j)) { target = j; rest = i; tipWas = ed.tips.getBounds().toString(); } break; } }
             const auto tab = ed.getLocalPoint (&dk, dk.tabBounds (src).getCentre().toFloat());
             auto routes = [&] { return target < 0 ? std::vector<prv::ui::BankRouteRef>() : prv::ui::bankRoutesOn (song, 1, dials[(size_t) target].ref.target, dials[(size_t) target].ref.param); };
             int covered[2] = {}, mapped[2] = {}; const int rounds = 10;
@@ -349,7 +350,8 @@
                     ed.tips.setInterceptsMouseClicks (arm == 0, arm == 0);   // (arm 0: the correction taken out)
                     for (int n = 0; n < rounds; ++n)
                     {
-                        hover (rest); covered[arm] += ed.tips.isVisible() && ed.tips.getBounds().toFloat().contains (dials[(size_t) target].at) ? 1 : 0;
+                        for (int go = 0; go < 3 && ! over (target); ++go) hover (rest);   // (the tip up is what the round needs, not what it judges: every round must still have it)
+                        covered[arm] += over (target) ? 1 : 0;
                         const int u = pr.history.undoCount(); w.drag (tab, dials[(size_t) target].at, 12); settle();
                         const auto on = routes(); if (on.size() == 1 && on[0].source == src && pr.history.undoCount() == u + 1) { ++mapped[arm]; pr.history.undo(); ed.refreshAll(); settle(); }
                     }
@@ -424,6 +426,7 @@
                 if (! only.isEmpty() && ! only.contains (name)) return;
                 prv::ui::BankDock::wanted() = prv::ui::BankDock::Size::Balanced; for (const char* k : { "mixerWidth", "mixerCompactView", "mixerFadersView" }) prv::prefs().removeValue (k);
                 Rig r (22, W, H); auto& pr = *r.proc; auto& ed = *r.ed;
+                if (const char* sc = std::getenv ("PW7_SCHEME")) { prv::ui::scheme::Scheme q; juce::String e; const juce::File f (sc); if (prv::ui::schemefile::read (f.loadFileAsString(), q, e)) ed.applyScheme (q); else line ("   NO SCHEME: " + e); }   // (the retired skins' removal: the same pages in a palette)
                 const bool manual = juce::String (name).startsWith ("m_");   // (PF-024: the manual's figures, on its own song)
                 pr.replaceSong (std::move (*(manual ? manualSong() : pw7Song()))); pr.updateMixerEffects();
                 const int ins = prv::kAutoInstrumentBase + 1; const auto& ps = prv::builtinParams (prv::kAcidKey);

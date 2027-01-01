@@ -385,6 +385,7 @@ void HelpPage::resized()
     scrollBar = r.removeFromRight ((int) (px * 6));
     r.removeFromRight (gap);
     textArea = r;
+    if (! isVisible()) return;   // (RC1's preflight, NEW-119) the whole manual was laid out at every size the window took, with HELP shut. opened() lays it out
     layout();
     scrollTo (scroll);
 }

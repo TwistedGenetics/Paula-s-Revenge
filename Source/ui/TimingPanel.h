@@ -63,9 +63,10 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     }
     // processing
     const auto c = Diagnostics::get().counts();
-    out.push_back ({ "PROCESSING", "LOAD", juce::String (c.avgLoad * 100.0, 0) + "% AVERAGE, " + juce::String (c.maxLoad * 100.0, 0) + "% AT MOST" });
+    out.push_back ({ "PROCESSING", "LOAD", juce::String (juce::roundToInt (c.avgLoad * 100.0)) + "% AVERAGE, " + juce::String (juce::roundToInt (c.maxLoad * 100.0)) + "% AT MOST" });
     out.push_back ({ "PROCESSING", "AUDIO BLOCKS", juce::String (c.blocks) });
-    out.push_back ({ "PROCESSING", "MISSED DEADLINES", juce::String (c.overruns) + (c.close > 0 ? " (" + juce::String (c.close) + " CLOSE)" : juce::String()) + (c.xruns > 0 ? ", DEVICE XRUNS " + juce::String (c.xruns) : juce::String()) });
+    out.push_back ({ "PROCESSING", "MISSED DEADLINES", juce::String (c.overruns) + (c.close > 0 ? " (" + juce::String (c.close) + " CLOSE)" : juce::String()) + (c.xruns > 0 ? ", DEVICE XRUNS " + juce::String (c.xruns) + " (" + juce::String (c.xrunsNear) + " ROUND A DEVICE CHANGE)" : juce::String()) });
+    out.push_back ({ "PROCESSING", "DEVICE CHANGES", juce::String (c.deviceChanges) + (c.deviceChanges > 0 ? " (THE AUDIO STOPPED AND STARTED IN " + juce::String (c.deviceRestarts) + ")" : juce::String()) });
     // delay compensation: in total, each track and instrument that has some, each effect that reports some, the returns and the master
     auto& mx = pl.mixer();
     out.push_back ({ "DELAY COMPENSATION", "IN TOTAL", both (pdc) });
@@ -150,7 +151,10 @@ public:
         for (int n = firstLine; n < (int) lines.size(); ++n)
         {
             const auto& l = lines[(size_t) n];
-            if (y > (float) getHeight() - lineH) break;
+            if (y > (float) getHeight() - lineH * 2 - t.s (6))   // (Jamie, 1 Jan 2027: nothing said that LOAD and MISSED DEADLINES were further down)
+            {
+                g.setColour (t.accent); g.setFont (t.label (19)); g.drawText ("SCROLL DOWN: " + juce::String ((int) lines.size() - n) + " MORE LINES (PROCESSING, DELAY COMPENSATION)", juce::Rectangle<float> (t.s (16), (float) getHeight() - lineH - t.s (6), (float) getWidth() - t.s (32), lineH), juce::Justification::centredLeft); break;
+            }
             if (l.section != section)
             {
                 section = l.section;

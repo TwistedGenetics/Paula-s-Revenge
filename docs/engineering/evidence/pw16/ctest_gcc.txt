@@ -1,0 +1,55 @@
+ 1/53 Test  #1: lab.smoke ........................   Passed    0.00 sec
+ 2/53 Test  #2: lab.calibrate ....................   Passed    1.82 sec
+ 3/53 Test  #3: lab.gate .........................   Passed   13.24 sec
+ 4/53 Test  #4: files.robustness .................   Passed   72.49 sec
+ 5/53 Test  #5: engine.drumlab ...................   Passed  166.22 sec
+ 6/53 Test  #6: engine.drumlabfile ...............   Passed   17.72 sec
+ 7/53 Test  #7: engine.pw14 ......................   Passed  102.40 sec
+ 8/53 Test  #8: engine.pw15 ......................   Passed   16.61 sec
+ 9/53 Test  #9: engine.pw16 ......................***Not Run   0.00 sec
+10/53 Test #10: files.project ....................   Passed   11.70 sec
+11/53 Test #11: engine.mp3 .......................   Passed    1.31 sec
+12/53 Test #12: app.processor ....................   Passed   58.50 sec
+13/53 Test #13: app.pb002 ........................   Passed    1.21 sec
+14/53 Test #14: app.pb004 ........................   Passed    0.15 sec
+15/53 Test #15: app.new022 .......................   Passed    0.04 sec
+16/53 Test #16: app.new030 .......................   Passed    0.04 sec
+17/53 Test #17: app.new030lifetime ...............   Passed    1.46 sec
+18/53 Test #18: app.tablepreview .................   Passed    0.11 sec
+19/53 Test #19: app.stack512 .....................   Passed    0.02 sec
+20/53 Test #20: app.tablepublish .................   Passed    0.64 sec
+21/53 Test #21: app.tb6browse ....................   Passed    0.69 sec
+22/53 Test #22: app.monitor ......................   Passed    0.46 sec
+23/53 Test #23: app.mf007taps ....................   Passed    0.18 sec
+24/53 Test #24: app.mftelemetry ..................   Passed    0.42 sec
+25/53 Test #25: profile.new030holds ..............   Passed    0.89 sec
+26/53 Test #26: study.pb008sr ....................   Passed    1.23 sec
+27/53 Test #27: study.new029 .....................   Passed    0.68 sec
+28/53 Test #28: profile.lockholds ................   Passed    2.09 sec
+29/53 Test #29: profile.aud018 ...................   Passed   23.40 sec
+30/53 Test #30: profile.activetail ...............   Passed   22.37 sec
+31/53 Test #31: profile.endguard .................   Passed   15.54 sec
+32/53 Test #32: profile.audition .................   Passed   28.10 sec
+33/53 Test #33: profile.fxcost ...................   Passed   69.99 sec
+34/53 Test #34: profile.new027 ...................   Passed    4.89 sec
+35/53 Test #35: profile.matrix ...................   Passed   78.53 sec
+36/53 Test #36: profile.modcap16 .................   Passed    1.00 sec
+37/53 Test #37: profile.modcap32 .................   Passed    1.44 sec
+38/53 Test #38: profile.modcap64 .................   Passed    2.17 sec
+39/53 Test #39: profile.modbank ..................   Passed   21.68 sec
+40/53 Test #40: profile.studio ...................   Passed   25.60 sec
+41/53 Test #41: engine.firstuse ..................   Passed   11.91 sec
+42/53 Test #42: instruments.integration ..........   Passed    9.89 sec
+43/53 Test #43: beta.journeys ....................   Passed  113.49 sec
+44/53 Test #44: drums.rehit ......................   Passed   37.89 sec
+45/53 Test #45: engine.notetiming ................   Passed    1.46 sec
+46/53 Test #46: heritage.baseline ................   Passed    2.93 sec
+47/53 Test #47: engine.all .......................   Passed  621.28 sec
+48/53 Test #48: engine.helix .....................   Passed   67.29 sec
+49/53 Test #49: engine.tg101 .....................   Passed    1.03 sec
+50/53 Test #50: engine.ring ......................   Passed  172.67 sec
+51/53 Test #51: engine.studio ....................   Passed   34.08 sec
+52/53 Test #52: engine.audit .....................   Passed    2.27 sec
+53/53 Test #53: engine.modext ....................   Passed  152.10 sec
+98% tests passed, 1 tests failed out of 53
+	  9 - engine.pw16 (Not Run)

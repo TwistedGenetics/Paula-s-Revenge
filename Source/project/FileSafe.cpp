@@ -85,6 +85,7 @@ juce::String sha256Of (const void* data, size_t n) { Sha256 s; s.add (data, n); 
 juce::String sha256Of (const juce::String& t) { return sha256Of (t.toRawUTF8(), t.getNumBytesAsUTF8()); }
 juce::String sha256Of (const juce::File& f, const StopFn& stop)
 {
+    if (auto& h = filesafe::faultHook(); h && h ("fingerprint", f)) return {};   // (tests)
     juce::FileInputStream in (f);
     if (! in.openedOk()) return {};
     juce::HeapBlock<char> b (1 << 18);

@@ -33,13 +33,15 @@ struct StretchSettings
     // AKAIZER only: the cycle length is in the material's own samples (as in the original)
     int    cycleFreq = 0;         // grains per second; 0 = linked (41000 / cycle length)
     bool   stereoQuirk = true;    // process stereo interleaved, as the original does
+    // (PW.19 review, B) AKAIZER without stereoQuirk: only these samples of the result - exactly the ones the whole would have there - and no more work than they take. count 0: all
+    size_t first = 0, count = 0;
 };
 
 // ---- the Akaizer routine itself (exact, on 16-bit interleaved samples)
 int akaizerRound (double x);                 // round half to even (VB6 CInt)
 int akaizerLinkedFreq (int cycleLength);     // 41000 / cycle length, rounded
 std::vector<int16_t> akaizerStretch (const std::vector<int16_t>& interleaved, int channels, double sampleRate,
-                                     double stretchPercent, int cycleLength, int cycleFreq);
+                                     double stretchPercent, int cycleLength, int cycleFreq, size_t first = 0, size_t count = 0);   // (count: only those words of it, 0 past its end)
 
 // Process one or two channels with the same cycle boundaries.
 std::vector<std::vector<float>> cyclicStretch (const std::vector<std::vector<float>>& channels, const StretchSettings&);

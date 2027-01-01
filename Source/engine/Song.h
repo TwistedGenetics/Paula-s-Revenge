@@ -267,6 +267,7 @@ struct Phrase
 
 // (item 34) an instrument's Drum Lab kit, copied with it as its sample is. Defined in DrumLab.cpp: a kit holds a Song
 struct DrumKit;
+struct BreakLabState;   // (BreakLab.h)
 struct KitRef
 {
     KitRef() noexcept; ~KitRef(); KitRef (const KitRef&); KitRef& operator= (const KitRef&); KitRef (KitRef&&) noexcept; KitRef& operator= (KitRef&&) noexcept;
@@ -438,6 +439,7 @@ struct Instrument
     int  midiDelayMs = 0;                   // -50..+200: later MIDI, or (negative) later audio
     int  midiCC[kInstrumentKnobs] { 74, 71, 73, 10 };   // the CCs knobs L, Q, H, W send (128 + n: the GEAR's parameter n)
     int  midiGear = 0;                      // GEAR (GearMaps.h): the synth on the other end, its controls by name; 0 = NONE
+    std::shared_ptr<const BreakLabState> lab;   // (PW.19) what BREAK LAB keeps beside its sample: never heard by itself, never changed in place (a change makes a new one). Saved with the song (BLAB, optional: an earlier build passes it over)
     std::shared_ptr<const RomBank> rom;     // ROM (v0.77): its tones' samples - shared, never changed in place (a change makes a new bank)
     bool midiClock = false;                 // send MIDI clock and start / stop to the device
     bool isMidiOut() const { return plugin && midiOut; }
@@ -473,6 +475,9 @@ struct Instrument
     // other note of it still sounding (a sample's fades out in 5 ms; a synth's gets its note-off), so tails never overlap. false = POLY,
     // as every instrument always played. A song with one: the REQUIRED chunk IMNO (v43)
     bool mono = false;
+    // (after RC1, Jamie 1 Jan 2027) ANTI-CLICK for this instrument alone: 0 as the song (every instrument until its owner chooses), 1 OFF, 2 on at 1 ms, 3 on at 2 ms. It is the sound that is CUT that
+    // goes by it, whatever cuts it: a bass can fade while the drums stop dead. A song with one: the REQUIRED chunk IACK
+    uint8_t antiClick = 0;
     // (Production Workflow item 29) OUT: the level leaving the instrument, after its EQ and effects - what VOL can't be, as VOL sets how hard
     // its sound goes into them (drive, compression). dB, -60 (the bottom: silent) .. +12; 0 = unity, every instrument's to start with, so
     // a song from before plays exactly as it did. A song with one off 0 dB: the REQUIRED chunk IOUT (v43)
@@ -605,6 +610,9 @@ struct Song
     // can a track be shut at all as the song is (its fader, a group, automation or a knob that moves one)? When in doubt, yes. If none can, earlier builds play it the very same
     bool gritCanMatter() const;
     bool usesPlayChoices() const { return antiClick != 0 || (gritShut && gritCanMatter()); }   // (an earlier build would play it another way)
+    int  antiClickOf (int i) const { const int own = i >= 0 && i < (int) instruments.size() ? (int) instruments[(size_t) i].antiClick : 0; return own == 0 ? (int) antiClick : std::min (own - 1, 2); }   // (ms; 0 off)
+    int  antiClickMost() const { int m = antiClick; for (const auto& in : instruments) m = std::max (m, std::min ((int) in.antiClick - 1, 2)); return m; }
+    bool usesInstrumentAntiClick() const { for (const auto& in : instruments) if (in.antiClick != 0) return true; return false; }   // (an earlier build would play it another way)
     void newSongChoices();   // a new song's: called where one is made, never for one that is opened
     bool usesLateLevel() const;
     bool usesNoteTiming() const
@@ -714,7 +722,8 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool usesBreakLab() const { for (const auto& in : instruments) if (in.lab != nullptr && in.hasData()) return true; return false; }   // (BLAB)
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

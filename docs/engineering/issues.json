@@ -13,7 +13,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "OUTSTANDING",
-   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-5 (S950/S1000 receive, an instrument replaced in place, STRETCH off / kept) corrected 29 Dec 2026 (PW.11, Linux): made outside the lock, changed over inside, the old freed after it. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration."
+   "class_note": "1: the long lock holders found in the 2026-11 scan are gone (QA-002 measures every hold). Beta 2 (RELIABILITY_BETA2 section 3): a measured ranking found RENDER WAV / BOUNCE / RESAMPLE copying the whole song inside the lock (20-57 ms audio waits on a 184 MB song) - the copy is now outside the lock (integration/beta-2); rank 2 corrected (checkpoint 2: replaceSong no longer resets the old effects it swaps out - audio wait 2.6-2.8 ms -> below 1 ms); ranks 3-5 (S950/S1000 receive, an instrument replaced in place, STRETCH off / kept) corrected 29 Dec 2026 (PW.11, Linux): made outside the lock, changed over inside, the old freed after it. Measured natively in CI from checkpoint 2 (ctest label profile). PR-AUD-018 study: waits under CPU saturation are lock-holder / waiter preemption (RELIABILITY_BETA2 section 7). Not resolved: field data still needed. The RT sweep shows no other blocking lock on the audio thread (0 mutex locks). Checkpoint 8 review s16: stage 0 encouraging but not fully accepted (one-block adoption missed under contention); stage 1 per-category audit of the withLock sites and the Player::previewTable const_cast before stage 2; no migration without review and owner approval; try-lock stays rejected. Checkpoint 10, on the owner's approval (10 Dec 2026): the previewTable alternative is applied (triggerNote's ownTable: the TABLE preview no longer writes the song; engine test: the preview identical with the table on or off, the switch untouched); for the independent review. Not a migration. Checkpoint 10 review (10 Dec): lifetime, concurrency and regression evidence required before packaging; supplied (BETA_3_1_TEST_BUILD_3.md s3: the change is the old expression for the preview's cell, statement for statement; app.tablepreview, TSan clean with a planted-race control); in Test Build 3 (row 11). Owner, 11 Dec 2026 (Test Build 3, macOS; TB4 brief s1): row 11 'TABLE preview correction' PASS. PR-AUD-001 itself stays open; no stage 2 or migration. Owner's long session, RC1 (8b18a55b2de7), 1 Jan 2027, over 4 hours, 16 tracks, 11 plug-in instruments, 12 plug-in effects, 512 samples at 44.1 kHz: 1,302,005 blocks, load 25% on average and 118% at most, 2 blocks late (project loading, 11.65 of 11.61 ms; later, 13.69), 0 waits for the song's lock, 15 window stalls. The driver counted 63 dropouts; ChatGPT, from his report: 60 in the same second as a device change event, 2 within two seconds of one, 1 with the 118% block; 38 events. So this item's own subject, the lock, cost nothing in that session. What the events were isn't known (PW19_REPORT.md s7). No further long session is asked for."
   },
   {
    "id": "PR-AUD-002",
@@ -768,8 +768,8 @@
    "gate": "G4",
    "status": "OPEN",
    "fix": "",
-   "class": "OUTSTANDING",
-   "class_note": "3: LOW-END CHECK meter decays per block, so its speed depends on block size; display only (no audio)."
+   "class": "CORRECTED",
+   "class_note": "PW.16 (31 Dec 2026, Linux): LOW-END CHECK's old peak slips away by the time gone, at the speed it had with 512-sample blocks at 48 kHz; the same for blocks of 32 to 2048 at 48 and 96 kHz (engine.pw16). Display only, no audio. Natively in run 53132941175. Owner: PASS, RC1 check 6 (1 Jan 2027)."
   },
   {
    "id": "PR-DSP-022",
@@ -1888,8 +1888,8 @@
    "gate": "G2",
    "status": "IN-PROGRESS",
    "fix": "Tests/data/golden_v37.prv frozen (PRV_WRITE_GOLDEN=1 prv_file_test). FileTest COMPAT-001 checks both: the frozen file read and written again is byte-identical (semantic and byte-level compatibility), and the same song built on each platform writes the frozen bytes. The first version of the second check failed on macOS only (CI 46529363326): traced to the test's own a * b + c values being fused (FMA) by clang on Apple Silicon - reproduced on Linux with -mfma -ffp-contract=fast, gone with exact binary-fraction values (evidence/golden_crossplatform.txt). Earlier versions: outstanding (see plan).",
-   "class": "OUTSTANDING",
-   "class_note": "4: v37 frozen; since PW.15 (30 Dec 2026) also files written by PW.8, PW.9, PW.11, PW.12, PW.13 and PW.14 themselves (Tests/data/frozen): engine.pw15 reads each, writes it again to the byte and plays it. Left: v1 to v36, from before the beta."
+   "class": "CORRECTED",
+   "class_note": "4: complete, PW.16 (31 Dec 2026, Linux): a song file for every format 1 to 49. 1 to 42 written by each format's last commit, compiled from this repository's history, with what that build's own reader read back beside it (Tests/data/frozen/old; engine.pw16: every value compared, saved again, played; evidence/pw16/old_formats.md), 37 being golden_v37.prv; 43 to 49 by the delivered builds (engine.pw15). The old builds' sound isn't compared: it was changed on purpose since."
   },
   {
    "id": "NEW-015",
@@ -2308,7 +2308,7 @@
    "gate": "G2",
    "status": "OPEN",
    "fix": "Test Build 6, D3 (approved with restrictions): the song's SMOOTH FX MOVES switch (on for new songs; off for a song from before that moves such a control; v41 bit 3). FILTER (TB6 Checkpoint 5), DELAY (Checkpoint 6) and DRIVE (Checkpoint 7) glide their moved controls across the block (each its own rule; DELAY's TIME glide and DRIVE's BITS / RATE stepping kept); legacy renders bit-identical (hashes written before each change); block steps' high-frequency energy 0.046 x (FILTER), ~0 (DELAY MIX), 0.042 x (DRIVE). Checkpoint 8: COMPRESSOR (THRESH, RATIO, MAKEUP, MIX), REVERB (SIZE, DAMP, WIDTH, MIX) and CHORUS (DEPTH, DELAY, FEEDBACK, MIX) glide too (block steps 0.000-0.001 x), and the studio reverbs, modulation effects and FREQ SHIFTER follow moves in 1 ms ramps with their decays, dampings and cuts gliding (reverb sizes and pre-delays, FREEZE, THRU-ZERO, SPRINGS, STAGES and modes kept); legacy renders 67 / 67 bit-identical. Linux only; DSP-Lab and native not yet; owner confirmation pending.",
-   "class": "DECISION",
+   "class": "CORRECTED",
    "class_note": "Test Build 6: D3 approved with restrictions (TB6 Checkpoint 1 review, 13 Dec 2026) - parameter-specific smoothing for enhanced modulation only, legacy playback kept, DSP-Lab validation; FILTER / DELAY / DRIVE (TB6 Checkpoints 5-7) and COMPRESSOR / REVERB / CHORUS with the studio reverbs, modulation effects and FREQ SHIFTER (TB6 Checkpoint 8) done under SMOOTH FX MOVES; WP15: TAPE ECHO / MULTI-TAP TONE and COMPRESSOR KNEE, the last stepping continuous controls the per-control FX matrix found (tb6_inventory/FX_CAPABILITY_MATRIX.md: what is left unchanged and why); legacy renders proven unchanged (67 / 67); owner confirmation pending."
   },
   {
@@ -2603,7 +2603,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending."
+   "class_note": "PW.14, after ChatGPT's review (30 Dec 2026): every export starts from PaulaProcessor::renderOptions() and is made in buffers of the sound card's own size - as long in time at another sample rate, 1024 when no sound card has run. engine.pw14: the WAV is what is heard to within 24 bits (automation, 28 modulation banks, synths, plug-in stand-ins, nested groups, returns, a plug-in 3000 samples late; buffers of 64 to 2048; 44.1 and 48 kHz); before, up to full scale apart. NOT buffer-independent: another buffer size moves both alike; that is the exact modulation timing study. Linux; native and owner confirmation pending. Owner: PASS, PW.15 studio test 15 (31 Dec 2026)."
   },
   {
    "id": "NEW-109",
@@ -2617,7 +2617,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux; native pending: the next build."
+   "class_note": "PW.14, after its studio build (30 Dec 2026): by the clock; ui2_test pw14Choices with sleeps of 9 ms (over 300 ms before the correction, by the same arithmetic). Linux, and natively in run 52887198344 (31 Dec 2026)."
   },
   {
    "id": "NEW-110",
@@ -2631,7 +2631,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 7 and ui2_test pw15Projects (real hosted test plug-ins; NEW, LOAD, back and forth). Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 4 (31 Dec 2026)."
   },
   {
    "id": "NEW-111",
@@ -2645,7 +2645,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Pages (Linux can only show the shapes are right; the Mac has to confirm). Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Pages. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-112",
@@ -2659,7 +2659,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Projects, wp3. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): ui2_test pw15Projects, wp3. Linux, and natively in run 52887198344 (31 Dec 2026). Owner confirmation pending."
   },
   {
    "id": "NEW-113",
@@ -2673,7 +2673,7 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."
   },
   {
    "id": "NEW-114",
@@ -2687,7 +2687,133 @@
    "status": "OPEN",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux; native and owner confirmation pending."
+   "class_note": "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."
+  },
+  {
+   "id": "NEW-115",
+   "title": "A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost",
+   "priority": "M",
+   "location": "Source/PluginEditor.cpp startSaving",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.16, asked for by the PW.15 review. The last look before the new file takes its place compared size and date first and the contents only if those differed. Planted at each step of the save (packing, writing, checking): with another size or date the other version was kept; with the same ones it was lost, three times of three.",
+   "plan": "What the file holds (SHA-256) is taken once before anything else and compared again just before the new file takes its place. Changed: that version is kept, then the song is saved; changed again and again: nothing is saved and it says so. Between that last look and the rename there is still an instant no program can close.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6."
+  },
+  {
+   "id": "NEW-116",
+   "title": "Licences to settle before the app is given to anyone else",
+   "priority": "M",
+   "location": "third_party/helix-core/third_party/dnfx/dn_dsp.h; third_party/choppage/include/choppage/Akaizer.h; JUCE 8.0.4; the package",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.16, found preparing the release. (1) HELIX's dn_dsp.h says its soft clip, polyBLEP saw and filter follow GPL-3.0 code by another author; only the soft clip runs in this app. (2) CHOPPAGE's Akaizer engine says it is a line-for-line port of Ben Burchett's Akaizer 1.2, recovered from its machine code. (3) JUCE in a closed app needs a JUCE licence; which one depends on what the owner earns with it. (4) The app didn't carry the notices its typefaces and libraries ask for.",
+   "plan": "(4) done: Resources/THIRD_PARTY_NOTICES.txt, put into the app. (1) to (3) are the owner's, with legal advice if he wants it: nothing is accepted or signed for him. No sound is changed for it without his word.",
+   "gate": "G1",
+   "status": "OPEN",
+   "fix": "",
+   "class": "DECISION",
+   "class_note": "For the owner before anyone else is given the app; not a hindrance to his own use (PW.16). The notices are in the app now."
+  },
+  {
+   "id": "NEW-117",
+   "title": "With ANTI-CLICK on, a note repeated inside its line still clicks",
+   "priority": "M",
+   "location": "Source/engine/Player.cpp tickCommand (E9x), tickEffects (the R roll)",
+   "disposition": "CONFIRMED",
+   "evidence": "PB-008's length study, 31 Dec 2026: E9x and the R roll set the sample back to its start themselves, not through a new note, so no fade of any length reaches what they cut: -23 dBFS above 2 kHz at 0.2 to 2 ms. With the same 1 ms fade on them: -47. ECx, a cut inside the line, isn't faded either (-17); whether it should be is a question for the review.",
+   "plan": "Proposed: the song's own ANTI-CLICK covers E9x and R as it covers notes; CLEAN only, off in saved songs as now. Merged from its own branch, pw/new-117 (3fa5a54): Player::repeatTail. In the release candidate since ChatGPT's review, sent by Jamie on 31 Dec 2026, 23:02. KNOWN LIMITS, left as they are for 1.0: RET in a TABLE starts a sample again and isn't faded; a slice (Sxx) that ends with nothing after it isn't faded at its end (a bass slice -16 dBFS above 2 kHz; in a break it can't be told apart); ECx is a hard cut on purpose. The manual says all three.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Natively in run 53132941175 (1 Jan 2027). Owner: PASS, RC1 check 8 (1 Jan 2027): 'Really clicks with off, and gets better at 1ms'."
+  },
+  {
+   "id": "NEW-122",
+   "title": "KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory",
+   "priority": "M",
+   "location": "Source/ui/BreakPage.cpp keepSlices, soundReady; Source/engine/BreakLab.cpp labRender",
+   "disposition": "CONFIRMED",
+   "evidence": "ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.",
+   "plan": "It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 1 Jan 2027; not on a Mac yet."
+  },
+  {
+   "id": "NEW-123",
+   "title": "The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one",
+   "priority": "L",
+   "location": "Source/StandaloneApp.cpp changeListenerCallback, Source/Diagnostics.cpp",
+   "disposition": "CONFIRMED",
+   "evidence": "His RC1 report, 1 Jan 2027: 38 lines AUDIO DEVICE CHANGED, 63 driver dropouts. That line was written for every notice, MIDI devices' included, and never named the input. After a restart JUCE counts from 0 and the app left those dropouts out.",
+   "plan": "The log says AUDIO STARTED AGAIN or NOTICE, and names the input when it is another device. DIAGNOSTIC and the report give the dropouts within 2 s of a change apart, still in the total. Those after a restart count now.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 1 Jan 2027; not on a Mac yet. What the events were stays open (PR-AUD-001)."
+  },
+  {
+   "id": "NEW-121",
+   "title": "The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms",
+   "priority": "M",
+   "location": "tools/gui_audit/ui2_test.cpp performance, paintAndRulerMs",
+   "disposition": "CONFIRMED",
+   "evidence": "Delivery build 53117320416 (1 Jan 2027): 22.3 ms, limit 22.2, single paints 16.8 to 39.6; the same program passed the check alone minutes later, and the same source passed twice in preflight 53114254613. Linux: the app is not slower than before the skin clean-up (10.7 against 11.8 ms). With bursts of load on purpose the check failed 20 of 72 times with nothing wrong in the app. What the Mac was busy with is not known.",
+   "plan": "Paint and measure are timed together, about equally long. The rule is unchanged (three times the measure, and 10 ms); idle on Linux the limit is 18.9 to 20.1, where the check before the clean-up had 20.9 to 22.0. Under the same load 0 of 24 failed; an app that takes twice as long fails every time.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Seen on the Mac, runs 53129725241 and 53132941175, 1 Jan 2027."
+  },
+  {
+   "id": "NEW-119",
+   "title": "The whole manual was laid out again at every size the window took, with HELP shut",
+   "priority": "M",
+   "location": "Source/ui/HelpPage.cpp resized",
+   "disposition": "CONFIRMED",
+   "evidence": "RC1's Mac preflight 53064382339 (1 Jan 2027): its sections that open or resize windows took 2 to 5 times as long as at PW.9; the program, stopped and sampled, was in HelpPage::layout under PaulaEditor::resized with HELP shut. In the app since PW.13. Linux, the whole interface test: 939 s before, 533 s with the correction alone.",
+   "plan": "HELP is laid out when it is opened, and at a new size only while it is open. ui2_test pw13Help checks that it isn't before.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Seen on the Mac, preflight 53114254613, 1 Jan 2027."
+  },
+  {
+   "id": "NEW-120",
+   "title": "RC1's first Mac preflight failed in three parts: the encoder left behind, a wait too short, and one program holding every closed window's leavings",
+   "priority": "H",
+   "location": ".github/workflows/mac-preflight.yml (Hand over the programs); tools/gui_audit/pw14_tests.inl idle; tools/gui_audit/ui2_test.cpp main",
+   "disposition": "CONFIRMED",
+   "evidence": "pw13Mp3: LAME wasn't handed to the test machines; taken away on Linux, the same failure word for word. pw14Breaks: one complaint from the same cause, three because the test read the page after a fixed 60 ms; with a shorter wait Linux shows two of them, the third by the same reading. Whole test in one process: 3001 MB at 55 of 110 sections, stopped by the 3000 MB guard; every section alone at most 1018 MB; on Linux the same run stays under about 720. That the Mac's share is what the system keeps until an event ends is the likely cause, NOT SHOWN: only a Mac can show it.",
+   "plan": "The encoder goes with the programs; the test waits by the clock and then lets the page look; each section ends with the system's pool emptied. The guard's limit is unchanged. Found beside it, on Linux: pw7Drag failed about once in 13 runs, before these corrections too; its tip was the spot before's (always at another place than in a good run). It looks twice now, and brings the tip up again if a round hasn't one: 60 of 60; every round must still have the tip and pass.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Seen on the Mac, preflight 53114254613, 1 Jan 2027: 1896 of 1896, the whole test in one program at 1398 MB (it was over 3000)."
+  },
+  {
+   "id": "NEW-118",
+   "title": "SAVE could put a song over a file that is there but can't be read",
+   "priority": "M",
+   "location": "Source/PluginEditor.cpp startSaving; Source/project/FileSafe.cpp sha256Of",
+   "disposition": "CONFIRMED",
+   "evidence": "ChatGPT's review of PW.17, 31 Dec 2026: checked. With the file's contents not known from before and its date as expected, a file that couldn't be read counted as unchanged, both at the start and at the last look, and was replaced.",
+   "plan": "It isn't replaced: nothing is saved, it says so, and SAVE AS is the way on. The same when it can't be read any more just before the new one takes its place.",
+   "gate": "G1",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "PW.18 (31 Dec 2026, Linux): ui2_test pw15Projects, three ways of not being readable; the code before replaces the file in the one known by its date alone."
   },
   {
    "id": "NEW-104",
@@ -3051,7 +3177,7 @@
    "status": "OPEN",
    "fix": "pw/wp3-storage (projects and archives)",
    "class": "CORRECTED",
-   "class_note": "PW.14 (30 Dec 2026): in an ordinary song CHOPPAGE's page names a break that isn't there and offers FIND IT, and USE THE ONE FOUND for one of the same name beside the song; its chops go with it. Another file playing in its place is named. Measured again: a song just opened plays silence for a missing break; the other file came in only through a preset or CHOPPAGE's UNDO. Playback of saved songs unchanged. Its files were changed a little (Session.cpp), so ChatGPT's review is asked for. ui2_test pw14Breaks. Linux; native and owner confirmation pending."
+   "class_note": "PW.14 (30 Dec 2026): in an ordinary song CHOPPAGE's page names a break that isn't there and offers FIND IT, and USE THE ONE FOUND for one of the same name beside the song; its chops go with it. Another file playing in its place is named. Measured again: a song just opened plays silence for a missing break; the other file came in only through a preset or CHOPPAGE's UNDO. Playback of saved songs unchanged. Its files were changed a little (Session.cpp), so ChatGPT's review is asked for. ui2_test pw14Breaks. Linux; native and owner confirmation pending. Owner: PASS, PW.15 studio test 12 to 14 (31 Dec 2026)."
   },
   {
    "id": "NEW-078",

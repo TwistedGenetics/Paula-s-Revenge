@@ -172,7 +172,7 @@ feedback::Session NotesPanel::sessionNow() const
     s.when = juce::Time::getCurrentTime().formatted ("%d %b %Y %H:%M");
     s.build = juce::String ("Twisted Tracker ") + JucePlugin_VersionString + (prv::buildLabel().isEmpty() ? juce::String() : "-" + prv::buildLabel());
     s.platform = juce::SystemStats::getOperatingSystemName();
-    s.skin = Theme::skinName (Theme::skin.id);
+    s.skin = "POLAR";
     s.song = juce::String (proc.song.name);
     return s;
 }
@@ -463,44 +463,37 @@ bool NotesPanel::keyPressed (const juce::KeyPress& k)
 
 void NotesPanel::resized()
 {
-    const bool mod = modern::appliesTo (*this);
     const float px = Theme::px;
-    const float u = mod ? modern::live().s (1) : px;
-    const bool pol = mod && modern::live().polar();   // (PW.7: SONG NOTES as approved - a heading, keys as wide as their words, the text)
-    closeBtn.setButtonText (pol && ! feedback ? "BACK TO PATTERN" : "CLOSE");
-    auto r = getLocalBounds().toFloat().reduced (pol ? u * 8 : mod ? u * 12 : px * 3);
-    auto top = r.removeFromTop (pol ? u * 32 : mod ? u * 40 : px * 13);
-    const float gap = mod ? u * 8 : px * 2;
-    auto key = [&] (PixButton& b, float chars) { const float w = pol ? (float) modern::polar::keyW (modern::live(), b.getButtonText()) : mod ? u * (chars * 11 + 28) : PixelFont::textWidth (b.getButtonText(), px) + px * 6; b.setBounds (top.removeFromLeft (w).toNearestInt()); top.removeFromLeft (gap); };
-    closeBtn.setBounds (top.removeFromRight (pol ? (float) modern::polar::keyW (modern::live(), closeBtn.getButtonText()) : mod ? u * 96 : PixelFont::textWidth ("CLOSE", px) + px * 6).toNearestInt());
+    const float u = modern::live().s (1);
+    closeBtn.setButtonText (! feedback ? "BACK TO PATTERN" : "CLOSE");
+    auto r = getLocalBounds().toFloat().reduced (u * 8);
+    auto top = r.removeFromTop (u * 32);
+    const float gap = u * 8;
+    auto key = [&] (PixButton& b, float chars) { const float w = (float) modern::polar::keyW (modern::live(), b.getButtonText()); b.setBounds (top.removeFromLeft (w).toNearestInt()); top.removeFromLeft (gap); };
+    closeBtn.setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), closeBtn.getButtonText())).toNearestInt());
     top.removeFromRight (gap);
-    if (pol)
-    {
-        for (auto* b : { &feedbackTab, &songTab }) { b->setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), b->getButtonText())).toNearestInt()); top.removeFromRight (u * 4); }
-        if (! feedback) { copyBtn.setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), copyBtn.getButtonText())).toNearestInt()); }
-        titleArea = top;
-    }
-    else { titleArea = {}; key (songTab, 10); key (feedbackTab, 20); }
+    for (auto* b : { &feedbackTab, &songTab }) { b->setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), b->getButtonText())).toNearestInt()); top.removeFromRight (u * 4); }
+    if (! feedback) { copyBtn.setBounds (top.removeFromRight ((float) modern::polar::keyW (modern::live(), copyBtn.getButtonText())).toNearestInt()); }
+    titleArea = top;
     r.removeFromTop (gap);
     if (feedback)
     {
-        top = r.removeFromTop (mod ? u * 36 : px * 13);
+        top = r.removeFromTop (u * 36);
         key (bugBtn, 5); key (featureBtn, 9); key (guiBtn, 5); key (imageBtn, 9); key (captureBtn, 7);
         r.removeFromTop (gap);
         copyBtn.setVisible (true);
         // (item 45) along the bottom: COPY ALL, EXPORT TEXT and EXPORT FEEDBACK ZIP; above them the notebook's place; the entry's images at the right
-        top = r.removeFromBottom (mod ? u * 40 : px * 14);
+        top = r.removeFromBottom (u * 40);
         key (copyBtn, 8); key (exportBtn, 11);
         zipBtn.setBounds (top.toNearestInt());
         r.removeFromBottom (gap);
-        hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
+        hintArea = r.removeFromBottom (u * 48).toNearestInt();
         stripArea = r.removeFromRight (std::max (220.0f, r.getWidth() * 0.26f)).toNearestInt();
         r.removeFromRight (gap);
     }
     else
     {
-        if (! pol) { top = r.removeFromTop (mod ? u * 36 : px * 13); key (copyBtn, 8); r.removeFromTop (gap); }
-    }
+        }
     board.clear();
     copyBtn.setVisible (compare == nullptr);
     box.setVisible (compare == nullptr);
@@ -539,7 +532,7 @@ void NotesPanel::resized()
         }
         else
         {
-            hintArea = r.removeFromBottom (mod ? u * 48 : px * 20).toNearestInt();
+            hintArea = r.removeFromBottom (u * 48).toNearestInt();
             if (link.text.isNotEmpty())
             {
                 auto s = r.removeFromTop (k * 64); r.removeFromTop (gap);
@@ -557,7 +550,7 @@ void NotesPanel::resized()
     if (viewer != nullptr) viewer->setBounds (getLocalBounds());
     // large, plain text in the skin's own colours
     const auto& sk = Theme::skin;
-    box.setFont (mod ? modern::live().mono (18.0f) : juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), std::max (15.0f, px * 9.0f), juce::Font::plain)));
+    box.setFont (modern::live().mono (18.0f));
     box.setColour (juce::TextEditor::backgroundColourId, sk.bg);
     box.setColour (juce::TextEditor::textColourId, sk.text);
     box.setColour (juce::TextEditor::highlightColourId, sk.hot.withAlpha (0.4f));
@@ -586,7 +579,6 @@ void NotesPanel::paint (juce::Graphics& g)
     if (! feedback) board.paint (g);
     if (compare != nullptr) return;
     const auto lines = juce::StringArray::fromLines (hint());
-    const bool mod = modern::appliesTo (*this);
     const auto font = modern::live().labelLight (14);
     auto area = hintArea.toFloat();
     const float rowH = area.getHeight() / (float) std::max (1, lines.size());
@@ -594,13 +586,12 @@ void NotesPanel::paint (juce::Graphics& g)
     {
         // a line that still doesn't fit (a long folder name) loses its beginning, not its end: the file's name stays
         juce::String t = lines[i];
-        auto width = [&] (const juce::String& x) { return mod ? juce::GlyphArrangement::getStringWidth (font, x) : PixelFont::textWidth (x, Theme::px); };
+        auto width = [&] (const juce::String& x) { return juce::GlyphArrangement::getStringWidth (font, x); };
         bool cut = false;
         while (t.length() > 8 && width (cut ? "..." + t : t) > area.getWidth()) { t = t.substring (1); cut = true; }
         if (cut) t = "..." + t;
         const auto row = area.removeFromTop (rowH);
-        if (mod) modern::paint::text (g, t, row, font, modern::live().muted, juce::Justification::centredLeft);
-        else PixelFont::draw (g, t, row.getX(), row.getY() + Theme::px * 2, Theme::px, sk.dim);
+        modern::paint::text (g, t, row, font, modern::live().muted, juce::Justification::centredLeft);
     }
     if (! feedback || stripArea.isEmpty()) return;
     // (item 45) the images of the entry the cursor is in: a thumbnail, its name, VIEW and REMOVE - large, plain text
@@ -611,8 +602,7 @@ void NotesPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (sa.reduced (0.5f), 6.0f, dragOver ? 3.0f : 1.0f);
     const auto* e = feedback::entryAtLine (entries, caretLine);
     if (e == nullptr && ! entries.empty()) e = &entries.back();
-    const bool pol = PixelFont::polar;
-    const juce::Font big = pol ? modern::live().label (modern::polar::css (15)) : juce::Font (juce::FontOptions (19.0f, juce::Font::bold)), small = pol ? modern::live().label (modern::polar::css (13)) : juce::Font (juce::FontOptions (17.0f, juce::Font::bold));
+    const juce::Font big = modern::live().label (modern::polar::css (15)), small = modern::live().label (modern::polar::css (13));
     g.setColour (sk.text);
     g.setFont (big);
     g.drawFittedText (e != nullptr ? e->id().replace ("_", " ") + " - IMAGES" : juce::String ("IMAGES"), stripArea.withHeight (40).reduced (10, 4), juce::Justification::centredLeft, 1);

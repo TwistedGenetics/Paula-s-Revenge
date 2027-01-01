@@ -249,13 +249,14 @@
                     else if (where == "INSTRUMENTS LIST") took = ed.instruments.keyPressed (k);
                     else if (where == "SAMPLE EDITOR") { st.instrument = 0; ed.refreshAll(); on (V::SampleEdit, ed.sampleEditor); ed.sampleEditor.stop(); }
                     else if (where == "SAMPLE (RECORDING)") { if (what == "Throw the take away and go again" || what == "Keep the take" || what.startsWith ("Record")) { on (V::Sample, ed.samplePage); ed.samplePage.stop(); } else { on (V::Sample, ed.samplePage); ed.samplePage.keyPressed (k); } }
-                    else if (where == "BREAK") { st.instrument = 0; ed.refreshAll(); ed.setView (V::Break); pr.withLock ([&] { pr.song.instruments[(size_t) ed.breakPage.instrument()].slices = { 0, 2000, 4000, 8000 }; }); ed.breakPage.selectedMarker = 1; took = ed.breakPage.keyPressed (k); }
+                    else if (where == "BREAK LAB") { st.instrument = 0; ed.refreshAll(); ed.setView (V::Break); pr.withLock ([&] { pr.song.instruments[(size_t) ed.breakPage.instrument()].slices = { 0, 2000, 4000, 8000 }; }); ed.breakPage.selectedMarker = 1; took = ed.breakPage.keyPressed (k); }
                     else if (where == "TABLE") { ed.setView (V::Pattern); ed.openTable(); auto q = way == "?" ? K ('/', MK (MK::shiftModifier), '?') : k; took = ed.getTablePage().keyPressed (q); if (way == "?") ed.getTablePage().showHelp (false); }
                     else if (where == "FX, EQ PAGES" || where == "MIXER, FX, EQ PAGES") { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 0)); took = ed.getMixer().keyPressed (k); }
                     else if (where == "FX PAGES") { ed.setView (V::Mixer); ed.getMixer().openEffect (prv::trackSlot (0, 5)); took = ed.keyPressed (k) && ed.getMixer().pickingEffect; ed.getMixer().fxTiles.onCancel(); }
                     else if (where == "EQ PAGES") { ed.setView (V::Mixer); ed.getMixer().openChannel (0); took = ed.getMixer().keyPressed (k); }
                     else if (where == "AUTOMATION") { ed.setView (V::Pattern); if (what.startsWith ("Remove")) { prv::AutoLane l; l.target = prv::kModStripBase; l.param = 0; l.points = { { 0, 0.1f }, { 8, 0.5f } }; pr.withLock ([&] { pr.song.blocks[(size_t) st.block].lanes.push_back (l); }); ed.automateControl (prv::kModStripBase, 0); pump (2); ed.automation.selPoint = 1; } took = ed.automation.keyPressed (k); }
                     else if (where == "MODULATION") { ed.openMatrix(); took = ed.matrix.keyPressed (k); }
+                    else if (where == "LOAD WINDOW") { ed.openLoadPanel(); took = ed.loadPanel.keyPressed (k); ed.loadPanel.close(); }
                     else if (where == "FILE BROWSER") { ed.openLoad (0); took = ed.browser.keyPressed (way == "RETURN" ? K (K::downKey) : k); }
                     else if (where == "PAGES") { ed.setView (V::Params); took = ed.keyPressed (k); }
                     else if (where == "HELP") on (V::Help, ed.help);

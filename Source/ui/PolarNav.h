@@ -15,10 +15,10 @@ namespace prv::ui
 class PolarNav : public juce::Component
 {
 public:
-    enum Go { Params = 0, Builtin, Hosted, InstrFx, Groups, TrackFx, GroupFx, SendAFx, SendBFx, MasterFx, Count };
+    enum Go { Params = 0, Builtin, Hosted, InstrFx, Groups, TrackFx, GroupFx, SendAFx, SendBFx, MasterFx, BreakLab, Count };
     static const char* nameOf (int g)
     {
-        static const char* n[Count] = { "PARAMS", "EDIT", "EDIT", "INSTR FX", "GROUPS", "TRACK FX", "GROUP FX", "SEND A FX", "SEND B FX", "MASTER FX" };
+        static const char* n[Count] = { "PARAMS", "EDIT", "EDIT", "INSTR FX", "GROUPS", "TRACK FX", "GROUP FX", "SEND A FX", "SEND B FX", "MASTER FX", "BREAK LAB" };
         return n[juce::jlimit (0, (int) Count - 1, g)];
     }
     PolarNav()
@@ -88,6 +88,7 @@ public:
         mixerSpot = take (mixerW);
         keys[Groups]->setBounds (take (keyW ("GROUPS")).toNearestInt());
         modSpot = take (modW);
+        keys[BreakLab]->setBounds (take (keyW ("BREAK LAB")).toNearestInt());   // (PW.19, the approved design)
         x += t.s (4);
         mixFx.setBounds (juce::Rectangle<float> (x, 0, t.s (124), H).toNearestInt());
         repaint();

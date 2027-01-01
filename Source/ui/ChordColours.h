@@ -29,7 +29,7 @@ inline juce::Colour colour (int c)
 {
     if (c < 1 || c > kChordColours) return juce::Colours::transparentBlack;
     const auto& e = table()[c - 1];
-    return juce::Colour (Theme::skin.dark ? e.dark : e.light);
+    return juce::Colour (e.dark);
 }
 
 inline juce::StringArray menuNames()

@@ -110,8 +110,10 @@ inline const std::vector<Shortcut>& allShortcuts()
         { I, "M", "Hear the input", "SAMPLE (RECORDING)", nullptr },
         { I, "RETURN", "Keep the take", "SAMPLE (RECORDING)", nullptr },
         { I, "DELETE", "Throw the take away and go again", "SAMPLE (RECORDING)", "BACKSPACE / DELETE" },
-        { I, "LEFT / RIGHT", "Nudge the picked slice marker (SHIFT: further)", "BREAK", nullptr },
-        { I, "DELETE", "Remove the picked slice marker", "BREAK", "BACKSPACE / DELETE" },
+        { I, "LEFT / RIGHT", "Nudge the picked slice marker (SHIFT: further)", "BREAK LAB", nullptr },
+        { I, "UP / DOWN", "Pick the slice before / after", "BREAK LAB", nullptr },
+        { I, "SPACE", "Hear the pattern preview / stop it, with the song stopped", "BREAK LAB", nullptr },
+        { I, "DELETE", "Remove the picked slice marker", "BREAK LAB", "BACKSPACE / DELETE" },
         { I, "SPACE", "Play / stop the pattern shown, with the song stopped", "DRUM LAB", nullptr },
         { I, "1 - 8", "Show a pattern (while one plays: play it)", "DRUM LAB", nullptr },
         { I, "DELETE", "Clear the step picked", "DRUM LAB", "BACKSPACE / DELETE" },
@@ -141,13 +143,17 @@ inline const std::vector<Shortcut>& allShortcuts()
         { N, "ALT+LEFT / ALT+RIGHT", "The tracks before / after (1-8, 9-16): the cursor keeps its line and column", "PATTERN", nullptr },
         { N, "ALT+SHIFT+LEFT / ALT+SHIFT+RIGHT", "The part of the block before / after (VIEW 1/2, 1/4, 1/8); else 16 lines", "PATTERN", nullptr },
         { N, "PAGE UP / PAGE DOWN", "The same (on a MacBook: FN+UP / FN+DOWN)", "PATTERN", nullptr },
+        { N, "CMD+ALT+1", "VIEW FULL: the whole block", "PATTERN", nullptr },
+        { N, "CMD+ALT+2", "VIEW 1/2: half the block to a page", "PATTERN", nullptr },
+        { N, "CMD+ALT+3", "VIEW 1/4: a quarter to a page", "PATTERN", nullptr },
+        { N, "CMD+ALT+4", "VIEW 1/8: an eighth to a page", "PATTERN", nullptr },
         { N, "HOME / END", "The first / last line", "PATTERN", nullptr },
         { N, "CMD+1", "The pattern", "", nullptr },
         { N, "CMD+2", "The mixer", "", nullptr },
         { N, "CMD+3", "CHORDS", "", nullptr },
         { N, "CMD+4", "SAMPLE: record audio into the instrument", "", nullptr },
         { N, "CMD+5", "INTERNET RADIO", "", nullptr },
-        { N, "CMD+6", "BREAK", "", nullptr },
+        { N, "CMD+6", "BREAK LAB", "", nullptr },
         { N, "CMD+7", "LIVE MODE", "", nullptr },
         { N, "CMD+8", "VISUALS", "", nullptr },
         { N, "CMD+9", "The instrument's TABLE", "", nullptr },
@@ -158,6 +164,9 @@ inline const std::vector<Shortcut>& allShortcuts()
         { F, "CMD+O", "Load a song", "", nullptr },
         { F, "CMD+S", "Save", "", nullptr },
         { F, "CMD+SHIFT+S", "Save as", "", nullptr },
+        { F, "UP / DOWN", "The project before / after", "LOAD WINDOW", nullptr },
+        { F, "RETURN", "Open the project picked", "LOAD WINDOW", nullptr },
+        { F, "ESC", "Close it", "LOAD WINDOW", nullptr },
         { F, "UP / DOWN", "The file before / after (PAGE UP / DOWN, HOME, END: further)", "FILE BROWSER", nullptr },
         { F, "LEFT / RIGHT", "The folder above / into the folder", "FILE BROWSER", nullptr },
         { F, "SPACE", "Hear the file", "FILE BROWSER", nullptr },
@@ -318,8 +327,7 @@ private:
            #if JUCE_MAC
             const bool mac = true;
            #else
-            const bool mac = false;
-           #endif
+            #endif
             const auto clip = g.getClipBounds(); int y = 0; const char* group = nullptr; const float w = (float) getWidth(), k1 = w * 0.50f, k2 = w * 0.755f;
             for (auto* s : sheet.rows)
             {
@@ -330,7 +338,7 @@ private:
                     {
                         g.setColour (P::col::of (0x27333e)); g.fillRect (h); const auto f = h.toFloat();
                         g.setColour (boardcol::cyan); g.setFont (T.label (P::css (16))); g.drawText (group, f.withTrimmedLeft (T.s (11)).withRight (k1), juce::Justification::centredLeft, true);
-                        g.setFont (T.label (P::css (13))); for (bool m : { true, false }) { g.setColour (m == mac ? boardcol::text : P::col::of (0x8b9cab)); g.drawText (m ? "MAC" : "WINDOWS", f.withLeft (m ? k1 : k2), juce::Justification::centredLeft, true); }
+                        g.setFont (T.label (P::css (13))); for (bool m : { true, false }) { g.setColour (m == false ? boardcol::text : P::col::of (0x8b9cab)); g.drawText (m ? "MAC" : "WINDOWS", f.withLeft (m ? k1 : k2), juce::Justification::centredLeft, true); }
                     }
                 }
                 const juce::Rectangle<int> r (0, y, getWidth(), rowH()); y += rowH();
@@ -338,7 +346,7 @@ private:
                 const auto f = r.toFloat(); auto a = f.withTrimmedLeft (T.s (11)).withRight (k1 - T.s (8));
                 if (*s->where != 0) { const float ww = std::min (a.getWidth() * 0.42f, P::wordsW (T, s->where, 11) + T.s (4)); g.setColour (P::col::of (0xf3c06b)); g.setFont (T.label (P::css (11))); g.drawFittedText (s->where, a.removeFromRight (ww).toNearestInt(), juce::Justification::centredRight, 2, 0.8f); a.removeFromRight (T.s (6)); }
                 g.setColour (boardcol::text); const float tw = P::wordsW (T, s->what, 14.5f); g.setFont (T.label (P::css (tw > a.getWidth() ? 12.5f : 14.5f))); g.drawFittedText (s->what, a.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
-                keysAt (g, f.withLeft (k1).withRight (k2 - T.s (6)), shortcutKeys (*s, true), mac); keysAt (g, f.withLeft (k2).withRight (w - T.s (4)), shortcutKeys (*s, false), ! mac);
+                keysAt (g, f.withLeft (k1).withRight (k2 - T.s (6)), shortcutKeys (*s, true), false); keysAt (g, f.withLeft (k2).withRight (w - T.s (4)), shortcutKeys (*s, false), true);
                 g.setColour (P::col::of (0x28343e)); g.fillRect (f.withTop (f.getBottom() - 1.0f));
             }
         }

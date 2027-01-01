@@ -62,7 +62,6 @@ private:
     SeqEditor ops { proc };
     std::unique_ptr<juce::TextEditor> nameEdit;
     PixButton hideBtn { "HIDE", true };
-    bool polar() const;
     float x0() const;                              // where the first column starts
     void paintPolar (juce::Graphics&);
     juce::Colour polarSection (int pos) const;
@@ -82,7 +81,6 @@ private:
     int currentPos() const;
     void keepVisible (int pos);
     void changed (const juce::String& status) { repaint(); if (onChanged) onChanged (status); }
-    juce::Colour sectionColour (int pos, int track) const;
     juce::String sectionNameAt (int pos) const;   // a section starting here ("" = none)
 };
 

@@ -226,7 +226,8 @@ void History::apply (Entry& e)
                 if (e.instFx) for (int k = 0; k < prv::kInstInserts; ++k) std::swap (song.mixer.inst[e.index][k], (*e.instFx)[(size_t) k]);
                 if (e.instMacro) for (int k = 0; k < prv::kInstMacros; ++k) std::swap (song.mixer.instMacro[e.index][k], (*e.instMacro)[(size_t) k]);
             });
-            st.instrument = e.index;
+            // (PW.19) an instrument made while another was worked on (BREAK LAB's SAVE NEW) and taken back: back to that one, not to the slot that is empty now
+            { const auto& r = proc.song.instruments[(size_t) e.index]; const bool empty = ! r.hasData() && ! r.isPlugin() && ! r.isMidiOut() && ! r.isCvOut(); st.instrument = empty ? juce::jlimit (0, prv::kMaxInstruments - 1, e.instrument) : e.index; }
             proc.updateMixerEffects();   // (a plug-in instrument may have come or gone)
             break;
         case Kind::Mixer:
