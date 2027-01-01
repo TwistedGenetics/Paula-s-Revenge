@@ -63,7 +63,7 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     }
     // processing
     const auto c = Diagnostics::get().counts();
-    out.push_back ({ "PROCESSING", "LOAD", juce::String (c.avgLoad * 100.0, 0) + "% AVERAGE, " + juce::String (c.maxLoad * 100.0, 0) + "% AT MOST" });
+    out.push_back ({ "PROCESSING", "LOAD", juce::String (juce::roundToInt (c.avgLoad * 100.0)) + "% AVERAGE, " + juce::String (juce::roundToInt (c.maxLoad * 100.0)) + "% AT MOST" });
     out.push_back ({ "PROCESSING", "AUDIO BLOCKS", juce::String (c.blocks) });
     out.push_back ({ "PROCESSING", "MISSED DEADLINES", juce::String (c.overruns) + (c.close > 0 ? " (" + juce::String (c.close) + " CLOSE)" : juce::String()) + (c.xruns > 0 ? ", DEVICE XRUNS " + juce::String (c.xruns) : juce::String()) });
     // delay compensation: in total, each track and instrument that has some, each effect that reports some, the returns and the master

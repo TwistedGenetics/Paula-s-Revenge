@@ -20,7 +20,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - Registers (search, don't read whole): PAULA_BETA_FEEDBACK_REGISTER.md (from paula_beta_feedback.json), ISSUE_REGISTER.md (from register_data.py), PRODUCTION_WORKFLOW_REGISTER.md.
 
 ## Waiting on
-- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. **Jamie's eight checks: all passed, 1 Jan (RC1_OWNER_RESULTS_2027-01-01.md).** Left: LOAD and MISSED DEADLINES of his largest song (its first page came 1 Jan, 16:31: no waits, no gaps), ChatGPT's review; PW.15 (52887198344) is the way back.
+- **1.01.0 RC1 delivered, 1 Jan 2027: run 53132941175, source `57fa279`. Every gate passed (1896 of 1896).** RC1_READINESS.md s1. **Jamie's eight checks: all passed, 1 Jan (RC1_OWNER_RESULTS_2027-01-01.md).** Left: his largest song ran about 4 hours with 2 missed deadlines, but the driver counted 63 dropouts, not explained (PW19_REPORT.md s7; his diagnostics report asked for); ChatGPT's review; PW.15 (52887198344) is the way back.
 - **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 

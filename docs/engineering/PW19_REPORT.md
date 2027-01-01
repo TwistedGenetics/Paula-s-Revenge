@@ -61,7 +61,8 @@ New: engine.pw19; ui2_test pw19Lab (its tabs at four window sizes, every style a
 - Nobody has listened yet. Drum names were 16 of 16 right on a made-up break; his own breaks are the real test.
 
 ## 7. Also
-- His largest song, 1 Jan 16:31: the first half of DIAGNOSTIC shows no waits and no gaps. LOAD and MISSED DEADLINES were further down; he has been asked for them. The page now says when there is more below.
+- **His largest song (RC1, B3, PR-AUD-001), his pictures of 1 Jan, 16:31 and 17:38:** 1,253,762 blocks of 512 at 44.1 kHz, about 4 hours of audio. Load 24% on average, 118% at most; **2 blocks missed their deadline**, 2 more came close; no changes waited, no gaps from delay changes. **The driver counted 63 dropouts, not explained.** An input is open (input latency 2772 samples, output 1192). One possibility, not shown: input and output are two devices, which JUCE joins and restarts when they drift apart, counting each. The log in his diagnostics report has the devices and the times; asked for. **B3 stays open until this is explained**
+- DIAGNOSTIC now says when there is more below, and rounds LOAD
 - Waiting: his new suggestions for the roadmap.
 
 ## 8. Next
