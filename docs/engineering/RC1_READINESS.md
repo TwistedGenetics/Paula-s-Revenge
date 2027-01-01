@@ -2,20 +2,19 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Verdict
-**The first preflight failed; nothing was built. The causes are found and corrected, and the source is frozen again: `c3efb89`, build identity `b5296c20d9de18d88a2c84fc822ff53590e8ac16`.** Jamie authorised one preflight, so a second needs his word.
-**Run 53064382339, 1 January 2027:** it compiled, project files passed, and 108 of 110 sections passed on their own, the plug-in windows among them. Three parts failed:
-| | Cause | Corrected | Sure? |
-|---|---|---|---|
-| EXPORT MP3, and one line of CHOPPAGE's breaks | The MP3 encoder wasn't handed to the test machines. No preflight had run since EXPORT MP3 was added | It goes with them, or the run stops at once | Yes: taken away on Linux, the same words |
-| Three more lines of CHOPPAGE's breaks | The test read the page 60 ms after loading; a slow Mac wasn't there yet | It waits by the clock | Yes for two (shown on Linux), the third by the same reading |
-| The whole test in one program: 3,001 MB, stopped halfway | **In the app (NEW-119):** the whole manual was laid out at every window size, with HELP shut; windows cost 2 to 5 times as much since PW.13. **In the test:** it never let macOS clear up after closed windows | HELP is laid out when opened. Each section ends with a clear-up | The time: yes, 939 to 533 s on Linux. **The memory: likely, not proven.** Only a Mac can show it |
+**The app has passed everything on the Mac but one drawing-speed check, by 0.1 ms, in the delivery build. Nothing was packaged, so there is no RC1 disk image yet.** The check is corrected; the app itself is the same as the one that passed. Frozen: `57fa279`, build identity `db3afaf01fdd5ad5fa0d022bd98ce1da889bf231`.
+| 1 January 2027 | Result |
+|---|---|
+| Preflight 53064382339 (`62306a8`) | Failed: three causes, corrected (NEW-119, NEW-120) |
+| Preflight 53114254613 (`c3efb89`) | **Passed: 1896 of 1896, section by section and in one program, 1398 MB** |
+| Delivery 53117320416 (`c3efb89`) | Universal build, 29 of 29 engine suites, installer and lock checks passed. Interface test 1895 of 1896: drawing 22.3 ms, limit 22.2 (NEW-121). The same program passed all 110 sections on their own minutes later. **Not reached: signature, start, disk image** |
 
-(The first preflight's source was `62306a8`, identity `2d7588e8`. The `46c11af` named before is the same source under the name it had on Claude's machine; `git pull --rebase` renamed it.)
+Each new Mac run needs Jamie's word. A change in a test changes the build identity, so the preflight runs again before the build.
 
 ## 2. What is left
 | | What | Whose | Takes |
 |---|---|---|---|
-| 1 | **The word for a second preflight and, if it passes, the one delivery build** (s4) | **Jamie** | about 2 h of machine time; 0 billable minutes so far |
+| 1 | **The word for one more preflight and, if it passes, one delivery build** (s4) | **Jamie** | about 2 h 15 min of machine time; 0 billable minutes so far |
 | 2 | RC1's short list (s6) | Jamie | 20 to 30 minutes |
 | 3 | His largest song on his Mac, DIAGNOSTIC open (PR-AUD-001) | Jamie | 1 h; RC1 or PW.15's build |
 

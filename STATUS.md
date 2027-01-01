@@ -19,7 +19,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - Registers (search, don't read whole): PAULA_BETA_FEEDBACK_REGISTER.md (from paula_beta_feedback.json), ISSUE_REGISTER.md (from register_data.py), PRODUCTION_WORKFLOW_REGISTER.md.
 
 ## Waiting on
-- **RC1's first preflight (53064382339, 1 Jan 2027) failed; nothing was built.** Causes corrected, source frozen at `c3efb89`: RC1_READINESS.md s1. **Waiting for Jamie's word for a second preflight and, if it passes, the one delivery build he has authorised.**
+- **RC1, 1 Jan 2027:** preflight 53114254613 passed (1896 of 1896); delivery 53117320416 stopped at one drawing-speed check, 22.3 ms against 22.2; nothing packaged. The check is corrected (NEW-121), source frozen at `57fa279`: RC1_READINESS.md s1. **Waiting for Jamie's word for one more preflight and, if it passes, one delivery build.**
 - **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 
