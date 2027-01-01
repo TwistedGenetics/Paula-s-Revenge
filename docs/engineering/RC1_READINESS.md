@@ -2,7 +2,7 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Verdict
-**Ready for its Mac run.** ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02): NEW-117 goes in, ANTI-CLICK stays OFF by default, no more general anti-click research. The source is frozen: only a fix for a fault goes in from here.
+**Ready for its Mac run.** ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02): NEW-117 goes in, ANTI-CLICK stays OFF by default, no more general anti-click research. The source is frozen at `46c11af` (build identity `2d7588e8bf7bf955a6f2d39de1cf3922d126ab5e 1052 files`): only a fix for a fault goes in from here.
 **Nothing of PW.16 to PW.18 has run on a Mac yet:** that is what this run is for.
 
 ## 2. What is left
