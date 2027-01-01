@@ -1,0 +1,56 @@
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+1/3 Test  #4: files.robustness .................   Passed   44.43 sec
+2/3 Test  #6: engine.drumlabfile ...............   Passed    7.83 sec
+3/3 Test #11: files.project ....................   Passed    9.17 sec
+100% tests passed out of 3
+/Users/runner/work/_temp/PrvSigned.app: valid on disk
+/Users/runner/work/_temp/PrvSigned.app: satisfies its Designated Requirement
+PASSED
+[36;1msaid = "Changed functions tested on this Mac: %d of %d sections passed." % (sum(k not in bad for k in want if k in runs), len(want))[0m
+[36;1meng = open("studio/engine.txt").read(); ok = "100% tests passed" in eng and "out of 7" in eng[0m
+PASSED    pw19Lab                              13 checks   19.1 s   437 MB
+PASSED    pw19Views                             3 checks    6.2 s   226 MB
+NOT PASSED pw19Cells                            18 checks   12.2 s   417 MB  - CHECKS FAILED: exit status 1; 2 checks failed
+    FAIL  1440x940, BIG VIEW, FX2, VIEW SCROLL: dots off by 0.45 px, baseline 0.25, cursor 0.25 - WRONG: dots beside their characters
+    FAIL  1440x940, FX2, VIEW 1/2: dots off by 0.46 px, baseline 0.38, cursor 0.25 - WRONG: dots beside their characters
+PASSED    pw19Clicks                            3 checks    2.5 s   197 MB
+PASSED    wp3Keys                               4 checks   10.1 s   186 MB
+PASSED    pw15Pages                             5 checks    9.9 s   260 MB
+PASSED    pw15Projects                          3 checks    6.3 s   303 MB
+PASSED    pw14Breaks                            1 checks    7.3 s   289 MB
+PASSED    pw14Choices                           1 checks    3.8 s   176 MB
+PASSED    wp3Journeys                          27 checks   29.8 s   623 MB
+PASSED    pw13Help                              2 checks    7.2 s   239 MB
+NOT PASSED: pw19Cells: exit status 1; 2 checks failed
+outcomes: 1 checks failed, 10 passed
+SECTIONS 10 / 11 PASSED
+1/7 Test  #5: engine.drumlab ...................   Passed  123.83 sec
+2/7 Test  #7: engine.pw14 ......................   Passed   41.53 sec
+3/7 Test  #8: engine.pw15 ......................   Passed    8.71 sec
+4/7 Test  #9: engine.pw19 ......................   Passed    1.42 sec
+5/7 Test #12: engine.mp3 .......................   Passed    1.07 sec
+6/7 Test #42: engine.firstuse ..................   Passed    6.46 sec
+7/7 Test #46: engine.notetiming ................   Passed    1.00 sec
+100% tests passed out of 7
+Changed functions tested on this Mac: 10 of 11 sections passed. NOT PASSED: pw19Cells (exit status 1; 2 checks failed). Engine tests of Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+##[warning]Changed functions tested on this Mac: 10 of 11 sections passed. NOT PASSED: pw19Cells (exit status 1; 2 checks failed). Engine tests of Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: valid on disk
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: satisfies its Designated Requirement
+architectures: arm64
+launch check: PASSED (running after 25 s): build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app
+Changed functions tested on this Mac: 10 of 11 sections passed. NOT PASSED: pw19Cells (exit status 1; 2 checks failed). Engine tests of Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+Commit 1d0c89b228915bcc7591b207d40d70ae1fd57582
+Source pw/pw19 f2be8256e376f318f570b0e9e3d2a166585ac7d5
+created: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/TwistedTracker-macOS.dmg
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: valid on disk
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: satisfies its Designated Requirement
+architectures: arm64
+launch check: PASSED (running after 25 s): /Users/runner/work/_temp/fromdmg/Twisted Tracker.app
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app/Contents/Helpers/lame: valid on disk
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app/Contents/Helpers/lame: satisfies its Designated Requirement
+72d8dcce3c65b1df26299de180134118f75a148baa0a8bfad47137e39e5f1045  TwistedTracker-macOS.dmg
+71d213947b27ca1901acd8272d0d5f31ef84202a2c0d53a382ddf1c87c016a42  TwistedTracker-macOS.zip
+-rw-r--r--@ 1 runner  staff  42935275 Jan  1 20:46 TwistedTracker-macOS.dmg
+-rw-r--r--  1 runner  staff  38618983 Jan  1 20:46 TwistedTracker-macOS.zip
+  path: TwistedTracker-macOS.dmg
