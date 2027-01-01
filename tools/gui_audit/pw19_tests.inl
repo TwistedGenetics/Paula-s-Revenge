@@ -192,6 +192,8 @@
                   fresh(); if (how < 2) bp.chopHere (false); else if (how == 2) bp.makeBlock (false); else bp.variations (false); pr.withLock ([&] { if (how == 0) song.blocks[0].at (5, 9) = { 30, 1, 0, 0, 0, 0 }; if (how == 1) song.instruments[46].data[500] = 12345; if (how == 2) song.sequence.push_back (0); if (how == 3) song.blocks.push_back (Block {}); }); if (how == 4) { auto next = readBack (writeSong (song)); pr.replaceSong (std::move (*next)); }
                   const auto was3 = writeSong (song); const int undo3 = pr.history.undoCount(); finish(); say (! bp.working() && writeSong (song) == was3 && pr.history.undoCount() == undo3, "changed meanwhile (" + juce::String (how) + "), and something was written: " + said);
               }
+              // one that can't be made says so, and nothing is heard
+              { fresh(); pr.withLock ([&] { auto& in = song.instruments[46]; in.data.assign ((size_t) (in.rate * 70), (int16_t) 900); in.slices = { 0, (int) in.data.size() - 2000 }; in.lab.reset(); }); bp.tick(); bp.pickSlice (0); bp.edit ("S", false, [] (BreakLabState& z) { z.slices[0].stretch = 2000; }); said.clear(); bp.playSlice (0); finish(); say (said.startsWith ("TOO LONG") && bp.hearing == B::Hearing::None, "a slice too long to make: " + said); }
               bp.onStatus = os; bp.threadFrom = 1.5e6; pr.withLock ([&] { labBreak (song.instruments[44]); }); ed.refreshAll(); }
             check (bad.isEmpty(), "what finishes later goes where it was asked for, or nowhere" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
             // LENGTH's list: triplets and dotted, and one that can't be reached is said and not set; one that the tempo put out of reach is shown

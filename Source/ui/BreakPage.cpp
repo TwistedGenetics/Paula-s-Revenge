@@ -322,7 +322,8 @@ void BreakPage::startHear (Hearing what, int slice)
 }
 void BreakPage::takeHear()
 {
-    auto j = std::move (hear); if (j == nullptr) return; if (j->stopAsked() || ! still (j->ins, j->song)) { refresh(); return; }   // (another instrument or project by now: not heard) if (! j->ok) { status (j->tooLong ? tooLongText() : "THE PREVIEW COULDN'T BE MADE" + (j->problem.isEmpty() ? juce::String() : ": " + j->problem)); if (hearing != Hearing::None && j->what == Hearing::Pattern) stopSound(); refresh(); return; }
+    auto j = std::move (hear); if (j == nullptr) return; if (j->stopAsked() || ! still (j->ins, j->song)) { refresh(); return; }   // (another instrument or project by now: not heard)
+    if (! j->ok) { status (j->tooLong ? tooLongText() : "THE PREVIEW COULDN'T BE MADE" + (j->problem.isEmpty() ? juce::String() : ": " + j->problem)); if (hearing != Hearing::None && j->what == Hearing::Pattern) stopSound(); refresh(); return; }
     auto a = std::make_unique<PaulaProcessor::PreviewAudio> (std::move (j->audio)); const bool again = j->what == Hearing::Pattern && hearing == Hearing::Pattern; playedPoints = j->points; hearLines = j->lines; hearLength = j->loop;
     if (j->what == Hearing::Pattern) { const int len = (int) a->left.size(), at = again ? std::max (0, proc.previewPos.load()) : 0; turned = again ? (int) (((juce::int64) at + turned) % len) : 0; if (turned > 0) for (auto* c : { &a->left, &a->right }) if (! c->empty()) std::rotate (c->begin(), c->begin() + turned, c->end()); }
     auto old = proc.startPreview (std::move (a), 0, -1, j->what == Hearing::Pattern); hearing = j->what; refresh();
