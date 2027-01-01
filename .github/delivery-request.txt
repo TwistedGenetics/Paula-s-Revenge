@@ -1,4 +1,4 @@
 1.01.0 RC1, universal (Apple Silicon and Intel), for Jamie's private studio use
-Source: c3efb89 on pw/pw18, build identity b5296c20d9de18d88a2c84fc822ff53590e8ac16
-Rests on: Mac preflight 53114254613, passed 1 January 2027: 1896 checks, none failed
-Authorised by Jamie, 1 January 2027, 00:45 and 08:38. One build, no retry. Not a public release
+Source: 57fa279 on pw/pw18, build identity db3afaf01fdd5ad5fa0d022bd98ce1da889bf231
+Rests on: Mac preflight 53129725241, passed 1 January 2027: 1896 checks, none failed
+Authorised by Jamie, 1 January 2027, 00:45 and 11:06. One build, no retry. Not a public release
