@@ -42,7 +42,16 @@ Pictures: evidence/pw19_2027-01-01/.
 - 300 old songs play the same as in RC1's engine.
 
 ## 5. Tests (Linux)
-@@TESTS@@
+| | Result |
+|---|---|
+| Whole interface test, 114 sections | **1898 of 1898**. Checks Linux can't run say NOT RUN and aren't counted |
+| Engine suites, GCC | **30 of 30**, engine.pw19 (Break Lab) among them |
+| Engine suites, Clang with fused multiply-add, as on the Mac | **30 of 30** |
+| 300 random old songs against RC1's engine | The same, 300 of 300 |
+| Damaged Break Lab data in a song file | 400 of 400 songs still open |
+| Another colour scheme | pw9Scheme passes with the new page |
+
+New: engine.pw19; ui2_test pw19Lab (its tabs at four window sizes, every style and tool, mouse, keys, undo, every way into the song), pw19Views, pw19Cells, pw19Clicks. Changed: pw15Pages, where BREAK LAB now stands between TABLE and PHRASES as in the approved picture, and the page's name in two others. **Not run: anything on a Mac.**
 
 ## 6. Limits
 - PREVIEW has the instrument's own sound, without its effects, the track's or the sends.
