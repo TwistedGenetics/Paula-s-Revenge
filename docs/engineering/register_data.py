@@ -1083,7 +1083,7 @@ CLASS_OVERRIDE = {
  "NEW-113":    ("CORRECTED", "PW.15 (30 Dec 2026): engine.pw15 1 to 6 and 8, five machines. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."),
  "NEW-114":    ("CORRECTED", "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."),
  "NEW-115":    ("CORRECTED", "PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6."),
- "NEW-121":    ("CORRECTED", "1 Jan 2027, Linux; to be seen on the Mac."),
+ "NEW-121":    ("CORRECTED", "Seen on the Mac, runs 53129725241 and 53132941175, 1 Jan 2027."),
  "NEW-120":    ("CORRECTED", "Seen on the Mac, preflight 53114254613, 1 Jan 2027: 1896 of 1896, the whole test in one program at 1398 MB (it was over 3000)."),
  "NEW-119":    ("CORRECTED", "Seen on the Mac, preflight 53114254613, 1 Jan 2027."),
  "NEW-118":    ("CORRECTED", "PW.18 (31 Dec 2026, Linux): ui2_test pw15Projects, three ways of not being readable; the code before replaces the file in the one known by its date alone."),

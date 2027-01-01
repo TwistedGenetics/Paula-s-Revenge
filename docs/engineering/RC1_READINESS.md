@@ -1,22 +1,27 @@
 # 1.01.0 RC1: readiness
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
-## 1. Verdict
-**The app has passed everything on the Mac but one drawing-speed check, by 0.1 ms, in the delivery build. Nothing was packaged, so there is no RC1 disk image yet.** The check is corrected; the app itself is the same as the one that passed. Frozen: `57fa279`, build identity `db3afaf01fdd5ad5fa0d022bd98ce1da889bf231`.
-| 1 January 2027 | Result |
+## 1. Delivered, 1 January 2027
+**1.01.0 RC1 is built: run 53132941175, `integration/rc1` `8b18a55`, source `57fa279`, build identity `db3afaf01fdd5ad5fa0d022bd98ce1da889bf231`.** For Jamie's private use; not accepted by him yet, not merged, not public.
+| | |
 |---|---|
-| Preflight 53064382339 (`62306a8`) | Failed: three causes, corrected (NEW-119, NEW-120) |
-| Preflight 53114254613 (`c3efb89`) | **Passed: 1896 of 1896, section by section and in one program, 1398 MB** |
-| Delivery 53117320416 (`c3efb89`) | Universal build, 29 of 29 engine suites, installer and lock checks passed. Interface test 1895 of 1896: drawing 22.3 ms, limit 22.2 (NEW-121). The same program passed all 110 sections on their own minutes later. **Not reached: signature, start, disk image** |
+| Disk image | artifact TwistedTracker-macOS-DMG (18400843987; GitHub keeps it until 1 April 2027), 63,004,707 bytes |
+| SHA-256 of TwistedTracker-macOS.dmg | `226654463dacb5024d1a8124500decf5b30c42a036b34b60d6bdaf048ad4b3b4` |
+| Preflight 53129725241 | 1896 of 1896, section by section and in one program (1312 MB) |
+| In the build | Interface test 1896 of 1896; engine suites 29 of 29; lock profiles 15 of 15; installer checks 193, 0 failed |
+| Started | The app as signed, and again from the disk image: both ran (Apple Silicon) |
+| From the image | LAME made an MP3; its licence, source and the notices are in it |
+| **Not done** | Never started on an Intel Mac. Not notarised (ad hoc signature). No second display, none of his own plug-ins |
 
-Each new Mac run needs Jamie's word. A change in a test changes the build identity, so the preflight runs again before the build.
+The way there: preflight 53064382339 failed (NEW-119, NEW-120); preflight 53114254613 passed; delivery 53117320416 stopped at a speed check (NEW-121); then these two.
 
 ## 2. What is left
-| | What | Whose | Takes |
-|---|---|---|---|
-| 1 | **The word for one more preflight and, if it passes, one delivery build** (s4) | **Jamie** | about 2 h 15 min of machine time; 0 billable minutes so far |
-| 2 | RC1's short list (s6) | Jamie | 20 to 30 minutes |
-| 3 | His largest song on his Mac, DIAGNOSTIC open (PR-AUD-001) | Jamie | 1 h; RC1 or PW.15's build |
+| | What | Whose |
+|---|---|---|
+| 1 | The eight checks (s6), with comments, in his checklist page | Jamie |
+| 2 | His largest song for an hour, DIAGNOSTIC open (PR-AUD-001) | Jamie |
+| 3 | Review of RC1's results and of NEW-119 to NEW-121 | ChatGPT |
+| 4 | Then 1.01.0 Stable: the same source with the label changed, and a build of its own | Jamie's word |
 
 ## 3. What is in RC1 that PW.15 didn't have
 | | |
