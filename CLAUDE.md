@@ -140,6 +140,7 @@ Roles (docs/engineering/GOVERNANCE.md): Jamie approves · ChatGPT writes the ins
 - Changes only to docs/** or *.md start no build. A `[skip ci]` commit at the tip of a push skips the build for the whole push,
   so push code commits first, on their own.
 - Another session may be working on the same branch: `git pull --rebase` before every push.
+  It gives local commits new names: a commit named in a document or a report is read from GitHub after the push (RC1, 1 Jan 2027).
 - Keep replies short. Show diffs or targeted edits, never whole files.
 - Commits are made as `Jamie <noreply@anthropic.com>`.
 - Never merge to main, change another Twisted Genetics repo (DSP-Lab is read-only) or change repository visibility. Never add

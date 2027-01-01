@@ -174,3 +174,10 @@ its text is in this file's history and in docs/design/deferred-appearance/.
 | — | **PW.7 studio correction — direct FX slot loading** (owner approved 26 Dec 2026 after trying the interactive proof of concept): remove redundant EFFECT and PLUG-IN loader buttons; single-click selects populated slot, double-click empty slot opens existing unified built-in/AU/VST loader, Enter accessible alternative; right-click occupied slot for existing replace/manage actions. Retain presets, bypass, defaults, floating native editor, established mixer click/shift-click workflow, parameter mapping and all effects. Apply to instrument, track, group, return and master FX pages. Binding [approved prototype and acceptance brief](../design/approved-polar-direct-insert-loading-2026-12-26/README.md). **Open, not implemented**; consolidate with other PW.7 studio corrections, no separate paid build. **PW.8: implemented on Linux (26 Dec 2026, `pw/pw8-polar`, PW8_REPORT.md); native NOT RUN; owner confirmation pending.** | Beta 4 |
 | — | **Build reliability** (owner, 26 Dec 2026; not a feature stage): the Mac preflight, the section runner, the native GUI gate before packaging, the compiler cache, crash evidence - implemented, first native run waiting on the owner's approval. Then the PW.7 preflight, ChatGPT's readiness review and one delivery build. PW.7's interface is frozen; NEW-079 and NEW-087 stay deferred (PW7_REPORT.md s11) |
 | PW01-PW12 | Production Workflow Programme (owner PDF items 1-57): every item in PRODUCTION_WORKFLOW_REGISTER.md | Beta 3.1 to Beta 6, as above |
+
+## After RC1 (Jamie, 1 January 2027; docs/tasks/RC1_BUILD_AUTHORISATION_2027-01-01.md)
+Not before RC1 has been delivered.
+- **Anti-click for one instrument:** SONG / OFF / 1 MS / 2 MS (mock-up: PB_008_FINAL_ANTICLICK.md s4).
+- **Synthesiser envelope retrigger modes.**
+- **Synthesiser oscillator phase:** reset or continuity.
+- Waiting until RC1 is accepted: speed (`pw/perf-1`), JUCE, Windows, OctaMED, further roadmap work.

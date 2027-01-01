@@ -19,7 +19,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - Registers (search, don't read whole): PAULA_BETA_FEEDBACK_REGISTER.md (from paula_beta_feedback.json), ISSUE_REGISTER.md (from register_data.py), PRODUCTION_WORKFLOW_REGISTER.md.
 
 ## Waiting on
-- **Jamie: the word for the one RC1 Mac run** (preflight and, if it passes, the delivery build) · then RC1's short list · an hour with his largest song and DIAGNOSTIC open (PR-AUD-001).
+- **RC1's Mac run: authorised by Jamie, 1 Jan 2027, 00:45** (docs/tasks/RC1_BUILD_AUTHORISATION_2027-01-01.md): one preflight on `integration/rc1`, then, if it passes, one delivery build. Then his eight-line list, and an hour with his largest song when it suits him.
 - **ChatGPT:** review of PW.16 (PW16_REPORT.md) and PW.15 (PW15_REPORT.md s3; direction approved 31 Dec) · PW.14 approved in direction, 30 Dec (`1d50227`; its one finding corrected) · review of PW.12 and PW.13 · the modulation timing study · the Test Build 6 candidate review and the Mac feedback results, as in the archive.
 - **DSP-Lab:** OctaMED (PF-023), the shared MUTATOR core (PF-009).
 
