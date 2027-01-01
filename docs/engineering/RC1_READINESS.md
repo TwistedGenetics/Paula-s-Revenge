@@ -2,13 +2,15 @@
 31 December 2026, PW.18. `pw/pw18`. Private use, macOS first. The way there step by step: [RELEASE_CANDIDATE_CHECKLIST.md](RELEASE_CANDIDATE_CHECKLIST.md). The Mac test: [NATIVE_REGRESSION_TEST_PLAN.md](NATIVE_REGRESSION_TEST_PLAN.md).
 
 ## 1. Verdict
-**The first preflight failed; nothing was built. The causes are found and corrected, and the source is frozen again.** Jamie authorised one preflight, so a second needs his word.
+**The first preflight failed; nothing was built. The causes are found and corrected, and the source is frozen again: `c3efb89`, build identity `b5296c20d9de18d88a2c84fc822ff53590e8ac16`.** Jamie authorised one preflight, so a second needs his word.
 **Run 53064382339, 1 January 2027:** it compiled, project files passed, and 108 of 110 sections passed on their own, the plug-in windows among them. Three parts failed:
 | | Cause | Corrected | Sure? |
 |---|---|---|---|
 | EXPORT MP3, and one line of CHOPPAGE's breaks | The MP3 encoder wasn't handed to the test machines. No preflight had run since EXPORT MP3 was added | It goes with them, or the run stops at once | Yes: taken away on Linux, the same words |
 | Three more lines of CHOPPAGE's breaks | The test read the page 60 ms after loading; a slow Mac wasn't there yet | It waits by the clock | Yes for two (shown on Linux), the third by the same reading |
 | The whole test in one program: 3,001 MB, stopped halfway | **In the app (NEW-119):** the whole manual was laid out at every window size, with HELP shut; windows cost 2 to 5 times as much since PW.13. **In the test:** it never let macOS clear up after closed windows | HELP is laid out when opened. Each section ends with a clear-up | The time: yes, 939 to 533 s on Linux. **The memory: likely, not proven.** Only a Mac can show it |
+
+(The first preflight's source was `62306a8`, identity `2d7588e8`. The `46c11af` named before is the same source under the name it had on Claude's machine; `git pull --rebase` renamed it.)
 
 ## 2. What is left
 | | What | Whose | Takes |
