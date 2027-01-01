@@ -36,7 +36,7 @@ void BreakPage::refresh()
     for (auto* x : { &sens, &grooveAmount, &askAmount[0], &askAmount[1], &wild }) x->arcColour = line; for (auto& d : dial) d->arcColour = line; layerLevel.arcColour = line; juce::ignoreUnused (accent);
     say (playBreakBtn, hearing == Hearing::Break ? "STOP BREAK" : "PLAY BREAK"); on (playBreakBtn, hearing == Hearing::Break); say (cutBtn, s.cut == 0 ? juce::String ("AUTO") : juce::String (s.cut) + " EQUAL"); at (sens, (float) (s.sens - 1) / 99); able (sens, some && s.cut == 0); say (barsBtn, juce::String (s.bars));
     if (some && ! bpm.isMouseButtonDown()) bpm.setValue (juce::roundToInt (labBpm (source(), s))); on (fitBtn, s.fit); on (keepBtn, s.fit && s.keepPitch); able (zoomOut, some && zoom > 1); able (zoomIn, some && zoom < 32); able (deleteBtn, some && selectedMarker > 0 && ! s.slices[(size_t) selectedMarker].lock);
-    on (previewBtn, hearing == Hearing::Pattern); able (stopBtn, hearing != Hearing::None); say (patBarsBtn, juce::String (s.patternBars)); say (styleBtn, beatStyleName (s.style)); able (pasteBtn, some && haveBar); say (timingBtn, s.exact ? "EXACT" : "1/16 GRID"); say (trackBtn, juce::String (proc.editorState.track + 1)); on (writeBtn, some); on (chopBtn, some);
+    on (previewBtn, hearing == Hearing::Pattern); able (stopBtn, hearing != Hearing::None || working()); say (patBarsBtn, juce::String (s.patternBars)); say (styleBtn, beatStyleName (s.style)); able (pasteBtn, some && haveBar); say (timingBtn, s.exact ? "EXACT" : "1/16 GRID"); say (trackBtn, juce::String (proc.editorState.track + 1)); on (writeBtn, some); on (chopBtn, some);
     if (some)
     {
         const auto& h = s.slices[(size_t) selectedMarker]; say (kindBtn, hitName (curKinds[(size_t) selectedMarker])); on (reverseBtn, h.reverse); on (lockBtn, h.lock); say (lockBtn, h.lock ? "LOCKED" : "LOCK"); for (int k = 0; k < kDials; ++k) at (*dial[k], dialValue (k)); say (lengthBtn, labLength (h.length).name); say (keepTimeBtn, s.keepTime ? "ON" : "OFF"); on (keepTimeBtn, s.keepTime);
@@ -194,7 +194,11 @@ void BreakPage::paint (juce::Graphics& g)
     { auto r = toolsHead; text (n > 0 ? juce::String (selectedMarker + 1) + " / " + juce::String (n) : juce::String(), r.removeFromRight (S (60)), 14, muted(), juce::Justification::centredRight); text ("SLICE & BREAK TOOLS", r, 16, head); }
     for (const auto& w : words) text (w.text, w.at, w.px, w.colour, w.just); text (juce::String (zoom) + juce::String::fromUTF8 ("\xc3\x97"), zoomAt, 14, bright(), juce::Justification::centred);
     { auto r = legend; for (int k = 0; k < 4; ++k) { const juce::String t = hitName ((HitKind) k); const float w = P::wordsW (T, t, 13) + S (26); if (r.getWidth() < w) break; auto b = r.removeFromLeft (w); g.setColour (kindColour ((HitKind) k)); g.fillRoundedRectangle (b.removeFromLeft (S (10)).withSizeKeepingCentre (S (10), S (10)), S (2)); text (t, b.withTrimmedLeft (S (5)), 13, bright()); } }
-    paintWave (g); paintSteps (g); text (n == 0 ? juce::String() : placedText.isNotEmpty() ? placedText : stepText (step), hintArea, 12.5f, placedText.isNotEmpty() ? T.amber : muted());
+    paintWave (g); paintSteps (g); {
+        // (a LENGTH that the tempo or the slice's own size has put out of reach is said, never passed over)
+        juce::String warn; for (int k = 0; k < n && warn.isEmpty(); ++k) { const int i = (selectedMarker + k) % n, l = cur.slices[(size_t) i].length; if (l > 0) if (const auto why = lengthText (i, l); why.isNotEmpty()) warn = "SLICE " + two (i + 1) + ": " + labLength (l).name + " " + why + " (HEARD AT " + (labStretch (source(), cur, i).used < 100 ? "25%)" : "2000%)"); } if (warn.isEmpty()) warn = placedText;
+        text (n == 0 ? juce::String() : warn.isNotEmpty() ? warn : stepText (step), hintArea, 12.5f, warn.isNotEmpty() ? T.amber : muted());
+    }
     // the tab's own box, and what it does in a few words
     P::field (g, info, T); auto box = info.reduced (S (10), S (5)); auto two2 = [&] (const juce::String& a, const juce::String& b, juce::Colour c) { text (a, box.removeFromTop (box.getHeight() * 0.56f), 19, c); text (b, box, 13.5f, muted()); }; juce::String t;
     if (n == 0) two2 ("NO SAMPLE", in.isPlugin() ? "THIS INSTRUMENT IS A SYNTH OR PLUG-IN" : "LOAD A BREAK INTO THIS INSTRUMENT", muted());

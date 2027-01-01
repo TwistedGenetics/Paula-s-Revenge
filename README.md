@@ -654,14 +654,14 @@ A short block can play differently each time round, like the conditional steps o
 * **Markers**: drag one; Left / Right nudges the picked one (Shift: further); double-click the wave (or **ADD**) for a new one, on the nearest zero crossing; double-click a marker, Alt-click it or press Delete to take it away. Right-click for what the drum is, LOCK and the rest. The preview's notes go on playing what they played. Up to 64 slices.
 * **- / +** zoom (or Cmd+wheel over the wave); the wheel moves along.
 * **SOURCE BARS** gives the break's tempo; **BPM** sets it by hand. **FIT TO TEMPO** (BEAT SYNC) makes it last as many lines as it has beats at any song tempo; with **KEEP PITCH** it is stretched instead of repitched.
-* **PLAY BREAK** plays all of it once, as it is set.
+* **PLAY BREAK** plays all of it once, as it is set. A long break is made in the background while the song and the window go on; **STOP** or Esc cancels. The result can be 10 minutes long, or as long as the sample when that is more.
 
 **SLICE - each slice's own sound**
 
-* **GAIN**, **PITCH** (a sampler's: higher is shorter), **STRETCH** (the Akai kind, 25% to 2000%; **GRAIN CYCLE** sets its grains), **FILTER** (left low-pass, right high-pass), **BITS**, **ATTACK**, **DECAY**, **REVERSE**, and **LENGTH** (a note value at the break's tempo). **CROSSFADE** is the whole break's.
+* **GAIN**, **PITCH** (a sampler's: higher is shorter), **STRETCH** (the Akai kind, 25% to 2000%; **GRAIN CYCLE** sets its grains), **FILTER** (left low-pass, right high-pass), **BITS**, **ATTACK**, **DECAY**, **REVERSE**, and **LENGTH** (a note value at the break's tempo: 1/32 to 1/2, each also as a triplet, `T`, or dotted, `D`; 1 BAR, 2 BARS). A length the stretch can't reach (under 25% or over 2000% of the slice) is marked in the list and can't be chosen; if the tempo puts one out of reach later, the page says so in amber. **CROSSFADE** is the whole break's.
 * **KEEP TIME** on: every slice starts where it did, whatever is done to them. Off: a longer one pushes the rest along.
 * **TO ALL**, **RESET SLICE**, **RESET ALL**. A dot on a slice: it has settings of its own. A bar over it: it is locked.
-* **KEEP SLICES** puts the markers on the instrument: C-3 plays slice 1, C#3 slice 2, and so on. The sound stays as recorded. If the song already has notes of this instrument, it asks first.
+* **KEEP SLICES** puts the markers on the instrument: C-3 plays slice 1, C#3 slice 2, and so on. The sound stays as recorded. If the song already has notes of this instrument, it asks first, also when they play its whole sample and not slices.
 * **SAVE NEW** makes a new instrument of the break as you hear it, settings and layer included. The one you started from stays as it is.
 
 **GROOVE - the break's feel**

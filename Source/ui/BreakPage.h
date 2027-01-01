@@ -29,7 +29,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    void visibilityChanged() override { if (! isVisible()) stopSound(); }
+    void visibilityChanged() override { if (! isVisible()) { stopSound(); dropBuild(); } }
     bool keyPressed (const juce::KeyPress&) override;
 
     // (the page's own, and for tests)
@@ -59,7 +59,9 @@ public:
     void writeBeat(); void mutate(); void rerollBar(); void copyBar(); void pasteBar();
     void playBreak(); void playSlice (int i); void playPattern(); void stopSound();
     enum class Hearing { None, Break, Slice, Pattern } hearing = Hearing::None;
-    bool soundReady (Hearing, int slice, PaulaProcessor::PreviewAudio&);    // what would be heard, made ready
+    bool soundReady (Hearing, int slice, PaulaProcessor::PreviewAudio&);    // what would be heard, made ready, here and now (tests)
+    bool working() const { return hear != nullptr || build != nullptr; }     // (PW.19 review, B) a big one is being made on a thread of its own: the window and the song go on
+    double threadFrom = 1.5e6;                                               // ... from this much work on (samples made): about 50 ms
     int  selectedMarker = 0, step = 0, bar = 0, tab = Slice, zoom = 1;      // selectedMarker: the slice picked
     juce::Rectangle<float> waveRect() const { return wave; }
     juce::Rectangle<float> stepRect (int line) const;
@@ -104,7 +106,11 @@ private:
     void choose (const juce::String& title, const juce::StringArray& names, int now, std::function<void (int)>);
     int  songNotes (int ins) const;
     BreakLabState carried (const BreakLabState&, const Instrument& made) const;   // what a saved break's own page starts with: its slices plain, the preview's notes
-    int  saveAs (bool tellOnly);
+    // a sound or a new instrument made from copies of everything it needs: nothing here or in the song changes until it is finished, and nothing at all when it is stopped
+    struct Hear; struct Build; std::unique_ptr<Hear> hear; std::unique_ptr<Build> build;
+    std::unique_ptr<Hear> hearJob (Hearing, int slice); void startHear (Hearing, int slice); void takeHear(); void dropBuild(); int takeBuild(); double workFor (int slice);
+    juce::String tooLongText(); juce::String lengthText (int slice, int length);   // empty: it can be reached
+    int  saveAs (bool quiet, std::function<void (int)> then = {});   // the new instrument, when it is made at once; -1: later, or not
     void commit (int ins);
     bool anyNotes (const BreakLabState&) const;
     juce::String stepText (int line); juce::String placedText;

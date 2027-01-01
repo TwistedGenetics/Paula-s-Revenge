@@ -19,7 +19,7 @@ A dial only changes what you hear here. To use it in the song, press **SAVE NEW*
 
 - **PITCH** alone works as on an old sampler: higher is shorter. With **STRETCH** the length stays.
 - **KEEP TIME** keeps every slice starting where it did, however long you make one.
-- **LENGTH** makes a slice last a note value, such as 1/8, at the break's tempo.
+- **LENGTH** makes a slice last a note value, such as 1/8, at the break's tempo. `T` is a triplet, `D` is dotted. A length that can't be reached is marked in the list.
 
 ## The pattern
 

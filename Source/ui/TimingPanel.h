@@ -65,7 +65,8 @@ inline std::vector<TimingLine> timingReport (PaulaProcessor& proc)
     const auto c = Diagnostics::get().counts();
     out.push_back ({ "PROCESSING", "LOAD", juce::String (juce::roundToInt (c.avgLoad * 100.0)) + "% AVERAGE, " + juce::String (juce::roundToInt (c.maxLoad * 100.0)) + "% AT MOST" });
     out.push_back ({ "PROCESSING", "AUDIO BLOCKS", juce::String (c.blocks) });
-    out.push_back ({ "PROCESSING", "MISSED DEADLINES", juce::String (c.overruns) + (c.close > 0 ? " (" + juce::String (c.close) + " CLOSE)" : juce::String()) + (c.xruns > 0 ? ", DEVICE XRUNS " + juce::String (c.xruns) : juce::String()) });
+    out.push_back ({ "PROCESSING", "MISSED DEADLINES", juce::String (c.overruns) + (c.close > 0 ? " (" + juce::String (c.close) + " CLOSE)" : juce::String()) + (c.xruns > 0 ? ", DEVICE XRUNS " + juce::String (c.xruns) + " (" + juce::String (c.xrunsNear) + " ROUND A DEVICE CHANGE)" : juce::String()) });
+    out.push_back ({ "PROCESSING", "DEVICE CHANGES", juce::String (c.deviceChanges) + (c.deviceChanges > 0 ? " (THE AUDIO STOPPED AND STARTED IN " + juce::String (c.deviceRestarts) + ")" : juce::String()) });
     // delay compensation: in total, each track and instrument that has some, each effect that reports some, the returns and the master
     auto& mx = pl.mixer();
     out.push_back ({ "DELAY COMPENSATION", "IN TOTAL", both (pdc) });

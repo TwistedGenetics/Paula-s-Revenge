@@ -8,6 +8,8 @@
 #include "BreakTools.h"
 #include "Groove.h"
 #include <array>
+#include <atomic>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,8 +41,9 @@ struct LabSlice
     bool operator== (const LabSlice&) const = default;
 };
 struct LabLength { const char* name; double steps; };   // (in 1/16 notes)
-constexpr int kLabLengths = 8;
-const LabLength& labLength (int i);                       // SOURCE, 1/32, 1/16, 1/8, 1/4, 1/2, 1 BAR, 2 BARS
+constexpr int kLabLengths = 18;                           // (the number is saved: new ones go on the end)
+const LabLength& labLength (int i);                       // SOURCE, 1/32, 1/16, 1/8, 1/4, 1/2, 1 BAR, 2 BARS, then 1/32T to 1/2T and 1/32D to 1/2D
+const std::array<int, kLabLengths>& labLengthOrder();     // ... as a list shows them: each value, its triplet, its dotted
 int labCycleSamples (float percent);                      // 1 .. 100 % to 20 .. 2000 samples
 
 struct LabGroove
@@ -106,9 +109,13 @@ bool labRemove (const Instrument&, BreakLabState&, int slice);    // (the first 
 bool labMove (const Instrument&, BreakLabState&, int slice, int at);
 
 // ---- the sound
-struct LabAudio { std::vector<float> left, right; double rate = 44100.0; std::vector<int> points; float peak = 0.0f; };   // (1.0: full scale)
-LabAudio labRender (const Instrument&, const BreakLabState&, int only = -1, const Instrument* layer = nullptr);           // the whole break, or one slice; `layer` under it
-Instrument labInstrument (const Instrument&, const BreakLabState&, const Instrument* layer, float& loweredDb);            // SAVE NEW: a break of its own, turned down only as far as it would clip
+struct LabStretch { double asked = 100.0, used = 100.0; bool can() const { return std::abs (asked - used) < 0.01; } };   // %: what its LENGTH or STRETCH asks for, and what it gets (25 .. 2000)
+LabStretch labStretch (const Instrument&, const BreakLabState&, int slice);
+double labSeconds (const Instrument&, const BreakLabState&);   // how long the whole break would be
+double labMostSeconds (const Instrument&);                // ... and may be: 10 minutes, or the sample's own length when it is longer
+struct LabAudio { std::vector<float> left, right; double rate = 44100.0; std::vector<int> points; float peak = 0.0f; bool tooLong = false; };   // (1.0: full scale; tooLong: nothing was made)
+LabAudio labRender (const Instrument&, const BreakLabState&, int only = -1, const Instrument* layer = nullptr, const std::atomic<bool>* stop = nullptr);           // the whole break, or one slice; `layer` under it
+Instrument labInstrument (const Instrument&, const BreakLabState&, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop = nullptr);            // SAVE NEW: a break of its own, turned down only as far as it would clip
 
 // ---- the pattern
 struct LabPlaced { int hits = 0, crowded = 0, beyond = 0; };   // crowded: hits that have no line of their own at 16 to a bar; beyond: past the preview's end
@@ -126,5 +133,5 @@ LabChange labApplyGroove (Cell* first, int stride, int lines, const LabGroove&, 
 struct LabWrite { int lines = 0, hits = 0, others = 0, own = 0, left = 0; };   // others / own: lines there now of another instrument (or a command alone) / of this one; left: hits that had no empty line
 LabWrite labPlanWrite (const Song&, const BreakLabState&, int instrument, int block, int track);
 LabWrite labWriteInto (Song&, const BreakLabState&, int instrument, int slices, int block, int track, bool replace);   // replace false: only where a line is empty
-std::unique_ptr<Song> labPreviewSong (const Song&, const Instrument&, const BreakLabState&, const Instrument* layer);  // what PREVIEW plays: one block, one track, this instrument processed
+std::unique_ptr<Song> labPreviewSong (const Song&, const Instrument&, const BreakLabState&, const Instrument* layer, const std::atomic<bool>* stop = nullptr);  // null: stopped, or too long. What PREVIEW plays: one block, one track, this instrument processed
 } // namespace prv

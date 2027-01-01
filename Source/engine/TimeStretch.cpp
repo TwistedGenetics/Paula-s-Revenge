@@ -33,7 +33,7 @@ int akaizerRound (double x)
 int akaizerLinkedFreq (int cycleLength) { return akaizerRound (41000.0 / std::max (1, cycleLength)); }
 
 std::vector<int16_t> akaizerStretch (const std::vector<int16_t>& input, int channels, double sampleRate,
-                                     double stretchPercent, int cycleLength, int cycleFreq)
+                                     double stretchPercent, int cycleLength, int cycleFreq, size_t first, size_t count)
 {
     constexpr double kPi = 3.141592654;   // the literal the original uses
     const int nIn = (int) input.size();
@@ -41,22 +41,23 @@ std::vector<int16_t> akaizerStretch (const std::vector<int16_t>& input, int chan
     const int nOut = akaizerRound ((double) nIn * factor);
     const int L = cycleLength * 2 * channels;                                  // grain length (words)
     const int C = akaizerRound ((double) channels * sampleRate / std::max (1, cycleFreq));   // output hop
-    std::vector<int16_t> out ((size_t) std::max (nOut, 0), 0);
+    std::vector<int16_t> out (count > 0 ? count : (size_t) std::max (nOut, 0), 0); const long long from = count > 0 ? (long long) first : 0, to = count > 0 ? from + (long long) count : (long long) nOut;
     if (nOut <= 0 || C <= 0 || L <= 0) return out;
     const int S = akaizerRound ((double) nIn / ((double) nOut / C));            // input hop
     const int kMax = akaizerRound ((double) nOut / C - 1.0);
     const int ubIn = nIn - 1, ubOut = nOut - 1;
-    for (int k = 0; k <= kMax; ++k)
+    std::vector<double> window ((size_t) L); for (int j = 0; j < L; ++j) window[(size_t) j] = std::sin (((double) (j + 1) * kPi) / (double) L);   // (the same for every grain)
+    for (int k = from >= L ? (int) std::min<long long> (kMax, (from - L) / C) : 0; k <= kMax; ++k)
     {
-        const long long ib = (long long) S * k, ob = (long long) C * k;
-        for (int j = 0; j <= L - 1; ++j)
+        const long long ib = (long long) S * k, ob = (long long) C * k; if (ob >= to) break;
+        for (int j = (int) std::clamp<long long> (from - ob, 0, L); j <= L - 1; ++j)
         {
+            if (ob + j >= to) break;
             if (ib + j > ubIn) break;
             if (ob + j > ubOut) break;
-            const double g = std::sin (((double) (j + 1) * kPi) / (double) L);
-            int v = akaizerRound ((double) input[(size_t) (ib + j)] * g + (double) out[(size_t) (ob + j)]);
+            int v = akaizerRound ((double) input[(size_t) (ib + j)] * window[(size_t) j] + (double) out[(size_t) (ob + j - from)]);
             v = std::clamp (v, -32768, 32767);
-            out[(size_t) (ob + j)] = (int16_t) v;
+            out[(size_t) (ob + j - from)] = (int16_t) v;
         }
     }
     return out;
@@ -118,7 +119,7 @@ namespace
         {
             for (size_t c = 0; c < src.size(); ++c)
             {
-                const auto r = akaizerStretch (src[c], 1, rate, pct, cycle, freq);
+                const auto r = akaizerStretch (src[c], 1, rate, pct, cycle, freq, s.first, s.count);
                 out[c] = toFloat (r, 0, 1, r.size());
             }
             const size_t n = out[0].size();

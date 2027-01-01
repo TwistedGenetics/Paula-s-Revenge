@@ -128,9 +128,11 @@ int sliceForNote (int note, int slices) { if (note < 1 || note > (int) kNoteMax 
 
 const LabLength& labLength (int i)
 {
-    static const LabLength l[kLabLengths] = { { "SOURCE", 0 }, { "1/32", 0.5 }, { "1/16", 1 }, { "1/8", 2 }, { "1/4", 4 }, { "1/2", 8 }, { "1 BAR", 16 }, { "2 BARS", 32 } };
+    static const LabLength l[kLabLengths] = { { "SOURCE", 0 }, { "1/32", 0.5 }, { "1/16", 1 }, { "1/8", 2 }, { "1/4", 4 }, { "1/2", 8 }, { "1 BAR", 16 }, { "2 BARS", 32 },
+        { "1/32T", 1.0 / 3 }, { "1/16T", 2.0 / 3 }, { "1/8T", 4.0 / 3 }, { "1/4T", 8.0 / 3 }, { "1/2T", 16.0 / 3 }, { "1/32D", 0.75 }, { "1/16D", 1.5 }, { "1/8D", 3 }, { "1/4D", 6 }, { "1/2D", 12 } };
     return l[std::clamp (i, 0, kLabLengths - 1)];
 }
+const std::array<int, kLabLengths>& labLengthOrder() { static const std::array<int, kLabLengths> o { 0, 1, 8, 13, 2, 9, 14, 3, 10, 15, 4, 11, 16, 5, 12, 17, 6, 7 }; return o; }
 int labCycleSamples (float percent) { return (int) std::lround (20.0 + (std::clamp (percent, 1.0f, 100.0f) - 1.0f) / 99.0 * 1980.0); }
 
 // ---------------------------------------------------------------- grooves (Jamie's PatternTools.cpp: in 1/48 of a step there)
@@ -298,28 +300,34 @@ bool labMove (const Instrument& in, BreakLabState& s, int i, int at)
 namespace
 {
     using Chan = std::vector<std::vector<float>>;
-    // one hit, as its settings have it: stretch or pitch, backwards, filter, bits, decay, attack, level. In 16-bit steps, as the samplers
-    void shape (Chan& x, const LabSlice& h, const BreakLabState& s, double rate, double bpm)
+    LabStretch labStretch (const LabSlice& h, int samples, double rate, double bpm)
     {
-        const size_t n = x[0].size(); if (n < 2) return;
-        const double percent = std::clamp (h.length > 0 && bpm > 0 ? 100.0 * labLength (h.length).steps * 15.0 * rate / (bpm * (double) n) : (double) h.stretch, 25.0, 2000.0);
+        LabStretch r; r.asked = h.length > 0 && bpm > 0 ? 100.0 * labLength (h.length).steps * 15.0 * rate / (bpm * (double) std::max (1, samples)) : (double) h.stretch; r.used = std::clamp (r.asked, 25.0, 2000.0); return r;
+    }
+    // one hit, as its settings have it: stretch or pitch, backwards, filter, bits, decay, attack, level. In 16-bit steps, as the samplers
+    // most: only that much of it from its start is wanted (0: all), and only that much is made. Returns how long the whole would be
+    size_t shape (Chan& x, const LabSlice& h, const BreakLabState& s, double rate, double bpm, size_t most)
+    {
+        const size_t n = x[0].size(); if (n < 2) return n; size_t whole = n; auto part = [&] { return most > 0 ? std::min (most, whole) : whole; }; auto from = [&] { return h.reverse ? whole - part() : (size_t) 0; };   // (backwards: its end comes first)
+        const double percent = labStretch (h, (int) n, rate, bpm).used;
         const bool grains = (h.length > 0 && bpm > 0) || h.stretch != 100.0f; (void) s;
         if (grains && n >= 32)
         {
             StretchSettings set; set.mode = StretchSettings::Mode::Akaizer; set.timeFactor = percent / 100.0; set.semitones = h.pitch; set.cycleLength = labCycleSamples (h.cycle); set.sampleRate = rate; set.stereoQuirk = false;
-            const size_t want = std::max<size_t> (1, (size_t) std::llround ((double) n * percent / 100.0)); x = cyclicStretch (x, set); for (auto& c : x) c.resize (want, 0.0f);
+            whole = std::max<size_t> (1, (size_t) std::llround ((double) n * percent / 100.0)); set.first = from(); set.count = part(); x = cyclicStretch (x, set); for (auto& c : x) c.resize (part(), 0.0f);
         }
         else if (h.pitch != 0)
         {
-            const double r = std::pow (2.0, h.pitch / 12.0); const size_t want = std::max<size_t> (1, (size_t) std::llround ((double) n / r));
+            const double r = std::pow (2.0, h.pitch / 12.0); whole = std::max<size_t> (1, (size_t) std::llround ((double) n / r)); const size_t want = part(), at0 = from();
             for (auto& c : x)
             {
                 std::vector<float> y (want); auto at = [&] (int64_t k) { return c[(size_t) std::clamp<int64_t> (k, 0, (int64_t) n - 1)]; };
-                for (size_t i = 0; i < want; ++i) { const double p = (double) i * r; const auto k = (int64_t) p; const float f = (float) (p - (double) k), a = at (k - 1), b = at (k), d = at (k + 1), e = at (k + 2); y[i] = ((0.5f * (e - a) + 1.5f * (b - d)) * f + (a - 2.5f * b + 2.0f * d - 0.5f * e)) * f * f + 0.5f * (d - a) * f + b; }
+                for (size_t i = 0; i < want; ++i) { const double p = (double) (i + at0) * r; const auto k = (int64_t) p; const float f = (float) (p - (double) k), a = at (k - 1), b = at (k), d = at (k + 1), e = at (k + 2); y[i] = ((0.5f * (e - a) + 1.5f * (b - d)) * f + (a - 2.5f * b + 2.0f * d - 0.5f * e)) * f * f + 0.5f * (d - a) * f + b; }
                 c.swap (y);
             }
         }
-        const size_t m = x[0].size(); const float level = std::pow (10.0f, h.gain * 0.05f), attack = h.attack * 0.001f * (float) rate, falling = h.decay >= 100.0f ? 1.0f : std::exp (-0.09f * (100.0f - h.decay) / (float) m);
+        else if (part() < whole) for (auto& c : x) c = std::vector<float> (c.begin() + (std::ptrdiff_t) from(), c.begin() + (std::ptrdiff_t) (from() + part()));
+        const size_t m = x[0].size(); const float level = std::pow (10.0f, h.gain * 0.05f), attack = h.attack * 0.001f * (float) rate, falling = h.decay >= 100.0f ? 1.0f : std::exp (-0.09f * (100.0f - h.decay) / (float) whole);
         const float fc = h.filter < 0 ? 18000.0f * std::pow (80.0f / 18000.0f, -(float) h.filter * 0.01f) : 30.0f * std::pow (8000.0f / 30.0f, (float) h.filter * 0.01f);
         const float g = std::tan (3.14159265f * std::min (fc, (float) rate * 0.45f) / (float) rate), k = 1.2f, a1 = 1.0f / (1.0f + g * (g + k)), grid = (float) (1 << (16 - std::clamp (h.bits, 1, 16))) / 32768.0f;
         for (auto& c : x)
@@ -335,6 +343,7 @@ namespace
                 c[i] = v;
             }
         }
+        return whole;
     }
     void fadeEnd (Chan& x, size_t n, size_t fade) { fade = std::min (fade, n / 2); for (auto& c : x) for (size_t i = 0; i < fade; ++i) c[n - fade + i] *= (float) (fade - i) / (float) (fade + 1); }
 
@@ -352,21 +361,35 @@ namespace
     };
 }
 
-LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, const Instrument* layer)
+LabStretch labStretch (const Instrument& in, const BreakLabState& s, int i)
 {
-    LabAudio out; out.rate = labRate (in); const int len = (int) in.data.size(), n = (int) s.slices.size(); if (len < 1 || n < 1) return out;
+    if (i < 0 || i >= (int) s.slices.size()) return {}; const int b = i + 1 < (int) s.slices.size() ? s.slices[(size_t) i + 1].at : (int) in.data.size(); return labStretch (s.slices[(size_t) i], b - s.slices[(size_t) i].at, labRate (in), labBpm (in, s));
+}
+double labSeconds (const Instrument& in, const BreakLabState& s)
+{
+    double n = 0; for (int i = 0; i < (int) s.slices.size(); ++i)
+    {
+        const auto& h = s.slices[(size_t) i]; const double room = (i + 1 < (int) s.slices.size() ? s.slices[(size_t) i + 1].at : (int) in.data.size()) - h.at;
+        n += s.keepTime ? room : h.length > 0 || h.stretch != 100.0f ? room * labStretch (in, s, i).used / 100.0 : room / std::pow (2.0, h.pitch / 12.0);
+    }
+    return n / labRate (in);
+}
+double labMostSeconds (const Instrument& in) { return std::max (600.0, (double) in.data.size() / labRate (in)); }
+LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, const Instrument* layer, const std::atomic<bool>* stop)
+{
+    LabAudio out; out.rate = labRate (in); if (only < 0 && labSeconds (in, s) > labMostSeconds (in) * 1.001) { out.tooLong = true; return out; } const int len = (int) in.data.size(), n = (int) s.slices.size(); if (len < 1 || n < 1) return out;
     const size_t chans = in.dataR.empty() ? 1 : 2; const double bpm = labBpm (in, s); const size_t fade = (size_t) std::max (0.0, s.crossfade * 0.001 * out.rate);
     std::unique_ptr<LayerHits> lay; std::vector<HitKind> kinds; if (layer != nullptr && layer->hasData()) { lay = std::make_unique<LayerHits> (*layer); kinds = labKinds (in, s); }
     const bool stereo = chans == 2 || (layer != nullptr && ! layer->dataR.empty()); Chan all (stereo ? 2 : 1); int seen[4] {};
     for (int i = 0; i < n; ++i)
     {
         const int a = std::clamp (s.slices[(size_t) i].at, 0, len), b = i + 1 < n ? std::clamp (s.slices[(size_t) i + 1].at, a, len) : len; const auto& h = s.slices[(size_t) i];
-        const int nth = lay != nullptr ? seen[(int) kinds[(size_t) i]]++ : 0; if (only >= 0 && i != only) continue;
+        const int nth = lay != nullptr ? seen[(int) kinds[(size_t) i]]++ : 0; if (only >= 0 && i != only) continue; if (stop != nullptr && stop->load()) return {};
         Chan x (chans); for (size_t c = 0; c < chans; ++c) { const auto& d = c ? in.dataR : in.data; for (int k = a; k < b; ++k) x[c].push_back (k < (int) d.size() ? d[(size_t) k] / 32768.0f : 0.0f); }
         const size_t room = (size_t) (b - a);
         if (! h.plain())
         {
-            shape (x, h, s, out.rate, bpm); const bool longer = x[0].size() > room;
+            const bool longer = shape (x, h, s, out.rate, bpm, s.keepTime && only < 0 ? room : 0) > room;
             if (s.keepTime && only < 0) { for (auto& c : x) c.resize (room, 0.0f); if (longer && fade == 0) fadeEnd (x, room, (size_t) (out.rate * 0.0005)); }   // (cut off: never a bare step)
             if (! x[0].empty()) fadeEnd (x, x[0].size(), fade);
         }
@@ -394,9 +417,9 @@ LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, cons
     out.left = std::move (all[0]); if (stereo) out.right = std::move (all[1]); return out;
 }
 
-Instrument labInstrument (const Instrument& in, const BreakLabState& s, const Instrument* layer, float& loweredDb)
+Instrument labInstrument (const Instrument& in, const BreakLabState& s, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop)
 {
-    const auto a = labRender (in, s, -1, layer); Instrument m = in; m.lab.reset(); const float most = 32767.0f / 32768.0f, turn = a.peak > most ? most / a.peak : 1.0f; loweredDb = turn < 1.0f ? 20.0f * std::log10 (turn) : 0.0f;
+    const auto a = labRender (in, s, -1, layer, stop); if (a.left.empty()) return {}; Instrument m = in; m.lab.reset(); const float most = 32767.0f / 32768.0f, turn = a.peak > most ? most / a.peak : 1.0f; loweredDb = turn < 1.0f ? 20.0f * std::log10 (turn) : 0.0f;
     auto to16 = [&] (const std::vector<float>& x) { std::vector<int16_t> d (x.size()); for (size_t i = 0; i < x.size(); ++i) d[i] = (int16_t) pcm ((double) x[i] * turn * 32768.0); return d; };
     m.data = to16 (a.left); m.dataR = a.right.empty() ? std::vector<int16_t> {} : to16 (a.right); m.slices = a.points; m.sliceKeys = true; m.sliceThru = false;
     m.playStart = m.playEnd = m.loopStart = m.loopLength = 0; m.pingPong = false; m.stretchMode = 0; m.stretchSemis = 0; m.stretchSrc = {}; m.phrases.clear(); m.sourcePath.clear(); m.sourceRel.clear(); m.layerFrom = m.layerTrack = -1;
@@ -607,11 +630,11 @@ LabWrite labWriteInto (Song& song, const BreakLabState& s, int instrument, int s
     }
     return w;
 }
-std::unique_ptr<Song> labPreviewSong (const Song& song, const Instrument& in, const BreakLabState& s, const Instrument* layer)
+std::unique_ptr<Song> labPreviewSong (const Song& song, const Instrument& in, const BreakLabState& s, const Instrument* layer, const std::atomic<bool>* stop)
 {
     auto p = std::make_unique<Song>(); auto& t = *p; t.numTracks = 1; t.tempo = song.tempo; t.speed = song.speed; t.antiClick = song.antiClick; t.noteRelease = song.noteRelease; t.noteTimingLegacy = song.noteTimingLegacy; t.lateLevelLegacy = song.lateLevelLegacy; t.grooveKind = song.grooveKind; t.grooveAmount = song.grooveAmount;
     float db = 0; auto& i = t.instruments[0];
-    if (s.edited() || layer != nullptr) i = labInstrument (in, s, layer, db);
+    if (s.edited() || layer != nullptr) { i = labInstrument (in, s, layer, db, stop); if (! i.hasData()) return nullptr; }
     else { i = in; i.slices = s.points(); i.sliceKeys = true; i.stretchMode = 0; i.stretchSemis = 0; i.stretchSrc = {}; if (s.fit) i.syncLines = labLines (in, s); else i.syncLines = 0; i.stretchMode = s.fit && s.keepPitch ? 1 : 0; }
     i.phrases.clear(); i.layerFrom = i.layerTrack = -1; i.switchedOff = false;
     if (t.blocks.empty()) t.blocks.emplace_back(); auto& b = t.blocks[0]; b.clear(); b.lanes.clear(); b.lines = s.patternLines(); for (int l = 0; l < b.lines; ++l) b.at (l, 0) = songCell (s.pattern[(size_t) l], 0);

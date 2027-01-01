@@ -6,6 +6,7 @@
 #include "../Source/SongFile.h"
 #include "../Source/engine/Bounce.h"
 #include "../Source/engine/BreakLab.h"
+#include "../Source/DropoutLedger.h"
 #include "../Source/engine/Commands.h"
 #include <random>
 #include <functional>
@@ -34,6 +35,26 @@ int hits (const BreakLabState& s) { int n = 0; for (int l = 0; l < s.patternLine
 }
 int main()
 {
+    // ---- (PW.19 review) LENGTH: straight, triplet, dotted; the old numbers as they were; what can't be reached is known. Long renders: the same samples, only as many as are wanted, bounded, stopped
+    {
+        const char* names[kLabLengths] = { "SOURCE", "1/32", "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "1/32T", "1/16T", "1/8T", "1/4T", "1/2T", "1/32D", "1/16D", "1/8D", "1/4D", "1/2D" }; const double steps[8] { 0, 0.5, 1, 2, 4, 8, 16, 32 };
+        for (int k = 0; k < kLabLengths; ++k) say (juce::String (labLength (k).name) == names[k], "length " + juce::String (k)); for (int k = 0; k < 8; ++k) say (labLength (k).steps == steps[k], "an old length's meaning");
+        for (int k = 0; k < 5; ++k) say (std::abs (labLength (8 + k).steps * 3 - labLength (1 + k).steps * 2) < 1e-12 && std::abs (labLength (13 + k).steps - labLength (1 + k).steps * 1.5) < 1e-12, "a triplet or dotted one"); auto o = labLengthOrder(); for (int k = 1; k < 16; k += 3) { const juce::String n (labLength (o[(size_t) k]).name); say (n + "T" == labLength (o[(size_t) k + 1]).name && n + "D" == labLength (o[(size_t) k + 2]).name, "the list's order"); } std::sort (o.begin(), o.end()); for (int k = 0; k < kLabLengths; ++k) say (o[(size_t) k] == k, "one isn't in the list");
+        const auto m = make (1, 170); auto s = labFor (m.in); const double line = kHz * 15 / 170; for (int k = 1; k < kLabLengths; ++k) { auto t = s; t.slices[2].length = k; t.keepTime = false; const auto r = labStretch (m.in, t, 2); const auto a = labRender (m.in, t); const double got = a.points[3] - a.points[2], want = labLength (k).steps * line; say (r.can() == (std::abs (got - want) < 2), juce::String (names[k]) + ": " + juce::String (got / line, 3) + " lines, said " + (r.can() ? "yes" : "no")); }
+        { auto t = s; t.slices[2].length = 1; say (! labStretch (m.in, t, 2).can() == (labLength (1).steps * line / (t.slices[3].at - t.slices[2].at) < 0.25), "1/32 of a slice that long"); auto shortOne = m.in; shortOne.data.resize (3000); auto q = labFor (shortOne); q.slices.resize (1); q.length = 3000; q.bpm = 60; q.slices[0].length = 7; say (! labStretch (shortOne, q, 0).can() && labStretch (shortOne, q, 0).asked > 2000, "2 BARS of 3000 samples"); }
+        Instrument big; big.rate = big.natRate = kHz; big.data.assign ((size_t) (kHz * 40), 0); std::mt19937 g (5); for (size_t i = 0; i < big.data.size(); ++i) big.data[i] = (int16_t) (((int) (g() % 30000) - 15000) * std::exp (-(double) (i % 20000) / 3000)); auto b = labFor (big); for (auto& h : b.slices) h.stretch = 2000;
+        b.keepTime = true; const auto t0 = juce::Time::getMillisecondCounterHiRes(); const auto kept = labRender (big, b); const double took = juce::Time::getMillisecondCounterHiRes() - t0; say (kept.left.size() == big.data.size(), "KEEP TIME's length"); std::printf ("     40 s at 2000%%, KEEP TIME: %.0f ms\n", took);
+        b.keepTime = false; const auto no = labRender (big, b); say (no.tooLong && no.left.empty() && labSeconds (big, b) > labMostSeconds (big), "13 minutes weren't refused"); float db = 0; say (! labInstrument (big, b, nullptr, db).hasData(), "an instrument of it"); const auto one = labRender (big, b, 0); say (! one.left.empty(), "one slice of it can be heard");
+        for (auto& h : b.slices) h.stretch = 100; std::atomic<bool> stop { true }; say (labRender (big, b, -1, nullptr, &stop).left.empty() && ! labInstrument (big, b, nullptr, db, &stop).hasData(), "stopped, it made something"); say (! labRender (big, b).left.empty(), "a long sample as recorded");
+        // from any place, backwards too: what KEEP TIME keeps is the start of the whole
+        for (bool back : { false, true }) { auto t = s; t.crossfade = 0; for (auto& h : t.slices) { h.stretch = 370; h.reverse = back; h.decay = 60; } t.keepTime = false; const auto whole = labRender (m.in, t); t.keepTime = true; const auto cut = labRender (m.in, t); for (size_t i = 0; i < t.slices.size(); ++i) { const int a = cut.points[i], n = (i + 1 < t.slices.size() ? cut.points[i + 1] : (int) cut.left.size()) - a - 60; bool same = true; for (int k = 0; k < n && same; ++k) same = cut.left[(size_t) (a + k)] == whole.left[(size_t) (whole.points[i] + k)]; say (same, juce::String (back ? "backwards " : "") + "slice " + juce::String ((int) i)); } }
+        check ("LENGTH's eighteen, and what can't be reached; long renders are quick, bounded and can be stopped, sample for sample the same");
+    }
+    // ---- the driver's dropouts: every one counted, and which came round a change of the device
+    {
+        DropoutLedger d; d.count (0, 0); say (d.count (3, 1000) == 3 && d.total == 3 && d.near == 0, "three of its own"); d.device (false, 2500); say (d.near == 3, "1.5 s before a change"); d.count (5, 4400); say (d.near == 5, "1.9 s after it"); d.count (6, 9000); say (d.total == 6 && d.near == 5, "far from it"); d.device (true, 20000); say (d.near == 5, "an old one moved");
+        say (d.count (2, 20100) == 2 && d.total == 8 && d.near == 7, "the count from 0 again: both are new"); d.count (-1, 21000); say (d.total == 8, "no device"); say (d.count (1, 30000) == 1 && d.total == 9 && d.near == 7 && d.changes == 2 && d.restarts == 1, "after it"); check ("the driver's dropouts: none left out, those round a device change told apart");
+    }
     // ---- slices
     {
         const auto m = make (2, 170); auto s = labFor (m.in); say (s.bars == 2 && std::abs (labBpm (m.in, s) - 170) < 0.01, "bars " + juce::String (s.bars) + ", " + juce::String (labBpm (m.in, s), 2) + " BPM");

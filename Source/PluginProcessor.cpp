@@ -281,6 +281,7 @@ bool PaulaProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void PaulaProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    ++prv::Diagnostics::get().audioStarts;
     currentRate = sampleRate; steadyBlock.store (0, std::memory_order_relaxed); lastBlock = sameBlocks = 0;
     radio.prepare (sampleRate);   // (outside the lock: it may wait for its thread)
     const juce::SpinLock::ScopedLockType sl (lock);
