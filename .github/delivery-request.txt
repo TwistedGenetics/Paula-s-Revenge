@@ -1,1 +1,1 @@
-PW.15 owner studio beta 1.01.0-beta.3.1-pw.15, Apple Silicon only, source pw/pw15 cb141f883d0e409a63c609184dd5090891be7930: owner, 31 Dec 2026, 01:46. No preflight, no whole native test: not a validated release
+PW.19 owner studio beta 1.01.0-pw.19, Apple Silicon only, source pw/pw19 f2be8256e376f318f570b0e9e3d2a166585ac7d5: owner, 1 Jan 2027, 19:55. No preflight, no whole native test: not a validated release

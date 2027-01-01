@@ -34,7 +34,7 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 3G
       CCACHE_COMPILERCHECK: content
-      # OWNER STUDIO BUILD, THIS BRANCH AND MARKER ONLY (owner: @@WORD@@). PW.19 for Apple Silicon: compiled, project files checked,
+      # OWNER STUDIO BUILD, THIS BRANCH AND MARKER ONLY (owner: 1 Jan 2027, 19:55: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md). PW.19 for Apple Silicon: compiled, project files checked,
       # the PW.19 sections run, signed, started, packed. No preflight and no whole native test. Not a validated release. Never merged; every other build keeps every gate.
       # (The branch is PW.9's because GitHub keeps compiler caches apart by branch)
       STUDIO: ${{ github.ref == 'refs/heads/integration/pw9-mac' && contains(github.event.head_commit.message, '[pw19 studio build]') }}
@@ -316,7 +316,7 @@ jobs:
             printf '%s\n' "Twisted Tracker 1.01.0-pw.19 - owner studio beta, Apple Silicon only." "" \
               "NOT A FULLY VALIDATED RELEASE. Tested on this Mac: project files and installers, signature, start-up, and what PW.19 changed." "$(cat studio/said.txt)" \
               "NOT RUN on a Mac: the whole interface test and the rest of the audio engine tests (all passed on Linux)." \
-              "Keep RC1 beside it, and work on copies of your songs: one with an instrument's own ANTI-CLICK won't open in RC1." "" "Commit $(git rev-parse HEAD)" "Source pw/pw19 @@SOURCE@@" > "dmg/READ ME FIRST.txt"
+              "Keep RC1 beside it, and work on copies of your songs: one with an instrument's own ANTI-CLICK won't open in RC1." "" "Commit $(git rev-parse HEAD)" "Source pw/pw19 f2be8256e376f318f570b0e9e3d2a166585ac7d5" > "dmg/READ ME FIRST.txt"
             cat "dmg/READ ME FIRST.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           ditto "dist/Twisted Tracker.app" "dmg/Twisted Tracker.app"
