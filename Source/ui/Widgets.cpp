@@ -482,7 +482,7 @@ void PixSlider::paint (juce::Graphics& g)
             const float h = std::max (4.0f, T.s (7)), x = t.getX() + t.getWidth() * juce::jlimit (0.0f, 1.0f, value);
             const auto line = t.withSizeKeepingCentre (t.getWidth(), h);
             g.setColour (P::col::of (0x3b3b3b)); g.fillRoundedRectangle (line, h * 0.5f); g.setColour (P::col::of (0x858585)); g.drawRoundedRectangle (line.reduced (0.5f), h * 0.5f, 1.0f);
-            const auto c = P::col::of (0xb291f5).withMultipliedAlpha (en ? 1.0f : 0.4f);
+            const auto c = (rangeAccent ? T.accent : P::col::of (0xb291f5)).withMultipliedAlpha (en ? 1.0f : 0.4f);
             g.setColour (c); g.fillRoundedRectangle (line.withRight (std::max (line.getX() + h, x)), h * 0.5f);
             g.fillEllipse (juce::Rectangle<float> (T.s (16), T.s (16)).withCentre ({ x, t.getCentreY() }));
             return;

@@ -321,6 +321,7 @@ private:
     PixButton phrasesNavBtn { "PHRASES", true };   // (PW.15, the owner) beside TABLE: the selected instrument's phrases; again goes back
     void openPhrases();
     prv::ui::LoadPanel loadPanel;
+    PixButton breakNavBtn { "BREAK LAB", true };   // (PW.19) between TABLE and PHRASES, as the approved design
     PixButton tableNavBtn { "TABLE", true };   // (PG-023, Test Build 4) POLAR's bottom row: the TABLE page, a permanent key
     PixLabel  statusLabel;
     // (UI-2) MUTATOR / POLAR: the approved modern layout of this window (docs/gui/accepted/ui1). The keys below are its

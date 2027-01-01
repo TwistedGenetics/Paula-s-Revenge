@@ -56,7 +56,7 @@ void PaulaEditor::initModern()
     audioBtn.getProperties().set ("prvModern", true);
     audioBtn.getProperties().set ("prvDropdown", true);
     // (PG-023) TABLE: POLAR's bottom row, drawn as its neighbours (a tab, straight sides)
-    for (auto* p : { "prvModern", "prvTab", "prvRect" }) { tableNavBtn.getProperties().set (p, true); phrasesNavBtn.getProperties().set (p, true); }
+    for (auto* p : { "prvModern", "prvTab", "prvRect" }) { tableNavBtn.getProperties().set (p, true); phrasesNavBtn.getProperties().set (p, true); breakNavBtn.getProperties().set (p, true); }
     audioBtn.setWantsKeyboardFocus (false);
     audioBtn.setMouseClickGrabsKeyboardFocus (false);
     audioBtn.onClick = [this] { showAudioModelMenu(); };

@@ -415,7 +415,7 @@ namespace
     // ---- (PW.19) BREAK LAB's state: every value is held to what it can be when it is read, so nothing in a file can lead outside the sample or the preview
     void writeLab (juce::OutputStream& o, const BreakLabState& s)
     {
-        o.writeInt (s.length); o.writeByte ((char) s.cut); o.writeByte ((char) s.sens); o.writeByte ((char) s.bars); o.writeDouble (s.bpm); o.writeBool (s.fit); o.writeBool (s.keepTime); o.writeFloat (s.crossfade);
+        o.writeInt (s.length); o.writeByte ((char) s.cut); o.writeByte ((char) s.sens); o.writeByte ((char) s.bars); o.writeDouble (s.bpm); o.writeByte ((char) ((s.fit ? 1 : 0) | (s.keepPitch ? 2 : 0))); o.writeBool (s.keepTime); o.writeFloat (s.crossfade);
         o.writeByte ((char) s.slices.size()); for (const auto& h : s.slices) { o.writeInt (h.at); o.writeFloat (h.gain); o.writeByte ((char) h.pitch); o.writeFloat (h.stretch); o.writeByte ((char) h.filter); o.writeByte ((char) h.bits); o.writeFloat (h.attack); o.writeFloat (h.decay); o.writeFloat (h.cycle); o.writeByte ((char) h.length); o.writeByte ((char) ((h.reverse ? 1 : 0) | (h.lock ? 2 : 0))); o.writeByte ((char) h.kind); }
         o.writeShort ((short) s.kept.size()); for (int p : s.kept) o.writeInt (p);
         for (auto v : s.groove.late) o.writeByte ((char) v); for (auto v : s.groove.accent) o.writeByte ((char) v); o.writeShort ((short) s.groove.heard); o.writeByte ((char) ((s.grooveTaken ? 1 : 0) | (s.grooveTiming ? 2 : 0) | (s.grooveVolume ? 4 : 0) | (s.grooveAll ? 8 : 0))); o.writeByte ((char) s.grooveAmount);
@@ -427,7 +427,7 @@ namespace
     bool readLab (juce::InputStream& i, BreakLabState& s)
     {
         auto b = [&] { return (int) (uint8_t) i.readByte(); }; auto sb = [&] { return (int) (int8_t) i.readByte(); }; auto f = [&] (float lo, float hi, float other) { const float v = i.readFloat(); return std::isfinite (v) ? std::clamp (v, lo, hi) : other; };
-        s.length = i.readInt(); s.cut = std::clamp (b(), 0, kLabSlices); s.sens = std::clamp (b(), 1, 100); s.bars = std::clamp (b(), 1, 4); if (s.bars == 3) s.bars = 2; const double bpm = i.readDouble(); s.bpm = std::isfinite (bpm) && bpm >= 20 && bpm <= 400 ? bpm : 0; s.fit = i.readBool(); s.keepTime = i.readBool(); s.crossfade = f (0, 20, 1);
+        s.length = i.readInt(); s.cut = std::clamp (b(), 0, kLabSlices); s.sens = std::clamp (b(), 1, 100); s.bars = std::clamp (b(), 1, 4); if (s.bars == 3) s.bars = 2; const double bpm = i.readDouble(); s.bpm = std::isfinite (bpm) && bpm >= 20 && bpm <= 400 ? bpm : 0; { const int w = b(); s.fit = (w & 1) != 0; s.keepPitch = (w & 2) != 0; } s.keepTime = i.readBool(); s.crossfade = f (0, 20, 1);
         const int n = b(); if (n < 1 || n > kLabSlices || s.length < 1) return false; int last = -1;
         for (int k = 0; k < n; ++k)
         {

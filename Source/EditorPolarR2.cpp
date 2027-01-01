@@ -422,7 +422,7 @@ void PaulaEditor::layoutPolarR2 (juce::Rectangle<int>& main)
         audioBtn.getProperties().set ("prvPlain", true);
         const float aw = textW ("AUDIO  A1200", 14) + S (20);
         put (audioBtn, { S (4), r.getY(), aw, r.getHeight() });
-        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
+        rowOf ({ &viewBtn, &panelsBtn, &specBtn, &fx2Btn, &autoBtn, &recAutoBtn, &tableNavBtn, &breakNavBtn, &phrasesNavBtn, &radioBtn, &viewMoreBtn }, r.withX (S (8) + aw), 11, 7, 4);
         viewOverflow = { &grooveBtn, &liveBtn };   // (as before: in MORE)
         const float fw = keyW (fullBtn, 11, 7);
         put (fullBtn, { W - S (12) - fw, r.getY(), fw, r.getHeight() });

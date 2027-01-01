@@ -72,7 +72,7 @@ struct BreakLabState
     int cut = 0, sens = 50;                               // 0 AUTO, else that many equal parts
     int bars = 1;                                         // of the source
     double bpm = 0.0;                                     // 0: what its BARS make it
-    bool fit = true, keepTime = true;
+    bool fit = true, keepPitch = false, keepTime = true;   // (fit: as many lines as it has beats, whatever the tempo; keepPitch: stretched to them, not played faster)
     float crossfade = 1.0f;                               // ms, 0 .. 20
     // GROOVE
     LabGroove groove; bool grooveTaken = false, grooveTiming = true, grooveVolume = false, grooveAll = false; int grooveAmount = 65;
@@ -93,6 +93,7 @@ struct BreakLabState
 BreakLabState labFor (const Instrument&);
 double labRate (const Instrument&);                       // Hz it sounds at as recorded
 double labBpm (const Instrument&, const BreakLabState&);
+int labLines (const Instrument&, const BreakLabState&);   // how many lines it lasts when it is fitted to the tempo
 
 // ---- the slices. All keep them in order, the first at 0, at most 64
 std::vector<HitKind> hearHits (const Instrument&, const std::vector<int>& points);   // each against the others of the same break

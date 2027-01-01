@@ -277,6 +277,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     phrasesNavBtn.setDescription ("Opens the selected instrument's phrases; press again to go back");
     phrasesNavBtn.getProperties().set ("prvViewBar", true);
     addChildComponent (phrasesNavBtn);
+    breakNavBtn.setClickingTogglesState (false); breakNavBtn.onClick = [this] { openBreak(); }; breakNavBtn.setTitle ("BREAK LAB"); breakNavBtn.setDescription ("Opens BREAK LAB on the selected instrument (CMD+6); press again to go back"); breakNavBtn.getProperties().set ("prvViewBar", true); addChildComponent (breakNavBtn);
     tableNavBtn.setClickingTogglesState (false);
     tableNavBtn.onClick = [this] { openTable(); };
     tableNavBtn.setTitle ("TABLE");
@@ -1061,7 +1062,7 @@ void PaulaEditor::setView (View v)
     modBtn.setToggleState (v == View::Matrix, juce::dontSendNotification);
     if (v == View::Visuals) visualsPage.toFront (false);
     liveBtn.setToggleState (v == View::Live, juce::dontSendNotification);
-    tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification);
+    tableNavBtn.setToggleState (v == View::Table, juce::dontSendNotification); breakNavBtn.setToggleState (v == View::Break, juce::dontSendNotification);
     radioBtn.setToggleState (v == View::Radio || proc.radio.state() != prv::RadioPlayer::State::Stopped, juce::dontSendNotification);
     helpBtn.setToggleState (v == View::Help, juce::dontSendNotification);
     mixerBtn.setToggleState (v == View::Mixer && ! mixer.insetInWindow(), juce::dontSendNotification);
@@ -1263,10 +1264,10 @@ void PaulaEditor::timerCallback()
     }
     if ((frame & 7) == 4 && sequence.notesBtn.isVisible())   // (item 46: NOTES lit while the song's notes are open, however they were opened)
         sequence.notesBtn.setToggleState (notes.isOpen() && ! notes.showingFeedback(), juce::dontSendNotification);
-    // FILL: while F2 is held (or latched with Shift+F2, or the BREAK page's FILL)
+    // FILL: while F2 is held (or latched with Shift+F2)
     {
         const bool held = hasKeyboardFocus (true) && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F2Key);
-        const bool want = fillLatched || held || breakPage.fillBtn.getToggleState();
+        const bool want = fillLatched || held;
         if (proc.player.fill.load() != want)
         {
             proc.player.fill.store (want);
@@ -1568,6 +1569,7 @@ void PaulaEditor::goNav (int where)
         case N::SendAFx:  insertIn (2, prv::SlotOwner::Return, 0); break;
         case N::SendBFx:  insertIn (2, prv::SlotOwner::Return, 1); break;
         case N::MasterFx: insertIn (3, prv::SlotOwner::Master, 0); break;
+        case N::BreakLab: if (st.view != View::Break) openBreak(); break;
         default: return;
     }
     resized();
@@ -1587,6 +1589,7 @@ void PaulaEditor::refreshNav()
     else if (st.view == View::Params) where = N::Params;
     else if (st.view == View::Engine || st.view == View::SampleEdit) where = N::Builtin;
     else if (st.view == View::Synth) where = N::Hosted;
+    else if (st.view == View::Break) where = N::BreakLab;
     else if (st.view == View::Mixer)
     {
         if (mixer.page() == prv::ui::MixerPage::Page::Effect)
@@ -3941,7 +3944,7 @@ void PaulaEditor::askAfterBounce (int slot)
 {
     juce::Component::SafePointer<PaulaEditor> safe (this);
     choice.show (*this, "BOUNCED TO INSTRUMENT " + juce::String::toHexString (slot + 1).toUpperCase().paddedLeft ('0', 2) + " - AND THEN?",
-                 { "KEEP IT AS IT IS", "SLICE IT ON THE BREAK PAGE (IT FINDS THE HITS)", "MAKE IT A GRANULAR (ITS GRAINS COME FROM IT)",
+                 { "KEEP IT AS IT IS", "SLICE IT IN BREAK LAB (IT FINDS THE HITS)", "MAKE IT A GRANULAR (ITS GRAINS COME FROM IT)",
                    "CRUNCH: AMIGA 8-BIT", "CRUNCH: SP-1200 (GRITTY)", "CRUNCH: MPC60 (WARM)", "REVERSE IT", "STRETCH IT TO FIT A NUMBER OF LINES" }, [safe, slot] (int a)
     {
         if (safe != nullptr && a > 0) safe->afterBounce (slot, a);
@@ -4207,7 +4210,7 @@ std::vector<prv::ui::PaletteItem> PaulaEditor::paletteItems()
         { KP ('3', c, 0), "PAGE: CHORDS", "PAGE", false, nullptr, {} },
         { KP ('4', c, 0), "PAGE: SAMPLE (RECORD)", "PAGE", false, nullptr, { "SAMPLE AUDIO..." } },
         { KP ('5', c, 0), "PAGE: RADIO", "PAGE", false, &radioBtn, {} },
-        { KP ('6', c, 0), "PAGE: BREAK", "PAGE", false, nullptr, {} },
+        { KP ('6', c, 0), "PAGE: BREAK LAB", "PAGE", false, &breakNavBtn, {} },
         { KP ('7', c, 0), "PAGE: LIVE MODE", "PAGE", false, &liveBtn, {} },
         { KP ('8', c, 0), "PAGE: VISUALS", "PAGE", false, nullptr, {} },
         { KP ('9', c, 0), "PAGE: TABLE (THE INSTRUMENT'S)", "PAGE", false, &tableNavBtn, {} },

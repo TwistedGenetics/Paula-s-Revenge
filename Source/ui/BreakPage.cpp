@@ -1,832 +1,495 @@
-// Paula's Revenge - the BREAK page (see BreakPage.h)
+// Paula's Revenge - BREAK LAB's page (see BreakPage.h): what it does. How it is laid out and drawn is in BreakPagePaint.cpp
 #include "BreakPage.h"
 #include "ChoiceBox.h"
-#include "../engine/Groove.h"
-#include "../engine/Slicer.h"
+#include "Tooltips.h"
+#include "modern/ModernTheme.h"
+#include "modern/PolarPaint.h"
+#include "../ChordPrefs.h"
+#include "../engine/Bounce.h"
+#include "../engine/StretchSync.h"
 
 namespace prv::ui
 {
 namespace
 {
     juce::String hex2 (int v) { return juce::String::toHexString (v).toUpperCase().paddedLeft ('0', 2); }
-    juce::Colour kindColour (HitKind k)
-    {
-        const auto& sk = Theme::skin;
-        switch (k)
-        {
-            case HitKind::Kick:  return sk.hot;
-            case HitKind::Snare: return sk.accentMod;
-            case HitKind::Hat:   return sk.accentSel;
-            default:             return sk.dim;
-        }
-    }
+    juce::String two (int v) { return juce::String (v).paddedLeft ('0', 2); }
+    juce::String count (int n, const char* one) { return juce::String (n) + " " + one + (n == 1 ? "" : "S"); }
+    juce::String kindName (HitKind k) { return hitName (k); }
+    bool played (const Cell& c) { return c.note > 0 && c.note <= kNoteMax; }
+    // the dials of a slice: GAIN PITCH STRETCH / FILTER BITS ATTACK / DECAY GRAIN CYCLE CROSSFADE
+    float turn (float v, float lo, float hi, float step) { return lo + step * std::round ((hi - lo) * juce::jlimit (0.0f, 1.0f, v) / step); }
+    constexpr uint8_t kLate = cmdLetter ('M');
 }
 
 BreakPage::BreakPage (PaulaProcessor& p) : proc (p)
 {
-    setWantsKeyboardFocus (true);
-    setOpaque (true);
-    for (auto* b : { &closeBtn, &insDown, &insUp, &autoBtn, &evenBtn, &sensDown, &sensUp, &barsDown, &barsUp, &trackDown, &trackUp,
-                     &makeBtn, &chopBtn, &playBtn, &stopBtn, &fitBtn, &keepBtn, &shuffleBtn, &ghostBtn, &halfBtn, &doubleBtn, &variationsBtn, &fillBtn,
-                     &styleBtn, &wildDown, &wildUp, &editMeBtn, &mutateBtn, &rerollBtn })
-        addAndMakeVisible (*b);
-    for (auto& b : rebuildBtns) addAndMakeVisible (b);
-    closeBtn.onClick = [this] { if (onClose) onClose(); };
-    auto& st = proc.editorState;
-    auto syncKeep = [this] { keepBtn.setToggleState (proc.song.instruments[(size_t) instrument()].stretchMode > 0, juce::dontSendNotification); };
-    insDown.onClick = [this, &st, syncKeep] { st.instrument = (st.instrument + kMaxInstruments - 1) % kMaxInstruments; syncKeep(); changed(); };
-    insUp.onClick   = [this, &st, syncKeep] { st.instrument = (st.instrument + 1) % kMaxInstruments; syncKeep(); changed(); };
-    autoBtn.onClick = [this] { sliceAuto(); };
-    evenBtn.onClick = [this] { sliceEven(); };
-    sensDown.onClick = [this] { sens = std::max (1, sens - 5); repaint(); };
-    sensUp.onClick   = [this] { sens = std::min (100, sens + 5); repaint(); };
-    barsDown.onClick = [this] { bars = std::max (1, bars / 2); repaint(); };
-    barsUp.onClick   = [this] { bars = std::min (4, bars * 2); repaint(); };
-    trackDown.onClick = [this, &st] { st.track = std::max (0, st.track - 1); changed(); };
-    trackUp.onClick   = [this, &st] { st.track = std::min (proc.song.numTracks - 1, st.track + 1); changed(); };
-    makeBtn.onClick = [this] { makeBlock(); };
-    chopBtn.onClick = [this] { chopHere(); };
-    phraseBtn.onClick = [this] { toPhrase(); };
-    addAndMakeVisible (phraseBtn);
-    playBtn.onClick = [this, &st] { proc.withLock ([&] { proc.player.playBlock (proc.song.safeBlock (st.block)); }); status ("PLAYING BLOCK " + juce::String (st.block).paddedLeft ('0', 3)); };
-    stopBtn.onClick = [this] { proc.withLock ([&] { proc.player.stop(); }); };
-    fitBtn.setToggleState (true, juce::dontSendNotification);
-    shuffleBtn.onClick = [this] { reEdit (0); };
-    ghostBtn.onClick   = [this] { reEdit (1); };
-    halfBtn.onClick    = [this] { reEdit (2); };
-    doubleBtn.onClick  = [this] { reEdit (3); };
-    for (int i = 0; i < kRebuilds; ++i) rebuildBtns[i].onClick = [this, i] { rebuildAs (i); };
-    // BREAK LAB
-    styleBtn.onClick = [this] { setLabStyle ((labStyle + 1) % kLabStyles); };
-    wildDown.onClick = [this] { labWild = std::max (0, labWild - 10); repaint(); };
-    wildUp.onClick   = [this] { labWild = std::min (100, labWild + 10); repaint(); };
-    editMeBtn.onClick = [this] { editMe(); };
-    mutateBtn.onClick = [this] { mutate(); };
-    rerollBtn.onClick = [this] { rerollBar(); };
-    variationsBtn.onClick = [this] { variations(); };
+    setWantsKeyboardFocus (true); setOpaque (true); auto& st = proc.editorState;
+    auto add = [this] (PixButton& b, const juce::String& tip, std::function<void()> fn) { b.getProperties().set ("prvModern", true); b.getProperties().set ("prvKind", 0); b.setClickingTogglesState (false); b.setWantsKeyboardFocus (false); b.setMouseClickGrabsKeyboardFocus (false); b.onClick = std::move (fn); if (tip.isNotEmpty()) setTip (&b, tip); addAndMakeVisible (b); };
+    auto list = [&add] (PixButton& b, const juce::String& tip, std::function<void()> fn) { add (b, tip, std::move (fn)); b.getProperties().set ("prvDropdown", true); };
+    auto line = [this] (PixSlider& s, float start, std::function<juce::String (float)> text, std::function<void (float)> fn) { s.getProperties().set ("prvModern", true); s.rangeLook = s.rangeAccent = true; s.defaultValue = start; s.format = std::move (text); s.onChange = std::move (fn); addAndMakeVisible (s); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v * 100)) + "%"; };
+    add (closeBtn, "Back to where you were (ESC or CMD+6)", [this] { if (onClose) onClose(); });
+    add (againBtn, "Forget everything BREAK LAB keeps for this instrument and start from its own slices. Its sample and the song stay as they are; UNDO brings it back", [this]
+    {
+        const int ins = instrument(); if (proc.song.instruments[(size_t) ins].lab == nullptr) { status ("NOTHING HAS BEEN CHANGED HERE YET"); return; }
+        proc.history.instrument (ins, "BREAK LAB: START AGAIN"); std::shared_ptr<const BreakLabState> none; proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) ins].lab, none); }); selectedMarker = step = bar = 0; changed(); status ("BREAK LAB STARTS AGAIN FROM THE INSTRUMENT'S OWN SLICES - UNDO BRINGS IT BACK");
+    });
+    // ---- SOURCE
+    add (playBreakBtn, "Hear the whole break with its slices' settings and the layer, once", [this] { hearing == Hearing::Break ? stopSound() : playBreak(); });
+    list (cutBtn, "Where the slices are cut: at the hits it finds, or in equal parts", [this]
+    {
+        const int v[] = { 0, 4, 8, 16, 32, 64 }; int now = 0; for (int k = 0; k < 6; ++k) if (v[k] == state().cut) now = k;
+        choose ("CUT THE BREAK", { "AUTO: AT ITS HITS", "4 EQUAL", "8 EQUAL", "16 EQUAL", "32 EQUAL", "64 EQUAL" }, now, [this] (int k) { const int c[] = { 0, 4, 8, 16, 32, 64 }; edit ("BREAK LAB: CUT", false, [&] (BreakLabState& s) { s.cut = c[k]; }); sliceAuto(); });
+    });
+    add (detectBtn, "Cut it again with CUT and SENS. Locked slices stay exactly where they are, with their settings", [this] { sliceAuto(); });
+    line (sens, 0.5f, [] (float v) { return juce::String (1 + juce::roundToInt (v * 99)); }, [this] (float v) { edit ("BREAK LAB: SENS", true, [v] (BreakLabState& s) { s.sens = 1 + juce::roundToInt (v * 99); }); });
+    list (barsBtn, "How many bars the break lasts: this gives its tempo", [this] { choose ("THE BREAK LASTS", { "1 BAR", "2 BARS", "4 BARS" }, state().bars == 4 ? 2 : state().bars - 1, [this] (int k) { edit ("BREAK LAB: SOURCE BARS", false, [k] (BreakLabState& s) { s.bars = 1 << k; s.bpm = 0; }); }); });
+    bpm.noSteppers = true; bpm.getProperties().set ("prvModern", true); bpm.onChange = [this] (int v) { edit ("BREAK LAB: BPM", true, [v] (BreakLabState& s) { s.bpm = v; }); }; setTip (&bpm, "The break's own tempo. From SOURCE BARS unless you set it: drag it, or double-click to type"); addAndMakeVisible (bpm);
+    add (fitBtn, "On: the break lasts as many lines as it has beats, whatever the song's tempo (BEAT SYNC). Heard in PREVIEW; set on the instrument when its notes go into the song", [this] { edit ("BREAK LAB: FIT TO TEMPO", false, [] (BreakLabState& s) { s.fit = ! s.fit; }); });
+    add (keepBtn, "With FIT TO TEMPO: stretched to the tempo so its pitch stays. Off: played faster or slower, as a sampler does", [this] { edit ("BREAK LAB: KEEP PITCH", false, [] (BreakLabState& s) { s.keepPitch = ! s.keepPitch; if (s.keepPitch) s.fit = true; }); });
+    add (zoomOut, "", [this] { zoom = std::max (1, zoom / 2); centreView(); refresh(); }); add (zoomIn, "A closer look at the wave, round the picked slice (or the wheel over it with CMD)", [this] { zoom = std::min (32, zoom * 2); centreView(); refresh(); });
+    add (addBtn, "A new slice in the middle of the picked one (or double-click the wave where you want it)", [this]
+    {
+        const auto& s = state(); const int n = (int) s.slices.size(); if (n == 0) return; const int a = s.slices[(size_t) selectedMarker].at, b = selectedMarker + 1 < n ? s.slices[(size_t) selectedMarker + 1].at : (int) source().data.size(); addMarker ((a + b) / 2);
+    });
+    add (deleteBtn, "Take the picked slice's marker away: its sound joins the slice before it (DELETE). The first one and locked ones stay", [this] { deleteMarker (selectedMarker); });
+    // ---- PATTERN PREVIEW
+    add (previewBtn, "Hear the pattern round and round at the song's tempo, without touching the song (SPACE)", [this] { playPattern(); }); add (stopBtn, "Stop what is heard here", [this] { stopSound(); });
+    list (patBarsBtn, "How long the preview is", [this] { choose ("THE PREVIEW LASTS", { "1 BAR", "2 BARS", "4 BARS" }, state().patternBars == 4 ? 2 : state().patternBars - 1, [this] (int k) { const int n = 1 << k; edit ("BREAK LAB: BARS", false, [n] (BreakLabState& s) { const int was = s.patternLines(); s.patternBars = n; for (int l = was; l < s.patternLines(); ++l) s.pattern[(size_t) l] = s.pattern[(size_t) (l % was)]; for (int l = s.patternLines(); l < kLabLines; ++l) s.pattern[(size_t) l] = {}; s.canRevert = false; }); bar = std::min (bar, n - 1); step = std::min (step, n * 16 - 1); refresh(); }); });
+    list (styleBtn, "The kind of beat WRITE BEAT, MUTATE and RE-ROLL BAR write - or the break as it was recorded", [this]
+    {
+        juce::StringArray n { "AS RECORDED (PUTS THE BREAK'S OWN PATTERN BACK)" }; for (int k = 0; k < kBeatStyles; ++k) n.add (beatStyleName (k));
+        choose ("STYLE", n, state().style + 1, [this] (int k)
+        {
+            if (k > 0) { edit ("BREAK LAB: STYLE", false, [k] (BreakLabState& s) { s.style = k - 1; }); status (juce::String ("STYLE: ") + beatStyleName (k - 1) + " - WRITE BEAT WRITES ONE"); return; }
+            LabPlaced r; edit ("BREAK LAB: AS RECORDED", false, [&r] (BreakLabState& s, const Instrument& in) { r = labAsPlayed (in, s); s.canRevert = false; });
+            status ("THE BREAK'S OWN PATTERN" + (r.crowded + r.beyond > 0 ? " - " + count (r.crowded + r.beyond, "HIT") + " COULD NOT BE PLACED: TOO CLOSE TOGETHER FOR 16 LINES A BAR" : juce::String()));
+        });
+    });
+    add (writeBtn, "A new beat in this STYLE from the break's own kicks, snares and hats. Again for another", [this] { writeBeat(); });
+    add (mutateBtn, "A few changes to the pattern: how many, WILD on the PATTERN tab says", [this] { mutate(); });
+    add (rerollBtn, "Only the picked bar is written again", [this] { rerollBar(); });
+    add (copyBtn, "Copy the picked bar", [this] { copyBar(); }); add (pasteBtn, "Put the copied bar over the picked one", [this] { pasteBar(); });
+    list (timingBtn, "EXACT: each hit where the break has it, with a late or early command (Mxx). 1/16 GRID: on the lines", [this]
+    {
+        choose ("TIMING OF THE NOTES", { "EXACT: WHERE THE BREAK HAS THEM (MXX COMMANDS)", "1/16 GRID: ON THE LINES" }, state().exact ? 0 : 1, [this] (int k)
+        { edit ("BREAK LAB: TIMING", false, [k] (BreakLabState& s) { s.exact = k == 0; if (k == 1) for (auto& c : s.pattern) { if (c.cmd == kLate) c.cmd = c.param = 0; if (c.cmd2 == kLate) c.cmd2 = c.param2 = 0; } }); });
+    });
+    list (trackBtn, "The track CHOP HERE, MAKE BLOCK and 4 VARIATIONS write on", [this, &st] { juce::StringArray n; for (int k = 0; k < proc.song.numTracks; ++k) { const juce::String nm (proc.song.trackNames[(size_t) k]); n.add ("TRACK " + juce::String (k + 1) + (nm.isNotEmpty() ? ": " + nm.toUpperCase() : juce::String())); } choose ("WHICH TRACK?", n, st.track, [this, &st] (int k) { st.track = k; changed(); }); });
+    add (chopBtn, "The preview's notes onto this block's track, as ordinary notes you can edit. Asks first if something is there", [this] { chopHere(); });
+    add (makeBtn, "A new block after this one with the preview on the track", [this] { makeBlock(); });
+    add (phraseBtn, "The preview as a phrase of the instrument: one note plays it", [this] { toPhrase(); });
+    add (variationsBtn, "Four new blocks: two changed a little, a new beat, and a new beat that ends in a ghost roll", [this] { variations(); });
+    // ---- the tabs
+    for (int k = 0; k < 4; ++k) add (tabs[k], "", [this, k] { setTab (k); });
+    add (prevBtn, "The slice before (UP)", [this] { pickSlice (selectedMarker - 1); }); add (nextBtn, "The next slice (DOWN)", [this] { pickSlice (selectedMarker + 1); });
+    list (kindBtn, "What this hit is. AUTO listens to it", [this]
+    {
+        const auto& s = state(); if (s.slices.empty()) return; const int i = selectedMarker, now = s.slices[(size_t) i].kind;
+        choose ("SLICE " + two (i + 1) + " IS", { "A KICK", "A SNARE", "A HAT", "SOMETHING ELSE", "AUTO: AS IT IS HEARD" }, now < 0 ? 4 : now, [this, i] (int k) { edit ("BREAK LAB: SLICE " + juce::String (i + 1) + "'S KIND", false, [i, k] (BreakLabState& s) { if (i < (int) s.slices.size()) s.slices[(size_t) i].kind = k == 4 ? -1 : k; }); });
+    });
+    auto onSlice = [this] (const char* what, std::function<void (LabSlice&)> fn) { const int i = selectedMarker; edit (juce::String ("BREAK LAB: ") + what, false, [i, fn] (BreakLabState& s) { if (i < (int) s.slices.size()) fn (s.slices[(size_t) i]); }); };
+    add (reverseBtn, "This slice plays backwards", [onSlice] { onSlice ("REVERSE", [] (LabSlice& h) { h.reverse = ! h.reverse; }); });
+    add (lockBtn, "Locked: DETECT and CUT leave this slice where it is, and it can't be moved or deleted by accident", [onSlice] { onSlice ("LOCK", [] (LabSlice& h) { h.lock = ! h.lock; }); });
+    add (hearBtn, "Hear this slice as it is set (click it in the wave)", [this] { playSlice (selectedMarker); });
+    static const char* const dn[kDials] = { "GAIN", "PITCH", "STRETCH", "FILTER", "BITS", "ATTACK", "DECAY", "GRAIN CYCLE", "CROSSFADE" };
+    static const char* const dt[kDials] = { "How loud this slice is", "Semitones. On its own it is a sampler's pitch: higher is shorter. With STRETCH or LENGTH its length stays", "How long it lasts, its pitch kept: the Akai kind of timestretch", "Left of the middle a low-pass, right of it a high-pass", "Fewer bits: rougher",
+                                            "Eases its start in", "100%: it rings as recorded. Less: it dies away sooner", "The size of STRETCH's grains: small buzzes, large stutters", "How softly each slice hands over to the next in PLAY BREAK and SAVE NEW (the whole break's)" };
+    for (int k = 0; k < kDials; ++k)
+    {
+        dial[k] = std::make_unique<PixSlider> (dn[k]); auto& s = *dial[k]; s.rotary = s.knob = s.nameBelow = true; s.bipolar = k == 1 || k == 3; s.getProperties().set ("prvModern", true);
+        const float start[kDials] = { 24.0f / 36, 0.5f, std::log (4.0f) / std::log (80.0f), 0.5f, 1, 0, 1, 34.0f / 99, 0.05f }; s.defaultValue = start[k]; s.format = [this, k] (float v) { return dialText (k, v); }; s.onChange = [this, k] (float v) { setDial (k, v); }; setTip (&s, dt[k]); addAndMakeVisible (s);
+    }
+    list (lengthBtn, "How long this slice lasts: as recorded, or a note value at the break's tempo (stretched, its pitch kept)", [this, onSlice] { juce::StringArray n; for (int k = 0; k < kLabLengths; ++k) n.add (labLength (k).name); const auto& s = state(); if (s.slices.empty()) return; choose ("SLICE " + two (selectedMarker + 1) + " LASTS", n, s.slices[(size_t) selectedMarker].length, [onSlice] (int k) { onSlice ("LENGTH", [k] (LabSlice& h) { h.length = k; }); }); });
+    add (keepTimeBtn, "On: every slice starts where it did, so the break stays in time whatever is done to them. Off: a longer slice pushes the rest along", [this] { edit ("BREAK LAB: KEEP TIME", false, [] (BreakLabState& s) { s.keepTime = ! s.keepTime; }); });
+    add (toAllBtn, "This slice's settings on every slice", [this] { const int i = selectedMarker; edit ("BREAK LAB: TO ALL", false, [i] (BreakLabState& s) { if (i >= (int) s.slices.size()) return; const auto from = s.slices[(size_t) i]; for (auto& h : s.slices) h.takeProcessing (from); }); status ("EVERY SLICE IS SET LIKE SLICE " + two (i + 1) + " - UNDO GOES BACK"); });
+    add (resetBtn, "This slice as it was recorded", [onSlice] { onSlice ("RESET SLICE", [] (LabSlice& h) { h.reset(); }); });
+    add (resetAllBtn, "Every slice as it was recorded. Their places stay", [this] { edit ("BREAK LAB: RESET ALL", false, [] (BreakLabState& s) { for (auto& h : s.slices) h.reset(); s.crossfade = 1.0f; s.keepTime = true; }); });
+    add (keepSlicesBtn, "The markers onto the instrument itself: C-3 plays slice 1, C#3 slice 2... Its sound stays as it is", [this] { keepSlices(); });
+    for (auto* b : { &saveNewBtn, &layerSaveBtn }) add (*b, "The break as it is heard now, with its settings and its layer, as a new instrument. This one stays as it is", [this] { saveNew(); });
+    // GROOVE
+    add (takeBtn, "Listens to how this break is played: how late each 1/16 is, and how loud", [this]
+    {
+        bool got = false; edit ("BREAK LAB: GET GROOVE", false, [&got] (BreakLabState& s, const Instrument& in) { got = labTakeGroove (in, s); }); int most = 0; for (auto v : state().groove.late) most = std::max (most, (int) v);
+        status (! got ? juce::String ("TOO FEW HITS TO HEAR A GROOVE IN (IT NEEDS FOUR)") : most == 0 ? juce::String ("THE GROOVE IS STRAIGHT: EVERY HIT IS ON ITS LINE") : "GROOVE TAKEN: UP TO " + juce::String (most) + "% OF A LINE LATE - APPLY PUTS IT ON THE PREVIEW");
+    });
+    add (grooveResetBtn, "Forget the groove", [this] { edit ("BREAK LAB: RESET GROOVE", false, [] (BreakLabState& s) { s.groove = {}; s.grooveTaken = false; }); });
+    list (grooveFromBtn, "This break's own groove, one you saved, or a ready one", [this]
+    {
+        juce::StringArray n { "THIS BREAK'S OWN (GET GROOVE)" }; std::vector<LabGroove> g { {} }; for (const auto& [nm, v] : savedGrooves()) { n.add ("SAVED: " + nm); g.push_back (v); } for (int k = 0; k < kReadyGrooves; ++k) { n.add (readyGrooveName (k)); g.push_back (readyGroove (k)); }
+        choose ("GROOVE", n, -1, [this, g, n] (int k) { if (k == 0) { takeBtn.onClick(); return; } edit ("BREAK LAB: GROOVE", false, [&] (BreakLabState& s) { s.groove = g[(size_t) k]; s.grooveTaken = true; }); status ("GROOVE: " + n[k]); });
+    });
+    line (grooveAmount, 0.65f, pct, [this] (float v) { edit ("BREAK LAB: GROOVE AMOUNT", true, [v] (BreakLabState& s) { s.grooveAmount = juce::roundToInt (v * 100); }); });
+    list (targetBtn, "SELECTED TRACK: the preview, and so the track it goes to. ALL TRACKS: every track of the block you are on, in the song", [this] { choose ("THE GROOVE GOES ON", { "SELECTED TRACK (THE PREVIEW)", "ALL TRACKS OF THIS BLOCK, IN THE SONG" }, state().grooveAll ? 1 : 0, [this] (int k) { edit ("BREAK LAB: GROOVE TARGET", false, [k] (BreakLabState& s) { s.grooveAll = k == 1; }); }); });
+    add (grooveTimeBtn, "The groove moves notes (Mxx commands)", [this] { edit ("BREAK LAB: GROOVE TIMING", false, [] (BreakLabState& s) { s.grooveTiming = ! s.grooveTiming; }); });
+    add (grooveVolBtn, "The groove turns notes up and down (Cxx commands)", [this] { edit ("BREAK LAB: GROOVE VOLUME", false, [] (BreakLabState& s) { s.grooveVolume = ! s.grooveVolume; }); });
+    add (grooveApplyBtn, "Says first if notes with timing of their own would be changed", [this] { applyGroove(); });
+    add (grooveSaveBtn, "Keep this groove for any song: four places", [this] { saveGroove(); });
+    // LAYER
+    list (layerBtn, "A drum under this break's own: one sample, or another sliced break, kick under kick and snare under snare", [this]
+    {
+        juce::StringArray n { "OFF" }; std::vector<int> at { -1 }; const int me = instrument(); int now = 0;
+        for (int i = 0; i < kMaxInstruments; ++i) if (const auto& x = proc.song.instruments[(size_t) i]; i != me && x.hasData() && ! x.isPlugin()) { if (state().layer == i) now = (int) at.size(); n.add (insName (i) + (x.numSlices() > 1 ? "  (" + juce::String (x.numSlices()) + " SLICES)" : juce::String())); at.push_back (i); }
+        if (at.size() == 1) { status ("THE SONG HAS NO OTHER SAMPLE INSTRUMENT TO LAYER - LOAD ONE FIRST"); return; } choose ("THE LAYER", n, now, [this, at] (int k) { edit ("BREAK LAB: LAYER", false, [&] (BreakLabState& s) { s.layer = at[(size_t) k]; }); });
+    });
+    layerLevel.rotary = layerLevel.knob = layerLevel.nameBelow = true; layerLevel.getProperties().set ("prvModern", true); layerLevel.defaultValue = 16.0f / 36; layerLevel.format = [] (float v) { const float d = turn (v, -24, 12, 0.5f); return (d > 0 ? "+" : "") + juce::String (d, d == std::floor (d) ? 0 : 1) + " dB"; };
+    layerLevel.onChange = [this] (float v) { edit ("BREAK LAB: LAYER LEVEL", true, [v] (BreakLabState& s) { s.layerLevel = turn (v, -24, 12, 0.5f); }); }; addAndMakeVisible (layerLevel);
+    for (int k = 0; k < 4; ++k) add (layerKind[k], "", [this, k] { edit ("BREAK LAB: LAYER " + kindName ((HitKind) k) + "S", false, [k] (BreakLabState& s) { s.layerKinds[(size_t) k] = ! s.layerKinds[(size_t) k]; }); });
+    add (hearLayerBtn, "Hear the picked slice with its layer", [this] { playSlice (selectedMarker); });
+    // PATTERN
+    static const char* const tt[kLabTools] = { "Blocks of the pattern change places, and some say again what was just played", "Quiet extra hits in the gaps", "Other slices where there were these", "Single hits become fast repeats", "The hits trade places", "The end becomes a roll, quiet to loud", "The first half over the whole length", "All of it in half the time, twice",
+                                               "Everything moves along and comes round again", "A little off in time and level, as hands are", "Part of the way to another pattern", "All of it a little earlier or later" };
+    for (int k = 0; k < kLabTools; ++k) { add (toolBtn[k], tt[k], [this, k] { edit ("BREAK LAB: TOOL", true, [k] (BreakLabState& s) { s.tool = k; }); resized(); }); toolBtn[k].setButtonText (labToolName (k)); }
+    for (int k = 0; k < 2; ++k)
+    {
+        line (askAmount[k], 0.5f, [this, k] (float v) { const auto& a = labToolAsk (cur.tool); return juce::String (a.lo[k] + juce::roundToInt (v * (float) (a.hi[k] - a.lo[k]))) + (juce::String (a.unit[k]) == "%" ? "%" : ""); },
+              [this, k] (float v) { edit ("BREAK LAB: TOOL AMOUNT", true, [v, k] (BreakLabState& s) { const auto& a = labToolAsk (s.tool); s.ask[(size_t) s.tool][(size_t) k] = a.lo[k] + juce::roundToInt (v * (float) (a.hi[k] - a.lo[k])); }); });
+        list (askChoice[k], "", [this, k] { const int t = state().tool; const auto& a = labToolAsk (t); juce::StringArray n; for (auto* c : a.choice[k]) n.add (c); choose (juce::String (labToolName (t)) + ": " + a.name[2 + k], n, state().ask[(size_t) t][(size_t) (2 + k)], [this, k, t] (int v) { edit ("BREAK LAB: TOOL CHOICE", false, [=] (BreakLabState& s) { s.ask[(size_t) t][(size_t) (2 + k)] = v; }); }); });
+    }
+    line (wild, 0.5f, pct, [this] (float v) { edit ("BREAK LAB: WILD", true, [v] (BreakLabState& s) { s.wild = juce::roundToInt (v * 100); }); }); setTip (&wild, "How far WRITE BEAT, MUTATE and RE-ROLL BAR go");
+    add (applyBtn, "The tool, on the preview. Again for another go; UNDO or REVERT to go back", [this] { applyTool(); });
+    add (revertBtn, "The pattern as it was before the last tool", [this] { edit ("BREAK LAB: REVERT", false, [] (BreakLabState& s) { if (s.canRevert) { s.pattern = s.before; s.canRevert = false; } }); });
+    seed = (juce::uint32) juce::Time::currentTimeMillis();
 }
+BreakPage::~BreakPage() = default;
 
+// ---------------------------------------------------------------- what it rests on
 int BreakPage::instrument() const { return juce::jlimit (0, kMaxInstruments - 1, proc.editorState.instrument); }
-
-juce::String BreakPage::insName (int i) const
+juce::String BreakPage::insName (int i) const { const auto& in = proc.song.instruments[(size_t) i]; return hex2 (i + 1) + " " + juce::String::fromUTF8 ("\xc2\xb7") + " " + (in.name.empty() ? juce::String (in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name).toUpperCase()); }
+const Instrument& BreakPage::source() { take(); return stretched ? unstretched : proc.song.instruments[(size_t) instrument()]; }
+const BreakLabState& BreakPage::state() { take(); return cur; }
+const std::vector<HitKind>& BreakPage::kinds() { take(); return curKinds; }
+void BreakPage::take()
 {
-    const auto& in = proc.song.instruments[(size_t) i];
-    return hex2 (i + 1) + " " + (in.name.empty() ? juce::String (in.hasData() ? "(NO NAME)" : "(EMPTY)") : juce::String (in.name).toUpperCase());
+    const int ins = instrument(); const auto& in = proc.song.instruments[(size_t) ins];
+    if (dragMoved || (ins == curIns && in.lab.get() == curLab && in.data.size() == curLength && in.data.data() == curData && in.slices == curSlices)) return;
+    const bool other = ins != curIns; curIns = ins; curLab = in.lab.get(); curLength = in.data.size(); curData = in.data.data(); curSlices = in.slices;
+    stretched = ! in.stretchSrc.empty(); if (stretched) unstretched = stretch::original (in); else unstretched = Instrument {};
+    const auto& src = stretched ? unstretched : in; cur = src.hasData() && ! in.isPlugin() ? labFor (src) : BreakLabState {}; placedText.clear();
+    if (! cur.slices.empty() && ! cur.patternMade) { const auto r = labAsPlayed (src, cur); if (r.crowded + r.beyond > 0) placedText = count (r.crowded + r.beyond, "HIT") + " TOO CLOSE TO ANOTHER FOR A LINE OF " + (r.crowded + r.beyond == 1 ? "ITS" : "THEIR") + " OWN"; }
+    curKinds = cur.slices.empty() ? std::vector<HitKind> {} : labKinds (src, cur); if (other) { selectedMarker = step = bar = 0; zoom = 1; viewFrom = 0; }
+    selectedMarker = juce::jlimit (0, std::max (0, (int) cur.slices.size() - 1), selectedMarker); step = std::min (step, cur.patternLines() - 1); bar = std::min (bar, cur.patternBars - 1);
 }
+const Instrument* BreakPage::layerIn() { const int l = state().layer; if (l < 0 || l >= kMaxInstruments || l == instrument()) return nullptr; const auto& in = proc.song.instruments[(size_t) l]; return in.hasData() && ! in.isPlugin() ? &in : nullptr; }
+void BreakPage::edit (const juce::String& what, bool merge, const std::function<void (BreakLabState&)>& fn) { edit (what, merge, [&fn] (BreakLabState& s, const Instrument&) { fn (s); }); }
+void BreakPage::edit (const juce::String& what, bool merge, const std::function<void (BreakLabState&, const Instrument&)>& fn)
+{
+    const auto& src = source(); if (cur.slices.empty()) { status ("INSTRUMENT " + hex2 (instrument() + 1) + " HAS NO SAMPLE - LOAD A BREAK FIRST"); return; }
+    // (a preview that is still the break as recorded goes on being it when its slices, tempo or timing change)
+    auto next = cur, own = cur; labAsPlayed (src, own); const bool recorded = own.pattern == cur.pattern && own.patternBars == cur.patternBars; fn (next, src);
+    if (recorded && next.pattern == cur.pattern && next.patternBars == cur.patternBars && (next.points() != cur.points() || next.bars != cur.bars || next.bpm != cur.bpm || next.exact != cur.exact)) { const auto r = labAsPlayed (src, next); placedText = r.crowded + r.beyond > 0 ? count (r.crowded + r.beyond, "HIT") + " TOO CLOSE TO ANOTHER FOR A LINE OF " + (r.crowded + r.beyond == 1 ? "ITS" : "THEIR") + " OWN" : juce::String(); }
+    else if (! (next.pattern == cur.pattern)) placedText.clear();
+    if (next == cur) { refresh(); return; }
+    const int ins = instrument(); const bool slices = next.slices != cur.slices, heard = ! (next.slices == cur.slices && next.pattern == cur.pattern && next.patternBars == cur.patternBars && next.layer == cur.layer && next.layerLevel == cur.layerLevel && next.layerKinds == cur.layerKinds && next.fit == cur.fit && next.keepPitch == cur.keepPitch && next.keepTime == cur.keepTime && next.crossfade == cur.crossfade && next.bpm == cur.bpm && next.bars == cur.bars);
+    proc.history.instrument (ins, what, merge); std::shared_ptr<const BreakLabState> made = std::make_shared<const BreakLabState> (next); curLab = made.get(); proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) ins].lab, made); });
+    cur = std::move (next); if (slices) curKinds = labKinds (src, cur); selectedMarker = juce::jlimit (0, (int) cur.slices.size() - 1, selectedMarker);
+    if (heard && hearing == Hearing::Pattern) { renew = true; renewIn = 6; }
+    changed (! merge);
+}
+void BreakPage::changed (bool all) { refresh(); repaint(); if (all && onChanged) onChanged(); }
 
 void BreakPage::opened()
 {
     // (the cursor's instrument; when that's empty, the first one with a sample)
-    auto& st = proc.editorState;
-    if (! proc.song.instruments[(size_t) instrument()].hasData())
-        for (int i = 0; i < kMaxInstruments; ++i) if (proc.song.instruments[(size_t) i].hasData()) { st.instrument = i; break; }
-    keepBtn.setToggleState (proc.song.instruments[(size_t) instrument()].stretchMode > 0, juce::dontSendNotification);
-    grabKeyboardFocus();
-    status ("BREAK: SLICE IT, MAKE BLOCK, THEN RE-EDIT - RIGHT-CLICK A SLICE TO SAY WHAT IT IS");
-    repaint();
+    auto& st = proc.editorState; if (! proc.song.instruments[(size_t) instrument()].hasData()) for (int i = 0; i < kMaxInstruments; ++i) if (proc.song.instruments[(size_t) i].hasData()) { st.instrument = i; break; }
+    grabKeyboardFocus(); status ("BREAK LAB: NOTHING HERE CHANGES THE SONG UNTIL YOU KEEP SLICES, SAVE NEW OR CHOP"); take(); refresh(); resized(); repaint();
 }
-
 void BreakPage::tick()
 {
-    // (the cursor's block can change under us: the grid follows it)
-    static int lastBlock = -1, lastPlayLine = -1;
-    const int line = proc.player.isPlaying() ? proc.shownPosition().line : -1;
-    if (proc.editorState.block != lastBlock || line != lastPlayLine) { lastBlock = proc.editorState.block; lastPlayLine = line; repaint (gridArea.toNearestInt().expanded (4)); }
+    // (UNDO, another instrument, a sample edited elsewhere, another block or track: the page follows)
+    const int ins = instrument(); const auto& in = proc.song.instruments[(size_t) ins]; const auto now = juce::String (ins) + "/" + juce::String (proc.editorState.block) + "/" + juce::String (proc.editorState.track) + "/" + juce::String (in.name);
+    if (now != shownAs || in.lab.get() != curLab || in.data.data() != curData || in.data.size() != curLength || in.slices != curSlices)
+    { if (ins != curIns && hearing != Hearing::None) stopSound(); const bool sameSound = in.lab.get() == curLab && in.data.data() == curData; shownAs = now; take(); if (! sameSound && hearing == Hearing::Pattern) { renew = true; renewIn = 6; } refresh(); repaint(); }
+    const int pos = proc.previewPos.load(); if (hearing != Hearing::None && pos < 0) { hearing = Hearing::None; refresh(); }
+    if (renew && --renewIn <= 0) { renew = false; if (hearing == Hearing::Pattern && ! isMouseButtonDownAnywhere()) playPattern(); else if (hearing == Hearing::Pattern) { renew = true; renewIn = 6; } }
+    if (pos != lastPos && (hearing != Hearing::None || lastPos >= 0)) { repaint (wave.getSmallestIntegerContainer()); repaint (steps.getSmallestIntegerContainer()); } lastPos = pos;
 }
 
-const std::vector<HitKind>& BreakPage::kinds()
+// ---------------------------------------------------------------- picking
+void BreakPage::setTab (int t) { tab = juce::jlimit (0, 3, t); refresh(); resized(); repaint(); }
+void BreakPage::centreView() { const auto& s = state(); const double span = viewSpan(), len = std::max<double> (1.0, (double) source().data.size()); if (s.slices.empty()) { viewFrom = 0; return; } const double a = s.slices[(size_t) selectedMarker].at / len, b = (size_t) selectedMarker + 1 < s.slices.size() ? s.slices[(size_t) selectedMarker + 1].at / len : 1.0; if (zoom == 1) viewFrom = 0; else if (a < viewFrom || b > viewFrom + span || b - a > span) viewFrom = juce::jlimit (0.0, 1.0 - span, (a + std::min (b, a + span)) * 0.5 - span * 0.5); viewFrom = juce::jlimit (0.0, 1.0 - span, viewFrom); }
+void BreakPage::pickSlice (int i) { const int n = (int) state().slices.size(); if (n == 0) return; selectedMarker = (i + n) % n; centreView(); refresh(); repaint(); }
+void BreakPage::pickStep (int l) { step = juce::jlimit (0, state().patternLines() - 1, l); bar = step / 16; if (const auto& c = cur.pattern[(size_t) step]; played (c)) pickSlice (sliceForNote (c.note, (int) cur.slices.size())); status (stepText (step)); refresh(); repaint(); }
+juce::String BreakPage::stepText (int l)
 {
-    const int ins = instrument();
-    const auto& in = proc.song.instruments[(size_t) ins];
-    if (ins != kindIns || in.slices != kindSlices)
-    {
-        kindCache = classifySlices (in);
-        kindSlices = in.slices;
-        kindIns = ins;
-    }
-    return kindCache;
+    const auto& c = state().pattern[(size_t) l]; const juce::String at = "BAR " + juce::String (l / 16 + 1) + ", STEP " + juce::String (l % 16 + 1) + ": "; if (c.isEmpty()) return at + "EMPTY - DOUBLE-CLICK PUTS SLICE " + two (selectedMarker + 1) + " HERE";
+    auto fx = [] (int cmd, int v) { return cmd == 0 && v == 0 ? juce::String() : " " + juce::String::charToString ((juce::juce_wchar) (cmd < 10 ? '0' + cmd : cmd < 36 ? 'A' + cmd - 10 : '?')) + hex2 (v); };
+    const int k = played (c) ? sliceForNote (c.note, (int) cur.slices.size()) : -1; return at + (k >= 0 ? "SLICE " + two (k + 1) + " " + (k < (int) curKinds.size() ? kindName (curKinds[(size_t) k]) : juce::String()) + ", NOTE " + juce::String (noteName (c.note)) : juce::String (c.note == kNoteOff ? "OFF" : "")) + fx (c.cmd, c.param) + fx (c.cmd2, c.param2);
 }
 
-void BreakPage::setKind (int slice, HitKind k)
-{
-    kinds();
-    if (slice >= 0 && slice < (int) kindCache.size()) { kindCache[(size_t) slice] = k; repaint(); }
-}
-
-bool BreakPage::ensureSlices (int ins)
-{
-    const auto& in = proc.song.instruments[(size_t) ins];
-    if (! in.hasData()) { status ("INSTRUMENT " + hex2 (ins + 1) + " HAS NO SAMPLE - LOAD A BREAK FIRST"); return false; }
-    if (in.numSlices() >= 2 && in.sliceKeys) return true;
-    proc.history.instrument (ins, "BREAK: SLICE");
-    proc.withLock ([&]
-    {
-        auto& w = proc.song.instruments[(size_t) ins];
-        if (w.numSlices() < 2)
-        {
-            auto sl = detectSlices (w.data, w.dataR, w.rate > 0 ? w.rate : kAmigaC3Rate, sens / 100.0f, 32);
-            if (sl.size() < 2) sl = evenSlices ((int) w.data.size(), 16);
-            w.slices = sl;
-        }
-        w.sliceKeys = true;
-    });
-    return true;
-}
-
+// ---------------------------------------------------------------- slices
 void BreakPage::sliceAuto()
 {
-    const int ins = instrument();
-    const auto& in = proc.song.instruments[(size_t) ins];
-    if (! in.hasData()) { status ("NO SAMPLE IN INSTRUMENT " + hex2 (ins + 1)); return; }
-    proc.history.instrument (ins, "BREAK: AUTO SLICE");
-    int n = 0;
-    // (PR-AUD-001) the detection runs here (it reads the song, which only this thread changes); only the result is swapped
-    // in under the lock - it used to run with the audio waiting
-    auto found = detectSlices (in.data, in.dataR, in.rate > 0 ? in.rate : kAmigaC3Rate, sens / 100.0f, 64);
-    proc.withLock ([&]
-    {
-        auto& w = proc.song.instruments[(size_t) ins];
-        std::swap (w.slices, found);
-        w.sliceKeys = true;
-        n = w.numSlices();
-    });
-    const auto& k = kinds();
-    int kk = 0, ss = 0, hh = 0;
-    for (auto x : k) { kk += x == HitKind::Kick; ss += x == HitKind::Snare; hh += x == HitKind::Hat; }
-    status ("FOUND " + juce::String (n) + " HITS: " + juce::String (kk) + " KICKS, " + juce::String (ss) + " SNARES, " + juce::String (hh) + " HATS (SENS " + juce::String (sens) + ")");
-    changed();
+    LabCut r; edit ("BREAK LAB: DETECT", false, [&r] (BreakLabState& s, const Instrument& in) { r = labDetect (in, s); }); if (cur.slices.empty()) return; if (r.slices == 0) r.slices = (int) cur.slices.size();
+    int n[4] {}; for (auto k : curKinds) ++n[(int) k]; status (juce::String (r.slices) + " SLICES: " + count (n[0], "KICK") + ", " + count (n[1], "SNARE") + ", " + count (n[2], "HAT") + ", " + juce::String (n[3]) + " OTHER" + (r.locked > 0 ? " - " + juce::String (r.locked) + " LOCKED, LEFT WHERE THEY WERE" : juce::String())); centreView(); refresh(); repaint();
 }
-
-void BreakPage::sliceEven()
-{
-    const int ins = instrument();
-    const auto& in = proc.song.instruments[(size_t) ins];
-    if (! in.hasData()) { status ("NO SAMPLE IN INSTRUMENT " + hex2 (ins + 1)); return; }
-    proc.history.instrument (ins, "BREAK: EVEN SLICES");
-    proc.withLock ([&] { auto& w = proc.song.instruments[(size_t) ins]; w.slices = evenSlices ((int) w.data.size(), 16 * bars); w.sliceKeys = true; });
-    status ("SLICED INTO " + juce::String (16 * bars) + " EVEN 16THS");
-    changed();
-}
-
-int BreakPage::partLines() const
-{
-    return proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)].lines;
-}
-
-int BreakPage::chopHere()
-{
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return 0;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    proc.history.block (blk, "BREAK: CHOP");
-    int placed = 0;
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        const int span = std::min (b.lines, 16 * bars);
-        placed = prv::chopToPattern (proc.song, ins, blk, st.track, span);
-        for (int l = span; l < b.lines; ++l) b.at (l, st.track) = b.at (l % span, st.track);   // (again to the block's end)
-        auto& w = proc.song.instruments[(size_t) ins];
-        if (fitBtn.getToggleState()) w.syncLines = span;
-        // KEEP PITCH: fitted by stretching (the window's timer makes the stretch)
-        if (fitBtn.getToggleState() && keepBtn.getToggleState() && w.stretchMode == 0) w.stretchMode = 1;
-    });
-    status ("CHOPPED " + juce::String (placed) + " SLICES INTO BLOCK " + juce::String (blk).paddedLeft ('0', 3) + ", TRACK " + juce::String (st.track + 1)
-            + (fitBtn.getToggleState() ? " - FITTED TO THE TEMPO (BEAT SYNC " + juce::String (std::min (partLines(), 16 * bars)) + " LINES)" : juce::String()));
-    changed();
-    return placed;
-}
-
-int BreakPage::toPhrase()
-{
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return -1;
-    if ((int) proc.song.instruments[(size_t) ins].phrases.size() >= kMaxPhrases) { status ("16 PHRASES IS THE MOST AN INSTRUMENT CAN HAVE"); return -1; }
-    proc.history.instrument (ins, "BREAK: TO PHRASE");
-    int k = -1;
-    proc.withLock ([&]
-    {
-        const auto& w = proc.song.instruments[(size_t) ins];
-        const double secs = (double) w.data.size() / std::max (1.0, w.rate);
-        k = prv::chopToPhrase (proc.song, ins, -1, secs / (16.0 * std::max (1, bars)));   // (its own slices, over BARS)
-    });
-    if (k < 0) { status ("NOTHING TO CHOP"); return -1; }
-    const auto n = juce::String::toHexString (k + 1).toUpperCase().paddedLeft ('0', 2);
-    changed();
-    if (onOpenPhrase) onOpenPhrase (k);
-    status ("PHRASE " + n + " OF INSTRUMENT " + juce::String::toHexString (ins + 1).toUpperCase().paddedLeft ('0', 2)
-            + ": THE BREAK, CHOPPED - " + (k == 0 ? juce::String ("ANY NOTE PLAYS IT") : "@" + n + " ON A NOTE PLAYS IT"));
-    return k;
-}
-
-int BreakPage::makeBlock()
-{
-    const int ins = instrument();
-    if (! proc.song.instruments[(size_t) ins].hasData()) { status ("INSTRUMENT " + hex2 (ins + 1) + " HAS NO SAMPLE - LOAD A BREAK FIRST"); return -1; }
-    if (proc.song.blocks.size() >= (size_t) kMaxBlocks) { status ("THE SONG HAS 256 BLOCKS ALREADY"); return -1; }
-    proc.history.structure ("BREAK: MAKE BLOCK");
-    ensureSlices (ins);
-    auto& st = proc.editorState;
-    int nb = -1;
-    proc.withLock ([&]
-    {
-        Block fresh;
-        fresh.lines = std::max (16 * bars, 64);
-        proc.song.blocks.push_back (fresh);
-        nb = (int) proc.song.blocks.size() - 1;
-        const int at = juce::jlimit (0, (int) proc.song.sequence.size(), st.seqPos + 1);
-        proc.song.sequence.insert (proc.song.sequence.begin() + at, nb);
-        st.seqPos = at;
-        st.block = nb;
-    });
-    chopHere();
-    status ("NEW BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " AT POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + ": THE BREAK ON TRACK " + juce::String (st.track + 1)
-            + " - NOW RE-EDIT IT");
-    changed();
-    return nb;
-}
-
-void BreakPage::reEdit (int which)
-{
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    static const char* names[] = { "SHUFFLE", "GHOST ROLL", "HALF-TIME", "DOUBLE-TIME" };
-    which = juce::jlimit (0, 3, which);
-    const auto& k = kinds();
-    proc.history.block (blk, juce::String ("BREAK: ") + names[which]);
-    int n = 0;
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        switch (which)
-        {
-            case 0: n = resequenceSlices (b, 0, b.lines - 1, st.track, st.track, shuffleSeed++ * 2654435761u); break;
-            case 1: n = ghostRoll (b, st.track, ins, k, b.lines); break;
-            case 2: n = halfTime (b, st.track, b.lines); break;
-            default: n = doubleTime (b, st.track, b.lines); break;
-        }
-    });
-    status (juce::String (names[which]) + ": " + juce::String (n) + " NOTES ON TRACK " + juce::String (st.track + 1) + (which == 0 ? " (AGAIN FOR ANOTHER ORDER)" : "") + " - UNDO GOES BACK");
-    changed();
-}
-
-void BreakPage::rebuildAs (int i)
-{
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    const auto& k = kinds();
-    proc.history.block (blk, juce::String ("BREAK: ") + rebuildName (i));
-    int n = 0;
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        n = rebuild (b, st.track, ins, k, b.lines, std::max (1, b.lines / 16), rebuildTemplate (i), 0);
-    });
-    status (juce::String (rebuildName (i)) + ": REBUILT FROM ITS KICKS, SNARES AND HATS (" + juce::String (n) + " NOTES)");
-    changed();
-}
-
-void BreakPage::setLabStyle (int s)
-{
-    labStyle = juce::jlimit (0, kLabStyles - 1, s);
-    styleBtn.setButtonText (labStyleName (labStyle));
-    status (juce::String ("BREAK LAB STYLE: ") + labStyleName (labStyle) + " - EDIT ME TO HEAR IT");
-    repaint();
-}
-
-LabReport BreakPage::editMe()
-{
-    LabReport rep;
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return rep;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    const auto& k = kinds();
-    proc.history.block (blk, juce::String ("BREAK LAB: EDIT ME (") + labStyleName (labStyle) + ")");
-    const uint32_t seed = labSeed++ * 7919u + (uint32_t) juce::Time::getMillisecondCounter();
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        rep = breakLab (b, st.track, ins, k, b.lines, std::max (1, b.lines / 16), labStyle, labWild, seed);
-    });
-    status (juce::String (labStyleName (labStyle)) + " (WILD " + juce::String (labWild) + "): " + juce::String (rep.text()) + " - EDIT ME AGAIN FOR ANOTHER, UNDO TO GO BACK");
-    changed();
-    return rep;
-}
-
-LabReport BreakPage::mutate()
-{
-    LabReport rep;
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return rep;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    const auto& k = kinds();
-    proc.history.block (blk, "BREAK LAB: MUTATE");
-    const uint32_t seed = labSeed++ * 104729u + (uint32_t) juce::Time::getMillisecondCounter();
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        rep = mutateBreak (b, st.track, ins, k, b.lines, std::max (1, b.lines / 16), labStyle, labWild, seed);
-    });
-    status ("MUTATE: " + juce::String (rep.text()) + " - AGAIN FOR MORE, UNDO TO GO BACK");
-    changed();
-    return rep;
-}
-
-void BreakPage::pickBar (int bar)
-{
-    pickedBar = bar;
-    status ("BAR " + juce::String (bar + 1) + " PICKED - RE-ROLL BAR WRITES IT AGAIN (" + juce::String (labStyleName (labStyle)) + ")");
-    repaint();
-}
-
-LabReport BreakPage::rerollBar()
-{
-    LabReport rep;
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return rep;
-    auto& st = proc.editorState;
-    const int blk = proc.song.safeBlock (st.block);
-    const auto& k = kinds();
-    const int bars = std::max (1, proc.song.blocks[(size_t) blk].lines / 16);
-    const int bar = pickedBar >= 0 && pickedBar < bars ? pickedBar : bars - 1;
-    proc.history.block (blk, "BREAK LAB: RE-ROLL BAR " + juce::String (bar + 1));
-    const uint32_t seed = labSeed++ * 15485863u + (uint32_t) juce::Time::getMillisecondCounter();
-    proc.withLock ([&]
-    {
-        auto& b = proc.song.blocks[(size_t) blk];
-        rep = prv::rerollBar (b, st.track, ins, k, b.lines, bars, bar, labStyle, labWild, seed);
-    });
-    status ("BAR " + juce::String (bar + 1) + " RE-ROLLED (" + juce::String (labStyleName (labStyle)) + "): " + juce::String (rep.text()) + " - AGAIN FOR ANOTHER, CLICK THE GRID FOR ANOTHER BAR");
-    changed();
-    return rep;
-}
-
-int BreakPage::variations()
-{
-    const int ins = instrument();
-    if (! ensureSlices (ins)) return 0;
-    if (proc.song.blocks.size() + 4 > (size_t) kMaxBlocks) { status ("NO ROOM FOR 4 MORE BLOCKS"); return 0; }
-    auto& st = proc.editorState;
-    const auto k = kinds();
-    proc.history.structure ("BREAK: 4 VARIATIONS");
-    int first = -1;
-    proc.withLock ([&]
-    {
-        const int src = proc.song.safeBlock (st.block);
-        int at = juce::jlimit (0, (int) proc.song.sequence.size(), st.seqPos + 1);
-        for (int v = 0; v < 4; ++v)
-        {
-            Block b = proc.song.blocks[(size_t) src];
-            const int lines = b.lines;
-            // each a different rebuild, with a different choice of hits; the last ends in a ghost roll
-            rebuild (b, st.track, ins, k, lines, std::max (1, lines / 16), rebuildTemplate (v), v);
-            if (v == 3) ghostRoll (b, st.track, ins, k, lines);
-            proc.song.blocks.push_back (b);
-            const int nb = (int) proc.song.blocks.size() - 1;
-            if (first < 0) first = nb;
-            proc.song.sequence.insert (proc.song.sequence.begin() + at++, nb);
-        }
-    });
-    status ("4 VARIATIONS: BLOCKS " + juce::String (first).paddedLeft ('0', 3) + "-" + juce::String (first + 3).paddedLeft ('0', 3)
-            + " AFTER POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + " (" + rebuildName (0) + ", " + rebuildName (1) + ", " + rebuildName (2) + ", " + rebuildName (3) + " + GHOST ROLL)");
-    changed();
-    return 4;
-}
-
-juce::Rectangle<float> BreakPage::waveInner() const
-{
-    // (as paintWave draws it: inside the frame, the full width)
-    return waveArea.reduced (Theme::px);
-}
-
-double BreakPage::xToSample (float x) const
-{
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    const auto w = waveInner();
-    return juce::jlimit (0.0, (double) in.data.size(), (x - w.getX()) / std::max (1.0f, w.getWidth()) * (double) in.data.size());
-}
-
-float BreakPage::markerX (int i) const
-{
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    if (i < 0 || i >= in.numSlices() || in.data.empty()) return -1.0f;
-    const auto w = waveInner();
-    return w.getX() + (float) in.slices[(size_t) i] / (float) in.data.size() * w.getWidth();
-}
-
-int BreakPage::sliceAt (float x) const
-{
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    if (! in.hasData() || in.numSlices() < 1 || ! waveArea.contains (x, waveArea.getCentreY())) return -1;
-    const double pos = xToSample (x);
-    int found = -1;
-    for (int i = 0; i < in.numSlices(); ++i) if (in.slices[(size_t) i] <= pos) found = i;
-    return found;
-}
-
-int BreakPage::markerAt (float x) const
-{
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    if (! in.hasData()) return -1;
-    const float reach = std::max (4.0f, Theme::px * 1.5f);
-    int best = -1; float bestD = reach;
-    for (int i = 0; i < in.numSlices(); ++i)
-    {
-        const float d = std::abs (markerX (i) - x);
-        if (d <= bestD) { bestD = d; best = i; }
-    }
-    return best;
-}
-
-void BreakPage::markersChanged (const juce::String& what)
-{
-    // (the notes play slices; the page's kinds are worked out again for the new slices)
-    changed();
-    status (what + " - " + juce::String (proc.song.instruments[(size_t) instrument()].numSlices()) + " SLICES"
-            + " (DRAG A MARKER TO MOVE IT, DOUBLE-CLICK THE WAVE TO ADD ONE, DOUBLE-CLICK ONE TO DELETE IT)");
-}
-
 int BreakPage::addMarker (int pos)
 {
-    const int ins = instrument();
-    const auto& in = proc.song.instruments[(size_t) ins];
-    const int len = (int) in.data.size();
-    if (! in.hasData() || len < 16) return -1;
-    // to the nearest zero crossing (a few milliseconds either way) so the slice starts without a click
-    {
-        const int reach = std::max (8, (int) ((in.rate > 0 ? (double) in.rate : (double) kAmigaC3Rate) / 500.0));
-        int best = -1;
-        for (int d = 0; d <= reach && best < 0; ++d)
-            for (int p : { pos - d, pos + d })
-                if (p > 0 && p < len && ((in.data[(size_t) p - 1] <= 0) != (in.data[(size_t) p] <= 0))) { best = p; break; }
-        if (best > 0) pos = best;
-    }
-    pos = juce::jlimit (1, len - 1, pos);
-    auto sl = in.slices;
-    if (sl.empty()) sl.push_back (0);
-    const int minGap = 16;
-    for (int p : sl) if (std::abs (p - pos) < minGap) { status ("THERE'S A MARKER THERE ALREADY"); return -1; }
-    sl.push_back (pos);
-    tidySlices (sl, len);
-    proc.history.instrument (ins, "BREAK: ADD MARKER");
-    proc.withLock ([&] { auto& w = proc.song.instruments[(size_t) ins]; w.slices = sl; w.sliceKeys = true; });
-    const int idx = (int) (std::find (sl.begin(), sl.end(), pos) - sl.begin());
-    selectedMarker = idx < (int) sl.size() ? idx : -1;
-    markersChanged ("ADDED MARKER " + juce::String (idx + 1));
-    return selectedMarker;
+    int got = -1; edit ("BREAK LAB: ADD SLICE", false, [&] (BreakLabState& s, const Instrument& in) { got = labAdd (in, s, pos); }); if (got < 0) { status ((int) cur.slices.size() >= kLabSlices ? "64 SLICES IS THE MOST" : "THERE'S A MARKER THERE ALREADY"); return -1; }
+    pickSlice (got); status ("SLICE " + two (got + 1) + " ADDED, ON THE NEAREST ZERO CROSSING - THE PREVIEW'S NOTES PLAY WHAT THEY PLAYED"); return got;
 }
-
 bool BreakPage::deleteMarker (int i)
 {
-    const int ins = instrument();
-    auto sl = proc.song.instruments[(size_t) ins].slices;
-    if (i == 0) { status ("THE FIRST MARKER ALWAYS STAYS AT THE START"); return false; }
-    if (i < 0 || i >= (int) sl.size()) return false;
-    sl.erase (sl.begin() + i);
-    proc.history.instrument (ins, "BREAK: DELETE MARKER");
-    proc.withLock ([&] { auto& w = proc.song.instruments[(size_t) ins]; w.slices = sl; if (sl.size() <= 1) w.sliceKeys = false; });
-    selectedMarker = -1;
-    markersChanged ("DELETED MARKER " + juce::String (i + 1));
-    return true;
+    if (i == 0) { status ("THE FIRST MARKER ALWAYS STAYS AT THE START"); return false; } if (i < 0 || i >= (int) state().slices.size()) return false; if (cur.slices[(size_t) i].lock) { status ("SLICE " + two (i + 1) + " IS LOCKED - UNLOCK IT FIRST"); return false; }
+    bool ok = false; edit ("BREAK LAB: DELETE SLICE", false, [&] (BreakLabState& s, const Instrument& in) { ok = labRemove (in, s, i); }); if (ok) { pickSlice (std::max (0, i - 1)); status ("SLICE " + two (i + 1) + "'S MARKER IS GONE: ITS SOUND IS PART OF SLICE " + two (i)); } return ok;
 }
-
-bool BreakPage::moveMarker (int i, int pos)
+bool BreakPage::moveMarker (int i, int pos) { bool ok = false; edit ("BREAK LAB: MOVE SLICE", true, [&] (BreakLabState& s, const Instrument& in) { ok = labMove (in, s, i, pos); }); return ok; }
+float BreakPage::dialValue (int k)
 {
-    // (between its neighbours; no undo point of its own - a drag makes one when it starts)
-    const int ins = instrument();
-    const auto& in = proc.song.instruments[(size_t) ins];
-    if (i <= 0 || i >= in.numSlices()) return false;
-    const int len = (int) in.data.size();
-    const int lo = in.slices[(size_t) i - 1] + 16;
-    const int hi = (i + 1 < in.numSlices() ? in.slices[(size_t) i + 1] : len) - 16;
-    if (hi < lo) return false;
-    const int p = juce::jlimit (lo, hi, pos);
-    proc.withLock ([&] { proc.song.instruments[(size_t) ins].slices[(size_t) i] = p; });
-    repaint();
-    return true;
+    const auto& s = state(); if (s.slices.empty()) return dial[k]->defaultValue; const auto& h = s.slices[(size_t) selectedMarker];
+    switch (k) { case 0: return (h.gain + 24) / 36; case 1: return (float) (h.pitch + 24) / 48; case 2: return std::log (h.stretch / 25.0f) / std::log (80.0f); case 3: return (float) (h.filter + 100) / 200; case 4: return (float) (h.bits - 4) / 12; case 5: return h.attack / 20; case 6: return h.decay / 100; case 7: return (h.cycle - 1) / 99; default: return s.crossfade / 20; }
 }
-
-void BreakPage::mouseMove (const juce::MouseEvent& e)
+static float dialNumber (int k, float v)
 {
-    const bool over = waveArea.contains (e.position) && markerAt (e.position.x) > 0;
-    setMouseCursor (over ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    switch (k) { case 0: return turn (v, -24, 12, 0.5f); case 1: return turn (v, -24, 24, 1); case 2: { const float x = 25.0f * std::pow (80.0f, juce::jlimit (0.0f, 1.0f, v)); const float st = x < 200 ? 1.0f : x < 500 ? 5.0f : 10.0f; return juce::jlimit (25.0f, 2000.0f, std::round (x / st) * st); } case 3: return turn (v, -100, 100, 1); case 4: return turn (v, 4, 16, 1); case 5: case 8: return turn (v, 0, 20, 0.5f); case 6: return turn (v, 0, 100, 1); default: return turn (v, 1, 100, 1); }
+}
+juce::String BreakPage::dialText (int k, float v)
+{
+    const float x = dialNumber (k, v); const auto n = (x > 0 && (k == 0 || k == 1) ? "+" : "") + juce::String (x, x == std::floor (x) ? 0 : 1);
+    switch (k) { case 0: return n + " dB"; case 1: return n + " st"; case 3: return x == 0 ? juce::String ("OFF") : (x < 0 ? "LP " : "HP ") + juce::String (juce::roundToInt (std::abs (x))) + "%"; case 4: return n + " bit"; case 5: case 8: return n + " ms"; default: return n + "%"; }
+}
+void BreakPage::setDial (int k, float v)
+{
+    const int i = selectedMarker; const float x = dialNumber (k, v); const juce::String name = k == 8 ? "BREAK LAB: CROSSFADE" : "BREAK LAB: SLICE " + juce::String (i + 1) + " " + dial[k]->getLabel();
+    edit (name, true, [=] (BreakLabState& s) { if (k == 8) { s.crossfade = x; return; } if (i >= (int) s.slices.size()) return; auto& h = s.slices[(size_t) i]; switch (k) { case 0: h.gain = x; break; case 1: h.pitch = (int) x; break; case 2: h.stretch = x; break; case 3: h.filter = (int) x; break; case 4: h.bits = (int) x; break; case 5: h.attack = x; break; case 6: h.decay = x; break; default: h.cycle = x; break; } });
 }
 
+// ---------------------------------------------------------------- hearing it
+bool BreakPage::soundReady (Hearing what, int slice, PaulaProcessor::PreviewAudio& a)
+{
+    const auto& src = source(); if (cur.slices.empty()) { status ("NOTHING TO HEAR: INSTRUMENT " + hex2 (instrument() + 1) + " HAS NO SAMPLE"); return false; } const auto* layer = layerIn(); const float volume = (float) src.volume / 64.0f;
+    if (what != Hearing::Pattern)
+    {
+        auto r = labRender (src, cur, what == Hearing::Slice ? slice : -1, layer); const float turnDown = volume * (r.peak > 1.0f ? 1.0f / r.peak : 1.0f); for (auto* c : { &r.left, &r.right }) for (auto& v : *c) v *= turnDown;
+        playedPoints = r.points; playedRate = r.rate; a.left = std::move (r.left); a.right = std::move (r.right); a.rate = r.rate; return ! a.left.empty();
+    }
+    auto song = labPreviewSong (proc.song, src, cur, layer); auto& in = song->instruments[0]; if (in.stretchMode > 0 && in.syncLines > 0) { stretch::begin (in); if (auto r = stretch::make (in, song->tempo, song->speed)) stretch::apply (in, std::move (*r)); else stretch::restore (in); }
+    const double rate = proc.getSampleRate() > 8000 ? proc.getSampleRate() : 48000.0; BounceRange range; range.line1 = cur.patternLines() - 1; BounceResult made; std::string error;
+    if (! bounceRange (*song, proc.player.options, rate, range, made, [] (int, const Instrument&, double) { return std::unique_ptr<PluginSynth>(); }, error)) { status ("THE PREVIEW COULDN'T BE MADE: " + juce::String (error)); return false; }
+    // (round and round: what rings past the end is heard over the start)
+    const size_t loop = (size_t) std::max (64, juce::roundToInt (made.secondsPerLine * cur.patternLines() * rate)); for (auto* c : { &made.left, &made.right }) { for (size_t i = loop; i < c->size(); ++i) (*c)[i % loop] += (*c)[i]; c->resize (loop, 0.0f); }
+    float peak = 0; for (auto* c : { &made.left, &made.right }) for (float v : *c) peak = std::max (peak, std::abs (v)); if (peak > 1.0f) for (auto* c : { &made.left, &made.right }) for (auto& v : *c) v /= peak;
+    hearLines = cur.patternLines(); hearLength = (int) loop; a.left = std::move (made.left); a.right = std::move (made.right); a.rate = rate; return true;
+}
+void BreakPage::playBreak() { auto a = std::make_unique<PaulaProcessor::PreviewAudio>(); if (! soundReady (Hearing::Break, -1, *a)) return; auto old = proc.startPreview (std::move (a)); hearing = Hearing::Break; refresh(); }
+void BreakPage::playSlice (int i) { auto a = std::make_unique<PaulaProcessor::PreviewAudio>(); if (! soundReady (Hearing::Slice, i, *a)) return; auto old = proc.startPreview (std::move (a)); hearing = Hearing::Slice; refresh(); }
+void BreakPage::playPattern()
+{
+    const bool again = hearing == Hearing::Pattern; auto a = std::make_unique<PaulaProcessor::PreviewAudio>(); if (! anyNotes (state())) { status ("THE PREVIEW IS EMPTY - WRITE BEAT FILLS IT"); if (again) stopSound(); return; } if (! soundReady (Hearing::Pattern, -1, *a)) return;
+    const int len = (int) a->left.size(), at = again ? std::max (0, proc.previewPos.load()) : 0; turned = again ? (int) (((juce::int64) at + turned) % len) : 0; if (turned > 0) for (auto* c : { &a->left, &a->right }) if (! c->empty()) std::rotate (c->begin(), c->begin() + turned, c->end());
+    auto old = proc.startPreview (std::move (a), 0, -1, true); hearing = Hearing::Pattern; refresh();
+}
+void BreakPage::stopSound() { renew = false; if (hearing == Hearing::None) return; auto old = proc.stopPreview(); hearing = Hearing::None; refresh(); repaint(); }
+
+// ---------------------------------------------------------------- the pattern
+bool BreakPage::anyNotes (const BreakLabState& s) const { for (int l = 0; l < s.patternLines(); ++l) if (played (s.pattern[(size_t) l])) return true; return false; }
+void BreakPage::writeBeat() { LabReport r; const auto k = kinds(); const auto s1 = seed = seed * 2654435761u + 7919u; edit ("BREAK LAB: WRITE BEAT", false, [&] (BreakLabState& s) { r = labWriteBeat (s, k, s1); s.canRevert = false; }); if (! cur.slices.empty()) status (juce::String (beatStyleName (cur.style)) + ": " + juce::String (r.text()) + " - AGAIN FOR ANOTHER, UNDO GOES BACK"); }
+void BreakPage::mutate() { LabReport r; const auto k = kinds(); const auto s1 = seed = seed * 2654435761u + 104729u; edit ("BREAK LAB: MUTATE", false, [&] (BreakLabState& s) { r = labMutate (s, k, s1); s.canRevert = false; }); if (! cur.slices.empty()) status ("MUTATE: " + juce::String (r.text())); }
+void BreakPage::rerollBar() { LabReport r; const auto k = kinds(); const auto s1 = seed = seed * 2654435761u + 15485863u; const int b = bar; edit ("BREAK LAB: RE-ROLL BAR " + juce::String (b + 1), false, [&] (BreakLabState& s) { r = labRerollBar (s, k, b, s1); s.canRevert = false; }); if (! cur.slices.empty()) status ("BAR " + juce::String (b + 1) + " AGAIN: " + juce::String (r.text())); }
+void BreakPage::copyBar() { const auto& s = state(); std::copy_n (s.pattern.begin() + bar * 16, 16, barClip.begin()); haveBar = true; status ("BAR " + juce::String (bar + 1) + " COPIED"); refresh(); }
+void BreakPage::pasteBar() { if (! haveBar) return; const int b = bar; edit ("BREAK LAB: PASTE BAR", false, [&] (BreakLabState& s) { std::copy (barClip.begin(), barClip.end(), s.pattern.begin() + b * 16); s.canRevert = false; }); status ("PASTED OVER BAR " + juce::String (b + 1)); }
+void BreakPage::applyTool()
+{
+    if (state().slices.empty()) return; const int t = cur.tool; const auto k = kinds(); const auto s1 = seed = seed * 2654435761u + 31u; std::array<Cell, kLabLines> other {}; const std::array<Cell, kLabLines>* to = nullptr; const auto& ask = cur.ask[(size_t) t];
+    if (t == (int) LabTool::Morph)
+    {
+        if (ask[2] == 1)
+        {
+            const auto& b = proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)]; const int tr = proc.editorState.track, me = instrument() + 1; int on = 0, n = 0; for (int l = 0; l < std::min (b.lines, kLabLines); ++l) { auto c = b.at (l, tr); if (c.instr != 0) on = c.instr; if (played (c) && on != me) continue; if (c.instr != 0) c.instr = 1; n += played (c); other[(size_t) l] = c; }
+            if (n == 0) { status ("TRACK " + juce::String (tr + 1) + " HAS NO NOTES OF THIS INSTRUMENT TO MORPH INTO"); return; } for (int l = b.lines; l < kLabLines && b.lines > 0; ++l) other[(size_t) l] = other[(size_t) (l % b.lines)];
+        }
+        else { auto s = cur; if (ask[2] == 0) { labAsPlayed (source(), s); const int n = s.patternLines(); for (int l = n; l < kLabLines; ++l) s.pattern[(size_t) l] = s.pattern[(size_t) (l % n)]; } else labWriteBeat (s, k, s1 ^ 0x5bd1e995u); other = s.pattern; }
+        to = &other;
+    }
+    LabChange r; const int ticks = std::max (1, proc.song.speed); const auto was = cur.pattern; edit (juce::String ("BREAK LAB: ") + labToolName (t), false, [&] (BreakLabState& s) { r = labApplyTool (s, k, ticks, s1, to); });
+    if (r.refused) status (juce::String (labToolName (t)) + " WOULD PUT TWO HITS ON ONE LINE: NOTHING WAS CHANGED"); else if (cur.pattern == was) status (juce::String (labToolName (t)) + ": NOTHING CHANGED THIS TIME");
+    else status (juce::String (labToolName (t)) + ": " + count (r.notes, "NOTE") + (r.noRoom > 0 ? " - " + juce::String (r.noRoom) + " LEFT AS THEY WERE: BOTH THEIR EFFECTS ARE IN USE" : juce::String()) + " - REVERT OR UNDO GOES BACK"); resized();
+}
+
+// ---------------------------------------------------------------- the groove
+std::vector<std::pair<juce::String, LabGroove>> BreakPage::savedGrooves() const
+{
+    std::vector<std::pair<juce::String, LabGroove>> out; for (const auto& l : juce::StringArray::fromLines (prefs().getValue ("breakLabGrooves"))) { const auto name = l.upToFirstOccurrenceOf ("\t", false, false); const auto v = juce::StringArray::fromTokens (l.fromFirstOccurrenceOf ("\t", false, false), " ", ""); if (v.size() != 33 || out.size() >= 4) continue; LabGroove g; for (int k = 0; k < 16; ++k) { g.late[(size_t) k] = (uint8_t) juce::jlimit (0, 99, v[k].getIntValue()); g.accent[(size_t) k] = (uint8_t) juce::jlimit (1, 200, v[16 + k].getIntValue()); } g.heard = (uint16_t) v[32].getIntValue(); out.push_back ({ name, g }); } return out;
+}
+void BreakPage::saveGroove()
+{
+    if (! state().grooveTaken) { status ("THERE IS NO GROOVE TO SAVE YET - GET GROOVE FIRST"); return; } auto have = savedGrooves(); juce::StringArray n; for (int k = 0; k < 4; ++k) n.add (juce::String (k + 1) + ": " + (k < (int) have.size() ? "REPLACE " + have[(size_t) k].first : juce::String ("EMPTY"))); while (n.size() > (int) have.size() + 1) n.remove (n.size() - 1);
+    const juce::String name = juce::String (proc.song.instruments[(size_t) instrument()].name).toUpperCase().replaceCharacters ("\t\r\n", "   ").trim().substring (0, 24); const auto g = cur.groove;
+    choose ("SAVE THE GROOVE IN WHICH PLACE?", n, -1, [this, have, name, g] (int k) mutable
+    {
+        const std::pair<juce::String, LabGroove> e { name.isEmpty() ? juce::String ("GROOVE ") + juce::String (k + 1) : name, g }; if (k < (int) have.size()) have[(size_t) k] = e; else have.push_back (e); juce::StringArray lines;
+        for (const auto& [nm, v] : have) { juce::String l = nm + "\t"; for (auto x : v.late) l << (int) x << " "; for (auto x : v.accent) l << (int) x << " "; lines.add (l + juce::String ((int) v.heard)); } prefs().setValue ("breakLabGrooves", lines.joinIntoString ("\n")); prefs().saveIfNeeded(); status ("GROOVE SAVED: " + e.first + " - IT IS IN THE GROOVE LIST OF EVERY SONG"); refresh();
+    });
+}
+void BreakPage::applyGroove()
+{
+    const auto& s = state(); if (! s.grooveTaken) { status ("THERE IS NO GROOVE YET - GET GROOVE, OR PICK ONE FROM THE LIST"); return; } if (! s.grooveTiming && ! s.grooveVolume) { status ("TIMING AND VOLUME ARE BOTH OFF: THE GROOVE HAS NOTHING TO DO"); return; }
+    const int ins = instrument(); juce::Component::SafePointer<BreakPage> safe (this); auto said = [] (const LabChange& r) { return count (r.notes, "NOTE") + (r.noRoom > 0 ? " - " + juce::String (r.noRoom) + " LEFT AS THEY WERE: BOTH THEIR EFFECTS ARE IN USE" : juce::String()) + " - UNDO GOES BACK"; };
+    if (! s.grooveAll)
+    {
+        auto trial = s.pattern; const auto r = labApplyGroove (trial.data(), 1, s.patternLines(), s.groove, s.grooveAmount, s.grooveTiming, s.grooveVolume); auto now = [safe, ins, said] { if (! safe || safe->instrument() != ins) return; LabChange d; safe->edit ("BREAK LAB: GROOVE ON THE PREVIEW", false, [&d] (BreakLabState& q) { q.before = q.pattern; q.canRevert = true; d = labApplyGroove (q.pattern.data(), 1, q.patternLines(), q.groove, q.grooveAmount, q.grooveTiming, q.grooveVolume); }); safe->status ("GROOVE ON THE PREVIEW: " + said (d)); };
+        if (r.refused) { status ("THE GROOVE WOULD PUT TWO HITS ON ONE LINE: NOTHING WAS CHANGED"); return; } if (r.timed == 0) { now(); return; }
+        showMenu (count (r.timed, "NOTE") + (r.timed == 1 ? " HAS" : " HAVE") + " TIMING OF " + (r.timed == 1 ? "ITS" : "THEIR") + " OWN", { { "REPLACE IT WITH THE GROOVE'S (UNDO BRINGS IT BACK)", now }, { "CANCEL", [] {} } }); return;
+    }
+    const int blk = proc.song.safeBlock (proc.editorState.block); auto lay = [safe, ins, blk] (Block& b, int tracks, const BreakLabState& q) { juce::ignoreUnused (safe, ins, blk); LabChange all; for (int t = 0; t < tracks; ++t) { const auto r = labApplyGroove (&b.at (0, t), (int) (&b.at (1, 0) - &b.at (0, 0)), b.lines, q.groove, q.grooveAmount, q.grooveTiming, q.grooveVolume); all.notes += r.notes; all.noRoom += r.noRoom; all.timed += r.timed; all.refused = all.refused || r.refused; } return all; };
+    auto trial = std::make_unique<Block> (proc.song.blocks[(size_t) blk]); if (trial->lines < 2) { status ("THIS BLOCK HAS ONE LINE: NOTHING TO GROOVE"); return; } const auto r = lay (*trial, proc.song.numTracks, s); if (r.notes == 0) { status ("BLOCK " + juce::String (blk).paddedLeft ('0', 3) + " HAS NO NOTES FOR THE GROOVE TO MOVE"); return; }
+    auto now = [safe, ins, blk, lay, said] { if (! safe || safe->instrument() != ins) return; auto& p = safe->proc; const auto q = safe->state(); p.history.block (blk, "BREAK LAB: GROOVE ON ALL TRACKS"); LabChange d; p.withLock ([&] { d = lay (p.song.blocks[(size_t) blk], p.song.numTracks, q); }); safe->changed(); safe->status ("GROOVE ON ALL TRACKS OF BLOCK " + juce::String (blk).paddedLeft ('0', 3) + ": " + said (d)); };
+    showMenu ("THIS CHANGES THE SONG: " + count (r.notes, "NOTE") + " ON ALL TRACKS OF BLOCK " + juce::String (blk).paddedLeft ('0', 3) + (r.timed > 0 ? ", " + juce::String (r.timed) + " WITH TIMING OF THEIR OWN" : juce::String()), { { r.timed > 0 ? "APPLY, REPLACING THEIR OWN TIMING (UNDO BRINGS IT BACK)" : "APPLY (UNDO BRINGS IT BACK)", now }, { "CANCEL", [] {} } });
+}
+
+// ---------------------------------------------------------------- into the song
+int BreakPage::songNotes (int ins) const { int n = 0; for (const auto& b : proc.song.blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) { const auto& c = b.at (l, t); n += c.instr == ins + 1 && played (c); } return n; }
+BreakLabState BreakPage::carried (const BreakLabState& s, const Instrument& made) const
+{
+    auto n = s; n.length = (int) made.data.size(); n.kept = made.slices; n.layer = -1; n.crossfade = 1.0f; n.bpm = 0; for (size_t k = 0; k < n.slices.size(); ++k) { n.slices[k].reset(); n.slices[k].at = k < made.slices.size() ? made.slices[k] : 0; } n.slices.resize (std::min (n.slices.size(), made.slices.size())); n.canRevert = false; return n;
+}
+bool BreakPage::keepSlices (bool ask)
+{
+    source(); if (cur.slices.empty()) { status ("THERE IS NO SAMPLE HERE TO SLICE"); return false; } const int ins = instrument(); const auto p = cur.points(); juce::Component::SafePointer<BreakPage> safe (this);
+    auto now = [safe, ins, p] { if (! safe || safe->instrument() != ins) return; auto& pr = safe->proc; safe->take(); auto next = safe->cur; next.kept = p; std::shared_ptr<const BreakLabState> lab = std::make_shared<const BreakLabState> (next); auto pts = p; pr.history.instrument (ins, "BREAK LAB: KEEP SLICES");
+        pr.withLock ([&] { auto& w = pr.song.instruments[(size_t) ins]; stretch::restore (w); w.slices.swap (pts); w.sliceKeys = true; w.lab.swap (lab); }); safe->changed(); safe->status (count ((int) p.size(), "SLICE") + " KEPT ON INSTRUMENT " + hex2 (ins + 1) + ": C-3 PLAYS THE FIRST" + (next.edited() || next.layered() ? " - THEIR SETTINGS STAY HERE, SAVE NEW MAKES THEM A SOUND" : "")); };
+    const auto& in = source(); if (in.slices == p && in.sliceKeys) { status ("THE INSTRUMENT HAS THESE SLICES ALREADY"); return true; } const int n = songNotes (ins); if (! ask || n == 0 || ! in.sliceKeys) { now(); return true; }
+    showMenu (count (n, "NOTE") + " IN THE SONG PLAY" + (n == 1 ? "S" : "") + " THIS INSTRUMENT'S SLICES AS THEY WERE", { { "KEEP THE NEW ONES: THOSE NOTES PLAY THE NEW SLICES", now }, { "LEAVE THE INSTRUMENT, MAKE A NEW ONE WITH THEM", [safe] { if (safe) safe->saveNew (false); } }, { "CANCEL", [] {} } }); return false;
+}
+int BreakPage::saveNew (bool) { return saveAs (false); }
+int BreakPage::saveAs (bool quiet)
+{
+    const auto& src = source(); if (cur.slices.empty()) { status ("THERE IS NO SAMPLE HERE TO SAVE"); return -1; } const int ins = instrument(), to = firstFreeInstrument (proc.song); if (to < 0) { status ("ALL 63 INSTRUMENTS ARE IN USE"); return -1; }
+    float lower = 0; auto made = labInstrument (src, cur, layerIn(), lower); if (! made.hasData()) { status ("THERE WAS NOTHING TO SAVE"); return -1; } auto name = juce::String (made.name).trim(); made.name = (name.isEmpty() ? juce::String ("BREAK") : name.substring (0, 26)).toStdString() + " LAB"; made.lab = std::make_shared<const BreakLabState> (carried (cur, made));
+    bool effects = false; for (const auto& f : proc.song.mixer.inst[ins]) effects = effects || f.type != FxType::None; if (effects) proc.history.wholeSong ("BREAK LAB: SAVE NEW"); else proc.history.instrument (to, "BREAK LAB: SAVE NEW");
+    proc.withLock ([&] { std::swap (proc.song.instruments[(size_t) to], made); if (effects) copyInstrumentProcessing (proc.song, ins, to); }); if (effects) proc.updateMixerEffects(); changed();
+    if (! quiet) status ("SAVED AS INSTRUMENT " + hex2 (to + 1) + ", " + count ((int) proc.song.instruments[(size_t) to].slices.size(), "SLICE") + (lower < -0.05f ? " - TURNED DOWN " + juce::String (-lower, 1) + " DB SO IT DOESN'T CLIP" : juce::String()) + " - " + hex2 (ins + 1) + " IS AS IT WAS"); return to;
+}
+// the instrument itself ready for the preview's notes: its slices, and FIT TO TEMPO as it is here
+void BreakPage::commit (int ins)
+{
+    take(); const auto& src = source(); const auto p = cur.points(); const int lines = cur.fit ? labLines (src, cur) : 0, mode = cur.fit && cur.keepPitch ? std::max (1, src.stretchMode) : 0; if (src.slices == p && src.sliceKeys && src.syncLines == lines && src.stretchMode == mode) return;
+    auto next = cur; next.kept = p; std::shared_ptr<const BreakLabState> lab = std::make_shared<const BreakLabState> (next); auto pts = p; proc.history.instrument (ins, "BREAK LAB: SLICES FOR THE NOTES");
+    proc.withLock ([&] { auto& w = proc.song.instruments[(size_t) ins]; stretch::restore (w); w.slices.swap (pts); w.sliceKeys = true; w.syncLines = lines; w.stretchMode = mode; w.lab.swap (lab); }); take();
+}
+void BreakPage::questions (const juce::String& what, bool ask, std::function<void (int)> then)
+{
+    const auto& src = source(); const int ins = instrument(); juce::Component::SafePointer<BreakPage> safe (this); auto plain = [safe, ins, then] { if (safe && safe->instrument() == ins) { safe->commit (ins); then (ins); } }; auto fresh = [safe, ins, then] { if (safe && safe->instrument() == ins) if (const int to = safe->saveAs (true); to >= 0) then (to); };
+    const int lines = cur.fit ? labLines (src, cur) : 0; const bool same = src.slices == cur.points() && src.sliceKeys && src.syncLines == lines && (src.stretchMode > 0) == (cur.fit && cur.keepPitch); const int n = same ? 0 : songNotes (ins);
+    if (cur.edited() || layerIn() != nullptr)
+    {
+        if (! ask) { fresh(); return; }
+        showMenu (what + ": NOTES CAN'T PLAY THE SLICES' SETTINGS" + (layerIn() != nullptr ? " OR THE LAYER" : ""), { { "SAVE THE BREAK AS IT IS HEARD AS A NEW INSTRUMENT, AND USE IT", fresh }, { "USE THE PLAIN SLICES" + (n > 0 ? " (" + count (n, "NOTE") + " OF THE SONG WILL PLAY DIFFERENTLY)" : juce::String()), plain }, { "CANCEL", [] {} } }); return;
+    }
+    if (! ask || n == 0) { plain(); return; }
+    showMenu (count (n, "NOTE") + " IN THE SONG ALREADY PLAY" + (n == 1 ? "S" : "") + " THIS INSTRUMENT: ITS SLICES OR FIT TO TEMPO WOULD CHANGE UNDER THEM", { { "USE A NEW INSTRUMENT: THOSE NOTES STAY AS THEY ARE", fresh }, { "CHANGE THIS ONE", plain }, { "CANCEL", [] {} } });
+}
+bool BreakPage::chopHere (bool ask)
+{
+    if (! anyNotes (state())) { status (cur.slices.empty() ? "THERE IS NO BREAK HERE TO CHOP" : "THE PREVIEW IS EMPTY - WRITE BEAT FILLS IT"); return false; }
+    const int ins = instrument(), blk = proc.song.safeBlock (proc.editorState.block), trk = proc.editorState.track; const auto plan = labPlanWrite (proc.song, cur, ins, blk, trk); juce::Component::SafePointer<BreakPage> safe (this); const juce::String where = "TRACK " + juce::String (trk + 1) + " OF BLOCK " + juce::String (blk).paddedLeft ('0', 3);
+    auto go = [safe, ins, blk, trk, ask, where] (bool replace)
+    {
+        if (! safe || safe->instrument() != ins) return;
+        safe->questions ("CHOP HERE", ask, [safe, blk, trk, replace, where] (int to)
+        {
+            if (! safe) return; auto& p = safe->proc; const auto s = safe->state(); p.history.block (blk, "BREAK LAB: CHOP HERE"); LabWrite w; p.withLock ([&] { w = labWriteInto (p.song, s, to, (int) p.song.instruments[(size_t) to].slices.size(), blk, trk, replace); }); safe->changed();
+            safe->status (count (w.hits, "HIT") + " OF INSTRUMENT " + hex2 (to + 1) + " ON " + where + (w.left > 0 ? " - " + juce::String (w.left) + " LEFT OUT: THEIR LINES ARE IN USE" : juce::String()) + (p.song.blocks[(size_t) blk].lines < s.patternLines() ? " - THE BLOCK IS SHORTER THAN THE PREVIEW: ITS END ISN'T THERE" : "") + (safe->placedText.isNotEmpty() ? " - " + safe->placedText : juce::String()));
+        });
+    };
+    if (! ask || plan.own + plan.others == 0) { go (true); return true; }
+    showMenu (where + " HAS " + count (plan.own + plan.others, "LINE") + " IN USE" + (plan.others > 0 ? ", " + juce::String (plan.others) + " NOT THIS INSTRUMENT'S" : juce::String()), { { "REPLACE THE WHOLE TRACK IN THIS BLOCK (UNDO BRINGS IT BACK)", [go] { go (true); } }, { "ONLY WHERE IT IS EMPTY (" + count (plan.left, "HIT") + " LEFT OUT)", [go] { go (false); } }, { "CANCEL", [] {} } }); return false;
+}
+int BreakPage::makeBlock (bool ask)
+{
+    if (! anyNotes (state())) { status (cur.slices.empty() ? "THERE IS NO BREAK HERE TO MAKE A BLOCK OF" : "THE PREVIEW IS EMPTY - WRITE BEAT FILLS IT"); return -1; } if (proc.song.blocks.size() >= (size_t) kMaxBlocks) { status ("THE SONG HAS 256 BLOCKS ALREADY"); return -1; }
+    int made = -1; juce::Component::SafePointer<BreakPage> safe (this); questions ("MAKE BLOCK", ask, [safe, &made, ask] (int to)
+    {
+        if (! safe) return; auto& p = safe->proc; auto& st = p.editorState; const auto s = safe->state(); p.history.structure ("BREAK LAB: MAKE BLOCK"); int nb = -1; const int trk = st.track; auto fresh = std::make_unique<Block>(); fresh->lines = std::max (64, s.patternLines());
+        p.withLock ([&] { p.song.blocks.push_back (std::move (*fresh)); nb = (int) p.song.blocks.size() - 1; const int at = juce::jlimit (0, (int) p.song.sequence.size(), st.seqPos + 1); p.song.sequence.insert (p.song.sequence.begin() + at, nb); st.seqPos = at; st.block = nb; labWriteInto (p.song, s, to, (int) p.song.instruments[(size_t) to].slices.size(), nb, trk, true); });
+        safe->changed(); safe->status ("NEW BLOCK " + juce::String (nb).paddedLeft ('0', 3) + " AT POSITION " + juce::String (st.seqPos).paddedLeft ('0', 3) + ": INSTRUMENT " + hex2 (to + 1) + " ON TRACK " + juce::String (trk + 1)); if (! ask) made = nb;
+    }); return ask ? -1 : made;
+}
+int BreakPage::toPhrase (bool ask)
+{
+    if (! anyNotes (state())) { status (cur.slices.empty() ? "THERE IS NO BREAK HERE TO MAKE A PHRASE OF" : "THE PREVIEW IS EMPTY - WRITE BEAT FILLS IT"); return -1; } if (proc.song.blocks.size() >= (size_t) kMaxBlocks) { status ("THE SONG HAS 256 BLOCKS ALREADY"); return -1; }
+    int made = -1; juce::Component::SafePointer<BreakPage> safe (this); questions ("TO PHRASE", ask, [safe, &made, ask] (int to)
+    {
+        if (! safe) return; auto& p = safe->proc; if ((int) p.song.instruments[(size_t) to].phrases.size() >= kMaxPhrases) { safe->status ("16 PHRASES IS THE MOST AN INSTRUMENT CAN HAVE"); return; } const auto s = safe->state(); const int ns = (int) p.song.instruments[(size_t) to].slices.size(), was = (int) s.slices.size(); auto b = std::make_unique<Block>(); b->lines = s.patternLines();
+        for (int l = 0; l < b->lines; ++l) { auto c = s.pattern[(size_t) l]; c.instr = 0; if (played (c) && ns != was) c.note = (uint8_t) noteForSlice (sliceForNote (c.note, was), ns); b->at (l, 0) = c; } int k = -1; p.history.instrument (to, "BREAK LAB: TO PHRASE");
+        p.withLock ([&] { p.song.blocks.push_back (std::move (*b)); Phrase f; f.block = (int) p.song.blocks.size() - 1; f.lpb = 4; f.transpose = false; auto& v = p.song.instruments[(size_t) to].phrases; v.push_back (f); k = (int) v.size() - 1; }); if (! ask) made = k;
+        p.editorState.instrument = to; safe->changed(); if (safe->onOpenPhrase) safe->onOpenPhrase (k); safe->status ("PHRASE " + hex2 (k + 1) + " OF INSTRUMENT " + hex2 (to + 1) + " - " + (k == 0 ? juce::String ("ANY NOTE PLAYS IT") : "@" + hex2 (k + 1) + " ON A NOTE PLAYS IT"));
+    }); return ask ? -1 : made;
+}
+int BreakPage::variations (bool ask)
+{
+    if (! anyNotes (state())) { status (cur.slices.empty() ? "THERE IS NO BREAK HERE TO VARY" : "THE PREVIEW IS EMPTY - WRITE BEAT FILLS IT"); return 0; } if (proc.song.blocks.size() + 4 > (size_t) kMaxBlocks) { status ("NO ROOM FOR 4 MORE BLOCKS"); return 0; }
+    int made = 0; juce::Component::SafePointer<BreakPage> safe (this); questions ("4 VARIATIONS", ask, [safe, &made, ask] (int to)
+    {
+        if (! safe) return; auto& p = safe->proc; auto& st = p.editorState; const auto base = safe->state(); const auto k = safe->kinds(); const int trk = st.track, src = p.song.safeBlock (st.block), ticks = std::max (1, p.song.speed); std::array<BreakLabState, 4> v { base, base, base, base };
+        for (int i = 0; i < 4; ++i) { const auto s1 = safe->seed = safe->seed * 2654435761u + 97u; if (i < 2) labMutate (v[(size_t) i], k, s1); else labWriteBeat (v[(size_t) i], k, s1); if (i == 3) { v[3].tool = (int) LabTool::GhostRoll; labApplyTool (v[3], k, ticks, s1); } }
+        p.history.structure ("BREAK LAB: 4 VARIATIONS"); int first = -1; const int ns = (int) p.song.instruments[(size_t) to].slices.size();
+        p.withLock ([&] { int at = juce::jlimit (0, (int) p.song.sequence.size(), st.seqPos + 1); for (const auto& s : v) { Block b = p.song.blocks[(size_t) src]; p.song.blocks.push_back (std::move (b)); const int nb = (int) p.song.blocks.size() - 1; if (first < 0) first = nb; labWriteInto (p.song, s, to, ns, nb, trk, true); p.song.sequence.insert (p.song.sequence.begin() + at++, nb); } });
+        safe->changed(); safe->status ("4 VARIATIONS: BLOCKS " + juce::String (first).paddedLeft ('0', 3) + "-" + juce::String (first + 3).paddedLeft ('0', 3) + " AFTER THIS ONE, ITS OTHER TRACKS COPIED - TWO CHANGED A LITTLE, A NEW " + beatStyleName (base.style) + ", ONE THAT ENDS IN A GHOST ROLL"); if (! ask) made = 4;
+    }); return ask ? 0 : made;
+}
+void BreakPage::choose (const juce::String& title, const juce::StringArray& names, int now, std::function<void (int)> fn)
+{
+    std::vector<MenuItem> m; juce::Component::SafePointer<BreakPage> safe (this); const int ins = instrument(); for (int k = 0; k < names.size(); ++k) m.push_back ({ names[k] + (k == now ? "  (NOW)" : ""), [safe, ins, k, fn] { if (safe && safe->instrument() == ins) fn (k); } }); showMenu (title, std::move (m));
+}
+
+// ---------------------------------------------------------------- mouse and keys
+double BreakPage::xToSample (float x) { const double len = (double) source().data.size(); return juce::jlimit (0.0, len, (viewFrom + (x - wave.getX()) / std::max (1.0f, wave.getWidth()) * viewSpan()) * len); }
+float BreakPage::markerX (int i) { const double len = std::max<double> (1.0, (double) source().data.size()); if (i < 0 || i >= (int) cur.slices.size()) return -1.0e6f; return wave.getX() + (float) ((cur.slices[(size_t) i].at / len - viewFrom) / viewSpan()) * wave.getWidth(); }
+int BreakPage::sliceAt (float x) { const double p = xToSample (x); int k = -1; for (int i = 0; i < (int) state().slices.size(); ++i) if (cur.slices[(size_t) i].at <= p) k = i; return k; }
+int BreakPage::markerAt (float x) { int best = -1; float d = std::max (4.0f, modern::live().s (5)); for (int i = 0; i < (int) state().slices.size(); ++i) if (const float e = std::abs (markerX (i) - x); e <= d) { d = e; best = i; } return best; }
+void BreakPage::mouseMove (const juce::MouseEvent& e) { setMouseCursor (wave.contains (e.position) && markerAt (e.position.x) > 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor); }
+void BreakPage::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! wave.contains (e.position)) { juce::Component::mouseWheelMove (e, w); return; }
+    if (e.mods.isCommandDown()) { const int z = w.deltaY > 0 ? std::min (32, zoom * 2) : std::max (1, zoom / 2); if (z == zoom || w.isInertial) return; const double f = (e.position.x - wave.getX()) / std::max (1.0f, wave.getWidth()), at = viewFrom + f * viewSpan(); zoom = z; viewFrom = juce::jlimit (0.0, 1.0 - viewSpan(), at - f * viewSpan()); refresh(); repaint(); return; }
+    if (zoom == 1) return; const float d = std::abs (w.deltaX) > std::abs (w.deltaY) ? w.deltaX : w.deltaY; viewFrom = juce::jlimit (0.0, 1.0 - viewSpan(), viewFrom - d * viewSpan() * 0.6); repaint (wave.getSmallestIntegerContainer());
+}
 void BreakPage::mouseDown (const juce::MouseEvent& e)
 {
-    grabKeyboardFocus();
-    dragMarker = -1; dragMoved = false;
-    if (gridArea.contains (e.position))
+    grabKeyboardFocus(); dragMarker = -1; dragMoved = false; if (state().slices.empty()) return;
+    if (steps.contains (e.position))
     {
-        // a row of the grid is a bar: pick it for RE-ROLL BAR
-        const auto& b = proc.song.blocks[(size_t) proc.song.safeBlock (proc.editorState.block)];
-        const int rows = (b.lines + 15) / 16;
-        const float ch = std::min (Theme::px * 12, (gridArea.getHeight() - Theme::px * 2) / std::max (1, rows));
-        const int row = (int) ((e.position.y - gridArea.getY() - Theme::px) / std::max (1.0f, ch));
-        if (row >= 0 && row < rows) pickBar (row);
+        for (int b = 0; b < cur.patternBars; ++b) { const auto r = stepRect (b * 16); if (juce::Rectangle<float> (steps.getX(), r.getY(), barW, r.getHeight()).contains (e.position)) { bar = b; step = b * 16 + step % 16; status ("BAR " + juce::String (b + 1) + " PICKED: FOR RE-ROLL BAR, COPY BAR AND PASTE BAR"); repaint(); return; } }
+        for (int l = 0; l < cur.patternLines(); ++l) if (stepRect (l).contains (e.position)) { if (e.mods.isPopupMenu()) { step = l; bar = l / 16; edit ("BREAK LAB: CLEAR STEP", false, [l] (BreakLabState& s) { s.pattern[(size_t) l] = {}; s.canRevert = false; }); return; } pickStep (l); if (played (cur.pattern[(size_t) l]) && hearing != Hearing::Pattern && e.getNumberOfClicks() == 1) playSlice (selectedMarker); return; }
         return;
     }
-    if (! waveArea.contains (e.position)) return;
-    const int m = markerAt (e.position.x);
-    const int s = sliceAt (e.position.x);
+    if (! wave.contains (e.position)) return; const int m = markerAt (e.position.x), s = sliceAt (e.position.x);
     if (e.mods.isPopupMenu())
     {
-        juce::Component::SafePointer<BreakPage> safe (this);
-        std::vector<MenuItem> items;
-        const int pos = (int) xToSample (e.position.x);
-        if (m > 0) items.push_back ({ "DELETE MARKER " + juce::String (m + 1), [safe, m] { if (safe) safe->deleteMarker (m); } });
-        else items.push_back ({ "ADD A MARKER HERE", [safe, pos] { if (safe) safe->addMarker (pos); } });
-        if (s >= 0)
-            for (auto k : { HitKind::Kick, HitKind::Snare, HitKind::Hat, HitKind::Other })
-                items.push_back ({ juce::String ("SLICE ") + juce::String (s + 1) + " IS A " + hitName (k), [safe, s, k] { if (safe) safe->setKind (s, k); } });
-        showMenu (m > 0 ? "MARKER " + juce::String (m + 1) : "SLICE " + juce::String (s + 1), items);
-        return;
+        juce::Component::SafePointer<BreakPage> safe (this); std::vector<MenuItem> items; const int pos = (int) xToSample (e.position.x), at = m > 0 ? m : s; if (at < 0) return; pickSlice (at);
+        for (auto k : { HitKind::Kick, HitKind::Snare, HitKind::Hat, HitKind::Other }) items.push_back ({ "IT IS " + juce::String (k == HitKind::Other ? "SOMETHING ELSE" : "A " + kindName (k)), [safe, at, k] { if (safe) safe->edit ("BREAK LAB: SLICE " + juce::String (at + 1) + "'S KIND", false, [&] (BreakLabState& q) { if (at < (int) q.slices.size()) q.slices[(size_t) at].kind = (int) k; }); } });
+        items.push_back ({ cur.slices[(size_t) at].lock ? "UNLOCK IT" : "LOCK IT", [safe] { if (safe) safe->lockBtn.onClick(); } }); if (m <= 0) items.push_back ({ "ADD A MARKER HERE", [safe, pos] { if (safe) safe->addMarker (pos); } }); if (at > 0) items.push_back ({ "DELETE ITS MARKER", [safe, at] { if (safe) safe->deleteMarker (at); } }); showMenu ("SLICE " + two (at + 1), std::move (items)); return;
     }
-    if (m > 0)
-    {
-        if (e.mods.isAltDown()) { deleteMarker (m); return; }
-        // pick it up: a drag moves it
-        selectedMarker = m;
-        dragMarker = m;
-        proc.history.instrument (instrument(), "BREAK: MOVE MARKER " + juce::String (m + 1));
-        repaint();
-        status ("MARKER " + juce::String (m + 1) + ": DRAG TO MOVE, DELETE KEY OR DOUBLE-CLICK TO TAKE IT AWAY");
-        return;
-    }
-    if (s < 0) return;
-    selectedMarker = -1;
-    // a click: hear it (slices play from C-3 up)
-    const int ins = instrument();
-    if (! proc.song.instruments[(size_t) ins].sliceKeys) ensureSlices (ins);
-    proc.withLock ([&] { proc.player.jamNoteOn (std::min ((int) kNoteMax, kSliceC3 + s), ins); });
-    const auto& k = kinds();
-    status ("SLICE " + juce::String (s + 1) + ": " + (s < (int) k.size() ? hitName (k[(size_t) s]) : "?") + " (RIGHT-CLICK TO CHANGE; DOUBLE-CLICK TO ADD A MARKER)");
-    repaint();
+    if (m > 0) { if (e.mods.isAltDown()) { deleteMarker (m); return; } pickSlice (m); dragMarker = m; if (cur.slices[(size_t) m].lock) { dragMarker = -1; status ("SLICE " + two (m + 1) + " IS LOCKED: IT STAYS WHERE IT IS"); } else status ("SLICE " + two (m + 1) + ": DRAG ITS MARKER, LEFT / RIGHT NUDGES IT, DOUBLE-CLICK TAKES IT AWAY"); return; }
+    if (s < 0) return; pickSlice (s); if (e.getNumberOfClicks() == 1) playSlice (s);
 }
-
-void BreakPage::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragMarker <= 0) return;
-    if (! dragMoved && e.getDistanceFromDragStart() < 3) return;
-    dragMoved = true;
-    moveMarker (dragMarker, (int) std::lround (xToSample (e.position.x)));
-}
-
+// (a drag is one undo step, made when it ends)
+void BreakPage::mouseDrag (const juce::MouseEvent& e) { if (dragMarker <= 0 || (! dragMoved && e.getDistanceFromDragStart() < 3)) return; const int at = (int) std::lround (xToSample (e.position.x)); if (! dragMoved) dragFrom = state().slices[(size_t) dragMarker].at; const auto& in = source(); dragMoved = true; labMove (in, cur, dragMarker, at); refresh(); repaint(); }
 void BreakPage::mouseUp (const juce::MouseEvent&)
 {
-    if (dragMarker <= 0) return;
-    const int m = dragMarker;
-    dragMarker = -1;
-    if (! dragMoved) { proc.history.dropLast(); return; }   // (just picked: nothing moved)
-    markersChanged ("MOVED MARKER " + juce::String (m + 1));
+    if (dragMarker <= 0) return; const int m = std::exchange (dragMarker, -1); if (! std::exchange (dragMoved, false)) return; const int at = cur.slices[(size_t) m].at; cur.slices[(size_t) m].at = dragFrom;
+    edit ("BREAK LAB: MOVE SLICE " + juce::String (m + 1), false, [&] (BreakLabState& s, const Instrument& in) { labMove (in, s, m, at); }); status ("SLICE " + two (m + 1) + " STARTS AT " + juce::String (juce::roundToInt (at * 1000.0 / labRate (source()))) + " MS");
 }
-
 void BreakPage::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! waveArea.contains (e.position) || e.mods.isPopupMenu()) return;
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    if (! in.hasData()) return;
-    const int m = markerAt (e.position.x);
-    if (m > 0) { deleteMarker (m); return; }
-    if (m == 0) { status ("THE FIRST MARKER ALWAYS STAYS AT THE START"); return; }
-    addMarker ((int) std::lround (xToSample (e.position.x)));
+    if (e.mods.isPopupMenu() || state().slices.empty()) return;
+    if (steps.contains (e.position)) { for (int l = 0; l < cur.patternLines(); ++l) if (stepRect (l).contains (e.position)) { const int k = selectedMarker; edit ("BREAK LAB: STEP", false, [l, k] (BreakLabState& s) { Cell c; c.note = (uint8_t) noteForSlice (k, (int) s.slices.size()); c.instr = 1; s.pattern[(size_t) l] = c; s.canRevert = false; }); step = l; status (stepText (l)); return; } return; }
+    if (! wave.contains (e.position)) return; const int m = markerAt (e.position.x); if (m > 0) { deleteMarker (m); return; } if (m == 0) { status ("THE FIRST MARKER ALWAYS STAYS AT THE START"); return; } addMarker ((int) std::lround (xToSample (e.position.x)));
 }
-
 bool BreakPage::keyPressed (const juce::KeyPress& k)
 {
-    if ((k.getKeyCode() == juce::KeyPress::deleteKey || k.getKeyCode() == juce::KeyPress::backspaceKey) && selectedMarker > 0)
-        return deleteMarker (selectedMarker);
-    if ((k.getKeyCode() == juce::KeyPress::leftKey || k.getKeyCode() == juce::KeyPress::rightKey) && selectedMarker > 0)
+    using KP = juce::KeyPress; const int c = k.getKeyCode(); const auto mods = k.getModifiers(); if (c == KP::escapeKey) { if (onClose) onClose(); return true; }
+    if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown()) return false;
+    if (c == KP::spaceKey) { if (proc.player.isPlaying()) proc.withLock ([&] { proc.player.stop(); }); else if (hearing == Hearing::Pattern) stopSound(); else playPattern(); return true; }
+    if (state().slices.empty()) return false;
+    if (c == KP::deleteKey || c == KP::backspaceKey) return deleteMarker (selectedMarker); if (c == KP::upKey) { pickSlice (selectedMarker - 1); return true; } if (c == KP::downKey) { pickSlice (selectedMarker + 1); return true; }
+    if (c == KP::leftKey || c == KP::rightKey)
     {
-        // nudge the picked marker (Shift: further)
-        const auto& in = proc.song.instruments[(size_t) instrument()];
-        const int step = std::max (1, (int) (in.data.size() / std::max (1.0f, waveInner().getWidth()))) * (k.getModifiers().isShiftDown() ? 10 : 1);
-        proc.history.instrument (instrument(), "BREAK: NUDGE MARKER", true);
-        moveMarker (selectedMarker, in.slices[(size_t) selectedMarker] + (k.getKeyCode() == juce::KeyPress::leftKey ? -step : step));
-        markersChanged ("NUDGED MARKER " + juce::String (selectedMarker + 1));
-        return true;
+        const int i = selectedMarker; if (i == 0) { status ("THE FIRST MARKER ALWAYS STAYS AT THE START"); return true; } if (cur.slices[(size_t) i].lock) { status ("SLICE " + two (i + 1) + " IS LOCKED: IT STAYS WHERE IT IS"); return true; }
+        const int by = std::max (1, (int) ((double) source().data.size() * viewSpan() / std::max (1.0f, wave.getWidth()))) * (mods.isShiftDown() ? 10 : 1); moveMarker (i, cur.slices[(size_t) i].at + (c == KP::leftKey ? -by : by)); status ("SLICE " + two (i + 1) + " STARTS AT " + juce::String (cur.slices[(size_t) i].at * 1000.0 / labRate (source()), 1) + " MS"); return true;
     }
-    if (k.getKeyCode() == juce::KeyPress::escapeKey) { if (onClose) onClose(); return true; }
-    if (k.getKeyCode() == juce::KeyPress::spaceKey) { (proc.player.isPlaying() ? stopBtn : playBtn).triggerClick(); return true; }
     return false;
-}
-
-void BreakPage::resized()
-{
-    const float px = Theme::px;
-    auto charsW = [px] (int c) { return (int) (px * 6 * c + px * 4); };
-    const int rowH = (int) (px * 11), gap = (int) px;
-    auto r = getLocalBounds().reduced ((int) (px * 3));
-    auto top = r.removeFromTop (rowH);
-    closeBtn.setBounds (top.removeFromRight (charsW (5)));
-    titleArea = top.toFloat();
-    r.removeFromTop (gap * 2);
-
-    // instrument, slicing, bars
-    auto row = r.removeFromTop (rowH);
-    insDown.setBounds (row.removeFromLeft (charsW (1))); row.removeFromLeft (gap);
-    insArea = row.removeFromLeft (charsW (22)).toFloat(); row.removeFromLeft (gap);
-    insUp.setBounds (row.removeFromLeft (charsW (1))); row.removeFromLeft (gap * 4);
-    autoBtn.setBounds (row.removeFromLeft (charsW (4))); row.removeFromLeft (gap);
-    evenBtn.setBounds (row.removeFromLeft (charsW (7))); row.removeFromLeft (gap * 3);
-    sensDown.setBounds (row.removeFromLeft (charsW (1)));
-    sensArea = row.removeFromLeft (charsW (8)).toFloat();
-    sensUp.setBounds (row.removeFromLeft (charsW (1))); row.removeFromLeft (gap * 3);
-    barsDown.setBounds (row.removeFromLeft (charsW (1)));
-    barsArea = row.removeFromLeft (charsW (7)).toFloat();
-    barsUp.setBounds (row.removeFromLeft (charsW (1)));
-    r.removeFromTop (gap * 2);
-
-    // the bottom: three rows of buttons, then the grid of the block
-    auto rows = r;
-    waveArea = rows.removeFromTop ((int) (rows.getHeight() * 0.36f)).toFloat();
-    rows.removeFromTop (gap * 2);
-    row = rows.removeFromTop (rowH);
-    trackDown.setBounds (row.removeFromLeft (charsW (1)));
-    trackArea = row.removeFromLeft (charsW (8)).toFloat();
-    trackUp.setBounds (row.removeFromLeft (charsW (1))); row.removeFromLeft (gap * 3);
-    makeBtn.setBounds (row.removeFromLeft (charsW (10))); row.removeFromLeft (gap);
-    chopBtn.setBounds (row.removeFromLeft (charsW (9))); row.removeFromLeft (gap);
-    fitBtn.setBounds (row.removeFromLeft (charsW (12))); row.removeFromLeft (gap);
-    keepBtn.setBounds (row.removeFromLeft (charsW (10))); row.removeFromLeft (gap * 3);
-    playBtn.setBounds (row.removeFromLeft (charsW (4))); row.removeFromLeft (gap);
-    stopBtn.setBounds (row.removeFromLeft (charsW (4))); row.removeFromLeft (gap);
-    fillBtn.setBounds (row.removeFromLeft (charsW (4)));
-    rows.removeFromTop (gap);
-    row = rows.removeFromTop (rowH);
-    reLabel = row.removeFromLeft (charsW (8)).toFloat();
-    for (auto* b : { &shuffleBtn, &ghostBtn, &halfBtn, &doubleBtn }) { b->setBounds (row.removeFromLeft (charsW (b->getButtonText().length()))); row.removeFromLeft (gap); }
-    row.removeFromLeft (gap * 2);
-    phraseBtn.setBounds (row.removeFromLeft (std::min (row.getWidth(), charsW (9))));
-    rows.removeFromTop (gap);
-    row = rows.removeFromTop (rowH);
-    rbLabel = row.removeFromLeft (charsW (8)).toFloat();
-    for (auto& b : rebuildBtns) { b.setBounds (row.removeFromLeft (charsW (b.getButtonText().length()))); row.removeFromLeft (gap); }
-    row.removeFromLeft (gap * 3);
-    variationsBtn.setBounds (row.removeFromLeft (charsW (12)));
-    // BREAK LAB
-    rows.removeFromTop (gap);
-    row = rows.removeFromTop (rowH);
-    labLabel = row.removeFromLeft (charsW (8)).toFloat();
-    styleBtn.setBounds (row.removeFromLeft (charsW (12))); row.removeFromLeft (gap * 3);
-    wildDown.setBounds (row.removeFromLeft (charsW (1)));
-    wildArea = row.removeFromLeft (charsW (9)).toFloat();
-    wildUp.setBounds (row.removeFromLeft (charsW (1))); row.removeFromLeft (gap * 3);
-    editMeBtn.setBounds (row.removeFromLeft (charsW (7))); row.removeFromLeft (gap);
-    mutateBtn.setBounds (row.removeFromLeft (charsW (6))); row.removeFromLeft (gap);
-    rerollBtn.setBounds (row.removeFromLeft (std::min (row.getWidth(), charsW (11))));
-    rows.removeFromTop (gap * 2);
-    gridTitle = rows.removeFromTop ((int) (PixelFont::textHeight (px) + px * 2)).toFloat();
-    gridArea = rows.toFloat();
-}
-
-void BreakPage::paintWave (juce::Graphics& g)
-{
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    const auto& pal = Theme::palFor (*this);
-    g.setColour (sk.bg);
-    g.fillRect (waveArea);
-    const auto& in = proc.song.instruments[(size_t) instrument()];
-    auto w = waveArea.reduced (px);
-    const float tabH = PixelFont::textHeight (px) + px * 2;
-    auto wave = w.withTrimmedBottom (tabH);
-    if (! in.hasData())
-    {
-        PixelFont::drawCentred (g, "NO SAMPLE - PICK AN INSTRUMENT WITH A BREAK IN IT, OR LOAD ONE", wave, px, sk.dim);
-        Theme::bevel (g, waveArea, false, std::max (1.0f, px * 0.5f), pal);
-        return;
-    }
-    const auto& k = kinds();
-    const size_t n = in.data.size();
-    const float mid = wave.getCentreY(), half = wave.getHeight() * 0.5f - px;
-    // the slices' backgrounds, tinted by kind
-    for (int i = 0; i < in.numSlices(); ++i)
-    {
-        int a = 0, e = 0; in.sliceRange (i, a, e);
-        const float x0 = wave.getX() + (float) a / n * wave.getWidth(), x1 = wave.getX() + (float) e / n * wave.getWidth();
-        const auto c = i < (int) k.size() ? kindColour (k[(size_t) i]) : sk.dim;
-        g.setColour (c.withAlpha (0.10f));
-        g.fillRect (x0, wave.getY(), x1 - x0, wave.getHeight());
-        // its tab: number and letter
-        auto tab = juce::Rectangle<float> (x0, w.getBottom() - tabH, std::max (px * 2, x1 - x0), tabH);
-        g.setColour (c.withAlpha (0.85f));
-        g.fillRect (x0, wave.getY(), std::max (1.0f, px * 0.5f), wave.getHeight() + tabH);
-        if (i == selectedMarker || i == dragMarker)
-        {
-            // the picked marker: thick, in the text colour, with a grip at the top
-            g.setColour (sk.text);
-            g.fillRect (x0 - px * 0.5f, wave.getY(), std::max (2.0f, px), wave.getHeight() + tabH);
-            g.fillRect (x0 - px * 1.5f, wave.getY(), px * 3.0f, px * 2.0f);
-        }
-        const juce::String label = juce::String (i + 1) + (i < (int) k.size() ? juce::String::charToString ((juce::juce_wchar) hitLetter (k[(size_t) i])) : juce::String());
-        if (PixelFont::textWidth (label, px) + px * 2 < tab.getWidth()) PixelFont::drawLeft (g, label, tab.withTrimmedLeft (px * 1.5f), px, c);
-        else if (PixelFont::textWidth (label.getLastCharacters (1), px) + px < tab.getWidth()) PixelFont::drawLeft (g, label.getLastCharacters (1), tab.withTrimmedLeft (px), px, c);
-    }
-    // the wave
-    const int cols = std::max (2, (int) (wave.getWidth() / std::max (1.0f, px * 0.5f)));
-    const float cw = wave.getWidth() / cols;
-    juce::RectangleList<float> bars;
-    for (int c = 0; c < cols; ++c)
-    {
-        const size_t a = n * (size_t) c / (size_t) cols, b = std::max (a + 1, n * (size_t) (c + 1) / (size_t) cols);
-        const size_t step = std::max<size_t> (1, (b - a) / 64);
-        int lo = 0, hi = 0;
-        for (size_t i = a; i < b && i < n; i += step) { lo = std::min<int> (lo, in.data[i]); hi = std::max<int> (hi, in.data[i]); }
-        bars.addWithoutMerging ({ wave.getX() + c * cw, mid - hi / 32768.0f * half, std::max (1.0f, cw), std::max (1.0f, (hi - lo) / 32768.0f * half) });
-    }
-    g.setColour (sk.text.withAlpha (0.85f));
-    g.fillRectList (bars);
-    Theme::bevel (g, waveArea, false, std::max (1.0f, px * 0.5f), pal);
-}
-
-void BreakPage::paintGrid (juce::Graphics& g)
-{
-    // the cursor's block, the cursor's track: every line as a step (16 to a row = a bar), its slice and kind
-    const auto& sk = Theme::skin;
-    const float px = Theme::px;
-    const auto& pal = Theme::palFor (*this);
-    const int blk = proc.song.safeBlock (proc.editorState.block);
-    const auto& b = proc.song.blocks[(size_t) blk];
-    const int t = proc.editorState.track;
-    PixelFont::drawLeft (g, "BLOCK " + juce::String (blk).paddedLeft ('0', 3) + "  TRACK " + juce::String (t + 1) + "  (" + juce::String (b.lines) + " LINES, 16 A ROW)", gridTitle, px, pal.ink);
-    g.setColour (sk.bg);
-    g.fillRect (gridArea);
-    const auto& k = kinds();
-    const int rows = (b.lines + 15) / 16;
-    auto in = gridArea.reduced (px);
-    const float cw = in.getWidth() / 16.0f, ch = std::min (px * 12, in.getHeight() / std::max (1, rows));
-    const auto heard = proc.shownPosition();   // (item 55, VDC)
-    const int playLine = proc.player.isPlaying() && heard.block == blk ? heard.line : -1;
-    for (int l = 0; l < b.lines; ++l)
-    {
-        auto cell = juce::Rectangle<float> (in.getX() + (l % 16) * cw, in.getY() + (l / 16) * ch, cw, ch).reduced (px * 0.5f);
-        if (cell.getBottom() > in.getBottom() + 1) break;
-        g.setColour ((l % 4 == 0 ? sk.band : sk.stripe));
-        g.fillRect (cell);
-        const auto& c = b.at (l, t);
-        if (c.note >= kSliceC3 && c.note <= kNoteMax && c.instr == instrument() + 1)
-        {
-            const int s = c.note - kSliceC3;
-            const auto col = s < (int) k.size() ? kindColour (k[(size_t) s]) : sk.text;
-            const bool quiet = c.cmd == 0x0C && c.param < 0x20;
-            g.setColour (col.withAlpha (quiet ? 0.35f : 0.75f));
-            g.fillRect (cell.reduced (px * 0.5f));
-            // its edits after it: R a roll, < reversed, P pitched, X cut short (BREAK LAB's, or yours)
-            juce::String edits;
-            uint8_t pv = 0;
-            if (c.has (cmdLetter ('R'), pv)) edits << "R";
-            if (c.has (cmdLetter ('U'), pv) && (pv & 1)) edits << "<";
-            if (c.has (cmdLetter ('I'), pv) && pv != 0x80) edits << "P";
-            if (c.has (0x0E, pv) && (pv >> 4) == 0x0C) edits << "X";
-            const juce::String kind = s < (int) k.size() ? juce::String::charToString ((juce::juce_wchar) hitLetter (k[(size_t) s])) : juce::String();
-            for (const auto& label : { kind + juce::String (s + 1) + edits, kind + edits, kind })
-                if (PixelFont::textWidth (label, px) < cell.getWidth()) { PixelFont::drawCentred (g, label, cell, px, sk.bg); break; }
-        }
-        else if (c.note > 0)
-        {
-            g.setColour (sk.dim);
-            g.fillRect (cell.reduced (cell.getWidth() * 0.3f, cell.getHeight() * 0.3f));
-        }
-        if (l == playLine) { g.setColour (sk.text); g.drawRect (cell, std::max (1.0f, px * 0.5f)); }
-    }
-    // the bar RE-ROLL BAR works on (picked, or the last)
-    {
-        const int bar = pickedBar >= 0 && pickedBar < rows ? pickedBar : rows - 1;
-        const auto r = juce::Rectangle<float> (in.getX(), in.getY() + bar * ch, in.getWidth(), ch);
-        if (r.getBottom() <= in.getBottom() + 1) { g.setColour (sk.text); g.drawRect (r, std::max (1.0f, px * 0.75f)); }
-    }
-    Theme::bevel (g, gridArea, false, std::max (1.0f, px * 0.5f), pal);
-}
-
-void BreakPage::paint (juce::Graphics& g)
-{
-    const auto& pal = Theme::palFor (*this);
-    const float px = Theme::px;
-    g.fillAll (pal.panel);
-    PixelFont::drawLeft (g, "BREAK", titleArea, px, pal.ink);
-    // the instrument
-    g.setColour (Theme::skin.bg);
-    g.fillRect (insArea);
-    Theme::bevel (g, insArea, false, std::max (1.0f, px * 0.5f), pal);
-    auto nm = insName (instrument());
-    while (nm.length() > 3 && PixelFont::textWidth (nm, px) > insArea.getWidth() - px * 3) nm = nm.dropLastCharacters (1);
-    PixelFont::drawLeft (g, nm, insArea.withTrimmedLeft (px * 2), px, Theme::skin.text);
-    PixelFont::drawCentred (g, "SENS " + juce::String (sens), sensArea, px, pal.ink);
-    PixelFont::drawCentred (g, juce::String (bars) + (bars == 1 ? " BAR" : " BARS"), barsArea, px, pal.ink);
-    PixelFont::drawCentred (g, "TRACK " + juce::String (track() + 1), trackArea, px, pal.ink);
-    PixelFont::drawLeft (g, "RE-EDIT", reLabel, px, pal.ink);
-    PixelFont::drawLeft (g, "REBUILD", rbLabel, px, pal.ink);
-    PixelFont::drawLeft (g, "LAB", labLabel, px, pal.ink);
-    PixelFont::drawCentred (g, "WILD " + juce::String (labWild), wildArea, px, pal.ink);
-    paintWave (g);
-    paintGrid (g);
 }
 } // namespace prv::ui

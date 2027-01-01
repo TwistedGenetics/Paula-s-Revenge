@@ -1,12 +1,12 @@
-// Paula's Revenge - the BREAK page: a break, start to finish, in one place. Its waveform with the
-// slices (each marked KICK / SNARE / HAT), slicing, BARS, MAKE BLOCK / CHOP HERE, and one-click
-// re-edits and rebuilds of the chopped break - and 4 VARIATIONS into new blocks of the song.
+// Paula's Revenge - BREAK LAB's page (PW.19; the approved design: docs/design/approved-polar-break-lab-2027-01-01). A break, start to finish: its waveform and slices, SLICE / GROOVE /
+// LAYER / PATTERN beside it, and the pattern preview under it. What is done here is kept beside the sample (engine/BreakLab.h): the song changes only with KEEP SLICES, SAVE NEW, CHOP HERE,
+// MAKE BLOCK, TO PHRASE, 4 VARIATIONS, or a groove laid on all the tracks - each says what it will do to what is there first. Every change is an undo step.
 #pragma once
 
 #include <JuceHeader.h>
 #include "Widgets.h"
 #include "../PluginProcessor.h"
-#include "../engine/BreakTools.h"
+#include "../engine/BreakLab.h"
 
 namespace prv::ui
 {
@@ -14,8 +14,10 @@ class BreakPage : public juce::Component
 {
 public:
     explicit BreakPage (PaulaProcessor&);
+    ~BreakPage() override;
     std::function<void()> onClose, onChanged;
     std::function<void (const juce::String&)> onStatus;
+    std::function<void (int phrase)> onOpenPhrase;   // (the PHRASES page, on it)
 
     void opened();
     void tick();
@@ -26,74 +28,90 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void visibilityChanged() override { if (! isVisible()) stopSound(); }
     bool keyPressed (const juce::KeyPress&) override;
 
-    // (also for tests)
+    // (the page's own, and for tests)
+    enum Tab { Slice, GrooveTab, Layer, Pattern };
     int  instrument() const;
-    int  bars = 1;                       // how many bars the break is (16 lines a bar)
-    int  track() const { return proc.editorState.track; }
+    const BreakLabState& state();                     // this instrument's, as it is now
     const std::vector<HitKind>& kinds();
+    const Instrument& source();                       // its sample as it was before any BEAT SYNC stretch
+    void setTab (int t);
+    void pickSlice (int i);
+    void pickStep (int line);
     void sliceAuto();
-    void sliceEven();
-    int  makeBlock();                    // a new block after the current position, the break chopped into it; its number
-    int  chopHere();
-    int  toPhrase();                     // TO PHRASE: the break's slices into a new phrase of the instrument (its index, -1 = none)
-    std::function<void (int phrase)> onOpenPhrase;   // (the PHRASES page, on it)
-    void reEdit (int which);             // 0 SHUFFLE, 1 GHOST ROLL, 2 HALF-TIME, 3 DOUBLE-TIME
-    void rebuildAs (int i);              // CLASSIC '94, ROLLER, TWO-STEP, HALF-STEP
-    int  variations();                   // 4 new blocks after the current one; how many
-    void setKind (int slice, HitKind);   // (right-click a slice)
-    // BREAK LAB: EDIT ME writes a new jungle edit of the break on the track (STYLE, WILD); MUTATE changes a few things
-    int  labStyle = 0, labWild = 50;
-    LabReport editMe();
-    LabReport mutate();
-    // RE-ROLL BAR (v0.74): click a bar (a row of the grid) to pick it, then RE-ROLL BAR writes just that bar again
-    int  pickedBar = -1;                  // (-1: the last bar)
-    LabReport rerollBar();
-    void pickBar (int bar);
-    void setLabStyle (int s);
-    juce::Rectangle<float> waveRect() const { return waveArea; }
-    int  sliceAt (float x) const;
-    // THE MARKERS (where each slice starts): drag one to move it, double-click the wave to add one,
-    // double-click / Alt-click one (or pick it and press Delete) to take it away. The first stays at 0.
-    int  markerAt (float x) const;       // the marker under x (within a few pixels; -1 = none)
-    float markerX (int i) const;         // where marker i is drawn
-    int  addMarker (int samplePos);      // its index (snapped to a zero crossing); -1 = not added
+    int  addMarker (int samplePos);
     bool deleteMarker (int i);
     bool moveMarker (int i, int samplePos);
-    int  selectedMarker = -1;
+    void edit (const juce::String& what, bool merge, const std::function<void (BreakLabState&)>&);
+    void edit (const juce::String& what, bool merge, const std::function<void (BreakLabState&, const Instrument&)>&);
+    // what goes into the song. ask false: done at once, replacing what is on the track (tests; after the questions)
+    bool keepSlices (bool ask = true);
+    int  saveNew (bool ask = true);                   // the new instrument, -1 none (yet)
+    bool chopHere (bool ask = true);
+    int  makeBlock (bool ask = true);
+    int  toPhrase (bool ask = true);
+    int  variations (bool ask = true);
+    void applyGroove();
+    void applyTool();
+    void writeBeat(); void mutate(); void rerollBar(); void copyBar(); void pasteBar();
+    void playBreak(); void playSlice (int i); void playPattern(); void stopSound();
+    enum class Hearing { None, Break, Slice, Pattern } hearing = Hearing::None;
+    bool soundReady (Hearing, int slice, PaulaProcessor::PreviewAudio&);    // what would be heard, made ready
+    int  selectedMarker = 0, step = 0, bar = 0, tab = Slice, zoom = 1;      // selectedMarker: the slice picked
+    juce::Rectangle<float> waveRect() const { return wave; }
+    juce::Rectangle<float> stepRect (int line) const;
+    float markerX (int i);
+    int  sliceAt (float x), markerAt (float x);
+    juce::uint32 seed = 1;
 
-    PixButton closeBtn { "CLOSE" }, insDown { "-" }, insUp { "+" };
-    PixButton autoBtn { "AUTO" }, evenBtn { "EVEN 16" }, sensDown { "-" }, sensUp { "+" }, barsDown { "-" }, barsUp { "+" };
-    PixButton trackDown { "-" }, trackUp { "+" }, makeBtn { "MAKE BLOCK" }, chopBtn { "CHOP HERE" }, playBtn { "PLAY" }, stopBtn { "STOP" };
-    PixButton fitBtn { "FIT TO TEMPO", true }, keepBtn { "KEEP PITCH", true };
-    PixButton phraseBtn { "TO PHRASE" };
-    PixButton shuffleBtn { "SHUFFLE" }, ghostBtn { "GHOST ROLL" }, halfBtn { "HALF-TIME" }, doubleBtn { "DOUBLE-TIME" };
-    PixButton rebuildBtns[kRebuilds] { PixButton { "CLASSIC '94" }, PixButton { "ROLLER" }, PixButton { "TWO-STEP" }, PixButton { "HALF-STEP" } };
-    PixButton variationsBtn { "4 VARIATIONS" }, fillBtn { "FILL", true };
-    PixButton styleBtn { "'94 ROLLERS" }, wildDown { "-" }, wildUp { "+" }, editMeBtn { "EDIT ME" }, mutateBtn { "MUTATE" }, rerollBtn { "RE-ROLL BAR" };
+    PixButton closeBtn { "CLOSE" }, againBtn { "START AGAIN" };
+    PixButton playBreakBtn { "PLAY BREAK" }, cutBtn { "AUTO" }, detectBtn { "DETECT" }, barsBtn { "1" }, fitBtn { "FIT TO TEMPO" }, keepBtn { "KEEP PITCH" }, zoomOut { "-" }, zoomIn { "+" }, addBtn { "ADD" }, deleteBtn { "DELETE" };
+    PixSlider sens { "SENS" }; NumberBox bpm { "BPM", 40, 300, 170 };
+    PixButton previewBtn { "PREVIEW" }, stopBtn { "STOP" }, patBarsBtn { "2" }, styleBtn { "'94 ROLLERS" }, writeBtn { "WRITE BEAT" }, mutateBtn { "MUTATE" }, rerollBtn { "RE-ROLL BAR" }, copyBtn { "COPY BAR" }, pasteBtn { "PASTE BAR" };
+    PixButton timingBtn { "EXACT" }, trackBtn { "1" }, chopBtn { "CHOP HERE" }, makeBtn { "MAKE BLOCK" }, phraseBtn { "TO PHRASE" }, variationsBtn { "4 VARIATIONS" };
+    PixButton tabs[4] { PixButton { "SLICE" }, PixButton { "GROOVE" }, PixButton { "LAYER" }, PixButton { "PATTERN" } };
+    PixButton prevBtn { juce::String::fromUTF8 ("\xe2\x97\x80") }, nextBtn { juce::String::fromUTF8 ("\xe2\x96\xb6") }, kindBtn { "KICK" }, reverseBtn { "REVERSE" }, lockBtn { "LOCK" }, hearBtn { juce::String::fromUTF8 ("\xe2\x96\xb6 SLICE") };
+    static constexpr int kDials = 9; std::unique_ptr<PixSlider> dial[kDials];      // GAIN PITCH STRETCH / FILTER BITS ATTACK / DECAY GRAIN CYCLE CROSSFADE
+    PixButton lengthBtn { "SOURCE" }, keepTimeBtn { "ON" }, toAllBtn { "TO ALL" }, resetBtn { "RESET SLICE" }, resetAllBtn { "RESET ALL" }, keepSlicesBtn { "KEEP SLICES" }, saveNewBtn { "SAVE NEW" };
+    PixButton takeBtn { "GET GROOVE" }, grooveResetBtn { "RESET" }, grooveFromBtn { "THIS BREAK" }, targetBtn { "SELECTED TRACK" }, grooveTimeBtn { "ON" }, grooveVolBtn { "OFF" }, grooveApplyBtn { "APPLY TO PREVIEW" }, grooveSaveBtn { "SAVE GROOVE" }; PixSlider grooveAmount { "AMOUNT" };
+    PixButton layerBtn { "OFF" }, layerKind[4] { PixButton { "ON" }, PixButton { "ON" }, PixButton { "OFF" }, PixButton { "OFF" } }, hearLayerBtn { juce::String::fromUTF8 ("\xe2\x96\xb6 SLICE + LAYER") }, layerSaveBtn { "SAVE NEW" }; PixSlider layerLevel { "LEVEL" };
+    PixButton toolBtn[kLabTools] { PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" } };
+    PixSlider askAmount[2] { PixSlider { "AMOUNT" }, PixSlider { "REPEATS" } }, wild { "WILD" }; PixButton askChoice[2] { PixButton { "" }, PixButton { "" } }, applyBtn { "APPLY / EDIT ME" }, revertBtn { "REVERT" };
+    std::vector<juce::Component*> controlsOf (int tab);
+    void setDial (int k, float v); float dialValue (int k); juce::String dialText (int k, float v);
 
 private:
     PaulaProcessor& proc;
-    int sens = 50;
-    uint32_t shuffleSeed = 1;
-    std::vector<HitKind> kindCache;
-    std::vector<int> kindSlices;         // (the slices they were worked out for)
-    int kindIns = -1;
-    uint32_t labSeed = 1;
-    juce::Rectangle<float> labLabel, wildArea;
-    juce::Rectangle<float> titleArea, insArea, sliceLabel, sensArea, barsArea, waveArea, trackArea, reLabel, rbLabel, gridArea, gridTitle;
+    BreakLabState cur; std::vector<HitKind> curKinds; Instrument unstretched; bool stretched = false;
+    int curIns = -1; const void* curLab = nullptr; std::vector<int> curSlices; size_t curLength = 0; const void* curData = nullptr; juce::String shownAs;
+    std::array<Cell, 16> barClip {}; bool haveBar = false;
+    juce::Rectangle<float> title, pSource, pPattern, pTools, wave, steps, info, graph, legend, hintArea, sourceHead, patternHead, toolsHead, zoomAt, about; float barW = 43;
+    struct Word { juce::String text; juce::Rectangle<float> at; juce::Colour colour; float px; juce::Justification just { juce::Justification::centredLeft }; }; std::vector<Word> words; std::vector<juce::Rectangle<float>> tiles, rules;
+    int dragMarker = -1, dragFrom = 0; bool dragMoved = false; double viewFrom = 0; std::vector<int> playedPoints; double playedRate = 44100; int lastPos = -2; bool renew = false; int renewIn = 0;
     void status (const juce::String& s) { if (onStatus) onStatus (s); }
-    void changed() { repaint(); if (onChanged) onChanged(); }
-    bool ensureSlices (int ins);
-    int  dragMarker = -1;                // a marker being dragged
-    bool dragMoved = false;
-    juce::Rectangle<float> waveInner() const;   // where the wave is drawn (above the tabs)
-    double xToSample (float x) const;
-    void markersChanged (const juce::String& what);
-    int  partLines() const;              // the lines the re-edits work on: the current block's
-    void paintWave (juce::Graphics&);
-    void paintGrid (juce::Graphics&);
+    void changed (bool all = true);
+    void refresh();                                   // the controls, from the state
+    void take();                                      // the state, again if anything it rests on changed
+    double viewSpan() const { return 1.0 / std::max (1, zoom); }
+    void centreView();
+    double xToSample (float x);
+    const Instrument* layerIn();
+    juce::Colour kindColour (HitKind) const;
     juce::String insName (int i) const;
+    void choose (const juce::String& title, const juce::StringArray& names, int now, std::function<void (int)>);
+    int  songNotes (int ins) const;
+    BreakLabState carried (const BreakLabState&, const Instrument& made) const;   // what a saved break's own page starts with: its slices plain, the preview's notes
+    int  saveAs (bool tellOnly);
+    void commit (int ins);
+    bool anyNotes (const BreakLabState&) const;
+    juce::String stepText (int line); juce::String placedText;
+    void questions (const juce::String& what, bool ask, std::function<void (int ins)> then);   // processing that notes can't play, and slices the song plays already: asked first
+    std::vector<std::pair<juce::String, LabGroove>> savedGrooves() const; void saveGroove();
+    void paintWave (juce::Graphics&); void paintSteps (juce::Graphics&); void paintGroove (juce::Graphics&);
+    int previewLength() const { return hearLength; } int hearLength = 0;
+    int turned = 0, hearLines = 32;                   // (a preview made again while it is heard goes on where it was)
 };
 } // namespace prv::ui

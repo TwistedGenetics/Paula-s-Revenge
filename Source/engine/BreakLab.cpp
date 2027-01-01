@@ -182,6 +182,7 @@ const char* beatStyleName (int i) { i = std::clamp (i, 0, kBeatStyles - 1); retu
 double labRate (const Instrument& in) { return in.natRate > 0 ? in.natRate : in.rate > 0 ? in.rate : kAmigaC3Rate; }
 double labBpm (const Instrument& in, const BreakLabState& s) { return s.bpm > 0 ? s.bpm : s.bars * 240.0 * labRate (in) / std::max<double> (1.0, (double) in.data.size()); }
 
+int labLines (const Instrument& in, const BreakLabState& s) { return std::clamp ((int) std::lround ((double) in.data.size() / labRate (in) * labBpm (in, s) / 15.0), 1, 512); }
 BreakLabState labFor (const Instrument& in)
 {
     const int len = (int) in.data.size();
@@ -195,6 +196,7 @@ BreakLabState labFor (const Instrument& in)
     }
     BreakLabState s; s.length = len; s.kept = in.slices;
     for (int t = 0; t < kLabTools; ++t) for (int k = 0; k < 4; ++k) s.ask[(size_t) t][(size_t) k] = labToolAsk (t).start[k];
+    s.keepPitch = in.stretchMode > 0;
     // (its bars: as BEAT SYNC has them, else what gives a tempo a break is played at)
     if (in.syncLines == 16 || in.syncLines == 32 || in.syncLines == 64) s.bars = in.syncLines / 16;
     else if (len > 0) { double best = 1e9; for (int b : { 1, 2, 4 }) { const double off = std::abs (std::log2 (b * 240.0 * labRate (in) / len / 160.0)); if (off < best) { best = off; s.bars = b; } } }
@@ -399,7 +401,7 @@ Instrument labInstrument (const Instrument& in, const BreakLabState& s, const In
     m.data = to16 (a.left); m.dataR = a.right.empty() ? std::vector<int16_t> {} : to16 (a.right); m.slices = a.points; m.sliceKeys = true; m.sliceThru = false;
     m.playStart = m.playEnd = m.loopStart = m.loopLength = 0; m.pingPong = false; m.stretchMode = 0; m.stretchSemis = 0; m.stretchSrc = {}; m.phrases.clear(); m.sourcePath.clear(); m.sourceRel.clear(); m.layerFrom = m.layerTrack = -1;
     m.rate = m.natRate = a.rate;
-    m.syncLines = s.fit ? std::clamp ((int) std::lround ((double) a.left.size() / a.rate * labBpm (in, s) / 15.0), 1, 512) : 0;
+    m.syncLines = s.fit ? std::clamp ((int) std::lround ((double) a.left.size() / a.rate * labBpm (in, s) / 15.0), 1, 512) : 0; m.stretchMode = s.fit && s.keepPitch ? 1 : 0;
     return m;
 }
 
@@ -610,7 +612,7 @@ std::unique_ptr<Song> labPreviewSong (const Song& song, const Instrument& in, co
     auto p = std::make_unique<Song>(); auto& t = *p; t.numTracks = 1; t.tempo = song.tempo; t.speed = song.speed; t.antiClick = song.antiClick; t.noteRelease = song.noteRelease; t.noteTimingLegacy = song.noteTimingLegacy; t.lateLevelLegacy = song.lateLevelLegacy; t.grooveKind = song.grooveKind; t.grooveAmount = song.grooveAmount;
     float db = 0; auto& i = t.instruments[0];
     if (s.edited() || layer != nullptr) i = labInstrument (in, s, layer, db);
-    else { i = in; i.slices = s.points(); i.sliceKeys = true; i.stretchMode = 0; i.stretchSemis = 0; i.stretchSrc = {}; if (s.fit) i.syncLines = std::clamp ((int) std::lround ((double) in.data.size() / labRate (in) * labBpm (in, s) / 15.0), 1, 512); }
+    else { i = in; i.slices = s.points(); i.sliceKeys = true; i.stretchMode = 0; i.stretchSemis = 0; i.stretchSrc = {}; if (s.fit) i.syncLines = labLines (in, s); else i.syncLines = 0; i.stretchMode = s.fit && s.keepPitch ? 1 : 0; }
     i.phrases.clear(); i.layerFrom = i.layerTrack = -1; i.switchedOff = false;
     if (t.blocks.empty()) t.blocks.emplace_back(); auto& b = t.blocks[0]; b.clear(); b.lanes.clear(); b.lines = s.patternLines(); for (int l = 0; l < b.lines; ++l) b.at (l, 0) = songCell (s.pattern[(size_t) l], 0);
     t.sequence = { 0 }; return p;
