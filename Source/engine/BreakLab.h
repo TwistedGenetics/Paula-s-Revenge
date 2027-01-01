@@ -115,7 +115,7 @@ double labSeconds (const Instrument&, const BreakLabState&);   // how long the w
 double labMostSeconds (const Instrument&);                // ... and may be: 10 minutes, or the sample's own length when it is longer
 struct LabAudio { std::vector<float> left, right; double rate = 44100.0; std::vector<int> points; float peak = 0.0f; bool tooLong = false; };   // (1.0: full scale; tooLong: nothing was made)
 LabAudio labRender (const Instrument&, const BreakLabState&, int only = -1, const Instrument* layer = nullptr, const std::atomic<bool>* stop = nullptr);           // the whole break, or one slice; `layer` under it
-Instrument labInstrument (const Instrument&, const BreakLabState&, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop = nullptr);            // SAVE NEW: a break of its own, turned down only as far as it would clip
+Instrument labInstrument (const Instrument&, const BreakLabState&, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop = nullptr, const BreakLayers* bake = nullptr);            // SAVE NEW: a break of its own, turned down only as far as it would clip. bake (PW.20): these live layers made part of its sample; else its own stay live, with its new slices
 
 // ---- the pattern
 struct LabPlaced { int hits = 0, crowded = 0, beyond = 0; };   // crowded: hits that have no line of their own at 16 to a bar; beyond: past the preview's end
@@ -133,5 +133,5 @@ LabChange labApplyGroove (Cell* first, int stride, int lines, const LabGroove&, 
 struct LabWrite { int lines = 0, hits = 0, others = 0, own = 0, left = 0; };   // others / own: lines there now of another instrument (or a command alone) / of this one; left: hits that had no empty line
 LabWrite labPlanWrite (const Song&, const BreakLabState&, int instrument, int block, int track);
 LabWrite labWriteInto (Song&, const BreakLabState&, int instrument, int slices, int block, int track, bool replace);   // replace false: only where a line is empty
-std::unique_ptr<Song> labPreviewSong (const Song&, const Instrument&, const BreakLabState&, const Instrument* layer, const std::atomic<bool>* stop = nullptr);  // null: stopped, or too long. What PREVIEW plays: one block, one track, this instrument processed
+std::unique_ptr<Song> labPreviewSong (const Song&, const Instrument&, const BreakLabState&, const Instrument* layer, const std::atomic<bool>* stop = nullptr, const BreakLayers* live = nullptr);  // live (PW.20): these layers, not the instrument's own. null: stopped, or too long. What PREVIEW plays: one block, one track, this instrument processed
 } // namespace prv

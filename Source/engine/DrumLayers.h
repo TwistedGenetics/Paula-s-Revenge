@@ -4,6 +4,7 @@
 #pragma once
 
 #include "BreakTools.h"
+#include "Player.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -38,12 +39,14 @@ struct BreakLayers
     // what each hit of the break is, by where it starts (a part of the whole sample: 0 .. 1, so stretching the sample to the tempo changes nothing)
     struct Hit { double at = 0.0; HitKind kind = HitKind::Other; bool operator== (const Hit&) const = default; };
     std::array<LayerSlot, kLayerSlots> slot { LayerSlot::fresh (0), LayerSlot::fresh (1), LayerSlot::fresh (2), LayerSlot::fresh (3) };
+    float breakDb = 0.0f, trimDb = 0.0f;                  // the break itself beside its layers (-60 silent .. 6), and the two together (-24 .. 6). Only with a layer in a slot
     std::vector<Hit> hits;
     int frames = 0;                                       // the sample they were found in, by its length (before any stretch to the tempo): another one, and no hit is known until they are looked at again
     bool any() const { for (const auto& s : slot) if (s.sample != nullptr) return true; return false; }
     bool sound() const { for (const auto& s : slot) if (s.sounds()) return true; return false; }
     float earliest() const { float e = 0.0f; for (const auto& s : slot) if (s.sounds()) e = std::min (e, s.align); return -e; }   // (ms: how much later everything else of the instrument is)
     const Hit* hitAt (double at, double within) const;    // the nearest one that near, else none
+    float breakGain() const; float trimGain() const;
     bool operator== (const BreakLayers&) const = default;
 };
 
@@ -55,5 +58,9 @@ void setLayers (Instrument&, const BreakLayers&);
 int  layerFrames (const Instrument&);                     // its sample's length, as BreakLayers::frames means it
 // the sample or its slices changed since: the hits are found again, those chosen by hand in BREAK LAB kept. null: nothing to do (cheap to ask)
 std::shared_ptr<const BreakLayers> layersLookedAtAgain (const Instrument&);
+// ---- made here, by the player itself, so that what is auditioned or baked is what the song plays
+struct LabAudio;
+void addLayers (LabAudio&, const BreakLayers&, const std::vector<HitKind>&, bool ring, const std::atomic<bool>* stop = nullptr);   // under a rendered break, a hit at each of its points. ring: longer, if a layer rings past its end
+bool makeFeed (Song& preview, const Song& song, int track, int instrument, const PaulaOptions&, double rate, int lines, Player::Feed&, const std::atomic<bool>* stop = nullptr);   // MIX: labPreviewSong's pattern going round, ready for the instrument's own chain on that track
 std::vector<std::string> samplePaths (const Song&);       // every file the song's samples came from, each once: the instruments' and their layers'
 } // namespace prv

@@ -17,6 +17,10 @@ void LayerSlot::keepInRange()
     to (cutoff, 20.0f, 20000.0f, 18000.0f); to (resonance, 0.0f, 100.0f, 0.0f); to (align, kLayerEarliest, kLayerLatest, 0.0f);
 }
 
+static float dbGain (float db) { return db <= kLayerSilent ? 0.0f : db == 0.0f ? 1.0f : std::pow (10.0f, db / 20.0f); }
+float BreakLayers::breakGain() const { return dbGain (breakDb); }
+float BreakLayers::trimGain() const { return dbGain (trimDb); }
+
 const BreakLayers::Hit* BreakLayers::hitAt (double at, double within) const
 {
     const Hit* best = nullptr; double least = within;
@@ -51,6 +55,38 @@ std::shared_ptr<const BreakLayers> layersLookedAtAgain (const Instrument& in)
     const auto lab = labFor (in); auto l = std::make_shared<BreakLayers> (*in.layers); l->hits = layerHits (in, lab.points(), labKinds (in, lab)); l->frames = layerFrames (in); return l;
 }
 
+void addLayers (LabAudio& a, const BreakLayers& l, const std::vector<HitKind>& kinds, bool ring, const std::atomic<bool>* stop)
+{
+    const float trim = l.trimGain(), own = l.breakGain() * trim; if (a.right.empty()) a.right = a.left; for (auto* c : { &a.left, &a.right }) for (auto& v : *c) v *= own;
+    if (l.sound() && ! a.left.empty())
+    {
+        // the break itself silent, played from the keys, hit by hit
+        auto song = std::make_unique<Song>(); auto& in = song->instruments[0]; in.data.assign (a.left.size(), 0); in.dataR = in.data; in.rate = in.natRate = a.rate; in.slices = a.points; in.sliceKeys = true;
+        auto q = l; q.hits = layerHits (in, a.points, kinds); q.breakDb = 0.0f; setLayers (in, q); auto p = std::make_unique<Player>(); p->options.model = PaulaOptions::Model::Clean; p->options.zeroOrderHold = p->options.eightBit = false; p->bare = true; p->setSampleRate (a.rate); p->setSong (song.get());
+        constexpr int kB = 256; float L[kB], R[kB]; const int n = (int) a.points.size(), late = std::min (Player::kLayerLateMost, (int) std::lround (l.earliest() * a.rate / 1000.0)); const size_t was = a.left.size(), most = was + (ring ? (size_t) (10 * a.rate) : 0); size_t at = 0; int k = 0;
+        while (at < most + (size_t) late && ! (stop != nullptr && stop->load()))
+        {
+            while (k < n && (size_t) a.points[(size_t) k] <= at) { p->jamNoteOn (noteForSlice (k, n), 0, 127, -1, -1, false); ++k; } if (at >= was && p->layersSounding() == 0) break;
+            const int m = (int) std::min<size_t> ({ (size_t) kB, k < n ? (size_t) a.points[(size_t) k] - at : (size_t) kB, most + (size_t) late - at }); p->render (L, R, m);
+            for (int i = 0; i < m; ++i) { const size_t to = at + (size_t) i; if (to < (size_t) late) continue; const size_t o = to - (size_t) late; if (o >= a.left.size()) { if (! ring) break; a.left.push_back (0.0f); a.right.push_back (0.0f); } a.left[o] += L[i] * 2.0f; a.right[o] += R[i] * 2.0f; }   // (a key's stereo sound plays at half)
+            at += (size_t) m;
+        }
+    }
+    a.peak = 0.0f; for (const auto* c : { &a.left, &a.right }) for (float v : *c) a.peak = std::max (a.peak, std::abs (v));
+}
+
+bool makeFeed (Song& t, const Song& song, int track, int instrument, const PaulaOptions& opts, double rate, int lines, Player::Feed& f, const std::atomic<bool>* stop)
+{
+    // what its chain does is left to the chain: VOL, OUT, UTILITY, EQ, effects. Where the track stands, and the machine, are its own
+    auto& in = t.instruments[0]; in.volume = 64; in.outDb = 0.0f; in.utilWidth = 1.0f; in.utilMonoHz = 0.0f; in.eq = {}; in.bank = {}; t.trackPan[0] = song.trackPan[(size_t) track]; t.trackChannel[0] = (int8_t) song.channelOf (track);
+    auto p = std::make_unique<Player>(); p->options = opts; p->bare = true; p->setSampleRate (rate); p->setSong (&t); p->playBlock (0, 0); const double whole = rate * 2.5 / std::max (1, t.tempo) * std::max (1, t.speed) * lines; const int n = (int) std::max (64l, std::lround (whole)), from = std::max (1, (int) std::ceil (whole - 1e-6) - 1); constexpr int kB = 512;   // (from: the very sample its first line comes round on)
+    // (the second time round: what rings past the end is heard over the start)
+    f.l.assign ((size_t) n, 0.0f); f.r.assign ((size_t) n, 0.0f); std::vector<float> a ((size_t) kB), b ((size_t) kB);
+    for (int at = 0; at < from + n; ) { if (stop != nullptr && stop->load()) return false; const int m = std::min (kB, (at < from ? from : from + n) - at); if (at < from) p->render (a.data(), b.data(), m); else p->render (f.l.data() + (at - from), f.r.data() + (at - from), m); at += m; }
+    f.instr = instrument; f.track = track; f.lines = lines; f.hits.clear(); const auto& blk = t.blocks[0]; for (int l = 0; l < lines; ++l) if (const auto& c = blk.at (l, 0); c.note > 0 && c.note <= kNoteMax) { uint8_t v = 64; if (! c.has (0xC, v)) v = 64; f.hits.push_back ({ (int) ((long long) l * n / lines), c.note, (float) std::min<int> (v, 64) / 64.0f }); }
+    return true;
+}
+
 std::vector<std::string> samplePaths (const Song& s)
 {
     std::vector<std::string> v; auto add = [&v] (const std::string& p) { if (! p.empty() && std::find (v.begin(), v.end(), p) == v.end()) v.push_back (p); };
@@ -60,6 +96,6 @@ std::vector<std::string> samplePaths (const Song& s)
 void setLayers (Instrument& in, const BreakLayers& l)
 {
     if (! l.any()) { in.layers.reset(); return; }
-    auto n = std::make_shared<BreakLayers> (l); n->frames = layerFrames (in); for (auto& s : n->slot) s.keepInRange(); in.layers = std::move (n);
+    auto n = std::make_shared<BreakLayers> (l); n->frames = layerFrames (in); for (auto& s : n->slot) s.keepInRange(); n->breakDb = std::isfinite (n->breakDb) ? std::clamp (n->breakDb, kLayerSilent, 6.0f) : 0.0f; n->trimDb = std::isfinite (n->trimDb) ? std::clamp (n->trimDb, -24.0f, 6.0f) : 0.0f; in.layers = std::move (n);
 }
 } // namespace prv

@@ -415,7 +415,7 @@ namespace
 
     // ---- (PW.19) BREAK LAB's state: every value is held to what it can be when it is read, so nothing in a file can lead outside the sample or the preview
     // (PW.20) BLYR: layout 1; the samples, each once however many slots use it (rate, how many frames, one side or two, its name and where it came from, the frames); then each instrument
-    // with layers: its number, the sample length its hits were found in, the hits, the four slots. A value out of range, a slot without its sample or anything left over: damaged
+    // with layers: its number, the sample length its hits were found in, the levels of the break and of both, the hits, the four slots. A value out of range, a slot without its sample or anything left over: damaged
     void writeLayers (juce::OutputStream& o, const Song& s)
     {
         std::vector<const Instrument*> smp; int n = 0;
@@ -427,7 +427,7 @@ namespace
         for (int i = 0; i < kMaxInstruments; ++i)
         {
             const auto& in = s.instruments[(size_t) i]; if (in.layers == nullptr || ! in.hasData()) continue; const auto& l = *in.layers;
-            o.writeByte ((char) i); o.writeInt (l.frames); o.writeShort ((short) std::min<size_t> (l.hits.size(), 4096)); for (size_t k = 0; k < std::min<size_t> (l.hits.size(), 4096); ++k) { o.writeDouble (l.hits[k].at); o.writeByte ((char) l.hits[k].kind); }
+            o.writeByte ((char) i); o.writeInt (l.frames); o.writeFloat (l.breakDb); o.writeFloat (l.trimDb); o.writeShort ((short) std::min<size_t> (l.hits.size(), 4096)); for (size_t k = 0; k < std::min<size_t> (l.hits.size(), 4096); ++k) { o.writeDouble (l.hits[k].at); o.writeByte ((char) l.hits[k].kind); }
             for (const auto& t : l.slot)
             {
                 o.writeShort (t.sample == nullptr ? (short) -1 : (short) (std::find (smp.begin(), smp.end(), t.sample.get()) - smp.begin())); o.writeByte ((char) ((t.on ? 1 : 0) | (t.invert ? 2 : 0) | (t.gated ? 4 : 0) | (t.follow ? 8 : 0))); o.writeByte ((char) t.coarse); o.writeByte ((char) t.filter);
@@ -449,7 +449,7 @@ namespace
         if (left() < 1) return false; const int n = (uint8_t) r.readByte(); int prev = -1; if (n < 1 || n > kMaxInstruments) return false;
         for (int q = 0; q < n; ++q)
         {
-            if (left() < 7) return false; const int i = (uint8_t) r.readByte(); auto l = std::make_shared<BreakLayers>(); l->frames = r.readInt(); const int nh = (uint16_t) r.readShort(); if (i <= prev || i >= kMaxInstruments || ! s.instruments[(size_t) i].hasData() || l->frames < 1 || nh > 4096 || left() < nh * 9 + kLayerSlots * 53) return false; prev = i; double was = 0.0;
+            if (left() < 15) return false; const int i = (uint8_t) r.readByte(); auto l = std::make_shared<BreakLayers>(); l->frames = r.readInt(); l->breakDb = r.readFloat(); l->trimDb = r.readFloat(); if (! (l->breakDb >= kLayerSilent && l->breakDb <= 6.0f && l->trimDb >= -24.0f && l->trimDb <= 6.0f)) return false; const int nh = (uint16_t) r.readShort(); if (i <= prev || i >= kMaxInstruments || ! s.instruments[(size_t) i].hasData() || l->frames < 1 || nh > 4096 || left() < nh * 9 + kLayerSlots * 53) return false; prev = i; double was = 0.0;
             for (int k = 0; k < nh; ++k) { BreakLayers::Hit h; h.at = r.readDouble(); const int kind = (uint8_t) r.readByte(); if (! (h.at >= was && h.at <= 1.0) || kind > (int) HitKind::Other) return false; h.kind = (HitKind) kind; was = h.at; l->hits.push_back (h); }
             for (auto& t : l->slot)
             {

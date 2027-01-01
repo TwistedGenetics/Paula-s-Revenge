@@ -760,6 +760,7 @@ void Player::stop()
     resetSwitches();
     for (auto& ph : phrase) ph = PhraseRun {};
     if (mode != Mode::Stopped) stampPosition (clockTotal, seqPos, block, line, false);   // (item 55, VDC: heard until here)
+    if (feed != nullptr && feed->lines > 0 && mode != Mode::Stopped) feedOff();   // (PW.20: the preview stops with the song)
     setMode (Mode::Stopped);
     releaseLayers (0, kMaxTracks, -1, kLayerStopMs);   // (PW.20: let go, not cut)
     // the throws close (the echoes ring on), a feedback ride goes back
@@ -1083,12 +1084,18 @@ void Player::processRow()
             dubLine (ch, c.muted() ? silent : c);   // (item 24: a muted note doesn't close a throw "until the next note")
             chopLine (ch);
             if (cp == &b.at (line, ch) && ! plays[ch]) continue;   // (Kxx / ?xy: not this time)
+            if (feedHolds (ch))   // (PW.20: the preview is heard here instead; what the cell does to the song as a whole stays)
+            {
+                const auto whole = [] (uint8_t cm, uint8_t pa) { return cm == 0xB || cm == 0xD || cm == 0xF || (cm == 0xE && ((pa >> 4) == 0x6 || (pa >> 4) == 0xE)); };
+                Cell g; if (whole (c.cmd, c.param)) { g.cmd = c.cmd; g.param = c.param; } if (whole (c.cmd2, c.param2)) { g.cmd2 = c.cmd2; g.param2 = c.param2; } processCell (ch, g); continue;
+            }
             if (stepRowNow != nullptr) { stepRow (ch, c, stepRowNow[ch]); continue; }   // (item 34)
             processCell (ch, c);
         }
         else voices[ch].active = false;
     }
     scheduleEarlyNotes();
+    if (feed != nullptr) feedLine();
     uiSeqPos = seqPos; uiBlock = block; uiLine = line;
     uiSpeed = speed; uiTempo = tempo; uiLed = ledOn;
 }
@@ -1146,6 +1153,7 @@ void Player::scheduleEarlyNotes()
     if (next >= b.lines) return;   // not across block boundaries
     for (int ch = 0; ch < std::min (song->numTracks, kMaxTracks); ++ch)
     {
+        if (feedHolds (ch)) continue;
         const Cell& c = b.at (next, ch);
         uint8_t m = 0;
         if (! c.has (C_M, m) || m <= 0x80) continue;
@@ -1506,7 +1514,7 @@ void Player::prepareLayers()
         const auto* l = song != nullptr && i < (int) song->instruments.size() ? song->instruments[(size_t) i].layers.get() : nullptr;
         const int late = lateFor (l);
         if (layerLate[i] > 0 && late == 0) breakAlign[i].forget();
-        layerLate[i] = late; layersWait = layersWait || late > 0;
+        if (l != nullptr) { breakGl[i].set (l->breakGain() * l->trimGain(), glideLen); } else if (breakSet[i]) breakGl[i].snap(); breakSet[i] = l != nullptr; layerLate[i] = late; layersWait = layersWait || late > 0;
     }
 }
 
@@ -1534,6 +1542,25 @@ void Player::dropLayer (LayerVoice& y)
 void Player::releaseLayers (int from, int to, int ins, double ms, const Voice* keep)
 {
     eachLayer ([&] (LayerVoice& y) { if (y.owner >= from && y.owner < to && (ins < 0 || y.ins == ins) && ! (keep != nullptr && &voices[y.owner] == keep)) letGo (y, ms); });
+}
+
+void Player::setFeed (const Feed* f, bool goOn)
+{
+    const double was = goOn && feed != nullptr && ! feed->l.empty() ? feedAt / (double) feed->l.size() : 0.0;
+    if (f == nullptr || f->l.empty() || f->r.size() != f->l.size() || f->instr < 0 || f->instr >= kMaxInstruments || f->track < 0 || f->track >= kMaxTracks) { feedOff(); return; }
+    const bool on = feed != nullptr; feed = f; feedAt = f->lines > 0 ? std::floor (was * (double) f->l.size()) : 0.0; feedHit = 0; while (feedHit < f->hits.size() && f->hits[feedHit].at < feedAt) ++feedHit;
+    if (! on || ! goOn) feedIn = feedAt == 0.0 ? 1.0f : 0.0f;   // (in the middle of a sound: 1 ms in. A hit: never)
+    synthTrack[f->instr] = f->track; synthDirect[f->instr] = labStraight[f->instr] = labHeld[f->instr] = false; uiFeedPos.store ((int) feedAt, std::memory_order_relaxed); if (f->lines == 0) return;
+    // what the track plays now gives way, as under a MONO note
+    auto& v = voices[f->track]; if (v.active && v.fadeOut == 0) { v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005)); v.fadeShape = 0; } synthRelease (v); v.microDelay = v.microNextDelay = -1; v.delayTick = -1; v.rollEvery = 0; v.tblInstr = -1; phrase[f->track].instr = -1; releaseLayers (f->track, f->track + 1, -1, 5.0);
+}
+
+// a line starts: the preview is at the same place of its own pattern
+void Player::feedLine()
+{
+    if (feed == nullptr || feed->lines <= 0) return; const double n = (double) feed->l.size(), want = std::floor ((double) (line % feed->lines) * n / feed->lines); synthTrack[feed->instr] = feed->track; synthDirect[feed->instr] = false;
+    double off = std::abs (feedAt - want); off = std::min (off, n - off); if (off < 0.5 || (off < 64.0 && line % feed->lines != 0)) return;   // (a part of a sample a line: put right at each start of the pattern)
+    feedAt = want; feedHit = 0; while (feedHit < feed->hits.size() && feed->hits[feedHit].at < feedAt) ++feedHit; if (off >= 64.0) feedIn = feedHit < feed->hits.size() && feed->hits[feedHit].at - feedAt < 2.0 ? 1.0f : 0.0f;
 }
 
 void Player::startLayers (Voice& v)
@@ -1574,7 +1601,7 @@ bool Player::renderLayer (LayerVoice& y, float& outL, float& outR)
     if (y.letIn == 0) { y.letIn = -1; letGo (y); if (y.ins < 0) return false; } else if (y.letIn > 0) --y.letIn;
     if (y.look-- <= 0)
     {
-        y.look = 15; const auto& smp = *y.smp; y.level = (set.volume <= kLayerSilent ? 0.0f : std::pow (10.0f, set.volume / 20.0f)) * (set.invert ? -1.0f : 1.0f); y.inc = smp.rate / sampleRate * std::pow (2.0, (set.coarse + set.fine / 100.0) / 12.0);
+        y.look = 15; const auto& smp = *y.smp; y.level = (set.volume <= kLayerSilent ? 0.0f : std::pow (10.0f, set.volume / 20.0f)) * l->trimGain() * (set.invert ? -1.0f : 1.0f); y.inc = smp.rate / sampleRate * std::pow (2.0, (set.coarse + set.fine / 100.0) / 12.0);
         if (v.fltType < 0 || (int) set.filter != v.fltType) { v.svf = {}; v.fltType = (int) set.filter; }
         if (set.filter != FilterType::Off)
         {
@@ -2879,6 +2906,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
         // (on the 55.4 kHz grid below volume 64, as a real Paula does), nothing folding back
         float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
         g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
+    if (layerIn == nullptr && in.layers != nullptr) g *= breakGl[v.instr].at (chunkPos);   // (PW.20: the break beside its layers)
         if (guardG != 1.0f) g *= guardG;
         if (v.fadeOut > 0)
         {
@@ -3022,6 +3050,7 @@ void Player::renderVoice (Voice& v, double inc, float& outL, float& outR, int ch
     // note volume (Cxx, slides, tremolo) times the instrument's level
     float g = (float) v.outVolume / 64.0f * voiceVol (v.instr, in) / 64.0f * (float) std::clamp (v.tblVol + v.tblTrem, 0, 64) / 64.0f;
     g *= voiceOut (v.instr);   // (item 29: OUT - here when the instrument has no bus of its own; 1 as before)
+    if (layerIn == nullptr && in.layers != nullptr) g *= breakGl[v.instr].at (chunkPos);   // (PW.20: the break beside its layers)
     if (guardG != 1.0f) g *= guardG;
     if (v.fadeOut > 0)
     {
@@ -3789,6 +3818,19 @@ void Player::renderChunk (float* left, float* right, int numSamples)
                 }
             }
         }
+        if (feed != nullptr)
+        {
+            const auto& f = *feed; const int n = (int) f.l.size(), at = std::min ((int) feedAt, n - 1), ins = f.instr, t = f.track; feedIn = std::min (1.0f, feedIn + (float) (1000.0 / sampleRate));
+            while (feedHit < f.hits.size() && f.hits[feedHit].at <= at) { const auto& h = f.hits[feedHit++]; mixerEngine.allMods ([&] (auto& e) { e.noteOn (t, (int) h.note, h.vel, ins); }); mixerEngine.noteHit (t, ins); }   // (what its notes set off: modulators, gates)
+            const float g = feedIn * volGl[ins].at (i) / 64.0f * voiceOut (ins), l = f.l[(size_t) at] * g, r = f.r[(size_t) at] * g;
+            if (t < nt && ! mute[t].load (std::memory_order_relaxed))
+            {
+                if (mixActive && instChain[ins]) { if (layerLate[ins] > 0) { layL[ins][i] += l; layR[ins][i] += r; } else { instL[ins][i] += l; instR[ins][i] += r; } } else { fdL[t] += l; fdR[t] += r; anyFd = true; if (ins == tapIns) { tapL[i] += l; tapR[i] += r; } }   // (a layer before its hit: the feed has that wait in it already)
+                peaks[t] = std::max ({ peaks[t], std::abs (l), std::abs (r) }); markSounding (ins, l, r);
+            }
+            feedAt += 1.0; if (feedAt >= n) { if (f.lines > 0) { feedAt -= n; feedHit = 0; } else feedOff(); }
+            if (feed != nullptr && i == numSamples - 1) uiFeedPos.store ((int) feedAt, std::memory_order_relaxed);
+        }
         float lyS[kMaxTracks]; bool anyLy = false; float ljL = 0, ljR = 0, lkL[kMaxTracks], lkR[kMaxTracks]; bool anyLk = false;   // (PW.20: the scopes; keys out of the tracks, and through one)
         if (layersSound)
         {
@@ -3951,7 +3993,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
         }
         L += jl; R += jr;
         if (anyFd) for (int t = 0; t < nt; ++t) { L += fdL[t]; R += fdR[t]; }
-        outputStage (L, R, ledOn);
+        if (! bare) outputStage (L, R, ledOn);
         left[i] = L; right[i] = R;
     }
 
@@ -4122,7 +4164,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             mixerEngine.extPauses = pz; mixerEngine.extSkips = sk; mixerEngine.extPaused = pzs; mixerEngine.extSkipped = sks;
         }
         mixerEngine.process (song->mixer, tl, tr, nt, jamL, jamR, left, right, numSamples, bpm);
-        if (! inner) for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
+        if (! inner && ! bare) for (int i = 0; i < numSamples; ++i) outputStage (left[i], right[i], ledBuf[i]);
         if (stemTap != nullptr && ! stemsBeforeMixer)
         {
             if (stemAlign == nullptr)
@@ -4181,6 +4223,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
     uiSpeed = speed; uiTempo = tempo;
     for (auto& g : volGl) g.advance (numSamples);   // (PW.4: the VOL and OUT glides move on by this chunk)
     for (auto& g : outGl) g.advance (numSamples);
+    for (int i = 0; i < kMaxInstruments; ++i) if (breakSet[i]) breakGl[i].advance (numSamples);
 }
 
 } // namespace prv

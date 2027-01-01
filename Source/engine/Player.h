@@ -112,9 +112,23 @@ public:
     Player();
 
     void setSampleRate (double sr);
+    // (PW.20) BREAK LAB's MIX: its preview, made beforehand at this rate, in place of the destination track's own notes - through the instrument's VOL, effects and OUT, the track, sends,
+    // groups and master there are. In step with the song while it plays (the same line of its pattern), by itself when it doesn't. No note, mute or route of the song is touched: it is gone
+    // with setFeed (nullptr), STOP, or another song. lines 0: once, over the track's notes, not instead of them. The caller keeps the feed alive, and swaps it under the lock
+    static constexpr int kLayerLateMost = 1920;           // (the earliest a layer comes before its hit: 10 ms at 192 kHz)
+    struct Feed { std::vector<float> l, r; int instr = 0, track = 0, lines = 0; struct Hit { int at; uint8_t note; float vel; }; std::vector<Hit> hits; };
+    void setFeed (const Feed* f, bool goOn = false);      // goOn: from where the last one is
+    std::atomic<int> uiFeedPos { -1 }; std::atomic<float> uiFeedPeak { 0.0f };
+    bool bare = false;                                    // (the preview's own making) without the machine's output filter and the safety limiter: they come after the mixer
+private:
+    const Feed* feed = nullptr; double feedAt = 0; float feedIn = 0; size_t feedHit = 0;
+    bool feedHolds (int ch) const { return feed != nullptr && feed->lines > 0 && feed->track == ch; }
+    void feedLine(); void feedOff() { feed = nullptr; uiFeedPos.store (-1, std::memory_order_relaxed); }
+    BlockGlide breakGl[kMaxInstruments]; bool breakSet[kMaxInstruments] {};
+public:
     int  layersSounding() const { int n = 0; for (auto w : layerBusy) n += std::popcount (w); return n; }   // (tests, diagnostics)
     int  layersCut = 0, layersPeak = 0;   // (a layer stopped for want of a voice; the most at once)
-    void setSong (const Song* s) { song = s; dropTails(); forgetLines(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
+    void setSong (const Song* s) { song = s; feedOff(); dropTails(); forgetLines(); outSnap = true; autoBaseN = 0; }   // (DSP-Lab round 15: a tail must never read the next song's data; item 29: OUT taken as it is)
     const Song* getSong() const { return song; }
 
     void playSong (int seqPos = 0, int line = 0);
@@ -526,7 +540,7 @@ private:
     static constexpr int kLayerVoices = 96;
     LayerVoice layerVoices[kLayerVoices]; BlepChannel layerBlep[kLayerVoices];
     std::array<uint64_t, (kLayerVoices + 63) / 64> layerBusy {};
-    static constexpr int kLayerLateMost = 1920; static constexpr double kLayerStopMs = 5.0;   // (10 ms at 192 kHz)
+    static constexpr double kLayerStopMs = 5.0;
     bool layersSound = false, layersWait = false; int lateFor (const BreakLayers*) const; uint32_t layerSerial = 0; int layerLate[kMaxInstruments] {};   // (layerLate: samples the rest of an instrument waits for a layer that comes before its hit)
     XLine breakAlign[kMaxInstruments]; float layL[kMaxInstruments][MixerEngine::kMaxBlock] {}, layR[kMaxInstruments][MixerEngine::kMaxBlock] {};
     const Instrument* layerIn = nullptr;      // (while a layer renders: its sample)
