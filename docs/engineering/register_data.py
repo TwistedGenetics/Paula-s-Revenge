@@ -648,8 +648,8 @@ I('NEW-124', "On a Mac the dots of empty FX places stand up to 0.46 of a pixel b
   "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
   'CONFIRMED',
   "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
-  "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. The next Mac build confirms it or not (pw19Cells).",
-  'G2', status='CORRECTED')
+  "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18: 1180 x 743 with FX2 and VIEW 1/2 is 0.49, cause not known.",
+  'G2', status='OPEN')
 I('NEW-125', "Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes", 'L',
   "Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender",
   'CONFIRMED',
@@ -1108,7 +1108,7 @@ CLASS_OVERRIDE = {
  "NEW-114":    ("CORRECTED", "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."),
  "NEW-115":    ("CORRECTED", "PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6."),
  "NEW-125":    ("CORRECTED", "Linux, 2 Jan 2027, on pw/pw20: both faults are still in the delivered PW.19."),
- "NEW-124":    ("CORRECTED", "pw/pw20, 2 Jan 2027: the dots go by the characters' ink; 18 of 18 on Linux. The Mac is still to confirm it."),
+ "NEW-124":    ("OPEN", "Mac, run 53233163186, 2 Jan 2027: 17 of 18 places with the dots on the characters' ink; 1180 x 743, VIEW 1/2 is 0.49."),
  "NEW-122":    ("CORRECTED", "Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19)."),
  "NEW-123":    ("CORRECTED", "Linux, 1 Jan 2027; on a Mac only started, not seen at a device change. What the events were stays open (PR-AUD-001)."),
  "NEW-121":    ("CORRECTED", "Seen on the Mac, runs 53129725241 and 53132941175, 1 Jan 2027."),

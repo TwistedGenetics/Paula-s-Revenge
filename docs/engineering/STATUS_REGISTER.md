@@ -6,7 +6,7 @@ Original audit items: **121**. Found while checking: **125** (NEW-001..NEW-017).
 
 | Class | Meaning | Items |
 |---|---|---|
-| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 152 |
+| **Confirmed and corrected** | Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner. | 151 |
 | **Confirmed but outstanding** | True of the code, no DSP sound change needed, not yet fixed: candidates for authorised reliability work, in the order given. | 8 |
 | **Further investigation** | Needs field data, profiling or an owner decision before anyone can say whether it is a defect or what the fix is. | 21 |
 | **Needs independent DSP-Lab measurement** | Whether it is a defect, and any fix, is decided by DSP-Lab measurements (M3). No change on this branch until then; the three HELD changes wait on engineering/dsp-held. | 46 |
@@ -22,7 +22,7 @@ Original audit items: **121**. Found while checking: **125** (NEW-001..NEW-017).
 - **CHOPPAGE**: its slice playback, distortion and interpolation (PR-DSP-032/033) wait for DSP-Lab; nothing changed here.
 - **The vintage effects' character**: DUB feedback above unity, BBD model, Akaizer integer maths, MULTITAP mono input (class below).
 
-## Confirmed and corrected (152)
+## Confirmed and corrected (151)
 
 Fixed on engineering-audit with a regression test and evidence (the Fix line of each item in ISSUE_REGISTER.md). Items marked DSP touch the audio and are flagged for the owner.
 
@@ -134,7 +134,6 @@ Fixed on engineering-audit with a regression test and evidence (the Fix line of 
 | [NEW-115](ISSUE_REGISTER.md#new-115) | A song's file changed by something else in the middle of a save, keeping its size and date, was overwritten and lost | M | CONFIRMED | PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6. |
 | [NEW-117](ISSUE_REGISTER.md#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | PW.18 (31 Dec 2026, Linux): in the release candidate; bass repeats -23 to -48 dBFS above 2 kHz; engine.pw14 has its check; 300 old songs the same bits. Natively in run 53132941175 (1 Jan 2027). Owner: PASS, RC1 check 8 (1 Jan 2027): 'Really clicks with off, and gets better at 1ms'. |
 | [NEW-122](ISSUE_REGISTER.md#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19). |
-| [NEW-124](ISSUE_REGISTER.md#new-124) | On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45 | L | CONFIRMED | pw/pw20, 2 Jan 2027: the dots go by the characters' ink; 18 of 18 on Linux. The Mac is still to confirm it. |
 | [NEW-125](ISSUE_REGISTER.md#new-125) | Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes | L | CONFIRMED | Linux, 2 Jan 2027, on pw/pw20: both faults are still in the delivered PW.19. |
 | [NEW-123](ISSUE_REGISTER.md#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | Linux, 1 Jan 2027; on a Mac only started, not seen at a device change. What the events were stays open (PR-AUD-001). |
 | [NEW-121](ISSUE_REGISTER.md#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | Seen on the Mac, runs 53129725241 and 53132941175, 1 Jan 2027. |
