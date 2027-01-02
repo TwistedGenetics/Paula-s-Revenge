@@ -79,7 +79,7 @@ int main()
     // AS NOW is what it always was: settings without the two controls play the same to the bit, whatever is played
     for (const auto& w : synthstart::kWhere)
     {
-        auto song = std::make_unique<Song>(); auto& in = song->instruments[0]; makeBuiltin (in, w.key); auto v = plain (w.key); auto older = v; older.resize ((size_t) w.env); std::vector<uint8_t> st; { auto one = in; writeBuiltinState (one, v); st = one.pluginState; const uint32_t n = (uint32_t) w.env; std::memcpy (st.data() + 4, &n, 4); st.erase (st.begin() + 8 + (long) n * 4, st.begin() + 8 + (long) v.size() * 4); }
+        auto song = std::make_unique<Song>(); auto& in = song->instruments[0]; makeBuiltin (in, w.key); auto v = plain (w.key); auto older = v; older.resize ((size_t) w.env); std::vector<uint8_t> st; { const uint32_t n = (uint32_t) w.env; st.resize (8 + n * 4); std::memcpy (st.data(), "SYN1", 4); std::memcpy (st.data() + 4, &n, 4); std::memcpy (st.data() + 8, v.data(), n * 4); auto one = in; writeBuiltinState (one, v); say (one.pluginState == st, name (w.key) + ": its settings aren't written as before"); }
         const std::vector<Key> keys { { 0, 40, true }, { 3000, 47, true }, { 3500, 40, false }, { 6000, 47, false }, { 6000, 47, true }, { 7000, 52, true }, { 9000, 47, false }, { 12000, 52, false } };
         std::vector<float> x[2]; for (int k = 0; k < 2; ++k) { auto one = in; one.rom = bank(); if (k == 0) writeBuiltinState (one, v); else one.pluginState = st; auto p = createBuiltinSynth (one, kRate); p->update (one); x[k] = play (*p, keys, 20000); say (! synthstart::used (one.pluginKey, one.pluginState), name (w.key) + " says they are used"); } say (x[0] == x[1] && peak (x[0], 0, 20000) > 0.01, name (w.key));
     }

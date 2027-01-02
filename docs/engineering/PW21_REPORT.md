@@ -15,7 +15,7 @@ What each synth did before, measured, who got what and why, and the rules: PW21_
 
 **Worth knowing:** SUB and REESE start in MODE LEGATO, which joins notes that follow each other. RESTART alone is then heard only after rests; with FROM ZERO, or MODE OFF, on every note. The manual says so.
 
-**Files.** The settings are the last of each synth's own. A song that uses them carries the REQUIRED part `SYST`: PW.20 and earlier refuse it, and saving says so. Every other song is written as before.
+**Files.** The settings are the last of each synth's own. A song that uses them carries the REQUIRED part `SYST`: PW.20 and earlier refuse it, and saving says so. Every other song is written as before, to the byte: at AS NOW the two aren't written at all. (The first version always wrote them. `files.robustness` caught that in the full run, and it is put right.)
 
 **Pictures:** evidence/pw21_2027-01-02/. The controls are the pages' own switches; no page was laid out again. At 1440 x 940 and up every dial is as large as before. At 1180 x 743 to 1280 x 800 some pages' dials are 4 to 12 pixels smaller (ACID's DEVIL FISH page at 1040 x 681: 60 to 48), to make room. ACID's first page keeps its approved dials: OSC PHASE is on DEVIL FISH.
 

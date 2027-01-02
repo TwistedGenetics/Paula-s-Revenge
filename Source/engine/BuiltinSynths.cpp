@@ -297,8 +297,10 @@ namespace
     }
 }
 
-void writeBuiltinState (Instrument& in, const std::vector<float>& v)
+void writeBuiltinState (Instrument& in, const std::vector<float>& values)
 {
+    // (PW.21) ENV START and OSC PHASE, always the last ones, are written only when one is set: otherwise the settings, and the song, are byte for byte what an earlier build writes
+    auto v = values; if (const auto* w = synthstart::whereFor (in.pluginKey.c_str()); w != nullptr && v.size() > (size_t) w->env && std::all_of (v.begin() + w->env, v.end(), [] (float x) { return std::lround (x) == 0; })) v.resize ((size_t) w->env);
     const auto texts = readTexts (in.pluginState);   // (its words stay)
     std::vector<uint8_t> s (8 + v.size() * 4);
     std::memcpy (s.data(), "SYN1", 4);
