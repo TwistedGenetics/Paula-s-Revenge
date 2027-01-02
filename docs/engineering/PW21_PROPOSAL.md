@@ -1,5 +1,5 @@
 # PW.21: the next package, for ChatGPT's review
-2 January 2027 · from ROADMAP.md and the registers · **Proposal. Nothing here has been started, and no build is asked for.**
+2 January 2027 · from ROADMAP.md and the registers · **Proposal.** Authorised 2 Jan 2027; done on Linux: PW21_REPORT.md.
 
 ## 1. Where things stand
 Five states, kept apart. One never counts as the next.
