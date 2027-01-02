@@ -3259,7 +3259,8 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesLayers()) { now = prv::kSongLevelPw20; why = " - IT HAS LIVE DRUM LAYERS: THIS FILE WON'T OPEN IN PW.19, RC1 OR EARLIER"; keepAs = " (before drum layers)"; }
+        if (proc.song.usesSynthStart()) { now = prv::kSongLevelPw21; why = " - A SYNTH'S ENV START OR OSC PHASE IS SET: THIS FILE WON'T OPEN IN PW.20 OR EARLIER"; keepAs = " (before synth starts)"; }
+        else if (proc.song.usesLayers()) { now = prv::kSongLevelPw20; why = " - IT HAS LIVE DRUM LAYERS: THIS FILE WON'T OPEN IN PW.19, RC1 OR EARLIER"; keepAs = " (before drum layers)"; }
         else if (proc.song.usesInstrumentAntiClick()) { now = prv::kSongLevelPw19; why = " - AN INSTRUMENT HAS ITS OWN ANTI-CLICK: THIS FILE WON'T OPEN IN 1.01.0 RC1 OR EARLIER"; keepAs = " (before instrument anti-click)"; }
         else if (proc.song.usesNoteRelease()) { now = prv::kSongLevelPw15; why = " - NOTE RELEASE IS ON IN IT: THIS FILE WON'T OPEN IN PW.14 OR EARLIER"; keepAs = " (before note release)"; }
         else if (proc.song.usesPlayChoices()) { now = prv::kSongLevelPw14; why = juce::String (" - ") + (proc.song.antiClick != 0 ? "ANTI-CLICK" : "8CH GRIT'S SHUT TRACKS CORRECTED") + " IS ON IN IT: THIS FILE WON'T OPEN IN PW.13 OR EARLIER"; keepAs = " (before how it is played)"; }

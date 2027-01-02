@@ -10,6 +10,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include "RomBank.h"
 #include "MorphFilter.h"
 #include <array>
@@ -29,6 +30,7 @@ namespace rom
              // (v0.79) the MORPH FILTER in place of the low-pass: its MODEL, where it sits, moved by the filter
              // envelope, an LFO and how hard the note is played; FREQ and KEY TRACK move the whole shape
              FilterType, MorphModel, Morph, MorphEnv, MorphLfo, MorphRate, MorphVel, MorphFreq, MorphKey, Emphasis,
+             EnvStart,                      // (PW.21: SynthStart.h)
              Count };
     enum FilterKind { LowPass = 0, MorphKind };
     constexpr int kPerTone = 4;   // (LEVEL, PAN, TUNE, FINE)
@@ -82,6 +84,7 @@ private:
         double vibPh = 0;
         MorphFilter morphL, morphR;   // (FILTER: MORPH)
         float morphNow = 0;
+        int   lived = 0, gone = 0; float join = 1;   // (PW.21: LEGATO)
     };
     static constexpr int kVoices = 16;
     Voice voices[kVoices];

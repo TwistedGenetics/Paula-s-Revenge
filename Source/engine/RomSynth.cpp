@@ -55,6 +55,8 @@ const std::vector<SynthParam>& romParams()
             { "FREQ",      "MORPH FILTER", -36, 36, 0,  2, "ST", "" },
             { "KEY TRACK", "MORPH FILTER", 0, 100, 0,   0, "%",  "" },
             { "EMPHASIS",  "MORPH FILTER", 0, 100, 55,  0, "%",  "" },
+            // (PW.21, SynthStart.h: always the last ones)
+            { "ENV START", "ENVELOPE", 0, 1, 0, 3, "", "AS NOW|LEGATO" },
         };
         v.insert (v.end(), rest.begin(), rest.end());
         return v;
@@ -136,11 +138,18 @@ void RomSynth::startVoice (int key, float pitch, int vel)
         }
 }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kRomKey);   // (PW.21)
+    static_assert (kStart.env == (int) rom::EnvStart && kStart.env == (int) rom::Count - 1);
+}
+
 void RomSynth::handle (const Event& e)
 {
     if (e.type == 3) { bend = (float) (e.note - 8192) / 8192.0f * (float) bendRange; return; }
     if (e.type == 2) { for (auto& v : voices) if (v.stage != 0) { v.gate = false; v.stage = 3; } return; }
     if (e.type == 1) { for (auto& v : voices) if (v.key == e.note && v.gate) { v.gate = false; if (v.stage != 0) v.stage = 3; } return; }
+    Voice was; const bool takes = synthstart::envOf (kStart, p[rom::EnvStart]) == synthstart::Env::Legato && synthstart::takeOver (voices, sr, was);   // (PW.21: LEGATO takes over the envelopes of the note before)
     for (auto& v : voices) if (v.key == e.note && v.stage != 0 && ! v.fading) v.fading = true;
     const auto& chord = chordOf ((int) std::lround (p[rom::Chord]));
     int freeCount = 0;
@@ -152,12 +161,17 @@ void RomSynth::handle (const Event& e)
         if (oldest == nullptr) break;
         oldest->fading = true; ++freeCount;
     }
-    for (int iv : chord) startVoice (e.note, (float) (e.note + iv), e.vel);
+    for (int iv : chord)
+    {
+        startVoice (e.note, (float) (e.note + iv), e.vel);
+        if (takes) for (auto& v : voices) if (v.order == orderCount) { v.env = was.env; v.stage = was.stage == 1 ? 1 : 2; v.fenv = was.fenv; v.join = 0; break; }
+    }
 }
 
 void RomSynth::renderVoice (Voice& v, float& outL, float& outR)
 {
     if (v.stage == 0 && ! v.fading) return;
+    synthstart::count (v);
     // vibrato
     v.vibPh += p[rom::VibRate] / sr; v.vibPh -= std::floor (v.vibPh);
     const double vib = p[rom::Vibrato] * 0.01 * std::sin (kTwoPi * v.vibPh);
@@ -243,6 +257,7 @@ void RomSynth::renderVoice (Voice& v, float& outL, float& outR)
     }
     const float vs = p[rom::VelSens] * 0.01f;
     float amp = v.env * (1.0f - vs + vs * v.vel);
+    if (v.join < 1.0f) amp *= synthstart::comingUp (v, sr);
     if (v.fading)
     {
         v.fade -= (float) (1.0 / (0.004 * sr));

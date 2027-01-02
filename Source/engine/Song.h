@@ -8,6 +8,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include "SynthStart.h"
 #include "MixerTypes.h"
 #include "Chords.h"
 #include "RomBank.h"
@@ -726,7 +727,8 @@ struct Song
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
     bool usesLayers() const { for (const auto& in : instruments) if (in.layers != nullptr && in.hasData()) return true; return false; }   // (PW.20, BLYR: an earlier build would play it without them)
     bool usesBreakLab() const { for (const auto& in : instruments) if (in.lab != nullptr && in.hasData()) return true; return false; }   // (BLAB)
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesLayers() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool usesSynthStart() const { for (const auto& in : instruments) if (synthstart::used (in.pluginKey, in.pluginState)) return true; return false; }   // (PW.21: ENV START, OSC PHASE: an earlier build would play it another way)
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesLayers() || usesSynthStart() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

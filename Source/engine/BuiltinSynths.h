@@ -7,6 +7,7 @@
 #include "EventQueue.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include "Oversample.h"
 #include <array>
 #include <memory>
@@ -82,6 +83,7 @@ namespace sub
              Resonance, ToneEnv, ToneDecay, KeyTrack,
              LfoRate, LfoDepth, LfoTarget, LfoSync, LfoShape,
              HighPass,
+             EnvStart, OscPhase,            // (PW.21: SynthStart.h)
              Count };
     enum ModeKind { Legato = 0, Always, Retrigger, Poly };
     enum DriveKind { Tape = 0, Tube, Fold, Clip, Bits };
@@ -141,6 +143,7 @@ private:
         bool  fading = false;
         int   order = 0;
         float clickEnv = 0; double clickPh = 0;   // (v0.83: the attack CLICK)
+        synthstart::Down down; int lived = 0, gone = 0; float join = 1;   // (PW.21: FROM ZERO's way down; samples since it started, and since it was let go; LEGATO coming up)
     };
     static constexpr int kVoices = 8;
     Voice voices[kVoices];
@@ -161,6 +164,8 @@ private:
     double songBpm = 125.0;
     void handle (const Event&);
     void startVoice (Voice&, int note, int vel, bool retrigger, bool glide);
+    void freshStart (Voice&);   // (PW.21: ENV START and OSC PHASE, where a new attack begins)
+    std::array<double, 4> lastPh {};   // (RUN ON: where the last note's waves were)
     void releaseVoice (Voice&);
     float renderVoice (Voice&);
     float shapeWave (double phase) const;
@@ -176,6 +181,7 @@ namespace grain
              // (v0.84) the grains' WINDOW, a SCALE for the pitch spread, DETUNE, KEY > POSITION, SHIMMER (octave-up
              // grains), the LFOs' SHAPE and SYNC, a ping-pong ECHO, WIDTH
              Window, Scale, Detune, KeyPos, Shimmer, Lfo1Shape, Lfo1Sync, Lfo2Shape, Lfo2Sync, Echo, EchoTime, EchoFeedback, Width,
+             EnvStart,                      // (PW.21: SynthStart.h)
              Count };
 }
 constexpr int kGrainPresets = 10;
@@ -224,7 +230,7 @@ private:
     std::vector<float> testSrc; double testRate = 48000;
     std::vector<float> ring;      // the live recording: the last few seconds of the input
     size_t ringPos = 0, ringFill = 0;
-    struct Note { int note = -1; bool gate = false; float env = 0; int stage = 0; float vel = 1; double spawn = 0; double scan = 0, age = 0; int order = 0; };
+    struct Note { synthstart::Down down; float heard = 0; int gone = 0;   /* (PW.21: SynthStart.h; heard: the envelope, with what goes down) */ int note = -1; bool gate = false; float env = 0; int stage = 0; float vel = 1; double spawn = 0; double scan = 0, age = 0; int order = 0; };
     static constexpr int kNotes = 6;
     Note notes[kNotes];
     int orderCount = 0;

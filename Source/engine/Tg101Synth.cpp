@@ -68,6 +68,9 @@ const std::vector<SynthParam>& tg101Params()
         { "VELOCITY",  "2:LFO + PORTA|LFO>OUTPUT", 0, 100, 0,   0, "%",  "" },
         { "DRIVE",     "2:LFO + PORTA|LFO>OUTPUT", 0, 100, 0,   0, "%",  "" },
         { "LEVEL",     "2:LFO + PORTA|LFO>OUTPUT", 0, 100, 75,  0, "%",  "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", "1:VCF + ENV|VCF>ENV", 0, 2, 0, 3, "", "AS NOW|FROM ZERO|LEGATO" },
+        { "OSC PHASE", "0:VCO + MIXER|VCO>VCO", 0, 1, 0, 3, "", "AS NOW|RESTART" },
     };
     return ps;
 }
@@ -166,7 +169,13 @@ void Tg101Synth::startEnv()
     ++envStartCount;
 }
 
-void Tg101Synth::play (int note, bool legato)
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kTg101Key);   // (PW.21)
+    static_assert (kStart.env == (int) tg101::EnvStart && kStart.phase == (int) tg101::Count - 1);
+}
+
+void Tg101Synth::play (int note, bool legato, bool newNote)
 {
     using namespace tg101;
     const int porta = (int) std::lround (p[PortaMode]);
@@ -175,12 +184,23 @@ void Tg101Synth::play (int note, bool legato)
     if (porta == PortaOff || (porta == PortaAuto && ! legato) || playing < 0) pitch = target;
     playing = note;
     const int trig = (int) std::lround (p[EnvTrig]);
-    if (! legato || trig == TrigGateTrig || ! gateOn) startEnv();
+    // (PW.21) ENV START: FROM ZERO, every new note; LEGATO, never one that overlaps or follows on at once, whatever TRIGGER says. OSC PHASE RESTART goes with a new attack
+    const auto es = synthstart::envOf (kStart, p[EnvStart]);
+    const bool follows = legato || gateOn || (double) (now - offAt) <= synthstart::kTied * sr;
+    const bool start = es == synthstart::Env::Legato ? ! follows : (es == synthstart::Env::FromZero && newNote) || ! legato || trig == TrigGateTrig || ! gateOn;
+    if (start && newNote)
+    {
+        if (synthstart::phaseOf (kStart, p[OscPhase]) == synthstart::Phase::Restart) { if (env > 1.0e-4f || vcaGate > 1.0e-4f || envDown.on()) oscLeft = -std::max (1, (int) (0.001 * sr)); else { s[0] = s[1] = s[2] = s[3] = fbHp = dcX = dcY = 0; oscLeft = 0; } ph = synthstart::restartAt (0); flip = 0; }
+        if (es == synthstart::Env::FromZero) { envDown.from (env, sr); env = 0; }
+    }
+    if (start) startEnv();
+    else if (es == synthstart::Env::Legato && ! gateOn && (envStage == 4 || envStage == 0)) envStage = offStage == 1 ? 1 : 2;   // (on from where it was let go)
     gateOn = true;
 }
 
 void Tg101Synth::stop()
 {
+    if (gateOn) { offAt = now; offStage = envStage; }
     gateOn = false;
     if (envStage != 0) envStage = 4;
 }
@@ -215,7 +235,7 @@ void Tg101Synth::handle (const Event& e)
             held.remove (e.note);
             if (arp) break;
             if (e.note != playing) break;
-            if (! held.empty()) play (held.back(), true);   // (back to the key still down: legato)
+            if (! held.empty()) play (held.back(), true, false);   // (back to the key still down: legato)
             else stop();
             break;
         }
@@ -355,8 +375,10 @@ void Tg101Synth::renderHi (float* dst, int n)
             case 4: env *= relK; if (env < 1.0e-6f) { env = 0; envStage = 0; } break;
             default: break;
         }
+        ++now;
+        const float heard = envDown.with (env);   // (PW.21: at rest the envelope itself)
         vcaGate += ((gateOn ? 1.0f : 0.0f) - vcaGate) * gateK;
-        const float amp = vcaGateMode ? vcaGate : env;
+        const float amp = vcaGateMode ? vcaGate : heard;
         float out = 0.0f;
         if (amp > 1.0e-6f || envStage != 0 || gateOn)
         {
@@ -373,7 +395,7 @@ void Tg101Synth::renderHi (float* dst, int n)
             {
                 float w;
                 if (pwmSrc == PwmManual) w = 0.5f + 0.45f * pwAmt;
-                else if (pwmSrc == PwmEnv) w = 0.5f + 0.45f * pwAmt * env;
+                else if (pwmSrc == PwmEnv) w = 0.5f + 0.45f * pwAmt * heard;
                 else w = 0.5f + 0.45f * pwAmt * (0.5f + 0.5f * lfoOut);
                 x += lvPulse * pulseAt (ph, dt, std::clamp (w, 0.5f, 0.95f));
             }
@@ -386,10 +408,13 @@ void Tg101Synth::renderHi (float* dst, int n)
             }
             if (lvNoise > 0.0f) x += lvNoise * noise() * 0.8f;
 
+            if (oscLeft != 0) { if (oscLeft < 0) { oscLeft = -oscLeft; oscStep = oscWas - x; } x += oscStep * (float) (oscLeft / std::max (1.0, 0.001 * sr)); --oscLeft; }   // (PW.21: RESTART)
+            oscWas = x;
+
             // ---- the VCF: its cutoff every 4 samples
             if ((i & 3) == 0)
             {
-                const float oct = envOct * env + lfoOct * lfoOut + kybd * (float) (pitch + rangeOff - 60.0f) / 12.0f
+                const float oct = envOct * heard + lfoOct * lfoOut + kybd * (float) (pitch + rangeOff - 60.0f) / 12.0f
                                 + bendVcf * bend / 12.0f * 2.0f + velSens * (vel - 1.0f) * 2.0f;
                 cutoffHz = std::clamp (p[Freq] * std::pow (2.0f, oct), 16.0f, (float) (sr * 0.42));
                 const float g = (float) std::tan (kTgPi * cutoffHz / sr);

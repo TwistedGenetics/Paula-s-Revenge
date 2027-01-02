@@ -155,6 +155,9 @@ const std::vector<SynthParam>& padSynthParams()
             v.push_back ({ "LOOP",      sm, 0, 2, 0, 3, "", "AUTO|WHOLE|ONE SHOT" });
             v.push_back ({ "XFADE",     sm, 0, 100, 25, 0, "%", "" });
         }
+        // (PW.21, SynthStart.h: always the last ones)
+        v.push_back ({ "ENV START", out, 0, 1, 0, 3, "", "AS NOW|LEGATO" });
+        v.push_back ({ "OSC PHASE", out, 0, 2, 0, 3, "", "AS NOW|RUN ON|RESTART" });
         return v;
     }();
     return ps;
@@ -330,9 +333,24 @@ float PadSynth::rnd()
     return (float) (seed & 0xffffff) / (float) 0x800000 - 1.0f;
 }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kPadKey);   // (PW.21)
+    static_assert (kStart.env == (int) pad::EnvStart && kStart.phase == (int) pad::Count - 1);
+}
+
 void PadSynth::startVoice (int key, int vel)
 {
     using namespace pad;
+    // (PW.21) the note before: LEGATO takes over its envelopes (layer by layer), RUN ON goes on from where its waves are
+    const auto ph = synthstart::phaseOf (kStart, p[OscPhase]); const int tied = (int) (synthstart::kTied * sr); Voice was, last; bool takes = false;
+    for (const auto& x : voices) if (orderCount > 0 && x.order == orderCount) last = x;
+    if (synthstart::envOf (kStart, p[pad::EnvStart]) == synthstart::Env::Legato)
+    {
+        auto going = [&] (const Voice& x) { return x.active() && x.lived > 0 && (x.gate || x.gone <= tied) && (! x.fading || x.fade >= 1.0f); }; const Voice* from = nullptr;
+        for (const auto& x : voices) if (going (x) && (from == nullptr || x.order > from->order)) from = &x;
+        if (from != nullptr) { was = *from; takes = true; for (auto& x : voices) if (going (x) && ! x.gate) x.fading = true; }
+    }
     // a free voice, else the oldest (faded out quickly so it doesn't click)
     Voice* v = nullptr;
     for (auto& x : voices) if (! x.active()) { v = &x; break; }
@@ -365,6 +383,17 @@ void PadSynth::startVoice (int key, int vel)
             for (int u = 0; u < kUni; ++u) { L.pos[(size_t) u] = std::min (from, std::max (0.0, sm.len - 2.0)); L.ended[(size_t) u] = false; }
         }
     }
+    if (ph != synthstart::Phase::AsNow) for (int l = 0; l < kLayers; ++l) for (int u = 0; u < kUni; ++u)
+    {
+        auto& L = v->layers[(size_t) l]; const auto& W = last.layers[(size_t) l]; const bool on = ph == synthstart::Phase::RunOn || takes;
+        L.ph[(size_t) u] = on ? W.ph[(size_t) u] : synthstart::restartAt (u); L.ph2[(size_t) u] = on ? W.ph2[(size_t) u] : synthstart::restartAt (u + kUni);
+    }
+    if (takes)
+    {
+        auto held = [] (int stage) { return stage == 4 ? 2 : stage; };   // (let go just now: on with its decay to the sustain)
+        for (int l = 0; l < kLayers; ++l) if (v->layers[(size_t) l].on && was.layers[(size_t) l].on) { auto& L = v->layers[(size_t) l]; const auto& W = was.layers[(size_t) l]; L.env = W.env; L.stage = held (W.stage); L.delayLeft = W.delayLeft; }
+        v->fenv = was.fenv; v->fstage = held (was.fstage); v->join = 0;
+    }
     lastPitch = (float) key;
 }
 
@@ -394,6 +423,7 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
 {
     using namespace pad;
     if (! v.active()) return;
+    synthstart::count (v);
     // glide
     if (p[Glide] > 0.5f) v.pitch += (v.target - v.pitch) * (1.0f - (float) std::exp (-4.6 / (p[Glide] * 0.001 * sr)));
     else v.pitch = v.target;
@@ -593,6 +623,7 @@ void PadSynth::renderVoice (Voice& v, const float* lfo, float& outL, float& outR
         sl = run (v.ml, sl); sr_ = run (v.mr, sr_);
     }
     float amp = velAmp * (1.0f + lfo[TLevel]);
+    if (v.join < 1.0f) amp *= synthstart::comingUp (v, sr);
     if (v.fading) { v.fade -= 1.0f / (float) (0.005 * sr); if (v.fade <= 0) { v.fading = false; v.fade = 0; for (auto& L : v.layers) L.stage = 0; } amp *= std::max (0.0f, v.fade); }
     outL += sl * amp; outR += sr_ * amp;
 }

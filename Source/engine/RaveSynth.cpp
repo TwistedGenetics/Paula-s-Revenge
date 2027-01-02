@@ -71,6 +71,9 @@ const std::vector<SynthParam>& raveParams()
         { "CRUSH",     dr, 0, 100, 0,      0, "%",  "" },
         { "FEEDBACK",  sp, 0, 95, 0,       0, "AUTO%", "" },
         { "WIDTH",     sp, 0, 150, 100,    0, "%",  "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", en, 0, 1, 0, 3, "", "AS NOW|LEGATO" },
+        { "OSC PHASE", sd, 0, 2, 0, 3, "", "AS NOW|RUN ON|RESTART" },
     };
     return ps;
 }
@@ -210,6 +213,12 @@ void RaveSynth::startVoice (int key, float pitch, int vel)
     v.order = ++orderCount;
 }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kRaveKey);   // (PW.21)
+    static_assert (kStart.env == (int) rave::EnvStart && kStart.phase == (int) rave::Count - 1);
+}
+
 void RaveSynth::handle (const Event& e)
 {
     if (e.type == 3) { bend = (float) (e.note - 8192) / 8192.0f * (float) bendRange; return; }
@@ -219,6 +228,9 @@ void RaveSynth::handle (const Event& e)
         for (auto& v : voices) if (v.key == e.note && v.gate) { v.gate = false; if (v.stage != 0) v.stage = 3; }
         return;
     }
+    // (PW.21) ENV START LEGATO: the new voices take over the envelopes of the note before; OSC PHASE: RUN ON from where its waves are, or RESTART
+    Voice was; const bool takes = synthstart::envOf (kStart, p[rave::EnvStart]) == synthstart::Env::Legato && synthstart::takeOver (voices, sr, was); const auto ph = synthstart::phaseOf (kStart, p[rave::OscPhase]);
+    for (const auto& v : voices) if (orderCount > 0 && v.order == orderCount) { lastOsc[0] = v.osc[0]; lastOsc[1] = v.osc[1]; }
     // the same key again: its voices let go (fast) for the new ones
     for (auto& v : voices) if (v.key == e.note && (v.stage != 0) && ! v.fading) v.fading = true;
     const auto& chord = chordOf ((int) std::lround (p[rave::Chord]));
@@ -246,6 +258,9 @@ void RaveSynth::handle (const Event& e)
         if (v == nullptr) continue;
         v->pan = n > 1 ? ((float) k / (float) (n - 1) * 2.0f - 1.0f) * p[rave::ChordSpread] * 0.01f : 0.0f;
         v->wait = (int) (k * p[rave::Strum] * 0.001 * sr);
+        if (ph == synthstart::Phase::RunOn || (takes && ph == synthstart::Phase::Restart)) for (int o = 0; o < 2; ++o) { auto& x = v->osc[o]; const auto& y = lastOsc[o]; std::copy (y.ph, y.ph + kOsc, x.ph); x.phLow = y.phLow; x.phMod = y.phMod; x.pwmPh = y.pwmPh; }
+        else if (ph == synthstart::Phase::Restart) for (auto& x : v->osc) for (int o = 0; o < kOsc; ++o) if (x.ph[o] != 0.0) x.ph[o] = synthstart::restartAt (o);   // (the sines start at 0 as they are)
+        if (takes) { v->env = was.env; v->stage = was.stage == 1 ? 1 : 2; v->fenv = was.fenv; v->penv = was.penv; v->join = 0; }
     }
     lastNote = (float) e.note;
 }
@@ -408,6 +423,7 @@ float RaveSynth::renderVoice (Voice& v, float& outL, float& outR)
 {
     using namespace rave;
     if (v.stage == 0 && ! v.fading) return 0.0f;
+    synthstart::count (v);
     if (v.wait > 0) { --v.wait; return 0.0f; }   // (STRUM: not yet)
     const int type = std::clamp ((int) std::lround (p[Type]), 0, Types - 1);
     // pitch: the PITCH envelope, GLIDE, VIBRATO (after VIB DELAY, eased in)
@@ -468,10 +484,11 @@ float RaveSynth::renderVoice (Voice& v, float& outL, float& outR)
 
     const float vs = p[rave::VelSens] * 0.01f;
     float a = v.env * (1.0f - vs + vs * v.vel);
+    if (v.join < 1.0f) a *= synthstart::comingUp (v, sr);
     if (v.fading)
     {
         v.fade -= (float) (1.0 / (0.004 * sr));
-        if (v.fade <= 0.0f) { v = Voice {}; return 0.0f; }
+        if (v.fade <= 0.0f) { if (v.order == orderCount) { lastOsc[0] = v.osc[0]; lastOsc[1] = v.osc[1]; } v = Voice {}; return 0.0f; }
         a *= v.fade;
     }
     // (a chord's notes share the level: a 4-note chord isn't four times as loud)

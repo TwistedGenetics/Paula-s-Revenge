@@ -22,6 +22,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include <array>
 #include <string>
 #include <vector>
@@ -39,6 +40,7 @@ namespace rave
              Layer, LayerLevel, LayerOctave, Inversion, ChordSpread, Strum,
              FilterType, KeyTrack, PitchAmount, PitchTime, Glide, VibRate, VibDepth, VibDelay,
              Drive, Crush, EchoFeedback, Width,
+             EnvStart, OscPhase,            // (PW.21: SynthStart.h)
              Count };
     enum TypeKind { Stab = 0, Pad, Organ, Bleep, Bell, Hoover, Mentasm, Piano, Belgian, Types };
 }
@@ -104,9 +106,11 @@ private:
         int   wait = 0;            // (STRUM: samples before it starts)
         float penv = 0, glideOff = 0;   // (the PITCH envelope; GLIDE: semitones still to go)
         int   age = 0;             // (samples since it started: VIB DELAY)
+        int   lived = 0, gone = 0; float join = 1;   // (PW.21: LEGATO)
     };
     static constexpr int kVoices = 16;
     Voice voices[kVoices];
+    Osc lastOsc[2];            // (PW.21, RUN ON: where the last note's waves were)
     float bend = 0; int bendRange = 2;
     int orderCount = 0;
     uint32_t seed = 777;

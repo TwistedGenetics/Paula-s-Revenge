@@ -11,6 +11,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include <array>
 #include <vector>
 
@@ -34,7 +35,7 @@ namespace pad
              Lfo2Shape, Lfo2Rate, Lfo2Depth, Lfo2Target,
              Chorus, ChorusRate, Echo, EchoTime, EchoFeedback, Reverb, ReverbSize, ReverbTone,
              Glide, VelSens, Width, Level_,
-             SampleBase, Count = SampleBase + kLayers * 5 };
+             SampleBase, EnvStart = SampleBase + kLayers * 5, OscPhase, Count };   // (the last two PW.21: SynthStart.h)
     // (v0.85) each layer's SAMPLE wave: which sample (0 = the PAD's own), its ROOT key, START, LOOP and XFADE
     enum S { SmpSlot, SmpRoot, SmpStart, SmpLoop, SmpFade, PerSample };
     inline int s (int layer, int what) { return SampleBase + layer * PerSample + what; }
@@ -109,6 +110,7 @@ private:
         int mupd = 0; float mg = 0.1f, mk = 1.4f;
         int order = 0;
         float fade = 1; bool fading = false;
+        int lived = 0, gone = 0; float join = 1;   // (PW.21: LEGATO)
         bool active() const;
     };
     Voice voices[kVoices];

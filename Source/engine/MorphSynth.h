@@ -9,6 +9,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include "MorphFilter.h"
 #include <algorithm>
 #include <array>
@@ -31,6 +32,7 @@ namespace msyn
              // SUB and NOISE, DRIVE into the filters, GLIDE, a PITCH envelope, echo FEEDBACK, WIDTH
              Route2, Model2, Morph2, Freq2, LfoShape, LfoSync, MorphRandom,
              SubLevel, NoiseLevel, Drive, Glide, PitchEnv, PitchTime, EchoFeedback, Width,
+             EnvStart, OscPhase,            // (PW.21: SynthStart.h)
              Count };
     enum Wave { Saw = 0, Pulse, Square, Tri, Sine, Noise, SuperSaw, Organ, Waves };
 }
@@ -84,9 +86,11 @@ private:
         MorphFilter filter2;           // (v0.84: FILTER 2)
         float rnd = 0, penv = 0, glideOff = 0;
         double phSub = 0;
+        int   lived = 0, gone = 0; float join = 1;   // (PW.21: LEGATO)
     };
     static constexpr int kVoices = 16;
     Voice voices[kVoices];
+    std::array<double, 5> lastPh1 {}, lastPh2 {}; double lastSub = 0;   // (PW.21, RUN ON: where the last note's waves were)
     float bend = 0; int bendRange = 2;
     int orderCount = 0;
     uint32_t seed = 4242;
