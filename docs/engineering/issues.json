@@ -2757,7 +2757,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "engine.pw21, Linux, 2 Jan 2027."
+   "class_note": "engine.pw21, Linux and natively in run 53290368034, 2 Jan 2027."
   },
   {
    "id": "NEW-128",
@@ -2771,7 +2771,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "engine.pw21 and ui2_test pw21Stretch, Linux, 2 Jan 2027. Owner confirmation pending."
+   "class_note": "engine.pw21 and ui2_test pw21Stretch, Linux and natively in run 53290368034, 2 Jan 2027. Owner confirmation pending."
   },
   {
    "id": "NEW-129",
@@ -2785,7 +2785,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "engine.pw21, Linux, 2 Jan 2027."
+   "class_note": "engine.pw21, Linux and natively in run 53290368034, 2 Jan 2027."
   },
   {
    "id": "NEW-130",
@@ -2799,7 +2799,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "engine.pw20, Linux, 2 Jan 2027."
+   "class_note": "engine.pw20, Linux and natively in run 53290368034, 2 Jan 2027."
   },
   {
    "id": "NEW-127",
@@ -2813,7 +2813,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "ui2_test pw21Grain and pictures, Linux, 2 Jan 2027."
+   "class_note": "ui2_test pw21Grain, Linux and natively in run 53290368034, 2 Jan 2027."
   },
   {
    "id": "NEW-124",
@@ -2827,7 +2827,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "pw/pw21, 2 Jan 2027: the last place was the check's own fault; 18 of 18 on Linux. The next Mac build confirms it or not."
+   "class_note": "pw/pw21, 2 Jan 2027: the last place was the check's own fault; 18 of 18 on Linux, and on the Mac in run 53290368034."
   },
   {
    "id": "NEW-125",

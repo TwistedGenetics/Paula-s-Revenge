@@ -6,7 +6,7 @@ This page has everything that is still open, from PW.19, PW.20 and PW.21. Nothin
 
 - [ ] Keep your **RC1** and **PW.20** disk images. They are the way back.
 - [ ] Duplicate a song and test on the copy.
-- [ ] Download PW.21 from the link in the chat.
+- [ ] Sign in to GitHub, then download PW.21.
 - [ ] Open the zip, then the disk image. Drag **Twisted Tracker** onto **Applications** and choose **Replace**.
 - [ ] In the app, open the **☰** menu and choose **About Twisted Tracker**.
 

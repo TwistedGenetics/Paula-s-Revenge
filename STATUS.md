@@ -3,7 +3,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 
 ## Now
 - **PW.19, `pw/pw19`: docs/engineering/PW19_REPORT.md.** BREAK LAB, VIEW, FX columns, ANTI-CLICK per instrument; ChatGPT's review findings and LENGTH done (s8). second review corrected (s10). All Linux checks pass. **Studio build delivered, 1 Jan: run 53194174420, source `f2be825`** (s11). Waits for Jamie's checks. Briefs: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md, PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md, PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md.
-- **PW.21, `pw/pw21`: docs/engineering/PW21_REPORT.md (latest documented checkpoint).** How a new note starts a synth (ENV START, OSC PHASE); PW.20's findings A to C. Linux only; the Mac candidate is s7, for ChatGPT's review, then Jamie's word. Brief: docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md.
+- **PW.21, `pw/pw21`: docs/engineering/PW21_REPORT.md (latest documented checkpoint).** ENV START, OSC PHASE; the review's corrections; songs with stretched samples save (NEW-128: no earlier build since NEW-021 could). **Studio build delivered, 2 Jan: run 53290368034, source `ac01e61`** (s11). Waits for Jamie's one checklist (PW.19, PW.20 and PW.21 together) and ChatGPT's review of s9. Brief: docs/tasks/PW21_CORRECTIONS_AND_DELIVERY_2027-01-02.md.
 - **PW.20, `pw/pw20`: docs/engineering/PW20_REPORT.md.** Live drum layers, DRY / MIX. ChatGPT's findings corrected (s7), 2 Jan. **Studio build delivered, 2 Jan: run 53233163186, source `86f8236`** (s8). Waits for Jamie's checks. Brief: docs/tasks/PW20_REVIEW_AND_CONTINUATION_2027-01-02.md.
 - **PW.18, `pw/pw18`: docs/engineering/RC1_READINESS.md.** Preparing 1.01.0 RC1; scope frozen (brief s7: speed, JUCE, Windows, OctaMED and exact timing wait until after 1.0). No Mac build, none asked for. Brief: docs/tasks/PW18_FINAL_ANTICLICK_AND_RC1_2026-12-31.md.
 - **ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02):** NEW-117 is in the candidate; ANTI-CLICK stays OFF by default; no more general anti-click studies: only his own sample and project. Brief: docs/tasks/PW18_REVIEW_AND_RC1_2026-12-31.md. Report: PB_008_FINAL_ANTICLICK.md.
@@ -33,7 +33,7 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - **The long lists that stood here until 29 Dec are in docs/engineering/STATUS_ARCHIVE_2026-12-29.md, word for word.** Moving them closed nothing: the unfinished items of the Test Build 3-6, Checkpoint 7-9 and Mac feedback briefs still stand.
 
 ## Fallback builds
-- **RC1 (run 53132941175)** · PW.19 (53194174420) · PW.15, accepted (52887198344) · PW.14 (52833317472) · PW.13 (52682556235) · PW.12 (52587576742) · PW.11 (52502560001) · PW.6 (51800112596).
+- **RC1 (run 53132941175)** · PW.20 (53233163186) · PW.19 (53194174420) · PW.15, accepted (52887198344) · PW.14 (52833317472) · PW.13 (52682556235) · PW.12 (52587576742) · PW.11 (52502560001) · PW.6 (51800112596).
 
 ## Next
-1. Jamie's checks of PW.20, PW.19's open ones with them. 2. ChatGPT's review of PW.21, then one studio build with Jamie's word. 3. 1.01.0 Stable from what he accepts: ROADMAP.md, last section.
+1. Jamie's one checklist: PW.19, PW.20 and PW.21. 2. ChatGPT's review of PW.21's corrections. 3. 1.01.0 Stable from what he accepts: ROADMAP.md, last section.

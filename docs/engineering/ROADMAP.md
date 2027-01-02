@@ -183,7 +183,7 @@ Not before RC1 has been delivered.
 - **BREAK LAB, VIEW's list and pages, the FX columns** (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md): built on `pw/pw19` (Linux), PF-088, PG-049, PG-050; PW19_REPORT.md. Waits for ChatGPT's review, then his word for a Mac build.
 - **Jamie's new suggestions** (he said on 1 Jan 2027 that he has some): not received yet; they come onto this list without stopping the work.
 - **PW.20, live drum layers in BREAK LAB** (KICK 1, KICK 2, SNARE 1, SNARE 2; DRY and MIX preview): approved by Jamie, 1 Jan 2027. PW20_REPORT.md. In the studio build of 2 Jan 2027 (run 53233163186); waits for Jamie's checks.
-- **PW.21, `pw/pw21`:** ENV START and OSC PHASE in nine synths, PW.20's three findings. Authorised 2 Jan 2027; **done on Linux**, PW21_REPORT.md. Waits for ChatGPT's review, then Jamie's word for one Mac build.
+- **PW.21, `pw/pw21`:** ENV START and OSC PHASE in nine synths, PW.20's three findings. Authorised 2 Jan 2027; PW21_REPORT.md. Reviewed; the review's corrections, and saving songs with stretched samples (NEW-128), in the studio build of 2 Jan 2027 (run 53290368034). Waits for Jamie's checks.
 
 ### The way to 1.01.0 Stable (ChatGPT, 2 January 2027; docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md s8 to s10)
 1. RC1 stays the fallback: accepted for private use. Not a public release.

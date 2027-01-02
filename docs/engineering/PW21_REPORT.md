@@ -104,3 +104,20 @@ HELIX, CRAFTY, the MUTATOR core, `pw/perf-1` and JUCE were not touched.
 | 348 synth set-ups against PW.20 | The same to the bit |
 | 300 old songs against RC1 | The same bits |
 
+## 11. The Mac studio build
+Authorised by Jamie, 2 Jan 2027, 09:10. One run, no retry, 36 minutes. **An owner studio build, not a validated release.**
+
+| | |
+|---|---|
+| Run | [53290368034](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/53290368034), `integration/pw9-mac` `fd1e490`, source `pw/pw21` `ac01e61` |
+| Version | 1.01.0-pw.21, Apple Silicon |
+| Disk image | TwistedTracker-macOS.dmg, 43,412,537 bytes, SHA-256 `ac18e59a2ba978fbef67e73eb03ca64ecacd08ef08c484a2775b2fb61d380c92`. [Download](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/53290368034/artifacts/18464212500); GitHub keeps it until 2 April 2027 |
+| Passed on the Mac | Project files and installer checks; 15 of 15 interface sections, `pw21Stretch`, `pw21Synths` and `pw21Grain` with them; 9 of 9 engine suites; signature; start-up, also out of the disk image |
+| NEW-124 | `pw19Cells` 18 of 18: the FX dots pass on a Mac for the first time |
+| Not run on a Mac | The whole interface test and the other engine suites (all passed on Linux); MIX through a real AU or VST3 effect: Jamie's check 14 |
+
+**Workflow:** PW.20's recipe with the three new sections, `engine.pw21`, and two more reasons to stop: stretched samples that don't save, synth starts lost from a song file. The change is in `fd1e490`. Claude hasn't opened the disk image: the run did. Evidence: evidence/pw21_2027-01-02/mac_run_53290368034/.
+
+**His checks** are one page now, 20 short ones with comments: everything open from PW.19, PW.20 and PW.21 (PW21_OWNER_CHECKLIST.md). RC1 stays the accepted fallback.
+
+**States:** PW.21 is implemented, verified on Linux, verified on the Mac in part (this studio route), not accepted by Jamie, and waits for ChatGPT's review of s9.
