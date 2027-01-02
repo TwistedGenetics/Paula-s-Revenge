@@ -120,8 +120,11 @@ public:
     struct Feed { Feed(); ~Feed(); std::vector<float> l, r; int instr = 0, track = 0, lines = 0; std::unique_ptr<Song> song; std::unique_ptr<Player> player; };
     void setFeed (const Feed* f, bool goOn = false);      // goOn: from where the last one is, with what sounds
     std::atomic<int> uiFeedPos { -1 }; std::atomic<float> uiFeedPeak { 0.0f };   // (a pattern: thousandths of a line; else samples. The peak: since the page last took it)
+    std::atomic<int> uiFeedShared { -1 };   // (PW.21) the song plays the preview's instrument on this track too, through the effects they share: the preview is heard there as well. -1: it isn't so
     bool bare = false;                                    // (the preview's own making) without the machine's output filter and the safety limiter: they come after the mixer
 private:
+    int feedShares() const;   // (PW.21: the track the song itself plays the preview's instrument on, which keeps its bus; -1: none)
+    int64_t songOn[kMaxInstruments] {}; int8_t songOnTrack[kMaxInstruments] {};   // (when the song last started a sample of it, and on which track + 1; 0: never)
     const Feed* feed = nullptr; size_t feedAt = 0; double feedLeft = 0, feedAge = 0; bool feedRuns = false; int feedWas = -1; bool feedWasDirect = false; float feedL = 0, feedR = 0;   // (feedWas: where its instrument's bus went before)
     struct FeedTick { int at = 0, line = 0, speed = 6, tempo = 125; bool row = false; double over = 0, remain = 0; } feedTicks[64]; int feedTickN = 0;
     struct NoteAt { int at; int note; float vel; } noteLog[64]; int noteLogN = 0;   // (a preview's own player: what its notes set off in the song's modulators; vel < 0: a note-off)
@@ -540,6 +543,7 @@ private:
         uint32_t layerHit = 0;   // (PW.20) the hit whose drum layers go with it (0: none)
         int    layerNext = -1;   // (PW.20) the next hit of the break this voice will reach by itself (-1: none - a slice ends before it)
         double layerWas = 0;     // (where it was a sample ago: a loop going round)
+        bool   layerBack = false;   // (PW.21: layerNext counts the hits below it: it plays backwards)
     };
 
     // (PW.20, DrumLayers.h) LIVE DRUM LAYERS: a hit of a break with layers starts its kicks or snares in voices of their own, at the same sample, and they go where the break goes: its side and
