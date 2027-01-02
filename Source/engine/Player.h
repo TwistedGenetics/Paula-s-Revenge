@@ -112,18 +112,28 @@ public:
     Player();
 
     void setSampleRate (double sr);
-    // (PW.20) BREAK LAB's MIX: its preview, made beforehand at this rate, in place of the destination track's own notes - through the instrument's VOL, effects and OUT, the track, sends,
-    // groups and master there are. In step with the song while it plays (the same line of its pattern), by itself when it doesn't. No note, mute or route of the song is touched: it is gone
-    // with setFeed (nullptr), STOP, or another song. lines 0: once, over the track's notes, not instead of them. The caller keeps the feed alive, and swaps it under the lock
+    // (PW.20) BREAK LAB's MIX: its preview in place of the destination track's own notes - through the instrument's VOL, effects and OUT, the track, sends, groups and master there are. The
+    // preview's pattern is played live by a player of its own, as a DRUM LAB's is, on the song's ticks: groove, tempo, rolls and late notes are the song's own, nothing is made beforehand and
+    // nothing jumps. By itself while the song is stopped. No note, mute or route of the song is touched: it is gone with setFeed (nullptr), STOP, or another song. One hit, or the break once:
+    // l / r, over the track's notes, not instead of them. The caller keeps the feed alive, and swaps it under the lock
     static constexpr int kLayerLateMost = 1920;           // (the earliest a layer comes before its hit: 10 ms at 192 kHz)
-    struct Feed { std::vector<float> l, r; int instr = 0, track = 0, lines = 0; struct Hit { int at; uint8_t note; float vel; }; std::vector<Hit> hits; };
-    void setFeed (const Feed* f, bool goOn = false);      // goOn: from where the last one is
-    std::atomic<int> uiFeedPos { -1 }; std::atomic<float> uiFeedPeak { 0.0f };
+    struct Feed { Feed(); ~Feed(); std::vector<float> l, r; int instr = 0, track = 0, lines = 0; std::unique_ptr<Song> song; std::unique_ptr<Player> player; };
+    void setFeed (const Feed* f, bool goOn = false);      // goOn: from where the last one is, with what sounds
+    std::atomic<int> uiFeedPos { -1 }; std::atomic<float> uiFeedPeak { 0.0f };   // (a pattern: thousandths of a line; else samples. The peak: since the page last took it)
     bool bare = false;                                    // (the preview's own making) without the machine's output filter and the safety limiter: they come after the mixer
 private:
-    const Feed* feed = nullptr; double feedAt = 0; float feedIn = 0; size_t feedHit = 0;
+    const Feed* feed = nullptr; size_t feedAt = 0; double feedLeft = 0, feedAge = 0; bool feedRuns = false; int feedWas = -1; bool feedWasDirect = false; float feedL = 0, feedR = 0;   // (feedWas: where its instrument's bus went before)
+    struct FeedTick { int at = 0, line = 0, speed = 6, tempo = 125; bool row = false; double over = 0, remain = 0; } feedTicks[64]; int feedTickN = 0;
+    struct NoteAt { int at; int note; float vel; } noteLog[64]; int noteLogN = 0;   // (a preview's own player: what its notes set off in the song's modulators; vel < 0: a note-off)
+    void logNote (int note, float vel) { if (bare && inner && noteLogN < 64) noteLog[noteLogN++] = { chunkPos, note, vel }; }
+    void carryOn (Player& from);              // (under the lock; `from` is about to go) the same preview changed: what sounds goes on, and the place in the pattern
+    float playFeed (int numSamples, int nt);
+    // what is stopped by hand while it sounds - a layer's sample taken out or replaced, a voice taken over, a preview - isn't cut from the level it is at: that level goes to nothing over a
+    // moment, in its own way out. The sound that takes its place is never touched
+    struct Ease { float l = 0, r = 0; int left = 0, len = 1, ch = 0, ins = -1; }; static constexpr int kEases = 64; Ease eases[kEases]; int easeN = 0;
+    void ease (float l, float r, int ch, int ins, double ms = 2.0);
     bool feedHolds (int ch) const { return feed != nullptr && feed->lines > 0 && feed->track == ch; }
-    void feedLine(); void feedOff() { feed = nullptr; uiFeedPos.store (-1, std::memory_order_relaxed); }
+    void feedOff();
     BlockGlide breakGl[kMaxInstruments]; bool breakSet[kMaxInstruments] {};
 public:
     int  layersSounding() const { int n = 0; for (auto w : layerBusy) n += std::popcount (w); return n; }   // (tests, diagnostics)
@@ -528,13 +538,15 @@ private:
         int    tblHops[kTableRows] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         int    synthShift = 0;   // a synth's note played this many semitones from the note (a TABLE's NOTE past its BEND)
         uint32_t layerHit = 0;   // (PW.20) the hit whose drum layers go with it (0: none)
+        int    layerNext = -1;   // (PW.20) the next hit of the break this voice will reach by itself (-1: none - a slice ends before it)
+        double layerWas = 0;     // (where it was a sample ago: a loop going round)
     };
 
     // (PW.20, DrumLayers.h) LIVE DRUM LAYERS: a hit of a break with layers starts its kicks or snares in voices of their own, at the same sample, and they go where the break goes: its side and
     // pan, the instrument's VOL, effects and OUT, the same track. Only an instrument with a layer comes here: every other song runs the code it always did. A fixed number, nothing allocated
     struct LayerVoice
     {
-        Voice v; const Instrument* smp = nullptr; int owner = 0, ins = -1, slot = 0; uint32_t hit = 0; int wait = 0, letIn = -1, late = 0; float gain = 0.0f, level = 0.0f, follow = 1.0f;   // (wait: samples until it starts; letIn: until it lets go)
+        Voice v; const Instrument* smp = nullptr; int owner = 0, ins = -1, slot = 0; uint32_t hit = 0; int wait = 0, letIn = -1, late = 0; float gain = 0.0f, level = 0.0f, follow = 1.0f, outL = 0.0f, outR = 0.0f;   // (wait: samples until it starts; letIn: until it lets go)
         bool letting = false, begun = false; double inc = 1.0; int look = 0;
     };
     static constexpr int kLayerVoices = 96;
@@ -545,9 +557,12 @@ private:
     XLine breakAlign[kMaxInstruments]; float layL[kMaxInstruments][MixerEngine::kMaxBlock] {}, layR[kMaxInstruments][MixerEngine::kMaxBlock] {};
     const Instrument* layerIn = nullptr;      // (while a layer renders: its sample)
     template <typename F> void eachLayer (F&& f) { for (size_t w = 0; w < layerBusy.size(); ++w) for (uint64_t m = layerBusy[w]; m != 0; m &= m - 1) f (layerVoices[w * 64 + (size_t) std::countr_zero (m)]); }
+    void reachLayers (Voice& v);              // v plays on through the break: the next hit it comes to
+    void startHit (Voice& v, int kind);
+    void cutLayers (Voice& v);                // (ECx)
     void startLayers (Voice& v);              // v has just (re)started a note: its layers, if it has any
     void letGo (LayerVoice&, double ms = -1.0);   // (ms: at most; its own RELEASE otherwise)
-    void dropLayer (LayerVoice&);
+    void dropLayer (LayerVoice&, bool eased = false);
     void releaseLayers (int from, int to, int ins, double ms, const Voice* keep = nullptr);
     bool renderLayer (LayerVoice&, float& l, float& r);   // false: it has ended
     double layerRelease (const LayerVoice&) const;
@@ -907,7 +922,7 @@ public:
     // release and overlaps, as from the keys. MONO: it gives way over 5 ms, as MONO does across the tracks. An instrument without a VOL ENVELOPE in POLY: cut, as trackers do (ANTI-CLICK is
     // for that, and stays apart). Every machine: the envelope is the instrument's own. The voices are the release tails' (below): a fixed number, nothing allocated
     static constexpr int kReleasesPerTrack = 6;
-    bool noteReleaseOn() const { return ! inner && song != nullptr && song->noteRelease; }
+    bool noteReleaseOn() const { return (! inner || bare) && song != nullptr && song->noteRelease; }
     int  releasesTakenOver = 0;  // (a track's oldest release faded early: more than kReleasesPerTrack at once, or no voice left)
 private:
     bool releaseUnder (Voice& v, int ch); void startRelease (Voice& v); int releaseSlot (int ch); void toQuick (int slot, double ms); void endTails (bool written, int from = 0, bool offOnly = false);

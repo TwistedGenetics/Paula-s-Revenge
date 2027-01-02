@@ -75,16 +75,12 @@ void addLayers (LabAudio& a, const BreakLayers& l, const std::vector<HitKind>& k
     a.peak = 0.0f; for (const auto* c : { &a.left, &a.right }) for (float v : *c) a.peak = std::max (a.peak, std::abs (v));
 }
 
-bool makeFeed (Song& t, const Song& song, int track, int instrument, const PaulaOptions& opts, double rate, int lines, Player::Feed& f, const std::atomic<bool>* stop)
+void makeFeed (std::unique_ptr<Song> preview, const Song& song, int track, int instrument, const PaulaOptions& opts, double rate, Player::Feed& f)
 {
-    // what its chain does is left to the chain: VOL, OUT, UTILITY, EQ, effects. Where the track stands, and the machine, are its own
-    auto& in = t.instruments[0]; in.volume = 64; in.outDb = 0.0f; in.utilWidth = 1.0f; in.utilMonoHz = 0.0f; in.eq = {}; in.bank = {}; t.trackPan[0] = song.trackPan[(size_t) track]; t.trackChannel[0] = (int8_t) song.channelOf (track);
-    auto p = std::make_unique<Player>(); p->options = opts; p->bare = true; p->setSampleRate (rate); p->setSong (&t); p->playBlock (0, 0); const double whole = rate * 2.5 / std::max (1, t.tempo) * std::max (1, t.speed) * lines; const int n = (int) std::max (64l, std::lround (whole)), from = std::max (1, (int) std::ceil (whole - 1e-6) - 1); constexpr int kB = 512;   // (from: the very sample its first line comes round on)
-    // (the second time round: what rings past the end is heard over the start)
-    f.l.assign ((size_t) n, 0.0f); f.r.assign ((size_t) n, 0.0f); std::vector<float> a ((size_t) kB), b ((size_t) kB);
-    for (int at = 0; at < from + n; ) { if (stop != nullptr && stop->load()) return false; const int m = std::min (kB, (at < from ? from : from + n) - at); if (at < from) p->render (a.data(), b.data(), m); else p->render (f.l.data() + (at - from), f.r.data() + (at - from), m); at += m; }
-    f.instr = instrument; f.track = track; f.lines = lines; f.hits.clear(); const auto& blk = t.blocks[0]; for (int l = 0; l < lines; ++l) if (const auto& c = blk.at (l, 0); c.note > 0 && c.note <= kNoteMax) { uint8_t v = 64; if (! c.has (0xC, v)) v = 64; f.hits.push_back ({ (int) ((long long) l * n / lines), c.note, (float) std::min<int> (v, 64) / 64.0f }); }
-    return true;
+    // what its chain does is left to the chain: VOL, OUT, UTILITY, EQ, effects. Where the track stands, the machine, ANTI-CLICK and NOTE RELEASE are its own
+    auto& t = *preview; auto& in = t.instruments[0]; in.volume = 64; in.outDb = 0.0f; in.utilWidth = 1.0f; in.utilMonoHz = 0.0f; in.eq = {}; in.bank = {}; t.trackPan[0] = song.trackPan[(size_t) track]; t.trackChannel[0] = (int8_t) song.channelOf (track); t.noteRelease = song.noteRelease;
+    f.song = std::move (preview); f.player = std::make_unique<Player>(); auto& p = *f.player; p.inner = p.bare = true; p.kitAntiClick = song.antiClickOf (instrument); p.options = opts; p.setSampleRate (rate); p.setSong (f.song.get());
+    f.instr = instrument; f.track = track; f.lines = std::max (1, f.song->blocks[0].lines);
 }
 
 std::vector<std::string> samplePaths (const Song& s)

@@ -61,6 +61,6 @@ std::shared_ptr<const BreakLayers> layersLookedAtAgain (const Instrument&);
 // ---- made here, by the player itself, so that what is auditioned or baked is what the song plays
 struct LabAudio;
 void addLayers (LabAudio&, const BreakLayers&, const std::vector<HitKind>&, bool ring, const std::atomic<bool>* stop = nullptr);   // under a rendered break, a hit at each of its points. ring: longer, if a layer rings past its end
-bool makeFeed (Song& preview, const Song& song, int track, int instrument, const PaulaOptions&, double rate, int lines, Player::Feed&, const std::atomic<bool>* stop = nullptr);   // MIX: labPreviewSong's pattern going round, ready for the instrument's own chain on that track
+void makeFeed (std::unique_ptr<Song> preview, const Song& song, int track, int instrument, const PaulaOptions&, double rate, Player::Feed&);   // MIX: labPreviewSong's pattern, ready to be played live into the instrument's own chain on that track
 std::vector<std::string> samplePaths (const Song&);       // every file the song's samples came from, each once: the instruments' and their layers'
 } // namespace prv

@@ -48,7 +48,7 @@ struct BreakPage::Hear : RenderJob
         }
         if (labSeconds (src, state) > labMostSeconds (src) * 1.001) { tooLong = true; return; }
         auto song = labPreviewSong (settings, src, state, layer.get(), &stop); if (song == nullptr || stop.load()) return; auto& in = song->instruments[0]; if (in.stretchMode > 0 && in.syncLines > 0) { stretch::begin (in); if (auto r = stretch::make (in, song->tempo, song->speed)) stretch::apply (in, std::move (*r)); else stretch::restore (in); }
-        if (mix) { feed = std::make_unique<Player::Feed>(); auto raw = std::make_unique<Song> (*song); ok = makeFeed (*raw, settings, track, ins, opts, rate, state.patternLines(), *feed, &stop); if (! ok) { if (! stop.load()) problem = "NO SOUND"; return; } for (auto* c : { &feed->l, &feed->r }) for (float v : *c) peak = std::max (peak, std::abs (v)); lines = state.patternLines(); loop = (int) feed->l.size(); return; }
+        if (mix) { feed = std::make_unique<Player::Feed>(); makeFeed (std::move (song), settings, track, ins, opts, rate, *feed); lines = state.patternLines(); loop = lines * 1000; ok = true; return; }
         BounceRange range; range.line1 = state.patternLines() - 1; range.progress = progressFn(); BounceResult made; std::string error; if (! bounceRange (*song, opts, rate, range, made, [] (int, const Instrument&, double) { return std::unique_ptr<PluginSynth>(); }, error)) { problem = error; return; }
         // (round and round: what rings past the end is heard over the start)
         const size_t n = (size_t) std::max (64, juce::roundToInt (made.secondsPerLine * state.patternLines() * rate)); for (auto* c : { &made.left, &made.right }) { for (size_t i = n; i < c->size(); ++i) (*c)[i % n] += (*c)[i]; c->resize (n, 0.0f); }
@@ -259,6 +259,7 @@ void BreakPage::tick()
     { if ((ins != curIns || proc.songInstance != curSong) && (hearing != Hearing::None || hear != nullptr)) stopSound(); if (proc.songInstance != curSong && build != nullptr) dropBuild(); const bool sameSound = in.lab.get() == curLab && in.data.data() == curData; shownAs = now; take(); if (! sameSound && hearing == Hearing::Pattern) { renew = true; renewIn = 6; } refresh(); repaint(); }
     if (build != nullptr && build->finished()) takeBuild(); if (hear != nullptr && hear->finished()) takeHear();
     if (hear == nullptr && playPos() < 0 && hearing != Hearing::None) { feeding = false; hearing = Hearing::None; refresh(); repaint(); }   // (also when the song was stopped: a MIX preview stops with it)
+    if (feeding && hearing == Hearing::Pattern) if (const float p = proc.player.uiFeedPeak.load(); p != peak) { peak = p; repaint (peakAt.getSmallestIntegerContainer()); }   // (PW.20: MIX is played live, so its PEAK is what has been heard since it started)
     const int pos = playPos(); if (feeding && hearing == Hearing::Pattern && ! renew) { int t = 0, s = 0; songTempo (t, s); if (t != fedTempo || s != fedSpeed || proc.editorState.track != fedTrack) { renew = true; renewIn = 3; } }   // (the song's tempo, or another track: made for it)
     if (renew && --renewIn <= 0) { renew = false; if (hearing == Hearing::Pattern && ! isMouseButtonDownAnywhere()) playPattern(); else if (hearing == Hearing::Pattern) { renew = true; renewIn = 6; } }
     if (pos != lastPos && (hearing != Hearing::None || lastPos >= 0)) { repaint (wave.getSmallestIntegerContainer()); repaint (steps.getSmallestIntegerContainer()); } lastPos = pos;
@@ -339,7 +340,7 @@ void BreakPage::takeHear()
 {
     auto j = std::move (hear); if (j == nullptr) return; if (j->stopAsked() || ! still (j->ins, j->song)) { refresh(); return; }   // (another instrument or project by now: not heard)
     if (! j->ok) { status (j->tooLong && j->what == Hearing::Slice ? "TOO LONG: SLICE " + two (j->slice + 1) + " WOULD LAST MORE THAN 10 MINUTES - LESS STRETCH" : j->tooLong ? tooLongText() : "THE PREVIEW COULDN'T BE MADE" + (j->problem.isEmpty() ? juce::String() : ": " + j->problem)); if (hearing != Hearing::None && j->what == Hearing::Pattern) stopSound(); refresh(); return; }
-    peak = j->peak; if (j->what != Hearing::Pattern && hearing == Hearing::Pattern) stopHeard();
+    if (j->feed == nullptr || j->feed->player == nullptr) peak = j->peak; if (j->what != Hearing::Pattern && hearing == Hearing::Pattern) stopHeard();
     if (j->feed != nullptr)
     {
         if (! feeding && hearing != Hearing::None) stopHeard(); const bool on = feeding && hearing == Hearing::Pattern && j->what == Hearing::Pattern; playedPoints = j->points; hearLines = j->lines; hearLength = j->loop; turned = 0; fedTrack = j->track; fedTempo = j->settings.tempo; fedSpeed = j->settings.speed;
@@ -349,7 +350,7 @@ void BreakPage::takeHear()
     if (j->what == Hearing::Pattern) { const int len = (int) a->left.size(), at = again ? std::max (0, proc.previewPos.load()) : 0; turned = again ? (int) (((juce::int64) at + turned) % len) : 0; if (turned > 0) for (auto* c : { &a->left, &a->right }) if (! c->empty()) std::rotate (c->begin(), c->begin() + turned, c->end()); }
     auto old = proc.startPreview (std::move (a), 0, -1, j->what == Hearing::Pattern); hearing = j->what; refresh();
 }
-bool BreakPage::soundReady (Hearing what, int slice, PaulaProcessor::PreviewAudio& a) { auto j = hearJob (what, slice); if (j == nullptr) return false; j->go (true); if (j->tooLong) status (tooLongText()); a = std::move (j->audio); if (j->feed != nullptr) { a.left = j->feed->l; a.right = j->feed->r; a.rate = j->rate; } return j->ok; }   // (MIX: as it goes into the instrument's chain)
+bool BreakPage::soundReady (Hearing what, int slice, PaulaProcessor::PreviewAudio& a) { auto j = hearJob (what, slice); if (j == nullptr) return false; j->go (true); if (j->tooLong) status (tooLongText()); a = std::move (j->audio); if (j->feed != nullptr) { a.left = j->feed->l; a.right = j->feed->r; a.rate = j->rate; } return j->ok; }   // (MIX: as it goes into the instrument's chain; a pattern there is played live - nothing made)
 void BreakPage::playSlot (int s)
 {
     if (layers().slot[(size_t) s].sample == nullptr) { status (juce::String (layerSlotName (s)) + " IS EMPTY - BROWSE LOADS ONE"); return; } RenderJob::release (std::move (hear), 0); const int was = std::exchange (audition, 2), at = std::exchange (slotNow, s); hear = hearJob (Hearing::Slice, 0); audition = was; slotNow = at; if (hear == nullptr) return; hear->alone = s; hear->layer.reset(); auto l = std::make_shared<BreakLayers> (*hear->live); l->slot[(size_t) s].on = true; hear->live = l; hear->go (true); takeHear();
