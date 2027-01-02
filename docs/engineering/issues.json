@@ -2746,18 +2746,46 @@
    "class_note": "Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19)."
   },
   {
+   "id": "NEW-126",
+   "title": "PAD: a 13th note at once takes a voice without a fade, and can click",
+   "priority": "L",
+   "location": "Source/engine/PadSynth.cpp startVoice",
+   "disposition": "CONFIRMED",
+   "evidence": "Found by engine.pw21's click check, 2 Jan 2027, in every build. PAD has 12 voices and long releases: a roll of more than 12 notes reaches it. The other synths fade the voice they take in 4 ms; PAD's comment says it does, its code doesn't.",
+   "plan": "Nothing changed: AS NOW has to stay what it was to the bit. Proposed: the 4 ms fade the others have. It changes how such rolls end in saved songs, so it waits for ChatGPT's and Jamie's word.",
+   "gate": "G2",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OPEN",
+   "class_note": "engine.pw21, Linux, 2 Jan 2027."
+  },
+  {
+   "id": "NEW-127",
+   "title": "GRANULAR's dials can't be read in the smallest window (1040 x 681) while the modulation panel is open",
+   "priority": "L",
+   "location": "Source/ui/EnginePage.cpp layoutPolar",
+   "disposition": "CONFIRMED",
+   "evidence": "Seen in PW.21's pictures, 2 Jan 2027. All three of its pages, those without a new control too: the sound across its top leaves no room. At 1180 x 743 and up it fits. Folding the modulation panel (-) gives the room back.",
+   "plan": "Nothing changed: not part of PW.21, and the page is an approved design.",
+   "gate": "G3",
+   "status": "OPEN",
+   "fix": "",
+   "class": "OPEN",
+   "class_note": "Linux pictures, 2 Jan 2027."
+  },
+  {
    "id": "NEW-124",
    "title": "On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45",
    "priority": "L",
    "location": "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
    "disposition": "CONFIRMED",
    "evidence": "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
-   "plan": "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18: 1180 x 743 with FX2 and VIEW 1/2 is 0.49, cause not known.",
+   "plan": "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18. The one left (1180 x 743, VIEW 1/2) was the check's own fault: it took the background from the line it measured, and there that point is inside the digit. It takes it from the empty line now: 18 of 18 on Linux, 0.04 at most, the limit unchanged. The app's drawing wasn't touched for it (PW.21).",
    "gate": "G2",
-   "status": "OPEN",
+   "status": "CORRECTED",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "Mac, run 53233163186, 2 Jan 2027: 17 of 18 places with the dots on the characters' ink; 1180 x 743, VIEW 1/2 is 0.49."
+   "class": "CORRECTED",
+   "class_note": "pw/pw21, 2 Jan 2027: the last place was the check's own fault; 18 of 18 on Linux. The next Mac build confirms it or not."
   },
   {
    "id": "NEW-125",

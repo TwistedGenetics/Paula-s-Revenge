@@ -82,6 +82,7 @@ They become ordinary notes. Edit them like any others.
 :::limits Good to know
 - While the song plays, **MIX** puts the preview on the track you are on, in place of its notes. They come back when you stop it. **DRY** leaves the song alone.
 - **SAVE NEW** can bake the layers into the sample. That is close to the live sound, not the same: tails and early layers lie in the neighbouring slices, and pitch, volume and REVERSE then move everything together. Effects are never baked in. Live is the exact one.
+- Does another track play the same instrument, with effects on it? Then **MIX** is heard through that track, and the page says so. Press **DRY** or preview a copy to hear it by itself.
 - A song with live layers doesn't open in PW.19, RC1 or earlier.
 - A pattern has 16 steps to a bar. Hits closer together than that can't all have a line. The page tells you how many.
 :::

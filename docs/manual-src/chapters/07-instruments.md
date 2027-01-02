@@ -66,6 +66,19 @@ Four layers, **A** to **D**. Each has its own wave (or a sample of yours), filte
 
 Each key is a drum, the same in every octave: `C` kick, `D` snare, `D#` clap, `F` closed hat, `G` open hat. One instrument is a whole kit on one track.
 
+## How a new note starts
+
+Most synths have two small switches, **ENV START** and **OSC PHASE**. At **AS NOW** nothing is different from before.
+
+| You want | Set |
+|---|---|
+| Every bass hit alike | **OSC PHASE: RESTART** |
+| Each note of a roll to hit again | **ENV START: FROM ZERO** |
+| Notes that flow into each other, with no new attack | **ENV START: LEGATO** |
+| The small differences of an old synth | **OSC PHASE: RUN ON** |
+
+A synth shows only the choices that change something for it. A song that uses them doesn't open in PW.20 or earlier.
+
 ## Two synths from one part: LAYER
 
 Right-click an instrument and choose **LAYER: PLAY ANOTHER TRACK'S NOTES...**. It then plays every note of another track, on a track of its own. The classic use: write the bass once, and layer SUB under it an octave down.

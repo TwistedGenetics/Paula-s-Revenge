@@ -682,7 +682,7 @@ A short block can play differently each time round, like the conditional steps o
 * **AUDITION**: **SOURCE** is the break alone, **LAYERED** both, **SELECTED** only the picked slot. **BREAK** is the break's level beside the layers, **MIX TRIM** the level of both, in the song too. Nothing is turned down, compressed or limited for you: **PEAK** goes amber over 0 dB.
 * The layers go through the instrument's VOL, effects and OUT, and its one track. They follow its ANTI-CLICK.
 * They are saved in the song, in an instrument file (`.prvi`) and in archives, samples included. A song with live layers doesn't open in PW.19, RC1 or earlier: saving says so.
-* **The whole break from one note** works too: each kick and snare has its layers as the playing gets there, at any pitch or tempo, from any offset, round a loop, and with **PLAY THRU**. Played backwards, only the hit it starts on has them.
+* **The whole break from one note** works too: each kick and snare has its layers as the playing gets there, at any pitch or tempo, from any offset, round a loop, and with **PLAY THRU**. Played backwards (`U01`), or on a ping-pong loop's way back, they start, forwards, as it gets down to each hit.
 * A layer you take out, swap or switch off while it sounds goes in a few milliseconds, not with a click. A clean ending and the start of a hit are never faded.
 * **SAVE NEW** asks: **KEEP THEM LIVE** in the new instrument, or **BAKE THEM IN** to its sample. Live is the exact one. Baked differs:
   * a long tail is part of the sound after it: in order it is the same, but a slice moved elsewhere takes the tail that lay over it along, and its own stops with it. Past the break's end a tail is cut;
@@ -699,7 +699,7 @@ A short block can play differently each time round, like the conditional steps o
 
 * One row is a bar of 16 steps: which drum, and which slice. Click a step to pick and hear it, **double-click** to put the picked slice there, **right-click** to clear it. A mark at a step's foot: it is off its line by that much. An amber dot: it has another command.
 * **PREVIEW** (or Space) plays it round and round at the song's tempo; **STOP** (or Space). It plays on while you change things.
-* **MIX** (the way it starts) plays it as the song will: the instrument's effects, the track you are on, its sends, group, the master. While the song plays it goes in time with it, in place of that track's notes; they come back when it stops. It also stops with the song, when you leave the page, or open another project. Notes, mutes and routing are never touched. Long tails, groove, rolls and modulators started by notes come as they will in the song. **DRY** plays it here alone, without effects or the mixer.
+* **MIX** (the way it starts) plays it as the song will: the instrument's effects, the track you are on, its sends, group, the master. While the song plays it goes in time with it, in place of that track's notes; they come back when it stops. It also stops with the song, when you leave the page, or open another project. Notes, mutes and routing are never touched. If the song plays this instrument on another track too, its effects stay with that track and the preview is heard there; the page says **HEARD THROUGH TRACK 3**. To hear it by itself: stop the song, press **DRY**, or preview a copy of the instrument. Long tails, groove, rolls and modulators started by notes come as they will in the song. **DRY** plays it here alone, without effects or the mixer.
 * **BARS** 1, 2 or 4. **STYLE** has twelve: '94 ROLLERS, '96 TECHSTEP, AMEN CHOPS, DRILL'N'BASS, '93 HARDCORE, RAGGA, LIQUID, CLASSIC '94, ROLLER, TWO-STEP, HALF-STEP, GARAGE - and **AS RECORDED**, which puts the break's own pattern back. **WRITE BEAT** writes one from the break's own drums; **MUTATE** changes a few things; **RE-ROLL BAR** writes only the picked bar again (click BAR 1, BAR 2...). **COPY BAR** / **PASTE BAR**.
 * **TIMING**: **EXACT** puts each hit where the break has it (`Mxx`); **1/16 GRID** puts them on the lines. Hits too close together for a line each are counted under the steps, never dropped silently.
 
@@ -1177,6 +1177,18 @@ An instrument's **EQ AND EFFECTS** page has **MACROS**: four knobs, **MACRO 1–
 **Presets:** every built-in synth's page has **PRESETS...** (next to CLOSE): the synth's own (RAVE's nine sounds and five layered ones; SUB's, REESE's, MORPH's, ACID's, PAD's and GRANULAR's ten; HELIX's 54; CRAFTY's 64; TG 101's fourteen; for ROM, **DEFAULTS**) and yours. **SAVE THESE SETTINGS AS MY PRESET...** keeps the synth's settings under a name on this computer, so they're there for that synth in any song (**MY ...** in the list); **DELETE ONE OF MY PRESETS...** removes one. Picking a preset is one undo step. (To keep a whole instrument - the synth with its EQ, effects and knobs - use SAVE INSTRUMENT... - see Saving instruments.)
 
 **The pages:** every built-in synth's page has the same look: its tabs and presets at the top, a live display that changes as you turn its controls (a scope, the detuned saws, the four tones or layers, HELIX's wavetable, MORPH's filter curve...), dials with their value under them (drag up or right to turn one up), and keys for a choice of a few. The modulation dock below can be folded away for more room; so can the panels (PANELS). Right-click a control to make it a knob, automate it or map modulation to it. CHOPPAGE fills the page with its own panel.
+
+### How a new note starts: ENV START and OSC PHASE
+
+Two choices on the pages of SUB, REESE, ACID, TG 101, RAVE, MORPH, PAD, ROM and GRANULAR (ROM and GRANULAR have no OSC PHASE: they play samples). Both start at **AS NOW**: the synth as it always was. Only what a synth can't do already is offered.
+
+* **ENV START**
+  * **FROM ZERO** (SUB, REESE, ACID, TG 101, GRANULAR): each new note's envelope starts at nothing, also when the last note still sounds, whatever **MODE** says. What was sounding goes in 4 ms; the new attack is as fast as **ATTACK** sets it. Good for rolls and repeated bass notes. ACID's slides stay slides. RAVE, MORPH, PAD and ROM start every note from nothing as it is.
+  * **LEGATO** (SUB, REESE, TG 101, RAVE, MORPH, PAD, ROM, GRANULAR): a note that overlaps the last one, or follows it at once as notes on a track do, carries on with its envelope. After a rest it starts afresh. ACID has its slides for this.
+* **OSC PHASE**
+  * **RESTART**: every new attack starts the waves at the same place, so every bass hit is alike. Notes that carry on (legato, slides) aren't restarted.
+  * **RUN ON** (SUB in POLY, RAVE, MORPH, PAD): the waves go on from where the last note's were. ACID, REESE and TG 101 do that as it is.
+* They are saved with the instrument and in presets of yours. A song that uses either doesn't open in PW.20 or earlier: saving says so.
 
 ### LAYER: one instrument playing another track's notes
 

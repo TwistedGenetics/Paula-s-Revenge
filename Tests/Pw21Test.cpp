@@ -63,14 +63,18 @@ int main()
     const std::vector<Key> tied { { 0, 48, true }, { T, 48, false }, { T, 55, true } }, over { { 0, 48, true }, { T, 55, true }, { T + 30 * ms, 48, false } };
     // what each does by itself: the table of docs/engineering/PW21_SYNTH_STARTS.md. Level: 10 to 25 ms into the new note, with a 400 ms attack, against the 20 ms before it. Waves: is a note the same as one played elsewhere
     {
-        struct Is { const char* key; bool tieGoesOn, overGoesOn, alike; }; std::vector<Is> found;
-        for (const char* key : kKeys)
+        struct Is { const char* key; int mode; bool tied, over, alike; }; const std::vector<Is> is {   // (true: the envelope goes on from where it is; the waves are the same every time)
+            { kSubKey, 0, true, true, false }, { kSubKey, 1, true, true, false }, { kSubKey, 2, true, true, false }, { kSubKey, 3, false, true, true }, { kReeseKey, 0, true, true, false }, { kReeseKey, 1, true, true, false }, { kReeseKey, 2, true, true, false }, { kReeseKey, 3, false, true, false }, { kAcidKey, -1, true, true, false }, { kTg101Key, -1, true, true, false },
+            { kRaveKey, -1, false, true, false }, { kMorphKey, -1, false, true, false }, { kPadKey, -1, false, true, false }, { kRomKey, -1, false, true, true }, { kGrainKey, -1, false, true, false }, { kHelixKey, 0, false, true, false }, { kHelixKey, 1, false, true, false }, { kHelixKey, 2, false, true, false }, { kCraftyKey, -1, true, true, false } };
+        for (const auto& e : is)
         {
-            double lv[2]; int k = 0; for (const auto* how : { &tied, &over }) { auto v = plain (key); attack (key, v, 400); let (key, v, 5); const auto x = run (key, v, *how, N); lv[k++] = rms (x, T + 10 * ms, T + 25 * ms) / std::max (1e-9, rms (x, T - 20 * ms, T)); }
-            auto v = plain (key); auto s = synth (key, v); const int gap = 71003; const auto x = play (*s, { { 0, 48, true }, { 9000, 48, false }, { gap, 48, true }, { gap + 9000, 48, false } }, gap + 20000); const bool alike = same (x, 0, gap, 6000, 0.02);
-            found.push_back ({ key, lv[0] > 0.5, lv[1] > 0.5, alike }); std::printf ("  %-7s tied %3.0f%%, overlapping %3.0f%%, every note's waves %s\n", name (key).toRawUTF8(), lv[0] * 100, lv[1] * 100, alike ? "the same" : "different");
+            const std::string key (e.key); auto set = [&] (float a) { auto v = plain (key); attack (key, v, a); let (key, v, 5); if (key == kCraftyKey) { v[(size_t) idx (key, "ATTACK", "AMP EG")] = a > 10 ? 90.0f : 0.0f; v[(size_t) idx (key, "RELEASE", "AMP EG")] = 5; } if (e.mode >= 0) v[key == kHelixKey ? (size_t) idx (key, "MODE", "VOICE") : 0] = (float) e.mode; return v; };
+            double lv[2]; int k = 0; for (const auto* how : { &tied, &over }) { const auto x = run (key, set (400), *how, N); lv[k++] = rms (x, T + 10 * ms, T + 25 * ms) / std::max (1e-9, rms (x, T - 20 * ms, T)); }
+            auto s = synth (key, set (2)); const int gap = 71003; const auto x = play (*s, { { 0, 48, true }, { 9000, 48, false }, { gap, 48, true }, { gap + 9000, 48, false } }, gap + 20000); const bool alike = same (x, 0, gap, 6000, 0.02);
+            std::printf ("  %-7s %-7s tied %3.0f%%, overlapping %3.0f%%, every note's waves %s\n", name (key).toRawUTF8(), e.mode < 0 ? "" : ("MODE " + juce::String (e.mode)).toRawUTF8(), lv[0] * 100, lv[1] * 100, alike ? "the same" : "different");
+            say ((lv[0] > 0.5) == e.tied && (lv[1] > 0.5) == e.over && alike == e.alike, name (key) + " MODE " + juce::String (e.mode) + " isn't as written down");
         }
-        check ("measured: how each synth starts a note today");
+        check ("measured: how each synth starts a note by itself, as PW21_SYNTH_STARTS.md says");
     }
     // AS NOW is what it always was: settings without the two controls play the same to the bit, whatever is played
     for (const auto& w : synthstart::kWhere)

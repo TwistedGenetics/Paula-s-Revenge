@@ -644,12 +644,24 @@ I('NEW-122', "KEEP SLICES didn't ask when the song's notes played the whole samp
   "ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.",
   "It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.",
   'G2', status='CORRECTED')
+I('NEW-126', "PAD: a 13th note at once takes a voice without a fade, and can click", 'L',
+  "Source/engine/PadSynth.cpp startVoice",
+  'CONFIRMED',
+  "Found by engine.pw21's click check, 2 Jan 2027, in every build. PAD has 12 voices and long releases: a roll of more than 12 notes reaches it. The other synths fade the voice they take in 4 ms; PAD's comment says it does, its code doesn't.",
+  "Nothing changed: AS NOW has to stay what it was to the bit. Proposed: the 4 ms fade the others have. It changes how such rolls end in saved songs, so it waits for ChatGPT's and Jamie's word.",
+  'G2', status='OPEN')
+I('NEW-127', "GRANULAR's dials can't be read in the smallest window (1040 x 681) while the modulation panel is open", 'L',
+  "Source/ui/EnginePage.cpp layoutPolar",
+  'CONFIRMED',
+  "Seen in PW.21's pictures, 2 Jan 2027. All three of its pages, those without a new control too: the sound across its top leaves no room. At 1180 x 743 and up it fits. Folding the modulation panel (-) gives the room back.",
+  "Nothing changed: not part of PW.21, and the page is an approved design.",
+  'G3', status='OPEN')
 I('NEW-124', "On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45", 'L',
   "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
   'CONFIRMED',
   "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
-  "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18: 1180 x 743 with FX2 and VIEW 1/2 is 0.49, cause not known.",
-  'G2', status='OPEN')
+  "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18. The one left (1180 x 743, VIEW 1/2) was the check's own fault: it took the background from the line it measured, and there that point is inside the digit. It takes it from the empty line now: 18 of 18 on Linux, 0.04 at most, the limit unchanged. The app's drawing wasn't touched for it (PW.21).",
+  'G2', status='CORRECTED')
 I('NEW-125', "Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes", 'L',
   "Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender",
   'CONFIRMED',
@@ -1108,7 +1120,9 @@ CLASS_OVERRIDE = {
  "NEW-114":    ("CORRECTED", "PW.15 (30 Dec 2026): engine.pw15 1 and 5. Linux, and natively in run 52887198344 (31 Dec 2026). Owner: PASS, PW.15 studio test 1 to 3 (31 Dec 2026)."),
  "NEW-115":    ("CORRECTED", "PW.16 (31 Dec 2026, Linux): ui2_test pw15Projects, 6 changes in the middle of a save and one that never stops; the code before loses 3 of the 6."),
  "NEW-125":    ("CORRECTED", "Linux, 2 Jan 2027, on pw/pw20: both faults are still in the delivered PW.19."),
- "NEW-124":    ("OPEN", "Mac, run 53233163186, 2 Jan 2027: 17 of 18 places with the dots on the characters' ink; 1180 x 743, VIEW 1/2 is 0.49."),
+ "NEW-124":    ("CORRECTED", "pw/pw21, 2 Jan 2027: the last place was the check's own fault; 18 of 18 on Linux. The next Mac build confirms it or not."),
+ "NEW-126":    ("OPEN", "engine.pw21, Linux, 2 Jan 2027."),
+ "NEW-127":    ("OPEN", "Linux pictures, 2 Jan 2027."),
  "NEW-122":    ("CORRECTED", "Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19)."),
  "NEW-123":    ("CORRECTED", "Linux, 1 Jan 2027; on a Mac only started, not seen at a device change. What the events were stays open (PR-AUD-001)."),
  "NEW-121":    ("CORRECTED", "Seen on the Mac, runs 53129725241 and 53132941175, 1 Jan 2027."),
