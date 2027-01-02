@@ -129,6 +129,9 @@ const std::vector<SynthParam>& builtinParams (const std::string& key)
         { "SYNC",      sLf, 0, 5, 0,      3, "",   "FREE|1 BAR|1/2|1/4|1/8|1/16" },
         { "SHAPE",     sLf, 0, 3, 0,      3, "",   "SINE|TRI|SQUARE|SAW" },
         { "HIGH-PASS", sDv, 0, 80, 0,     0, "HZ", "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", sMd, 0, 2, 0, 3, "", "AS NOW|FROM ZERO|LEGATO" },
+        { "OSC PHASE", sMd, 0, 2, 0, 3, "", "AS NOW|RUN ON|RESTART" },
     };
     static const std::vector<SynthParam> grainP {
         { "SOURCE",    "SOURCE",     0, 2, 0,      3, "",   "TABLE|SAMPLE|RECORDING" },
@@ -174,6 +177,8 @@ const std::vector<SynthParam>& builtinParams (const std::string& key)
         { "ECHO TIME", "SPACE",      20, 1500, 375, 1, "MS", "" },
         { "FEEDBACK",  "SPACE",      0, 95, 40,    0, "%",  "" },
         { "WIDTH",     "SPACE",      0, 150, 100,  0, "%",  "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", "ENVELOPE", 0, 2, 0, 3, "", "AS NOW|FROM ZERO|LEGATO" },
     };
     if (key == kSubKey) return subP;
     if (key == kGrainKey) return grainP;
@@ -292,8 +297,10 @@ namespace
     }
 }
 
-void writeBuiltinState (Instrument& in, const std::vector<float>& v)
+void writeBuiltinState (Instrument& in, const std::vector<float>& values)
 {
+    // (PW.21) ENV START and OSC PHASE, always the last ones, are written only when one is set: otherwise the settings, and the song, are byte for byte what an earlier build writes
+    auto v = values; if (const auto* w = synthstart::whereFor (in.pluginKey.c_str()); w != nullptr && v.size() > (size_t) w->env && std::all_of (v.begin() + w->env, v.end(), [] (float x) { return std::lround (x) == 0; })) v.resize ((size_t) w->env);
     const auto texts = readTexts (in.pluginState);   // (its words stay)
     std::vector<uint8_t> s (8 + v.size() * 4);
     std::memcpy (s.data(), "SYN1", 4);
@@ -438,8 +445,33 @@ float SubSynth::shapeWave (double ph) const
     return tri + (sq - tri) * ((sh - 0.5f) * 2.0f);
 }
 
+namespace
+{
+    constexpr auto kSubStart = *synthstart::whereFor (kSubKey), kGrainStart = *synthstart::whereFor (kGrainKey);   // (PW.21)
+    static_assert (kSubStart.env == (int) sub::EnvStart && kSubStart.phase == (int) sub::Count - 1 && kGrainStart.env == (int) grain::Count - 1);
+}
+
+// (PW.21) a new attack: OSC PHASE RESTART lets what sounds go in 4 ms as another voice (as POLY does) and starts the waves at their zero; ENV START FROM ZERO starts the envelope there
+void SubSynth::freshStart (Voice& v)
+{
+    using namespace synthstart;
+    const bool sounding = v.stage != 0 && ! v.fading; bool left = false;
+    if (phaseOf (kSubStart, p[sub::OscPhase]) == Phase::Restart)
+    {
+        if (sounding)
+        {
+            Voice* g = nullptr; for (auto& x : voices) if (&x != &v && ((x.stage == 0 && ! x.fading) || (x.fading && (g == nullptr || (g->fading && x.fade < g->fade))))) g = &x;
+            if (g != nullptr) { *g = v; g->fading = true; g->gate = false; g->order = 0; left = true; }
+        }
+        v.phase = v.phase2 = v.phaseB = v.phase2B = 0;
+    }
+    if (envOf (kSubStart, p[sub::EnvStart]) == Env::FromZero) { if (sounding && ! left) v.down.from (v.env, sr); else v.down = {}; v.env = 0; }
+}
+
 void SubSynth::startVoice (Voice& v, int note, int vel, bool retrigger, bool glide)
 {
+    if (retrigger) freshStart (v);
+    v.lived = v.gone = 0;
     const float glideMs = p[sub::Glide];
     if (v.stage == 0 && ! v.fading)
     {
@@ -491,9 +523,10 @@ void SubSynth::handle (const Event& e)
     if (mode == sub::Poly)
     {
         if (e.type == 1) { for (auto& v : voices) if (v.gate && v.note == e.note && ! v.fading) releaseVoice (v); return; }
+        const auto es = synthstart::envOf (kSubStart, p[sub::EnvStart]); const int tied = (int) (synthstart::kTied * sr);
         // the same note again: that voice, from where it is
         for (auto& v : voices)
-            if (v.note == e.note && v.stage != 0 && ! v.fading) { startVoice (v, e.note, e.vel, true, false); return; }
+            if (v.note == e.note && v.stage != 0 && ! v.fading) { startVoice (v, e.note, e.vel, es != synthstart::Env::Legato || ! (v.gate || v.gone <= tied), false); return; }
         // seven at most: the oldest fades out fast (a few ms) instead of stopping dead
         int busy = 0, oldest = -1;
         for (int i = 0; i < kVoices; ++i)
@@ -508,8 +541,13 @@ void SubSynth::handle (const Event& e)
         if (free == nullptr)
             for (auto& v : voices) if (v.fading && (free == nullptr || v.fade < free->fade)) free = &v;
         if (free == nullptr) return;
+        // (PW.21) LEGATO: it takes over the envelope of the note before it; RUN ON: its waves go on from where that one's are
+        Voice was; const bool takes = es == synthstart::Env::Legato && synthstart::takeOver (voices, sr, was); const auto ph = synthstart::phaseOf (kSubStart, p[sub::OscPhase]);
+        for (const auto& v : voices) if (v.order == orderCount && orderCount > 0) lastPh = { v.phase, v.phase2, v.phaseB, v.phase2B };
         *free = Voice {};             // (a new voice starts at the wave's zero: no jump)
         startVoice (*free, e.note, e.vel, true, false);
+        if (ph == synthstart::Phase::RunOn || (takes && ph == synthstart::Phase::Restart)) { free->phase = lastPh[0]; free->phase2 = lastPh[1]; free->phaseB = lastPh[2]; free->phase2B = lastPh[3]; }
+        if (takes) { free->env = was.env; free->stage = was.stage == 1 ? 1 : 2; free->noiseEnv = was.noiseEnv; free->clickEnv = was.clickEnv; free->clickPh = was.clickPh; free->drop = was.drop; free->join = 0; }
         return;
     }
 
@@ -535,13 +573,15 @@ void SubSynth::handle (const Event& e)
     const bool sounding = v.stage != 0;
     const bool legato = overlapping && sounding;
     const bool glide = (mode == sub::Legato && legato) || (mode == sub::Always && sounding);
-    const bool retrigger = mode == sub::Retrigger || ! legato;
+    const auto es = synthstart::envOf (kSubStart, p[sub::EnvStart]);   // (PW.21: FROM ZERO, every new note; LEGATO, never an overlapping one, whatever MODE does with the pitch)
+    const bool retrigger = es == synthstart::Env::FromZero || (es != synthstart::Env::Legato && mode == sub::Retrigger) || ! legato;
     startVoice (v, e.note, e.vel, retrigger, glide);
 }
 
 float SubSynth::renderVoice (Voice& v)
 {
     if (v.stage == 0 && ! v.fading) return 0.0f;
+    synthstart::count (v);
     // pitch: the glide, the 808 drop falling away, bend, octave and fine
     if (v.glideStep != 0.0f)
     {
@@ -581,7 +621,7 @@ float SubSynth::renderVoice (Voice& v)
         case 1: v.env += (float) (1.0 / std::max (1.0, p[sub::Attack] * 0.001 * sr)); if (v.env >= 1.0f) { v.env = 1.0f; v.stage = 2; } break;
         case 2: v.env = sus + (v.env - sus) * (float) std::exp (-1.0 / std::max (1.0, p[sub::Decay] * 0.001 * sr * 0.3)); break;
         case 3: v.env *= (float) std::exp (-1.0 / std::max (1.0, p[sub::Release] * 0.001 * sr * 0.3));
-                if (v.env < 0.00003f) { v.env = 0; v.stage = 0; } break;
+                if (v.env < 0.00003f) { v.env = 0; if (! v.down.on()) v.stage = 0; } break;
         default: break;
     }
     float x = shapeWave (v.phase);
@@ -609,11 +649,12 @@ float SubSynth::renderVoice (Voice& v)
         v.noiseEnv *= (float) std::exp (-1.0 / std::max (1.0, p[sub::NoiseDecay] * 0.001 * sr * 0.3));
     }
     const float vs = p[sub::VelSens] * 0.01f;
-    float y = x * v.env * (1.0f - vs + vs * v.vel);
+    float y = x * v.down.with (v.env) * (1.0f - vs + vs * v.vel);
+    if (v.join < 1.0f) y *= synthstart::comingUp (v, sr);
     if (v.fading)
     {
         v.fade -= (float) (1.0 / (0.004 * sr));   // (4 ms)
-        if (v.fade <= 0.0f) { v = Voice {}; return 0.0f; }
+        if (v.fade <= 0.0f) { if (v.order == orderCount) lastPh = { v.phase, v.phase2, v.phaseB, v.phase2B }; v = Voice {}; return 0.0f; }
         y *= v.fade;
     }
     return y;
@@ -1074,6 +1115,21 @@ void GrainSynth::handle (const Event& e)
         for (auto& n : notes) if (! n.gate && (use == nullptr || n.env < use->env)) use = &n;
     if (use == nullptr)
         for (auto& n : notes) if (use == nullptr || n.order < use->order) use = &n;
+    {
+        // (PW.21) FROM ZERO: the envelope starts there, what sounded goes down in 4 ms. LEGATO: it takes over from the newest note still held, or let go just now
+        using namespace synthstart; const auto es = envOf (kGrainStart, p[grain::EnvStart]);
+        if (es == Env::FromZero && use->stage != 0) { use->down.from (use->env, sr); use->env = 0; }
+        if (es == Env::Legato)
+        {
+            const int tied = (int) (kTied * sr); Note* from = nullptr; for (auto& n : notes) if (n.stage > 0 && n.age > 0 && (n.gate || n.gone <= tied) && (from == nullptr || n.order > from->order)) from = &n;
+            if (from != nullptr)
+            {
+                const float env = from->env; const int stage = from->stage == 1 ? 1 : 2; if (from != use && ! from->gate) { from->down.from (from->env, sr); from->env = 0; from->stage = 0; from->note = -1; }
+                use->note = e.note; use->gate = true; use->stage = stage; use->env = env; use->gone = 0; use->vel = 0.35f + 0.65f * (float) std::clamp (e.vel, 1, 127) / 127.0f; use->spawn = 1.0; use->scan = 0; use->age = 0; use->order = ++orderCount; return;
+            }
+        }
+        use->gone = 0;
+    }
     if (use->stage == 0) use->env = 0;
     use->note = e.note; use->gate = true; use->stage = 1;
     use->vel = 0.35f + 0.65f * (float) std::clamp (e.vel, 1, 127) / 127.0f;
@@ -1218,6 +1274,7 @@ void GrainSynth::render (float* left, float* right, int n)
                 if (nt.order >= (int) shown) shown = (float) nt.order;
             }
         }
+        for (auto& nt : notes) { nt.heard = nt.down.with (nt.env); if (! nt.gate) ++nt.gone; }   // (PW.21; at rest the envelope itself)
         // the grains
         float L = 0, R = 0;
         if (s.len > 0)
@@ -1239,7 +1296,7 @@ void GrainSynth::render (float* left, float* right, int n)
                 float x;
                 if (s.f != nullptr) x = s.f[i0] + (s.f[i1] - s.f[i0]) * fr;
                 else x = ((float) s.s[i0] + (float) (s.s[i1] - s.s[i0]) * fr) * (1.0f / 32768.0f);
-                x *= w * g.amp * nt.env * nt.vel;
+                x *= w * g.amp * nt.heard * nt.vel;
                 L += x * g.panL; R += x * g.panR;
                 g.readPos = rp + g.step;
                 if (++g.age >= g.len) g.on = false;

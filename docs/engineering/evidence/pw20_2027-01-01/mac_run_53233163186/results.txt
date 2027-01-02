@@ -1,0 +1,44 @@
+Mac run 53233163186, 2 Jan 2027, b0d00d90 (source pw/pw20 86f8236). Extracts of its log.
+1/3 Test  #4: files.robustness .................   Passed   41.73 sec
+2/3 Test  #6: engine.drumlabfile ...............   Passed    7.88 sec
+3/3 Test #12: files.project ....................   Passed    7.69 sec
+100% tests passed out of 3
+/Users/runner/work/_temp/PrvSigned.app: satisfies its Designated Requirement
+signed_project_test: PASSED
+PASSED    pw20Layers                            9 checks    8.4 s   367 MB
+PASSED    pw19Lab                              13 checks   20.9 s   416 MB
+PASSED    pw19Views                             3 checks    6.6 s   230 MB
+FAIL  1180x743, FX2, VIEW 1/2: dots off by 0.49 px, baseline 0.07, cursor 0.25 - WRONG: dots beside their characters
+PASSED    pw19Clicks                            3 checks    2.4 s   210 MB
+PASSED    wp3Keys                               4 checks    9.4 s   187 MB
+PASSED    pw15Pages                             5 checks    9.4 s   330 MB
+PASSED    pw15Projects                          3 checks    6.1 s   332 MB
+PASSED    pw14Breaks                            1 checks    7.3 s   291 MB
+PASSED    pw14Choices                           1 checks    3.9 s   187 MB
+PASSED    wp3Journeys                          27 checks   31.0 s   621 MB
+PASSED    pw13Help                              2 checks    7.0 s   239 MB
+SECTIONS 11 / 12 PASSED
+1/8 Test  #5: engine.drumlab ...................   Passed  120.81 sec
+2/8 Test  #7: engine.pw14 ......................   Passed   44.27 sec
+3/8 Test  #8: engine.pw15 ......................   Passed   10.15 sec
+4/8 Test  #9: engine.pw19 ......................   Passed    1.56 sec
+5/8 Test #10: engine.pw20 ......................   Passed    8.30 sec
+6/8 Test #13: engine.mp3 .......................   Passed    1.24 sec
+7/8 Test #43: engine.firstuse ..................   Passed    7.99 sec
+8/8 Test #47: engine.notetiming ................   Passed    1.34 sec
+100% tests passed out of 8
+Changed functions tested on this Mac: 11 of 12 sections passed. NOT PASSED: pw19Cells (exit status 1; 1 checks failed). Engine tests of live drum layers, Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+##[warning]Changed functions tested on this Mac: 11 of 12 sections passed. NOT PASSED: pw19Cells (exit status 1; 1 checks failed). Engine tests of live drum layers, Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app: satisfies its Designated Requirement
+launch check: PASSED (running after 25 s): build/PaulasRevenge_artefacts/Release/Standalone/Twisted Tracker.app
+Changed functions tested on this Mac: 11 of 12 sections passed. NOT PASSED: pw19Cells (exit status 1; 1 checks failed). Engine tests of live drum layers, Break Lab, NOTE RELEASE, changing projects, songs of earlier builds, exports against live sound, anti-click, 8CH GRIT, the Drum Lab, note timing, the MP3 encoder and first notes: passed.
+created: /Users/runner/work/Paula-s-Revenge/Paula-s-Revenge/TwistedTracker-macOS.dmg
+hdiutil: verify: checksum of "TwistedTracker-macOS.dmg" is VALID
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app: satisfies its Designated Requirement
+launch check: PASSED (running after 25 s): /Users/runner/work/_temp/fromdmg/Twisted Tracker.app
+/Users/runner/work/_temp/fromdmg/Twisted Tracker.app/Contents/Helpers/lame: satisfies its Designated Requirement
+ec3d84ff540032730e2e9387b3d759e9b504c0396d96037c4c6dc39de1641116  TwistedTracker-macOS.dmg
+eb723b92709f4487bfa7d8d5f4ec43a976e2a2bae83ee2c685c1db3cf63dbd72  TwistedTracker-macOS.zip
+-rw-r--r--@ 1 runner  staff  43354183 Jan  2 02:30 TwistedTracker-macOS.dmg
+-rw-r--r--  1 runner  staff  39038147 Jan  2 02:30 TwistedTracker-macOS.zip
+path: TwistedTracker-macOS.dmg

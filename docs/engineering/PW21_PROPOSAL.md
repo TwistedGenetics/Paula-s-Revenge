@@ -1,5 +1,5 @@
 # PW.21: the next package, for ChatGPT's review
-2 January 2027 · from ROADMAP.md and the registers · **Proposal. Nothing here has been started, and no build is asked for.**
+2 January 2027 · from ROADMAP.md and the registers · **Proposal.** Authorised 2 Jan 2027; done on Linux: PW21_REPORT.md.
 
 ## 1. Where things stand
 Five states, kept apart. One never counts as the next.
@@ -8,7 +8,7 @@ Five states, kept apart. One never counts as the next.
 |---|---|---|---|---|---|
 | RC1 (everything up to PW.18) | Yes | Yes | Yes: 1896 of 1896 | - | His eight checks, 1 Jan. ChatGPT's word on RC1 is open |
 | PW.19: Break Lab, VIEW, FX columns, ANTI-CLICK per instrument | Yes | Yes | In part: 10 of 11 sections, studio route | Yes, ten checks | No |
-| PW.20: live layers, DRY / MIX, the review's corrections | Yes | Yes | @@MAC20@@ | Yes, ten checks | No |
+| PW.20: live layers, DRY / MIX, the review's corrections (run 53233163186) | Yes | Yes | In part: 11 of 12 sections, studio route | Yes, ten checks | No |
 | Speed, `pw/perf-1` | Yes, own branch | Yes, the same bits | No | - | No |
 | JUCE 8.0.18 | Trial, own branch | Yes, trial | No | - | No |
 | Synth envelope restart, oscillator phase | No | No | No | - | Asked for, 1 Jan |
@@ -16,7 +16,7 @@ Five states, kept apart. One never counts as the next.
 ## 2. Priorities
 | | What | Depends on |
 |---|---|---|
-| 1 | Jamie's results from PW.19 and PW.20: what fails is corrected first | His checks |
+| 1 | Jamie's results from PW.19 and PW.20: what fails is corrected first. NEW-124 with it: one dot on the Mac still 0.49 of a pixel off | His checks |
 | 2 | **Synth envelopes: how a new note starts them** | - |
 | 3 | **Synth oscillators: phase running on, or starting again** | Shares the work of 2 |
 | 4 | `pw/perf-1` merged | ChatGPT's word on RC1 |

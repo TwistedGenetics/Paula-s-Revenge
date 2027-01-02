@@ -38,6 +38,7 @@ namespace reese
              PhaserMix, PhaserRate, PhaserDepth, PhaserFb,
              FlangeMix, FlangeRate, FlangeDepth, FlangeFb,
              Width, MonoBass,
+             EnvStart, OscPhase,            // (PW.21: SynthStart.h)
              Count };
     enum WaveKind { WSaw = 0, WSquare, WSawSquare, WTri };
     enum FilterKind { Low24 = 0, Low12, Band, High, Notch };
@@ -98,6 +99,7 @@ private:
         float fade = 1; bool fading = false;
         int   order = 0, tick = 0, upd = 0;
         float drift[kOsc] {}, driftTo[kOsc] {};   // (each oscillator's wander)
+        synthstart::Down down; int lived = 0, gone = 0; float join = 1;   // (PW.21: SynthStart.h)
         int   mode = 0;                 // (the filter type its coefficients are for)
     };
     static constexpr int kVoices = 6;
@@ -130,6 +132,7 @@ private:
     double chPh = 0;
     void handle (const Event&);
     void startVoice (Voice&, int note, int vel, bool retrigger, bool glide);
+    void freshStart (Voice&);   // (PW.21: ENV START and OSC PHASE, where a new attack begins)
     void releaseVoice (Voice& v) { v.gate = false; if (v.stage != 0) v.stage = 3; }
     void renderVoice (Voice&, float& l, float& r, float moveNow, float wobNow, float pwmNow);
 };

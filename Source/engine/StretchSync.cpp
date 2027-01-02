@@ -74,6 +74,15 @@ Instrument original (const Instrument& in)
     return o;
 }
 
+bool savesSource (const Instrument& in) { return ! in.stretchSrc.empty() && ! edited (in); }
+
+Instrument saved (const Instrument& in)
+{
+    Instrument o = in;
+    if (savesSource (in)) restore (o); else if (! in.stretchSrc.empty()) bake (o);
+    return o;
+}
+
 bool needsRender (const Instrument& in, double bpm, int speed)
 {
     if (! wanted (in) || in.stretchSrc.empty()) return false;

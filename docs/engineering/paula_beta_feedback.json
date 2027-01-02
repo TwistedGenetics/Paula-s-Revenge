@@ -9522,6 +9522,86 @@
           "note": "Linux; owner confirmation pending"
         }
       ]
+    },
+    {
+      "id": "PF-089",
+      "date_reported": "2027-01-01",
+      "owner_description": "Live drum layers under a break: KICK 1, KICK 2, SNARE 1, SNARE 2, and the preview through the mixer",
+      "technical_description": "engine/DrumLayers, Player::startHit, ui/BreakPageLayers; file chunk BLYR (required)",
+      "category": "Feature",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "DrumLayers, Player, BreakPage",
+      "reproduction": "docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md s5 to s14",
+      "expected": "Four samples of his own under every kick and snare, live, on one track",
+      "actual": "One matched layer, rendered",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.20 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw20, 2 Jan 2027",
+      "regression_test": "engine.pw20; ui2_test pw20Layers",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "In the studio build of 2 Jan 2027, run 53233163186",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md"
+        },
+        {
+          "date": "2027-01-02",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md"
+        },
+        {
+          "date": "2027-01-02",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
+    },
+    {
+      "id": "PF-090",
+      "date_reported": "2027-01-01",
+      "owner_description": "How a new note starts a synth: its envelope (as now, from zero, legato) and its oscillators (as now, run on, restart)",
+      "technical_description": "engine/SynthStart.h; ENV START and OSC PHASE in nine synths; file chunk SYST (required)",
+      "category": "Feature",
+      "app_version": "1.01.0 RC1 (57fa279, run 53132941175)",
+      "os": "macOS, M2 Max (owner)",
+      "component": "SynthStart, the built-in synths, EnginePage",
+      "reproduction": "docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md s3 to s6",
+      "expected": "A choice per instrument; nothing changes unless it is set",
+      "actual": "Each synth has one way of its own",
+      "severity": "Normal",
+      "release_priority": "P1",
+      "related_finding": "none",
+      "target_release": "PW.21 (after RC1)",
+      "status": "Correction implemented",
+      "corrective_commit": "pw/pw21, 2 Jan 2027",
+      "regression_test": "engine.pw21; ui2_test pw21Synths; tools/legacy_compare/synths.cpp",
+      "independent_verification": "Pending",
+      "owner_confirmation": "Pending",
+      "notes": "HELIX, CRAFTY and MUTATOR: measured only, until reviewed",
+      "history": [
+        {
+          "date": "2027-01-01",
+          "status": "Reported",
+          "note": "docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md"
+        },
+        {
+          "date": "2027-01-02",
+          "status": "Approved for implementation",
+          "note": "docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md"
+        },
+        {
+          "date": "2027-01-02",
+          "status": "Correction implemented",
+          "note": "Linux; owner confirmation pending"
+        }
+      ]
     }
   ]
 }

@@ -93,6 +93,9 @@ const std::vector<SynthParam>& reeseParams()
         { "FEEDBACK",  fg, -95, 95, 60,   0, "%",  "" },
         { "WIDTH",     st, 0, 150, 100,   0, "%",  "" },
         { "MONO BASS", st, 0, 300, 0,     0, "HZ", "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", md, 0, 2, 0, 3, "", "AS NOW|FROM ZERO|LEGATO" },
+        { "OSC PHASE", md, 0, 1, 0, 3, "", "AS NOW|RESTART" },
     };
     return ps;
 }
@@ -180,8 +183,34 @@ void ReeseSynth::noteOff (int note, int offset)         { events.push_back ({ of
 void ReeseSynth::allNotesOff (int offset)               { events.push_back ({ offset, 2, 0, 0 }); }
 void ReeseSynth::pitchBend (int v, int offset)          { events.push_back ({ offset, 3, v, 0 }); }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kReeseKey);   // (PW.21)
+    static_assert (kStart.env == (int) reese::EnvStart && kStart.phase == (int) reese::Count - 1);
+}
+
+// (PW.21) as SUB's: RESTART lets what sounds go in 4 ms as another voice, its filter with it, and starts the waves at their places; FROM ZERO starts the envelope at nothing
+void ReeseSynth::freshStart (Voice& v)
+{
+    using namespace synthstart;
+    const bool sounding = v.stage != 0 && ! v.fading; bool left = false;
+    if (phaseOf (kStart, p[reese::OscPhase]) == Phase::Restart)
+    {
+        if (sounding)
+        {
+            Voice* g = nullptr; for (auto& x : voices) if (&x != &v && ((x.stage == 0 && ! x.fading) || (x.fading && (g == nullptr || (g->fading && x.fade < g->fade))))) g = &x;
+            if (g != nullptr) { *g = v; g->fading = true; g->gate = false; g->order = 0; left = true; for (auto& a : v.s1) a[0] = a[1] = 0; for (auto& a : v.s2) a[0] = a[1] = 0; }
+        }
+        for (int o = 0; o < kOsc; ++o) v.ph[o] = restartAt (o);
+        v.phSub = 0;
+    }
+    if (envOf (kStart, p[reese::EnvStart]) == Env::FromZero) { if (sounding && ! left) v.down.from (v.env, sr); else v.down = {}; v.env = 0; }
+}
+
 void ReeseSynth::startVoice (Voice& v, int note, int vel, bool retrigger, bool glide)
 {
+    if (retrigger) freshStart (v);
+    v.lived = v.gone = 0;
     if (v.stage == 0 && ! v.fading) { v.pitch = (float) note; glide = false; }
     v.target = (float) note;
     if (glide && p[reese::Glide] > 1.5f) v.glideStep = (v.target - v.pitch) / (float) std::max (1.0, p[reese::Glide] * 0.001 * sr);
@@ -203,12 +232,13 @@ void ReeseSynth::startVoice (Voice& v, int note, int vel, bool retrigger, bool g
 void ReeseSynth::handle (const Event& e)
 {
     const int mode = (int) std::lround (p[reese::Mode]);
+    const auto es = synthstart::envOf (kStart, p[reese::EnvStart]);   // (PW.21)
     if (e.type == 3) { bend = (float) (e.note - 8192) / 8192.0f * (float) bendRange; return; }
     if (e.type == 2) { held.clear(); pendingRelease = -1; for (auto& v : voices) releaseVoice (v); return; }
     if (mode == reese::Poly)
     {
         if (e.type == 1) { for (auto& v : voices) if (v.gate && v.note == e.note && ! v.fading) releaseVoice (v); return; }
-        for (auto& v : voices) if (v.note == e.note && v.stage != 0 && ! v.fading) { startVoice (v, e.note, e.vel, true, false); return; }
+        for (auto& v : voices) if (v.note == e.note && v.stage != 0 && ! v.fading) { startVoice (v, e.note, e.vel, es != synthstart::Env::Legato || ! (v.gate || v.gone <= (int) (synthstart::kTied * sr)), false); return; }
         int busy = 0, oldest = -1;
         for (int i = 0; i < kVoices; ++i)
             if (voices[i].stage != 0 && ! voices[i].fading) { ++busy; if (oldest < 0 || voices[i].order < voices[oldest].order) oldest = i; }
@@ -218,10 +248,13 @@ void ReeseSynth::handle (const Event& e)
         if (free == nullptr) for (auto& v : voices) if (v.fading && (free == nullptr || v.fade < free->fade)) free = &v;
         if (free == nullptr) return;
         // a fresh voice: silent filter, the envelope from 0 (its oscillators keep their phases - nothing to jump from)
+        Voice was; const bool takes = es == synthstart::Env::Legato && synthstart::takeOver (voices, sr, was);   // (PW.21: LEGATO takes over the envelopes of the note before it)
+        free->down = {}; free->join = 1;
         free->stage = 0; free->env = 0; free->fade = 1; free->fading = false; free->fenv = 0;
         for (auto& a : free->s1) a[0] = a[1] = 0;
         for (auto& a : free->s2) a[0] = a[1] = 0;
         startVoice (*free, e.note, e.vel, true, false);
+        if (takes) { free->env = was.env; free->stage = was.stage == 1 ? 1 : 2; free->fenv = was.fenv; free->tick = was.tick; free->bendEnv = was.bendEnv; free->join = 0; if (synthstart::phaseOf (kStart, p[reese::OscPhase]) == synthstart::Phase::Restart) { std::copy (was.ph, was.ph + kOsc, free->ph); free->phSub = was.phSub; } }
         return;
     }
     Voice& v = voices[0];
@@ -240,13 +273,14 @@ void ReeseSynth::handle (const Event& e)
     const bool sounding = v.stage != 0;
     const bool legato = overlapping && sounding;
     const bool glide = (mode == reese::Legato && legato) || (mode == reese::Always && sounding);
-    startVoice (v, e.note, e.vel, mode == reese::Retrigger || ! legato, glide);
+    startVoice (v, e.note, e.vel, es == synthstart::Env::FromZero || (es != synthstart::Env::Legato && mode == reese::Retrigger) || ! legato, glide);
 }
 
 void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow, float wobNow, float pwmNow)
 {
     using namespace reese;
     if (v.stage == 0 && ! v.fading) return;
+    synthstart::count (v);
     if (v.glideStep != 0.0f)
     {
         v.pitch += v.glideStep;
@@ -334,7 +368,7 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
         case 1: v.env += (float) (1.0 / std::max (1.0, p[Attack] * 0.001 * sr)); if (v.env >= 1.0f) { v.env = 1.0f; v.stage = 2; } break;
         case 2: v.env = sus + (v.env - sus) * (float) std::exp (-1.0 / std::max (1.0, p[Decay] * 0.001 * sr * 0.3)); break;
         case 3: v.env *= (float) std::exp (-1.0 / std::max (1.0, p[Release] * 0.001 * sr * 0.3));
-                if (v.env < 0.00003f) { v.env = 0; v.stage = 0; } break;
+                if (v.env < 0.00003f) { v.env = 0; if (! v.down.on()) v.stage = 0; } break;
         default: break;
     }
     const int atk = std::max (1, (int) (sr * p[EnvAttack] * 0.001));
@@ -378,7 +412,8 @@ void ReeseSynth::renderVoice (Voice& v, float& outL, float& outR, float moveNow,
     l = run (l, 0); r = run (r, 1);
     l += subOut; r += subOut;
     const float vs = p[VelSens] * 0.01f;
-    float a = v.env * (1.0f - vs + vs * v.vel);
+    float a = v.down.with (v.env) * (1.0f - vs + vs * v.vel);
+    if (v.join < 1.0f) a *= synthstart::comingUp (v, sr);
     if (wobTarget == TLevel) a *= 1.0f - p[WobbleDepth] * 0.01f * (0.5f - 0.5f * wobNow);
     if (v.fading)
     {

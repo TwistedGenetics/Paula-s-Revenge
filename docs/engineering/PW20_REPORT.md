@@ -1,5 +1,5 @@
 # PW.20: live drum layers
-1 and 2 January 2027 · `pw/pw20`, from the delivered PW.19 · Brief: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md, s5 to s14 · Plan: PW20_LIVE_LAYERS_PLAN.md · **Linux only so far.** Reviewed in direction by ChatGPT, 2 Jan 2027 (docs/tasks/PW20_REVIEW_AND_CONTINUATION_2027-01-02.md); its findings: s7.
+1 and 2 January 2027 · `pw/pw20`, from the delivered PW.19 · Brief: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md, s5 to s14 · Plan: PW20_LIVE_LAYERS_PLAN.md · **Delivered as an owner studio build, 2 Jan 2027 (s8); not a validated release.** Reviewed in direction by ChatGPT, 2 Jan 2027 (docs/tasks/PW20_REVIEW_AND_CONTINUATION_2027-01-02.md); its findings: s7.
 
 ## 1. What is there
 Four slots under a break: KICK 1, KICK 2, SNARE 1, SNARE 2. They belong to the instrument. The hit itself starts them.
@@ -78,4 +78,20 @@ All of it was run on the corrected source, 2 January.
 
 In order, with no ALIGN before the hit, at the break's own pitch, the two are within 0.0002.
 
-**FX dots (NEW-124):** a digit's ink isn't in the middle of its own width, and that differs between systems. The dots now go by the ink: 0.02 to 0.04 of a pixel off on Linux, 0.22 at worst (limit 0.45, unchanged).
+**FX dots (NEW-124):** a digit's ink isn't in the middle of its own width, and that differs between systems. The dots now go by the ink: 0.02 to 0.04 of a pixel off on Linux, 0.22 at worst (limit 0.45, unchanged). On the Mac 17 of 18 places now pass; one doesn't (s8).
+
+## 8. Delivered: one Mac studio build
+Authorised by Jamie, 2 Jan 2027, 00:12. One run, no retry, 29 minutes. **An owner studio build, not a validated release.**
+
+| | |
+|---|---|
+| Run | [53233163186](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/53233163186), `integration/pw9-mac` `b0d00d9`, source `pw/pw20` `86f8236` |
+| Version | 1.01.0-pw.20, Apple Silicon |
+| Disk image | TwistedTracker-macOS.dmg, 43,354,183 bytes, SHA-256 `ec3d84ff540032730e2e9387b3d759e9b504c0396d96037c4c6dc39de1641116`. GitHub keeps it until 2 April 2027 |
+| Passed on the Mac | Project files and installer checks; the eight engine suites asked for, `engine.pw20` with them; 11 of 12 interface sections, `pw20Layers` with them; signature; start-up, also out of the disk image |
+| **Not passed** | `pw19Cells`, 1 of 18: at 1180 x 743 with FX2 and VIEW 1/2 a dot is 0.49 of a pixel beside its character, limit 0.45. PW.19 had two such places, this one not among them. Cause not known; NEW-124 stays open. Named in the disk image |
+| Not run on a Mac | The whole interface test, the other engine suites (all passed on Linux); MIX through a real AU or VST3 effect: Jamie's check 8 |
+
+**Workflow:** PW.19's studio recipe, with `pw20Layers`, `engine.pw20` and one more reason to stop (live layers in a song file); the change is in `b0d00d9`. Claude hasn't opened the disk image: the run did. Evidence: evidence/pw20_2027-01-01/mac_run_53233163186/.
+
+PW.19 and RC1 stay as ways back. Jamie's checks are a page to tick: ten new ones and the ten still open from PW.19 (its SAVE NEW check is part of check 10 now). Next: PW21_PROPOSAL.md.

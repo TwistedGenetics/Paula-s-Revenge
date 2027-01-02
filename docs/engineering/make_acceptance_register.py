@@ -7,7 +7,7 @@ def accepted(x): return x['owner_confirmation'].lower().startswith(('passed', 'c
 OUT = {'Rejected with justification', 'Deferred', 'Blocked', 'Not reproducible', 'Triaged', 'Reproduced', 'Closed'}
 WAIT = [k for k, x in D.items() if not accepted(x) and x['status'] not in OUT]
 # where it was last proved on a Mac: the whole native test (PW.8's 2370 / 2370, or PW.9's), or only its own sections in a studio build, or not yet
-PART = {'PF-007', 'PF-013'}; NONE = {'PF-087', 'PF-088', 'PG-049', 'PG-050'}
+PART = {'PF-007', 'PF-013'}; NONE = {'PF-087', 'PF-088', 'PG-049', 'PG-050', 'PF-089', 'PF-090'}
 def is_(x, w): return x['owner_confirmation'].startswith(w)
 SUP = [k for k, x in D.items() if is_(x, 'Superseded by the owner')]; ENG = [k for k, x in D.items() if is_(x, 'Engineering check')]
 WAIT = [k for k in WAIT if k not in SUP + ENG]
@@ -23,6 +23,8 @@ PAGES = [
   ('The block list: names, lengths, CLEAR', 'PG-001 PG-002 PF-039'), ('Sections and markers', 'PG-003 PF-006'), ('Names are easy to type', 'PG-004 PG-006'), ('The arranger: moving, copying, pasting', 'PG-005 PF-001 PF-002 PG-009 PF-014 PF-017'), ('Unused blocks and instruments can be cleared out', 'PF-015 PF-016'), ('A block used elsewhere is marked', 'PG-039')]),
  ('New since RC1 (PW.19)', [
   ('ANTI-CLICK on one instrument, beside POLY: OFF on drums, 1 or 2 MS on a bass', 'PF-087'), ('BREAK LAB: slices, groove, layer, pattern, into the song', 'PF-088'), ('VIEW as a list, its pages by mouse and key', 'PG-049'), ('The FX columns: dots, characters and cursor in line', 'PG-050')]),
+ ('New since RC1 (PW.20 and PW.21)', [
+  ('BREAK LAB: your own kicks and snares live under a break; DRY and MIX', 'PF-089'), ('Synths: ENV START and OSC PHASE', 'PF-090')]),
  ('Top of the window', [
   ('PLAY, STOP and SPACE do what you expect', 'PG-011 PG-012'), ('SONG, BLOCK, STOP, EDIT, LOOP and FOLLOW together at the top', 'PG-040 PG-046'), ('The clock; no song name in the title bar; an open list is not crossed by the blue line', 'PF-056 PG-035 PG-032')]),
  ('Samples and instruments', [

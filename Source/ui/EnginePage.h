@@ -18,11 +18,13 @@
 #include "Widgets.h"
 #include "ModDrop.h"
 
+struct Ui2Test;   // (tools/gui_audit/ui2_test.cpp)
 namespace prv::ui
 {
 class PixList;
 class EnginePage : public juce::Component
 {
+    friend struct ::Ui2Test;
 public:
     explicit EnginePage (PaulaProcessor&);
     ~EnginePage() override;
@@ -73,6 +75,7 @@ private:
     std::vector<std::pair<juce::String, juce::String>> genTabNames;
   public:
     int tabCount() const { return (int) genTabNames.size(); }                 // (tests)
+    LeverSwitch* leverFor (int param) const { for (const auto& rw : rows) if (rw.param == param && rw.lever) return rw.lever.get(); return nullptr; }   // (tests)
     PixSlider* sliderFor (int param) const { for (const auto& rw : rows) if (rw.param == param && rw.slider) return rw.slider.get(); return nullptr; }   // (tests)
     PixButton* tabButton (int k) { return k >= 0 && k < (int) genTabs.size() ? genTabs[(size_t) k].get() : nullptr; }
   private:
@@ -161,8 +164,9 @@ private:
     void updateToneButtons();
     void updateHelixButtons();                    // (their names: the table each plays)
     int helixOscBox (const Box& b) const;          // HELIX: 0 / 1 for OSC A / B's box, else -1
-    PixButton pageBtn[3] { PixButton ("GRAINS", true), PixButton ("LFOS + FILTER", true), PixButton ("MORPH", true) };   // (the third: ROM's MORPH FILTER, page 3)
+    PixButton pageBtn[4] { PixButton ("GRAINS", true), PixButton ("LFOS + FILTER", true), PixButton ("MORPH", true), PixButton ("SOURCE", true) };   // (the third: ROM's MORPH FILTER, page 3)
     int pageShown = 0;
+    bool grainPages = false;            // (NEW-127: GRANULAR's sound and SOURCE on a page of their own, only where the controls are too small beside them)
     bool subPages = false, relayout = false;   // (SUB: on two pages only when it doesn't all fit - BEAT's rows on)
   public:
     void showPage (int);

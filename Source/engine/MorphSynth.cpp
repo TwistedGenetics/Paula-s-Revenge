@@ -104,6 +104,9 @@ const std::vector<SynthParam>& morphSynthParams()
         { "PITCH TIME", pt, 5, 2000, 100,  1, "MS", "" },
         { "FEEDBACK",  sp, 0, 95, 0,       0, "AUTO%", "" },
         { "WIDTH",     sp, 0, 150, 100,    0, "%",  "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", en, 0, 1, 0, 3, "", "AS NOW|LEGATO" },
+        { "OSC PHASE", os, 0, 2, 0, 3, "", "AS NOW|RUN ON|RESTART" },
     };
     return ps;
 }
@@ -209,11 +212,20 @@ void MorphSynth::startVoice (int key, float pitch, int vel)
     v.order = ++orderCount;
 }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kMorphKey);   // (PW.21)
+    static_assert (kStart.env == (int) msyn::EnvStart && kStart.phase == (int) msyn::Count - 1);
+}
+
 void MorphSynth::handle (const Event& e)
 {
     if (e.type == 3) { bend = (float) (e.note - 8192) / 8192.0f * (float) bendRange; return; }
     if (e.type == 2) { for (auto& v : voices) if (v.stage != 0) { v.gate = false; v.stage = 3; v.mstage = 3; } return; }
     if (e.type == 1) { for (auto& v : voices) if (v.key == e.note && v.gate) { v.gate = false; if (v.stage != 0) { v.stage = 3; v.mstage = 3; } } return; }
+    // (PW.21) ENV START LEGATO: the new voices take over the envelopes of the note before; OSC PHASE: RUN ON from where its waves are, or RESTART
+    Voice was; const bool takes = synthstart::envOf (kStart, p[msyn::EnvStart]) == synthstart::Env::Legato && synthstart::takeOver (voices, sr, was); const auto ph = synthstart::phaseOf (kStart, p[msyn::OscPhase]);
+    for (const auto& v : voices) if (orderCount > 0 && v.order == orderCount) { lastPh1 = v.ph1; lastPh2 = v.ph2; lastSub = v.phSub; }
     for (auto& v : voices) if (v.key == e.note && v.stage != 0 && ! v.fading) v.fading = true;
     const auto& chord = chordOf ((int) std::lround (p[msyn::Chord]));
     int freeCount = 0;
@@ -225,7 +237,17 @@ void MorphSynth::handle (const Event& e)
         if (oldest == nullptr) break;
         oldest->fading = true; ++freeCount;
     }
-    for (int iv : chord) startVoice (e.note, (float) (e.note + iv), e.vel);
+    for (int iv : chord)
+    {
+        startVoice (e.note, (float) (e.note + iv), e.vel); if (ph == synthstart::Phase::AsNow && ! takes) continue;
+        for (auto& v : voices) if (v.order == orderCount)
+        {
+            if (ph == synthstart::Phase::RunOn || (takes && ph == synthstart::Phase::Restart)) { v.ph1 = lastPh1; v.ph2 = lastPh2; v.phSub = lastSub; }
+            else if (ph == synthstart::Phase::Restart) for (int o = 0; o < 5; ++o) { v.ph1[(size_t) o] = synthstart::restartAt (o); v.ph2[(size_t) o] = synthstart::restartAt (o + 5); }
+            if (takes) { v.env = was.env; v.stage = was.stage == 1 ? 1 : 2; v.menv = was.menv; v.mstage = was.mstage == 3 ? 2 : was.mstage; v.penv = was.penv; v.join = 0; }
+            break;
+        }
+    }
     lastNote = (float) e.note;
 }
 
@@ -269,6 +291,7 @@ float MorphSynth::osc (int wave, std::array<double, 5>& ph, double hz, float pw)
 void MorphSynth::renderVoice (Voice& v, float lfo, float& outL, float& outR)
 {
     if (v.stage == 0 && ! v.fading) return;
+    synthstart::count (v);
     // (v0.84) pitch: the PITCH envelope, GLIDE
     v.penv *= (float) std::exp (-1.0 / std::max (1.0, p[msyn::PitchTime] * 0.001 * sr * 0.3));
     if (v.glideOff != 0.0f) { v.glideOff *= (float) std::exp (-1.0 / std::max (1.0, p[msyn::Glide] * 0.001 * sr * 0.3)); if (std::abs (v.glideOff) < 0.002f) v.glideOff = 0; }
@@ -310,10 +333,11 @@ void MorphSynth::renderVoice (Voice& v, float lfo, float& outL, float& outR)
 
     const float vs = p[msyn::VelSens] * 0.01f;
     float amp = v.env * (1.0f - vs + vs * v.vel);
+    if (v.join < 1.0f) amp *= synthstart::comingUp (v, sr);
     if (v.fading)
     {
         v.fade -= (float) (1.0 / (0.004 * sr));
-        if (v.fade <= 0.0f) { v = Voice {}; return; }
+        if (v.fade <= 0.0f) { if (v.order == orderCount) { lastPh1 = v.ph1; lastPh2 = v.ph2; lastSub = v.phSub; } v = Voice {}; return; }
         amp *= v.fade;
     }
     const float share = 1.0f / std::sqrt ((float) chordOf ((int) std::lround (p[msyn::Chord])).size());

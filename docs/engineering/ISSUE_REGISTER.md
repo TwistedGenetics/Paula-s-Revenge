@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **125**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **130**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 162 |
+| CONFIRMED | 167 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **125**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 58 |
+| CORRECTED | 63 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -225,6 +225,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-122](#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-126](#new-126) | PAD: a 13th note at once takes a voice without a fade, and can click | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-128](#new-128) | A song with a stretched sample couldn't be saved: SAVE, SAVE AS, the autosave and project folders refused it (IT READS BACK DIFFERENTLY) | H | CONFIRMED | G1 | CORRECTED |
+| [NEW-129](#new-129) | A song that only automates ENV START or OSC PHASE wasn't marked for PW.21, so PW.20 would have dropped that silently | M | CONFIRMED | G1 | CORRECTED |
+| [NEW-130](#new-130) | MIX: stopping the preview threw the ringing echoes of the instrument's effects onto another track at once | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-127](#new-127) | GRANULAR's dials can't be read in the smallest window (1040 x 681) while the modulation panel is open | L | CONFIRMED | G3 | CORRECTED |
 | [NEW-124](#new-124) | On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45 | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-125](#new-125) | Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-123](#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | G2 | CORRECTED |
@@ -1933,13 +1938,53 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Evidence:** ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.
 - **Plan:** It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.
 
+## NEW-126
+
+**PAD: a 13th note at once takes a voice without a fade, and can click** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/PadSynth.cpp startVoice`
+- **Evidence:** Found by engine.pw21's click check, 2 Jan 2027, in every build. PAD has 12 voices and long releases: a roll of more than 12 notes reaches it. The other synths fade the voice they take in 4 ms; PAD's comment says it does, its code doesn't.
+- **Plan:** STEAL on PAD's SPACE page, 2 Jan 2027: AS NOW cuts as it always did, so saved songs are the same to the bit; FADE lets the old note go in 4 ms, beside the new one, which isn't touched. Four such notes at most, no allocation. engine.pw21.
+
+## NEW-128
+
+**A song with a stretched sample couldn't be saved: SAVE, SAVE AS, the autosave and project folders refused it (IT READS BACK DIFFERENTLY)** · priority H · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/AutosaveFile.h sameShape; Source/SongFile.cpp writeSong; Source/engine/StretchSync.cpp`
+- **Evidence:** Every build since NEW-021 (f80e4b4), RC1, PW.19 and PW.20 among them. Found by way of the MPC edition's own correction. The file rightly holds the original sample; the check after writing compared it with the stretched one that plays, found another length and refused. The last good file was never touched.
+- **Plan:** What is saved and what it is compared with are now the same: the original with its stretch settings (stretch::saved). One that was edited since is saved as it plays, STRETCH off. engine.pw21: reproduced first, then right (CLASSIC and AKAIZER, mono and stereo, two pitches, five rounds, a failed save at every step). ui2_test pw21Stretch: SAVE, SAVE AS, PROJECT FOLDER, COLLECT ALL & SAVE, each opened again. The MPC's code wasn't copied.
+
+## NEW-129
+
+**A song that only automates ENV START or OSC PHASE wasn't marked for PW.21, so PW.20 would have dropped that silently** · priority M · CONFIRMED · gate G1 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/Song.h setsSynthStart; Source/engine/SynthStart.h isSwitch; Source/ui/AutomationPanel.cpp`
+- **Evidence:** ChatGPT's review of PW.21, 2 Jan 2027. Never in a delivered build.
+- **Plan:** Lanes, V / J and L Q H W that point at them ask for SYST too; no other song's file changes. Defined as switches: the nearest choice, read as a note starts, never moved by modulation; their lanes begin as POINTS. engine.pw21, ui2_test pw21Grain.
+
+## NEW-130
+
+**MIX: stopping the preview threw the ringing echoes of the instrument's effects onto another track at once** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/engine/Player.cpp feedOff, ringBack`
+- **Evidence:** Found while checking ChatGPT's point on PW.21, 2 Jan 2027: the instrument's bus went back to its earlier track the moment the preview stopped. In PW.20.
+- **Plan:** They ring out where they were heard; after four seconds of silence the bus goes back. A note of the song takes it at once, as always. No second copy of an effect or plug-in. engine.pw20.
+
+## NEW-127
+
+**GRANULAR's dials can't be read in the smallest window (1040 x 681) while the modulation panel is open** · priority L · CONFIRMED · gate G3 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/EnginePage.cpp layoutPolar`
+- **Evidence:** Seen in PW.21's pictures, 2 Jan 2027. All three of its pages, those without a new control too: the sound across its top leaves no room. At 1180 x 743 and up it fits. Folding the modulation panel (-) gives the room back.
+- **Plan:** Where a page has no room under the sound, the sound and SOURCE have a page of their own (key SOURCE), 2 Jan 2027. Every dial is then 48 pixels or more. Where there is room nothing changed. ui2_test pw21Grain, five window sizes.
+
 ## NEW-124
 
 **On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
 - **Location (verified):** `Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells`
 - **Evidence:** PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.
-- **Plan:** The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. The next Mac build confirms it or not (pw19Cells).
+- **Plan:** The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. On the Mac (run 53233163186) 17 of 18. The one left (1180 x 743, VIEW 1/2) was the check's own fault: it took the background from the line it measured, and there that point is inside the digit. It takes it from the empty line now: 18 of 18 on Linux, 0.04 at most, the limit unchanged. The app's drawing wasn't touched for it (PW.21).
 
 ## NEW-125
 

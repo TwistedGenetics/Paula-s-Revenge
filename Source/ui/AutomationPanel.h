@@ -103,6 +103,7 @@ private:
     Tool tool = Tool::Edit;
     Snap snap = Snap::Lines;
     AutoShape newShape = AutoShape::Lines;
+    bool switchAt (int target, int param) const;   // (PW.21)
     juce::Rectangle<float> graph, header, searchArea;
     juce::Point<float> readoutAt;
     int shownBlock = -1, shownTrack = -1;

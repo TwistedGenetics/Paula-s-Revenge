@@ -16,6 +16,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include "Oversample.h"
 #include <array>
 #include <vector>
@@ -32,7 +33,7 @@ namespace acid
              AccentDecay, SoftAttack, SweepSpeed, AmpDecay, Release,
              FilterTrack, FilterFm, ResBass,
              SlideTime, SlideMode,
-             Muffler, Drive, SubOsc, VelSens, Level, Count };
+             Muffler, Drive, SubOsc, VelSens, Level, EnvStart, OscPhase, Count };   // (the last two PW.21: SynthStart.h)
     enum WaveKind { Saw = 0, Square };
     enum SlideKind { Overlap = 0, Tied };
 }
@@ -93,6 +94,7 @@ private:
     double ph = 0, subPh = 0;
     float meg = 0, megDecay = 0;      // the filter's envelope
     float accEnv = 0, sweep = 0;      // the accent's envelope, and the sweep it charges
+    synthstart::Down ampDown; float oscWas = 0, oscStep = 0; int oscLeft = 0;   // (PW.21: FROM ZERO's way down; RESTART: the wave it jumped from, gone in a millisecond)
     float ampEnv = 0; int ampStage = 0;   // 1 attack, 2 decay / hold, 3 release
     float attackRate = 1;
     float cutoffHz = 500;

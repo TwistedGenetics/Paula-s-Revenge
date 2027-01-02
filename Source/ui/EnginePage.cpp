@@ -56,7 +56,7 @@ EnginePage::EnginePage (PaulaProcessor& p) : proc (p)
     for (auto* c : { &prevPresetBtn, &nextPresetBtn }) { c->setWantsKeyboardFocus (false); c->setMouseClickGrabsKeyboardFocus (false); }
     for (auto* c : { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &prevPresetBtn, &nextPresetBtn }) addAndMakeVisible (c);
     // (Beta 2) the page's own keys - play, options, presets, close, the tabs - are the host's under HERITAGE
-    for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &pageBtn[0], &pageBtn[1], &pageBtn[2],
+    for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &optionsBtn, &closeBtn, &presetsBtn, &pageBtn[0], &pageBtn[1], &pageBtn[2], &pageBtn[3],
                                                              &drumHalf[0], &drumHalf[1], &drumHalf[2] })
         c->getProperties().set ("prvHost", true);
     for (int h = 0; h < 3; ++h)
@@ -79,10 +79,10 @@ EnginePage::EnginePage (PaulaProcessor& p) : proc (p)
         addChildComponent (toneBtn[t]);
         addChildComponent (sampleBtn[t]);
     }
-    for (int k = 0; k < 3; ++k)
+    for (int k = 0; k < 4; ++k)
     {
         pageBtn[k].setClickingTogglesState (false);
-        pageBtn[k].onClick = [this, k] { closeRomBrowser (true); showPage (k == 2 ? 3 : k); };
+        pageBtn[k].onClick = [this, k] { closeRomBrowser (true); showPage (k >= 2 ? k + 1 : k); };
         addChildComponent (pageBtn[k]);
     }
     romFolderBtn.onClick = [this] { showRomFolderMenu(); };
@@ -900,6 +900,9 @@ void EnginePage::build()
                 const auto names = choiceList (q);
                 range = names.size() <= 8 ? juce::StringArray (names.data(), (int) names.size()).joinIntoString (" / ")
                                           : juce::String ((int) names.size()) + " settings: " + names.front() + ", " + names[1] + ", " + names[2] + " ... " + names.back();
+                if (juce::String (q.name) == "ENV START") for (const auto& nm : names) range += nm == "FROM ZERO" ? "\nFROM ZERO: each new note's envelope starts at nothing" : nm == "LEGATO" ? "\nLEGATO: notes that overlap, or follow at once, carry on with it" : "\nAS NOW: as this synth always did";   // (PW.21)
+                if (juce::String (q.name) == "STEAL") range += "\nPAD plays 12 notes at once. One more takes the oldest's voice:\nAS NOW: cut off, as it always was\nFADE: it goes in 4 ms, without a click";
+                if (juce::String (q.name) == "OSC PHASE") for (const auto& nm : names) range += nm == "RUN ON" ? "\nRUN ON: the waves go on from note to note" : nm == "RESTART" ? "\nRESTART: every new attack starts them at the same place" : "\nAS NOW: as this synth always did";
             }
             else range = juce::String (q.text (q.min)) + " to " + juce::String (q.text (q.max)) + "   (default " + juce::String (q.text (q.def)) + ")";
             const juce::String learn = "Right-click: automate it, or give it to knob A-D / a track's AUTO";
@@ -1063,7 +1066,7 @@ void EnginePage::tick()
 void EnginePage::showPage (int k)
 {
     if (! genTabNames.empty()) pageShown = 10 + juce::jlimit (0, (int) genTabNames.size() - 1, k >= 10 ? k - 10 : k);   // (v0.81: tabs of its own)
-    else pageShown = k == 3 && (shownKey == kRomKey || shownKey == kGrainKey) ? 3 : juce::jlimit (0, 1, k);   // (3: ROM's MORPH FILTER, GRANULAR's AMP + FX)
+    else pageShown = k == 4 && shownKey == kGrainKey && grainPages ? 4 : k == 3 && (shownKey == kRomKey || shownKey == kGrainKey) ? 3 : juce::jlimit (0, 1, k);   // (3: ROM's MORPH FILTER, GRANULAR's AMP + FX)
     resized();
     repaint();
 }
@@ -1180,6 +1183,7 @@ void EnginePage::layoutPolar()
     const auto& T = modern::live();
     const int gap = T.si (6), kh = T.si (29);
     auto width = [&] (const juce::String& s) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (T.label (P::css (13)), s.toUpperCase()) + T.s (21)); };
+    const int askedPage = pageShown;
     lastFit = true; polarHost = -1; polarGraph = {};
     for (auto& pb : padLoadBtn) pb.setVisible (false);
     for (auto& tb : toneBtn) tb.setVisible (false);
@@ -1207,6 +1211,7 @@ void EnginePage::layoutPolar()
         pageBtn[0].setButtonText (rom ? "TONES" : mp ? "MORPH" : ac ? "303" : gr ? "GRAINS" : "SOUND");
         pageBtn[1].setButtonText (sub ? "OSC 2 + DRIVE" : rom ? "SOUND + FILTER" : mp ? "AMP + SPACE" : ac ? "DEVIL FISH" : gr ? "LFOS + FILTER" : "HOOVER + FILTER");
         pageBtn[2].setButtonText (gr ? "AMP + FX" : "MORPH");
+        if (gr && grainPages) tabs.push_back ({ &pageBtn[3], 4 }); else if (pageShown == 4) pageShown = 0;
         for (int k = 0; k < (rom || gr ? 3 : 2); ++k) tabs.push_back ({ &pageBtn[k], k == 2 ? 3 : k });
     }
     std::vector<PixButton*> extras;
@@ -1296,10 +1301,12 @@ void EnginePage::layoutPolar()
     {
         // GRANULAR: the sound it reads across the top, its SOURCE beside it
         for (auto& b : boxes) if (b.page == 2) src = &b;
-        auto band = r.removeFromTop (juce::jlimit (T.si (112), T.si (210), juce::roundToInt ((float) r.getHeight() * 0.42f))); r.removeFromTop (gap);
+        const bool mine = ! grainPages || pageShown == 4;
+        auto band = grainPages ? r : r.removeFromTop (juce::jlimit (T.si (112), T.si (210), juce::roundToInt ((float) r.getHeight() * 0.42f))); if (! grainPages) r.removeFromTop (gap);
         auto sa = band.removeFromRight (juce::jlimit (T.si (260), std::max (T.si (260), band.getWidth() / 2), T.si (420))); band.removeFromRight (gap);
-        waveArea = band.toFloat();
-        if (src != nullptr)
+        waveArea = mine ? band.toFloat() : juce::Rectangle<float>(); loadSampleBtn.setVisible (mine);
+        if (! mine && src != nullptr) { src->area = {}; for (int ri : src->rowIndex) hide (rows[(size_t) ri], false); }
+        if (mine && src != nullptr)
         {
             src->area = sa.toFloat();
             auto in = sa.withTrimmedTop (T.si (31)).reduced (T.si (9), 0).withTrimmedBottom (T.si (8));
@@ -1320,7 +1327,7 @@ void EnginePage::layoutPolar()
     {
         if (shownKey == kPadKey && vals.size() >= (size_t) pad::Count)
         {
-            if (rw.param < pad::SampleBase) return false;
+            if (rw.param < pad::SampleBase || rw.param >= pad::EnvStart) return false;   // (PW.21: the last two are the whole synth's)
             return std::lround (vals[(size_t) pad::p ((rw.param - pad::SampleBase) / pad::PerSample, pad::Wave)]) != pad::Sample;
         }
         if (shownKey == kHelixKey)
@@ -1361,6 +1368,18 @@ void EnginePage::layoutPolar()
     }
     auto plan = P::planModules (r.toFloat(), specs, T, (float) gap);
     if (! plan.fits && polarHost >= 0) { specs[(size_t) polarHost].graph = 0; polarHost = -1; plan = P::planModules (r.toFloat(), specs, T, (float) gap); }   // (last of all, its picture goes)
+    auto everyPageFits = [&]
+    {
+        for (int pg : { 0, 1, 3 })
+        {
+            std::vector<P::ModuleSpec> sp;
+            for (auto& b : boxes) if (&b != src && (b.page == pg || b.page == -1)) { P::ModuleSpec m; for (int ri : b.rowIndex) { auto& rw = rows[(size_t) ri]; if (rw.slider || rw.lever) ++m.cells; else { m.extra += lineH; m.minW = T.s (190); } } sp.push_back (m); }
+            if (! P::planModules (r.toFloat(), sp, T, (float) gap).fits) return false;
+        }
+        return true;
+    };
+    // (NEW-127) GRANULAR where a page has no room under the sound: the sound and its SOURCE have a page of their own, on every one of its pages
+    if (shownKey == kGrainKey && ! grainPages && ! relayout && ! everyPageFits()) { grainPages = relayout = true; pageShown = askedPage; layoutPolar(); relayout = false; return; }
     // SUB with BEAT's settings on in a small window: OSC 2, 808 DROP and DRIVE on a second page
     if (! plan.fits && shownKey == kSubKey && ! generic && ! subPages && ! relayout) { subPages = relayout = true; layoutPolar(); relayout = false; return; }
     lastFit = plan.fits;
@@ -1406,7 +1425,7 @@ void EnginePage::resized()
 
 void EnginePage::resizedInner()
 {
-    if (! relayout) subPages = false;
+    if (! relayout) subPages = grainPages = false;
     layoutPolar();
 }
 

@@ -50,6 +50,9 @@ const std::vector<SynthParam>& acidSynthParams()
         { "SUB",         "OSCILLATOR", 0, 100, 0,        0, "%",  "" },
         { "VELOCITY",    "OUTPUT",     0, 100, 0,        0, "%",  "" },
         { "LEVEL",       "OUTPUT",     0, 100, 75,       0, "%",  "" },
+        // (PW.21, SynthStart.h: always the last ones)
+        { "ENV START", "DEVIL FISH ENVELOPES", 0, 1, 0, 3, "", "AS NOW|FROM ZERO" },
+        { "OSC PHASE", "DEVIL FISH ENVELOPES", 0, 1, 0, 3, "", "AS NOW|RESTART" },
     };
     return ps;
 }
@@ -150,6 +153,12 @@ void AcidSynth::releaseGate()
     lastOffAt = sampleNow;
 }
 
+namespace
+{
+    constexpr auto kStart = *synthstart::whereFor (kAcidKey);   // (PW.21)
+    static_assert (kStart.env == (int) acid::EnvStart && kStart.phase == (int) acid::Count - 1);
+}
+
 void AcidSynth::startNote (int note, int velocity, bool slide, int line)
 {
     key = note;
@@ -167,6 +176,9 @@ void AcidSynth::startNote (int note, int velocity, bool slide, int line)
         if (acc) { accEnv = 1.0f; ++accentCount; }
         return;
     }
+    // (PW.21) not a slide: OSC PHASE RESTART starts the waves at their zero (from silence the filter at rest too: it stands still while nothing plays, and would begin with the last note's), ENV START FROM ZERO the amp's envelope. What was there goes in a few milliseconds, the new attack is as it is set
+    if (synthstart::phaseOf (kStart, p[acid::OscPhase]) == synthstart::Phase::Restart) { if (ampEnv > 1.0e-4f || ampDown.on()) oscLeft = -std::max (1, (int) (0.001 * sr)); else { s[0] = s[1] = s[2] = s[3] = fbHp = 0; oscLeft = 0; } ph = synthstart::restartAt (0); subPh = 0; }
+    if (synthstart::envOf (kStart, p[acid::EnvStart]) == synthstart::Env::FromZero) { ampDown.from (ampEnv, sr); ampEnv = 0; }
     pitch = target;
     accented = acc;
     if (acc) ++accentCount;
@@ -239,7 +251,7 @@ void AcidSynth::renderHi (float* dst, int n)
     {
         while (ev < events.size() && events[ev].offset <= i) handle (events[ev++]);
         float out = 0.0f;
-        if (ampStage != 0 || ampEnv > 1.0e-6f)
+        if (ampStage != 0 || ampEnv > 1.0e-6f || ampDown.on())
         {
             // pitch, with the slide's glide
             pitch += (target - pitch) * glide;
@@ -258,6 +270,8 @@ void AcidSynth::renderHi (float* dst, int n)
                 subPh += dt * 0.5; subPh -= std::floor (subPh);
                 x += subAmt * 0.7f * (subPh < 0.5 ? 1.0f : -1.0f);
             }
+            if (oscLeft != 0) { if (oscLeft < 0) { oscLeft = -oscLeft; oscStep = oscWas - x; } x += oscStep * (float) (oscLeft / std::max (1.0, 0.001 * sr)); --oscLeft; }   // (PW.21: RESTART)
+            oscWas = x;
             // the envelopes: the MEG, the accent and its sweep
             meg *= megDecay;
             accEnv *= accFall;
@@ -295,7 +309,7 @@ void AcidSynth::renderHi (float* dst, int n)
                 case 3: ampEnv *= relFall; if (ampEnv < 1.0e-6f) { ampEnv = 0; ampStage = 0; } break;
                 default: break;
             }
-            float gain = ampEnv * (1.0f + (accented ? accAmt * sweep * 0.9f : 0.0f));
+            float gain = ampDown.with (ampEnv) * (1.0f + (accented ? accAmt * sweep * 0.9f : 0.0f));
             gain *= 1.0f - velSens * (1.0f - vel);
             out = y4 * gain * (1.0f + k * 0.18f);
             lastOut = out;

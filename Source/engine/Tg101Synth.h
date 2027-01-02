@@ -17,6 +17,7 @@
 #include "BuiltinSynths.h"
 
 #include "PluginSynth.h"
+#include "SynthStart.h"
 #include "Oversample.h"
 #include <array>
 #include <vector>
@@ -35,7 +36,7 @@ namespace tg101
              LfoRate, LfoWave, LfoSync,
              PortaMode, PortaTime,
              ArpMode, ArpRate, ArpOct, ArpGate, ArpHold,
-             VelSens, Drive, Level, Count };
+             VelSens, Drive, Level, EnvStart, OscPhase, Count };   // (the last two PW.21: SynthStart.h)
     enum PwmSrc { PwmLfo = 0, PwmManual, PwmEnv };
     enum SubKind { SubOct1 = 0, SubOct2, SubPulse2 };
     enum Trig { TrigGateTrig = 0, TrigGate, TrigLfo };
@@ -89,7 +90,7 @@ private:
     Decimator dec;
     void renderHi (float* out, int n);
     void handle (const Event&);
-    void play (int note, bool legato);   // a note starts (or the arpeggio's step)
+    void play (int note, bool legato, bool newNote = true);   // a note starts (or the arpeggio's step)
     void stop();                         // the gate closes
     // keys and the arpeggio
     NoteStack held;               // keys down, oldest first
@@ -106,6 +107,8 @@ private:
     int   flip = 0;                      // the sub's flip-flops: counts the VCO's cycles (0..3)
     float env = 0; int envStage = 0;     // 1 attack, 2 decay, 3 sustain, 4 release
     int   envStartCount = 0;
+    synthstart::Down envDown; float oscWas = 0, oscStep = 0; int oscLeft = 0;   // (PW.21, as ACID's)
+    long long now = 0, offAt = -1000000; int offStage = 0;   // (when the gate shut, and where the envelope was: LEGATO)
     float vcaGate = 0;                   // VCA GATE: on / off, smoothed over a millisecond
     double lfoPh = 0; float lfoOut = 0, lfoRand = 0, lfoNoise = 0;
     uint32_t seed = 0x1234567u;

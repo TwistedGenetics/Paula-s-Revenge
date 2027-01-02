@@ -105,7 +105,7 @@ public:
 
 private:
     PaulaProcessor& proc;
-    std::array<juce::Rectangle<float>, kLayerSlots> card {}; juce::Rectangle<float> slotBox, slotHead, slotWave, strip, flow, peakAt; float peak = 0.0f; bool feeding = false; int fedTrack = -1, fedTempo = 0, fedSpeed = 0;
+    std::array<juce::Rectangle<float>, kLayerSlots> card {}; juce::Rectangle<float> slotBox, slotHead, slotWave, strip, flow, peakAt; float peak = 0.0f; bool feeding = false; int fedShared = -1 /* (PW.21: the track that has its effects) */, fedTrack = -1, fedTempo = 0, fedSpeed = 0;
     void setUpLayers(); void refreshLayers(); void paintLayers (juce::Graphics&); juce::Colour slotColour (int slot) const { return kindColour (layerSlotKind (slot)); }
     std::shared_ptr<const BreakLayers> heardLayers();   // as they are auditioned: SOURCE none, a solo alone, SELECTED alone without the break
     int  playPos() const { return feeding ? proc.player.uiFeedPos.load() : proc.previewPos.load(); }

@@ -260,6 +260,11 @@ void BreakPage::tick()
     if (build != nullptr && build->finished()) takeBuild(); if (hear != nullptr && hear->finished()) takeHear();
     if (hear == nullptr && playPos() < 0 && hearing != Hearing::None) { feeding = false; hearing = Hearing::None; refresh(); repaint(); }   // (also when the song was stopped: a MIX preview stops with it)
     if (feeding && hearing == Hearing::Pattern) if (const float p = proc.player.uiFeedPeak.load(); p != peak) { peak = p; repaint (peakAt.getSmallestIntegerContainer()); }   // (PW.20: MIX is played live, so its PEAK is what has been heard since it started)
+    // (PW.21, the review's finding A) the song plays this instrument on another track as well: its effects stay that track's, and the preview is heard there. Said, with the ways round it
+    if (const int sh = feeding && hearing == Hearing::Pattern ? proc.player.uiFeedShared.load() : -1; sh != fedShared)
+    {
+        fedShared = sh; repaint(); if (sh >= 0) { const auto t = "TRACK " + juce::String (sh + 1); status (t + " PLAYS THIS INSTRUMENT TOO, SO THE PREVIEW IS HEARD THROUGH " + t + "'S MIXER STRIP - TO HEAR IT ON ITS OWN: STOP THE SONG, PRESS DRY, OR PREVIEW A COPY OF THE INSTRUMENT"); }
+    }
     const int pos = playPos(); if (feeding && hearing == Hearing::Pattern && ! renew) { int t = 0, s = 0; songTempo (t, s); if (t != fedTempo || s != fedSpeed || proc.editorState.track != fedTrack) { renew = true; renewIn = 3; } }   // (the song's tempo, or another track: made for it)
     if (renew && --renewIn <= 0) { renew = false; if (hearing == Hearing::Pattern && ! isMouseButtonDownAnywhere()) playPattern(); else if (hearing == Hearing::Pattern) { renew = true; renewIn = 6; } }
     if (pos != lastPos && (hearing != Hearing::None || lastPos >= 0)) { repaint (wave.getSmallestIntegerContainer()); repaint (steps.getSmallestIntegerContainer()); } lastPos = pos;

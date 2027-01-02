@@ -583,7 +583,7 @@ void Player::forgetLines()
     for (auto& d : sampleAlign) d.forget();
     for (auto& d : instAlign) d.forget();
     for (auto& d : breakAlign) d.forget();
-    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; }
+    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; songOnTrack[i] = 0; ring[i].track = -1; }
     labLevel = 1;
 }
 
@@ -693,6 +693,7 @@ void Player::applyInstrumentModulation()
     for (const auto& is : mixerEngine.mods.instSets)
     {
         if (is.ins < 0 || is.ins >= kMaxInstruments) continue;
+        if (song != nullptr && synthstart::isSwitch (song->instruments[(size_t) is.ins].pluginKey, is.param)) continue;   // (PW.21: a switch: not with automation as its base either)
         int k = 0;
         while (k < n && ! (now[k].ins == is.ins && now[k].param == is.param)) ++k;
         if (k < n) { now[k].v += is.v; if (now[k].base < 0.0f) now[k].base = is.base; continue; }
@@ -1403,7 +1404,7 @@ void Player::triggerNoteInner (Voice& v, const Cell& cell, int ch)
     if (! letGo) startTail (v, ch >= 0 ? ch : (int) (&v - voices));   // (PB-008 study only: does nothing in the product)
     v.fadeOut = 0; v.fadeShape = 0; v.fadeCmd = false;
     monoTakeOver (v.instr, &v);   // (item 28: MONO - the instrument's notes on other tracks and the keys end)
-    if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = labStraight[v.instr] = labHeld[v.instr] = false; synthBySong[v.instr] = true; }   // (its inserts' output goes to this track; not a muted one)
+    if (ch < kMaxTracks && ! mute[ch].load (std::memory_order_relaxed)) { synthTrack[v.instr] = ch; synthDirect[v.instr] = labStraight[v.instr] = labHeld[v.instr] = false; synthBySong[v.instr] = true; songOn[v.instr] = chunkClock; songOnTrack[v.instr] = (int8_t) (ch + 1); }   // (its inserts' output goes to this track; not a muted one)
     if (ch >= 0 && ch < kMaxTracks) cvTrig[ch] = true;   // (CV SOURCES: an ENV starts)
     if (ch >= 0 && ch < kMaxTracks) { mixerEngine.allMods ([&] (auto& e) { e.noteOn (ch, (int) cell.note, (float) v.volume / 64.0f, v.instr); }); logNote ((int) cell.note, (float) v.volume / 64.0f); uiNotes[ch].fetch_add (1, std::memory_order_relaxed); }   // (MODULATION - item 32: AUTO by its instrument; the UI's note flash)
     if (ch >= 0 && ch < kMaxTracks) mixerEngine.noteHit (ch, v.instr);   // (Test Build 6, D7: a GATE's RETRIG / ONE-SHOT)
@@ -1554,12 +1555,35 @@ void Player::ease (float l, float r, int ch, int ins, double ms)
     const int n = std::max (1, (int) (sampleRate * ms / 1000.0)); eases[easeN++] = { l, r, n, n, ch, ins };
 }
 
+// (PW.21, the review's finding A) an instrument's effects have one way out. While the song itself plays it on another track, that track keeps it, and the preview is heard there too; the page says so
+int Player::feedShares() const
+{
+    if (feed == nullptr || mode == Mode::Stopped || song == nullptr || ! instChain[feed->instr]) return -1;
+    for (int c = 0; c < std::min (song->numTracks, kMaxTracks); ++c) if (c != feed->track && voices[c].active && voices[c].instr == feed->instr && ! mute[c].load (std::memory_order_relaxed)) return c;
+    const int c = songOnTrack[feed->instr] - 1;   // (between its notes as well, for four seconds: what rings in the effects is that track's)
+    return c >= 0 && c != feed->track && c < song->numTracks && ! mute[c].load (std::memory_order_relaxed) && chunkClock - songOn[feed->instr] < (int64_t) (4.0 * sampleRate) ? c : -1;
+}
+
 void Player::feedOff()
 {
+    uiFeedShared.store (-1, std::memory_order_relaxed);
     if (feed == nullptr) { uiFeedPos.store (-1, std::memory_order_relaxed); return; }
     ease (feedL, feedR, feed->track, feed->instr); feedL = feedR = 0.0f;
-    if (synthTrack[feed->instr] == feed->track && feedWas >= 0) { synthTrack[feed->instr] = feedWas; synthDirect[feed->instr] = feedWasDirect; }   // (its instrument goes where it went)
+    if (synthTrack[feed->instr] == feed->track && feedWas >= 0)   // (its instrument goes where it went: when its effects have rung out)
+    {
+        if (instChain[feed->instr] && (feedWas != feed->track || feedWasDirect)) ring[feed->instr] = { (int8_t) feed->track, (int8_t) feedWas, feedWasDirect, 0 };
+        else { synthTrack[feed->instr] = feedWas; synthDirect[feed->instr] = feedWasDirect; }
+    }
     feed = nullptr; feedRuns = false; feedTickN = 0; uiFeedPos.store (-1, std::memory_order_relaxed);
+}
+
+void Player::ringBack (int ins, int numSamples)
+{
+    auto& x = ring[ins]; if (x.track < 0) return;
+    if (synthTrack[ins] != x.track || synthDirect[ins]) { x.track = -1; return; }   // (a note has taken it since)
+    float pk = 0; if (instChain[ins]) for (int i = 0; i < numSamples; ++i) pk = std::max ({ pk, std::abs (instL[ins][i]), std::abs (instR[ins][i]) });
+    x.quiet = pk > 1.0e-5f ? 0 : x.quiet + numSamples;
+    if (! instChain[ins] || x.quiet > (int) (4.0 * sampleRate)) { synthTrack[ins] = x.was; synthDirect[ins] = x.direct; x.track = -1; }   // (four seconds: longer than an echo's wait)
 }
 
 void Player::setFeed (const Feed* f, bool goOn)
@@ -1568,8 +1592,8 @@ void Player::setFeed (const Feed* f, bool goOn)
     if (f == nullptr || (! live && (f->l.empty() || f->r.size() != f->l.size())) || f->instr < 0 || f->instr >= kMaxInstruments || f->track < 0 || f->track >= kMaxTracks) { feedOff(); return; }
     const bool on = goOn && live && feed != nullptr && feed->player != nullptr && feed->track == f->track && feed->instr == f->instr;
     if (on) f->player->carryOn (*feed->player);
-    else { feedOff(); feedLeft = feedAge = 0; feedAt = 0; feedWas = synthTrack[f->instr]; feedWasDirect = synthDirect[f->instr]; uiFeedPeak.store (0.0f, std::memory_order_relaxed); uiFeedPos.store (0, std::memory_order_relaxed); }
-    feed = f; synthTrack[f->instr] = f->track; synthDirect[f->instr] = labStraight[f->instr] = labHeld[f->instr] = false; if (! live || on) return;
+    else { feedOff(); feedLeft = feedAge = 0; feedAt = 0; feedWas = synthTrack[f->instr]; feedWasDirect = synthDirect[f->instr]; if (auto& x = ring[f->instr]; x.track >= 0) { if (x.track == feedWas && ! feedWasDirect) { feedWas = x.was; feedWasDirect = x.direct; } x.track = -1; } uiFeedPeak.store (0.0f, std::memory_order_relaxed); uiFeedPos.store (0, std::memory_order_relaxed); }
+    feed = f; if (feedShares() < 0) { synthTrack[f->instr] = f->track; synthDirect[f->instr] = labStraight[f->instr] = labHeld[f->instr] = false; } if (! live || on) return;
     // what the track plays now gives way, as under a MONO note
     auto& v = voices[f->track]; if (v.active && v.fadeOut == 0) { v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005)); v.fadeShape = 0; }
     synthRelease (v); v.microDelay = v.microNextDelay = -1; v.delayTick = -1; v.rollEvery = 0; v.tblInstr = -1; phrase[f->track].instr = -1; releaseLayers (f->track, f->track + 1, -1, 5.0);
@@ -1591,7 +1615,8 @@ void Player::carryOn (Player& o)
 float Player::playFeed (int numSamples, int nt)
 {
     const auto& f = *feed; auto& p = *f.player; const int ins = f.instr, t = f.track; float* L = synthL; float* R = synthR; const bool on = mode != Mode::Stopped; int k = 0, pos = 0; p.options = options;
-    synthTrack[ins] = t; synthDirect[ins] = false; const double spt = sampleRate * 2.5 / std::max (1, song->tempo);
+    const int other = feedShares(); uiFeedShared.store (other, std::memory_order_relaxed);
+    synthTrack[ins] = other >= 0 ? other : t; synthDirect[ins] = false; const double spt = sampleRate * 2.5 / std::max (1, song->tempo);
     while (pos < numSamples)
     {
         if (on)
@@ -1632,7 +1657,9 @@ void Player::startLayers (Voice& v)
     if (song == nullptr || ! v.active || v.instr < 0 || &v < voices || &v >= voices + kVoices) return;
     const auto& in = song->instruments[(size_t) v.instr]; const auto* l = layersOf (in); if (l == nullptr) return;
     const double len = std::max (1.0, (double) in.data.size()), at = v.regionStart >= 0 ? v.regionStart : v.reverse ? (double) in.rangeStart() : v.pos; const auto* hit = l->hitAt (at / len, nearHit (in, len));
-    // (whole-break playback: the hits after this one, as it gets to them. A slice ends before them. Backwards: only where the note starts)
+    // (PW.21) the whole break backwards: each hit as it gets down to it. A slice backwards has its own hit's at once, as before
+    v.layerBack = false; if (v.reverse && v.regionStart < 0) { v.layerBack = true; v.layerNext = -2; v.layerWas = v.pos; return; }
+    // (whole-break playback: the hits after this one, as it gets to them. A slice ends before them)
     if (! v.reverse) { const int n = (int) l->hits.size(); int k = hit != nullptr ? (int) (hit - l->hits.data()) + 1 : 0; if (hit == nullptr) while (k < n && l->hits[(size_t) k].at * len < v.pos) ++k; v.layerNext = k; v.layerWas = v.pos; }
     if (hit != nullptr) startHit (v, (int) hit->kind);
 }
@@ -1640,8 +1667,15 @@ void Player::startLayers (Voice& v)
 // v plays on through the break: the layers start on the first sample heard of each hit it reaches, whatever its speed, the tempo or its offset; round a loop too
 void Player::reachLayers (Voice& v)
 {
-    const auto& in = song->instruments[(size_t) v.instr]; const auto* l = layersOf (in); if (l == nullptr || v.reverse || v.fadeCmd) return;
+    const auto& in = song->instruments[(size_t) v.instr]; const auto* l = layersOf (in); if (l == nullptr || v.fadeCmd) return;
     const int n = (int) l->hits.size(); const double len = std::max (1.0, (double) in.data.size()); auto place = [&] (int k) { return std::ceil (l->hits[(size_t) k].at * len - 1.0e-6); };
+    if (v.reverse)   // (PW.21: down through the break, a loop's way back too: each hit's layers start, forwards, on the first sample heard of its beginning)
+    {
+        if (v.regionStart >= 0) return; const double p = std::floor (v.pos);
+        if (! v.layerBack || v.layerNext < 0 || v.layerNext > n || v.pos > v.layerWas) { int k = n; while (k > 0 && (v.layerBack || v.layerNext < 0 ? place (k - 1) > p : place (k - 1) >= p)) --k; v.layerNext = k; v.layerBack = true; }   // (starting, a loop gone round, or turned round: not the hit it has just played forwards)
+        v.layerWas = v.pos; int at = -1; while (v.layerNext > 0 && place (v.layerNext - 1) >= p) at = --v.layerNext; if (at >= 0) startHit (v, (int) l->hits[(size_t) at].kind); return;
+    }
+    if (v.layerBack) { v.layerBack = false; int k = 0; while (k < n && place (k) <= std::floor (v.pos)) ++k; v.layerNext = k; v.layerWas = v.pos; }   // (turned round again: on from the next one)
     if (v.layerNext < 0 || v.layerNext > n || v.pos < v.layerWas) { const bool round = v.layerNext >= 0; int k = 0; while (k < n && (round ? place (k) < std::floor (v.pos) : place (k) <= v.pos)) ++k; v.layerNext = k; }   // (a loop went round, or the break was changed)
     v.layerWas = v.pos; int at = -1; while (v.layerNext < n && v.pos + 1.0e-9 >= place (v.layerNext)) at = v.layerNext++; if (at >= 0) startHit (v, (int) l->hits[(size_t) at].kind);
 }
@@ -4205,6 +4239,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             }
             alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }
+            ringBack (ins, numSamples);
             const int t = synthOutputTrack (ins);
             if (synthDirect[ins]) { const float gd = labStraight[ins] ? labLevel : 1.0f; for (int i = 0; i < numSamples; ++i) { jamL[i] += instL[ins][i] * gd; jamR[i] += instR[ins][i] * gd; } continue; }   // (live audition)
             if (t >= nt || mute[t].load (std::memory_order_relaxed)) continue;

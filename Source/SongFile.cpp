@@ -503,6 +503,13 @@ namespace
         return all && i.isExhausted();
     }
 
+    // (PW.21) SYST: layout 1, how many, then the number (0 .. 62, rising) of each instrument whose ENV START or OSC PHASE is set, or automated (a lane, a knob). To what is among the synth's own settings, in the lane or in the pattern
+    bool synthStartReads (const juce::MemoryBlock& body)
+    {
+        const auto* b = static_cast<const uint8_t*> (body.getData()); if (body.getSize() < 3 || b[0] != 1 || b[1] < 1 || body.getSize() != 2 + (size_t) b[1]) return false;
+        for (int k = 0, prev = -1; k < b[1]; ++k) { if (b[2 + k] >= kMaxInstruments || (int) b[2 + k] <= prev) return false; prev = b[2 + k]; } return true;
+    }
+
     // (one instrument's ANTI-CLICK) IACK: layout 1, how many, then for each its number (0 .. 62, rising) and its choice: 1 OFF, 2 1 ms, 3 2 ms. Anything else is damaged
     bool applyInstrumentAntiClick (const juce::MemoryBlock& body, Song& s)
     {
@@ -1068,7 +1075,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
         if (! in.stretchSrc.empty())
         {
             unstretched = std::make_unique<Song> (songIn);
-            for (auto& i : unstretched->instruments) i = stretch::original (i);
+            for (auto& i : unstretched->instruments) if (! i.stretchSrc.empty()) i = stretch::saved (i);
             break;
         }
     const Song& song = unstretched != nullptr ? *unstretched : songIn;
@@ -1732,6 +1739,12 @@ juce::MemoryBlock writeSong (const Song& songIn)
             for (int i = 0; i < kMaxInstruments; ++i) if (const int v = song.instruments[(size_t) i].antiClick; v != 0) { c.writeByte ((char) i); c.writeByte ((char) std::min (v, 3)); }
             chunks.push_back ({ "IACK", true, c.getMemoryBlock() });
         }
+        // "SYST" (REQUIRED; PW.21): the built-in synths whose ENV START or OSC PHASE is set - only when there are any. PW.20 and earlier would play them as they always did: they refuse the song
+        if (song.usesSynthStart())
+        {
+            juce::MemoryOutputStream c; juce::MemoryOutputStream list; int n = 0; for (int i = 0; i < kMaxInstruments; ++i) if (song.setsSynthStart (i)) { ++n; list.writeByte ((char) i); }
+            c.writeByte (1); c.writeByte ((char) n); c.write (list.getData(), list.getDataSize()); chunks.push_back ({ "SYST", true, c.getMemoryBlock() });
+        }
         // "BLYR" (REQUIRED; PW.20): the instruments' live drum layers, their samples with them - only when there are any
         if (song.usesLayers()) { juce::MemoryOutputStream c; writeLayers (c, song); chunks.push_back ({ "BLYR", true, c.getMemoryBlock() }); }
         // "BLAB" (optional; PW.19): what BREAK LAB keeps beside each instrument's sample. Nothing in it is heard until it is made into notes or a new instrument, so an earlier build passes it over
@@ -2244,7 +2257,7 @@ int songFileVersion (const juce::File& file)
     return file.loadFileAsData (mb) ? songFileVersion (mb.getData(), mb.getSize()) : 0;
 }
 
-int songLevel (const Song& s) { return s.usesLayers() ? kSongLevelPw20 : s.usesInstrumentAntiClick() ? kSongLevelPw19 : s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
+int songLevel (const Song& s) { return s.usesSynthStart() ? kSongLevelPw21 : s.usesLayers() ? kSongLevelPw20 : s.usesInstrumentAntiClick() ? kSongLevelPw19 : s.usesNoteRelease() ? kSongLevelPw15 : s.usesPlayChoices() ? kSongLevelPw14 : s.usesDrumLabPw13() || (! s.lateLevelLegacy && s.usesLateLevel()) ? kSongLevelPw13 : s.usesDrumLabPw12() ? kSongLevelPw12 : s.usesDrumLab() || (! s.noteTimingLegacy && s.usesNoteTiming()) ? kSongLevelDrumLab : s.fades().first > 0 || s.reverbThrows() > 0 ? kSongLevelPw9 : 43; }
 int songFileLevel (const juce::File& file)
 {
     juce::MemoryBlock mb;
@@ -3027,13 +3040,13 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
         bool haveTrackChannels = false;
         bool haveKits = false, haveAsRecorded = false, haveMono = false, haveOwnClick = false, haveOut = false, haveNotesIn = false, haveIBanks = false, haveMBank = false, haveCBanks = false, haveMuted = false;
         bool haveGroupEq = false, haveBusEq = false, haveRetDest = false, haveEqAB = false;
-        const auto res = readSongChunks (in, { "BLYR", "BLAB", "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
+        const auto res = readSongChunks (in, { "SYST", "BLYR", "BLAB", "IACK", "RELS", "PLAY", "NTIM", "NVOL", "DLB2", "DLB3", "DLGR", "SRCP", "FXID", "ROUT", "INS8", "MODM", "TCHN", "IREC", "ATIM", "GREQ", "RMEQ", "RDST", "EQAB", "GSTR", "DKGR", "IMNO", "IOUT", "MNIN", "IBNK", "MBNK", "MCBK", "HDIA", "LPID", "NMUT", "FADE", "RTHR", "DLAB" });
         if (res.status == ChunkReadResult::Refused) { error = "This song's file is damaged: " + res.error + "."; return false; }
         if (res.status == ChunkReadResult::Newer) { error = "This song was saved by a newer version: " + res.error + "."; return false; }
         chunksTruncated = res.status == ChunkReadResult::Truncated;
         juce::String note = res.note;
         for (const auto& ch : res.chunks)
-            if ((ch.tag == "BLYR" || ch.tag == "IACK" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
+            if ((ch.tag == "SYST" || ch.tag == "BLYR" || ch.tag == "IACK" || ch.tag == "NTIM" || ch.tag == "NVOL" || ch.tag == "DLAB" || ch.tag == "DLB2" || ch.tag == "DLB3" || ch.tag == "DLGR" || ch.tag == "FADE" || ch.tag == "RTHR" || ch.tag == "FXID" || ch.tag == "ROUT" || ch.tag == "INS8" || ch.tag == "MODM" || ch.tag == "TCHN" || ch.tag == "IREC" || ch.tag == "ATIM"
                  || ch.tag == "GREQ" || ch.tag == "RMEQ" || ch.tag == "RDST" || ch.tag == "EQAB" || ch.tag == "GSTR" || ch.tag == "DKGR" || ch.tag == "IMNO" || ch.tag == "IOUT" || ch.tag == "MNIN" || ch.tag == "IBNK" || ch.tag == "MBNK" || ch.tag == "MCBK" || ch.tag == "NMUT") && ! ch.required)   // (CP8 review B: data that changes what plays, marked optional - damaged)
             { error = juce::String ("This song's file is damaged: its ") + ch.tag + " data is marked optional, but it is required."; return false; }
         for (const auto& ch : res.chunks)   // (mixer stage 6: the extra inserts first - FXID gives their effects ids)
@@ -3179,6 +3192,7 @@ bool readSongLimited (const void* data, size_t size, Song& out, juce::String& er
             {
                 if (s.usesLayers() || ! applyLayers (ch.data, s)) { error = "This song's file is damaged: its drum layers don't read."; return false; }
             }
+            if (ch.tag == "SYST" && ! synthStartReads (ch.data)) { error = "This song's file is damaged: how its synths' notes start doesn't read."; return false; }
             if (ch.tag == "IACK")
             {
                 if (haveOwnClick || ! applyInstrumentAntiClick (ch.data, s)) { error = "This song's file is damaged: its instruments' ANTI-CLICK " + juce::String (haveOwnClick ? "is in it twice" : "doesn't read") + "."; return false; }

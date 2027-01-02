@@ -33,7 +33,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF | Awaiting owner confirmation | 2 |
 | PF | Blocked | 1 |
 | PF | Closed | 1 |
-| PF | Correction implemented | 37 |
+| PF | Correction implemented | 39 |
 | PF | Deferred | 1 |
 | PF | Rejected with justification | 1 |
 | PF | Triaged | 1 |
@@ -43,7 +43,7 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PG | Closed | 7 |
 | PG | Correction implemented | 10 |
 | PG | Rejected with justification | 1 |
-| **All** | | **189** |
+| **All** | | **191** |
 
 ## Bugs (PB)
 
@@ -601,6 +601,8 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 | PF-086 | 2026-12-30 | LOAD: the ten latest projects, NEW PROJECT, BROWSE FILES | LoadPanel, the owner's approved picture (docs/design/approved-load-screen-2026-12-31), over the list Recent Projects already kept. Missing ones said, not tried. Every way of opening or making a project asks about unsaved changes (opening did not) | 1.01.0-beta.3.1-pw.14 (cd074f5, run 52833317472) / macOS, M2 Max (owner) | LoadPanel, PaulaEditor::guardUnsaved | Normal | P1 | none | Beta 4 (PW.15) | Correction implemented | pw/pw15, 30 Dec 2026 | ui2_test pw15Projects | Pending | Passed, PW.15 studio test (23 of 23; test 8, 9), 31 Dec 2026 |
 | PF-087 | 2027-01-01 | ANTI-CLICK can be set per instrument: drums are affected by 2 ms | Instrument::antiClick (SONG, OFF, 1 ms, 2 ms), by the sound that is cut; file chunk IACK, level 50 only when used | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | Player, ParamsPage | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | engine.pw14; ui2_test pw19Clicks | Pending | Pending |
 | PF-088 | 2027-01-01 | BREAK LAB to the approved design, with the Polyend Break Lab's slices, groove, layers and pattern tools | engine/BreakLab, ui/BreakPage, file chunk BLAB (optional) | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | BreakLab, BreakPage | Normal | P1 | none | PW.19 (after RC1) | Correction implemented | pw/pw19, 1 Jan 2027 | engine.pw19; ui2_test pw19Lab | Pending | Pending |
+| PF-089 | 2027-01-01 | Live drum layers under a break: KICK 1, KICK 2, SNARE 1, SNARE 2, and the preview through the mixer | engine/DrumLayers, Player::startHit, ui/BreakPageLayers; file chunk BLYR (required) | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | DrumLayers, Player, BreakPage | Normal | P1 | none | PW.20 (after RC1) | Correction implemented | pw/pw20, 2 Jan 2027 | engine.pw20; ui2_test pw20Layers | Pending | Pending |
+| PF-090 | 2027-01-01 | How a new note starts a synth: its envelope (as now, from zero, legato) and its oscillators (as now, run on, restart) | engine/SynthStart.h; ENV START and OSC PHASE in nine synths; file chunk SYST (required) | 1.01.0 RC1 (57fa279, run 53132941175) / macOS, M2 Max (owner) | SynthStart, the built-in synths, EnginePage | Normal | P1 | none | PW.21 (after RC1) | Correction implemented | pw/pw21, 2 Jan 2027 | engine.pw21; ui2_test pw21Synths; tools/legacy_compare/synths.cpp | Pending | Pending |
 
 ### PF-001
 
@@ -1305,6 +1307,22 @@ P2 normal (consolidated into planned updates) · P3 minor (cosmetic; suitable mi
 - **Actual:** The old BREAK page
 - **Notes:** none
 - **History:** 2027-01-01 Reported (docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md); 2027-01-01 Approved for implementation (The same brief); 2027-01-01 Correction implemented (Linux; owner confirmation pending)
+
+### PF-089
+
+- **Reproduction:** docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md s5 to s14
+- **Expected:** Four samples of his own under every kick and snare, live, on one track
+- **Actual:** One matched layer, rendered
+- **Notes:** In the studio build of 2 Jan 2027, run 53233163186
+- **History:** 2027-01-01 Reported (docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md); 2027-01-02 Approved for implementation (docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md); 2027-01-02 Correction implemented (Linux; owner confirmation pending)
+
+### PF-090
+
+- **Reproduction:** docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md s3 to s6
+- **Expected:** A choice per instrument; nothing changes unless it is set
+- **Actual:** Each synth has one way of its own
+- **Notes:** HELIX, CRAFTY and MUTATOR: measured only, until reviewed
+- **History:** 2027-01-01 Reported (docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md); 2027-01-02 Approved for implementation (docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md); 2027-01-02 Correction implemented (Linux; owner confirmation pending)
 
 ## GUI and usability (PG)
 
