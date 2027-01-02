@@ -583,7 +583,7 @@ void Player::forgetLines()
     for (auto& d : sampleAlign) d.forget();
     for (auto& d : instAlign) d.forget();
     for (auto& d : breakAlign) d.forget();
-    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; songOnTrack[i] = 0; }
+    for (int i = 0; i < kMaxInstruments; ++i) { synthDirect[i] = synthBySong[i] = labStraight[i] = labHeld[i] = false; synthTrack[i] = 0; songOnTrack[i] = 0; ring[i].track = -1; }
     labLevel = 1;
 }
 
@@ -1569,8 +1569,21 @@ void Player::feedOff()
     uiFeedShared.store (-1, std::memory_order_relaxed);
     if (feed == nullptr) { uiFeedPos.store (-1, std::memory_order_relaxed); return; }
     ease (feedL, feedR, feed->track, feed->instr); feedL = feedR = 0.0f;
-    if (synthTrack[feed->instr] == feed->track && feedWas >= 0) { synthTrack[feed->instr] = feedWas; synthDirect[feed->instr] = feedWasDirect; }   // (its instrument goes where it went)
+    if (synthTrack[feed->instr] == feed->track && feedWas >= 0)   // (its instrument goes where it went: when its effects have rung out)
+    {
+        if (instChain[feed->instr] && (feedWas != feed->track || feedWasDirect)) ring[feed->instr] = { (int8_t) feed->track, (int8_t) feedWas, feedWasDirect, 0 };
+        else { synthTrack[feed->instr] = feedWas; synthDirect[feed->instr] = feedWasDirect; }
+    }
     feed = nullptr; feedRuns = false; feedTickN = 0; uiFeedPos.store (-1, std::memory_order_relaxed);
+}
+
+void Player::ringBack (int ins, int numSamples)
+{
+    auto& x = ring[ins]; if (x.track < 0) return;
+    if (synthTrack[ins] != x.track || synthDirect[ins]) { x.track = -1; return; }   // (a note has taken it since)
+    float pk = 0; if (instChain[ins]) for (int i = 0; i < numSamples; ++i) pk = std::max ({ pk, std::abs (instL[ins][i]), std::abs (instR[ins][i]) });
+    x.quiet = pk > 1.0e-5f ? 0 : x.quiet + numSamples;
+    if (! instChain[ins] || x.quiet > (int) (4.0 * sampleRate)) { synthTrack[ins] = x.was; synthDirect[ins] = x.direct; x.track = -1; }   // (four seconds: longer than an echo's wait)
 }
 
 void Player::setFeed (const Feed* f, bool goOn)
@@ -1579,7 +1592,7 @@ void Player::setFeed (const Feed* f, bool goOn)
     if (f == nullptr || (! live && (f->l.empty() || f->r.size() != f->l.size())) || f->instr < 0 || f->instr >= kMaxInstruments || f->track < 0 || f->track >= kMaxTracks) { feedOff(); return; }
     const bool on = goOn && live && feed != nullptr && feed->player != nullptr && feed->track == f->track && feed->instr == f->instr;
     if (on) f->player->carryOn (*feed->player);
-    else { feedOff(); feedLeft = feedAge = 0; feedAt = 0; feedWas = synthTrack[f->instr]; feedWasDirect = synthDirect[f->instr]; uiFeedPeak.store (0.0f, std::memory_order_relaxed); uiFeedPos.store (0, std::memory_order_relaxed); }
+    else { feedOff(); feedLeft = feedAge = 0; feedAt = 0; feedWas = synthTrack[f->instr]; feedWasDirect = synthDirect[f->instr]; if (auto& x = ring[f->instr]; x.track >= 0) { if (x.track == feedWas && ! feedWasDirect) { feedWas = x.was; feedWasDirect = x.direct; } x.track = -1; } uiFeedPeak.store (0.0f, std::memory_order_relaxed); uiFeedPos.store (0, std::memory_order_relaxed); }
     feed = f; if (feedShares() < 0) { synthTrack[f->instr] = f->track; synthDirect[f->instr] = labStraight[f->instr] = labHeld[f->instr] = false; } if (! live || on) return;
     // what the track plays now gives way, as under a MONO note
     auto& v = voices[f->track]; if (v.active && v.fadeOut == 0) { v.fadeLen = v.fadeOut = std::max (1, (int) (sampleRate * 0.005)); v.fadeShape = 0; }
@@ -4226,6 +4239,7 @@ void Player::renderChunk (float* left, float* right, int numSamples)
             }
             alignInstrument (ins, instL[ins], instR[ins], numSamples);   // (lined up with the slowest thing on its track)
             if (ins == tapIns) { std::copy (instL[ins], instL[ins] + numSamples, tapL); std::copy (instR[ins], instR[ins] + numSamples, tapR); }
+            ringBack (ins, numSamples);
             const int t = synthOutputTrack (ins);
             if (synthDirect[ins]) { const float gd = labStraight[ins] ? labLevel : 1.0f; for (int i = 0; i < numSamples; ++i) { jamL[i] += instL[ins][i] * gd; jamR[i] += instR[ins][i] * gd; } continue; }   // (live audition)
             if (t >= nt || mute[t].load (std::memory_order_relaxed)) continue;

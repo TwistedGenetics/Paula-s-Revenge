@@ -137,6 +137,9 @@ private:
     void ease (float l, float r, int ch, int ins, double ms = 2.0);
     bool feedHolds (int ch) const { return feed != nullptr && feed->lines > 0 && feed->track == ch; }
     void feedOff();
+    // (PW.21, s7) the preview is over and its instrument's effects still ring: they ring out where they were heard, then the bus goes back. A note of that instrument takes it at once
+    struct Ring { int8_t track = -1, was = 0; bool direct = false; int quiet = 0; } ring[kMaxInstruments];
+    void ringBack (int ins, int numSamples);
     BlockGlide breakGl[kMaxInstruments]; bool breakSet[kMaxInstruments] {};
 public:
     int  layersSounding() const { int n = 0; for (auto w : layerBusy) n += std::popcount (w); return n; }   // (tests, diagnostics)
