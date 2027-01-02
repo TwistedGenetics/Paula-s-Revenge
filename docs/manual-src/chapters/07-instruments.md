@@ -76,8 +76,9 @@ Most synths have two small switches, **ENV START** and **OSC PHASE**. At **AS NO
 | Each note of a roll to hit again | **ENV START: FROM ZERO** |
 | Notes that flow into each other, with no new attack | **ENV START: LEGATO** |
 | The small differences of an old synth | **OSC PHASE: RUN ON** |
+| Fast rolls on PAD without clicks | **STEAL: FADE** (PAD only) |
 
-A synth shows only the choices that change something for it. A song that uses them doesn't open in PW.20 or earlier.
+A synth shows only the choices that change something for it. You can automate them: they step from choice to choice, as a note starts. A song that uses them doesn't open in PW.20 or earlier.
 
 ## Two synths from one part: LAYER
 

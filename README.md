@@ -1188,7 +1188,9 @@ Two choices on the pages of SUB, REESE, ACID, TG 101, RAVE, MORPH, PAD, ROM and 
 * **OSC PHASE**
   * **RESTART**: every new attack starts the waves at the same place, so every bass hit is alike. Notes that carry on (legato, slides) aren't restarted. So on SUB and REESE, where **MODE: LEGATO** joins notes that follow each other, use it with **ENV START: FROM ZERO** (or **MODE: OFF**) for bass hits that are all alike.
   * **RUN ON** (SUB in POLY, RAVE, MORPH, PAD): the waves go on from where the last note's were. ACID, REESE and TG 101 do that as it is.
-* They are saved with the instrument and in presets of yours. A song that uses either doesn't open in PW.20 or earlier: saving says so.
+* **PAD** has one more, **STEAL**. It plays 12 notes at once; one more takes the oldest's voice. **AS NOW** cuts that note off, as always, and a fast roll can click. **FADE** lets it go in 4 ms. The new note isn't touched either way.
+* They are switches. An **AUTOMATION** lane, a track's **V** or **J** and the instrument's own knobs (**L Q H W**) step them from one choice to the next, and a note reads them as it starts. Their lanes begin as **POINTS**. LFOs, envelopes and MACROs never move them, as they move no synth's choices.
+* They are saved with the instrument and in presets of yours. A song that uses or automates any of them doesn't open in PW.20 or earlier: saving says so.
 
 ### LAYER: one instrument playing another track's notes
 
@@ -1426,7 +1428,7 @@ Each **LAYER** tab:
 
 ### GRANULAR
 
-**GRANULAR** plays a sound as a cloud of tiny overlapping pieces ("grains"), so it can hold one moment of a sound for ever, smear it into a pad, stretch it, or scatter it into glitter. Load it like SUB (LOAD → **BUILT-IN SYNTH** → GRANULAR). Notes play it at their pitch (`C-3` plays the sound at its own pitch), up to 6 at once.
+**GRANULAR** plays a sound as a cloud of tiny overlapping pieces ("grains"), so it can hold one moment of a sound for ever, smear it into a pad, stretch it, or scatter it into glitter. Load it like SUB (LOAD → **BUILT-IN SYNTH** → GRANULAR). Notes play it at their pitch (`C-3` plays the sound at its own pitch), up to 6 at once. In a small window with the modulation dock open, the sound and **SOURCE** have a page of their own, the key **SOURCE**, so that every control stays large enough to read.
 
 * **SOURCE** — what the grains are cut from. **TABLE**: one of 8 built-in sounds that change from start to end (**SINE**, **SAW** dark to bright, **SQUARE** to thin pulse, **VOCAL** through the vowels A E I O U, **BELL** ringing away, **GLASS**, **NOISE** dark to bright, **CHOIR**). **SAMPLE**: a sample of its own — press **LOAD SAMPLE...** (under the SOURCE box) and pick one in the sample browser just as you load any sample (or press LOAD on the instruments panel → SAMPLES with GRANULAR picked); it stays GRANULAR, takes its grains from that sample and keeps it in the song — or any other instrument's sample: set **SAMPLE** to its number. (Only what the SOURCE uses is shown: the table's name for TABLE, the SAMPLE number for SAMPLE.) **RECORDING**: the audio input, live — it keeps the last 8 seconds of what comes in (set the input in the audio settings, as for SAMPLE recording).
 * Across the top, next to the SOURCE box, is the sound itself, with a line at **POSITION** and a thin line where the grains are reading now. **Click or drag on it** to set POSITION. Under it, three tabs show the rest of the controls: **GRAINS** (GRAINS, PITCH), **LFOS + FILTER** (LFO 1, LFO 2, ENV MOD, FILTER - **MOD** in a narrow window) and **AMP + FX** (ENVELOPE, SPACE, OUTPUT). **PRESETS...** has ten: DEFAULTS, CHOIR CLOUD, GLASS SHIMMER, FROZEN VOCAL, STUTTER SYNC, SCALE SPARKLE, REVERSE SWELLS, TEXTURE DRONE, PERC SCATTER and KEY SCAN (presets keep the settings, not a sample). A GRANULAR from an older song sounds as it did.
