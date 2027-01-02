@@ -38,13 +38,15 @@ What each synth did before, measured, who got what and why, and the rules: PW21_
 ## 4. Tests (Linux)
 | | |
 |---|---|
-| Every synth, 348 set-ups, against PW.20's engine | @@SYN@@ |
-| 300 old songs, against RC1's engine | @@LEG@@ |
+| Every synth, 348 set-ups, against PW.20's engine | The same to the bit |
+| 300 old songs, against RC1's engine | The same bits |
 | `engine.pw21` (new) | 10 of 10: today's behaviour, AS NOW to the bit, each mode in every MODE, clicks, a note every 2 ms, NOTE RELEASE, buffer sizes, the song file |
 | `engine.pw20` | 20 of 20, two new: backwards, MIX beside the song's own use |
-| Whole interface | @@GUI@@ New: `pw21Synths`, 6 checks, five window sizes |
-| Engine, GCC | @@GCC@@ |
-| Engine, Clang with FMA | @@CLANG@@ |
+| Whole interface | 116 of 116 sections. The new sections also at the Mac runners' small displays. New: `pw21Synths`, 6 checks, five window sizes |
+| Engine, GCC | 56 of 56 suites, the heritage reference renders with them |
+| Engine, Clang with FMA | 32 of 32 |
+
+Two suites failed in the first full run, and both had a point: a SUB at AS NOW was saved 8 bytes longer than before (put right, s1), and the frozen list of the synths' controls had grown. That list's file is unchanged; the check now allows the two new names after everything frozen, and nothing else. All suites were run again on the final source.
 
 ## 5. Limits
 - An instrument is one keyboard. Under LEGATO its notes on other tracks count as the note before.

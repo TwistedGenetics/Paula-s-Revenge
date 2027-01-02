@@ -1,0 +1,53 @@
+PASS a layer starts on the same sample as its hit: notes, Mxx, EDx, E9x, Rxy, Sxx, tempo changes, any buffer
+PASS ... and from the keys
+PASS KICK 1 and 2 under the kicks, SNARE 1 and 2 under the snares, a slot that is off silent, hats alone
+PASS the break itself is untouched: with layers it is the break plus the layers, to the sample, mono and stereo
+PASS volume commands move a layer that follows its hit, never one that is FIXED; pitch commands never do; COARSE and FINE are its own
+PASS ONE SHOT rings on through OFF and other hits, GATED goes with its hit; its own slot, another instrument and STOP let it go
+PASS START, END, the envelope, POLARITY, filter and VOLUME; no fade-in of its own
+PASS ALIGN: to the sample later and earlier, at starts, seeks and loops, with the other tracks in place
+PASS the layers go with the break: VOL, track pan, its own effects' way, MUTE
+PASS every machine; 16 tracks at once; changed, taken out and put back while it plays
+  damaged files: 6 opened, 594 refused
+PASS saved and opened the same, one copy of each sample; an instrument file; damaged files; a song without layers is the file it always was
+PASS another sample or other slices: the hits are looked at again, never guessed; FIT TO TEMPO moves the break only
+PASS MIX: the preview through the track sounds as its notes there do - VOL, pan, effects, mixer, ALIGN - and leaves nothing behind
+PASS (PW.21) MIX never moves what the song plays on another track, the instrument's effects with it; it says where it is heard
+PASS ... in step with the song: joined in the middle, sought, at another tempo
+PASS whole-break playback: one note, and each kick and snare has its layers as it is reached - pitch, slides, FIT TO TEMPO, 9xx, Pxx, loops, START / END, PLAY THRU; a slice only its own
+PASS (PW.21) the whole break backwards, and a ping-pong loop's way back: each kick and snare has its layers as it is reached, played forwards; a slice backwards as before
+PASS a layer stopped while it sounds: REPLACE, CLEAR, M, STOP, voices taken over, ends and retriggers follow ANTI-CLICK and RELEASE; clean ends and the new hit are never faded
+PASS MIX: a change goes on with what sounds, and its end doesn't click
+PASS SAVE NEW's bake sounds as the live layers do; kept live, they go with the new instrument and its slices
+  load, 16 tracks of breaks: 4.5% of a core alone, 21.9% with four layers each (84 voices at most, 0 cut); a Player is 2287 KB
+20 of 20
+  SUB     MODE 0  tied 100%, overlapping 100%, every note's waves different
+  SUB     MODE 1  tied 100%, overlapping 100%, every note's waves different
+  SUB     MODE 2  tied 103%, overlapping 103%, every note's waves different
+  SUB     MODE 3  tied   5%, overlapping 102%, every note's waves the same
+  REESE   MODE 0  tied 103%, overlapping 103%, every note's waves different
+  REESE   MODE 1  tied 103%, overlapping 103%, every note's waves different
+  REESE   MODE 2  tied 104%, overlapping 104%, every note's waves different
+  REESE   MODE 3  tied   5%, overlapping 103%, every note's waves different
+  ACID            tied 100%, overlapping 109%, every note's waves different
+  TG101           tied  97%, overlapping  97%, every note's waves different
+  RAVE            tied   3%, overlapping 110%, every note's waves different
+  MORPH           tied   4%, overlapping  90%, every note's waves different
+  PAD             tied   4%, overlapping  93%, every note's waves different
+  ROM             tied   5%, overlapping 100%, every note's waves the same
+  GRAIN           tied   3%, overlapping 100%, every note's waves different
+  HELIX   MODE 0  tied  22%, overlapping 100%, every note's waves different
+  HELIX   MODE 1  tied  16%, overlapping  97%, every note's waves different
+  HELIX   MODE 2  tied  16%, overlapping  97%, every note's waves different
+  CRAFTY          tied  99%, overlapping  99%, every note's waves different
+PASS measured: how each synth starts a note by itself, as PW21_SYNTH_STARTS.md says
+PASS AS NOW is the default: a song from before them reads it and plays the same to the bit
+PASS FROM ZERO: every new note's envelope starts at nothing, in every MODE, tied or overlapping; a short attack stays short; ACID's slides stay slides
+PASS LEGATO: a note that overlaps or follows at once goes on with the envelope; after a rest, and in a chord struck together, it starts afresh
+PASS OSC PHASE: RESTART makes every note's waves the same, RUN ON doesn't; the same at any buffer size
+PASS LEGATO with RUN ON: the same key again is as if it had been held
+PASS no clicks: retriggers every 37 ms on a dark sound make no step larger than the waves' own, or than these synths make today, in every pair of choices
+PASS a note every 2 ms, tied and overlapping: no stuck voice, nothing wild
+PASS in the tracker: the next note on a track starts from zero when asked, with NOTE RELEASE on or off
+PASS the song file: SYST only when one is set (level 52), read back; set to AS NOW again it is the file it was; the protected synths have neither
+10 of 10
