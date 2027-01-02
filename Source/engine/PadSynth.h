@@ -35,7 +35,7 @@ namespace pad
              Lfo2Shape, Lfo2Rate, Lfo2Depth, Lfo2Target,
              Chorus, ChorusRate, Echo, EchoTime, EchoFeedback, Reverb, ReverbSize, ReverbTone,
              Glide, VelSens, Width, Level_,
-             SampleBase, EnvStart = SampleBase + kLayers * 5, OscPhase, Count };   // (the last two PW.21: SynthStart.h)
+             SampleBase, EnvStart = SampleBase + kLayers * 5, OscPhase, Steal, Count };   // (the last three PW.21: SynthStart.h)
     // (v0.85) each layer's SAMPLE wave: which sample (0 = the PAD's own), its ROOT key, START, LOOP and XFADE
     enum S { SmpSlot, SmpRoot, SmpStart, SmpLoop, SmpFade, PerSample };
     inline int s (int layer, int what) { return SampleBase + layer * PerSample + what; }
@@ -114,6 +114,7 @@ private:
         bool active() const;
     };
     Voice voices[kVoices];
+    static constexpr int kLeaving = 4; Voice leaving[kLeaving];   // (NEW-126, STEAL: FADE) notes whose voice was taken, going in 4 ms; silent and free otherwise
     int orderCount = 0;
     float bend = 0; int bendRange = 2;
     uint32_t seed = 81;

@@ -727,7 +727,17 @@ struct Song
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
     bool usesLayers() const { for (const auto& in : instruments) if (in.layers != nullptr && in.hasData()) return true; return false; }   // (PW.20, BLYR: an earlier build would play it without them)
     bool usesBreakLab() const { for (const auto& in : instruments) if (in.lab != nullptr && in.hasData()) return true; return false; }   // (BLAB)
-    bool usesSynthStart() const { for (const auto& in : instruments) if (synthstart::used (in.pluginKey, in.pluginState)) return true; return false; }   // (PW.21: ENV START, OSC PHASE: an earlier build would play it another way)
+    // (PW.21: ENV START, OSC PHASE: an earlier build would play it another way) instrument i's are set, or something saved in the song can set them: an AUTOMATION lane, a track's V / J, its own L Q H W
+    bool setsSynthStart (int i) const
+    {
+        const auto& in = instruments[(size_t) i]; if (synthstart::whereFor (in.pluginKey.c_str()) == nullptr) return false; if (synthstart::used (in.pluginKey, in.pluginState)) return true;
+        auto its = [&] (int target, int param) { return target == kAutoInstrumentBase + i && synthstart::isSwitch (in.pluginKey, param); };
+        for (const auto& k : in.knobs) if (its (k.target, k.param)) return true;
+        for (const auto& tr : mixer.trackAuto) for (const auto& k : tr) if (its (k.target, k.param)) return true;
+        for (const auto& b : blocks) for (const auto& l : b.lanes) if (its (l.target, l.param)) return true;
+        return false;
+    }
+    bool usesSynthStart() const { for (int i = 0; i < kMaxInstruments; ++i) if (setsSynthStart (i)) return true; return false; }
     bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesLayers() || usesSynthStart() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const

@@ -693,6 +693,7 @@ void Player::applyInstrumentModulation()
     for (const auto& is : mixerEngine.mods.instSets)
     {
         if (is.ins < 0 || is.ins >= kMaxInstruments) continue;
+        if (song != nullptr && synthstart::isSwitch (song->instruments[(size_t) is.ins].pluginKey, is.param)) continue;   // (PW.21: a switch: not with automation as its base either)
         int k = 0;
         while (k < n && ! (now[k].ins == is.ins && now[k].param == is.param)) ++k;
         if (k < n) { now[k].v += is.v; if (now[k].base < 0.0f) now[k].base = is.base; continue; }

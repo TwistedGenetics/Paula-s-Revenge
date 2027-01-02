@@ -319,7 +319,7 @@ void AutomationPanel::refresh()
     shownBlock = block(); shownTrack = proc.editorState.track;
     rebuildList();
     const auto* l = lane();
-    const AutoShape sh = l != nullptr ? l->shape : newShape;
+    const AutoShape sh = l != nullptr ? l->shape : (selRow >= 0 && selRow < (int) list.size() && switchAt (list[(size_t) selRow].target, list[(size_t) selRow].param)) ? AutoShape::Points : newShape;
     for (int i = 0; i < 3; ++i) shapeBtn[i].setToggleState ((int) sh == i, juce::dontSendNotification);
     drawBtn.setToggleState (tool == Tool::Draw, juce::dontSendNotification);
     lineBtn.setToggleState (tool == Tool::Line, juce::dontSendNotification);
@@ -355,6 +355,8 @@ void AutomationPanel::setQuery (const juce::String& q) { query = q.toUpperCase()
 void AutomationPanel::setAutomatedOnly (bool on) { automatedOnly = on; rebuildList(); refresh(); }
 
 // ---------------------------------------------------------------- editing
+// (PW.21) ENV START, OSC PHASE: a switch's lane starts as POINTS - it steps from choice to choice, with nothing in between
+bool AutomationPanel::switchAt (int target, int param) const { const int i = target - kAutoInstrumentBase; return i >= 0 && i < kMaxInstruments && synthstart::isSwitch (proc.song.instruments[(size_t) i].pluginKey, param); }
 AutoLane& AutomationPanel::laneForEdit (const juce::String& what, bool merge)
 {
     proc.history.block (block(), "AUTOMATION " + what, merge);
@@ -364,7 +366,7 @@ AutoLane& AutomationPanel::laneForEdit (const juce::String& what, bool merge)
     const std::string pid = proc.hostedParamId (tg.target, tg.param);   // (MOD-V4 C: a hosted parameter's lane knows its ID)
     proc.withLock ([&]
     {
-        AutoLane l; l.target = tg.target; l.param = tg.param; l.shape = newShape; l.name = tg.name.toStdString(); l.paramId = pid;
+        AutoLane l; l.target = tg.target; l.param = tg.param; l.shape = (selRow >= 0 && selRow < (int) list.size() && switchAt (list[(size_t) selRow].target, list[(size_t) selRow].param)) ? AutoShape::Points : newShape; l.name = tg.name.toStdString(); l.paramId = pid;
         l.fxId = fxid::bindNow (proc.song, tg.target);   // (CP8 review B: bound to the effect chosen now - never passed on by a REPLACE)
         b.lanes.push_back (l);
     });
@@ -497,7 +499,7 @@ bool AutomationPanel::recordPoint (int target, int param, float value, const juc
         auto* l = curLane (blk, target, param);
         if (l == nullptr)
         {
-            AutoLane nl; nl.target = target; nl.param = param; nl.shape = AutoShape::Lines; nl.name = name.toStdString(); nl.paramId = pid;
+            AutoLane nl; nl.target = target; nl.param = param; nl.shape = switchAt (target, param) ? AutoShape::Points : AutoShape::Lines; nl.name = name.toStdString(); nl.paramId = pid;
             nl.fxId = fxid::bindNow (proc.song, target);   // (CP8 review B)
             blk.lanes.push_back (std::move (nl));
             l = &blk.lanes.back();
@@ -574,6 +576,7 @@ juce::String AutomationPanel::valueText (float v) const
 {
     if (selRow < 0 || selRow >= (int) list.size()) return {};
     const auto& tg = list[(size_t) selRow];
+    if (switchAt (tg.target, tg.param)) { const auto& q = builtinParams (proc.song.instruments[(size_t) (tg.target - kAutoInstrumentBase)].pluginKey)[(size_t) tg.param]; return juce::String (q.text (q.toValue (v))); }   // (PW.21: the choice's name)
     if ((tg.target >= kModStripBase && tg.target < kModStripBase + kMixTracks) || isGroupStripTarget (tg.target))
     {
         if (tg.param == 0) { const float d0 = faderPosToDb (v), db = std::abs (d0) < 0.05f ? 0.0f : d0; return db <= -59.9f ? juce::String ("-INF") : juce::String (db, 1) + " DB"; }   // (NEW-066: never "-0.0")

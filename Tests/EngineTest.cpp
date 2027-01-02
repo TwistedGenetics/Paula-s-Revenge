@@ -15189,7 +15189,7 @@ static void testModBanks()
         std::vector<std::string> frozen;
         { std::ifstream f (engineTestData ("builtin_param_names.txt")); std::string l; while (std::getline (f, l)) if (! l.empty()) frozen.push_back (l); }
         // (PW.21, authorised 2 Jan 2027) ENV START and OSC PHASE stand after everything that was frozen: the file stays as it was written, and only these, there, are allowed
-        for (size_t k = 0; k < frozen.size() && k < std::size (keys); ++k) if (const auto* w = synthstart::whereFor (keys[k])) { frozen[k] += "|ENV START"; if (w->phase >= 0) frozen[k] += "|OSC PHASE"; }
+        for (size_t k = 0; k < frozen.size() && k < std::size (keys); ++k) if (const auto* w = synthstart::whereFor (keys[k])) { frozen[k] += "|ENV START"; if (w->phase >= 0) frozen[k] += "|OSC PHASE"; if (w->steal >= 0) frozen[k] += "|STEAL"; }
         int differ = 0;
         for (size_t k = 0; k < std::max (lines.size(), frozen.size()); ++k)
             if (k >= lines.size() || k >= frozen.size() || lines[k] != frozen[k]) { ++differ; std::printf ("     differs: %s\n", k < lines.size() ? lines[k].substr (0, 60).c_str() : "(missing)"); }

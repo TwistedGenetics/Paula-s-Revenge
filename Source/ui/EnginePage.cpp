@@ -901,6 +901,7 @@ void EnginePage::build()
                 range = names.size() <= 8 ? juce::StringArray (names.data(), (int) names.size()).joinIntoString (" / ")
                                           : juce::String ((int) names.size()) + " settings: " + names.front() + ", " + names[1] + ", " + names[2] + " ... " + names.back();
                 if (juce::String (q.name) == "ENV START") for (const auto& nm : names) range += nm == "FROM ZERO" ? "\nFROM ZERO: each new note's envelope starts at nothing" : nm == "LEGATO" ? "\nLEGATO: notes that overlap, or follow at once, carry on with it" : "\nAS NOW: as this synth always did";   // (PW.21)
+                if (juce::String (q.name) == "STEAL") range += "\nPAD plays 12 notes at once. One more takes the oldest's voice:\nAS NOW: cut off, as it always was\nFADE: it goes in 4 ms, without a click";
                 if (juce::String (q.name) == "OSC PHASE") for (const auto& nm : names) range += nm == "RUN ON" ? "\nRUN ON: the waves go on from note to note" : nm == "RESTART" ? "\nRESTART: every new attack starts them at the same place" : "\nAS NOW: as this synth always did";
             }
             else range = juce::String (q.text (q.min)) + " to " + juce::String (q.text (q.max)) + "   (default " + juce::String (q.text (q.def)) + ")";

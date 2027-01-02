@@ -15,10 +15,10 @@ enum class Env { AsNow = 0, FromZero, Legato };
 enum class Phase { AsNow = 0, RunOn, Restart };
 
 // where each synth keeps them (its own file holds these to its list of controls) and what its choices mean
-struct Where { const char* key; int env, phase; bool zero, legato, runOn; };
+struct Where { const char* key; int env, phase; bool zero, legato, runOn; int steal = -1; };   // (steal: PAD's STEAL, NEW-126 - what happens to the note whose voice is taken)
 constexpr Where kWhere[] = {
     { "SYN:SUB",   40, 41, true,  true,  true  }, { "SYN:REESE", 55, 56, true,  true,  false }, { "SYN:ACID", 25, 26, true,  false, false }, { "SYN:TG101", 36, 37, true, true, false },
-    { "SYN:RAVE",  35, 36, false, true,  true  }, { "SYN:MORPH", 45, 46, false, true,  true  }, { "SYN:PAD", 142, 143, false, true, true },  { "SYN:ROM",   43, -1, false, true, false }, { "SYN:GRAIN", 42, -1, true, true, false } };
+    { "SYN:RAVE",  35, 36, false, true,  true  }, { "SYN:MORPH", 45, 46, false, true,  true  }, { "SYN:PAD", 142, 143, false, true, true, 144 },  { "SYN:ROM",   43, -1, false, true, false }, { "SYN:GRAIN", 42, -1, true, true, false } };
 constexpr const Where* whereFor (const char* key) { for (const auto& w : kWhere) { const char* a = w.key; const char* b = key; while (*a != 0 && *a == *b) { ++a; ++b; } if (*a == *b) return &w; } return nullptr; }
 
 inline Env envOf (const Where& w, float value) { const int c = (int) std::lround (value); return c == 1 ? (w.zero ? Env::FromZero : Env::Legato) : c == 2 && w.zero && w.legato ? Env::Legato : Env::AsNow; }
@@ -52,12 +52,16 @@ template <typename V, size_t N> inline bool takeOver (V (&voices)[N], double sr,
 template <typename V> inline void count (V& v) { ++v.lived; if (! v.gate) ++v.gone; }
 template <typename V> inline float comingUp (V& v, double sr) { v.join += (float) (1.0 / (kOver * sr)); return v.join < 1.0f ? v.join : (v.join = 1.0f); }   // (asked for only while join is under 1)
 
+// is control `param` of this synth one of the two. They are switches: what automation or a knob (V, J, L, Q, H, W) says is the nearest choice, read as a note starts, never in the middle of one;
+// modulation (LFOs, envelopes, MACROs, banks) never moves them, as it moves no built-in's choice
+inline bool isSwitch (const std::string& key, int param) { const auto* w = param < 0 ? nullptr : whereFor (key.c_str()); return w != nullptr && (param == w->env || param == w->phase || param == w->steal); }
+
 // is either of them used in an instrument's settings (Song::usesSynthStart: an earlier build would play it another way)
 inline bool used (const std::string& key, const std::vector<uint8_t>& state)
 {
     const auto* w = whereFor (key.c_str()); if (w == nullptr || state.size() < 8 || std::memcmp (state.data(), "SYN1", 4) != 0) return false;
     uint32_t n = 0; std::memcpy (&n, state.data() + 4, 4);
-    for (int i : { w->env, w->phase }) if (i >= 0 && (uint32_t) i < n && state.size() >= 12 + (size_t) i * 4) { float f = 0; std::memcpy (&f, state.data() + 8 + (size_t) i * 4, 4); if (std::isfinite (f) && std::lround (f) != 0) return true; }
+    for (int i : { w->env, w->phase, w->steal }) if (i >= 0 && (uint32_t) i < n && state.size() >= 12 + (size_t) i * 4) { float f = 0; std::memcpy (&f, state.data() + 8 + (size_t) i * 4, 4); if (std::isfinite (f) && std::lround (f) != 0) return true; }
     return false;
 }
 } // namespace prv::synthstart

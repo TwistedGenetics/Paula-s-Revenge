@@ -1,6 +1,8 @@
 // Paula's Revenge - (PW.21, 2 January 2027) HOW A NEW NOTE STARTS A BUILT-IN SYNTH: what each does by itself (measured), ENV START, OSC PHASE, clicks, saving. No Paula / Akai playback in it
 #include <JuceHeader.h>
 #include "../Source/SongFile.h"
+#include "../Source/AutosaveFile.h"
+#include "../Source/engine/StretchSync.h"
 #include "../Source/engine/AcidSynth.h"
 #include "../Source/engine/BuiltinSynths.h"
 #include "../Source/engine/CraftySynth.h"
@@ -126,7 +128,7 @@ int main()
     {
         const std::string k (w.key); if ((e == Env::FromZero && ! w.zero) || (e == Env::Legato && ! w.legato) || (ph == Phase::RunOn && ! w.runOn) || (ph != Phase::AsNow && w.phase < 0)) continue;
         auto dark = [&] (std::vector<float>& v) { attack (k, v, 2); const auto& ps = builtinParams (k); for (size_t i = 0; i < ps.size(); ++i) { const std::string n = ps[i].name; if (n == "CUTOFF" || n == "FREQ") v[i] = std::clamp (400.0f, ps[i].min, ps[i].max); if (n == "RES" || n == "RESONANCE" || n == "ENV AMT" || n == "ENV MOD" || n == "ENV" || n == "ENV>CUT" || n == "DRIVE") v[i] = std::max (0.0f, ps[i].min); } if (k == kMorphKey) { v[(size_t) msyn::Wave1] = v[(size_t) msyn::Wave2] = (float) msyn::Sine; } };
-        std::vector<Key> keys { { 0, 41, true } }; int hits = 0; for (int t = T; t < T + (k == kPadKey ? 16000 : 24000); t += 1777)   /* (PAD: no more than its 12 voices; past them it takes one without a fade, as it always has: NEW-126) */ { keys.push_back ({ t, 41, false }); keys.push_back ({ t, 41, true }); ++hits; }
+        std::vector<Key> keys { { 0, 41, true } }; int hits = 0; for (int t = T; t < T + (k == kPadKey ? 16000 : 24000); t += 1777)   /* (PAD: no more than its 12 voices; past them, STEAL: below) */ { keys.push_back ({ t, 41, false }); keys.push_back ({ t, 41, true }); ++hits; }
         auto sharp = [&] (Env a, Phase b, const std::vector<Key>& ks, int from, int to) { const auto x = run (k, with (k, a, b, dark), ks, T + 30000); return step (x, from, to) / std::max (1e-9, peak (x, from, to)); };
         const double usual = sharp (e, ph, { { 0, 41, true } }, T - 12000, T), got = sharp (e, ph, keys, T, T + 24000), before = sharp (Env::AsNow, Phase::AsNow, keys, T, T + 24000);
         say (got < std::max (usual * 2.0, before * 1.1), name (k) + " " + juce::String ((int) e) + "/" + juce::String ((int) ph) + ": steps of " + juce::String (got, 4) + " of the level; held " + juce::String (usual, 4) + ", as now " + juce::String (before, 4));
@@ -161,6 +163,68 @@ int main()
         for (const auto& w : synthstart::kWhere) for (int i : { w.env, w.phase }) if (i >= 0) { Instrument x; makeBuiltin (x, w.key); auto z = builtinDefaults (w.key); z[(size_t) i] = 1; writeBuiltinState (x, z); say (synthstart::used (x.pluginKey, x.pluginState) && std::string (builtinParams (w.key)[(size_t) i].name) == (i == w.env ? "ENV START" : "OSC PHASE"), name (w.key)); }
         for (const char* key : { kHelixKey, kCraftyKey, kDrum808Key, kDrum909Key, kDrumLabKey }) say (idx (key, "ENV START") < 0 && idx (key, "OSC PHASE") < 0, name (key) + " has them");
         check ("the song file: SYST only when one is set (level 52), read back; set to AS NOW again it is the file it was; the protected synths have neither");
+    }
+    // automation of the two: kept from earlier builds, a switch that steps, read as a note starts, never moved by modulation
+    {
+        auto raw = [] (const juce::MemoryBlock& b) { juce::MemoryInputStream i (b, false); juce::GZIPDecompressorInputStream gz (i); juce::MemoryBlock o; gz.readIntoMemoryBlock (o); return o; }; auto has = [&] (const juce::MemoryBlock& b) { const auto o = raw (b); return std::string_view (static_cast<const char*> (o.getData()), o.getSize()).find ("SYST") != std::string_view::npos; };
+        auto base = [&] (float env) { auto s = std::make_unique<Song>(); s->numTracks = 4; s->speed = 6; s->tempo = 125; s->blocks.resize (1); s->blocks[0] = Block {}; auto& in = s->instruments[0]; makeBuiltin (in, kSubKey); auto v = plain (kSubKey); attack (kSubKey, v, 60); v[(size_t) sub::EnvStart] = env; writeBuiltinState (in, v); for (int l : { 0, 4, 8, 12 }) s->blocks[0].at (l, 0) = { (uint8_t) (37 + l), 1, 0, 0, 0, 0 }; return s; };
+        auto sound = [&] (Song& s) { auto p = std::make_unique<Player>(); p->synths().factory = [] (int, const Instrument& i, double sr) { return createBuiltinSynth (i, sr); }; p->setSampleRate (kRate); p->setSong (&s); p->synths().syncNow (s, kRate); p->playBlock (0, 0); std::vector<float> l (92160), r (92160); for (int i = 0; i < 92160; i += 480) p->render (l.data() + i, r.data() + i, 480); return l; };
+        const int line4 = 4 * 6 * 960; auto dip = [&] (const std::vector<float>& x, int line) { const int at = line / 4 * line4; return rms (x, at + 7 * ms, at + 16 * ms) / std::max (1e-9, rms (x, at - 20 * ms, at)); }; auto lane = [] (std::vector<AutoPoint> pts, AutoShape sh, int param = (int) sub::EnvStart) { AutoLane l; l.target = kAutoInstrumentBase; l.param = param; l.shape = sh; l.points = std::move (pts); l.name = "SUB: ENV START"; return l; };
+        auto plainSong = base (0), set = base (1); const auto none = sound (*plainSong), zero = sound (*set); say (! plainSong->usesSynthStart() && dip (none, 4) > 0.6 && dip (zero, 4) < 0.45 && dip (zero, 8) < 0.45, "the song isn't what the check needs: " + juce::String (dip (none, 4), 2) + " " + juce::String (dip (zero, 4), 2));
+        struct Case { const char* what; std::function<void (Song&)> put; bool at4, at8; }; const std::vector<Case> cases {
+            { "a lane of points", [&] (Song& s) { s.blocks[0].lanes.push_back (lane ({ { 0, 0 }, { 6, 0.5f } }, AutoShape::Points)); }, false, true },
+            { "a ramp", [&] (Song& s) { s.blocks[0].lanes.push_back (lane ({ { 0, 0 }, { 16, 1.0f } }, AutoShape::Lines)); }, false, true },   // (0.25 up: the nearest choice is FROM ZERO)
+            { "a step in the middle of a note", [&] (Song& s) { s.blocks[0].lanes.push_back (lane ({ { 0, 0 }, { 5, 0.5f }, { 7, 0 } }, AutoShape::Points)); }, false, false },
+            { "knob V", [&] (Song& s) { s.mixer.trackAuto[0][0] = { kAutoInstrumentBase, (int) sub::EnvStart, "SUB: ENV START" }; s.blocks[0].at (6, 0) = { 0, 0, cmdLetter ('V'), 0x80, 0, 0 }; }, false, true },
+            { "its own knob L", [&] (Song& s) { s.instruments[0].knobs[0] = { kAutoInstrumentBase, (int) sub::EnvStart, "SUB: ENV START" }; s.blocks[0].at (8, 0).cmd = cmdLetter ('L'); s.blocks[0].at (8, 0).param = 0x80; }, false, true } };
+        for (const auto& c : cases)
+        {
+            auto s = base (0); c.put (*s); const auto x = sound (*s); const bool four = dip (x, 4) < 0.45, eight = dip (x, 8) < 0.45; say (four == c.at4 && eight == c.at8, juce::String (c.what) + ": from zero at line 4 " + (four ? "yes" : "no") + ", at 8 " + (eight ? "yes" : "no"));
+            say (s->usesSynthStart() && songLevel (*s) == kSongLevelPw21, juce::String (c.what) + " isn't seen"); const auto f = writeSong (*s); say (has (f), juce::String (c.what) + ": no SYST"); auto t = std::make_unique<Song>(); juce::String e; say (readSong (f.getData(), f.getSize(), *t, e) && writeSong (*t) == f && sound (*t) == x, juce::String (c.what) + ": not the same song again, " + e);
+        }
+        { auto s = base (0); s->blocks[0].lanes.push_back (lane ({ { 0, 0.2f }, { 6, 0.5f } }, AutoShape::Lines, (int) sub::Shape)); say (! s->usesSynthStart() && ! has (writeSong (*s)), "another control's lane asks for PW.21"); }
+        // an LFO pointed at it by a file: nothing moves, with a lane under it or without
+        for (bool withLane : { false, true })
+        {
+            auto s = base (0), q = base (0); for (auto* z : { s.get(), q.get() }) if (withLane) z->blocks[0].lanes.push_back (lane ({ { 0, 0 } }, AutoShape::Points)); auto& md = s->mixer.mods.mod[0]; initModulator (md, ModSource::Lfo); md.route[0].target = kAutoInstrumentBase; md.route[0].param = (int) sub::EnvStart; md.route[0].amount = 1.0f; md.route[0].base = 0.5f; say (sound (*s) == sound (*q), juce::String ("modulation moved it") + (withLane ? " off its lane" : ""));
+        }
+        check ("automated ENV START: a lane, a ramp, V and L step it, read as a note starts; such a song is marked for PW.21 and comes back the same; modulation never moves it");
+    }
+    // (NEW-126) PAD's 13th note: cut as always, or STEAL: FADE
+    {
+        auto pads = [&] (float steal, int every, int n) { auto v = plain (kPadKey); attack (kPadKey, v, 20); const auto& ps = builtinParams (kPadKey); for (size_t i = 0; i < ps.size(); ++i) { const std::string q = ps[i].name; if (q == "RELEASE") v[i] = 1800; if (q == "CUTOFF") v[i] = 300; } for (int l = 0; l < 4; ++l) v[(size_t) pad::p (l, pad::Wave)] = (float) pad::Sine; v[(size_t) pad::Steal] = steal; std::vector<Key> k; for (int i = 0; i < n; ++i) { k.push_back ({ i * every, 36 + (i * 5) % 12, true }); k.push_back ({ i * every + every / 2, 36 + (i * 5) % 12, false }); } return run (kPadKey, v, k, n * every + 200000); };
+        const int every = 1999; const auto cut = pads (0, every, 30), fade = pads (1, every, 30); double worstCut = 0, worstFade = 0, own = 0; for (int i = 13; i < 30; ++i) { worstCut = std::max (worstCut, step (cut, i * every - 1, i * every + 3)); worstFade = std::max (worstFade, step (fade, i * every - 1, i * every + 3)); own = std::max (own, step (fade, i * every + 400, (i + 1) * every - 2)); }
+        say (worstCut > own * 2, "nothing was cut: " + juce::String (worstCut, 4) + " against " + juce::String (own, 4)); say (worstFade <= own * 1.05, "still a step: " + juce::String (worstFade, 4) + " against " + juce::String (own, 4)); say (std::equal (cut.begin(), cut.begin() + 12 * every, fade.begin()), "the first twelve notes changed");
+        // the new note isn't touched: what differs from the cut one is the old note's last 4 ms, nothing later
+        { auto a = pads (0, every, 13), b = pads (1, every, 13); const int at = 12 * every; double late = 0, early = 0; for (int i = at; i < at + 200; ++i) early = std::max (early, (double) std::abs (a[(size_t) i] - b[(size_t) i])); for (int i = at + 1200; i < (int) a.size(); ++i) late = std::max (late, (double) std::abs (a[(size_t) i] - b[(size_t) i])); say (early > 1e-4 && late < early * 0.02, "the new note changed: " + juce::String (late, 6) + " after, " + juce::String (early, 6) + " in the fade"); }
+        const auto roll = pads (1, 97, 300); bool fine = true; for (float x : roll) fine = fine && std::isfinite (x) && std::abs (x) < 4; say (fine && peak (roll, (int) roll.size() - 2000, (int) roll.size()) < 1e-3, "a roll every 2 ms leaves something"); { Instrument x; makeBuiltin (x, kPadKey); auto z = builtinDefaults (kPadKey); say (z[(size_t) pad::Steal] == 0, "it isn't off to start with"); z[(size_t) pad::Steal] = 1; writeBuiltinState (x, z); say (synthstart::used (x.pluginKey, x.pluginState), "it isn't marked"); }
+        check ("(NEW-126) PAD's 13th note: STEAL FADE takes the old one down without a step, the new one untouched; AS NOW as it always was");
+    }
+    // (NEW-128) a song with a stretched sample: SAVE, SAVE AS and the autosave refused it ("IT READS BACK DIFFERENTLY"): the file rightly holds the original, and was compared with what plays
+    {
+        const auto dir = juce::File::createTempFile ("stretch"); dir.createDirectory(); auto fit = [] (Song& s) { for (auto& in : s.instruments) if (stretch::wanted (in)) { if (in.stretchSrc.empty()) stretch::begin (in); if (auto r = stretch::make (in, s.tempo, s.speed)) stretch::apply (in, std::move (*r)); } };
+        for (int mode : { 1, 2 }) for (bool stereo : { false, true }) for (int semis : { 0, -5 })
+        {
+            const auto at = juce::String (stretch::modeName (mode)) + (stereo ? " stereo " : " mono ") + juce::String (semis); auto s = std::make_unique<Song>(); s->blocks.resize (1); s->sequence = { 0 }; s->tempo = 137; auto& in = s->instruments[4]; in.name = "BREAK"; in.rate = 44100;
+            for (int i = 0; i < 30000; ++i) { in.data.push_back ((int16_t) (12000 * std::sin (i * 0.05) * ((i / 3000) % 2 ? 1 : 0.3))); if (stereo) in.dataR.push_back ((int16_t) (9000 * std::sin (i * 0.031))); } in.slices = { 3000, 9000, 15000, 24000 }; in.playStart = 300; in.playEnd = 29000; in.loopStart = 6000; in.loopLength = 9000; in.syncLines = 24; in.volume = 51; in.cutoff = 3000;
+            in.stretchMode = mode; in.stretchSemis = semis; s->mixer.inst[4][0].type = FxType::Delay; s->blocks[0].at (0, 0) = { 37, 5, 0, 0, 0, 0 };
+            const auto was = in; const auto plainFile = writeSong (*s); fit (*s); const auto played = s->instruments[4].data; say (played.size() != was.data.size(), at + ": not stretched at all"); const auto f = dir.getChildFile (at + ".prv"); juce::String e; SaveStep step {};
+            const bool kept = saveSongFile (*s, f, e, &step); say (kept, at + ": SAVE AS refused, step " + juce::String ((int) step) + ", " + e); AutosaveStep as {}; const bool autod = writeAutosave (*s, f.getFullPathName(), dir.getChildFile ("auto " + at), &as); say (autod, at + ": the autosave refused, " + autosaveStepText (as));
+            juce::MemoryBlock first; f.loadFileAsData (first); say (first == plainFile, at + ": not the file of the song before it was stretched");
+            for (int round = 0; round < 4; ++round)
+            {
+                auto t = std::make_unique<Song>(); juce::StringArray notes; if (! loadSongFile (f, *t, e, notes)) { say (false, at + ": doesn't open, " + e); break; } auto& o = t->instruments[4];
+                say (o.data == was.data && o.dataR == was.dataR && o.slices == was.slices && o.playStart == was.playStart && o.playEnd == was.playEnd && o.loopStart == was.loopStart && o.loopLength == was.loopLength && o.stretchMode == mode && o.stretchSemis == semis && o.syncLines == 24 && o.volume == 51 && o.cutoff == was.cutoff && t->mixer.inst[4][0].type == FxType::Delay, at + ": the original or its settings changed, round " + juce::String (round));
+                fit (*t); say (o.data == played, at + ": it plays another stretch, round " + juce::String (round)); const bool again = saveSongFile (*t, f, e); say (again, at + ": SAVE refused, round " + juce::String (round) + ", " + e); juce::MemoryBlock now; f.loadFileAsData (now); say (now == first, at + ": the file changed, round " + juce::String (round));
+            }
+            // a save that fails, at every step, leaves the last good file
+            auto x = std::make_unique<Song> (*s); x->tempo = 90; fit (*x); for (auto fault : { SaveStep::Pack, SaveStep::WriteTemp, SaveStep::VerifyTemp, SaveStep::Replace }) { saveFaultHook() = [fault] (SaveStep q) { return q == fault; }; const bool ok = saveSongFile (*x, f, e); saveFaultHook() = {}; juce::MemoryBlock now; f.loadFileAsData (now); say (! ok && now == first, at + ": a failed save touched it"); }
+            // the check still does its work: a stretched sample whose original isn't what the file holds
+            { Song& w = *x; auto back = std::make_unique<Song>(); readSong (first.getData(), first.getSize(), *back, e); juce::String why; say (autosave_detail::sameShape (w, *back, why), at + ": the same shape refused, " + why); back->instruments[4].data.pop_back(); say (! autosave_detail::sameShape (w, *back, why), at + ": a sample cut short isn't seen"); }
+            // edited since it was stretched, and saved at once: the edit is what is kept
+            { auto y = std::make_unique<Song> (*s); auto& q = y->instruments[4]; for (int i = 0; i < 500; ++i) q.data[(size_t) i] = 0; const auto cut = q.data; const auto g = dir.getChildFile (at + " edited.prv"); say (saveSongFile (*y, g, e), at + ": an edited one refused, " + e); auto t = std::make_unique<Song>(); juce::StringArray n; say (loadSongFile (g, *t, e, n) && t->instruments[4].data == cut && t->instruments[4].stretchMode == 0, at + ": the edit was lost"); }
+        }
+        dir.deleteRecursively(); check ("(NEW-128) a song with stretched samples: SAVE, SAVE AS and the autosave, the original and every setting back, the same stretch, five times over; a failed save leaves the last good file; an edit is kept");
     }
     std::printf ("%d of %d\n", count - bad, count); return bad == 0 ? 0 : 1;
 }

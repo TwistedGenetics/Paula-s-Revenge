@@ -503,7 +503,7 @@ namespace
         return all && i.isExhausted();
     }
 
-    // (PW.21) SYST: layout 1, how many, then the number (0 .. 62, rising) of each instrument whose ENV START or OSC PHASE is set. What they are set to is among the synth's own settings
+    // (PW.21) SYST: layout 1, how many, then the number (0 .. 62, rising) of each instrument whose ENV START or OSC PHASE is set, or automated (a lane, a knob). To what is among the synth's own settings, in the lane or in the pattern
     bool synthStartReads (const juce::MemoryBlock& body)
     {
         const auto* b = static_cast<const uint8_t*> (body.getData()); if (body.getSize() < 3 || b[0] != 1 || b[1] < 1 || body.getSize() != 2 + (size_t) b[1]) return false;
@@ -1075,7 +1075,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
         if (! in.stretchSrc.empty())
         {
             unstretched = std::make_unique<Song> (songIn);
-            for (auto& i : unstretched->instruments) i = stretch::original (i);
+            for (auto& i : unstretched->instruments) if (! i.stretchSrc.empty()) i = stretch::saved (i);
             break;
         }
     const Song& song = unstretched != nullptr ? *unstretched : songIn;
@@ -1742,7 +1742,7 @@ juce::MemoryBlock writeSong (const Song& songIn)
         // "SYST" (REQUIRED; PW.21): the built-in synths whose ENV START or OSC PHASE is set - only when there are any. PW.20 and earlier would play them as they always did: they refuse the song
         if (song.usesSynthStart())
         {
-            juce::MemoryOutputStream c; juce::MemoryOutputStream list; int n = 0; for (int i = 0; i < kMaxInstruments; ++i) if (const auto& x = song.instruments[(size_t) i]; synthstart::used (x.pluginKey, x.pluginState)) { ++n; list.writeByte ((char) i); }
+            juce::MemoryOutputStream c; juce::MemoryOutputStream list; int n = 0; for (int i = 0; i < kMaxInstruments; ++i) if (song.setsSynthStart (i)) { ++n; list.writeByte ((char) i); }
             c.writeByte (1); c.writeByte ((char) n); c.write (list.getData(), list.getDataSize()); chunks.push_back ({ "SYST", true, c.getMemoryBlock() });
         }
         // "BLYR" (REQUIRED; PW.20): the instruments' live drum layers, their samples with them - only when there are any

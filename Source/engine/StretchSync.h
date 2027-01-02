@@ -21,7 +21,11 @@ void begin (Instrument&);                             // keep the source (data, 
 Instrument::StretchSource sourceOf (const Instrument&);    // (PR-AUD-001) the same, as a copy made outside the audio lock
 void restore (Instrument&);                           // the source back, untouched
 void bake (Instrument&);                              // keep what plays now as the sample; STRETCH off
-Instrument original (const Instrument&);              // a copy as it was before stretching (for saving)
+Instrument original (const Instrument&);              // a copy as it was before stretching
+// (NEW-128) what a song file holds of it, one rule for the writer and for the check after it: the original; or, when what plays was edited since it was stretched and refreshStretches
+// hasn't kept that yet, what plays, STRETCH off (as it will). Any other instrument: itself
+bool savesSource (const Instrument&);
+Instrument saved (const Instrument&);
 
 // re-render when the factor is off by more than 0.3%, or the PITCH / mode changed (or forced)
 bool needsRender (const Instrument&, double bpm, int speed);

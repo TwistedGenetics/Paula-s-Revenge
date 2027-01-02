@@ -5,6 +5,7 @@
 
 #include <JuceHeader.h>
 #include "SongFile.h"
+#include "engine/StretchSync.h"
 #include <filesystem>
 #include <functional>
 #include <vector>
@@ -82,8 +83,12 @@ namespace autosave_detail
         for (size_t b = 0; b < wrote.blocks.size(); ++b)
             if (read.blocks[b].lines != wrote.blocks[b].lines) { why = "BLOCK " + juce::String ((int) b) + "'S LENGTH DIFFERS"; return false; }
         for (size_t i = 0; i < wrote.instruments.size(); ++i)
-            if (read.instruments[i].data.size() != wrote.instruments[i].data.size() || read.instruments[i].dataR.size() != wrote.instruments[i].dataR.size())
+        {
+            // (NEW-128) of a stretched sample the file holds the original, not what plays: compared with that, such a song could never be saved
+            const auto& w = wrote.instruments[i]; const bool src = stretch::savesSource (w); const auto& l = src ? w.stretchSrc.data : w.data; const auto& r = src ? w.stretchSrc.dataR : w.dataR;
+            if (read.instruments[i].data.size() != l.size() || read.instruments[i].dataR.size() != r.size())
             { why = "INSTRUMENT " + juce::String ((int) i + 1) + "'S SAMPLE LENGTH DIFFERS"; return false; }
+        }
         return true;
     }
     inline bool readsAsSong (const juce::File& f, juce::String* error = nullptr, const Song* wrote = nullptr)
