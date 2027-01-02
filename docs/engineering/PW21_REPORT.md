@@ -17,7 +17,7 @@ What each synth did before, measured, who got what and why, and the rules: PW21_
 
 **Files.** The settings are the last of each synth's own. A song that uses them carries the REQUIRED part `SYST`: PW.20 and earlier refuse it, and saving says so. Every other song is written as before.
 
-**Pictures:** evidence/pw21_2027-01-02/. The controls are the pages' own switches; no page was laid out again.
+**Pictures:** evidence/pw21_2027-01-02/. The controls are the pages' own switches; no page was laid out again. At 1440 x 940 and up every dial is as large as before. At 1180 x 743 to 1280 x 800 some pages' dials are 4 to 12 pixels smaller (ACID's DEVIL FISH page at 1040 x 681: 60 to 48), to make room. ACID's first page keeps its approved dials: OSC PHASE is on DEVIL FISH.
 
 ## 2. PW.20's findings
 | | Was | Now |
@@ -42,7 +42,7 @@ What each synth did before, measured, who got what and why, and the rules: PW21_
 | 300 old songs, against RC1's engine | @@LEG@@ |
 | `engine.pw21` (new) | 10 of 10: today's behaviour, AS NOW to the bit, each mode in every MODE, clicks, a note every 2 ms, NOTE RELEASE, buffer sizes, the song file |
 | `engine.pw20` | 20 of 20, two new: backwards, MIX beside the song's own use |
-| Whole interface | @@GUI@@ New: `pw21Synths`, 5 checks, four window sizes |
+| Whole interface | @@GUI@@ New: `pw21Synths`, 6 checks, five window sizes |
 | Engine, GCC | @@GCC@@ |
 | Engine, Clang with FMA | @@CLANG@@ |
 

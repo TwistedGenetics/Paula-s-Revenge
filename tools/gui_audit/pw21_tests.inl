@@ -3,7 +3,7 @@
     {
         line ("PW.21. How a new note starts a synth"); using namespace prv; using V = PaulaProcessor::EditorState::View;
         struct S { const char* key; const char* name; }; const S all[] = { { kSubKey, "SUB" }, { kReeseKey, "REESE" }, { kAcidKey, "ACID" }, { kTg101Key, "TG101" }, { kRaveKey, "RAVE" }, { kMorphKey, "MORPH" }, { kPadKey, "PAD" }, { kRomKey, "ROM" }, { kGrainKey, "GRAIN" }, { kHelixKey, "HELIX" }, { kCraftyKey, "CRAFTY" } };
-        for (const auto& d : { std::array<int, 2> { 1440, 940 }, { 1180, 743 }, { 1040, 681 }, { 1680, 1050 } })
+        for (const auto& d : { std::array<int, 2> { 1440, 940 }, { 1180, 743 }, { 1280, 800 }, { 1040, 681 }, { 1680, 1050 } })
         {
             Rig r (22, d[0], d[1]); auto& ed = *r.ed; auto& pr = *r.proc; auto& song = pr.song; juce::StringArray bad; const auto sz = juce::String (d[0]) + "x" + juce::String (d[1]);
             for (const auto& s : all)

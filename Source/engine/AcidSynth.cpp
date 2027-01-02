@@ -52,7 +52,7 @@ const std::vector<SynthParam>& acidSynthParams()
         { "LEVEL",       "OUTPUT",     0, 100, 75,       0, "%",  "" },
         // (PW.21, SynthStart.h: always the last ones)
         { "ENV START", "DEVIL FISH ENVELOPES", 0, 1, 0, 3, "", "AS NOW|FROM ZERO" },
-        { "OSC PHASE", "OSCILLATOR", 0, 1, 0, 3, "", "AS NOW|RESTART" },
+        { "OSC PHASE", "DEVIL FISH ENVELOPES", 0, 1, 0, 3, "", "AS NOW|RESTART" },
     };
     return ps;
 }
