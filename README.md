@@ -1186,7 +1186,7 @@ Two choices on the pages of SUB, REESE, ACID, TG 101, RAVE, MORPH, PAD, ROM and 
   * **FROM ZERO** (SUB, REESE, ACID, TG 101, GRANULAR): each new note's envelope starts at nothing, also when the last note still sounds, whatever **MODE** says. What was sounding goes in 4 ms; the new attack is as fast as **ATTACK** sets it. Good for rolls and repeated bass notes. ACID's slides stay slides. RAVE, MORPH, PAD and ROM start every note from nothing as it is.
   * **LEGATO** (SUB, REESE, TG 101, RAVE, MORPH, PAD, ROM, GRANULAR): a note that overlaps the last one, or follows it at once as notes on a track do, carries on with its envelope. After a rest it starts afresh. ACID has its slides for this.
 * **OSC PHASE**
-  * **RESTART**: every new attack starts the waves at the same place, so every bass hit is alike. Notes that carry on (legato, slides) aren't restarted.
+  * **RESTART**: every new attack starts the waves at the same place, so every bass hit is alike. Notes that carry on (legato, slides) aren't restarted. So on SUB and REESE, where **MODE: LEGATO** joins notes that follow each other, use it with **ENV START: FROM ZERO** (or **MODE: OFF**) for bass hits that are all alike.
   * **RUN ON** (SUB in POLY, RAVE, MORPH, PAD): the waves go on from where the last note's were. ACID, REESE and TG 101 do that as it is.
 * They are saved with the instrument and in presets of yours. A song that uses either doesn't open in PW.20 or earlier: saving says so.
 

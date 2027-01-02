@@ -72,7 +72,7 @@ Most synths have two small switches, **ENV START** and **OSC PHASE**. At **AS NO
 
 | You want | Set |
 |---|---|
-| Every bass hit alike | **OSC PHASE: RESTART** |
+| Every bass hit alike | **OSC PHASE: RESTART** and **ENV START: FROM ZERO** |
 | Each note of a roll to hit again | **ENV START: FROM ZERO** |
 | Notes that flow into each other, with no new attack | **ENV START: LEGATO** |
 | The small differences of an old synth | **OSC PHASE: RUN ON** |
