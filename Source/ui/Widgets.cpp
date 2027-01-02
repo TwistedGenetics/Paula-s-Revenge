@@ -446,12 +446,12 @@ void PixSlider::paintPolarDial (juce::Graphics& g)
     const auto o = polarDial();
     const bool on = isEnabled();
     modern::State st; st.enabled = on; st.hover = isMouseOverOrDragging(); st.pressed = isMouseButtonDown(); st.focus = hasKeyboardFocus (false);
-    P::knob (g, o.dial, T, value, false, steps > 1 ? steps : 0, st);
+    st.colour = ownColour; P::knob (g, o.dial, T, value, false, steps > 1 ? steps : 0, st);
     const auto mc = modColour.isTransparent() ? T.mod : modColour;
     if (modDepth > 0.0f) P::ring (g, o.dial, T, value, std::min (1.0f, value + modDepth), -1.0f, T.mod);
     if (modLo >= 0.0f) P::ring (g, o.dial, T, modLo, modHi, modNow, on ? mc : mc.withAlpha (0.35f));
     auto fit = [&] (const juce::String& s, float h, float room) { auto f = T.label (h); const float w = juce::GlyphArrangement::getStringWidth (f, s); return w > room && w > 0 ? f.withHorizontalScale (std::max (0.6f, room / w)) : f; };
-    if (showValue) { const auto vt = format (value); modern::paint::text (g, vt, o.value, fit (vt, o.textH, o.value.getWidth()), on ? P::col::value : T.disabledText, juce::Justification::centred); }
+    if (showValue) { const auto vt = format (value); modern::paint::text (g, vt, o.value, fit (vt, o.textH, o.value.getWidth()), on ? (ownColour.isTransparent() ? juce::Colour (P::col::value) : ownColour) : T.disabledText, juce::Justification::centred); }
     const float lh = o.name.getHeight() / (float) std::max (1, o.lines.size()); int k = 0;
     for (const auto& l : o.lines)
         modern::paint::text (g, l, o.name.withY (o.name.getY() + lh * (float) k++).withHeight (lh), T.label (o.textH).withHorizontalScale (o.squeeze), on ? T.text : T.disabledText, juce::Justification::centred);

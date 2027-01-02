@@ -2,12 +2,12 @@
 
 Source of truth: `docs/engineering/register_data.py` (generates this file and `issues.json`). Audit snapshot `e9348ec`; every item was checked against the source at that commit, which is where this branch starts.
 
-Audit items: **121** (all 121 IDs kept). New items found while checking: **123**.
+Audit items: **121** (all 121 IDs kept). New items found while checking: **125**.
 
 | Disposition | Count |
 |---|---|
 | BY-DESIGN | 10 |
-| CONFIRMED | 160 |
+| CONFIRMED | 162 |
 | CONFIRMED-MEASURE | 55 |
 | NOT-REPRODUCED | 4 |
 | OBSERVED | 8 |
@@ -17,7 +17,7 @@ Audit items: **121** (all 121 IDs kept). New items found while checking: **123**
 
 | Status | Count |
 |---|---|
-| CORRECTED | 56 |
+| CORRECTED | 58 |
 | FIXED | 67 |
 | HELD | 4 |
 | IN-PROGRESS | 1 |
@@ -225,6 +225,8 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-116](#new-116) | Licences to settle before the app is given to anyone else | M | CONFIRMED | G1 | OPEN |
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-122](#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | G2 | CORRECTED |
+| [NEW-124](#new-124) | On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45 | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-125](#new-125) | Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-123](#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-121](#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-119](#new-119) | The whole manual was laid out again at every size the window took, with HELP shut | M | CONFIRMED | G2 | CORRECTED |
@@ -1930,6 +1932,22 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 - **Location (verified):** `Source/ui/BreakPage.cpp keepSlices, soundReady; Source/engine/BreakLab.cpp labRender`
 - **Evidence:** ChatGPT's review of PW.19, 1 Jan 2027, findings A and B. Never in a delivered build. Measured: 30 s at 2000% held the window 3.1 s, 120 s 12.9 s; 10 minutes at 2000% would have been over 3 hours of sound in memory.
 - **Plan:** It asks whenever notes of the song would change, those that take the instrument from a note above and LAYER's included. With KEEP TIME only what is kept is made (the same samples, 260 of 260 random cases); at most 10 minutes of result, or the sample's own length; big ones on a thread of their own, with STOP and ESC; a break changed meanwhile isn't saved. engine.pw19, ui2_test pw19Lab.
+
+## NEW-124
+
+**On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells`
+- **Evidence:** PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.
+- **Plan:** The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. The next Mac build confirms it or not (pw19Cells).
+
+## NEW-125
+
+**Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+
+- **Location (verified):** `Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender`
+- **Evidence:** Two faults found by Claude, 1 and 2 Jan 2027. (1) The correction f2be825 put a comment in the middle of a line and switched off the message after it; only in the delivered PW.19, and only when a render fails. (2) Since the first PW.19: the 10-minute limit was asked for the whole break, not for one slice by itself. Stretched past it, the slice goes on being made in the background and takes memory until STOP or ESC. Corrected record: on 1 Jan Claude wrote that such a slice plays nothing and only lacks its message; that was wrong, and the check written for it passed by accident.
+- **Plan:** The message is back; a slice by itself has the limit, and says so at once. pw19Lab asks for both, from silence. In the next build; not worth a run of its own.
 
 ## NEW-123
 

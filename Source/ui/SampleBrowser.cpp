@@ -1,5 +1,6 @@
 // Paula's Revenge - sample browser that auditions files as you move through them
 #include "SampleBrowser.h"
+#include "../engine/DrumLayers.h"
 #include "modern/PolarPage.h"
 #include "../engine/BuiltinSynths.h"
 #include "../engine/PadSynth.h"
@@ -160,6 +161,7 @@ void SampleBrowser::opened()
 
 void SampleBrowser::updateLoadLabel()
 {
+    if (breakLayer >= 0) { loadBtn.setButtonText ("LOAD INTO " + juce::String (layerSlotName (breakLayer)) + " OF " + juce::String::toHexString (breakIns + 1).toUpperCase().paddedLeft ('0', 2)); return; }   // (PW.20)
     loadBtn.setButtonText ("LOAD INTO " + juce::String::toHexString (proc.editorState.instrument + 1).toUpperCase().paddedLeft ('0', 2)
                            + (proc.song.instruments[(size_t) proc.editorState.instrument].pluginKey == kGrainKey ? " (GRANULAR)"
                               : drumLane >= 0 && proc.song.instruments[(size_t) proc.editorState.instrument].isDrumLab() ? " (DRUM LAB LANE " + juce::String (drumLane + 1) + ")"
@@ -306,6 +308,7 @@ bool SampleBrowser::loadSelected()
     if (! importSample (e.file, in, err)) { if (onStatus) onStatus ("ERROR: " + err); return false; }
     stopAudition();
     const int idx = proc.editorState.instrument;
+    if (breakLayer >= 0 && onBreakLayer) { const bool ok = onBreakLayer (breakLayer, breakIns, in, e.file); if (ok) { breakLayer = -1; if (onLoaded) onLoaded(); } return ok; }   // (PW.20)
     if (drumLane >= 0 && proc.song.instruments[(size_t) idx].isDrumLab() && onDrumLane)
     {
         const int l = std::exchange (drumLane, -1);

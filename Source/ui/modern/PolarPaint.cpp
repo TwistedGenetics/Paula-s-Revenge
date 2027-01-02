@@ -133,7 +133,7 @@ void knob (juce::Graphics& g, juce::Rectangle<float> area, const Tokens& t, floa
     if (! st.enabled) g.beginTransparencyLayer (0.38f);
     const juce::PathStrokeType stroke (wide, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
     g.setColour (col::of (0x10161f)); g.strokePath (arc (c, mid, kFrom, kTo), stroke);
-    if (std::abs (at - from) > 0.004f) { g.setColour (col::of (0x3dc6f2)); g.strokePath (arc (c, mid, from, at), stroke); }
+    if (std::abs (at - from) > 0.004f) { g.setColour (st.colour.isTransparent() ? juce::Colour (col::of (0x3dc6f2)) : st.colour); g.strokePath (arc (c, mid, from, at), stroke); }
     if (steps > 1 && steps <= 24)
         for (int i = 0; i < steps; ++i)
         {

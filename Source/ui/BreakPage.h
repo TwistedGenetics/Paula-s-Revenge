@@ -7,6 +7,7 @@
 #include "Widgets.h"
 #include "../PluginProcessor.h"
 #include "../engine/BreakLab.h"
+#include "../engine/DrumLayers.h"
 
 namespace prv::ui
 {
@@ -17,6 +18,7 @@ public:
     ~BreakPage() override;
     std::function<void()> onClose, onChanged;
     std::function<void (const juce::String&)> onStatus;
+    std::function<void (int slot)> onBrowseLayer;    // (PW.20: the sample browser, for a live layer)
     std::function<void (int phrase)> onOpenPhrase;   // (the PHRASES page, on it)
 
     void opened();
@@ -83,10 +85,31 @@ public:
     PixButton toolBtn[kLabTools] { PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" }, PixButton { "" } };
     PixSlider askAmount[2] { PixSlider { "AMOUNT" }, PixSlider { "REPEATS" } }, wild { "WILD" }; PixButton askChoice[2] { PixButton { "" }, PixButton { "" } }, applyBtn { "APPLY / EDIT ME" }, revertBtn { "REVERT" };
     std::vector<juce::Component*> controlsOf (int tab);
+
+    // ---- (PW.20; the approved design: docs/design/approved-polar-break-lab-layers-2027-01-01) LIVE DRUM LAYERS, in BreakPageLayers.cpp. Everything here is heard at once, in the song too
+    bool oneShots = true; int slotNow = 0; std::array<bool, kLayerSlots> solo {}; int audition = 1; bool throughMix = true;   // (the page's own: 4 ONE-SHOTS or MATCHED BREAK; SOURCE / LAYERED / SELECTED; MIX or DRY)
+    BreakLayers layers() const;                       // this instrument's (empty slots when it has none)
+    void editLayers (const juce::String& what, bool merge, const std::function<void (BreakLayers&)>&);
+    bool loadLayer (int slot, int instrument, const Instrument& made, const juce::File& from);
+    void clearLayer (int slot); void pickLayer (int slot); void playSlot (int slot);
+    bool liveTab() const { return tab == Layer && oneShots; }
+    static constexpr int kSlotDials = 11; float slotDial (int k); void setSlotDial (int k, float v); juce::String slotDialText (int k, float v);   // VOLUME COARSE FINE PAN / CUTOFF RES ALIGN / ATTACK DECAY SUSTAIN RELEASE
+    PixButton oneShotsBtn { "4 ONE-SHOTS" }, matchedBtn { "MATCHED BREAK" }, slotMute[4] { PixButton { "M" }, PixButton { "M" }, PixButton { "M" }, PixButton { "M" } }, slotSolo[4] { PixButton { "S" }, PixButton { "S" }, PixButton { "S" }, PixButton { "S" } },
+              slotBrowse[4] { PixButton { "BROWSE" }, PixButton { "BROWSE" }, PixButton { "BROWSE" }, PixButton { "BROWSE" } }, slotClear[4] { PixButton { juce::String::fromUTF8 ("\xc3\x97") }, PixButton { juce::String::fromUTF8 ("\xc3\x97") }, PixButton { juce::String::fromUTF8 ("\xc3\x97") }, PixButton { juce::String::fromUTF8 ("\xc3\x97") } };
+    PixButton soloHitBtn { juce::String::fromUTF8 ("\xe2\x96\xb6 SOLO HIT") }, slotResetBtn { "RESET" }, shotBtn { "ONE SHOT" }, slotFilterBtn { "OFF" }, velocityBtn { "FOLLOW HIT" }, polarityBtn { juce::String::fromUTF8 ("\xc3\x98 POLARITY") }, hearAllBtn { juce::String::fromUTF8 ("\xe2\x96\xb6 ORIGINAL + LAYERS") }, liveSaveBtn { "SAVE NEW" }, clearSolosBtn { "CLEAR SOLOS" };
+    PixButton auditionBtn[3] { PixButton { "SOURCE" }, PixButton { "LAYERED" }, PixButton { "SELECTED" } }, breakLevelBtn { "0 dB" }, trimBtn { "0 dB" }, dryBtn { "DRY" }, mixBtn { "MIX" };
+    NumberBox slotStart { "START %", 0, 99, 0 }, slotEnd { "END %", 1, 100, 100 }; std::unique_ptr<PixSlider> slotKnob[kSlotDials];
+    juce::Rectangle<float> cardRect (int slot) const { return card[(size_t) slot]; }
+    float peakDb() const { return peak > 0.0f ? 20.0f * std::log10 (peak) : -100.0f; }   // (the loudest of what was heard last, before the mixer)
     void setDial (int k, float v); float dialValue (int k); juce::String dialText (int k, float v);
 
 private:
     PaulaProcessor& proc;
+    std::array<juce::Rectangle<float>, kLayerSlots> card {}; juce::Rectangle<float> slotBox, slotHead, slotWave, strip, flow, peakAt; float peak = 0.0f; bool feeding = false; int fedTrack = -1, fedTempo = 0, fedSpeed = 0;
+    void setUpLayers(); void refreshLayers(); void paintLayers (juce::Graphics&); juce::Colour slotColour (int slot) const { return kindColour (layerSlotKind (slot)); }
+    std::shared_ptr<const BreakLayers> heardLayers();   // as they are auditioned: SOURCE none, a solo alone, SELECTED alone without the break
+    int  playPos() const { return feeding ? proc.player.uiFeedPos.load() : proc.previewPos.load(); }
+    void songTempo (int& tempo, int& speed) const; void stopHeard();
     BreakLabState cur; std::vector<HitKind> curKinds; Instrument unstretched; bool stretched = false;
     int curIns = -1; uint64_t curSong = 0; const void* curLab = nullptr; std::vector<int> curSlices; size_t curLength = 0; const void* curData = nullptr; juce::String shownAs;
     std::array<Cell, 16> barClip {}; bool haveBar = false;
@@ -111,7 +134,7 @@ private:
     std::unique_ptr<Hear> hearJob (Hearing, int slice); void startHear (Hearing, int slice); void takeHear(); void dropBuild(); int takeBuild(); double workFor (int slice);
     juce::String tooLongText(); juce::String lengthText (int slice, int length);   // empty: it can be reached
     struct Ask; using AskRef = std::shared_ptr<Ask>; AskRef asking (bool place, int more = 0, bool phrase = false); juce::String gone (const Ask&) const; bool still (int ins, uint64_t song) const;
-    int  saveAs (bool quiet, std::function<void (int)> then = {}, AskRef = {});   // the new instrument, when it is made at once; -1: later, or not
+    int  saveAs (bool quiet, std::function<void (int)> then = {}, AskRef = {}, bool bake = false);   // the new instrument, when it is made at once; -1: later, or not
     void commit (const Ask&);
     bool anyNotes (const BreakLabState&) const;
     juce::String stepText (int line); juce::String placedText;

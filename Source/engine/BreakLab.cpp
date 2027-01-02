@@ -1,5 +1,6 @@
 // Paula's Revenge - BREAK LAB (see BreakLab.h)
 #include "BreakLab.h"
+#include "DrumLayers.h"
 #include "Slicer.h"
 #include "TimeStretch.h"
 #include <algorithm>
@@ -378,6 +379,8 @@ double labMostSeconds (const Instrument& in) { return std::max (600.0, (double) 
 LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, const Instrument* layer, const std::atomic<bool>* stop)
 {
     LabAudio out; out.rate = labRate (in); if (only < 0 && labSeconds (in, s) > labMostSeconds (in) * 1.001) { out.tooLong = true; return out; } const int len = (int) in.data.size(), n = (int) s.slices.size(); if (len < 1 || n < 1) return out;
+    // (one slice by itself is held to the same limit: it was not, until 2 Jan 2027)
+    if (only >= 0 && only < n) { const double own = (double) ((only + 1 < n ? s.slices[(size_t) only + 1].at : len) - s.slices[(size_t) only].at) * labStretch (in, s, only).used / 100.0 / out.rate; if (own > labMostSeconds (in) * 1.001) { out.tooLong = true; return out; } }
     const size_t chans = in.dataR.empty() ? 1 : 2; const double bpm = labBpm (in, s); const size_t fade = (size_t) std::max (0.0, s.crossfade * 0.001 * out.rate);
     std::unique_ptr<LayerHits> lay; std::vector<HitKind> kinds; if (layer != nullptr && layer->hasData()) { lay = std::make_unique<LayerHits> (*layer); kinds = labKinds (in, s); }
     const bool stereo = chans == 2 || (layer != nullptr && ! layer->dataR.empty()); Chan all (stereo ? 2 : 1); int seen[4] {};
@@ -417,14 +420,15 @@ LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, cons
     out.left = std::move (all[0]); if (stereo) out.right = std::move (all[1]); return out;
 }
 
-Instrument labInstrument (const Instrument& in, const BreakLabState& s, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop)
+Instrument labInstrument (const Instrument& in, const BreakLabState& s, const Instrument* layer, float& loweredDb, const std::atomic<bool>* stop, const BreakLayers* bake)
 {
-    const auto a = labRender (in, s, -1, layer, stop); if (a.left.empty()) return {}; Instrument m = in; m.lab.reset(); const float most = 32767.0f / 32768.0f, turn = a.peak > most ? most / a.peak : 1.0f; loweredDb = turn < 1.0f ? 20.0f * std::log10 (turn) : 0.0f;
+    auto a = labRender (in, s, -1, layer, stop); if (a.left.empty()) return {}; if (bake != nullptr) { addLayers (a, *bake, labKinds (in, s), false, stop); if (stop != nullptr && stop->load()) return {}; } Instrument m = in; m.lab.reset(); m.layers.reset(); const float most = 32767.0f / 32768.0f, turn = a.peak > most ? most / a.peak : 1.0f; loweredDb = turn < 1.0f ? 20.0f * std::log10 (turn) : 0.0f;
     auto to16 = [&] (const std::vector<float>& x) { std::vector<int16_t> d (x.size()); for (size_t i = 0; i < x.size(); ++i) d[i] = (int16_t) pcm ((double) x[i] * turn * 32768.0); return d; };
     m.data = to16 (a.left); m.dataR = a.right.empty() ? std::vector<int16_t> {} : to16 (a.right); m.slices = a.points; m.sliceKeys = true; m.sliceThru = false;
     m.playStart = m.playEnd = m.loopStart = m.loopLength = 0; m.pingPong = false; m.stretchMode = 0; m.stretchSemis = 0; m.stretchSrc = {}; m.phrases.clear(); m.sourcePath.clear(); m.sourceRel.clear(); m.layerFrom = m.layerTrack = -1;
     m.rate = m.natRate = a.rate;
     m.syncLines = s.fit ? std::clamp ((int) std::lround ((double) a.left.size() / a.rate * labBpm (in, s) / 15.0), 1, 512) : 0; m.stretchMode = s.fit && s.keepPitch ? 1 : 0;
+    if (bake == nullptr && in.layers != nullptr) { auto l = *in.layers; l.hits = layerHits (m, m.slices, labKinds (in, s)); setLayers (m, l); }
     return m;
 }
 
@@ -630,12 +634,13 @@ LabWrite labWriteInto (Song& song, const BreakLabState& s, int instrument, int s
     }
     return w;
 }
-std::unique_ptr<Song> labPreviewSong (const Song& song, const Instrument& in, const BreakLabState& s, const Instrument* layer, const std::atomic<bool>* stop)
+std::unique_ptr<Song> labPreviewSong (const Song& song, const Instrument& in, const BreakLabState& s, const Instrument* layer, const std::atomic<bool>* stop, const BreakLayers* live)
 {
     auto p = std::make_unique<Song>(); auto& t = *p; t.numTracks = 1; t.tempo = song.tempo; t.speed = song.speed; t.antiClick = song.antiClick; t.noteRelease = song.noteRelease; t.noteTimingLegacy = song.noteTimingLegacy; t.lateLevelLegacy = song.lateLevelLegacy; t.grooveKind = song.grooveKind; t.grooveAmount = song.grooveAmount;
     float db = 0; auto& i = t.instruments[0];
     if (s.edited() || layer != nullptr) { i = labInstrument (in, s, layer, db, stop); if (! i.hasData()) return nullptr; }
     else { i = in; i.slices = s.points(); i.sliceKeys = true; i.stretchMode = 0; i.stretchSemis = 0; i.stretchSrc = {}; if (s.fit) i.syncLines = labLines (in, s); else i.syncLines = 0; i.stretchMode = s.fit && s.keepPitch ? 1 : 0; }
+    if (const auto* l = live != nullptr ? live : in.layers.get()) { auto q = *l; i.layers.reset(); q.hits = layerHits (i, i.slices, labKinds (in, s)); setLayers (i, q); }
     i.phrases.clear(); i.layerFrom = i.layerTrack = -1; i.switchedOff = false;
     if (t.blocks.empty()) t.blocks.emplace_back(); auto& b = t.blocks[0]; b.clear(); b.lanes.clear(); b.lines = s.patternLines(); for (int l = 0; l < b.lines; ++l) b.at (l, 0) = songCell (s.pattern[(size_t) l], 0);
     t.sequence = { 0 }; return p;

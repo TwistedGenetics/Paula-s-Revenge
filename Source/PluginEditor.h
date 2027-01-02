@@ -419,6 +419,7 @@ private:
     void paintModernFront (juce::Graphics&);   // (the read-outs over it)
     juce::Image modernBack;
     juce::String modernBackKey;
+    void lookAtLayers();
     void tickModern();
     prv::ui::LogoMark logoMark;                // (PW.10, item 25)
     bool logoWanted = prv::ui::LogoMark::wanted(), logoReduced = false, logoHidden = false; int logoCheck = 0;

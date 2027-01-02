@@ -670,7 +670,28 @@ A short block can play differently each time round, like the conditional steps o
 * **AMOUNT**, **TIMING** (`Mxx` commands) and **VOLUME** (`Cxx`) say how much of it is used. **APPLY TO PREVIEW** puts it on the preview. If notes have timing of their own, it says how many and asks.
 * **TARGET: ALL TRACKS** puts it on every track of the block you are on instead. That changes the song, so it always asks. The block's length and its lines stay as they are.
 
-**LAYER - a drum under it**
+**LAYER - live drums under it: 4 ONE-SHOTS**
+
+* **KICK 1**, **KICK 2**, **SNARE 1**, **SNARE 2**: a sample of your own in each. **BROWSE** opens the sample browser, favourites and all, and comes back. **×** takes the sample out; **M** switches a slot off; **S** is for listening here only, the song plays as it did.
+* They are **live**. Both kick slots play under every hit that is a kick, both snare slots under every snare, started by the hit itself on the same sample. Move, copy, roll, swing or delay the note, change the tempo: they go with it. No extra notes, no extra track, nothing rendered. Turn a dial and the song has it at once.
+* What counts as a kick or a snare is the letter on the slice. Right-click a slice to change it.
+* Each slot has its own **START** and **END**, **VOLUME**, **COARSE** and **FINE** tuning, **PAN**, envelope (**ATTACK**, **DECAY**, **SUSTAIN**, **RELEASE**), **FILTER** (LP, HP, BP), **POLARITY**, and:
+  * **MODE**: **ONE SHOT** rings through to its END, over other hits and note-offs; the next hit of the same slot, another instrument on the track, or STOP lets it go. **GATED** lets go when its hit ends.
+  * **VELOCITY**: **FOLLOW HIT** goes up and down with the hit (`Cxx`, accents, slides); **FIXED** doesn't. Pitch commands move the break only.
+  * **ALIGN**: up to 50 ms after the hit, or 10 ms before it. Before: the rest of the song is lined up to it by itself, and keys you play on that instrument come that much later.
+* **AUDITION**: **SOURCE** is the break alone, **LAYERED** both, **SELECTED** only the picked slot. **BREAK** is the break's level beside the layers, **MIX TRIM** the level of both, in the song too. Nothing is turned down, compressed or limited for you: **PEAK** goes amber over 0 dB.
+* The layers go through the instrument's VOL, effects and OUT, and its one track. They follow its ANTI-CLICK.
+* They are saved in the song, in an instrument file (`.prvi`) and in archives, samples included. A song with live layers doesn't open in PW.19, RC1 or earlier: saving says so.
+* **The whole break from one note** works too: each kick and snare has its layers as the playing gets there, at any pitch or tempo, from any offset, round a loop, and with **PLAY THRU**. Played backwards, only the hit it starts on has them.
+* A layer you take out, swap or switch off while it sounds goes in a few milliseconds, not with a click. A clean ending and the start of a hit are never faded.
+* **SAVE NEW** asks: **KEEP THEM LIVE** in the new instrument, or **BAKE THEM IN** to its sample. Live is the exact one. Baked differs:
+  * a long tail is part of the sound after it: in order it is the same, but a slice moved elsewhere takes the tail that lay over it along, and its own stops with it. Past the break's end a tail is cut;
+  * a layer **ALIGN**ed before its hit begins in the slice before. That slice ends with it, and the hit's own slice lacks it;
+  * pitch, **REVERSE**, `Cxx` and note-offs work on break and layers as one sound: **FIXED**, **ONE SHOT** and a tuning of their own are gone;
+  * it has the break's sample rate: under a 22 kHz break the layers lose what is above 11 kHz. What would clip is turned down, and it says so;
+  * the instrument's VOL, effects and OUT are not baked in. They stay on the new instrument, as do the track's and the master's where they are.
+
+**LAYER - MATCHED BREAK**
 
 * Pick another sample instrument and its **LEVEL**, and which hits it goes under. One sample goes under every chosen hit. A sliced break goes hit by hit, kick under kick, snare under snare. **SLICE + LAYER** plays the picked slice with it; **SAVE NEW** makes the two one instrument.
 
@@ -678,6 +699,7 @@ A short block can play differently each time round, like the conditional steps o
 
 * One row is a bar of 16 steps: which drum, and which slice. Click a step to pick and hear it, **double-click** to put the picked slice there, **right-click** to clear it. A mark at a step's foot: it is off its line by that much. An amber dot: it has another command.
 * **PREVIEW** (or Space) plays it round and round at the song's tempo; **STOP** (or Space). It plays on while you change things.
+* **MIX** (the way it starts) plays it as the song will: the instrument's effects, the track you are on, its sends, group, the master. While the song plays it goes in time with it, in place of that track's notes; they come back when it stops. It also stops with the song, when you leave the page, or open another project. Notes, mutes and routing are never touched. Long tails, groove, rolls and modulators started by notes come as they will in the song. **DRY** plays it here alone, without effects or the mixer.
 * **BARS** 1, 2 or 4. **STYLE** has twelve: '94 ROLLERS, '96 TECHSTEP, AMEN CHOPS, DRILL'N'BASS, '93 HARDCORE, RAGGA, LIQUID, CLASSIC '94, ROLLER, TWO-STEP, HALF-STEP, GARAGE - and **AS RECORDED**, which puts the break's own pattern back. **WRITE BEAT** writes one from the break's own drums; **MUTATE** changes a few things; **RE-ROLL BAR** writes only the picked bar again (click BAR 1, BAR 2...). **COPY BAR** / **PASTE BAR**.
 * **TIMING**: **EXACT** puts each hit where the break has it (`Mxx`); **1/16 GRID** puts them on the lines. Hits too close together for a line each are counted under the steps, never dropped silently.
 

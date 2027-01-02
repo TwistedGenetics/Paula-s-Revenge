@@ -1491,11 +1491,13 @@ void PatternEditor::paint (juce::Graphics& g)
             ++k;
         }
     };
+    // (NEW-124) a digit's ink isn't in the middle of its own advance: how far off, for this face and size on this system. The dots go with the ink
+    const float inkOff = [&] { juce::GlyphArrangement ga; ga.addLineOfText (cellFont, "8", 0, 0); juce::Path ink; ga.createPath (ink); const float w = juce::GlyphArrangement::getStringWidth (cellFont, "8"); return ink.isEmpty() || w <= 0 ? 0.0f : juce::jlimit (-w * 0.25f, w * 0.25f, ink.getBounds().getCentreX() - w * 0.5f); }();
     auto cellDots = [&] (int slot, int group, float y)
     {
         // (PW.19) each dot is a character: in the middle of the place its letter or digit will have, standing on the same baseline
         const float d = std::max (1.4f, tk.s (1.7f)), base = cellBase (y);
-        for (int k = 0; k < kGroupChars[group]; ++k) dots[juce::jmin (group, 2)].addWithoutMerging ({ charX (slot, group, k) + (cw - d) * 0.5f, base - d, d, d });
+        for (int k = 0; k < kGroupChars[group]; ++k) dots[juce::jmin (group, 2)].addWithoutMerging ({ charX (slot, group, k) + (cw - d) * 0.5f + inkOff, base - d, d, d });
     };
     for (int r = 0; r < visRows; ++r)
     {

@@ -21,7 +21,7 @@ std::vector<juce::Component*> BreakPage::controlsOf (int t)
     std::vector<juce::Component*> c;
     if (t == Slice) { c = { &prevBtn, &nextBtn, &kindBtn, &reverseBtn, &lockBtn, &hearBtn, &lengthBtn, &keepTimeBtn, &toAllBtn, &resetBtn, &resetAllBtn, &keepSlicesBtn, &saveNewBtn }; for (auto& d : dial) c.push_back (d.get()); }
     else if (t == GrooveTab) c = { &takeBtn, &grooveResetBtn, &grooveFromBtn, &grooveAmount, &targetBtn, &grooveTimeBtn, &grooveVolBtn, &grooveApplyBtn, &grooveSaveBtn };
-    else if (t == Layer) { c = { &layerBtn, &layerLevel, &hearLayerBtn, &layerSaveBtn }; for (auto& b : layerKind) c.push_back (&b); }
+    else if (t == Layer) { c = { &oneShotsBtn, &matchedBtn, &layerBtn, &layerLevel, &hearLayerBtn, &layerSaveBtn, &soloHitBtn, &slotResetBtn, &shotBtn, &slotFilterBtn, &velocityBtn, &polarityBtn, &hearAllBtn, &liveSaveBtn, &clearSolosBtn, &slotStart, &slotEnd }; for (auto& b : layerKind) c.push_back (&b); for (int k = 0; k < kLayerSlots; ++k) for (auto* b : { &slotMute[k], &slotSolo[k], &slotBrowse[k], &slotClear[k] }) c.push_back (b); for (auto& k : slotKnob) c.push_back (k.get()); }
     else { for (auto& b : toolBtn) c.push_back (&b); for (int k = 0; k < 2; ++k) { c.push_back (&askAmount[k]); c.push_back (&askChoice[k]); } c.push_back (&wild); c.push_back (&applyBtn); c.push_back (&revertBtn); }
     return c;
 }
@@ -31,7 +31,8 @@ void BreakPage::refresh()
 {
     take(); const auto& T = modern::live(); const auto& s = cur; const bool some = ! s.slices.empty(), edits = s.edited(); const auto accent = T.accent, line = P::col::of (0x45c9e9);
     auto on = [] (PixButton& b, bool v) { b.setToggleState (v, juce::dontSendNotification); }; auto say = [] (PixButton& b, const juce::String& t) { if (b.getButtonText() != t) b.setButtonText (t); }; auto able = [] (juce::Component& c, bool v) { if (c.isEnabled() != v) c.setEnabled (v); }; auto at = [] (PixSlider& x, float v) { if (! x.isMouseButtonDown()) x.setValue (v); };
-    for (int t = 0; t < 4; ++t) { on (tabs[t], t == tab); for (auto* c : controlsOf (t)) { if (c->isVisible() != (t == tab)) c->setVisible (t == tab); able (*c, some); } }
+    auto matched = [this] (juce::Component* c) { if (c == &layerBtn || c == &layerLevel || c == &hearLayerBtn || c == &layerSaveBtn) return true; for (auto& b : layerKind) if (c == &b) return true; return false; };
+    for (int t = 0; t < 4; ++t) { on (tabs[t], t == tab); for (auto* c : controlsOf (t)) { const bool show = t == tab && (t != Layer || c == &oneShotsBtn || c == &matchedBtn || matched (c) != oneShots); if (c->isVisible() != show) c->setVisible (show); if (t != Layer || matched (c)) able (*c, some); } }
     for (auto* c : std::initializer_list<juce::Component*> { &playBreakBtn, &cutBtn, &detectBtn, &barsBtn, &bpm, &fitBtn, &keepBtn, &addBtn, &previewBtn, &patBarsBtn, &styleBtn, &writeBtn, &mutateBtn, &rerollBtn, &copyBtn, &timingBtn, &chopBtn, &makeBtn, &phraseBtn, &variationsBtn, &againBtn }) able (*c, some);
     for (auto* x : { &sens, &grooveAmount, &askAmount[0], &askAmount[1], &wild }) x->arcColour = line; for (auto& d : dial) d->arcColour = line; layerLevel.arcColour = line; juce::ignoreUnused (accent);
     say (playBreakBtn, hearing == Hearing::Break ? "STOP BREAK" : "PLAY BREAK"); on (playBreakBtn, hearing == Hearing::Break); say (cutBtn, s.cut == 0 ? juce::String ("AUTO") : juce::String (s.cut) + " EQUAL"); at (sens, (float) (s.sens - 1) / 99); able (sens, some && s.cut == 0); say (barsBtn, juce::String (s.bars));
@@ -52,7 +53,7 @@ void BreakPage::refresh()
         const bool has = a.hi[k] > a.lo[k] && a.name[k][0] != 0, pick = ! a.choice[k].empty() && a.name[2 + k][0] != 0; if (tab == Pattern) { askAmount[k].setVisible (has); askChoice[k].setVisible (pick); }
         if (has) { askAmount[k].setLabel (a.name[k]); at (askAmount[k], (float) (s.ask[(size_t) s.tool][(size_t) k] - a.lo[k]) / (float) (a.hi[k] - a.lo[k])); } if (pick) say (askChoice[k], a.choice[k][(size_t) juce::jlimit (0, (int) a.choice[k].size() - 1, s.ask[(size_t) s.tool][(size_t) (2 + k)])]);
     }
-    at (wild, (float) s.wild / 100); able (revertBtn, s.canRevert); on (applyBtn, some);
+    at (wild, (float) s.wild / 100); able (revertBtn, s.canRevert); on (applyBtn, some); refreshLayers();
 }
 
 juce::Rectangle<float> BreakPage::stepRect (int l) const
@@ -69,18 +70,23 @@ void BreakPage::resized()
     // the title line
     auto top = whole.removeFromTop (S (34)); auto right = [&] (juce::Rectangle<float>& row, PixButton& b, float w = 0) { put (b, row.removeFromRight (w > 0 ? w : keyW (b)).withSizeKeepingCentre (w > 0 ? w : keyW (b), std::min (H, row.getHeight()))); row.removeFromRight (gap); }; right (top, closeBtn); right (top, againBtn); title = top; whole.removeFromTop (S (5));
     // SOURCE over PATTERN PREVIEW on the left, the tabs on the right
-    const float rw = std::max (S (322), (whole.getWidth() - S (8)) / 3.3f); pTools = whole.removeFromRight (rw); whole.removeFromRight (S (8)); pSource = whole.removeFromTop ((whole.getHeight() - S (8)) * 0.55f); whole.removeFromTop (S (8)); pPattern = whole;
+    const float rw = liveTab() ? std::max (S (400), (whole.getWidth() - S (8)) / (whole.getWidth() < S (1150) ? 2.5f : 2.32f)) : std::max (S (322), (whole.getWidth() - S (8)) / 3.3f); pTools = whole.removeFromRight (rw); whole.removeFromRight (S (8)); pSource = whole.removeFromTop ((whole.getHeight() - S (8)) * 0.55f); whole.removeFromTop (S (8)); pPattern = whole;
     auto headOf = [&] (juce::Rectangle<float>& r) { auto h = r.removeFromTop (S (38)); rules.push_back ({ r.getX(), h.getBottom() - 1, r.getWidth(), 1 }); return h.reduced (m, S (3)); };
     auto left = [&] (juce::Rectangle<float>& row, juce::Component& c, float w) { put (c, row.removeFromLeft (std::min (w, row.getWidth()))); row.removeFromLeft (gap); }; auto lword = [&] (juce::Rectangle<float>& row, const juce::String& t) { const float w = wW (t, 13.5f); word (t, row.removeFromLeft (w), bright(), 13.5f); row.removeFromLeft (S (3)); };
     {
         auto r = pSource; auto h = headOf (r); right (h, playBreakBtn, (float) P::keyW (T, "PLAY BREAK", 13.5f) + S (6)); sourceHead = h; r.removeFromTop (S (5)); auto row = r.removeFromTop (H).reduced (m, 0); right (row, keepBtn); right (row, fitBtn);
-        lword (row, "CUT"); left (row, cutBtn, S (98)); left (row, detectBtn, keyW (detectBtn)); row.removeFromLeft (S (3)); const float rest = wW ("SOURCE BARS", 13.5f) + S (3) + S (50) + gap + S (96); left (row, sens, juce::jlimit (S (110), S (190), row.getWidth() - rest - S (16))); row.removeFromLeft (S (4)); lword (row, "SOURCE BARS"); left (row, barsBtn, S (50)); bpm.modernLabelW = wW ("BPM", 13) + S (4); left (row, bpm, bpm.modernLabelW + S (54));
+        lword (row, "CUT"); left (row, cutBtn, liveTab() && row.getWidth() < S (560) ? S (78) : S (98)); left (row, detectBtn, keyW (detectBtn)); row.removeFromLeft (S (3)); const juce::String barsWord = liveTab() && row.getWidth() < S (560) ? "BARS" : "SOURCE BARS"; const float rest = wW (barsWord, 13.5f) + S (3) + S (50) + gap + S (96); left (row, sens, juce::jlimit (liveTab() ? S (106) : S (110), S (190), row.getWidth() - rest - S (16))); row.removeFromLeft (S (4)); lword (row, barsWord); left (row, barsBtn, S (50)); bpm.modernLabelW = wW ("BPM", 13) + S (4); left (row, bpm, bpm.modernLabelW + S (54));
+        strip = {}; if (liveTab())   // (PW.20: what is auditioned, and the two levels)
+        {
+            strip = r.removeFromBottom (S (37)); rules.push_back ({ strip.getX(), strip.getY(), strip.getWidth(), 1 }); auto q = strip.reduced (m, S (3)); word ("AUDITION", q.removeFromLeft (wW ("AUDITION", 13.5f)), T.accent, 13.5f); q.removeFromLeft (S (3)); for (auto& b : auditionBtn) left (q, b, keyW (b)); const float dw = S (76); put (trimBtn, q.removeFromRight (dw)); q.removeFromRight (S (3)); const float tw = wW ("MIX TRIM", 13.5f); word ("MIX TRIM", q.removeFromRight (tw), muted(), 13.5f); q.removeFromRight (S (5)); put (breakLevelBtn, q.removeFromRight (dw)); q.removeFromRight (S (3)); word ("BREAK", q.removeFromRight (wW ("BREAK", 13.5f)), muted(), 13.5f);
+        }
         r.removeFromTop (S (5)); auto foot = r.removeFromBottom (S (38)).reduced (m, S (3)); wave = r.reduced (m, 0); right (foot, deleteBtn); right (foot, addBtn); foot.removeFromRight (S (4)); right (foot, zoomIn, H); zoomAt = foot.removeFromRight (S (34)); foot.removeFromRight (gap); right (foot, zoomOut, H); legend = foot;
     }
     {
-        auto r = pPattern; auto h = headOf (r); right (h, stopBtn); right (h, previewBtn); patternHead = h; r.removeFromTop (S (5)); auto row = r.removeFromTop (H).reduced (m, 0);
+        auto r = pPattern; auto h = headOf (r); right (h, stopBtn); right (h, previewBtn); h.removeFromRight (S (4)); right (h, mixBtn); right (h, dryBtn); peakAt = h.removeFromRight (S (104)); patternHead = h; r.removeFromTop (S (5)); auto row = r.removeFromTop (H).reduced (m, 0);
         lword (row, "BARS"); left (row, patBarsBtn, S (50)); lword (row, "STYLE"); left (row, styleBtn, S (142)); for (auto* b : { &writeBtn, &mutateBtn, &rerollBtn, &copyBtn, &pasteBtn }) left (row, *b, keyW (*b));
         auto foot = r.removeFromBottom (S (40)); rules.push_back ({ foot.getX(), foot.getY(), foot.getWidth(), 1 }); foot = foot.reduced (m, S (4)); right (foot, variationsBtn); right (foot, phraseBtn); right (foot, makeBtn); right (foot, chopBtn); lword (foot, "TIMING"); left (foot, timingBtn, S (102)); lword (foot, "TRACK"); left (foot, trackBtn, S (54));
+        flow = {}; if (liveTab() && r.getHeight() > S (150)) { flow = r.removeFromBottom (S (52)).reduced (m, 0); r.removeFromBottom (S (4)); }
         hintArea = r.removeFromBottom (S (22)).reduced (m, 0); steps = r.reduced (m, S (5)); barW = S (46);
     }
     // ---- the tabs
@@ -89,7 +95,7 @@ void BreakPage::resized()
     for (int pass = 0; pass < 2; ++pass)
     {
     words.resize (w0); rules.resize (r0); tiles.clear(); auto S = [&T, k1] (float v) { return T.s (v) * k1; }; auto W = [&T] (float v) { return T.s (v); }; const float H = S (31), gap = S (5); auto r = pass == 0 ? whole2.withHeight (W (4000)) : whole2; auto keys = [&] (juce::Rectangle<float> row, std::vector<juce::Component*> c) { const float w = (row.getWidth() - gap * (float) (c.size() - 1)) / (float) c.size(); for (auto* x : c) { put (*x, row.removeFromLeft (w)); row.removeFromLeft (gap); } };
-    keys (r.removeFromTop (W (31)), { &tabs[0], &tabs[1], &tabs[2], &tabs[3] }); r.removeFromTop (W (7)); info = r.removeFromTop (W (52)); r.removeFromTop (W (7)); const float fixed = W (97); graph = {}; about = {};
+    keys (r.removeFromTop (W (31)), { &tabs[0], &tabs[1], &tabs[2], &tabs[3] }); r.removeFromTop (W (7)); info = {}; slotBox = slotHead = slotWave = {}; card.fill ({}); if (! liveTab()) { info = r.removeFromTop (W (52)); r.removeFromTop (W (7)); } const float fixed = liveTab() ? W (38) : W (97); graph = {}; about = {};
     auto setting = [&] (const juce::String& t, juce::Component& c, float w, juce::Colour col) { auto row = r.removeFromTop (S (36)); rules.push_back ({ row.getX(), row.getBottom() - 1, row.getWidth(), 1 }); put (c, row.removeFromRight (w).withSizeKeepingCentre (w, S (29))); if (t.isNotEmpty()) word (t, row, col, 13.5f); };
     auto slider = [&] (PixSlider& s) { auto row = r.removeFromTop (S (36)); rules.push_back ({ row.getX(), row.getBottom() - 1, row.getWidth(), 1 }); put (s, row.reduced (0, S (4))); };
     if (tab == Slice)
@@ -106,8 +112,25 @@ void BreakPage::resized()
         auto row = r.removeFromTop (H); right (row, grooveResetBtn); put (takeBtn, row); r.removeFromTop (S (7)); graph = r.removeFromTop (S (148)); r.removeFromTop (S (3)); setting ("GROOVE", grooveFromBtn, W (190), muted()); slider (grooveAmount); setting ("TARGET", targetBtn, W (170), muted()); setting ("TIMING", grooveTimeBtn, W (54), muted()); setting ("VOLUME", grooveVolBtn, W (54), muted());
         r.removeFromTop (S (8)); row = r.removeFromTop (H); right (row, grooveSaveBtn); put (grooveApplyBtn, row); r.removeFromTop (S (5)); about = r;
     }
+    else if (liveTab())
+    {
+        auto row = r.removeFromTop (H); put (matchedBtn, row.removeFromRight (keyW (matchedBtn))); row.removeFromRight (gap); put (oneShotsBtn, row.removeFromRight (keyW (oneShotsBtn))); word ("LAYER MODE", row, muted(), 13.5f); r.removeFromTop (S (6));
+        const float cw = (r.getWidth() - gap) / 2, ch = S (88); auto cards = r.removeFromTop (ch * 2 + gap); r.removeFromTop (S (6));
+        for (int k = 0; k < kLayerSlots; ++k)
+        {
+            card[(size_t) k] = { cards.getX() + (float) (k % 2) * (cw + gap), cards.getY() + (float) (k / 2) * (ch + gap), cw, ch }; auto b = card[(size_t) k].reduced (W (7), S (6)); const float kh = S (27); auto up = b.removeFromTop (kh), low = b.removeFromBottom (kh); put (slotSolo[k], up.removeFromRight (W (28))); up.removeFromRight (W (4)); put (slotMute[k], up.removeFromRight (W (28))); put (slotClear[k], low.removeFromRight (W (28))); low.removeFromRight (W (4)); put (slotBrowse[k], low.removeFromRight (keyW (slotBrowse[k])));
+        }
+        const float y0 = r.getY(); slotHead = r.removeFromTop (S (35)); { auto h = slotHead.reduced (W (7), S (4)); put (slotResetBtn, h.removeFromRight (keyW (slotResetBtn))); h.removeFromRight (gap); put (soloHitBtn, h.removeFromRight (keyW (soloHitBtn))); }
+        auto in = [&] (float h) { return r.removeFromTop (h).reduced (W (7), 0); }; r.removeFromTop (S (5)); slotWave = in (S (76)); r.removeFromTop (S (5)); row = in (H); { const float third = (row.getWidth() - gap * 2) / 3.2f; slotStart.modernLabelW = wW ("START %", 13) + W (3); slotEnd.modernLabelW = wW ("END %", 13) + W (3); put (slotStart, row.removeFromLeft (third)); row.removeFromLeft (gap); put (slotEnd, row.removeFromLeft (third)); row.removeFromLeft (gap); const float w = wW ("MODE", 13.5f); word ("MODE", row.removeFromLeft (w), muted(), 13.5f); row.removeFromLeft (W (3)); put (shotBtn, row); }
+        const float dh = S (88), dw = (r.getWidth() - W (14) - gap * 6) / 7; auto titled = [&] (const juce::String& t, juce::Rectangle<float> a) { const float w = wW (t, 13); word (t, a.withWidth (w), muted(), 13); rules.push_back ({ a.getX() + w + W (4), a.getCentreY(), std::max (0.0f, a.getWidth() - w - W (4)), 1 }); }; auto knob = [&] (int k, juce::Rectangle<float>& q) { const auto b = q.removeFromLeft (dw); q.removeFromLeft (gap); tiles.push_back (b); slotKnob[k]->dialLimit = S (50); put (*slotKnob[k], b.reduced (W (2), S (3))); };
+        auto t = in (S (20)); titled ("LEVEL & TUNING", t.removeFromLeft (dw * 4 + gap * 3)); t.removeFromLeft (gap); titled ("FILTER & ALIGN", t); row = in (dh); for (int k = 0; k < 7; ++k) knob (k, row);
+        t = in (S (20)); titled ("AMP ENVELOPE", t.withWidth (dw * 4 + gap * 3)); row = in (dh); for (int k = 7; k < 11; ++k) knob (k, row); { const float h3 = (row.getHeight() - S (6)) / 3; const float w = std::max (wW ("FILTER", 13), wW ("VELOCITY", 13)) + W (3); auto one = row.removeFromTop (h3); word ("FILTER", one.removeFromLeft (w), muted(), 13); put (slotFilterBtn, one); row.removeFromTop (S (3)); one = row.removeFromTop (h3); word ("VELOCITY", one.removeFromLeft (w), muted(), 13); put (velocityBtn, one); row.removeFromTop (S (3)); put (polarityBtn, row); }
+        t = in (S (21)); word ("S IS FOR LISTENING ONLY. EVERYTHING ELSE IS HEARD IN THE SONG AT ONCE", t, muted(), 12.5f); slotBox = { slotHead.getX(), y0, slotHead.getWidth(), r.getY() - y0 }; r.removeFromTop (S (6));
+        row = r.removeFromTop (H); put (clearSolosBtn, row.removeFromRight (keyW (clearSolosBtn))); row.removeFromRight (gap); put (liveSaveBtn, row.removeFromRight (keyW (liveSaveBtn))); row.removeFromRight (gap); put (hearAllBtn, row); r.removeFromTop (S (5)); about = r;
+    }
     else if (tab == Layer)
     {
+        { auto row0 = r.removeFromTop (H); put (matchedBtn, row0.removeFromRight (keyW (matchedBtn))); row0.removeFromRight (gap); put (oneShotsBtn, row0.removeFromRight (keyW (oneShotsBtn))); r.removeFromTop (S (6)); }
         word ("LAYER INSTRUMENT", r.removeFromTop (S (22)), muted(), 13.5f); put (layerBtn, r.removeFromTop (H)); r.removeFromTop (S (8)); const float tw = (r.getWidth() - gap * 2) / 3; auto row = r.removeFromTop (S (106)); const auto b = row.removeFromLeft (tw); tiles.push_back (b); layerLevel.dialLimit = S (58); put (layerLevel, b.reduced (S (3), S (4)));
         r.removeFromTop (S (8)); word ("LAYER THESE HITS", r.removeFromTop (S (24)), muted(), 14); static const char* const n[] = { "KICK", "SNARE", "HAT", "OTHER" }; for (int k = 0; k < 4; ++k) setting (n[k], layerKind[k], W (54), kindColour ((HitKind) k)); r.removeFromTop (S (8)); keys (r.removeFromTop (H), { &hearLayerBtn, &layerSaveBtn }); r.removeFromTop (S (5)); about = r;
     }
@@ -147,14 +170,14 @@ void BreakPage::paintWave (juce::Graphics& g)
         if (h.lock) { g.setColour (c); g.fillRect (a, wave.getY(), std::max (S (3), b - a), S (3)); } if (! h.plain()) { g.setColour (c); g.fillEllipse (a + S (5), wave.getY() + S (22), S (6), S (6)); }
     }
     // where it plays
-    const int pos = proc.previewPos.load(); double at = -1; if (pos >= 0 && hearing == Hearing::Slice) { const int i = selectedMarker; at = cur.slices[(size_t) i].at + pos; if (i + 1 < n && at > cur.slices[(size_t) i + 1].at) at = -1; }
+    const int pos = playPos(); double at = -1; if (pos >= 0 && hearing == Hearing::Slice) { const int i = selectedMarker; at = cur.slices[(size_t) i].at + pos; if (i + 1 < n && at > cur.slices[(size_t) i + 1].at) at = -1; }
     else if (pos >= 0 && hearing == Hearing::Break && (int) playedPoints.size() == n) { int i = 0; while (i + 1 < n && playedPoints[(size_t) i + 1] <= pos) ++i; at = cur.slices[(size_t) i].at + (pos - playedPoints[(size_t) i]); if (i + 1 < n) at = std::min (at, (double) cur.slices[(size_t) i + 1].at); }
     if (at >= 0 && at < len) { g.setColour (bright()); g.fillRect (wave.getX() + (float) ((at / len - viewFrom) / viewSpan()) * wave.getWidth() - S (1), wave.getY(), std::max (2.0f, S (2)), wave.getHeight()); }
 }
 
 void BreakPage::paintSteps (juce::Graphics& g)
 {
-    const auto& T = modern::live(); auto S = [&T] (float v) { return T.s (v); }; if (cur.slices.empty()) return; const int ns = (int) cur.slices.size(), pos = proc.previewPos.load(); int now = -1; if (hearing == Hearing::Pattern && pos >= 0 && hearLines > 0) { const int len = previewLength(); if (len > 0) now = (int) ((juce::int64) ((pos + turned) % len) * hearLines / len); }
+    const auto& T = modern::live(); auto S = [&T] (float v) { return T.s (v); }; if (cur.slices.empty()) return; const int ns = (int) cur.slices.size(), pos = playPos(); int now = -1; if (hearing == Hearing::Pattern && pos >= 0 && hearLines > 0) { const int len = previewLength(); if (len > 0) now = (int) ((juce::int64) ((pos + turned) % len) * hearLines / len); }
     const auto big = T.mono (P::css (14)), small = T.label (P::css (11.5f)), tag = T.mono (P::css (12));
     for (int l = 0; l < cur.patternLines(); ++l)
     {
@@ -190,7 +213,7 @@ void BreakPage::paint (juce::Graphics& g)
     const auto head = T.accent; { auto r = title; const float w = text ("BREAK LAB", r, 21, head); text ("INSTRUMENT " + juce::String::toHexString (ins + 1).toUpperCase().paddedLeft ('0', 2) + dot() + "YOUR SAMPLE STAYS AS IT IS", r.withTrimmedLeft (w + S (10)), 13.5f, muted()); }
     for (const auto& p : { pSource, pPattern, pTools }) P::panel (g, p, T); g.setColour (P::col::of (0x3a4e5b)); for (const auto& r : rules) g.fillRect (r); for (const auto& t : tiles) { g.setColour (P::col::of (0x111821).withAlpha (0.45f)); g.fillRoundedRectangle (t, S (4)); g.setColour (P::col::of (0x354650)); g.drawRoundedRectangle (t.reduced (0.5f), S (4), 1.0f); }
     { auto r = sourceHead; const juce::String c = n == 0 ? juce::String() : juce::String (n) + (n == 1 ? " SLICE" : " SLICES"); const float cw = P::wordsW (T, c, 14) + S (8); text (c, r.removeFromRight (cw).withTrimmedRight (S (6)), 14, muted(), juce::Justification::centredRight); const float w = text ("SOURCE", r, 16, head); text (insName (ins), r.withTrimmedLeft (w + S (10)), 15, bright()); }
-    { const int blk = proc.song.safeBlock (proc.editorState.block); auto r = patternHead; const float w = text ("PATTERN PREVIEW", r, 16, head); text ("BLOCK " + juce::String (blk).paddedLeft ('0', 3) + dot() + "TRACK " + juce::String (proc.editorState.track + 1), r.withTrimmedLeft (w + S (10)), 14.5f, muted()); }
+    { const int blk = proc.song.safeBlock (proc.editorState.block); auto r = patternHead; const float w = text ("PATTERN PREVIEW", r, 16, head); const bool there = feeding && hearing == Hearing::Pattern && proc.player.isPlaying(); text (there ? "ON TRACK " + juce::String (fedTrack + 1) + " IN PLACE OF ITS NOTES" : "BLOCK " + juce::String (blk).paddedLeft ('0', 3) + dot() + "TRACK " + juce::String (proc.editorState.track + 1), r.withTrimmedLeft (w + S (10)), 14.5f, there ? T.amber : muted()); }
     { auto r = toolsHead; text (n > 0 ? juce::String (selectedMarker + 1) + " / " + juce::String (n) : juce::String(), r.removeFromRight (S (60)), 14, muted(), juce::Justification::centredRight); text ("SLICE & BREAK TOOLS", r, 16, head); }
     for (const auto& w : words) text (w.text, w.at, w.px, w.colour, w.just); text (juce::String (zoom) + juce::String::fromUTF8 ("\xc3\x97"), zoomAt, 14, bright(), juce::Justification::centred);
     { auto r = legend; for (int k = 0; k < 4; ++k) { const juce::String t = hitName ((HitKind) k); const float w = P::wordsW (T, t, 13) + S (26); if (r.getWidth() < w) break; auto b = r.removeFromLeft (w); g.setColour (kindColour ((HitKind) k)); g.fillRoundedRectangle (b.removeFromLeft (S (10)).withSizeKeepingCentre (S (10), S (10)), S (2)); text (t, b.withTrimmedLeft (S (5)), 13, bright()); } }
@@ -200,6 +223,8 @@ void BreakPage::paint (juce::Graphics& g)
         text (n == 0 ? juce::String() : warn.isNotEmpty() ? warn : stepText (step), hintArea, 12.5f, warn.isNotEmpty() ? T.amber : muted());
     }
     // the tab's own box, and what it does in a few words
+    { const bool over = peak > 1.0f; auto q = peakAt; if (peak > 0.0f && n > 0) text ("PEAK " + juce::String (peakDb(), 1) + " dB", q, 13.5f, over ? T.amber : muted(), juce::Justification::centredRight); }   // (PW.20: amber over 0 dB - nothing is turned down for you)
+    if (liveTab()) { paintLayers (g); return; }
     P::field (g, info, T); auto box = info.reduced (S (10), S (5)); auto two2 = [&] (const juce::String& a, const juce::String& b, juce::Colour c) { text (a, box.removeFromTop (box.getHeight() * 0.56f), 19, c); text (b, box, 13.5f, muted()); }; juce::String t;
     if (n == 0) two2 ("NO SAMPLE", in.isPlugin() ? "THIS INSTRUMENT IS A SYNTH OR PLUG-IN" : "LOAD A BREAK INTO THIS INSTRUMENT", muted());
     else if (tab == Slice) { box = info.reduced (S (48), S (5)); const auto& h = cur.slices[(size_t) selectedMarker]; const auto note = juce::String (noteName ((uint8_t) noteForSlice (selectedMarker, n))); two2 ("SLICE " + two (selectedMarker + 1) + dot() + hitName (curKinds[(size_t) selectedMarker]), juce::String (juce::roundToInt (h.at * 1000.0 / labRate (source()))) + " MS" + dot() + note + (h.lock ? dot() + "LOCKED" : juce::String()), kindColour (curKinds[(size_t) selectedMarker])); t = "What you set here is only heard here. KEEP SLICES puts the markers on the instrument; SAVE NEW makes a new instrument of the break as you hear it."; }

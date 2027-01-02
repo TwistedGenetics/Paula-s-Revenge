@@ -20,6 +20,8 @@ public:
     int drumLane = -1;                // (item 34) >= 0: the sample goes into this lane of the DRUM LAB
     std::function<bool (int lane, const Instrument&, const juce::File&)> onDrumLane;
     int padLayer = -1;                // (v0.85) >= 0: the sample goes into this PAD layer (its SAMPLE wave), not over the instrument
+    int breakLayer = -1, breakIns = -1;   // (PW.20) >= 0: the sample goes into this LIVE DRUM LAYER of BREAK LAB's instrument breakIns
+    std::function<bool (int slot, int instrument, const Instrument&, const juce::File&)> onBreakLayer;
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onStatus;
 

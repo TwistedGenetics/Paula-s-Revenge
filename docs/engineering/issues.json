@@ -2743,7 +2743,35 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "Linux, 1 Jan 2027; not on a Mac yet."
+   "class_note": "Linux and natively in run 53194174420, 1 Jan 2027 (pw19Lab, engine.pw19)."
+  },
+  {
+   "id": "NEW-124",
+   "title": "On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45",
+   "priority": "L",
+   "location": "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
+   "disposition": "CONFIRMED",
+   "evidence": "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
+   "plan": "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. The next Mac build confirms it or not (pw19Cells).",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "pw/pw20, 2 Jan 2027: the dots go by the characters' ink; 18 of 18 on Linux. The Mac is still to confirm it."
+  },
+  {
+   "id": "NEW-125",
+   "title": "Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes",
+   "priority": "L",
+   "location": "Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender",
+   "disposition": "CONFIRMED",
+   "evidence": "Two faults found by Claude, 1 and 2 Jan 2027. (1) The correction f2be825 put a comment in the middle of a line and switched off the message after it; only in the delivered PW.19, and only when a render fails. (2) Since the first PW.19: the 10-minute limit was asked for the whole break, not for one slice by itself. Stretched past it, the slice goes on being made in the background and takes memory until STOP or ESC. Corrected record: on 1 Jan Claude wrote that such a slice plays nothing and only lacks its message; that was wrong, and the check written for it passed by accident.",
+   "plan": "The message is back; a slice by itself has the limit, and says so at once. pw19Lab asks for both, from silence. In the next build; not worth a run of its own.",
+   "gate": "G2",
+   "status": "CORRECTED",
+   "fix": "",
+   "class": "CORRECTED",
+   "class_note": "Linux, 2 Jan 2027, on pw/pw20: both faults are still in the delivered PW.19."
   },
   {
    "id": "NEW-123",
@@ -2757,7 +2785,7 @@
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "Linux, 1 Jan 2027; not on a Mac yet. What the events were stays open (PR-AUD-001)."
+   "class_note": "Linux, 1 Jan 2027; on a Mac only started, not seen at a device change. What the events were stays open (PR-AUD-001)."
   },
   {
    "id": "NEW-121",

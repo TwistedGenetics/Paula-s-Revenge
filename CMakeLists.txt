@@ -112,6 +112,7 @@ add_library(prv_engine STATIC
     Source/engine/Groove.cpp
     Source/engine/BreakTools.cpp
     Source/engine/BreakLab.cpp
+    Source/engine/DrumLayers.cpp
     Source/engine/StretchSync.cpp
     Source/engine/Radio.cpp
     Source/engine/RadioFormats.cpp
@@ -326,6 +327,7 @@ target_sources(PaulasRevenge PRIVATE
     Source/ui/StoragePage.cpp
     Source/ui/BreakPage.cpp
     Source/ui/BreakPagePaint.cpp
+    Source/ui/BreakPageLayers.cpp
     Source/ui/TablePage.cpp
     Source/ui/SamplePage.cpp
     Source/ui/CvPage.cpp
@@ -362,7 +364,7 @@ target_include_directories(PaulasRevenge PRIVATE third_party/choppage/desktop)
 file(READ third_party/instruments.json PRV_INSTRUMENTS_JSON)
 # (Private Beta 1) the build's identity in the DIAGNOSTICS log and report, for bug reports: a label ("beta.1" on a beta
 # branch, empty on main) and the commit it was built from (read when CMake configures; CI configures every build)
-set(PRV_BUILD_LABEL "pw.19" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
+set(PRV_BUILD_LABEL "pw.20" CACHE STRING "pre-release label shown after the version in DIAGNOSTICS (e.g. beta.1)")
 execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 OUTPUT_VARIABLE PRV_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT PRV_GIT_COMMIT)
@@ -596,6 +598,14 @@ if(PRV_BUILD_TESTS)
     target_link_libraries(prv_pw19_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
     add_test(NAME engine.pw19 COMMAND prv_pw19_test)
     set_tests_properties(engine.pw19 PROPERTIES LABELS "engine" TIMEOUT 900)
+    juce_add_console_app(prv_pw20_test PRODUCT_NAME "prv_pw20_test")   # (PW.20: live drum layers)
+    juce_generate_juce_header(prv_pw20_test)
+    target_sources(prv_pw20_test PRIVATE Tests/Pw20Test.cpp Source/SongFile.cpp)
+    target_include_directories(prv_pw20_test PRIVATE Source)
+    target_compile_definitions(prv_pw20_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(prv_pw20_test PRIVATE prv_engine juce::juce_core juce::juce_audio_basics juce::juce_audio_formats juce::juce_recommended_config_flags)
+    add_test(NAME engine.pw20 COMMAND prv_pw20_test)
+    set_tests_properties(engine.pw20 PROPERTIES LABELS "engine" TIMEOUT 900)
     juce_add_console_app(prv_pw16_test PRODUCT_NAME "prv_pw16_test")   # (PW.16: songs of formats 1-42; the LOW-END CHECK)
     juce_generate_juce_header(prv_pw16_test)
     target_sources(prv_pw16_test PRIVATE Tests/Pw16Test.cpp Source/SongFile.cpp)

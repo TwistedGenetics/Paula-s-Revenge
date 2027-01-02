@@ -268,6 +268,7 @@ struct Phrase
 // (item 34) an instrument's Drum Lab kit, copied with it as its sample is. Defined in DrumLab.cpp: a kit holds a Song
 struct DrumKit;
 struct BreakLabState;   // (BreakLab.h)
+struct BreakLayers;     // (DrumLayers.h)
 struct KitRef
 {
     KitRef() noexcept; ~KitRef(); KitRef (const KitRef&); KitRef& operator= (const KitRef&); KitRef (KitRef&&) noexcept; KitRef& operator= (KitRef&&) noexcept;
@@ -439,6 +440,7 @@ struct Instrument
     int  midiDelayMs = 0;                   // -50..+200: later MIDI, or (negative) later audio
     int  midiCC[kInstrumentKnobs] { 74, 71, 73, 10 };   // the CCs knobs L, Q, H, W send (128 + n: the GEAR's parameter n)
     int  midiGear = 0;                      // GEAR (GearMaps.h): the synth on the other end, its controls by name; 0 = NONE
+    std::shared_ptr<const BreakLayers> layers;  // (PW.20) its LIVE DRUM LAYERS: one-shots its hits start with them (DrumLayers.h). Never changed in place. Saved with the song (BLYR, REQUIRED: an earlier build would play it without them)
     std::shared_ptr<const BreakLabState> lab;   // (PW.19) what BREAK LAB keeps beside its sample: never heard by itself, never changed in place (a change makes a new one). Saved with the song (BLAB, optional: an earlier build passes it over)
     std::shared_ptr<const RomBank> rom;     // ROM (v0.77): its tones' samples - shared, never changed in place (a change makes a new bank)
     bool midiClock = false;                 // send MIDI clock and start / stop to the device
@@ -722,8 +724,9 @@ struct Song
     bool usesMutedNotes() const { for (const auto& b : blocks) for (int l = 0; l < b.lines; ++l) for (int t = 0; t < kMaxTracks; ++t) if (b.at (l, t).muted()) return true; return false; }
     // (MOD-V4 C) a lane on a hosted plug-in's parameter that knows its ID (the optional LPID chunk; v43)
     bool usesLaneParamIds() const { for (const auto& b : blocks) for (const auto& l : b.lanes) if (! l.paramId.empty()) return true; return false; }
+    bool usesLayers() const { for (const auto& in : instruments) if (in.layers != nullptr && in.hasData()) return true; return false; }   // (PW.20, BLYR: an earlier build would play it without them)
     bool usesBreakLab() const { for (const auto& in : instruments) if (in.lab != nullptr && in.hasData()) return true; return false; }   // (BLAB)
-    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
+    bool needsV43() const { for (const auto& in : instruments) if (! in.sourcePath.empty()) return true; return ! fxIdsLegacy() || usesDrumLab() || antiClick != 0 || usesInstrumentAntiClick() || usesLayers() || usesBreakLab() || gritShut || noteRelease || (! lateLevelLegacy && usesLateLevel()) || fades().first > 0 || reverbThrows() > 0 || mixer.routingUsed() || mixer.usesNewInserts() || usesModLinkTargets() || usesTrackChannels() || usesAsRecorded() || (! noteTimingLegacy && usesNoteTiming()) || (! automationLegacy && usesLanes()) || mixer.usesGroupEq() || mixer.usesBusEq() || mixer.returnsRouted() || usesEqAB() || usesGroupStripTargets() || usesDuckGroupsData() || usesMonoInstruments() || usesInstrumentOut() || usesModNotesByInstrument() || usesInstrumentBanks() || usesMixerBank() || usesChannelBanks() || usesHostDials() || usesLaneParamIds() || usesMutedNotes(); }
     // (item 40) an EQ (an instrument's, a track's, a group's, a return's, the master's) using BYPASS or A / B: EQAB
     bool usesEqAB() const
     {

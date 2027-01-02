@@ -106,5 +106,20 @@ MAKE BLOCK, TO PHRASE and 4 VARIATIONS also held a reference to a variable that 
 
 **Check:** one more in `pw19Lab` (13): 2 previews, 4 exports with the cursor moved, 5 changes underneath, compared with the whole song file. The code before the correction fails it in all but two of those places; the corrected code passes. Only the page's own two files changed: the engine, the sound and the file format are as they were in s5, so those suites weren't run again. Whole interface test: **1902 of 1902, 114 of 114 sections**; the four PW.19 sections also at the Mac runners' three display sizes; Clang clean.
 
-## 11. Delivery
-One Mac studio build of PW.19 (1.01.0-pw.19, Apple Silicon), authorised by Jamie, 1 Jan 2027, 19:55. His checklist: PW19_OWNER_CHECKLIST.md. RC1 stays the fallback. PW.20 goes on by itself on `pw/pw20`: PW20_LIVE_LAYERS_PLAN.md.
+## 11. Delivered: one Mac studio build
+Authorised by Jamie, 1 Jan 2027, 19:55. One run, no retry, 27 minutes. **An owner studio build, not a validated release.**
+
+| | |
+|---|---|
+| Run | [53194174420](https://github.com/TwistedGenetics/Paula-s-Revenge/actions/runs/53194174420), `integration/pw9-mac` `1d0c89b`, source `pw/pw19` `f2be825` |
+| Version | 1.01.0-pw.19, Apple Silicon |
+| Disk image | TwistedTracker-macOS.dmg, 42,935,275 bytes, SHA-256 `72d8dcce3c65b1df26299de180134118f75a148baa0a8bfad47137e39e5f1045`. GitHub keeps it until 1 April 2027 |
+| Passed on the Mac | Project files and installer checks; the seven engine suites asked for, Break Lab's with them; 10 of 11 interface sections; signature; start-up, also out of the disk image; the MP3 encoder out of it |
+| **Not passed** | `pw19Cells`, 2 of 18: a dot 0.45 and 0.46 of a pixel beside its character, limit 0.45 (NEW-124). Named in the disk image |
+| Not run on a Mac | The whole interface test, and the other engine suites (all passed on Linux) |
+
+**Two small faults in it, found afterwards (NEW-125):** a preview that can't be made says nothing (my mistake in s10's correction), and one slice played by itself isn't held to 10 minutes: stretched past that, it goes on being made until STOP or ESC. Nothing is written to the song. Both are put right on `pw/pw20`. *(An earlier version of this line described the second one wrongly.)*
+
+**Workflow:** PW.15's studio recipe with PW.19's sections, its engine suite and its name; the change is in `1d0c89b`. Claude hasn't opened the disk image: the run did. Evidence: evidence/pw19_2027-01-01/mac_run_53194174420/.
+
+RC1 (53132941175) stays the fallback. Jamie's checks: PW19_OWNER_CHECKLIST.md, as a page to tick. PW.20 goes on by itself on `pw/pw20`: PW20_LIVE_LAYERS_PLAN.md.

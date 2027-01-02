@@ -292,6 +292,12 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     addChildComponent (breakPage);
     breakPage.onStatus = [this] (const juce::String& m) { setStatus (m); };
     breakPage.onChanged = [this] { refreshAll(); };
+    breakPage.onBrowseLayer = [this] (int slot)   // (PW.20: the sample browser there is, with its favourites; back here when it is done)
+    {
+        openLoad (0); browser.breakLayer = slot; browser.breakIns = breakPage.instrument(); browser.opened();
+        setStatus ("PICK A SAMPLE FOR " + juce::String (prv::layerSlotName (slot)) + " - CLICK TO HEAR IT, DOUBLE-CLICK OR LOAD INTO LOADS IT");
+    };
+    browser.onBreakLayer = [this] (int slot, int ins, const prv::Instrument& made, const juce::File& f) { return breakPage.loadLayer (slot, ins, made, f); };
     breakPage.onClose = [this] { setView (breakReturn == View::Break ? View::Pattern : breakReturn); };
     addChildComponent (tablePage);
     tablePage.onStatus = [this] (const juce::String& m) { setStatus (m); };
@@ -741,7 +747,7 @@ PaulaEditor::PaulaEditor (PaulaProcessor& p)
     sampleEditor.onStems = [this] { splitStems(); };
     addChildComponent (stemsPanel);
     browser.onLoaded = [this] { refreshAll(); setView (returnView); };
-    browser.onClose = [this] { browser.padLayer = browser.drumLane = -1; setView (returnView); };
+    browser.onClose = [this] { browser.padLayer = browser.drumLane = browser.breakLayer = -1; setView (returnView); };
     browser.onStatus = [this] (const juce::String& m) { setStatus (m); };
     addChildComponent (sampleEditor);
     addChildComponent (browser);
@@ -1229,12 +1235,23 @@ void PaulaEditor::setStatus (const juce::String& s)
     statusTimer = 30 * 12;
 }
 
+// (PW.20) a break with live layers whose sample or slices were changed anywhere (the sample editor, CHOPPAGE, a load): what its hits are is looked at again. Not an undo step: it follows from them
+void PaulaEditor::lookAtLayers()
+{
+    for (int i = 0; i < prv::kMaxInstruments; ++i)
+    {
+        auto& in = proc.song.instruments[(size_t) i]; if (in.layers == nullptr) continue; auto next = prv::layersLookedAtAgain (in);
+        if (next != nullptr) { proc.withLock ([&] { std::swap (in.layers, next); }); if (breakPage.isVisible()) breakPage.repaint(); }
+    }
+}
+
 void PaulaEditor::timerCallback()
 {
     // (v0.79) a key that came up while a menu or another window had the keys: its note stops anyway
     if (++keyPoll >= 6) { keyPoll = 0; keyStateFromElsewhere (false); }
     if ((frame & 7) == 5) projects.tick();   // (PW-WP3: the notes file, an archive being made)
     if ((frame & 3) == 2 && blockPanel.isShowing()) blockPanel.setPageText (pattern.pageText(), pattern.pageCount() > 1);   // (PW.19: the page goes with the play line)
+    if ((frame & 7) == 3) lookAtLayers();   // (PW.20)
     if ((frame & 7) == 0) tickModern();   // (UI-2: CPU, the song's name, TRK - 7.5 times a second)
     if ((frame & 3) == 1) tickLogo();   // (PW.10, item 25: 15 times a second, nothing at all while it is off)
     if ((frame & 1) == 0) tickActivity();   // (items 22 + 54, POLAR: 30 times a second)
@@ -3242,7 +3259,8 @@ void PaulaEditor::startSaving (const juce::File& file, Changed changed)
         // (PW.9, review E01) what a file needs, not its number: PW.8 writes v43 too, and refuses these. Named first, as the newest builds that can't
         // open it are the ones to know about (a song with groups as well: PW.8 and earlier take in Test Build 6)
         const bool fades = proc.song.fades().first > 0, throws = proc.song.reverbThrows() > 0;
-        if (proc.song.usesInstrumentAntiClick()) { now = prv::kSongLevelPw19; why = " - AN INSTRUMENT HAS ITS OWN ANTI-CLICK: THIS FILE WON'T OPEN IN 1.01.0 RC1 OR EARLIER"; keepAs = " (before instrument anti-click)"; }
+        if (proc.song.usesLayers()) { now = prv::kSongLevelPw20; why = " - IT HAS LIVE DRUM LAYERS: THIS FILE WON'T OPEN IN PW.19, RC1 OR EARLIER"; keepAs = " (before drum layers)"; }
+        else if (proc.song.usesInstrumentAntiClick()) { now = prv::kSongLevelPw19; why = " - AN INSTRUMENT HAS ITS OWN ANTI-CLICK: THIS FILE WON'T OPEN IN 1.01.0 RC1 OR EARLIER"; keepAs = " (before instrument anti-click)"; }
         else if (proc.song.usesNoteRelease()) { now = prv::kSongLevelPw15; why = " - NOTE RELEASE IS ON IN IT: THIS FILE WON'T OPEN IN PW.14 OR EARLIER"; keepAs = " (before note release)"; }
         else if (proc.song.usesPlayChoices()) { now = prv::kSongLevelPw14; why = juce::String (" - ") + (proc.song.antiClick != 0 ? "ANTI-CLICK" : "8CH GRIT'S SHUT TRACKS CORRECTED") + " IS ON IN IT: THIS FILE WON'T OPEN IN PW.13 OR EARLIER"; keepAs = " (before how it is played)"; }
         else if (proc.song.usesDrumLab()) { now = prv::songLevel (proc.song); why = prv::songLevel (proc.song) == prv::kSongLevelPw13 && ! proc.song.usesDrumLabPw13() ? " - ITS LATE NOTES (GROOVE, MXX) KEEP THEIR CXX: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw13() ? " - ITS DRUM LAB FOLLOWS THE GROOVE, OR HAS A ROLL OF MORE THAN 6 HITS, OF A NEW LENGTH, OR THAT FADES: THIS FILE WON'T OPEN IN PW.12 OR EARLIER" : proc.song.usesDrumLabPw12() ? " - ITS DRUM LAB HAS A ONE-BAR PATTERN, A LONG ROLL OR LANE ROLES: THIS FILE WON'T OPEN IN PW.11 OR EARLIER" : " - IT HAS A TWISTED DRUM LAB: THIS FILE WON'T OPEN IN PW.10 OR EARLIER"; keepAs = " (before Drum Lab)"; }
