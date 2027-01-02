@@ -41,7 +41,7 @@ Use two or three songs that have built-in synths.
 **Comment:**
 
 ### 3. Bass hits and rolls
-Put **SUB** or **REESE** on a track with a note on every second line, and an **R02** roll on one of them.
+Load **SUB** or **REESE** (**LOAD**, **BUILT-IN SYNTH**). Put it on a track with a note on every second line, and an **R02** roll on one of them.
 
 - [ ] Play it and listen to the start of each note.
 - [ ] In **EDIT**, set **OSC PHASE** to **RESTART** and **ENV START** to **FROM ZERO**.
@@ -53,7 +53,7 @@ Put **SUB** or **REESE** on a track with a note on every second line, and an **R
 **Comment:**
 
 ### 4. Notes that flow
-Put **PAD** or **MORPH** on a track with a new note every 8 lines and a slow **ATTACK**.
+Load **PAD** or **MORPH** (**LOAD**, **BUILT-IN SYNTH**). Put it on a track with a new note every 8 lines and a slow **ATTACK**.
 
 - [ ] Play it with **ENV START** on **AS NOW**, then on **LEGATO**.
 - [ ] Put an **OFF** and a gap before one note.
@@ -64,9 +64,9 @@ Put **PAD** or **MORPH** on a track with a new note every 8 lines and a slow **A
 **Comment:**
 
 ### 5. Fast rolls on PAD
-Pick a bright **PAD** preset with a long **RELEASE**. Write a run of fast notes, more than 12.
+PAD is a built-in synth: **LOAD**, **BUILT-IN SYNTH**, **PAD**, then **EDIT**. Pick a bright **PAD** preset with a long **RELEASE**. Write a run of fast notes, more than 12.
 
-- [ ] Play it with **STEAL** on **AS NOW**. It is on the **SPACE** tab.
+- [ ] Play it with **STEAL** on **AS NOW**. It is on the **SPACE** tab, in the **OUTPUT** box.
 - [ ] Set **STEAL** to **FADE** and play it again.
 
 **It passes when:** FADE takes the clicks out of the run. The start of each new note is as sharp as before.
@@ -88,13 +88,13 @@ Use the bass from check 3, with **ENV START** back on **AS NOW**.
 **Comment:**
 
 ### 7. GRANULAR in a small window
-Load a **GRANULAR** and open **EDIT**. Leave the modulation panel open.
+GRANULAR is a built-in synth. Pick an empty instrument, press **LOAD**, choose **BUILT-IN SYNTH**, then **GRANULAR**. Press **EDIT**. If the modulation panel at the bottom is folded up, press the **+** at its right end.
 
-- [ ] Make the window as small as it goes.
-- [ ] Go through its tabs: **SOURCE**, **GRAINS**, **LFOS + FILTER** and **AMP + FX**.
+- [ ] Leave full screen (**Ctrl+Cmd+F**), then drag a corner of the window in until it stops.
+- [ ] Go through its tabs: **GRAINS**, **LFOS + FILTER** and **AMP + FX**.
 - [ ] Make the window large again.
 
-**It passes when:** Every dial and name can be read and used. In the large window the sound is back above the dials.
+**It passes when:** Every dial and name can be read and used, at both sizes.
 
 **Result:** Passed / Problem / Skipped  
 **Comment:**

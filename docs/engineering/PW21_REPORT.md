@@ -121,3 +121,5 @@ Authorised by Jamie, 2 Jan 2027, 09:10. One run, no retry, 36 minutes. **An owne
 **His checks** are one page now, 20 short ones with comments: everything open from PW.19, PW.20 and PW.21 (PW21_OWNER_CHECKLIST.md). RC1 stays the accepted fallback.
 
 **States:** PW.21 is implemented, verified on Linux, verified on the Mac in part (this studio route), not accepted by Jamie, and waits for ChatGPT's review of s9.
+
+**Correction, 2 Jan, 18:55 (NEW-127):** the app's window stops at 1280 x 800, and there GRANULAR's pages already fit under the sound. The SOURCE tab appears only below that, on a screen too small for such a window. His check 7 asked him to look for that tab; it no longer does, and the synth checks now say how to load the synth. At 1280 x 800 the SOURCE choices themselves are still small.
