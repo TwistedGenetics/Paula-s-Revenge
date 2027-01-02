@@ -900,6 +900,8 @@ void EnginePage::build()
                 const auto names = choiceList (q);
                 range = names.size() <= 8 ? juce::StringArray (names.data(), (int) names.size()).joinIntoString (" / ")
                                           : juce::String ((int) names.size()) + " settings: " + names.front() + ", " + names[1] + ", " + names[2] + " ... " + names.back();
+                if (juce::String (q.name) == "ENV START") for (const auto& nm : names) range += nm == "FROM ZERO" ? "\nFROM ZERO: each new note's envelope starts at nothing" : nm == "LEGATO" ? "\nLEGATO: notes that overlap, or follow at once, carry on with it" : "\nAS NOW: as this synth always did";   // (PW.21)
+                if (juce::String (q.name) == "OSC PHASE") for (const auto& nm : names) range += nm == "RUN ON" ? "\nRUN ON: the waves go on from note to note" : nm == "RESTART" ? "\nRESTART: every new attack starts them at the same place" : "\nAS NOW: as this synth always did";
             }
             else range = juce::String (q.text (q.min)) + " to " + juce::String (q.text (q.max)) + "   (default " + juce::String (q.text (q.def)) + ")";
             const juce::String learn = "Right-click: automate it, or give it to knob A-D / a track's AUTO";
@@ -1320,7 +1322,7 @@ void EnginePage::layoutPolar()
     {
         if (shownKey == kPadKey && vals.size() >= (size_t) pad::Count)
         {
-            if (rw.param < pad::SampleBase) return false;
+            if (rw.param < pad::SampleBase || rw.param >= pad::EnvStart) return false;   // (PW.21: the last two are the whole synth's)
             return std::lround (vals[(size_t) pad::p ((rw.param - pad::SampleBase) / pad::PerSample, pad::Wave)]) != pad::Sample;
         }
         if (shownKey == kHelixKey)

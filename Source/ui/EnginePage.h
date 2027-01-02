@@ -73,6 +73,7 @@ private:
     std::vector<std::pair<juce::String, juce::String>> genTabNames;
   public:
     int tabCount() const { return (int) genTabNames.size(); }                 // (tests)
+    LeverSwitch* leverFor (int param) const { for (const auto& rw : rows) if (rw.param == param && rw.lever) return rw.lever.get(); return nullptr; }   // (tests)
     PixSlider* sliderFor (int param) const { for (const auto& rw : rows) if (rw.param == param && rw.slider) return rw.slider.get(); return nullptr; }   // (tests)
     PixButton* tabButton (int k) { return k >= 0 && k < (int) genTabs.size() ? genTabs[(size_t) k].get() : nullptr; }
   private:
