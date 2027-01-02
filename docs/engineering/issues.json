@@ -2761,17 +2761,17 @@
   },
   {
    "id": "NEW-125",
-   "title": "In the delivered PW.19, a Break Lab preview that can't be made says nothing",
+   "title": "Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes",
    "priority": "L",
-   "location": "Source/ui/BreakPage.cpp takeHear",
+   "location": "Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender",
    "disposition": "CONFIRMED",
-   "evidence": "Found by Claude while the Mac build ran, 1 Jan 2027. The correction of the same day (f2be825) put a comment in the middle of a line and so switched off what followed it. Example: one slice stretched past 10 minutes. Nothing plays and nothing is written, as it should be, but TOO LONG isn't shown.",
-   "plan": "The line is back, and pw19Lab now asks for the message. In the next build; not worth a run of its own.",
+   "evidence": "Two faults found by Claude, 1 and 2 Jan 2027. (1) The correction f2be825 put a comment in the middle of a line and switched off the message after it; only in the delivered PW.19, and only when a render fails. (2) Since the first PW.19: the 10-minute limit was asked for the whole break, not for one slice by itself. Stretched past it, the slice goes on being made in the background and takes memory until STOP or ESC. Corrected record: on 1 Jan Claude wrote that such a slice plays nothing and only lacks its message; that was wrong, and the check written for it passed by accident.",
+   "plan": "The message is back; a slice by itself has the limit, and says so at once. pw19Lab asks for both, from silence. In the next build; not worth a run of its own.",
    "gate": "G2",
    "status": "CORRECTED",
    "fix": "",
    "class": "CORRECTED",
-   "class_note": "Linux, 1 Jan 2027, after the Mac build: in the delivered PW.19 the fault is still there."
+   "class_note": "Linux, 2 Jan 2027, on pw/pw20: both faults are still in the delivered PW.19."
   },
   {
    "id": "NEW-123",

@@ -2,8 +2,8 @@
 _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge; app branding Twisted Tracker (unchanged); not the Twisted-PolyEnd-Tracker firmware. The docs are the record; this only indexes them._
 
 ## Now
-- **PW.19, `pw/pw19`: docs/engineering/PW19_REPORT.md (latest documented checkpoint).** BREAK LAB, VIEW, FX columns, ANTI-CLICK per instrument; ChatGPT's review findings and LENGTH done (s8). second review corrected (s10). All Linux checks pass. **Studio build delivered, 1 Jan: run 53194174420, source `f2be825`** (s11). Waits for Jamie's checks. Briefs: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md, PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md, PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md.
-- **PW.20, live drum layers:** authorised with five decisions (the newest brief, s5); on `pw/pw20`. Plan: PW20_LIVE_LAYERS_PLAN.md.
+- **PW.19, `pw/pw19`: docs/engineering/PW19_REPORT.md.** BREAK LAB, VIEW, FX columns, ANTI-CLICK per instrument; ChatGPT's review findings and LENGTH done (s8). second review corrected (s10). All Linux checks pass. **Studio build delivered, 1 Jan: run 53194174420, source `f2be825`** (s11). Waits for Jamie's checks. Briefs: docs/tasks/PW19_BREAK_LAB_AND_TRACKER_2027-01-01.md, PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md, PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md.
+- **PW.20, `pw/pw20`: docs/engineering/PW20_REPORT.md (latest documented checkpoint).** Live drum layers, DRY / MIX, done on Linux. No Mac build: it needs Jamie's word. For ChatGPT's review.
 - **PW.18, `pw/pw18`: docs/engineering/RC1_READINESS.md.** Preparing 1.01.0 RC1; scope frozen (brief s7: speed, JUCE, Windows, OctaMED and exact timing wait until after 1.0). No Mac build, none asked for. Brief: docs/tasks/PW18_FINAL_ANTICLICK_AND_RC1_2026-12-31.md.
 - **ChatGPT has reviewed PW.18 (sent by Jamie, 31 Dec, 23:02):** NEW-117 is in the candidate; ANTI-CLICK stays OFF by default; no more general anti-click studies: only his own sample and project. Brief: docs/tasks/PW18_REVIEW_AND_RC1_2026-12-31.md. Report: PB_008_FINAL_ANTICLICK.md.
 - **PW.17, `pw/pw17`: docs/engineering/PW17_REPORT.md.** Accepted in direction by ChatGPT, 31 Dec. PW.15 accepted, 23 PASS; acceptance reconciled (68 wait, in 34 lines); the retired skins' code removed; anti-click studied, nothing changed. No Mac build. Briefs: docs/tasks/PW16_OWNER_ACCEPTANCE_AND_CONTINUATION_2026-12-31.md, PW16_ANTICLICK_INVESTIGATION_2026-12-31.md.
@@ -36,4 +36,4 @@ _The front door for every chat. Under 40 lines. Engineering name Paula's Revenge
 - **RC1 (run 53132941175)** · PW.15, accepted (52887198344) · PW.14 (52833317472) · PW.13 (52682556235) · PW.12 (52587576742) · PW.11 (52502560001) · PW.6 (51800112596).
 
 ## Next
-1. Jamie's checks of PW.19. 2. PW.20. 3. ChatGPT's word on RC1, then 1.01.0 Stable, with his word. Roadmap after RC1: ROADMAP.md, last section.
+1. Jamie's checks of PW.19. 2. ChatGPT's review of PW.20, then a studio build of it with Jamie's word. 3. ChatGPT's word on RC1, then 1.01.0 Stable, with his word. Roadmap after RC1: ROADMAP.md, last section.

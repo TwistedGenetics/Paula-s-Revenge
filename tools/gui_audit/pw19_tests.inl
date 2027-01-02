@@ -102,7 +102,7 @@
         for (const auto& d : { std::array<int, 2> { 1440, 940 }, { 1180, 743 }, { 1040, 681 }, { 1920, 1200 } })
         {
             Rig r (22, d[0], d[1]); auto& ed = *r.ed; auto& pr = *r.proc; auto& st = pr.editorState; auto& bp = ed.breakPage; auto& song = pr.song; juce::StringArray bad; const auto sz = juce::String (d[0]) + "x" + juce::String (d[1]); auto say = [&] (bool ok, const juce::String& w) { if (! ok) bad.add (w); };
-            pr.withLock ([&] { labBreak (song.instruments[40]); labBreak (song.instruments[41]); song.instruments[41].name = "ONE SHOT"; song.instruments[41].data.resize (6000); }); st.instrument = 40; st.block = 0; st.track = 4; ed.refreshAll(); const auto before = writeSong (song);
+            pr.withLock ([&] { labBreak (song.instruments[40]); labBreak (song.instruments[41]); song.instruments[41].name = "ONE SHOT"; song.instruments[41].data.resize (6000); }); st.instrument = 40; st.block = 0; st.track = 4; ed.refreshAll(); const auto before = writeSong (song); bp.throughMix = false;   // (PW.20: these are DRY, as PW.19 was; MIX is pw20Layers')
             ed.breakNavBtn.triggerClick(); settle(); say (st.view == V::Break && ed.breakNavBtn.getToggleState() && ed.nav.key (prv::ui::PolarNav::BreakLab).getToggleState(), "BREAK LAB's keys don't open it, or aren't lit");
             auto within = [&] (const juce::String& where)   // every control of the tab on the page, whole, and none over another
             {
@@ -193,7 +193,7 @@
                   const auto was3 = writeSong (song); const int undo3 = pr.history.undoCount(); finish(); say (! bp.working() && writeSong (song) == was3 && pr.history.undoCount() == undo3, "changed meanwhile (" + juce::String (how) + "), and something was written: " + said);
               }
               // one that can't be made says so, and nothing is heard
-              { fresh(); pr.withLock ([&] { auto& in = song.instruments[46]; in.data.assign ((size_t) (in.rate * 70), (int16_t) 900); in.slices = { 0, (int) in.data.size() - 2000 }; in.lab.reset(); }); bp.tick(); bp.pickSlice (0); bp.edit ("S", false, [] (BreakLabState& z) { z.slices[0].stretch = 2000; }); said.clear(); bp.playSlice (0); finish(); say (said.startsWith ("TOO LONG") && bp.hearing == B::Hearing::None, "a slice too long to make: " + said); }
+              { bp.stopSound(); fresh(); pr.withLock ([&] { auto& in = song.instruments[46]; in.data.assign ((size_t) (in.rate * 70), (int16_t) 900); in.slices = { 0, (int) in.data.size() - 2000 }; in.lab.reset(); }); bp.tick(); bp.pickSlice (0); bp.edit ("S", false, [] (BreakLabState& z) { z.slices[0].stretch = 2000; }); said.clear(); bp.playSlice (0); finish(); say (said.startsWith ("TOO LONG: SLICE") && bp.hearing == B::Hearing::None, "a slice too long to make: " + said); }
               bp.onStatus = os; bp.threadFrom = 1.5e6; pr.withLock ([&] { labBreak (song.instruments[44]); }); ed.refreshAll(); }
             check (bad.isEmpty(), "what finishes later goes where it was asked for, or nowhere" + (bad.isEmpty() ? juce::String() : " - WRONG: " + bad.joinIntoString ("; ")));
             // LENGTH's list: triplets and dotted, and one that can't be reached is said and not set; one that the tempo put out of reach is shown

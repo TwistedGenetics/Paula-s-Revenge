@@ -99,7 +99,7 @@ void BreakPage::stopHeard() { if (feeding) proc.stopFeed(); else { auto old = pr
 void BreakPage::refreshLayers()
 {
     const auto l = layers(); const bool some = ! cur.slices.empty(), any = l.any(); const auto& t = l.slot[(size_t) slotNow]; const bool has = t.sample != nullptr; auto on = [] (PixButton& b, bool v) { b.setToggleState (v, juce::dontSendNotification); }; auto say = [] (PixButton& b, const juce::String& x) { if (b.getButtonText() != x) b.setButtonText (x); }; auto able = [] (juce::Component& c, bool v) { if (c.isEnabled() != v) c.setEnabled (v); };
-    on (oneShotsBtn, oneShots); on (matchedBtn, ! oneShots); able (oneShotsBtn, true); able (matchedBtn, true); bool anySolo = false;
+    on (oneShotsBtn, oneShots); on (matchedBtn, ! oneShots); able (oneShotsBtn, some); able (matchedBtn, some); bool anySolo = false;
     for (int s = 0; s < kLayerSlots; ++s) { const bool h = l.slot[(size_t) s].sample != nullptr; on (slotMute[s], h && ! l.slot[(size_t) s].on); on (slotSolo[s], h && solo[(size_t) s]); able (slotMute[s], h); able (slotSolo[s], h); able (slotClear[s], h); able (slotBrowse[s], some); anySolo = anySolo || (h && solo[(size_t) s]); }
     for (auto* c : std::initializer_list<juce::Component*> { &soloHitBtn, &slotResetBtn, &shotBtn, &slotFilterBtn, &velocityBtn, &polarityBtn, &slotStart, &slotEnd }) able (*c, has); say (shotBtn, t.gated ? "GATED" : "ONE SHOT"); const char* const f[] = { "OFF", "LP", "HP", "BP" }; say (slotFilterBtn, f[std::min (3, (int) t.filter)]); say (velocityBtn, t.follow ? "FOLLOW HIT" : "FIXED"); on (polarityBtn, t.invert);
     if (! slotStart.isMouseButtonDown()) slotStart.setValue (juce::roundToInt (t.start)); if (! slotEnd.isMouseButtonDown()) slotEnd.setValue (juce::roundToInt (t.end));

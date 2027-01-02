@@ -1,5 +1,7 @@
 # PW.20: live drum layers. Engineering plan
-1 January 2027 · For ChatGPT's review before any engine code. Brief: docs/tasks/PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md s6 to s11. Look: docs/design/approved-polar-break-lab-layers-2027-01-01/. Its own branch, `pw/pw20`, from `pw/pw19` once that is delivered. Nothing of it is in PW.19.
+**Carried out, 1 Jan 2027: PW20_REPORT.md. The decisions of s3 were made by Jamie (brief of 1 Jan, 19:55, s6); where they differ from this plan, they win: MIX joins at once, in step, not at the next bar.**
+
+1 January 2027. Brief: docs/tasks/PW19_REVIEW_AND_PW20_ROADMAP_2027-01-01.md s6 to s11. Look: docs/design/approved-polar-break-lab-layers-2027-01-01/. Its own branch, `pw/pw20`, from `pw/pw19` once that is delivered. Nothing of it is in PW.19.
 
 ## 1. Where the brief and the prototype differ
 The prototype bakes the layers into a new instrument on export ("Render a new sliced sample instrument"). The brief, s9, asks for live layers and says it is the authority. So: **CHOP HERE, MAKE BLOCK, TO PHRASE and 4 VARIATIONS write notes of this instrument, its layers live. Nothing is rendered.** SAVE NEW stays as the way to bake on purpose. The prototype's words on export change; its layout doesn't.

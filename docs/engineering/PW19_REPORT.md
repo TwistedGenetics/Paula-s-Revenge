@@ -118,7 +118,7 @@ Authorised by Jamie, 1 Jan 2027, 19:55. One run, no retry, 27 minutes. **An owne
 | **Not passed** | `pw19Cells`, 2 of 18: a dot 0.45 and 0.46 of a pixel beside its character, limit 0.45 (NEW-124). Named in the disk image |
 | Not run on a Mac | The whole interface test, and the other engine suites (all passed on Linux) |
 
-**A fault in it, found while it was being built (NEW-125):** a preview that can't be made, such as one slice stretched past 10 minutes, says nothing. Nothing plays and nothing is written. My mistake in s10's correction; put right on `pw/pw19` after the build, and in the next one.
+**Two small faults in it, found afterwards (NEW-125):** a preview that can't be made says nothing (my mistake in s10's correction), and one slice played by itself isn't held to 10 minutes: stretched past that, it goes on being made until STOP or ESC. Nothing is written to the song. Both are put right on `pw/pw20`. *(An earlier version of this line described the second one wrongly.)*
 
 **Workflow:** PW.15's studio recipe with PW.19's sections, its engine suite and its name; the change is in `1d0c89b`. Claude hasn't opened the disk image: the run did. Evidence: evidence/pw19_2027-01-01/mac_run_53194174420/.
 

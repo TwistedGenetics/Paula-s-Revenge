@@ -226,7 +226,7 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 | [NEW-117](#new-117) | With ANTI-CLICK on, a note repeated inside its line still clicks | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-122](#new-122) | KEEP SLICES didn't ask when the song's notes played the whole sample, and Break Lab's renders could stop the window for seconds and take any amount of memory | M | CONFIRMED | G2 | CORRECTED |
 | [NEW-124](#new-124) | On a Mac the dots of empty FX places stand up to 0.46 of a pixel beside their characters, where the limit is 0.45 | L | CONFIRMED | G2 | OPEN |
-| [NEW-125](#new-125) | In the delivered PW.19, a Break Lab preview that can't be made says nothing | L | CONFIRMED | G2 | CORRECTED |
+| [NEW-125](#new-125) | Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-123](#new-123) | The report couldn't say whether the audio stopped at a device change, nor how many of the driver's dropouts came round one | L | CONFIRMED | G2 | CORRECTED |
 | [NEW-121](#new-121) | The drawing-speed check timed the app and its measure at different moments, and stopped RC1's delivery by 0.1 ms | M | CONFIRMED | G1 | CORRECTED |
 | [NEW-119](#new-119) | The whole manual was laid out again at every size the window took, with HELP shut | M | CONFIRMED | G2 | CORRECTED |
@@ -1943,11 +1943,11 @@ Status HELD: a measured DSP algorithm change kept on branch engineering/dsp-held
 
 ## NEW-125
 
-**In the delivered PW.19, a Break Lab preview that can't be made says nothing** · priority L · CONFIRMED · gate G2 · **CORRECTED**
+**Break Lab: a preview that can't be made says nothing (delivered PW.19), and one slice played by itself was never held to 10 minutes** · priority L · CONFIRMED · gate G2 · **CORRECTED**
 
-- **Location (verified):** `Source/ui/BreakPage.cpp takeHear`
-- **Evidence:** Found by Claude while the Mac build ran, 1 Jan 2027. The correction of the same day (f2be825) put a comment in the middle of a line and so switched off what followed it. Example: one slice stretched past 10 minutes. Nothing plays and nothing is written, as it should be, but TOO LONG isn't shown.
-- **Plan:** The line is back, and pw19Lab now asks for the message. In the next build; not worth a run of its own.
+- **Location (verified):** `Source/ui/BreakPage.cpp takeHear; Source/engine/BreakLab.cpp labRender`
+- **Evidence:** Two faults found by Claude, 1 and 2 Jan 2027. (1) The correction f2be825 put a comment in the middle of a line and switched off the message after it; only in the delivered PW.19, and only when a render fails. (2) Since the first PW.19: the 10-minute limit was asked for the whole break, not for one slice by itself. Stretched past it, the slice goes on being made in the background and takes memory until STOP or ESC. Corrected record: on 1 Jan Claude wrote that such a slice plays nothing and only lacks its message; that was wrong, and the check written for it passed by accident.
+- **Plan:** The message is back; a slice by itself has the limit, and says so at once. pw19Lab asks for both, from silence. In the next build; not worth a run of its own.
 
 ## NEW-123
 

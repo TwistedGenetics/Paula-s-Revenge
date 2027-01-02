@@ -379,6 +379,8 @@ double labMostSeconds (const Instrument& in) { return std::max (600.0, (double) 
 LabAudio labRender (const Instrument& in, const BreakLabState& s, int only, const Instrument* layer, const std::atomic<bool>* stop)
 {
     LabAudio out; out.rate = labRate (in); if (only < 0 && labSeconds (in, s) > labMostSeconds (in) * 1.001) { out.tooLong = true; return out; } const int len = (int) in.data.size(), n = (int) s.slices.size(); if (len < 1 || n < 1) return out;
+    // (one slice by itself is held to the same limit: it was not, until 2 Jan 2027)
+    if (only >= 0 && only < n) { const double own = (double) ((only + 1 < n ? s.slices[(size_t) only + 1].at : len) - s.slices[(size_t) only].at) * labStretch (in, s, only).used / 100.0 / out.rate; if (own > labMostSeconds (in) * 1.001) { out.tooLong = true; return out; } }
     const size_t chans = in.dataR.empty() ? 1 : 2; const double bpm = labBpm (in, s); const size_t fade = (size_t) std::max (0.0, s.crossfade * 0.001 * out.rate);
     std::unique_ptr<LayerHits> lay; std::vector<HitKind> kinds; if (layer != nullptr && layer->hasData()) { lay = std::make_unique<LayerHits> (*layer); kinds = labKinds (in, s); }
     const bool stereo = chans == 2 || (layer != nullptr && ! layer->dataR.empty()); Chan all (stereo ? 2 : 1); int seen[4] {};

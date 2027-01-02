@@ -338,7 +338,7 @@ void BreakPage::startHear (Hearing what, int slice)
 void BreakPage::takeHear()
 {
     auto j = std::move (hear); if (j == nullptr) return; if (j->stopAsked() || ! still (j->ins, j->song)) { refresh(); return; }   // (another instrument or project by now: not heard)
-    if (! j->ok) { status (j->tooLong ? tooLongText() : "THE PREVIEW COULDN'T BE MADE" + (j->problem.isEmpty() ? juce::String() : ": " + j->problem)); if (hearing != Hearing::None && j->what == Hearing::Pattern) stopSound(); refresh(); return; }
+    if (! j->ok) { status (j->tooLong && j->what == Hearing::Slice ? "TOO LONG: SLICE " + two (j->slice + 1) + " WOULD LAST MORE THAN 10 MINUTES - LESS STRETCH" : j->tooLong ? tooLongText() : "THE PREVIEW COULDN'T BE MADE" + (j->problem.isEmpty() ? juce::String() : ": " + j->problem)); if (hearing != Hearing::None && j->what == Hearing::Pattern) stopSound(); refresh(); return; }
     peak = j->peak; if (j->what != Hearing::Pattern && hearing == Hearing::Pattern) stopHeard();
     if (j->feed != nullptr)
     {
@@ -349,7 +349,7 @@ void BreakPage::takeHear()
     if (j->what == Hearing::Pattern) { const int len = (int) a->left.size(), at = again ? std::max (0, proc.previewPos.load()) : 0; turned = again ? (int) (((juce::int64) at + turned) % len) : 0; if (turned > 0) for (auto* c : { &a->left, &a->right }) if (! c->empty()) std::rotate (c->begin(), c->begin() + turned, c->end()); }
     auto old = proc.startPreview (std::move (a), 0, -1, j->what == Hearing::Pattern); hearing = j->what; refresh();
 }
-bool BreakPage::soundReady (Hearing what, int slice, PaulaProcessor::PreviewAudio& a) { auto j = hearJob (what, slice); if (j == nullptr) return false; j->go (true); if (j->tooLong) status (tooLongText()); a = std::move (j->audio); return j->ok; }
+bool BreakPage::soundReady (Hearing what, int slice, PaulaProcessor::PreviewAudio& a) { auto j = hearJob (what, slice); if (j == nullptr) return false; j->go (true); if (j->tooLong) status (tooLongText()); a = std::move (j->audio); if (j->feed != nullptr) { a.left = j->feed->l; a.right = j->feed->r; a.rate = j->rate; } return j->ok; }   // (MIX: as it goes into the instrument's chain)
 void BreakPage::playSlot (int s)
 {
     if (layers().slot[(size_t) s].sample == nullptr) { status (juce::String (layerSlotName (s)) + " IS EMPTY - BROWSE LOADS ONE"); return; } RenderJob::release (std::move (hear), 0); const int was = std::exchange (audition, 2), at = std::exchange (slotNow, s); hear = hearJob (Hearing::Slice, 0); audition = was; slotNow = at; if (hear == nullptr) return; hear->alone = s; hear->layer.reset(); auto l = std::make_shared<BreakLayers> (*hear->live); l->slot[(size_t) s].on = true; hear->live = l; hear->go (true); takeHear();
