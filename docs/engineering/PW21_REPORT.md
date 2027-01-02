@@ -1,5 +1,5 @@
 # PW.21: how a new note starts a synth, and PW.20's three findings
-2 January 2027 · `pw/pw21`, from the delivered PW.20 · Brief: docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md · **Linux only. No Mac build; none until the candidate (s7) is reviewed and Jamie gives his word. Not reviewed.**
+2 January 2027 · `pw/pw21`, from the delivered PW.20 · Brief: docs/tasks/PW21_DEVELOPMENT_AUTHORISATION_2027-01-02.md · **Reviewed by ChatGPT at `3453168`; its corrections and the one studio build are s9 to s11** (brief: docs/tasks/PW21_CORRECTIONS_AND_DELIVERY_2027-01-02.md). s3 to s8 are the record as reviewed.
 
 ## 1. Synths: ENV START and OSC PHASE
 Nine synths have them on their own pages: SUB, REESE, ACID, TG 101, RAVE, MORPH, PAD, ROM and GRANULAR. Each offers only what it doesn't do already, and AS NOW to start with.
@@ -29,7 +29,7 @@ What each synth did before, measured, who got what and why, and the rules: PW21_
 
 **Why not an independent way out for A:** an instrument's effects are one chain with one way out. A second one for the preview would be a second copy of its effects and plug-ins. That is the redesign the brief rules out.
 
-## 3. Found on the way, not changed
+## 3. Found on the way, not changed then (both corrected since: s9)
 | | |
 |---|---|
 | **NEW-126** | PAD takes its 13th voice without a fade and can click. Every build has it. The fix is the 4 ms fade the other synths have, but it changes how long rolls end in saved songs: for review |
@@ -51,7 +51,7 @@ Two suites failed in the first full run, and both had a point: a SUB at AS NOW w
 ## 5. Limits
 - An instrument is one keyboard. Under LEGATO its notes on other tracks count as the note before.
 - Going on legato into a pluck that has died away gives a quiet note, as on any legato synth.
-- ENV START and OSC PHASE can be automated. A song that only automates them, with both left at AS NOW, doesn't ask for PW.21; PW.20 would ignore the automation.
+- ENV START and OSC PHASE can be automated. A song that only automates them, with both left at AS NOW, doesn't ask for PW.21; PW.20 would ignore the automation. **(Corrected, s9.)**
 - While two tracks share an instrument with effects, MIX can't show the preview's own track's mixer strip.
 
 ## 6. States
@@ -79,3 +79,28 @@ His walkthrough is ready: eight checks with a comments field each (PW21_OWNER_CH
 1. NEW-126: may PAD's stolen voice have the 4 ms fade?
 2. HELIX and CRAFTY: HELIX starts a tied note again, CRAFTY goes on with it. Should either have ENV START? Both would need a change inside their own cores.
 3. The candidate in s7.
+
+## 9. Corrections after the review (2 January 2027)
+| | Cause | Now |
+|---|---|---|
+| **NEW-128. Songs with stretched samples couldn't be saved** | After writing, the app reads the file back and compares it with the song. The file rightly holds the original sample; the check took the length of the stretched one that plays, found another and refused. Every build since NEW-021 has it, RC1, PW.19 and PW.20 too. SAVE, SAVE AS, the autosave, PROJECT FOLDER and COLLECT ALL & SAVE were all refused. The last good file was never touched | What is written and what it is compared with are the same original. The file format hasn't changed. A stretched sample edited since is saved as it plays. The MPC edition's correction was read, not copied |
+| **NEW-129. Automation alone wasn't marked** | `SYST` looked at the synth's settings only | A lane, V / J or L Q H W that points at ENV START, OSC PHASE or STEAL asks for it too. Every other song's file is the same to the byte. No new compatibility part |
+| **The two as switches** | Not defined | The nearest choice, read as a note starts, never in the middle of one. Lanes begin as POINTS and show the choice by name. Modulation never moves them, with a lane under it or without |
+| **NEW-126. PAD's 13th note** | The voice was cut | **STEAL** on PAD's SPACE page: AS NOW as always, to the bit; FADE takes the old note down in 4 ms beside the new one. At most four such notes, nothing allocated, no delay. Off to start with, so he has to switch it on |
+| **NEW-127. GRANULAR in small windows** | The sound across the top left no room | Where a page doesn't fit under it, the sound and SOURCE have a tab of their own. Every dial is then 48 pixels or more. At 1180 x 743 and up it is as it was |
+| **NEW-130. Stopping MIX's preview** | The instrument's bus went back at once, and ringing echoes jumped to another track | They ring out where they were; after four silent seconds the bus goes back. A note of the song takes it at once. No second plug-in |
+
+HELIX, CRAFTY, the MUTATOR core, `pw/perf-1` and JUCE were not touched.
+
+**Build fault found here, not the app's:** the manual's picture run crashed in the phrase page. One compiled file was older than a header changed while it was being compiled. Every source was compiled again; the crash was gone, and the checks below are from that build.
+
+## 10. Tests of the corrected source (Linux)
+| | |
+|---|---|
+| Whole interface | 118 of 118 sections. New: `pw21Stretch` (SAVE AS, SAVE four times, another tempo, PROJECT FOLDER, COLLECT ALL & SAVE, each opened again), `pw21Grain` (GRANULAR at five window sizes, a switch's lane). The new and the nearest sections also at the Mac runners' small displays |
+| Engine | GCC 56 of 56, Clang with FMA 32 of 32 |
+| `engine.pw21` | 13 of 13. NEW-128 was reproduced by its test before it was corrected |
+| `engine.pw20` | 20 of 20, the preview's ringing echoes among them |
+| 348 synth set-ups against PW.20 | The same to the bit |
+| 300 old songs against RC1 | The same bits |
+
