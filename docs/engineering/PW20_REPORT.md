@@ -38,14 +38,14 @@ Pictures: evidence/pw20_2027-01-01/.
 ## 5. Tests (Linux)
 | | |
 |---|---|
-| Whole interface | 1910 of 1910 checks, 115 of 115 sections. New: `pw20Layers`, 8 checks at four window sizes, also at the Mac runners' two small displays |
-| Engine, GCC | 55 of 55 suites, the heritage reference renders with them. New: `engine.pw20`, 15 checks |
+| Whole interface | 115 of 115 sections. `pw20Layers` has 9 checks now; it and the `pw19` sections also at the Mac runners' small displays |
+| Engine, GCC | 55 of 55 suites, the heritage reference renders with them. `engine.pw20`: 18 checks |
 | Engine, Clang with FMA | 31 of 31 |
 | 300 old songs, against RC1's engine | The same bits |
-| MIX against the same notes really on the track | Within 0.1% of its peak: six set-ups with VOL, pan, EQ, UTILITY, mixer level and ALIGN. Not tried with a hosted plug-in |
-| 16 tracks of breaks at once | 4.5% of one core here, 23% with four long layers each. Linux; the Mac hasn't been measured |
+| MIX against the same notes really on the track | Within 0.1% of its peak: six set-ups with VOL, pan, EQ, UTILITY, mixer level and ALIGN. Through hosted effects: s7 |
+| 16 tracks of breaks at once | 4.8% of one core here, 24% with four long layers each. Linux; the Mac hasn't been measured |
 
-After the GCC and Clang runs two things changed: Break Lab's offline render refuses a single slice over 10 minutes, and its message. `engine.pw19`, `engine.pw20` and the whole interface were run again after that.
+All of it was run on the corrected source, 2 January.
 
 ## 6. Limits
 - Played backwards, a whole break starts only the layers of the hit it starts on.
