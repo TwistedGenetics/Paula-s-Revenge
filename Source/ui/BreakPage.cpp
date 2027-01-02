@@ -439,7 +439,7 @@ bool BreakPage::keepSlices (bool ask)
 int BreakPage::saveNew (bool ask)
 {
     if (! ask || ! layers().any()) return saveAs (false); const int ins = instrument(); juce::Component::SafePointer<BreakPage> safe (this); auto go = [safe, ins, id = proc.songInstance] (bool bake) { if (safe && safe->still (ins, id)) safe->saveAs (false, {}, {}, bake); };
-    showMenu ("SAVE NEW: WHAT ABOUT THE LIVE LAYERS?", { { "KEEP THEM LIVE: A NEW INSTRUMENT WITH THE SAME LAYERS, STILL YOURS TO CHANGE", [go] { go (false); } }, { "BAKE THEM IN: ONE ORDINARY SAMPLE, AS IT IS HEARD", [go] { go (true); } }, { "CANCEL", [] {} } }); return -1;
+    showMenu ("SAVE NEW: WHAT ABOUT THE LIVE LAYERS?", { { "KEEP THEM LIVE: A NEW INSTRUMENT WITH THE SAME LAYERS, STILL YOURS TO CHANGE", [go] { go (false); } }, { "BAKE THEM IN: ONE ORDINARY SAMPLE, CLOSE TO IT, NOT EXACTLY IT (SEE THE MANUAL)", [go] { go (true); } }, { "CANCEL", [] {} } }); return -1;
 }
 bool BreakPage::still (int ins, uint64_t song) const { return proc.songInstance == song && instrument() == ins; }
 BreakPage::AskRef BreakPage::asking (bool place, int more, bool phrase)

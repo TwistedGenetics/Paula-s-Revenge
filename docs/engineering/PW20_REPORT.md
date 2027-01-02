@@ -1,5 +1,5 @@
 # PW.20: live drum layers
-1 and 2 January 2027 · `pw/pw20`, from the delivered PW.19 · Brief: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md, s5 to s14 · Plan: PW20_LIVE_LAYERS_PLAN.md · **Linux only. No Mac build, none asked for. Not reviewed.**
+1 and 2 January 2027 · `pw/pw20`, from the delivered PW.19 · Brief: docs/tasks/PW19_DELIVERY_AND_PW20_CONTINUATION_2027-01-01.md, s5 to s14 · Plan: PW20_LIVE_LAYERS_PLAN.md · **Linux only so far.** Reviewed in direction by ChatGPT, 2 Jan 2027 (docs/tasks/PW20_REVIEW_AND_CONTINUATION_2027-01-02.md); its findings: s7.
 
 ## 1. What is there
 Four slots under a break: KICK 1, KICK 2, SNARE 1, SNARE 2. They belong to the instrument. The hit itself starts them.
@@ -48,13 +48,34 @@ Pictures: evidence/pw20_2027-01-01/.
 After the GCC and Clang runs two things changed: Break Lab's offline render refuses a single slice over 10 minutes, and its message. `engine.pw19`, `engine.pw20` and the whole interface were run again after that.
 
 ## 6. Limits
-- A note that plays the whole break starts only the first hit's layers. The layers follow notes, not places inside a sample.
+- Played backwards, a whole break starts only the layers of the hit it starts on.
 - A hit played backwards has its layers forwards.
 - The instrument's own envelope and filter act on the break. The layers have their own; the instrument's VOL, EQ, effects and OUT act on both.
 - On 8CH GRIT machines the layers have the machine's stepping and bits, but not the grit of sharing a channel.
 - BAKE works at the break's own sample rate: layers under a 22 kHz break lose what is above 11 kHz.
-- In MIX, a note-triggered modulator hears the preview's notes on their lines, without `Mxx`.
 - 96 layer voices. Past that the quietest gives way. 16 tracks of breaks with four long layers each used 84 at most.
+- While MIX previews, what still sounds of that instrument on another track goes through the previewed track, as it does when its notes move there.
 
-## 7. Next
-ChatGPT's review. Then a Mac studio build, only with Jamie's word.
+## 7. The review's findings (2 January)
+| | Was | Now |
+|---|---|---|
+| **A whole break** | Only the first hit's layers | The playing voice itself looks where it is, each sample. Every kick and snare starts its layers as it is reached: pitch, slides, FIT TO TEMPO, `9xx`, `Pxx`, loops, START / END, PLAY THRU. A slice has only its own, never twice. No hidden notes, no extra track |
+| **B anti-click** | A layer replaced, cleared, switched off or taken over stopped at the level it was at | It goes in 2 ms (M: 5 ms). An end away from zero follows ANTI-CLICK; a clean end and the new hit are never faded. `ECx` cuts ONE SHOT and FIXED too, in 1 ms. Changing project already faded |
+| **C MIX** | The pattern was rendered once and looped: tails were cut at the loop, and a modulator heard notes on their lines | A small player of its own plays it live, moved by the song's ticks: tails ring on, and groove, `Mxx`, rolls and tempo changes are the song's. Notes start modulators on their own sample. A change while it plays goes on with what sounds. Nothing else is routed elsewhere |
+
+**MIX through hosted effects:** one on the instrument, one on the track, one on the master, 2,100 samples late together: the same as its notes really on that track, to 0.00001. These are the tests' own plug-ins, run inside the host. Real AU and VST3 effects: on Jamie's checklist.
+
+**Baked and live** (the manual and HELP say so; the question no longer says "as it is heard"):
+
+| | Live | Baked |
+|---|---|---|
+| Tails | Ring over whatever comes next | Lie in the slices after it. Slices moved elsewhere take them along. Cut at the break's end |
+| ALIGN before the hit | The rest waits for it | Its beginning is in the slice before |
+| Pitch, REVERSE, volume, note-off | The break's only, as D1 and D3 say | Everything together |
+| Bandwidth | The app's own rate | The break's rate, 16 bits |
+| Level | As set; PEAK shows over 0 dB | Turned down if it would clip, and says so |
+| VOL, effects, OUT, track, master | Applied | Never baked; still applied |
+
+In order, with no ALIGN before the hit, at the break's own pitch, the two are within 0.0002.
+
+**FX dots (NEW-124):** a digit's ink isn't in the middle of its own width, and that differs between systems. The dots now go by the ink: 0.02 to 0.04 of a pixel off on Linux, 0.22 at worst (limit 0.45, unchanged).

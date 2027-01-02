@@ -2752,12 +2752,12 @@
    "location": "Source/ui/PatternEditor.cpp; tools/gui_audit/pw19_tests.inl pw19Cells",
    "disposition": "CONFIRMED",
    "evidence": "PW.19 studio build, run 53194174420, 1 Jan 2027: 16 of 18 places passed; 1440 x 940 with BIG VIEW and FX2 0.45 (just over), with VIEW 1/2 0.46. On Linux at most 0.31. Each system draws the same letters a little differently. Too small to see is a guess until he has looked.",
-   "plan": "Nothing changed, the limit neither. Jamie's check 10 looks at it. If he sees it: the dot drawn in the middle of the character's own ink.",
+   "plan": "The dot is drawn in the middle of the characters' own ink, measured for the face and size in use; the limit is unchanged. Linux: 18 of 18, 0.22 at most. The next Mac build confirms it or not (pw19Cells).",
    "gate": "G2",
-   "status": "OPEN",
+   "status": "CORRECTED",
    "fix": "",
-   "class": "OPEN",
-   "class_note": "Mac, run 53194174420, 1 Jan 2027: 16 of 18 places."
+   "class": "CORRECTED",
+   "class_note": "pw/pw20, 2 Jan 2027: the dots go by the characters' ink; 18 of 18 on Linux. The Mac is still to confirm it."
   },
   {
    "id": "NEW-125",
